@@ -584,99 +584,59 @@ local function radToDeg(r) return (r or 0) * 180 / math.pi end
 local function fmtPos(x,y,z) return string.format("%.3f %.3f %.3f", x or 0, y or 0, z or 0) end
 local function fmtRotDeg(rx,ry,rz) return string.format("%.2f %.2f %.2f", radToDeg(rx), radToDeg(ry), radToDeg(rz)) end
 
-local function readAllBytes(filename)
-    local f = io.open(filename, "wb")
-    if f == nil then return nil end
-    local data = f:read("*all")
-    f:close()
-    return data
-end
-
-local function writeAllBytes(filename, data)
-    local f = io.open(filename, "wb")
-    if f == nil then return false end
-    f:write(data)
-    f:close()
-    return true
-end
-
-local function detectNewline(text)
-    if text:find("\r\n", 1, true) then return "\r\n" end
-    return "\n"
-end
-
-local function hasUtf8Bom(bytes)
-    return bytes ~= nil and #bytes >= 3
-        and bytes:byte(1) == 0xEF and bytes:byte(2) == 0xBB and bytes:byte(3) == 0xBF
-end
-
-local function setAttrInStartTag(tag, attrName, value)
-    local pat = attrName .. '="[^"]*"'
-    if tag:find(pat) then
-        tag = tag:gsub(pat, attrName .. '="' .. value .. '"', 1)
-    else
-        -- Insert before > or />
-        if tag:find("/>%s*$") then
-            tag = tag:gsub("/>%s*$", ' ' .. attrName .. '="' .. value .. '"/>', 1)
-        else
-            tag = tag:gsub(">%s*$", ' ' .. attrName .. '="' .. value .. '">', 1)
-        end
-    end
-    return tag
-end
-
--- Patch/Upsert in map placeables.xml by uniqueId (preserves comments + rest of file)
-local function upsertPlaceableByUniqueId(placeablesXmlFilename, uniqueId, attrs, insertCommentHeader)
-    local raw = readAllBytes(placeablesXmlFilename)
-    if raw == nil then
-        printError("Error: Could not read " .. tostring(placeablesXmlFilename))
+-- Upsert in map/config placeables.xml by uniqueId using XMLFile. This is robust (no truncation on error) and matches the original toolkit approach.
+function PlaceableToolkit:upsertPlaceableByUniqueIdXML(uniqueId, attrs)
+    local xmlFile = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
+    if xmlFile == nil then
+        printError("Error: Could not load map placeables config file")
         return false
     end
 
-    local bom = ""
-    if hasUtf8Bom(raw) then
-        bom = raw:sub(1,3)
-        raw = raw:sub(4)
-    end
-
-    local nl = detectNewline(raw)
-
-    local uidEsc = luaPatternEscape(uniqueId)
-    local startTagPattern = "(<placeable[^>]-uniqueId=\"" .. uidEsc .. "\"[^>]-/?>)"
-
-    local foundTag = raw:match(startTagPattern)
-    if foundTag ~= nil then
-        local newTag = foundTag
-        for k,v in pairs(attrs) do
-            newTag = setAttrInStartTag(newTag, k, v)
-        end
-        raw = raw:gsub(startTagPattern, newTag, 1)
-    else
-        -- Insert new entry before </placeables>
-        local insertPos = raw:find("</placeables>", 1, true)
-        if insertPos == nil then
-            printError("Error: </placeables> not found in " .. tostring(placeablesXmlFilename))
-            return false
+    local ok, err = pcall(function()
+        local foundKey = nil
+        for _, key in xmlFile:iterator("placeables.placeable") do
+            local configUniqueId = xmlFile:getString(key .. "#uniqueId")
+            if configUniqueId ~= nil and configUniqueId == uniqueId then
+                foundKey = key
+                break
+            end
         end
 
-        local block = ""
-        if insertCommentHeader then
-            block = block .. "    <!-- Mod Placeables -->" .. nl
+        if foundKey ~= nil then
+            -- Eintrag existiert: nur Position/Rotation überschreiben (wie gewünscht)
+            xmlFile:setString(foundKey .. "#position", attrs.position)
+            xmlFile:setString(foundKey .. "#rotation", attrs.rotation)
+
+            -- optional: falls Sie möchten, dass bei existierenden Einträgen
+            -- boughtWithFarmlandOverwrite erzwungen wird:
+            -- xmlFile:setBool(foundKey .. "#boughtWithFarmlandOverwrite", true)
+
+        else
+            -- Eintrag existiert nicht: komplett neu anlegen (Attribute in fixer Reihenfolge)
+            local n = xmlFile:getNumOfElements("placeables.placeable")
+            local newKey = string.format("placeables.placeable(%d)", n)
+
+            xmlFile:setString(newKey .. "#modName", attrs.modName)
+            xmlFile:setString(newKey .. "#filename", attrs.filename)
+            xmlFile:setString(newKey .. "#uniqueId", uniqueId)
+            xmlFile:setString(newKey .. "#position", attrs.position)
+            xmlFile:setString(newKey .. "#rotation", attrs.rotation)
+            -- boughtWithFarmlandOverwrite ist bool (empfohlen):
+            local bought = attrs.boughtWithFarmlandOverwrite
+            if type(bought) == "string" then
+                bought = (bought == "true" or bought == "1")
+            end
+            xmlFile:setBool(newKey .. "#boughtWithFarmlandOverwrite", bought == true)
         end
 
-        local line = '    <placeable'
-        for k,v in pairs(attrs) do
-            line = line .. ' ' .. k .. '="' .. v .. '"'
-        end
-        line = line .. '/>' .. nl
+        xmlFile:save()
+    end)
 
-        block = block .. line
+    -- Always release the file handle
+    xmlFile:delete()
 
-        raw = raw:sub(1, insertPos-1) .. block .. raw:sub(insertPos)
-    end
-
-    if not writeAllBytes(placeablesXmlFilename, bom .. raw) then
-        printError("Error: Could not write " .. tostring(placeablesXmlFilename))
+    if not ok then
+        printError("Error: Could not update placeables.xml: " .. tostring(err))
         return false
     end
 
@@ -909,7 +869,7 @@ function PlaceableToolkit:importModPlaceableRefAndCreateEntry()
         boughtWithFarmlandOverwrite = "true"
     }
 
-    local ok = upsertPlaceableByUniqueId(self.settings.placeablesConfigFilename, uniqueId, attrs, true)
+    local ok = self:upsertPlaceableByUniqueIdXML(uniqueId, attrs)
     if ok then
         print("Created map placeable entry for mod placeable: " .. uniqueId)
     end
@@ -947,7 +907,7 @@ function PlaceableToolkit:updateModPlacablesPosRot()
                 rotation = string.format("%.2f %.2f %.2f", radToDeg(rx), radToDeg(ry), radToDeg(rz))
             }
 
-            if upsertPlaceableByUniqueId(self.settings.placeablesConfigFilename, uniqueId, attrs, false) then
+            if self:upsertPlaceableByUniqueIdXML(uniqueId, attrs) then
                 updated = updated + 1
             end
         end
