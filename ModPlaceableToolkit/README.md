@@ -1,12 +1,142 @@
 ﻿# Erweiterung des Standard Placeable Toolkit
 
-Ziel ist es, das Tool zu erweitern damit das Platzieren von Mod Placeables unterstützt wird.
+Dieses Skript erweitert das **GIANTS Placeable Toolkit** im **GIANTS Editor (FS25)**, damit Sie **Mod-Placeables** als Referenz importieren und anschließend die **Position/Rotation** komfortabel in die **Map-`placeables.xml`** übernehmen können.
+
+Der Fokus liegt auf einem stabilen, „mapperfreundlichen“ Workflow:
+
+- Referenz-Objekte landen gesammelt in einer Gruppe `ModPlacables`
+- Einträge in `placeables.xml` werden über `uniqueId` wiedergefunden
+- Bei bestehenden Einträgen werden **nur `position` und `rotation`** überschrieben, damit **Sub-Tags** (z. B. `customImage`, spätere Erweiterungen) unangetastet bleiben
+
+---
 
 ## Ziele
 
-- Mod zip auswählen und automatisch auspacken
-- Mod xml auswählen und es wird automatisch eine Wrapper Gruppe erstellt und die korrekte i3d Datei referenziert
-  - Es werden automatisch Benutzer attribute erstellt um den Eintrag in der placeable.xml aktualisieren zu können.
-  - `uniqeid` wird als Bezug genommen
-- position und rotation automatisch mit Eintrag in placeable.xml aktualisieren
-- Einstellung zum angeben des Extracted Mod Verzeichnisses
+- Mod-Placeable-XML auswählen und automatisch:
+  - Wrapper-Node erstellen und die korrekte I3D **als Referenz** laden
+  - Benutzerattribute setzen (für spätere Updates)
+  - Eintrag in der Map-`placeables.xml` anlegen
+- **Position/Rotation** aus dem Editor in `placeables.xml` aktualisieren
+- Einstellung für das Verzeichnis mit entpackten Mods (`modExtractFolder`)
+- Optionaler „Entpacken“-Button (nur, wenn die Editor-API eine passende `Files.*unzip*` Funktion bereitstellt)
+
+---
+
+## Voraussetzungen
+
+- Farming Simulator 25 + GIANTS Editor (passende Version)
+- Empfehlung: Versionsverwaltung (Git) oder mindestens Backups der `placeables.xml`
+
+---
+
+## Installation
+
+1. Skriptdatei (z. B. `ModPlaceableToolkit.lua`) in Ihren Editor-Scripts-Ordner legen (entsprechend Ihrer Tool-Struktur).
+2. Settings-Datei (z. B. `placeableToolkit.xml`) neben/unterhalb der anderen Toolkit-Settings ablegen.
+3. Im GIANTS Editor das Toolkit öffnen und die Pfade in den Settings einmalig setzen.
+
+---
+
+## Einstellungen (Settings XML)
+
+Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweichen):
+
+- `placeablesConfigFilename`  
+  Pfad zur **Map/Config `placeables.xml`** (nicht Savegame).
+- `modFolder`  
+  Startordner für die Auswahl von Mod-ZIPs (optional).
+- `modExtractFolder`  
+  **Wichtig:** Root-Ordner, in dem Mods **entpackt** liegen sollen, Struktur:
+
+  ```txt
+  <modExtractFolder>/<ModName>/.../placeable.xml
+  ```
+
+  Beispiel:
+
+  ```txt
+  D:/FS25/ModDevelopment/ExtractedMods/FS25_MachineBarn/machineBarn.xml
+  ```
+
+---
+
+## Workflow (empfohlen): Mod manuell entpacken, dann XML auswählen
+
+1. Mod-ZIP extern entpacken (Explorer / 7-Zip) nach:
+
+   ```txt
+   <modExtractFolder>/<ModName>/
+   ```
+
+2. Im Toolkit: **Import Mod Placeable (XML auswählen)**  
+   → Sie wählen die gewünschte Placeable-XML aus dem entpackten Mod.
+3. Das Tool erzeugt:
+   - Gruppe `ModPlacables`, falls noch nicht vorhanden
+   - Wrapper-Node mit I3D-Referenz
+   - Benutzerattribute am Wrapper:
+     - `uniqueId` (Join-Key)
+     - `modName`
+     - `modPlaceableXml` (relativer Pfad im Mod, z. B. `xml/garageWood4er.xml`)
+4. Im GIANTS Editor ausrichten (verschieben/rotieren).
+5. **Update Position/Rotation** ausführen  
+   → schreibt die Werte in die Map-`placeables.xml`.
+
+---
+
+## Optional: Entpacken per Button (nur wenn unterstützt)
+
+Einige Editor-Versionen stellen ZIP-Funktionen über `Files.*` bereit. Falls verfügbar, kann ein Button die ZIP in:
+
+```txt
+<modExtractFolder>/<ModName>/
+```
+
+entpacken.
+
+Hinweis: In vielen Editor-Umgebungen ist `os.execute` aus Sicherheitsgründen nicht verfügbar. Deshalb ist das Entpacken aus Lua **nicht garantiert** und wird im Zweifel sauber mit einer Meldung abgebrochen.
+
+---
+
+## Verhalten beim Schreiben der `placeables.xml`
+
+- Das Tool verwendet `XMLFile.load(...):save()` (GIANTS-Standardmechanismus).
+- Kommentare bleiben in der Praxis erhalten; **Leerzeilen/Formatierung** können sich ändern.
+- **Attribut-Reihenfolge:** Damit die Ausgabe stabil bleibt, werden Attribute beim Erstellen **explizit in fester Reihenfolge gesetzt** (kein `pairs(attrs)`).
+- Bei bereits existierendem Eintrag (gleiche `uniqueId`) werden **nur `position` und `rotation`** überschrieben. Sub-Tags bleiben erhalten.
+
+Beispiel (neu erstellt):
+
+```xml
+<placeable modName="FS25_WoodShelterSet"
+           filename="$moddir$FS25_WoodShelterSet/xml/garageWood4er.xml"
+           uniqueId="placeabled7dfd7f2bb91ca3191a7cb3b4be6a6fd"
+           position="78.928 57.56 374.51"
+           rotation="0.00 60.00 0.00"
+           boughtWithFarmlandOverwrite="true"/>
+```
+
+---
+
+## Hinweise für die Veröffentlichung der Map
+
+- Die Gruppe `ModPlacables` dient nur als Editor-Referenz.
+- Vor Release:
+  - Gruppe löschen **oder**
+  - Gruppe unsichtbar machen / aus Export ausschließen (je nach Workflow/Projektstandard)
+
+---
+
+## Troubleshooting
+
+- **`placeables.xml` ist gesperrt / lässt sich nicht speichern:**  
+  Editor schließen, Datei im Editor/Explorer prüfen, ggf. aus Backup wiederherstellen.
+- **Rotation „stimmt nicht“:**  
+  Intern liefert `getWorldRotation()` Radiant; in der XML wird in Grad geschrieben → sicherstellen, dass umgerechnet wird.
+- **ZIP-Entpacken funktioniert nicht:**  
+  Wahrscheinlich keine `Files.*unzip*` Funktion verfügbar und `os.execute` gesperrt → manuell entpacken.
+
+---
+
+## Lizenz / Nutzung
+
+Interne Projekt-/Modding-Nutzung. Bitte beachten Sie die GIANTS EULA und die Lizenzbedingungen der verwendeten Mods.
