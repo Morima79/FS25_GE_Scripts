@@ -569,9 +569,9 @@ function PlaceableToolkit:getPreplacedConfigEntries()
     return entries
 end
 
--- =========================
+--=============================================================
 -- Mod Placeables (Map placeables.xml patching)
--- =========================
+--=============================================================
 
 local function normalizeSlashes(p)
     return (p or ""):gsub("\\", "/"):gsub("//+", "/")
@@ -922,10 +922,10 @@ end
 function PlaceableToolkit:validateModPlaceables()
     print("\nPlaceables: Start MOD validation")
 
-    -- 1) Mod-Nodes aus Gruppe ModPlacables sammeln
-    local modGroup = getChild(getRootNode(), "ModPlacables")
+    -- 1) Mod-Nodes aus Gruppe ModPlaceables sammeln
+    local modGroup = getChild(getRootNode(), "ModPlaceables")
     if modGroup == nil or modGroup == 0 then
-        print("Placeables: No 'ModPlacables' group found - skipping MOD validation")
+        print("Placeables: No 'ModPlaceables' group found - skipping MOD validation")
         return
     end
 
@@ -977,6 +977,11 @@ function PlaceableToolkit:validateModPlaceables()
 
     xmlFile:delete()
 
+    -- Wichtig: auch Scene-UniqueIds als "belegt" markieren, nicht nur XML
+    for uid, _ in pairs(modNodesByUid) do
+        allConfigUniqueIds[uid] = true
+    end
+
     -- 3) Scene -> XML: Node existiert, aber kein Mod-Entry in XML
     for uid, node in pairs(modNodesByUid) do
         if modEntriesByUid[uid] == nil then
@@ -1016,12 +1021,12 @@ function PlaceableToolkit:validateModPlaceables()
         end
     end
 
-    -- 4) XML -> Scene: Mod-Entry existiert, aber kein Node in ModPlacables
+    -- 4) XML -> Scene: Mod-Entry existiert, aber kein Node in ModPlaceables
     for uid, entry in pairs(modEntriesByUid) do
         if modNodesByUid[uid] == nil then
             YesNoDialog.show(
                 "Orphaned mod placeable entry",
-                string.format("The following mod placeable entry exists in placeables.xml but not in the map (ModPlacables):\n\nUniqueId: %s\nModName: %s\nFilename: %s\n\nDo you want to remove it from placeables.xml?",
+                string.format("The following mod placeable entry exists in placeables.xml but not in the map (ModPlaceables):\n\nUniqueId: %s\nModName: %s\nFilename: %s\n\nDo you want to remove it from placeables.xml?",
                     uid, tostring(entry.modName), tostring(entry.filename)),
                 function(yes)
                     if yes then
@@ -1032,7 +1037,7 @@ function PlaceableToolkit:validateModPlaceables()
         end
     end
 
-    -- 5) Duplicate uniqueId in ModPlacables
+    -- 5) Duplicate uniqueId in ModPlaceables
     for _, node in ipairs(duplicateUidNodes) do
         local uid = getUserAttribute(node, "uniqueId")
         local nodePath = EditorUtils.getNodeIndexPath(getRootNode(), node)
@@ -1078,7 +1083,7 @@ function PlaceableToolkit:validateModPlaceables()
         )
     end
 
-    -- 6) Missing uniqueId in ModPlacables
+    -- 6) Missing uniqueId in ModPlaceables
     for _, node in ipairs(missingUidNodes) do
         local nodePath = EditorUtils.getNodeIndexPath(getRootNode(), node)
 
