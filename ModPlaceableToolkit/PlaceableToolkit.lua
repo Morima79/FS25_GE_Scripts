@@ -1,5 +1,5 @@
 -- Author:mleithner
--- Name:PlaceableToolkit
+-- Name:Mod-PlaceableToolkit
 -- Namespace: local
 -- Description:
 -- Icon:iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABHNCSVQICAgIfAhkiAAAAdpJREFUOI21kr1rk1EUxn/nzZsQIYNTyCBUJJi8i92cFKlkS7V7jNA9g4vp0D9ASvI/CGLGQoeaRagtdA2FCuGFNkMQGohgwI8Kyf04DmlDG4gUwbPcy+WcH895ngv/s1rwugX+X4f1e6mkg0JBW6CL+oIFw/752hokk+qAx4UCiyAy//BzfV0xBh2Pcd0u7TimHEV8cw6vyv3TU1kI+FWrKcZgj450OByK7O2p9146xSLlKNKv1uJBoiuQ4FLy+caGkkphDg/50OlIYn8f773kcjkenpzQjmPJhqE4VT7n8/6agvPNTU8iwWR7m3Ycy6N+XzOZjACqqsLF5WM2SzmKpG+Mdns9qYKEAHjPZGdHJgcHPJlMSCaTYq1FderbxSkrZ2f8Bu6WSgT5PPR6hAA7W1tyXK/zyhhEBGPMTGE6nabRaMx8qtVqvFldleVmE2AKqILUQa21+u79WxERFRF5+WJdnXMi956hqP44n2CtFUCrF/6FV1MwxkgYhjN3lpaWGAwGfDr6MlNkzJ1rsc8DkEAQRMbjMYA451i5fTwz3NplADcPSDJdgSAIBND0rTQAo9GISqVymQjGGHZ3d58CCcBdfogUUKzX68fcoJrN5gMgBuxN+v9afwDko+FPXNsnygAAAABJRU5ErkJgggBcAEMAqK5DAUkLAIBcAFIARQBHAEkAUwBUAFIAWQBcAFUAUwBFAFIAXABTAC0AMQAtADUALQAyADEALQAxADkAMgA3ADMAMwA5ADIAMwAtADEAMAAyADMAOQAzADYAMgAxADQALQAyADAANAA2ADIANwA4ADMAOQAxAC0AMQAwADAAMQBfAEMAbABhAHMAcwBlAHMAXABDAEwAUwBJAEQAXAB7ADkAYQBjADkAZgBiAGUAMQAtAGUAMABhADIALQA0AGEAZAA2AC0AYgA0AGUAZQAtAGUAMgAxADIAMAAxADMAZQBhADkAMQA3AH0AXABJAG4AUAByAG8AYwBTAGUAcgB2AGUAcgAzADIAAAAAAG1sWOJMLgAAAHYDAAAAAAYAAAAAAAAAAAAAAAAAAADJPd4AYgBpAG4AAAASAE4AMQAAAAAAT1iUWRAAZGF0YQAAOgAJAAQA774HVzZtbFjiTC4AAAB8AwAAAAAKAAAAAAAAAAAAAAAAAAAAv33kAGQAYQB0AGEAAAAUAE4AMQAAAAAAaFg8XxAAbWFwcwAAOgAJAAQA774HV1VtbFjjTC4AAADFJAUAAAAFAAAAAAAAAAAAAAAAAAAA3hGOAG0AYQBwAHMAAAAUAFAAMQ==
@@ -88,7 +88,7 @@ end
 
 function PlaceableToolkit:generateUI()
     local frameRowSizer = UIRowLayoutSizer.new()
-    self.window = UIWindow.new(frameRowSizer, "Placeable Toolkit")
+    self.window = UIWindow.new(frameRowSizer, "Mod-Placeable Toolkit")
 
     local borderSizer = UIRowLayoutSizer.new()
     UIPanel.new(frameRowSizer, borderSizer, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
@@ -131,6 +131,17 @@ function PlaceableToolkit:generateUI()
     UIButton.new(rowSizer, "Create Placeable (Referenced)", function() self:createPlaceable(true) end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 5, 1)
     UIButton.new(rowSizer, "Create Placeable (Imported)", function() self:createPlaceable(false) end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15, 1)
 
+    --=================================================================
+    --Mod Extension
+    --=================================================================
+    title = UILabel.new(rowSizer, "Mod Placeables", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
+    title:setBold(true)
+    UIHorizontalLine.new(rowSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
+
+    UIButton.new(rowSizer, "Import Mod Placeable (Referenced) + Create Entry", function() self:importModPlaceableReferencedAndCreateEntry() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 5, 1)
+    UIButton.new(rowSizer, "Update ModPlacables Position/Rotation", function() self:updateModPlacablesPositionRotation() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15, 1)
+
+    -- Validate
     title = UILabel.new(rowSizer, "Validate", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
     title:setBold(true)
     UIHorizontalLine.new(rowSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
@@ -520,8 +531,275 @@ function PlaceableToolkit:getPreplacedConfigEntries()
     return entries
 end
 
+-- =========================
+-- Mod Placeables Extension
+-- =========================
+
+local function startsWith(str, prefix)
+    return str ~= nil and prefix ~= nil and str:sub(1, #prefix) == prefix
+end
+
+local function normalizeSlashes(p)
+    if p == nil then return nil end
+    p = p:gsub("\\", "/")
+    p = p:gsub("//+", "/")
+    return p
+end
+
+local function trimLeadingSlash(p)
+    if p == nil then return nil end
+    if p:sub(1,1) == "/" then
+        return p:sub(2)
+    end
+    return p
+end
+
+local function dirname(path)
+    path = normalizeSlashes(path)
+    return path:match("^(.*)/[^/]*$") or ""
+end
+
+local function basenameNoExt(path)
+    path = normalizeSlashes(path)
+    local name = path:match("([^/]+)$") or path
+    return (name:gsub("%.[^.]+$", ""))
+end
+
+local function radToDeg(r)
+    return (r or 0) * 180 / math.pi
+end
+
+local function fmtPos(x,y,z)
+    return string.format("%.3f %.3f %.3f", x or 0, y or 0, z or 0)
+end
+
+local function fmtRotDeg(rx,ry,rz)
+    return string.format("%.2f %.2f %.2f", radToDeg(rx), radToDeg(ry), radToDeg(rz))
+end
+
+function PlaceableToolkit:getOrCreateGroup(groupName)
+    local root = getRootNode()
+    local node = getChild(root, groupName)
+    if node == nil or node == 0 then
+        node = createTransformGroup(groupName)
+        link(root, node)
+    end
+    return node
+end
+
+-- Optional: ZIP entpacken (Windows). Falls GE/Engine eine Unzip-Funktion anbietet, nutzen Sie die zuerst.
+local function extractZipIfNeeded(zipFile, destDir)
+    zipFile = normalizeSlashes(zipFile)
+    destDir = normalizeSlashes(destDir)
+
+    -- Falls GIANTS Files API mal eine unzip-Funktion bietet, hier priorisieren (je nach Version).
+    if Files ~= nil and Files.unzip ~= nil then
+        Files.unzip(zipFile, destDir)
+        return true
+    end
+
+    -- Fallback: PowerShell Expand-Archive (Windows)
+    -- Achtung: GE muss os.execute erlauben (normalerweise ja).
+    local cmd = string.format('powershell -NoProfile -Command "Expand-Archive -Force \\"%s\\" \\"%s\\""',
+        zipFile:gsub('"','\\"'),
+        destDir:gsub('"','\\"')
+    )
+    local ok = os.execute(cmd)
+    return ok == true or ok == 0
+end
+
+-- Pfadauflösung für mod-basierte placeable xml -> i3d
+local function resolveI3DPathFromPlaceableXml(modRoot, placeableXmlAbs, i3dFilename)
+    modRoot = normalizeSlashes(modRoot)
+    placeableXmlAbs = normalizeSlashes(placeableXmlAbs)
+    i3dFilename = normalizeSlashes(i3dFilename)
+
+    if i3dFilename == nil then
+        return nil
+    end
+
+    -- Mod-Placeholder
+    if startsWith(i3dFilename, "$moddir$") then
+        local rel = trimLeadingSlash(i3dFilename:sub(9)) -- "$moddir$" = 8 chars, sub(9) -> rest
+        return modRoot .. "/" .. rel
+    end
+
+    -- Basegame-Placeholder (GIANTS-Logik aus dem Original)
+    if startsWith(i3dFilename, "$") then
+        -- z.B. $data/... (oder andere $-Pfade)
+        return gamePath .. i3dFilename:sub(2)
+    end
+
+    -- Relativ: typischerweise relativ zur placeable XML
+    local baseDir = dirname(placeableXmlAbs)
+    return baseDir .. "/" .. i3dFilename
+end
+
+local function makeRelativeToRoot(absPath, rootPath)
+    absPath = normalizeSlashes(absPath)
+    rootPath = normalizeSlashes(rootPath)
+    if startsWith(absPath, rootPath .. "/") then
+        return absPath:sub(#rootPath + 2)
+    end
+    return absPath -- fallback
+end
+
+-- erzeugt oder aktualisiert einen <placeable .../> Eintrag über uniqueId
+function PlaceableToolkit:upsertModPlaceableEntry(uniqueId, modName, modPlaceableXmlRel, worldNode)
+    local xmlFile = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
+    if xmlFile == nil then
+        printError("Error: Could not load map placeables config file")
+        return false
+    end
+
+    local foundKey = nil
+    for _, key in xmlFile:iterator("placeables.placeable") do
+        local configUniqueId = xmlFile:getString(key .. "#uniqueId")
+        if configUniqueId ~= nil and configUniqueId == uniqueId then
+            foundKey = key
+            break
+        end
+    end
+
+    if foundKey == nil then
+        local n = xmlFile:getNumOfElements("placeables.placeable")
+        foundKey = string.format("placeables.placeable(%d)", n)
+    end
+
+    local x,y,z = getWorldTranslation(worldNode)
+    local rx,ry,rz = getWorldRotation(worldNode)
+
+    xmlFile:setString(foundKey .. "#modName", modName)
+    -- Ihr gewünschtes Schema: $moddir$<ModName>/...
+    xmlFile:setString(foundKey .. "#filename", "$moddir$" .. modName .. "/" .. normalizeSlashes(modPlaceableXmlRel))
+    xmlFile:setString(foundKey .. "#uniqueId", uniqueId)
+    xmlFile:setString(foundKey .. "#position", fmtPos(x,y,z))
+    xmlFile:setString(foundKey .. "#rotation", fmtRotDeg(rx,ry,rz))
+    xmlFile:setBool(foundKey .. "#boughtWithFarmlandOverwrite", true)
+
+    xmlFile:save()
+    xmlFile:delete()
+    return true
+end
+
+-- Funktion 1: Mod Placeable importieren (Reference) + Eintrag anlegen
+function PlaceableToolkit:importModPlaceableReferencedAndCreateEntry()
+    -- 1) Mod-Zip wählen (oder Ordner)
+    local modZip = openFileDialog(self.settings.modFolder, "Mod ZIP|*.zip")
+    if string.isNilOrWhitespace(modZip) then
+        return
+    end
+    modZip = normalizeSlashes(modZip)
+    local modName = basenameNoExt(modZip)
+
+    -- 1) entpacken in Cache
+    local cacheRoot = normalizeSlashes(getAppDataPath() .. "GE_ModCache/")
+    local modRoot = cacheRoot .. modName
+
+    createFolder(modRoot) -- aus io.lua / Files.lua Umfeld (wie im Original geladen) :contentReference[oaicite:6]{index=6}
+
+    if not extractZipIfNeeded(modZip, modRoot) then
+        printError(string.format("Error: Could not extract mod zip '%s' to '%s'", modZip, modRoot))
+        return
+    end
+
+    -- 2) Placeable-XML wählen
+    local placeableXmlAbs = openFileDialog(modRoot, "Placeable XML File|*.xml")
+    if string.isNilOrWhitespace(placeableXmlAbs) then
+        return
+    end
+    placeableXmlAbs = normalizeSlashes(placeableXmlAbs)
+    local placeableXmlRel = makeRelativeToRoot(placeableXmlAbs, modRoot)
+
+    -- 2) i3d Pfad aus placeable xml
+    local xmlFile = XMLFile.load("modPlaceable", placeableXmlAbs)
+    if xmlFile == nil then
+        printError("Error: Could not load placeable xml")
+        return
+    end
+    if not xmlFile:hasProperty("placeable") then
+        printError("Error: Invalid placeable xml (root element must be 'placeable')")
+        xmlFile:delete()
+        return
+    end
+
+    local i3dFilename = xmlFile:getString("placeable.base.filename")
+    xmlFile:delete()
+
+    if i3dFilename == nil then
+        printError("Error: I3D filename not found at 'placeable.base.filename'")
+        return
+    end
+
+    local i3dAbs = resolveI3DPathFromPlaceableXml(modRoot, placeableXmlAbs, i3dFilename)
+    if i3dAbs == nil then
+        printError("Error: Could not resolve I3D path")
+        return
+    end
+
+    -- 2) I3D als Referenz laden
+    local i3dRef, failedReason = createI3DReference(i3dAbs, true)
+    if failedReason ~= LoadI3DFailedReason.NONE then
+        printError(string.format("Error: I3D %q could not be loaded", i3dAbs))
+        return
+    end
+
+    -- 3) Unter ModPlacables ablegen (und Node mit user attributes versehen)
+    local modGroup = self:getOrCreateGroup("ModPlacables")
+
+    local wrapperName = string.format("modPlaceable_%s", basenameNoExt(placeableXmlRel))
+    local wrapper = createTransformGroup(wrapperName)
+    link(modGroup, wrapper)
+    link(wrapper, i3dRef)
+
+    setLockedGroup(wrapper, true)
+
+    -- uniqueId: kompatibel/robust via Utils.getUniqueId (MD5-basiert) :contentReference[oaicite:7]{index=7}
+    local existing = {} -- mappingTable uniqueId->true
+    local mapEntries = self:getPreplacedConfigEntries() -- existierende preplaced IDs (aus Original) :contentReference[oaicite:8]{index=8}
+    for uid,_ in pairs(mapEntries) do
+        existing[uid] = true
+    end
+
+    local uniqueId = Utils.getUniqueId(placeableXmlRel, existing, "placeable")
+    setUserAttribute(wrapper, "uniqueId", UserAttributeType.STRING, uniqueId)
+    setUserAttribute(wrapper, "modName", UserAttributeType.STRING, modName)
+    setUserAttribute(wrapper, "modPlaceableXml", UserAttributeType.STRING, placeableXmlRel)
+
+    -- 4) Eintrag in Map placeables.xml erstellen (Position/Rotation initial aus aktuellem Stand)
+    self:upsertModPlaceableEntry(uniqueId, modName, placeableXmlRel, wrapper)
+
+    clearSelection()
+    addSelection(wrapper)
+    refreshViewport(true)
+
+    print(string.format("Mod placeable imported + entry created: modName=%s uniqueId=%s", modName, uniqueId))
+end
+
+-- Funktion 2: Position/Rotation für alle ModPlacables aktualisieren
+function PlaceableToolkit:updateModPlacablesPositionRotation()
+    local modGroup = getChild(getRootNode(), "ModPlacables")
+    if modGroup == nil or modGroup == 0 then
+        printError("Error: Group 'ModPlacables' not found")
+        return
+    end
+
+    local updated = 0
+    for i=0, getNumOfChildren(modGroup)-1 do
+        local node = getChildAt(modGroup, i)
+        local uniqueId = getUserAttribute(node, "uniqueId")
+        local modName = getUserAttribute(node, "modName")
+        local relXml = getUserAttribute(node, "modPlaceableXml")
+
+        if not string.isNilOrWhitespace(uniqueId) and not string.isNilOrWhitespace(modName) and not string.isNilOrWhitespace(relXml) then
+            if self:upsertModPlaceableEntry(uniqueId, modName, relXml, node) then
+                updated = updated + 1
+            end
+        end
+    end
+
+    print(string.format("Updated %d mod placeables in map config", updated))
+end
 
 PlaceableToolkit.new()
-
-
 
