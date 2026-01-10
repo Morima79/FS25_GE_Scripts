@@ -920,76 +920,81 @@ end
 
 -- Funktion 4: ModPlaceables Validieren
 function PlaceableToolkit:validateModPlaceables()
-    --=============================================================
-    -- ModPlaceables validation (modName entries)
-    --=============================================================
-    local function _normPath(p)
-        return (p or ""):gsub("\\", "/"):gsub("//+", "/")
-    end
-    local function _radToDeg(r)
-        return (r or 0) * 180 / math.pi
-    end
+    print("\nPlaceables: Start MOD validation")
 
-    local allConfigUniqueIds = {}
-    local modConfigEntries = {}
-
-    do
-        local cfg = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
-        if cfg ~= nil then
-            for _, key in cfg:iterator("placeables.placeable") do
-                local uid = cfg:getString(key .. "#uniqueId")
-                if uid ~= nil then
-                    allConfigUniqueIds[uid] = true
-                end
-
-                local modName = cfg:getString(key .. "#modName")
-                if modName ~= nil and uid ~= nil then
-                    if modConfigEntries[uid] == nil then
-                        modConfigEntries[uid] = { uniqueId = uid, modName = modName, key = key }
-                    else
-                        printError(string.format("Error: duplicate mod placeable uniqueId found in config. Ignoring '%s'", key))
-                    end
-                end
-            end
-            cfg:delete()
-        end
+    -- 1) Mod-Nodes aus Gruppe ModPlacables sammeln
+    local modGroup = getChild(getRootNode(), "ModPlacables")
+    if modGroup == nil or modGroup == 0 then
+        print("Placeables: No 'ModPlacables' group found - skipping MOD validation")
+        return
     end
 
-    local modNodes = {}
-    local duplicateModNodes = {}
-    local missingModUniqueIdNodes = {}
+    local modNodesByUid = {}
+    local duplicateUidNodes = {}
+    local missingUidNodes = {}
 
-    local modGroup = getChild(getRootNode(), "ModPlaceables")
-    if modGroup ~= nil and modGroup ~= 0 then
-        for i=0, getNumOfChildren(modGroup)-1 do
-            local node = getChildAt(modGroup, i)
-            local uid = getUserAttribute(node, "uniqueId")
-            if uid ~= nil then
-                if modNodes[uid] == nil then
-                    modNodes[uid] = { node = node, uniqueId = uid }
-                else
-                    table.insert(duplicateModNodes, node)
-                end
+    for i = 0, getNumOfChildren(modGroup) - 1 do
+        local node = getChildAt(modGroup, i)
+        local uid = getUserAttribute(node, "uniqueId")
+
+        if string.isNilOrWhitespace(uid) then
+            table.insert(missingUidNodes, node)
+        else
+            if modNodesByUid[uid] == nil then
+                modNodesByUid[uid] = node
             else
-                table.insert(missingModUniqueIdNodes, node)
+                table.insert(duplicateUidNodes, node)
             end
         end
     end
 
-    -- Nodes in scene but missing in config
-    for _, modNode in pairs(modNodes) do
-        local uid = modNode.uniqueId
-        if modConfigEntries[uid] == nil then
-            local node = modNode.node
+    -- 2) Mod-Entries aus placeables.xml sammeln + Set aller uniqueIds (für neue IDs)
+    local xmlFile = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
+    if xmlFile == nil then
+        printError("Error: Could not load map placeables config file")
+        return
+    end
+
+    local modEntriesByUid = {}
+    local allConfigUniqueIds = {}
+
+    for _, key in xmlFile:iterator("placeables.placeable") do
+        local uid = xmlFile:getString(key .. "#uniqueId")
+        if uid ~= nil then
+            allConfigUniqueIds[uid] = true
+        end
+
+        local modName = xmlFile:getString(key .. "#modName")
+        if not string.isNilOrWhitespace(modName) and not string.isNilOrWhitespace(uid) then
+            modEntriesByUid[uid] = {
+                key = key,
+                uniqueId = uid,
+                modName = modName,
+                filename = xmlFile:getString(key .. "#filename")
+            }
+        end
+    end
+
+    xmlFile:delete()
+
+    -- 3) Scene -> XML: Node existiert, aber kein Mod-Entry in XML
+    for uid, node in pairs(modNodesByUid) do
+        if modEntriesByUid[uid] == nil then
             local nodePath = EditorUtils.getNodeIndexPath(getRootNode(), node)
 
-            local modName = getUserAttribute(node, "modName")
-            local relXml  = getUserAttribute(node, "modPlaceableXml")
+            YesNoDialog.show(
+                "Missing mod placeable entry",
+                string.format("The following mod placeable exists in the map but not in placeables.xml:\n\nName: %s\nPath: %s\nUniqueId: %s\n\nDo you want to add it to placeables.xml?",
+                    getName(node), nodePath, uid),
+                function(yes)
+                    if not yes then return end
 
-            YesNoDialog.show("Missing mod placeable entry", string.format("The following mod placeable is not yet part of the maps config file:\n\nPath: %s\nUniqueId: %s\nmodName: %s\nxml: %s\n\nDo you want to add it?", nodePath, uid, tostring(modName), tostring(relXml)), function(yes)
-                if yes then
+                    local modName = getUserAttribute(node, "modName")
+                    local relXml  = getUserAttribute(node, "modPlaceableXml")
                     if string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(relXml) then
-                        MessageBox.show("Missing mod placeable attributes", "Cannot create config entry because user attributes 'modName' or 'modPlaceableXml' are missing.")
+                        MessageBox.show("Missing attributes", "Cannot create config entry because 'modName' or 'modPlaceableXml' is missing on the node.")
+                        clearSelection()
+                        addSelection(node)
                         return
                     end
 
@@ -998,50 +1003,61 @@ function PlaceableToolkit:validateModPlaceables()
 
                     local attrs = {
                         modName = modName,
-                        filename = "$moddir$" .. modName .. "/" .. _normPath(relXml),
+                        filename = "$moddir$" .. modName .. "/" .. normalizeSlashes(relXml),
                         uniqueId = uid,
                         position = string.format("%.3f %.3f %.3f", x,y,z),
-                        rotation = string.format("%.2f %.2f %.2f", _radToDeg(rx), _radToDeg(ry), _radToDeg(rz)),
+                        rotation = string.format("%.2f %.2f %.2f", radToDeg(rx), radToDeg(ry), radToDeg(rz)),
                         boughtWithFarmlandOverwrite = true
                     }
 
                     self:upsertPlaceableByUniqueIdXML(uid, attrs)
                 end
-            end)
+            )
         end
     end
 
-    -- Entries in config but missing in scene
-    for uid, entry in pairs(modConfigEntries) do
-        if modNodes[uid] == nil then
-            YesNoDialog.show("Mod placeable not defined in map", string.format("The following mod placeable is not part of the map anymore:\n\nUniqueId: %s\nmodName: %s\n\nDo you want to remove the entry from the config file?", uid, entry.modName), function(yes)
-                if yes then
-                    self:removeConfigEntry(uid)
+    -- 4) XML -> Scene: Mod-Entry existiert, aber kein Node in ModPlacables
+    for uid, entry in pairs(modEntriesByUid) do
+        if modNodesByUid[uid] == nil then
+            YesNoDialog.show(
+                "Orphaned mod placeable entry",
+                string.format("The following mod placeable entry exists in placeables.xml but not in the map (ModPlacables):\n\nUniqueId: %s\nModName: %s\nFilename: %s\n\nDo you want to remove it from placeables.xml?",
+                    uid, tostring(entry.modName), tostring(entry.filename)),
+                function(yes)
+                    if yes then
+                        self:removeModConfigEntry(uid)
+                    end
                 end
-            end)
+            )
         end
     end
 
-    -- Duplicate uniqueId in ModPlaceables group
-    for _, node in ipairs(duplicateModNodes) do
+    -- 5) Duplicate uniqueId in ModPlacables
+    for _, node in ipairs(duplicateUidNodes) do
         local uid = getUserAttribute(node, "uniqueId")
         local nodePath = EditorUtils.getNodeIndexPath(getRootNode(), node)
-        local original = modNodes[uid]
-        local originalPath = EditorUtils.getNodeIndexPath(getRootNode(), original.node)
+        local original = modNodesByUid[uid]
+        local originalPath = EditorUtils.getNodeIndexPath(getRootNode(), original)
 
-        YesNoDialog.show("Duplicate mod placeables uniqueId", string.format("The following mod placeable uses a uniqueId that is already in use:\n\nName: %s\nPath: %s\n\nUsed by:\n\nName: %s\nPath: %s\n\nDo you want to assign a new uniqueId?", getName(node), nodePath, getName(original.node), originalPath), function(yes)
-            if yes then
+        YesNoDialog.show(
+            "Duplicate mod placeable uniqueId",
+            string.format("The following mod placeable uses a uniqueId that is already in use:\n\nName: %s\nPath: %s\nUniqueId: %s\n\nUsed by:\n\nName: %s\nPath: %s\n\nDo you want to assign a new uniqueId and create/update the config entry?",
+                getName(node), nodePath, uid, getName(original), originalPath),
+            function(yes)
+                if not yes then return end
+
                 local modName = getUserAttribute(node, "modName")
                 local relXml  = getUserAttribute(node, "modPlaceableXml")
                 local seed = relXml or getName(node)
 
-                local newUniqueId = Utils.getUniqueId(seed, allConfigUniqueIds, "placeable")
-                allConfigUniqueIds[newUniqueId] = true
-
-                setUserAttribute(node, "uniqueId", UserAttributeType.STRING, newUniqueId)
+                local newUid = Utils.getUniqueId(seed, allConfigUniqueIds, "placeable")
+                allConfigUniqueIds[newUid] = true
+                setUserAttribute(node, "uniqueId", UserAttributeType.STRING, newUid)
 
                 if string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(relXml) then
-                    MessageBox.show("Missing mod placeable attributes", "Cannot create config entry because user attributes 'modName' or 'modPlaceableXml' are missing.")
+                    MessageBox.show("Missing attributes", "Cannot create config entry because 'modName' or 'modPlaceableXml' is missing on the node.")
+                    clearSelection()
+                    addSelection(node)
                     return
                 end
 
@@ -1050,33 +1066,41 @@ function PlaceableToolkit:validateModPlaceables()
 
                 local attrs = {
                     modName = modName,
-                    filename = "$moddir$" .. modName .. "/" .. _normPath(relXml),
-                    uniqueId = newUniqueId,
+                    filename = "$moddir$" .. modName .. "/" .. normalizeSlashes(relXml),
+                    uniqueId = newUid,
                     position = string.format("%.3f %.3f %.3f", x,y,z),
-                    rotation = string.format("%.2f %.2f %.2f", _radToDeg(rx), _radToDeg(ry), _radToDeg(rz)),
+                    rotation = string.format("%.2f %.2f %.2f", radToDeg(rx), radToDeg(ry), radToDeg(rz)),
                     boughtWithFarmlandOverwrite = true
                 }
-                self:upsertPlaceableByUniqueIdXML(newUniqueId, attrs)
+
+                self:upsertPlaceableByUniqueIdXML(newUid, attrs)
             end
-        end)
+        )
     end
 
-    -- Missing uniqueId in ModPlaceables group
-    for _, node in ipairs(missingModUniqueIdNodes) do
+    -- 6) Missing uniqueId in ModPlacables
+    for _, node in ipairs(missingUidNodes) do
         local nodePath = EditorUtils.getNodeIndexPath(getRootNode(), node)
-        YesNoDialog.show("Missing mod placeable uniqueId", string.format("The following mod placeable has no uniqueId assigned:\n\nName: %s\nPath: %s\n\nDo you want to assign a uniqueId and create a config entry?", getName(node), nodePath), function(yes)
-            if yes then
+
+        YesNoDialog.show(
+            "Missing mod placeable uniqueId",
+            string.format("The following mod placeable has no uniqueId assigned:\n\nName: %s\nPath: %s\n\nDo you want to assign a uniqueId and create a config entry?",
+                getName(node), nodePath),
+            function(yes)
+                if not yes then return end
+
                 local modName = getUserAttribute(node, "modName")
                 local relXml  = getUserAttribute(node, "modPlaceableXml")
                 local seed = relXml or getName(node)
 
-                local newUniqueId = Utils.getUniqueId(seed, allConfigUniqueIds, "placeable")
-                allConfigUniqueIds[newUniqueId] = true
-
-                setUserAttribute(node, "uniqueId", UserAttributeType.STRING, newUniqueId)
+                local newUid = Utils.getUniqueId(seed, allConfigUniqueIds, "placeable")
+                allConfigUniqueIds[newUid] = true
+                setUserAttribute(node, "uniqueId", UserAttributeType.STRING, newUid)
 
                 if string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(relXml) then
-                    MessageBox.show("Missing mod placeable attributes", "Cannot create config entry because user attributes 'modName' or 'modPlaceableXml' are missing.")
+                    MessageBox.show("Missing attributes", "Cannot create config entry because 'modName' or 'modPlaceableXml' is missing on the node.")
+                    clearSelection()
+                    addSelection(node)
                     return
                 end
 
@@ -1085,18 +1109,39 @@ function PlaceableToolkit:validateModPlaceables()
 
                 local attrs = {
                     modName = modName,
-                    filename = "$moddir$" .. modName .. "/" .. _normPath(relXml),
-                    uniqueId = newUniqueId,
+                    filename = "$moddir$" .. modName .. "/" .. normalizeSlashes(relXml),
+                    uniqueId = newUid,
                     position = string.format("%.3f %.3f %.3f", x,y,z),
-                    rotation = string.format("%.2f %.2f %.2f", _radToDeg(rx), _radToDeg(ry), _radToDeg(rz)),
+                    rotation = string.format("%.2f %.2f %.2f", radToDeg(rx), radToDeg(ry), radToDeg(rz)),
                     boughtWithFarmlandOverwrite = true
                 }
 
-                self:upsertPlaceableByUniqueIdXML(newUniqueId, attrs)
+                self:upsertPlaceableByUniqueIdXML(newUid, attrs)
             end
-        end)
+        )
     end
 
+    print("Placeables: Finished MOD validation\n")
+end
+
+function PlaceableToolkit:removeModConfigEntry(uniqueId)
+    local xmlFile = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
+    if xmlFile == nil then
+        printError("Error: Could not load map placeables config file")
+        return
+    end
+
+    for _, key in xmlFile:iterator("placeables.placeable") do
+        local uid = xmlFile:getString(key .. "#uniqueId")
+        local modName = xmlFile:getString(key .. "#modName")
+        if uid ~= nil and uid == uniqueId and not string.isNilOrWhitespace(modName) then
+            xmlFile:removeProperty(key)
+            break
+        end
+    end
+
+    xmlFile:save()
+    xmlFile:delete()
 end
 
 PlaceableToolkit.new()
