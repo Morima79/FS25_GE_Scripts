@@ -26,10 +26,10 @@ source("ui/MessageBox.lua")
 source("ui/YesNoDialog.lua")
 
 PlaceableToolkit = {}
-PlaceableToolkit.WINDOW_WIDTH = 400
+PlaceableToolkit.WINDOW_WIDTH = 600
 PlaceableToolkit.WINDOW_HEIGHT = -1
 
-PlaceableToolkit.SETTINGS_PATH = getAppDataPath() .. "placeableToolkit.xml"
+PlaceableToolkit.SETTINGS_PATH = getAppDataPath() .. "modPlaceableToolkit.xml"
 
 function PlaceableToolkit.new()
     local self = setmetatable({}, {__index=PlaceableToolkit})
@@ -42,6 +42,7 @@ function PlaceableToolkit.new()
 
     self.settings = {
         modFolder = gamePath,
+        modExtractFolder = getAppDataPath() .. "GE_ModCache/",
         placeablesConfigFilename = gamePath .. "data/maps/mapUS/config/placeables.xml",
         lastPlaceableConfig = ""
     }
@@ -66,6 +67,7 @@ function PlaceableToolkit:loadSettings()
     end
 
     self.settings.modFolder = xmlFile:getString("settings.modFolder", self.settings.modFolder)
+    self.settings.modExtractFolder = xmlFile:getString("settings.modExtractFolder", self.settings.modExtractFolder)
     self.settings.placeablesConfigFilename = xmlFile:getString("settings.placeablesConfig", self.settings.placeablesConfigFilename)
     self.settings.lastPlaceableConfig = xmlFile:getString("settings.lastPlaceableConfig", self.settings.lastPlaceableConfig)
 
@@ -79,6 +81,7 @@ function PlaceableToolkit:saveSettings()
     end
 
     xmlFile:setString("settings.modFolder", self.settings.modFolder)
+    xmlFile:setString("settings.modExtractFolder", self.settings.modExtractFolder)
     xmlFile:setString("settings.placeablesConfig", self.settings.placeablesConfigFilename)
     xmlFile:setString("settings.lastPlaceableConfig", self.settings.lastPlaceableConfig)
 
@@ -128,20 +131,40 @@ function PlaceableToolkit:generateUI()
     title = UILabel.new(rowSizer, "Creation", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
     title:setBold(true)
     UIHorizontalLine.new(rowSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
-    UIButton.new(rowSizer, "Create Placeable (Referenced)", function() self:createPlaceable(true) end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 5, 1)
+    UIButton.new(rowSizer, "Create Placeable (Referenced)", function() self:createPlaceable(true) end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15, 1)
     UIButton.new(rowSizer, "Create Placeable (Imported)", function() self:createPlaceable(false) end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15, 1)
 
-    --=================================================================
+    --=============================================================
     --Mod Extension
-    --=================================================================
+    --=============================================================
+    title = UILabel.new(rowSizer, "Mod Extract Folder", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
+    title:setBold(true)
+    UIHorizontalLine.new(rowSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
+
+    local modExtractFolderColumnLayout = UIColumnLayoutSizer.new()
+    UIPanel.new(rowSizer, modExtractFolderColumnLayout, -1, -1, -1, -1, BorderDirection.BOTTOM, 10)
+    self.modExtractFolderText = UITextArea.new(modExtractFolderColumnLayout, self.settings.modExtractFolder, TextAlignment.LEFT, true, false, -1, -1, -1, -1, BorderDirection.RIGHT, 5, 1)
+    local onSelectModExtractFolder = function()
+        local folder = openDirDialog(self.settings.modExtractFolder)
+        self:setModExtractFolder(folder)
+    end
+    UIButton.new(modExtractFolderColumnLayout, "🗁", onSelectModExtractFolder, nil, -1, -1, 25, -1)
+    local onClearModExtractFolder = function()
+        self:setModExtractFolder(getAppDataPath() .. "GE_ModCache/")
+    end
+    UIButton.new(modExtractFolderColumnLayout, "X", onClearModExtractFolder, nil, -1, -1, 25, -1)
+
     title = UILabel.new(rowSizer, "Mod Placeables", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
     title:setBold(true)
     UIHorizontalLine.new(rowSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
 
-    UIButton.new(rowSizer, "Import Mod Placeable (Referenced) + Create Entry", function() self:importModPlaceableRefAndCreateEntry() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 5, 1)
+    UIButton.new(rowSizer, "Extract Mod ZIP to Extract Folder", function() self:extractModZipToExtractFolder() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15, 1)
+    UIButton.new(rowSizer, "Import Mod Placeable XML (from Extract Folder)", function() self:importModPlaceableRefAndCreateEntry() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15, 1)
     UIButton.new(rowSizer, "Update ModPlacables Position/Rotation", function() self:updateModPlacablesPosRot() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15, 1)
 
-    -- Validate
+    --=============================================================
+    --Validate
+    --=============================================================
     title = UILabel.new(rowSizer, "Validate", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
     title:setBold(true)
     UIHorizontalLine.new(rowSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
@@ -178,6 +201,19 @@ function PlaceableToolkit:setModFolder(folder)
 
     if self.modFolderText ~= nil then
         self.modFolderText:setValue(folder)
+        self:saveSettings()
+    end
+end
+
+function PlaceableToolkit:setModExtractFolder(folder)
+    if string.isNilOrWhitespace(folder) then
+        return
+    end
+
+    self.settings.modExtractFolder = folder
+
+    if self.modExtractFolderText ~= nil then
+        self.modExtractFolderText:setValue(folder)
         self:saveSettings()
     end
 end
@@ -549,7 +585,7 @@ local function fmtPos(x,y,z) return string.format("%.3f %.3f %.3f", x or 0, y or
 local function fmtRotDeg(rx,ry,rz) return string.format("%.2f %.2f %.2f", radToDeg(rx), radToDeg(ry), radToDeg(rz)) end
 
 local function readAllBytes(filename)
-    local f = io.open(filename, "rb")
+    local f = io.open(filename, "wb")
     if f == nil then return nil end
     local data = f:read("*all")
     f:close()
@@ -657,6 +693,28 @@ function PlaceableToolkit:getOrCreateGroup(groupName)
     return node
 end
 
+local function psSingleQuote(s)
+    -- PowerShell single-quoted string: ' wird als '' escaped
+    s = (s or ""):gsub("'", "''")
+    return "'" .. s .. "'"
+end
+
+local function extractZip(zipFile, destDir)
+    -- optional: Backslashes sind unter Windows unkritischer als /
+    zipFile = (zipFile or ""):gsub("/", "\\")
+    destDir = (destDir or ""):gsub("/", "\\")
+
+    local cmd = string.format(
+        'powershell -NoProfile -Command "New-Item -ItemType Directory -Force -Path %s | Out-Null; Expand-Archive -Force -LiteralPath %s -DestinationPath %s',
+        psSingleQuote(destDir),
+        psSingleQuote(zipFile),
+        psSingleQuote(destDir)
+    )
+
+    local ok = os.execute(cmd)
+    return ok == true or ok == 0
+end
+
 -- ZIP entpacken (Windows fallback). Wenn Ihre GE-Version eine Unzip-API bietet, bevorzugen.
 local function extractZipIfNeeded(zipFile, destDir)
     zipFile = normalizeSlashes(zipFile)
@@ -667,12 +725,57 @@ local function extractZipIfNeeded(zipFile, destDir)
         return true
     end
 
-    local cmd = string.format(
-        'powershell -NoProfile -Command "Expand-Archive -Force \\"%s\\" \\"%s\\""',
-        zipFile:gsub('"','\\"'), destDir:gsub('"','\\"')
-    )
-    local ok = os.execute(cmd)
-    return ok == true or ok == 0
+--     local cmd = string.format(
+--         'powershell -NoProfile -Command "Expand-Archive -Force \"%s\" \"%s\"',
+--         zipFile:gsub('"','\\"'), destDir:gsub('"','\\"')
+--     )
+--     local ok = os.execute(cmd)
+    return extractZip(zipFile, destDir)
+end
+
+
+local function extractZipIfPossible(zipFile, destDir)
+    zipFile = normalizeSlashes(zipFile)
+    destDir = normalizeSlashes(destDir)
+
+    -- mögliche GIANTS-Funktionsnamen (je nach Version)
+    local unzipFn =
+        (Files and (Files.unzip or Files.unzipFile or Files.extractZip or Files.extractArchive or Files.extract)) or nil
+
+    if unzipFn == nil then
+        printError("ZIP-Extraktion nicht verfügbar: In dieser GE-Version gibt es keine Files.*unzip* Funktion (und os.execute ist gesperrt). Bitte ZIP manuell entpacken.")
+        return false
+    end
+
+    local ok, err = pcall(unzipFn, zipFile, destDir)
+    if not ok then
+        printError(("ZIP-Extraktion fehlgeschlagen: %s"):format(tostring(err)))
+        return false
+    end
+
+    return true
+end
+
+-- Funktion 1: Mod auswählen und auspacken
+function PlaceableToolkit:extractModZipToExtractFolder()
+    -- ZIP auswählen
+    local zipFile = openFileDialog(self.settings.modFolder, "Mod ZIP|*.zip")
+    if string.isNilOrWhitespace(zipFile) then return end
+    zipFile = normalizeSlashes(zipFile)
+
+    -- Modname aus ZIP-Dateiname
+    local modName = zipFile:match("([^/]+)%.zip$") or "UNKNOWN_MOD"
+
+    -- Ziel: <modExtractFolder>/<modName>/
+    local destRoot = normalizeSlashes(self.settings.modExtractFolder or (getAppDataPath() .. "GE_ModCache/"))
+    if destRoot:sub(-1) ~= "/" then destRoot = destRoot .. "/" end
+    local destDir = destRoot .. modName
+
+    createFolder(destDir)
+
+    if extractZipIfPossible(zipFile, destDir) then
+        print(("Mod entpackt nach: %s"):format(destDir))
+    end
 end
 
 local function dirname(path)
@@ -699,33 +802,42 @@ end
 local function makeRelativeToRoot(absPath, rootPath)
     absPath = normalizeSlashes(absPath)
     rootPath = normalizeSlashes(rootPath)
-    if absPath:sub(1, #rootPath) == rootPath .. "/" then
+    local tmp = absPath:sub(1, #rootPath)
+    if tmp == rootPath then
         return absPath:sub(#rootPath+1)
     end
     return absPath
 end
 
+local function splitFirstPathSegment(relPath)
+    relPath = normalizeSlashes(relPath)
+    local first, rest = relPath:match("^([^/]+)/?(.*)$")
+    if first == nil then return nil, nil end
+    if rest == "" then rest = nil end
+    return first, rest
+end
+
+-- Funktion 2: Import Mod aus entpacktem Ordner
 function PlaceableToolkit:importModPlaceableRefAndCreateEntry()
-    -- 1) Mod ZIP wählen
-    local modZip = openFileDialog(self.settings.modFolder, "Mod ZIP|*.zip")
-    if string.isNilOrWhitespace(modZip) then return end
-    modZip = normalizeSlashes(modZip)
+    -- Startordner ist der Entpack-Ordner (Setting)
+    local extractRoot = normalizeSlashes(self.settings.modExtractFolder or (getAppDataPath() .. "GE_ModCache/"))
+    if extractRoot:sub(-1) ~= "/" then extractRoot = extractRoot .. "/" end
 
-    local modName = modZip:match("([^/]+)%.zip$") or "UNKNOWN_MOD"
-    local cacheRoot = normalizeSlashes(getAppDataPath() .. "GE_ModCache/")
-    local modRoot = cacheRoot .. modName
-    createFolder(modRoot)
+    -- 1) direkt XML auswählen (damit man auch manuell entpackte Mods nutzen kann)
+    local placeableXmlAbs = openFileDialog(extractRoot, "Placeable XML File|*.xml")
+    if string.isNilOrWhitespace(placeableXmlAbs) then return end
+    placeableXmlAbs = normalizeSlashes(placeableXmlAbs)
 
-    if not extractZipIfNeeded(modZip, modRoot) then
-        printError("Error: Could not extract mod zip")
+    -- 2) modName + relativer Pfad im Mod aus dem Dateipfad ableiten
+    local relToExtract = makeRelativeToRoot(placeableXmlAbs, extractRoot) -- z.B. FS25_ModName/xml/garage.xml
+    local modName, placeableXmlRel = splitFirstPathSegment(relToExtract)
+
+    if string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(placeableXmlRel) then
+        printError("Konnte modName/relativen XML-Pfad nicht ableiten. Erwartet wird: <modExtractFolder>/<ModName>/.../file.xml")
         return
     end
 
-    -- 2) Placeable-XML wählen (im entpackten Mod)
-    local placeableXmlAbs = openFileDialog(modRoot, "Placeable XML File|*.xml")
-    if string.isNilOrWhitespace(placeableXmlAbs) then return end
-    placeableXmlAbs = normalizeSlashes(placeableXmlAbs)
-    local placeableXmlRel = makeRelativeToRoot(placeableXmlAbs, modRoot)
+    local modRoot = extractRoot .. modName
 
     -- base.filename auslesen
     local xmlFile = XMLFile.load("modPlaceable", placeableXmlAbs)
@@ -759,10 +871,6 @@ function PlaceableToolkit:importModPlaceableRefAndCreateEntry()
     link(wrapper, i3dRef)
     setLockedGroup(wrapper, true)
 
-    -- initial an Kamera-Position setzen (wie GIANTS-Toolkit)
-    local x, y, z = localToWorld(getCamera(), 0, 0, -75)
-    setWorldTranslation(wrapper, x, y, z)
-
     -- uniqueId erzeugen (GIANTS-üblich: MD5-basiert)
     local existing = {}
     for uid,_ in pairs(self:getPreplacedConfigEntries()) do existing[uid] = true end
@@ -771,6 +879,22 @@ function PlaceableToolkit:importModPlaceableRefAndCreateEntry()
     setUserAttribute(wrapper, "uniqueId", UserAttributeType.STRING, uniqueId)
     setUserAttribute(wrapper, "modName", UserAttributeType.STRING, modName)
     setUserAttribute(wrapper, "modPlaceableXml", UserAttributeType.STRING, placeableXmlRel)
+
+    -- initial an Kamera-Position setzen (wie GIANTS-Toolkit)
+    local x, y, z = localToWorld(getCamera(), 0, 0, -75)
+    local dirX, dirY, dirZ = localDirectionToWorld(getCamera(), 0, 0, -1)
+    local cx, cy, cz = getWorldTranslation(getCamera())
+
+    local target = {}
+    target.findTerrainPositionCallback = function(_, hitObjectId, hx, hy, hz, distance)
+        x, y, z = hx, hy, hz
+    end
+    raycastAll(cx, cy, cz, dirX, dirY, dirZ, 500, "findTerrainPositionCallback", target, CollisionFlag.TERRAIN)
+    setWorldTranslation(wrapper, x, y, z)
+
+    clearSelection()
+    addSelection(wrapper)
+    refreshViewport(true)
 
     -- 4) Eintrag in Ihre Map placeables.xml (textuell, kommentarschonend)
     local px,py,pz = getWorldTranslation(wrapper)
@@ -787,12 +911,11 @@ function PlaceableToolkit:importModPlaceableRefAndCreateEntry()
 
     local ok = upsertPlaceableByUniqueId(self.settings.placeablesConfigFilename, uniqueId, attrs, true)
     if ok then
-        clearSelection(); addSelection(wrapper); refreshViewport(true)
         print("Created map placeable entry for mod placeable: " .. uniqueId)
     end
 end
 
--- Funktion 2: Position/Rotation für alle ModPlacables aktualisieren
+-- Funktion 3: Position/Rotation für alle ModPlacables aktualisieren
 function PlaceableToolkit:updateModPlacablesPosRot()
     local modGroup = getChild(getRootNode(), "ModPlacables")
     if modGroup == nil or modGroup == 0 then
