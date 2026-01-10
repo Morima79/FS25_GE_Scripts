@@ -4,7 +4,7 @@ Dieses Skript erweitert das **GIANTS Placeable Toolkit** im **GIANTS Editor (FS2
 
 Der Fokus liegt auf einem stabilen, „mapperfreundlichen“ Workflow:
 
-- Referenz-Objekte landen gesammelt in einer Gruppe `ModPlacables`
+- Referenz-Objekte landen gesammelt in einer Gruppe `ModPlaceables`
 - Einträge in `placeables.xml` werden über `uniqueId` wiedergefunden
 - Bei bestehenden Einträgen werden **nur `position` und `rotation`** überschrieben, damit **Sub-Tags** (z. B. `customImage`, spätere Erweiterungen) unangetastet bleiben
 
@@ -71,7 +71,7 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
 2. Im Toolkit: **Import Mod Placeable (XML auswählen)**  
    → Sie wählen die gewünschte Placeable-XML aus dem entpackten Mod.
 3. Das Tool erzeugt:
-   - Gruppe `ModPlacables`, falls noch nicht vorhanden
+   - Gruppe `ModPlaceables`, falls noch nicht vorhanden
    - Wrapper-Node mit I3D-Referenz
    - Benutzerattribute am Wrapper:
      - `uniqueId` (Join-Key)
@@ -119,7 +119,7 @@ Beispiel (neu erstellt):
 
 ## Hinweise für die Veröffentlichung der Map
 
-- Die Gruppe `ModPlacables` dient nur als Editor-Referenz.
+- Die Gruppe `ModPlaceables` dient nur als Editor-Referenz.
 - Vor Release:
   - Gruppe löschen **oder**
   - Gruppe unsichtbar machen / aus Export ausschließen (je nach Workflow/Projektstandard)
