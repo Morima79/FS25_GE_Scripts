@@ -301,8 +301,7 @@ function PlaceableToolkit:validatePlaceables()
             local callback = getUserAttribute(parentId, "onCreate")
             if callback == "Placeable.onCreate" then
                 MessageBox.show("Nested Placeable", string.format("The following preplaced placeable is nested in another preplaced placeable:\n\nName: %s\nPath: %s\n\nPlease readjust the hierarchy!", getName(node), nodePath))
-                clearSelection()
-                addSelection(node)
+                selectAndRefresh(node)
                 printError("Placeables: Validation Error. Please fix the issue and rerun validation again!\n")
                 return
             end
@@ -319,14 +318,12 @@ function PlaceableToolkit:validatePlaceables()
             local aiSplineNode = EditorUtils.getNodeByIndexPath(aiSplineIndex, node)
             if aiSplineNode == nil then
                 MessageBox.show("Invalid AI Spline Node", string.format("The following preplaced placeable references to a \naiSplines index path '%s' but node does not exist:\n\nName: %s\nPath: %s\n\nPlease adjust user attribute value 'aiSplines' or remove the user attribute!", aiSplineIndex, getName(node), nodePath))
-                clearSelection()
-                addSelection(node)
+                selectAndRefresh(node)
                 printError("Placeables: Validation Error. Please fix the issue and rerun validation again!\n")
                 return
             elseif getName(aiSplineNode) ~= "aiSplines" then
                 MessageBox.show("Invalid AI Spline Node", string.format("The following preplaced placeable references to a \naiSplines index path '%s' but node does not match naming schema:\n\nName: %s\nPath: %s\n\nPlease adjust user attribute value 'aiSplines' or rename the node to 'aiSplines'!", aiSplineIndex, getName(node), nodePath))
-                clearSelection()
-                addSelection(node)
+                selectAndRefresh(node)
                 printError("Placeables: Validation Error. Please fix the issue and rerun validation again!\n")
                 return
             end
@@ -483,9 +480,7 @@ function PlaceableToolkit:createPlaceable(isReferenced)
     raycastAll(cx, cy, cz, dirX, dirY, dirZ, 500, "findTerrainPositionCallback", target, CollisionFlag.TERRAIN)
     setWorldTranslation(rootNode, x, y, z)
 
-    clearSelection()
-    addSelection(rootNode)
-    refreshViewport(true)
+    selectAndRefresh(rootNode)
 
     print(string.format("Created new placeable '%s'", name))
 end
@@ -632,6 +627,11 @@ local function buildAttrsFromModNode(node, uniqueId)
     }
 end
 
+local function selectAndRefresh(node)
+    clearSelection()
+    addSelection(node)
+    refreshViewport(true)
+end
 
 -- Upsert in map/config placeables.xml by uniqueId using XMLFile. This is robust (no truncation on error) and matches the original toolkit approach.
 function PlaceableToolkit:upsertPlaceableByUniqueIdXML(uniqueId, attrs)
@@ -877,9 +877,7 @@ function PlaceableToolkit:importModPlaceableRefAndCreateEntry()
     raycastAll(cx, cy, cz, dirX, dirY, dirZ, 500, "findTerrainPositionCallback", target, CollisionFlag.TERRAIN)
     setWorldTranslation(wrapper, x, y, z)
 
-    clearSelection()
-    addSelection(wrapper)
-    refreshViewport(true)
+    selectAndRefresh(wrapper)
 
     -- 4) Eintrag in Ihre Map placeables.xml (textuell, kommentarschonend)
     local attrs, err = self:buildAttrsFromModNode(wrapper, uniqueId)
@@ -1006,8 +1004,7 @@ function PlaceableToolkit:validateModPlaceables()
                     local relXml  = getUserAttribute(node, "modPlaceableXml")
                     if string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(relXml) then
                         MessageBox.show("Missing attributes", "Cannot create config entry because 'modName' or 'modPlaceableXml' is missing on the node.")
-                        clearSelection()
-                        addSelection(node)
+                        selectAndRefresh(node)
                         return
                     end
 
@@ -1035,9 +1032,9 @@ function PlaceableToolkit:validateModPlaceables()
                     if yes then
                         local ok, result = self:recreateModPlaceableNodeFromConfig(entry)
                         if ok then
-                            clearSelection()
-                            addSelection(result) -- wrapper node
-                            refreshViewport(true)
+                            modNodesByUid[uid] = result
+                            allConfigUniqueIds[uid] = true
+                            selectAndRefresh(result)
                             MessageBox.show("Recreated", "Reference node was recreated under 'ModPlaceables'.")
                         else
                             MessageBox.show("Recreate failed", tostring(result))
@@ -1094,8 +1091,7 @@ function PlaceableToolkit:validateModPlaceables()
 
                 if string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(relXml) then
                     MessageBox.show("Missing attributes", "Cannot create config entry because 'modName' or 'modPlaceableXml' is missing on the node.")
-                    clearSelection()
-                    addSelection(node)
+                    selectAndRefresh(node)
                     return
                 end
 
@@ -1130,8 +1126,7 @@ function PlaceableToolkit:validateModPlaceables()
 
                 if string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(relXml) then
                     MessageBox.show("Missing attributes", "Cannot create config entry because 'modName' or 'modPlaceableXml' is missing on the node.")
-                    clearSelection()
-                    addSelection(node)
+                    selectAndRefresh(node)
                     return
                 end
 
