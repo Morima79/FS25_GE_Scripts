@@ -565,10 +565,6 @@ function PlaceableToolkit:getPreplacedConfigEntries()
     return entries
 end
 
-
-
-
-
 --=============================================================
 -- Mod Placeables (Map placeables.xml patching)
 --=============================================================
@@ -611,6 +607,7 @@ local function buildAttrsFromModNode(node, uniqueId)
     local relXml  = getUserAttribute(node, "modPlaceableXml")
 
     if string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(relXml) then
+        selectAndRefresh(node)
         return nil, "Missing user attributes 'modName' or 'modPlaceableXml'"
     end
 
@@ -634,7 +631,17 @@ local function selectAndRefresh(node)
 end
 
 -- Upsert in map/config placeables.xml by uniqueId using XMLFile. This is robust (no truncation on error) and matches the original toolkit approach.
-function PlaceableToolkit:upsertPlaceableByUniqueIdXML(uniqueId, attrs)
+function PlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
+    if attrs == nil then
+        printError("Error: attrs is nil")
+        return false
+    end
+
+    if string.isNilOrWhitespace(attrs.uniqueId) then
+        printError("Error: Missing attrs.uniqueId, can't empty")
+        return false
+    end
+
     local xmlFile = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
     if xmlFile == nil then
         printError("Error: Could not load map placeables config file")
@@ -645,7 +652,7 @@ function PlaceableToolkit:upsertPlaceableByUniqueIdXML(uniqueId, attrs)
         local foundKey = nil
         for _, key in xmlFile:iterator("placeables.placeable") do
             local configUniqueId = xmlFile:getString(key .. "#uniqueId")
-            if configUniqueId ~= nil and configUniqueId == uniqueId then
+            if configUniqueId ~= nil and configUniqueId == attrs.uniqueId then
                 foundKey = key
                 break
             end
@@ -667,7 +674,7 @@ function PlaceableToolkit:upsertPlaceableByUniqueIdXML(uniqueId, attrs)
 
             xmlFile:setString(newKey .. "#modName", attrs.modName)
             xmlFile:setString(newKey .. "#filename", attrs.filename)
-            xmlFile:setString(newKey .. "#uniqueId", uniqueId)
+            xmlFile:setString(newKey .. "#uniqueId", attrs.uniqueId)
             xmlFile:setString(newKey .. "#position", attrs.position)
             xmlFile:setString(newKey .. "#rotation", attrs.rotation)
             -- boughtWithFarmlandOverwrite ist bool (empfohlen):
@@ -700,21 +707,21 @@ local function psSingleQuote(s)
     return "'" .. s .. "'"
 end
 
-local function extractZip(zipFile, destDir)
-    -- optional: Backslashes sind unter Windows unkritischer als /
-    zipFile = (zipFile or ""):gsub("/", "\\")
-    destDir = (destDir or ""):gsub("/", "\\")
+-- local function extractZip(zipFile, destDir)
+--     -- optional: Backslashes sind unter Windows unkritischer als /
+--     zipFile = (zipFile or ""):gsub("/", "\\")
+--     destDir = (destDir or ""):gsub("/", "\\")
 
-    local cmd = string.format(
-        'powershell -NoProfile -Command "New-Item -ItemType Directory -Force -Path %s | Out-Null; Expand-Archive -Force -LiteralPath %s -DestinationPath %s',
-        psSingleQuote(destDir),
-        psSingleQuote(zipFile),
-        psSingleQuote(destDir)
-    )
+--     local cmd = string.format(
+--         'powershell -NoProfile -Command "New-Item -ItemType Directory -Force -Path %s | Out-Null; Expand-Archive -Force -LiteralPath %s -DestinationPath %s',
+--         psSingleQuote(destDir),
+--         psSingleQuote(zipFile),
+--         psSingleQuote(destDir)
+--     )
 
-    local ok = os.execute(cmd)
-    return ok == true or ok == 0
-end
+--     local ok = os.execute(cmd)
+--     return ok == true or ok == 0
+-- end
 
 -- ZIP entpacken (Windows fallback). Wenn Ihre GE-Version eine Unzip-API bietet, bevorzugen.
 local function extractZipIfPossible(zipFile, destDir)
@@ -850,7 +857,7 @@ function PlaceableToolkit:importModPlaceableRefAndCreateEntry()
     end
 
     -- unter ModPlaceables ablegen
-    local modGroup = self:getOrCreateGroup(PlaceableToolkit.MOD_GRP_NAME)
+    local modGroup = getOrCreateGroup(PlaceableToolkit.MOD_GRP_NAME)
     local wrapper = createTransformGroup("modPlaceable_" .. (placeableXmlRel:gsub("[^%w_%-]", "_")))
     link(modGroup, wrapper)
     link(wrapper, i3dRef)
@@ -880,11 +887,11 @@ function PlaceableToolkit:importModPlaceableRefAndCreateEntry()
     selectAndRefresh(wrapper)
 
     -- 4) Eintrag in Ihre Map placeables.xml (textuell, kommentarschonend)
-    local attrs, err = self:buildAttrsFromModNode(wrapper, uniqueId)
+    local attrs, err = buildAttrsFromModNode(wrapper, uniqueId)
     if attrs == nil then
         printError(err)
     else
-        local ok = self:upsertPlaceableByUniqueIdXML(uniqueId, attrs)
+        local ok = self:upsertPlaceableByUniqueIdXML(attrs)
         if ok then
             print("Created map placeable entry for mod placeable: " .. modName .. " - " .. placeableXmlRel)
         end
@@ -908,11 +915,11 @@ function PlaceableToolkit:updateModPlaceablesPosRot()
         local relXml   = getUserAttribute(node, "modPlaceableXml")
 
         if not string.isNilOrWhitespace(uniqueId) and not string.isNilOrWhitespace(modName) and not string.isNilOrWhitespace(relXml) then
-            local attrs, err = self:buildAttrsFromModNode(node, uniqueId)
+            local attrs, err = buildAttrsFromModNode(node, uniqueId)
             if attrs == nil then
                 printError(err)
             else
-                if self:upsertPlaceableByUniqueIdXML(uniqueId, attrs) then
+                if self:upsertPlaceableByUniqueIdXML(attrs) then
                     updated = updated + 1
                 end
             end
@@ -1000,19 +1007,11 @@ function PlaceableToolkit:validateModPlaceables()
                 function(yes)
                     if not yes then return end
 
-                    local modName = getUserAttribute(node, "modName")
-                    local relXml  = getUserAttribute(node, "modPlaceableXml")
-                    if string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(relXml) then
-                        MessageBox.show("Missing attributes", "Cannot create config entry because 'modName' or 'modPlaceableXml' is missing on the node.")
-                        selectAndRefresh(node)
-                        return
-                    end
-
-                    local attrs, err = self:buildAttrsFromModNode(node, uid)
+                    local attrs, err = buildAttrsFromModNode(node, uid)
                     if attrs == nil then
                         printError(err)
                     else
-                        self:upsertPlaceableByUniqueIdXML(uid, attrs)
+                        self:upsertPlaceableByUniqueIdXML(attrs)
                     end
                 end
             )
@@ -1095,11 +1094,11 @@ function PlaceableToolkit:validateModPlaceables()
                     return
                 end
 
-                local attrs, err = self:buildAttrsFromModNode(node, newUid)
+                local attrs, err = buildAttrsFromModNode(node, newUid)
                 if attrs == nil then
                     printError(err)
                 else
-                    self:upsertPlaceableByUniqueIdXML(newUid, attrs)
+                    self:upsertPlaceableByUniqueIdXML(attrs)
                 end
             end
         )
@@ -1130,11 +1129,11 @@ function PlaceableToolkit:validateModPlaceables()
                     return
                 end
 
-                local attrs, err = self:buildAttrsFromModNode(node, newUid)
+                local attrs, err = buildAttrsFromModNode(node, newUid)
                 if attrs == nil then
                     printError(err)
                 else
-                    self:upsertPlaceableByUniqueIdXML(newUid, attrs)
+                    self:upsertPlaceableByUniqueIdXML(attrs)
                 end
             end
         )
@@ -1242,7 +1241,7 @@ function PlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
     end
 
     -- Create wrapper under ModPlaceables
-    local modGroup = self:getOrCreateGroup(PlaceableToolkit.MOD_GRP_NAME)
+    local modGroup = getOrCreateGroup(PlaceableToolkit.MOD_GRP_NAME)
     local wrapperName = "modPlaceable_" .. relPlaceableXml:gsub("[^%w_%-]", "_")
     local wrapper = createTransformGroup(wrapperName)
     link(modGroup, wrapper)
