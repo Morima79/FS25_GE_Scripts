@@ -1000,10 +1000,7 @@ function PlaceableToolkit:validateModPlaceables()
         if modEntriesByUid[uid] == nil then
             local nodePath = EditorUtils.getNodeIndexPath(getRootNode(), node)
 
-            YesNoDialog.show(
-                "Missing mod placeable entry",
-                string.format("The following mod placeable exists in the map but not in placeables.xml:\n\nName: %s\nPath: %s\nUniqueId: %s\n\nDo you want to add it to placeables.xml?",
-                    getName(node), nodePath, uid),
+            YesNoDialog.show("Missing mod placeable entry", string.format("The following mod placeable exists in the map but not in placeables.xml:\n\nName: %s\nPath: %s\nUniqueId: %s\n\nDo you want to add it to placeables.xml?", getName(node), nodePath, uid),
                 function(yes)
                     if not yes then return end
 
@@ -1021,12 +1018,7 @@ function PlaceableToolkit:validateModPlaceables()
     -- 4) XML -> Scene: Mod-Entry existiert, aber kein Node in ModPlaceables
     for uid, entry in pairs(modEntriesByUid) do
         if modNodesByUid[uid] == nil then
-            YesNoDialog.show(
-                "Orphaned mod placeable entry",
-                string.format(
-                    "This mod placeable entry exists in placeables.xml but no reference node exists in 'ModPlaceables'.\n\nUniqueId: %s\nModName: %s\nFilename: %s\n\nDo you want to recreate a reference node in the editor from this entry?",
-                    tostring(uid), tostring(entry.modName), tostring(entry.filename)
-                ),
+            YesNoDialog.show("Orphaned mod placeable entry", string.format("This mod placeable entry exists in placeables.xml but no reference node exists in 'ModPlaceables'.\n\nUniqueId: %s\nModName: %s\nFilename: %s\n\nDo you want to recreate a reference node in the editor from this entry?", tostring(uid), tostring(entry.modName), tostring(entry.filename)),
                 function(yes)
                     if yes then
                         local ok, result = self:recreateModPlaceableNodeFromConfig(entry)
@@ -1039,9 +1031,7 @@ function PlaceableToolkit:validateModPlaceables()
                             MessageBox.show("Recreate failed", tostring(result))
 
                             -- optional: offer deletion if recreate fails
-                            YesNoDialog.show(
-                                "Remove config entry?",
-                                "Recreation failed. Do you want to remove this orphaned mod entry from placeables.xml?",
+                            YesNoDialog.show("Remove config entry?", "Recreation failed. Do you want to remove this orphaned mod entry from placeables.xml?",
                                 function(delYes)
                                     if delYes then
                                         self:removeModConfigEntry(uid)
@@ -1051,9 +1041,7 @@ function PlaceableToolkit:validateModPlaceables()
                         end
                     else
                         -- If user declines recreate, optionally offer deletion:
-                        YesNoDialog.show(
-                            "Remove config entry?",
-                            "Do you want to remove this orphaned mod entry from placeables.xml?",
+                        YesNoDialog.show("Remove config entry?", "Do you want to remove this orphaned mod entry from placeables.xml?",
                             function(delYes)
                                 if delYes then
                                     self:removeModConfigEntry(uid)
@@ -1073,10 +1061,7 @@ function PlaceableToolkit:validateModPlaceables()
         local original = modNodesByUid[uid]
         local originalPath = EditorUtils.getNodeIndexPath(getRootNode(), original)
 
-        YesNoDialog.show(
-            "Duplicate mod placeable uniqueId",
-            string.format("The following mod placeable uses a uniqueId that is already in use:\n\nName: %s\nPath: %s\nUniqueId: %s\n\nUsed by:\n\nName: %s\nPath: %s\n\nDo you want to assign a new uniqueId and create/update the config entry?",
-                getName(node), nodePath, uid, getName(original), originalPath),
+        YesNoDialog.show("Duplicate mod placeable uniqueId", string.format("The following mod placeable uses a uniqueId that is already in use:\n\nName: %s\nPath: %s\nUniqueId: %s\n\nUsed by:\n\nName: %s\nPath: %s\n\nDo you want to assign a new uniqueId and create/update the config entry?", getName(node), nodePath, uid, getName(original), originalPath),
             function(yes)
                 if not yes then return end
 
@@ -1108,10 +1093,7 @@ function PlaceableToolkit:validateModPlaceables()
     for _, node in ipairs(missingUidNodes) do
         local nodePath = EditorUtils.getNodeIndexPath(getRootNode(), node)
 
-        YesNoDialog.show(
-            "Missing mod placeable uniqueId",
-            string.format("The following mod placeable has no uniqueId assigned:\n\nName: %s\nPath: %s\n\nDo you want to assign a uniqueId and create a config entry?",
-                getName(node), nodePath),
+        YesNoDialog.show("Missing mod placeable uniqueId", string.format("The following mod placeable has no uniqueId assigned:\n\nName: %s\nPath: %s\n\nDo you want to assign a uniqueId and create a config entry?", getName(node), nodePath),
             function(yes)
                 if not yes then return end
 
