@@ -701,11 +701,11 @@ end
 
 
 
-local function psSingleQuote(s)
-    -- PowerShell single-quoted string: ' wird als '' escaped
-    s = (s or ""):gsub("'", "''")
-    return "'" .. s .. "'"
-end
+-- local function psSingleQuote(s)
+--     -- PowerShell single-quoted string: ' wird als '' escaped
+--     s = (s or ""):gsub("'", "''")
+--     return "'" .. s .. "'"
+-- end
 
 -- local function extractZip(zipFile, destDir)
 --     -- optional: Backslashes sind unter Windows unkritischer als /
@@ -787,7 +787,9 @@ local function resolveI3DFromPlaceableXml(modRoot, placeableXmlAbs, i3dFilename)
     elseif i3dFilename:sub(1,1) == "$" then
         return gamePath .. i3dFilename:sub(2)
     else
-        return dirname(placeableXmlAbs) .. "/" .. i3dFilename
+        -- Die relativen Pfade starten immer vom ModRoot aus
+        return modRoot .. "/" .. i3dFilename
+        -- return dirname(placeableXmlAbs) .. "/" .. i3dFilename
     end
 end
 
