@@ -1307,7 +1307,7 @@ function PlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
 
     -- Create wrapper under ModPlaceables
     local modGroup = self:getOrCreateGroup("ModPlaceables")
-    local wrapperName = "modPlaceable_" .. entry.uniqueId
+    local wrapperName = "modPlaceable_" .. relPlaceableXml:gsub("[^%w_%-]", "_")
     local wrapper = createTransformGroup(wrapperName)
     link(modGroup, wrapper)
     link(wrapper, i3dRef)
