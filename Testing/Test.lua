@@ -28,11 +28,27 @@ test = {}
 
 function test:start()
 
+    if EditorUtils ~= nil then
+      for k,v in pairs(EditorUtils) do
+        -- if type(v) == "function" and string.find(string.lower(k), "zip") then
+          print("EditorUtils." .. k)
+        -- end
+      end
+    end
+
+    if std ~= nil then
+      for k,v in pairs(std) do
+        -- if type(v) == "function" and string.find(string.lower(k), "zip") then
+          print("std." .. k)
+        -- end
+      end
+    end
+
     if Files ~= nil then
       for k,v in pairs(Files) do
-        if type(v) == "function" and string.find(string.lower(k), "zip") then
+        -- if type(v) == "function" and string.find(string.lower(k), "zip") then
           print("Files." .. k)
-        end
+        -- end
       end
     else
       print("Files is nil")
@@ -40,12 +56,37 @@ function test:start()
 
     if io ~= nil then
       for k,v in pairs(io) do
-        if type(v) == "function" and string.find(string.lower(k), "zip") then
+        -- if type(v) == "function" and string.find(string.lower(k), "zip") then
           print("io." .. k)
-        end
+        -- end
       end
     else
       print("io is nil")
+    end
+
+    if I3DManager ~= nil then
+      for k,v in pairs(I3DManager) do
+        -- if type(v) == "function" and string.find(string.lower(k), "zip") then
+          print("I3DManager." .. k)
+        -- end
+      end
+    end
+
+
+    if XMLFile ~= nil then
+      for k,v in pairs(XMLFile) do
+        -- if type(v) == "function" and string.find(string.lower(k), "zip") then
+          print("XMLFile." .. k)
+        -- end
+      end
+    end
+
+    if XMLManager ~= nil then
+      for k,v in pairs(XMLManager) do
+        -- if type(v) == "function" and string.find(string.lower(k), "zip") then
+          print("XMLManager." .. k)
+        -- end
+      end
     end
 
 end
