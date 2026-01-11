@@ -970,7 +970,9 @@ function PlaceableToolkit:validateModPlaceables()
                 key = key,
                 uniqueId = uid,
                 modName = modName,
-                filename = xmlFile:getString(key .. "#filename")
+                filename = xmlFile:getString(key .. "#filename"),
+                position = xmlFile:getString(key .. "#position"),
+                rotation = xmlFile:getString(key .. "#rotation")
             }
         end
     end
@@ -1026,11 +1028,43 @@ function PlaceableToolkit:validateModPlaceables()
         if modNodesByUid[uid] == nil then
             YesNoDialog.show(
                 "Orphaned mod placeable entry",
-                string.format("The following mod placeable entry exists in placeables.xml but not in the map (ModPlaceables):\n\nUniqueId: %s\nModName: %s\nFilename: %s\n\nDo you want to remove it from placeables.xml?",
-                    uid, tostring(entry.modName), tostring(entry.filename)),
+                string.format(
+                    "This mod placeable entry exists in placeables.xml but no reference node exists in 'ModPlaceables'.\n\nUniqueId: %s\nModName: %s\nFilename: %s\n\nDo you want to recreate a reference node in the editor from this entry?",
+                    tostring(uid), tostring(entry.modName), tostring(entry.filename)
+                ),
                 function(yes)
                     if yes then
-                        self:removeModConfigEntry(uid)
+                        local ok, result = self:recreateModPlaceableNodeFromConfig(entry)
+                        if ok then
+                            clearSelection()
+                            addSelection(result) -- wrapper node
+                            refreshViewport(true)
+                            MessageBox.show("Recreated", "Reference node was recreated under 'ModPlaceables'.")
+                        else
+                            MessageBox.show("Recreate failed", tostring(result))
+
+                            -- optional: offer deletion if recreate fails
+                            YesNoDialog.show(
+                                "Remove config entry?",
+                                "Recreation failed. Do you want to remove this orphaned mod entry from placeables.xml?",
+                                function(delYes)
+                                    if delYes then
+                                        self:removeModConfigEntry(uid)
+                                    end
+                                end
+                            )
+                        end
+                    else
+                        -- If user declines recreate, optionally offer deletion:
+                        YesNoDialog.show(
+                            "Remove config entry?",
+                            "Do you want to remove this orphaned mod entry from placeables.xml?",
+                            function(delYes)
+                                if delYes then
+                                    self:removeModConfigEntry(uid)
+                                end
+                            end
+                        )
                     end
                 end
             )
@@ -1148,6 +1182,156 @@ function PlaceableToolkit:removeModConfigEntry(uniqueId)
     xmlFile:save()
     xmlFile:delete()
 end
+
+-- =========================
+-- MOD orphan recovery helpers
+-- =========================
+
+local function degToRad(d)
+    return (d or 0) * math.pi / 180
+end
+
+local function parseVec3(str)
+    if str == nil then return nil end
+    local a, b, c = str:match("^%s*([%-%d%.]+)%s+([%-%d%.]+)%s+([%-%d%.]+)%s*$")
+    if a == nil then return nil end
+    return tonumber(a), tonumber(b), tonumber(c)
+end
+
+-- Expecting: $moddir$<ModName>/<relPathInMod>
+local function parseModDirFilename(filename)
+    if filename == nil then return nil, nil end
+    if filename:sub(1,8) ~= "$moddir$" then return nil, nil end
+
+    local rest = filename:sub(9) -- after $moddir$
+    rest = rest:gsub("\\", "/")
+    rest = rest:gsub("^/+", "")
+
+    local modName, rel = rest:match("^([^/]+)/(.+)$")
+    return modName, rel
+end
+
+-- Ensure group exists
+function PlaceableToolkit:getOrCreateGroup(groupName)
+    local root = getRootNode()
+    local node = getChild(root, groupName)
+    if node == nil or node == 0 then
+        node = createTransformGroup(groupName)
+        link(root, node)
+    end
+    return node
+end
+
+-- Resolve I3D path from a placeable xml "placeable.base.filename"
+-- Needs: modRoot (extractRoot/modName), placeableXmlAbs (absolute)
+local function resolveI3DFromPlaceableXml(modRoot, placeableXmlAbs, i3dFilename)
+    local function norm(p)
+        if p == nil then return nil end
+        p = p:gsub("\\", "/"):gsub("//+", "/")
+        return p
+    end
+    local function dirName(p)
+        p = norm(p)
+        return p:match("^(.*)/[^/]*$") or ""
+    end
+
+    modRoot = norm(modRoot)
+    placeableXmlAbs = norm(placeableXmlAbs)
+    i3dFilename = norm(i3dFilename)
+
+    if i3dFilename == nil then return nil end
+
+    if i3dFilename:sub(1,8) == "$moddir$" then
+        local rel = i3dFilename:sub(9):gsub("^/+", "")
+        return modRoot .. "/" .. rel
+    end
+
+    if i3dFilename:sub(1,1) == "$" then
+        -- basegame placeholder: $data/... etc.
+        return gamePath .. i3dFilename:sub(2)
+    end
+
+    -- relative to placeable xml
+    return dirName(placeableXmlAbs) .. "/" .. i3dFilename
+end
+
+-- Recreate a ModPlaceables reference node from an XML config entry
+-- entry fields expected:
+-- entry.uniqueId, entry.modName, entry.filename, entry.position, entry.rotation
+function PlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
+    if entry == nil or string.isNilOrWhitespace(entry.uniqueId) then
+        return false, "Missing entry/uniqueId"
+    end
+
+    local extractRoot = self.settings.modExtractFolder
+    if string.isNilOrWhitespace(extractRoot) then
+        return false, "modExtractFolder not configured"
+    end
+    extractRoot = extractRoot:gsub("\\", "/")
+    if extractRoot:sub(-1) ~= "/" then extractRoot = extractRoot .. "/" end
+
+    local modName, relPlaceableXml = parseModDirFilename(entry.filename)
+    -- Prefer modName from attribute, fallback to parsed
+    if string.isNilOrWhitespace(modName) then modName = entry.modName end
+
+    if string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(relPlaceableXml) then
+        return false, "Cannot parse $moddir$ filename (need $moddir$<ModName>/path.xml)"
+    end
+
+    local modRoot = extractRoot .. modName
+    local placeableXmlAbs = (modRoot .. "/" .. relPlaceableXml):gsub("\\", "/")
+
+    -- Load placeable xml and read I3D base filename
+    local xmlFile = XMLFile.load("modPlaceable", placeableXmlAbs)
+    if xmlFile == nil or not xmlFile:hasProperty("placeable") then
+        if xmlFile ~= nil then xmlFile:delete() end
+        return false, "Could not load placeable xml: " .. tostring(placeableXmlAbs)
+    end
+
+    local i3dFilename = xmlFile:getString("placeable.base.filename")
+    xmlFile:delete()
+
+    if string.isNilOrWhitespace(i3dFilename) then
+        return false, "placeable.base.filename not found in " .. tostring(placeableXmlAbs)
+    end
+
+    local i3dAbs = resolveI3DFromPlaceableXml(modRoot, placeableXmlAbs, i3dFilename)
+    if string.isNilOrWhitespace(i3dAbs) then
+        return false, "Could not resolve I3D path"
+    end
+
+    local i3dRef, failedReason = createI3DReference(i3dAbs, true)
+    if failedReason ~= LoadI3DFailedReason.NONE then
+        return false, "I3D could not be loaded: " .. tostring(i3dAbs)
+    end
+
+    -- Create wrapper under ModPlaceables
+    local modGroup = self:getOrCreateGroup("ModPlaceables")
+    local wrapperName = "modPlaceable_" .. entry.uniqueId
+    local wrapper = createTransformGroup(wrapperName)
+    link(modGroup, wrapper)
+    link(wrapper, i3dRef)
+    setLockedGroup(wrapper, true)
+
+    -- Apply transform from config (rotation is in degrees in placeables.xml)
+    local px, py, pz = parseVec3(entry.position)
+    if px ~= nil then
+        setWorldTranslation(wrapper, px, py, pz)
+    end
+
+    local rxDeg, ryDeg, rzDeg = parseVec3(entry.rotation)
+    if rxDeg ~= nil then
+        setWorldRotation(wrapper, degToRad(rxDeg), degToRad(ryDeg), degToRad(rzDeg))
+    end
+
+    -- Set user attributes used by your workflow
+    setUserAttribute(wrapper, "uniqueId", UserAttributeType.STRING, entry.uniqueId)
+    setUserAttribute(wrapper, "modName", UserAttributeType.STRING, modName)
+    setUserAttribute(wrapper, "modPlaceableXml", UserAttributeType.STRING, relPlaceableXml)
+
+    return true, wrapper
+end
+
 
 PlaceableToolkit.new()
 
