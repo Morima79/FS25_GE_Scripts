@@ -19,6 +19,7 @@ Der Fokus liegt auf einem stabilen, „mapperfreundlichen“ Workflow:
 - **Position/Rotation** aus dem Editor in `placeables.xml` aktualisieren
 - Einstellung für das Verzeichnis mit entpackten Mods (`modExtractFolder`)
 - Optionaler „Entpacken“-Button (nur, wenn die Editor-API eine passende `Files.*unzip*` Funktion bereitstellt)
+- Prüft in der `modDesc.xml` ob die Dependencies eingetragen sind.
 
 ---
 
