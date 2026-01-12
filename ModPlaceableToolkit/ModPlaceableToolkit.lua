@@ -170,6 +170,7 @@ function PlaceableToolkit:generateUI()
     title:setBold(true)
     UIHorizontalLine.new(rowSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
     UIButton.new(rowSizer, "Validate Placeables", function() self:validatePlaceables() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15,1)
+    UIButton.new(rowSizer, "Check Dependencies", function() self:CheckDependencies() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15,1)
 
     -- layout and show window
     self.window:setOnCloseCallback(function() self:onClose() end)
@@ -1002,7 +1003,7 @@ function PlaceableToolkit:validateModPlaceables()
         if modEntriesByUid[uid] == nil then
             local nodePath = EditorUtils.getNodeIndexPath(getRootNode(), node)
 
-            YesNoDialog.show("Missing mod placeable entry", string.format("The following mod placeable exists in the map but not in placeables.xml:\n\nName: %s\nPath: %s\nUniqueId: %s\n\nDo you want to add it to placeables.xml?", getName(node), nodePath, uid),
+            YesNoDialog.show("Missing mod placeable entry", string.format("The following mod placeable exists in the map but not in placeables.xml:\nName: %s\nPath: %s\nUniqueId: %s\nDo you want to add it to placeables.xml?", getName(node), nodePath, uid),
                 function(yes)
                     if not yes then return end
 
@@ -1020,7 +1021,7 @@ function PlaceableToolkit:validateModPlaceables()
     -- 4) XML -> Scene: Mod-Entry existiert, aber kein Node in ModPlaceables
     for uid, entry in pairs(modEntriesByUid) do
         if modNodesByUid[uid] == nil then
-            YesNoDialog.show("Orphaned mod placeable entry", string.format("This mod placeable entry exists in placeables.xml but no reference node exists in 'ModPlaceables'.\n\nUniqueId: %s\nModName: %s\nFilename: %s\n\nDo you want to recreate a reference node in the editor from this entry?", tostring(uid), tostring(entry.modName), tostring(entry.filename)),
+            YesNoDialog.show("Orphaned mod placeable entry", string.format("This mod placeable entry exists in placeables.xml but no reference node exists in 'ModPlaceables'.\nUniqueId: %s\nModName: %s\nFilename: %s\nDo you want to recreate a reference node in the editor from this entry?", tostring(uid), tostring(entry.modName), tostring(entry.filename)),
                 function(yes)
                     if yes then
                         local ok, result = self:recreateModPlaceableNodeFromConfig(entry)
@@ -1251,6 +1252,140 @@ function PlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
     return true, wrapper
 end
 
+-- =========================================================
+-- Funktion: CheckDependencies
+-- - Jede modName in placeables.xml muss in modDesc.xml als <dependency> existieren
+-- - Dependencies ohne Vorkommen in placeables.xml werden entfernt
+-- =========================================================
+function PlaceableToolkit:CheckDependencies()
+    if string.isNilOrWhitespace(self.settings.placeablesConfigFilename) then
+        printError("CheckDependencies: placeablesConfigFilename ist nicht gesetzt.")
+        return
+    end
+
+    -- 1) Required Mods aus placeables.xml sammeln
+    local requiredMods = {}
+
+    local cfg = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
+    if cfg == nil then
+        printError("CheckDependencies: Konnte placeables.xml nicht laden: " .. tostring(self.settings.placeablesConfigFilename))
+        return
+    end
+
+    for _, key in cfg:iterator("placeables.placeable") do
+        local modName = cfg:getString(key .. "#modName")
+        if not string.isNilOrWhitespace(modName) then
+            requiredMods[modName] = true
+        end
+    end
+
+    cfg:delete()
+
+    -- 2) modDesc.xml Pfad bestimmen (override möglich)
+    local modDescFilename = self.settings.modDescFilename
+    if string.isNilOrWhitespace(modDescFilename) then
+        local p = normalizeSlashes(self.settings.placeablesConfigFilename)
+
+        -- bevorzugt: alles vor "/maps/" nehmen => <modRoot>/modDesc.xml
+        local modRoot = p:match("^(.-)/maps/")
+        if not string.isNilOrWhitespace(modRoot) then
+            modDescFilename = modRoot .. "/modDesc.xml"
+        else
+            -- fallback: 4 Ebenen hoch ( .../maps/mapEU/config/placeables.xml -> .../<modRoot>/ )
+            local up = p
+            for i = 1, 4 do
+                up = dirname(up)
+            end
+            modDescFilename = normalizeSlashes(up) .. "/modDesc.xml"
+        end
+    end
+
+    modDescFilename = normalizeSlashes(modDescFilename)
+
+    -- 3) modDesc.xml laden
+    local md = XMLFile.load("modDesc", modDescFilename)
+    if md == nil then
+        printError("CheckDependencies: Konnte modDesc.xml nicht laden: " .. tostring(modDescFilename))
+        return
+    end
+
+    -- Dependency-Basis-Pfad (für Robustheit)
+    local depRoot = "modDesc.dependencies"
+    if not md:hasProperty(depRoot) and md:hasProperty("dependencies") then
+        depRoot = "dependencies"
+    end
+
+    -- 4) Existierende Dependencies lesen (inkl. Key + Index)
+    local existing = {}
+    local depEntries = {}
+
+    if md:hasProperty(depRoot) then
+        for _, dkey in md:iterator(depRoot .. ".dependency") do
+            local name = md:getString(dkey)
+            if not string.isNilOrWhitespace(name) then
+                existing[name] = (existing[name] or 0) + 1
+                table.insert(depEntries, {
+                    key = dkey,
+                    name = name,
+                    idx = tonumber(dkey:match("%((%d+)%)"))
+                })
+            end
+        end
+    end
+
+    -- 5) Entfernen: (a) nicht mehr benötigt (b) Duplikate
+    local removed = 0
+    table.sort(depEntries, function(a, b)
+        return (a.idx or -1) > (b.idx or -1) -- rückwärts entfernen ist am sichersten
+    end)
+
+    local seen = {}
+    for _, e in ipairs(depEntries) do
+        if not requiredMods[e.name] then
+            md:removeProperty(e.key)
+            removed = removed + 1
+        else
+            if seen[e.name] then
+                md:removeProperty(e.key)
+                removed = removed + 1
+            else
+                seen[e.name] = true
+            end
+        end
+    end
+
+    -- 6) Aktuellen Stand nach dem Löschen neu einlesen (für korrekten Append-Index)
+    local currentSet = {}
+    local count = 0
+
+    if md:hasProperty(depRoot) then
+        for _, dkey in md:iterator(depRoot .. ".dependency") do
+            local name = md:getString(dkey)
+            if not string.isNilOrWhitespace(name) then
+                currentSet[name] = true
+                count = count + 1
+            end
+        end
+    end
+
+    -- 7) Hinzufügen: fehlende requiredMods ans Ende hängen
+    local added = 0
+    for modName, _ in pairs(requiredMods) do
+        if not currentSet[modName] then
+            md:setString(string.format("%s.dependency(%d)", depRoot, count), modName)
+            count = count + 1
+            added = added + 1
+        end
+    end
+
+    md:save()
+    md:delete()
+
+    print(string.format("CheckDependencies: modDesc.xml aktualisiert. Added=%d Removed=%d (%s)", added, removed, modDescFilename))
+    if MessageBox ~= nil then
+        MessageBox.show("CheckDependencies", string.format("modDesc.xml Dependencies aktualisiert.\nHinzugefügt: %d\nEntfernt: %d", added, removed))
+    end
+end
 
 PlaceableToolkit.new()
 
