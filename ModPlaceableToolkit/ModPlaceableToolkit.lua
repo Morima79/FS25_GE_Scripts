@@ -1,4 +1,4 @@
--- Author:mleithner
+-- Author:Morima79
 -- Name:Mod-PlaceableToolkit
 -- Namespace: local
 -- Description:
@@ -135,9 +135,9 @@ function PlaceableToolkit:generateUI()
     UIButton.new(rowSizer, "Create Placeable (Referenced)", function() self:createPlaceable(true) end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15, 1)
     UIButton.new(rowSizer, "Create Placeable (Imported)", function() self:createPlaceable(false) end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15, 1)
 
-    --=============================================================
-    --Mod Extension
-    --=============================================================
+    -- =============================================================
+    -- Mod Extension
+    -- =============================================================
     title = UILabel.new(rowSizer, "Mod Extract Folder", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
     title:setBold(true)
     UIHorizontalLine.new(rowSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
@@ -159,13 +159,13 @@ function PlaceableToolkit:generateUI()
     title:setBold(true)
     UIHorizontalLine.new(rowSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
 
-    UIButton.new(rowSizer, "Extract Mod ZIP to Extract Folder", function() self:extractModZipToExtractFolder() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15, 1)
+    -- UIButton.new(rowSizer, "Extract Mod ZIP to Extract Folder", function() self:extractModZipToExtractFolder() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15, 1)
     UIButton.new(rowSizer, "Import Mod Placeable XML (from Extract Folder)", function() self:importModPlaceableRefAndCreateEntry() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15, 1)
     UIButton.new(rowSizer, "Update ModPlaceables Position/Rotation", function() self:updateModPlaceablesPosRot() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15, 1)
 
-    --=============================================================
-    --Validate
-    --=============================================================
+    -- =============================================================
+    -- Validate
+    -- =============================================================
     title = UILabel.new(rowSizer, "Validate", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
     title:setBold(true)
     UIHorizontalLine.new(rowSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
@@ -566,9 +566,9 @@ function PlaceableToolkit:getPreplacedConfigEntries()
     return entries
 end
 
---=============================================================
+-- =============================================================
 -- Mod Placeables (Map placeables.xml patching)
---=============================================================
+-- =============================================================
 
 local function normalizeSlashes(p)
     return (p or ""):gsub("\\", "/"):gsub("//+", "/")
@@ -597,6 +597,43 @@ local function getOrCreateGroup(groupName)
         link(root, node)
     end
     return node
+end
+
+local function createWrapperUnderModPlacables(i3dRef, wrapperBaseName, attrs)
+    if attrs == nil then
+        printError("Error: attrs is nil")
+        return false
+    end
+
+    local modGroup = getOrCreateGroup(PlaceableToolkit.MOD_GRP_NAME)
+
+    local name = wrapperBaseName
+    -- Avoid name collisions (optional but practical)
+    -- if getChild(modGroup, name) ~= 0 then
+    --     if not string.isNilOrWhitespace(attrs.uniqueId) then
+    --         name = name .. "_" .. attrs.uniqueId
+    --     else
+    --         name = name .. "_" .. tostring(getNumOfChildren(modGroup))
+    --     end
+    -- end
+
+    local wrapper = createTransformGroup(name)
+    link(modGroup, wrapper)
+
+    local placeableNode = createTransformGroup("placeable")
+    link(wrapper, placeableNode)
+    link(placeableNode, i3dRef)
+
+    local propsNode = createTransformGroup("props")
+    link(wrapper, propsNode)
+
+    setLockedGroup(wrapper, true)
+
+    setUserAttribute(wrapper, "uniqueId", UserAttributeType.STRING, attrs.uniqueId)
+    setUserAttribute(wrapper, "modName", UserAttributeType.STRING, attrs.modName)
+    setUserAttribute(wrapper, "modPlaceableXml", UserAttributeType.STRING, attrs.modPlaceableXml)
+
+    return wrapper
 end
 
 local function buildModPlaceableFilename(modName, relXml)
@@ -700,75 +737,6 @@ function PlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
     return true
 end
 
-
-
--- local function psSingleQuote(s)
---     -- PowerShell single-quoted string: ' wird als '' escaped
---     s = (s or ""):gsub("'", "''")
---     return "'" .. s .. "'"
--- end
-
--- local function extractZip(zipFile, destDir)
---     -- optional: Backslashes sind unter Windows unkritischer als /
---     zipFile = (zipFile or ""):gsub("/", "\\")
---     destDir = (destDir or ""):gsub("/", "\\")
-
---     local cmd = string.format(
---         'powershell -NoProfile -Command "New-Item -ItemType Directory -Force -Path %s | Out-Null; Expand-Archive -Force -LiteralPath %s -DestinationPath %s',
---         psSingleQuote(destDir),
---         psSingleQuote(zipFile),
---         psSingleQuote(destDir)
---     )
-
---     local ok = os.execute(cmd)
---     return ok == true or ok == 0
--- end
-
--- ZIP entpacken (Windows fallback). Wenn Ihre GE-Version eine Unzip-API bietet, bevorzugen.
-local function extractZipIfPossible(zipFile, destDir)
-    zipFile = normalizeSlashes(zipFile)
-    destDir = normalizeSlashes(destDir)
-
-    -- mögliche GIANTS-Funktionsnamen (je nach Version)
-    local unzipFn =
-        (Files and (Files.unzip or Files.unzipFile or Files.extractZip or Files.extractArchive or Files.extract)) or nil
-
-    if unzipFn == nil then
-        printError("ZIP-Extraktion nicht verfügbar: In dieser GE-Version gibt es keine Files.*unzip* Funktion (und os.execute ist gesperrt). Bitte ZIP manuell entpacken.")
-        return false
-    end
-
-    local ok, err = pcall(unzipFn, zipFile, destDir)
-    if not ok then
-        printError(("ZIP-Extraktion fehlgeschlagen: %s"):format(tostring(err)))
-        return false
-    end
-
-    return true
-end
-
--- Funktion 1: Mod auswählen und auspacken
-function PlaceableToolkit:extractModZipToExtractFolder()
-    -- ZIP auswählen
-    local zipFile = openFileDialog(self.settings.modFolder, "Mod ZIP|*.zip")
-    if string.isNilOrWhitespace(zipFile) then return end
-    zipFile = normalizeSlashes(zipFile)
-
-    -- Modname aus ZIP-Dateiname
-    local modName = zipFile:match("([^/]+)%.zip$") or "UNKNOWN_MOD"
-
-    -- Ziel: <modExtractFolder>/<modName>/
-    local destRoot = normalizeSlashes(self.settings.modExtractFolder or (getAppDataPath() .. "GE_ModCache/"))
-    if destRoot:sub(-1) ~= "/" then destRoot = destRoot .. "/" end
-    local destDir = destRoot .. modName
-
-    createFolder(destDir)
-
-    if extractZipIfPossible(zipFile, destDir) then
-        print(("Mod entpackt nach: %s"):format(destDir))
-    end
-end
-
 local function dirname(path)
     path = normalizeSlashes(path)
     return path:match("^(.*)/[^/]*$") or ""
@@ -859,21 +827,21 @@ function PlaceableToolkit:importModPlaceableRefAndCreateEntry()
         return
     end
 
-    -- unter ModPlaceables ablegen
-    local modGroup = getOrCreateGroup(PlaceableToolkit.MOD_GRP_NAME)
-    local wrapper = createTransformGroup("modPlaceable_" .. (placeableXmlRel:gsub("[^%w_%-]", "_")))
-    link(modGroup, wrapper)
-    link(wrapper, i3dRef)
-    setLockedGroup(wrapper, true)
-
     -- uniqueId erzeugen (GIANTS-üblich: MD5-basiert)
     local existing = {}
     for uid,_ in pairs(self:getPreplacedConfigEntries()) do existing[uid] = true end
     local uniqueId = Utils.getUniqueId(placeableXmlRel, existing, "placeable")
 
-    setUserAttribute(wrapper, "uniqueId", UserAttributeType.STRING, uniqueId)
-    setUserAttribute(wrapper, "modName", UserAttributeType.STRING, modName)
-    setUserAttribute(wrapper, "modPlaceableXml", UserAttributeType.STRING, placeableXmlRel)
+    -- wrapper node Attribute
+    local attrs = {
+        uniqueId = uniqueId,
+        modName = modName,
+        modPlaceableXml = placeableXmlRel
+    }
+
+    -- Create wrapper under ModPlaceables
+    local wrapperBaseName = "modPlaceable_" .. (placeableXmlRel:gsub("[^%w_%-]", "_"))
+    local wrapper = createWrapperUnderModPlacables(i3dRef, wrapperBaseName, attrs)
 
     -- initial an Kamera-Position setzen (wie GIANTS-Toolkit)
     local x, y, z = localToWorld(getCamera(), 0, 0, -75)
@@ -1028,7 +996,6 @@ function PlaceableToolkit:validateModPlaceables()
                         if ok then
                             modNodesByUid[uid] = result
                             allConfigUniqueIds[uid] = true
-                            selectAndRefresh(result)
                             MessageBox.show("Recreated", "Reference node was recreated under 'ModPlaceables'.")
                         else
                             MessageBox.show("Recreate failed", tostring(result))
@@ -1225,13 +1192,16 @@ function PlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
         return false, "I3D could not be loaded: " .. tostring(i3dAbs)
     end
 
+    -- wrapper node Attribute
+    local attrs = {
+        uniqueId = entry.uniqueId,
+        modName = modName,
+        modPlaceableXml = relPlaceableXml
+    }
+
     -- Create wrapper under ModPlaceables
-    local modGroup = getOrCreateGroup(PlaceableToolkit.MOD_GRP_NAME)
-    local wrapperName = "modPlaceable_" .. relPlaceableXml:gsub("[^%w_%-]", "_")
-    local wrapper = createTransformGroup(wrapperName)
-    link(modGroup, wrapper)
-    link(wrapper, i3dRef)
-    setLockedGroup(wrapper, true)
+    local wrapperBaseName = "modPlaceable_" .. (relPlaceableXml:gsub("[^%w_%-]", "_"))
+    local wrapper = createWrapperUnderModPlacables(i3dRef, wrapperBaseName, attrs)
 
     -- Apply transform from config (rotation is in degrees in placeables.xml)
     local px, py, pz = parseVec3(entry.position)
@@ -1244,10 +1214,7 @@ function PlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
         setWorldRotation(wrapper, degToRad(rxDeg), degToRad(ryDeg), degToRad(rzDeg))
     end
 
-    -- Set user attributes used by your workflow
-    setUserAttribute(wrapper, "uniqueId", UserAttributeType.STRING, entry.uniqueId)
-    setUserAttribute(wrapper, "modName", UserAttributeType.STRING, modName)
-    setUserAttribute(wrapper, "modPlaceableXml", UserAttributeType.STRING, relPlaceableXml)
+    selectAndRefresh(wrapper)
 
     return true, wrapper
 end
@@ -1388,4 +1355,72 @@ function PlaceableToolkit:CheckDependencies()
 end
 
 PlaceableToolkit.new()
+
+
+-- local function psSingleQuote(s)
+--     -- PowerShell single-quoted string: ' wird als '' escaped
+--     s = (s or ""):gsub("'", "''")
+--     return "'" .. s .. "'"
+-- end
+
+-- local function extractZip(zipFile, destDir)
+--     -- optional: Backslashes sind unter Windows unkritischer als /
+--     zipFile = (zipFile or ""):gsub("/", "\\")
+--     destDir = (destDir or ""):gsub("/", "\\")
+
+--     local cmd = string.format(
+--         'powershell -NoProfile -Command "New-Item -ItemType Directory -Force -Path %s | Out-Null; Expand-Archive -Force -LiteralPath %s -DestinationPath %s',
+--         psSingleQuote(destDir),
+--         psSingleQuote(zipFile),
+--         psSingleQuote(destDir)
+--     )
+
+--     local ok = os.execute(cmd)
+--     return ok == true or ok == 0
+-- end
+
+-- ZIP entpacken (Windows fallback). Wenn Ihre GE-Version eine Unzip-API bietet, bevorzugen.
+-- local function extractZipIfPossible(zipFile, destDir)
+--     zipFile = normalizeSlashes(zipFile)
+--     destDir = normalizeSlashes(destDir)
+
+--     -- mögliche GIANTS-Funktionsnamen (je nach Version)
+--     local unzipFn =
+--         (Files and (Files.unzip or Files.unzipFile or Files.extractZip or Files.extractArchive or Files.extract)) or nil
+
+--     if unzipFn == nil then
+--         printError("ZIP-Extraktion nicht verfügbar: In dieser GE-Version gibt es keine Files.*unzip* Funktion (und os.execute ist gesperrt). Bitte ZIP manuell entpacken.")
+--         return false
+--     end
+
+--     local ok, err = pcall(unzipFn, zipFile, destDir)
+--     if not ok then
+--         printError(("ZIP-Extraktion fehlgeschlagen: %s"):format(tostring(err)))
+--         return false
+--     end
+
+--     return true
+-- end
+
+-- Funktion 1: Mod auswählen und auspacken
+-- function PlaceableToolkit:extractModZipToExtractFolder()
+--     -- ZIP auswählen
+--     local zipFile = openFileDialog(self.settings.modFolder, "Mod ZIP|*.zip")
+--     if string.isNilOrWhitespace(zipFile) then return end
+--     zipFile = normalizeSlashes(zipFile)
+
+--     -- Modname aus ZIP-Dateiname
+--     local modName = zipFile:match("([^/]+)%.zip$") or "UNKNOWN_MOD"
+
+--     -- Ziel: <modExtractFolder>/<modName>/
+--     local destRoot = normalizeSlashes(self.settings.modExtractFolder or (getAppDataPath() .. "GE_ModCache/"))
+--     if destRoot:sub(-1) ~= "/" then destRoot = destRoot .. "/" end
+--     local destDir = destRoot .. modName
+
+--     createFolder(destDir)
+
+--     if extractZipIfPossible(zipFile, destDir) then
+--         print(("Mod entpackt nach: %s"):format(destDir))
+--     end
+-- end
 
