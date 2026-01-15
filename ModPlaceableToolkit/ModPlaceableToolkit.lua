@@ -632,6 +632,10 @@ local function createWrapperUnderModPlacables(i3dRef, wrapperBaseName, attrs)
     setUserAttribute(wrapper, "uniqueId", UserAttributeType.STRING, attrs.uniqueId)
     setUserAttribute(wrapper, "modName", UserAttributeType.STRING, attrs.modName)
     setUserAttribute(wrapper, "modPlaceableXml", UserAttributeType.STRING, attrs.modPlaceableXml)
+    setUserAttribute(wrapper, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, attrs.boughtWithFarmlandOverwrite)
+    setUserAttribute(wrapper, "canBeDeletedOverwrite", UserAttributeType.BOOLEAN, attrs.canBeDeletedOverwrite)
+    setUserAttribute(wrapper, "farmId", UserAttributeType.STRING, attrs.farmId)
+    setUserAttribute(wrapper, "displayName", UserAttributeType.STRING, attrs.displayName)
 
     return wrapper
 end
@@ -658,7 +662,10 @@ local function buildAttrsFromModNode(node, uniqueId)
         uniqueId = uniqueId,
         position = fmtPos(x,y,z),
         rotation = fmtRotDeg(rx,ry,rz),
-        boughtWithFarmlandOverwrite = true
+        boughtWithFarmlandOverwrite = getUserAttribute(node, "boughtWithFarmlandOverwrite"),
+        canBeDeletedOverwrite = getUserAttribute(node, "canBeDeletedOverwrite"),
+        farmId = getUserAttribute(node, "farmId"),
+        displayName = getUserAttribute(node, "displayName")
     }
 end
 
@@ -700,11 +707,6 @@ function PlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
             -- Eintrag existiert: nur Position/Rotation überschreiben (wie gewünscht)
             xmlFile:setString(foundKey .. "#position", attrs.position)
             xmlFile:setString(foundKey .. "#rotation", attrs.rotation)
-
-            -- optional: falls Sie möchten, dass bei existierenden Einträgen
-            -- boughtWithFarmlandOverwrite erzwungen wird:
-            -- xmlFile:setBool(foundKey .. "#boughtWithFarmlandOverwrite", true)
-
         else
             -- Eintrag existiert nicht: komplett neu anlegen (Attribute in fixer Reihenfolge)
             local n = xmlFile:getNumOfElements("placeables.placeable")
@@ -715,13 +717,20 @@ function PlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
             xmlFile:setString(newKey .. "#uniqueId", attrs.uniqueId)
             xmlFile:setString(newKey .. "#position", attrs.position)
             xmlFile:setString(newKey .. "#rotation", attrs.rotation)
-            -- boughtWithFarmlandOverwrite ist bool (empfohlen):
-            local bought = attrs.boughtWithFarmlandOverwrite
-            if type(bought) == "string" then
-                bought = (bought == "true" or bought == "1")
-            end
-            xmlFile:setBool(newKey .. "#boughtWithFarmlandOverwrite", bought == true)
         end
+
+        -- boughtWithFarmlandOverwrite ist bool (empfohlen):
+        local bought = attrs.boughtWithFarmlandOverwrite
+        if type(bought) == "string" then
+            bought = (bought == "true" or bought == "1")
+        end
+        xmlFile:setBool(newKey .. "#boughtWithFarmlandOverwrite", bought == true)
+        -- canBeDeletedOverwrite ist bool (empfohlen):
+        local canDelete = attrs.canBeDeletedOverwrite
+        if type(canDelete) == "string" then
+            canDelete = (canDelete == "true" or canDelete == "1")
+        end
+        xmlFile:setBool(newKey .. "#canBeDeletedOverwrite", canDelete == true)
 
         xmlFile:save()
     end)
@@ -780,6 +789,44 @@ local function splitFirstPathSegment(relPath)
     return first, rest
 end
 
+local function loadXmlAndImportI3dNode(modRoot, placeableXmlAbs)
+    -- Load placeable xml and read I3D base filename
+    local xmlFile = XMLFile.load("modPlaceable", placeableXmlAbs)
+    if xmlFile == nil or not xmlFile:hasProperty("placeable") then
+        if xmlFile ~= nil then xmlFile:delete() end
+        printError("Error: Invalid placeable xml")
+        return nil
+    end
+
+    local i3dFilename = xmlFile:getString("placeable.base.filename")
+    local dispName = xmlFile:getString("placeable.storeData.name.de")
+    if string.isNilOrWhitespace(dispName) then
+        --Fallback english
+        dispName = xmlFile:getString("placeable.storeData.name.en")
+    end
+    xmlFile:delete()
+
+    if string.isNilOrWhitespace(i3dFilename) then
+        printError("Error: placeable.base.filename not found in " .. tostring(placeableXmlAbs))
+        return nil
+    end
+
+    local i3dAbs = resolveI3DFromPlaceableXml(modRoot, placeableXmlAbs, i3dFilename)
+    if string.isNilOrWhitespace(i3dAbs) then
+        printError("Could not resolve I3D path")
+        return nil
+    end
+
+    -- I3D als Referenz laden
+    local i3dRef, failedReason = createI3DReference(i3dAbs, true)
+    if failedReason ~= LoadI3DFailedReason.NONE then
+        printError("Error: I3D could not be loaded: " .. tostring(i3dAbs))
+        return nil
+    end
+
+    return i3dRef, dispName
+end
+
 -- Funktion 2: Import Mod aus entpacktem Ordner
 function PlaceableToolkit:importModPlaceableRefAndCreateEntry()
     -- Startordner ist der Entpack-Ordner (Setting)
@@ -802,28 +849,9 @@ function PlaceableToolkit:importModPlaceableRefAndCreateEntry()
 
     local modRoot = extractRoot .. modName
 
-    -- base.filename auslesen
-    local xmlFile = XMLFile.load("modPlaceable", placeableXmlAbs)
-    if xmlFile == nil or not xmlFile:hasProperty("placeable") then
-        if xmlFile ~= nil then xmlFile:delete() end
-        printError("Error: Invalid placeable xml")
-        return
-    end
-
-    local i3dFilename = xmlFile:getString("placeable.base.filename")
-    xmlFile:delete()
-
-    if i3dFilename == nil then
-        printError("Error: placeable.base.filename not found")
-        return
-    end
-
-    local i3dAbs = resolveI3DFromPlaceableXml(modRoot, placeableXmlAbs, i3dFilename)
-
-    -- I3D als Referenz laden
-    local i3dRef, failedReason = createI3DReference(i3dAbs, true)
-    if failedReason ~= LoadI3DFailedReason.NONE then
-        printError("Error: I3D could not be loaded: " .. tostring(i3dAbs))
+    -- Load placeable xml and read I3D base filename
+    local i3dRef, dispName = loadXmlAndImportI3dNode(modRoot, placeableXmlAbs)
+    if i3dRef == nil then
         return
     end
 
@@ -836,7 +864,11 @@ function PlaceableToolkit:importModPlaceableRefAndCreateEntry()
     local attrs = {
         uniqueId = uniqueId,
         modName = modName,
-        modPlaceableXml = placeableXmlRel
+        modPlaceableXml = placeableXmlRel,
+        boughtWithFarmlandOverwrite = true,
+        canBeDeletedOverwrite = false,
+        farmId = -1,
+        displayName = dispName
     }
 
     -- Create wrapper under ModPlaceables
@@ -1169,34 +1201,20 @@ function PlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
     local placeableXmlAbs = (modRoot .. "/" .. relPlaceableXml):gsub("\\", "/")
 
     -- Load placeable xml and read I3D base filename
-    local xmlFile = XMLFile.load("modPlaceable", placeableXmlAbs)
-    if xmlFile == nil or not xmlFile:hasProperty("placeable") then
-        if xmlFile ~= nil then xmlFile:delete() end
-        return false, "Could not load placeable xml: " .. tostring(placeableXmlAbs)
-    end
-
-    local i3dFilename = xmlFile:getString("placeable.base.filename")
-    xmlFile:delete()
-
-    if string.isNilOrWhitespace(i3dFilename) then
-        return false, "placeable.base.filename not found in " .. tostring(placeableXmlAbs)
-    end
-
-    local i3dAbs = resolveI3DFromPlaceableXml(modRoot, placeableXmlAbs, i3dFilename)
-    if string.isNilOrWhitespace(i3dAbs) then
-        return false, "Could not resolve I3D path"
-    end
-
-    local i3dRef, failedReason = createI3DReference(i3dAbs, true)
-    if failedReason ~= LoadI3DFailedReason.NONE then
-        return false, "I3D could not be loaded: " .. tostring(i3dAbs)
+    local i3dRef, dispName = loadXmlAndImportI3dNode(modRoot, placeableXmlAbs)
+    if i3dRef == nil then
+        return false, "Error: I3D could not be loaded"
     end
 
     -- wrapper node Attribute
     local attrs = {
         uniqueId = entry.uniqueId,
         modName = modName,
-        modPlaceableXml = relPlaceableXml
+        modPlaceableXml = relPlaceableXml,
+        boughtWithFarmlandOverwrite = entry.boughtWithFarmlandOverwrite,
+        canBeDeletedOverwrite = entry.canBeDeletedOverwrite,
+        farmId = entry.farmId,
+        displayName = entry.name
     }
 
     -- Create wrapper under ModPlaceables
