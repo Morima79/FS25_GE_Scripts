@@ -155,13 +155,21 @@ function PlaceableToolkit:generateUI()
     end
     UIButton.new(modExtractFolderColumnLayout, "X", onClearModExtractFolder, nil, -1, -1, 25, -1)
 
+    -- Abschnitt Mod Placeables
     title = UILabel.new(rowSizer, "Mod Placeables", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
     title:setBold(true)
     UIHorizontalLine.new(rowSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
 
-    -- UIButton.new(rowSizer, "Extract Mod ZIP to Extract Folder", function() self:extractModZipToExtractFolder() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15, 1)
-    UIButton.new(rowSizer, "Import Mod Placeable XML (from Extract Folder)", function() self:importModPlaceableRefAndCreateEntry() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15, 1)
-    UIButton.new(rowSizer, "Update ModPlaceables Position/Rotation", function() self:updateModPlaceablesPosRot() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15, 1)
+    columnSizer = UIColumnLayoutSizer.new()
+    UIPanel.new(rowSizer, columnSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
+    -- UIButton.new(columnSizer, "Extract Mod ZIP to Extract Folder", function() self:extractModZipToExtractFolder() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 2, 1)
+    UIButton.new(columnSizer, "Import Mod Placeable XML (from Extract Folder)", function() self:importModPlaceableRefAndCreateEntry() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 2, 1)
+    UIButton.new(columnSizer, "Update ModPlaceables Position/Rotation", function() self:updateModPlaceablesPosRot() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 2, 1)
+
+    columnSizer = UIColumnLayoutSizer.new()
+    UIPanel.new(rowSizer, columnSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
+    UIButton.new(columnSizer, "Import Mod Placeable XML (from Extract Folder)", function() self:importModPlaceableRefAndCreateEntry() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 2, 1)
+    UIButton.new(columnSizer, "Update ModPlaceables Position/Rotation", function() self:updateModPlaceablesPosRot() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 2, 1)
 
     -- =============================================================
     -- Validate
@@ -570,25 +578,6 @@ end
 -- Mod Placeables (Map placeables.xml patching)
 -- =============================================================
 
-local function normalizeSlashes(p)
-    return (p or ""):gsub("\\", "/"):gsub("//+", "/")
-end
-
-local function ensureTrailingSlash(p)
-    p = normalizeSlashes(p or "")
-    if p ~= "" and p:sub(-1) ~= "/" then p = p .. "/" end
-    return p
-end
-
-local function luaPatternEscape(s)
-    return (s or ""):gsub("([^%w])", "%%%1")
-end
-
-local function radToDeg(r) return (r or 0) * 180 / math.pi end
-
-local function fmtPos(x,y,z) return string.format("%.3f %.3f %.3f", x or 0, y or 0, z or 0) end
-local function fmtRotDeg(rx,ry,rz) return string.format("%.2f %.2f %.2f", radToDeg(rx), radToDeg(ry), radToDeg(rz)) end
-
 local function getOrCreateGroup(groupName)
     local root = getRootNode()
     local node = getChild(root, groupName)
@@ -597,6 +586,44 @@ local function getOrCreateGroup(groupName)
         link(root, node)
     end
     return node
+end
+
+local function loadXmlAndImportI3dNode(modRoot, placeableXmlAbs)
+    -- Load placeable xml and read I3D base filename
+    local xmlFile = XMLFile.load("modPlaceable", placeableXmlAbs)
+    if xmlFile == nil or not xmlFile:hasProperty("placeable") then
+        if xmlFile ~= nil then xmlFile:delete() end
+        printError("Error: Invalid placeable xml")
+        return nil
+    end
+
+    local i3dFilename = xmlFile:getString("placeable.base.filename")
+    local dispName = xmlFile:getString("placeable.storeData.name.de")
+    if string.isNilOrWhitespace(dispName) then
+        --Fallback english
+        dispName = xmlFile:getString("placeable.storeData.name.en")
+    end
+    xmlFile:delete()
+
+    if string.isNilOrWhitespace(i3dFilename) then
+        printError("Error: placeable.base.filename not found in " .. tostring(placeableXmlAbs))
+        return nil
+    end
+
+    local i3dAbs = resolveI3DFromPlaceableXml(modRoot, placeableXmlAbs, i3dFilename)
+    if string.isNilOrWhitespace(i3dAbs) then
+        printError("Could not resolve I3D path")
+        return nil
+    end
+
+    -- I3D als Referenz laden
+    local i3dRef, failedReason = createI3DReference(i3dAbs, true)
+    if failedReason ~= LoadI3DFailedReason.NONE then
+        printError("Error: I3D could not be loaded: " .. tostring(i3dAbs))
+        return nil
+    end
+
+    return i3dRef, dispName
 end
 
 local function createWrapperUnderModPlacables(i3dRef, wrapperBaseName, attrs)
@@ -640,10 +667,6 @@ local function createWrapperUnderModPlacables(i3dRef, wrapperBaseName, attrs)
     return wrapper
 end
 
-local function buildModPlaceableFilename(modName, relXml)
-    return "$moddir$" .. modName .. "/" .. normalizeSlashes(relXml)
-end
-
 local function buildAttrsFromModNode(node, uniqueId)
     local modName = getUserAttribute(node, "modName")
     local relXml  = getUserAttribute(node, "modPlaceableXml")
@@ -667,12 +690,6 @@ local function buildAttrsFromModNode(node, uniqueId)
         farmId = getUserAttribute(node, "farmId"),
         displayName = getUserAttribute(node, "displayName")
     }
-end
-
-local function selectAndRefresh(node)
-    clearSelection()
-    addSelection(node)
-    refreshViewport(true)
 end
 
 -- Upsert in map/config placeables.xml by uniqueId using XMLFile. This is robust (no truncation on error) and matches the original toolkit approach.
@@ -746,88 +763,7 @@ function PlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
     return true
 end
 
-local function dirname(path)
-    path = normalizeSlashes(path)
-    return path:match("^(.*)/[^/]*$") or ""
-end
-
--- Resolve I3D path from a placeable xml "placeable.base.filename"
--- Needs: modRoot (extractRoot/modName), placeableXmlAbs (absolute)
-local function resolveI3DFromPlaceableXml(modRoot, placeableXmlAbs, i3dFilename)
-    modRoot = normalizeSlashes(modRoot)
-    placeableXmlAbs = normalizeSlashes(placeableXmlAbs)
-    i3dFilename = normalizeSlashes(i3dFilename)
-
-    if i3dFilename:sub(1,8) == "$moddir$" then
-        local rel = i3dFilename:sub(9)
-        if rel:sub(1,1) == "/" then rel = rel:sub(2) end
-        return modRoot .. "/" .. rel
-    elseif i3dFilename:sub(1,1) == "$" then
-        return gamePath .. i3dFilename:sub(2)
-    else
-        -- Die relativen Pfade starten immer vom ModRoot aus
-        return modRoot .. "/" .. i3dFilename
-        -- return dirname(placeableXmlAbs) .. "/" .. i3dFilename
-    end
-end
-
-local function makeRelativeToRoot(absPath, rootPath)
-    absPath = normalizeSlashes(absPath)
-    rootPath = normalizeSlashes(rootPath)
-    local tmp = absPath:sub(1, #rootPath)
-    if tmp == rootPath then
-        return absPath:sub(#rootPath+1)
-    end
-    return absPath
-end
-
-local function splitFirstPathSegment(relPath)
-    relPath = normalizeSlashes(relPath)
-    local first, rest = relPath:match("^([^/]+)/?(.*)$")
-    if first == nil then return nil, nil end
-    if rest == "" then rest = nil end
-    return first, rest
-end
-
-local function loadXmlAndImportI3dNode(modRoot, placeableXmlAbs)
-    -- Load placeable xml and read I3D base filename
-    local xmlFile = XMLFile.load("modPlaceable", placeableXmlAbs)
-    if xmlFile == nil or not xmlFile:hasProperty("placeable") then
-        if xmlFile ~= nil then xmlFile:delete() end
-        printError("Error: Invalid placeable xml")
-        return nil
-    end
-
-    local i3dFilename = xmlFile:getString("placeable.base.filename")
-    local dispName = xmlFile:getString("placeable.storeData.name.de")
-    if string.isNilOrWhitespace(dispName) then
-        --Fallback english
-        dispName = xmlFile:getString("placeable.storeData.name.en")
-    end
-    xmlFile:delete()
-
-    if string.isNilOrWhitespace(i3dFilename) then
-        printError("Error: placeable.base.filename not found in " .. tostring(placeableXmlAbs))
-        return nil
-    end
-
-    local i3dAbs = resolveI3DFromPlaceableXml(modRoot, placeableXmlAbs, i3dFilename)
-    if string.isNilOrWhitespace(i3dAbs) then
-        printError("Could not resolve I3D path")
-        return nil
-    end
-
-    -- I3D als Referenz laden
-    local i3dRef, failedReason = createI3DReference(i3dAbs, true)
-    if failedReason ~= LoadI3DFailedReason.NONE then
-        printError("Error: I3D could not be loaded: " .. tostring(i3dAbs))
-        return nil
-    end
-
-    return i3dRef, dispName
-end
-
--- Funktion 2: Import Mod aus entpacktem Ordner
+-- Import Mod aus entpacktem Ordner
 function PlaceableToolkit:importModPlaceableRefAndCreateEntry()
     -- Startordner ist der Entpack-Ordner (Setting)
     local extractRoot = normalizeSlashes(self.settings.modExtractFolder or (getAppDataPath() .. "GE_ModCache/"))
@@ -901,7 +837,70 @@ function PlaceableToolkit:importModPlaceableRefAndCreateEntry()
     end
 end
 
--- Funktion 3: Position/Rotation für alle ModPlaceables aktualisieren
+-- Recreate a ModPlaceables reference node from an XML config entry
+-- entry fields expected:
+-- entry.uniqueId, entry.modName, entry.filename, entry.position, entry.rotation
+function PlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
+    if entry == nil or string.isNilOrWhitespace(entry.uniqueId) then
+        return false, "Missing entry/uniqueId"
+    end
+
+    local extractRoot = self.settings.modExtractFolder
+    if string.isNilOrWhitespace(extractRoot) then
+        return false, "modExtractFolder not configured"
+    end
+    extractRoot = extractRoot:gsub("\\", "/")
+    if extractRoot:sub(-1) ~= "/" then extractRoot = extractRoot .. "/" end
+
+    local modName, relPlaceableXml = parseModDirFilename(entry.filename)
+    -- Prefer modName from attribute, fallback to parsed
+    if string.isNilOrWhitespace(modName) then modName = entry.modName end
+
+    if string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(relPlaceableXml) then
+        return false, "Cannot parse $moddir$ filename (need $moddir$<ModName>/path.xml)"
+    end
+
+    local modRoot = extractRoot .. modName
+    local placeableXmlAbs = (modRoot .. "/" .. relPlaceableXml):gsub("\\", "/")
+
+    -- Load placeable xml and read I3D base filename
+    local i3dRef, dispName = loadXmlAndImportI3dNode(modRoot, placeableXmlAbs)
+    if i3dRef == nil then
+        return false, "Error: I3D could not be loaded"
+    end
+
+    -- wrapper node Attribute
+    local attrs = {
+        uniqueId = entry.uniqueId,
+        modName = modName,
+        modPlaceableXml = relPlaceableXml,
+        boughtWithFarmlandOverwrite = entry.boughtWithFarmlandOverwrite,
+        canBeDeletedOverwrite = entry.canBeDeletedOverwrite,
+        farmId = entry.farmId,
+        displayName = entry.name
+    }
+
+    -- Create wrapper under ModPlaceables
+    local wrapperBaseName = "modPlaceable_" .. (relPlaceableXml:gsub("[^%w_%-]", "_"))
+    local wrapper = createWrapperUnderModPlacables(i3dRef, wrapperBaseName, attrs)
+
+    -- Apply transform from config (rotation is in degrees in placeables.xml)
+    local px, py, pz = parseVec3(entry.position)
+    if px ~= nil then
+        setWorldTranslation(wrapper, px, py, pz)
+    end
+
+    local rxDeg, ryDeg, rzDeg = parseVec3(entry.rotation)
+    if rxDeg ~= nil then
+        setWorldRotation(wrapper, degToRad(rxDeg), degToRad(ryDeg), degToRad(rzDeg))
+    end
+
+    selectAndRefresh(wrapper)
+
+    return true, wrapper
+end
+
+-- Position/Rotation für alle ModPlaceables aktualisieren
 function PlaceableToolkit:updateModPlaceablesPosRot()
     local modGroup = getChild(getRootNode(), PlaceableToolkit.MOD_GRP_NAME)
     if modGroup == nil or modGroup == 0 then
@@ -932,7 +931,7 @@ function PlaceableToolkit:updateModPlaceablesPosRot()
     print(string.format("Updated %d mod placeables (position/rotation) in placeables.xml", updated))
 end
 
--- Funktion 4: ModPlaceables Validieren
+-- ModPlaceables Validieren
 function PlaceableToolkit:validateModPlaceables()
     print("\nPlaceables: Start MOD validation")
 
@@ -1146,97 +1145,6 @@ function PlaceableToolkit:removeModConfigEntry(uniqueId)
     xmlFile:delete()
 end
 
--- =========================
--- MOD orphan recovery helpers
--- =========================
-
-local function degToRad(d)
-    return (d or 0) * math.pi / 180
-end
-
-local function parseVec3(str)
-    if str == nil then return nil end
-    local a, b, c = str:match("^%s*([%-%d%.]+)%s+([%-%d%.]+)%s+([%-%d%.]+)%s*$")
-    if a == nil then return nil end
-    return tonumber(a), tonumber(b), tonumber(c)
-end
-
--- Expecting: $moddir$<ModName>/<relPathInMod>
-local function parseModDirFilename(filename)
-    if filename == nil then return nil, nil end
-    if filename:sub(1,8) ~= "$moddir$" then return nil, nil end
-
-    local rest = filename:sub(9) -- after $moddir$
-    rest = rest:gsub("\\", "/")
-    rest = rest:gsub("^/+", "")
-
-    local modName, rel = rest:match("^([^/]+)/(.+)$")
-    return modName, rel
-end
-
--- Recreate a ModPlaceables reference node from an XML config entry
--- entry fields expected:
--- entry.uniqueId, entry.modName, entry.filename, entry.position, entry.rotation
-function PlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
-    if entry == nil or string.isNilOrWhitespace(entry.uniqueId) then
-        return false, "Missing entry/uniqueId"
-    end
-
-    local extractRoot = self.settings.modExtractFolder
-    if string.isNilOrWhitespace(extractRoot) then
-        return false, "modExtractFolder not configured"
-    end
-    extractRoot = extractRoot:gsub("\\", "/")
-    if extractRoot:sub(-1) ~= "/" then extractRoot = extractRoot .. "/" end
-
-    local modName, relPlaceableXml = parseModDirFilename(entry.filename)
-    -- Prefer modName from attribute, fallback to parsed
-    if string.isNilOrWhitespace(modName) then modName = entry.modName end
-
-    if string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(relPlaceableXml) then
-        return false, "Cannot parse $moddir$ filename (need $moddir$<ModName>/path.xml)"
-    end
-
-    local modRoot = extractRoot .. modName
-    local placeableXmlAbs = (modRoot .. "/" .. relPlaceableXml):gsub("\\", "/")
-
-    -- Load placeable xml and read I3D base filename
-    local i3dRef, dispName = loadXmlAndImportI3dNode(modRoot, placeableXmlAbs)
-    if i3dRef == nil then
-        return false, "Error: I3D could not be loaded"
-    end
-
-    -- wrapper node Attribute
-    local attrs = {
-        uniqueId = entry.uniqueId,
-        modName = modName,
-        modPlaceableXml = relPlaceableXml,
-        boughtWithFarmlandOverwrite = entry.boughtWithFarmlandOverwrite,
-        canBeDeletedOverwrite = entry.canBeDeletedOverwrite,
-        farmId = entry.farmId,
-        displayName = entry.name
-    }
-
-    -- Create wrapper under ModPlaceables
-    local wrapperBaseName = "modPlaceable_" .. (relPlaceableXml:gsub("[^%w_%-]", "_"))
-    local wrapper = createWrapperUnderModPlacables(i3dRef, wrapperBaseName, attrs)
-
-    -- Apply transform from config (rotation is in degrees in placeables.xml)
-    local px, py, pz = parseVec3(entry.position)
-    if px ~= nil then
-        setWorldTranslation(wrapper, px, py, pz)
-    end
-
-    local rxDeg, ryDeg, rzDeg = parseVec3(entry.rotation)
-    if rxDeg ~= nil then
-        setWorldRotation(wrapper, degToRad(rxDeg), degToRad(ryDeg), degToRad(rzDeg))
-    end
-
-    selectAndRefresh(wrapper)
-
-    return true, wrapper
-end
-
 -- =========================================================
 -- Funktion: CheckDependencies
 -- - Jede modName in placeables.xml muss in modDesc.xml als <dependency> existieren
@@ -1371,6 +1279,118 @@ function PlaceableToolkit:CheckDependencies()
         MessageBox.show("CheckDependencies", string.format("modDesc.xml Dependencies aktualisiert.\nHinzugefügt: %d\nEntfernt: %d", added, removed))
     end
 end
+
+-- =========================================================
+-- Helpers
+-- =========================================================
+local function getUA(node, key, default)
+    local v = getUserAttribute(node, key)
+    if v == nil then return default end
+    return v
+end
+
+local function toBool(v)
+    if type(v) == "boolean" then return v end
+    if type(v) == "string" then return (v == "true" or v == "1") end
+    if type(v) == "number" then return v ~= 0 end
+    return false
+end
+
+local function normalizeSlashes(p)
+    return (p or ""):gsub("\\", "/"):gsub("//+", "/")
+end
+
+local function ensureTrailingSlash(p)
+    p = normalizeSlashes(p or "")
+    if p ~= "" and p:sub(-1) ~= "/" then p = p .. "/" end
+    return p
+end
+
+local function luaPatternEscape(s)
+    return (s or ""):gsub("([^%w])", "%%%1")
+end
+
+local function dirname(path)
+    path = normalizeSlashes(path)
+    return path:match("^(.*)/[^/]*$") or ""
+end
+
+local function makeRelativeToRoot(absPath, rootPath)
+    absPath = normalizeSlashes(absPath)
+    rootPath = normalizeSlashes(rootPath)
+    local tmp = absPath:sub(1, #rootPath)
+    if tmp == rootPath then
+        return absPath:sub(#rootPath+1)
+    end
+    return absPath
+end
+
+local function splitFirstPathSegment(relPath)
+    relPath = normalizeSlashes(relPath)
+    local first, rest = relPath:match("^([^/]+)/?(.*)$")
+    if first == nil then return nil, nil end
+    if rest == "" then rest = nil end
+    return first, rest
+end
+
+local function buildModPlaceableFilename(modName, relXml)
+    return "$moddir$" .. modName .. "/" .. normalizeSlashes(relXml)
+end
+
+-- Expecting: $moddir$<ModName>/<relPathInMod>
+local function parseModDirFilename(filename)
+    if filename == nil then return nil, nil end
+    if filename:sub(1,8) ~= "$moddir$" then return nil, nil end
+
+    local rest = filename:sub(9) -- after $moddir$
+    rest = rest:gsub("\\", "/")
+    rest = rest:gsub("^/+", "")
+
+    local modName, rel = rest:match("^([^/]+)/(.+)$")
+    return modName, rel
+end
+
+-- Resolve I3D path from a placeable xml "placeable.base.filename"
+-- Needs: modRoot (extractRoot/modName), placeableXmlAbs (absolute)
+local function resolveI3DFromPlaceableXml(modRoot, placeableXmlAbs, i3dFilename)
+    modRoot = normalizeSlashes(modRoot)
+    placeableXmlAbs = normalizeSlashes(placeableXmlAbs)
+    i3dFilename = normalizeSlashes(i3dFilename)
+
+    if i3dFilename:sub(1,8) == "$moddir$" then
+        local rel = i3dFilename:sub(9)
+        if rel:sub(1,1) == "/" then rel = rel:sub(2) end
+        return modRoot .. "/" .. rel
+    elseif i3dFilename:sub(1,1) == "$" then
+        return gamePath .. i3dFilename:sub(2)
+    else
+        -- Die relativen Pfade starten immer vom ModRoot aus
+        return modRoot .. "/" .. i3dFilename
+    end
+end
+
+local function radToDeg(r) return (r or 0) * 180 / math.pi end
+
+local function fmtPos(x,y,z) return string.format("%.3f %.3f %.3f", x or 0, y or 0, z or 0) end
+local function fmtRotDeg(rx,ry,rz) return string.format("%.2f %.2f %.2f", radToDeg(rx), radToDeg(ry), radToDeg(rz)) end
+
+local function degToRad(d)
+    return (d or 0) * math.pi / 180
+end
+
+local function parseVec3(str)
+    if str == nil then return nil end
+    local a, b, c = str:match("^%s*([%-%d%.]+)%s+([%-%d%.]+)%s+([%-%d%.]+)%s*$")
+    if a == nil then return nil end
+    return tonumber(a), tonumber(b), tonumber(c)
+end
+
+local function selectAndRefresh(node)
+    clearSelection()
+    addSelection(node)
+    refreshViewport(true)
+end
+
 
 PlaceableToolkit.new()
 
