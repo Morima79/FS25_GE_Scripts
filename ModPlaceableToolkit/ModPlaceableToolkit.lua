@@ -752,7 +752,7 @@ local function updateUserAttrs(node, attrs)
         printError("Error: attrs is nil")
         return false
     end
-    local uniqueId = getUserAttribute(selNode, "uniqueId")
+    local uniqueId = getUserAttribute(node, "uniqueId")
 
     if uniqueId ~= attrs.uniqueId then
         printError("Error: attrs.uniqueId and node.uniqueId is not identical")
@@ -916,10 +916,12 @@ local function existsWrapper(uid)
 
     local modGroup = getOrCreateGroup(ModPlaceableToolkit.MOD_GRP_NAME)
     if modGroup ~= nil and modGroup > 0 then
-        local node = getChildAt(modGroup, i)
-        local nodeUid = getUserAttribute(node, "uniqueId")
-        if uid == nodeUid then
-            return true, node
+        for i = 0, getNumOfChildren(modGroup) - 1 do
+            local node = getChildAt(modGroup, i)
+            local nodeUid = getUserAttribute(node, "uniqueId")
+            if uid == nodeUid then
+                return true, node
+            end
         end
     end
 
