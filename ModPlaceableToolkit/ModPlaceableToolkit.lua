@@ -1,5 +1,5 @@
 -- Author:Morima79
--- Name:Mod-PlaceableToolkit
+-- Name:ModPlaceableToolkit
 -- Namespace: local
 -- Description:
 -- Icon:iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAABHNCSVQICAgIfAhkiAAAAdpJREFUOI21kr1rk1EUxn/nzZsQIYNTyCBUJJi8i92cFKlkS7V7jNA9g4vp0D9ASvI/CGLGQoeaRagtdA2FCuGFNkMQGohgwI8Kyf04DmlDG4gUwbPcy+WcH895ngv/s1rwugX+X4f1e6mkg0JBW6CL+oIFw/752hokk+qAx4UCiyAy//BzfV0xBh2Pcd0u7TimHEV8cw6vyv3TU1kI+FWrKcZgj450OByK7O2p9146xSLlKNKv1uJBoiuQ4FLy+caGkkphDg/50OlIYn8f773kcjkenpzQjmPJhqE4VT7n8/6agvPNTU8iwWR7m3Ycy6N+XzOZjACqqsLF5WM2SzmKpG+Mdns9qYKEAHjPZGdHJgcHPJlMSCaTYq1FderbxSkrZ2f8Bu6WSgT5PPR6hAA7W1tyXK/zyhhEBGPMTGE6nabRaMx8qtVqvFldleVmE2AKqILUQa21+u79WxERFRF5+WJdnXMi956hqP44n2CtFUCrF/6FV1MwxkgYhjN3lpaWGAwGfDr6MlNkzJ1rsc8DkEAQRMbjMYA451i5fTwz3NplADcPSDJdgSAIBND0rTQAo9GISqVymQjGGHZ3d58CCcBdfogUUKzX68fcoJrN5gMgBuxN+v9afwDko+FPXNsnygAAAABJRU5ErkJgggBcAEMAqK5DAUkLAIBcAFIARQBHAEkAUwBUAFIAWQBcAFUAUwBFAFIAXABTAC0AMQAtADUALQAyADEALQAxADkAMgA3ADMAMwA5ADIAMwAtADEAMAAyADMAOQAzADYAMgAxADQALQAyADAANAA2ADIANwA4ADMAOQAxAC0AMQAwADAAMQBfAEMAbABhAHMAcwBlAHMAXABDAEwAUwBJAEQAXAB7ADkAYQBjADkAZgBiAGUAMQAtAGUAMABhADIALQA0AGEAZAA2AC0AYgA0AGUAZQAtAGUAMgAxADIAMAAxADMAZQBhADkAMQA3AH0AXABJAG4AUAByAG8AYwBTAGUAcgB2AGUAcgAzADIAAAAAAG1sWOJMLgAAAHYDAAAAAAYAAAAAAAAAAAAAAAAAAADJPd4AYgBpAG4AAAASAE4AMQAAAAAAT1iUWRAAZGF0YQAAOgAJAAQA774HVzZtbFjiTC4AAAB8AwAAAAAKAAAAAAAAAAAAAAAAAAAAv33kAGQAYQB0AGEAAAAUAE4AMQAAAAAAaFg8XxAAbWFwcwAAOgAJAAQA774HV1VtbFjjTC4AAADFJAUAAAAFAAAAAAAAAAAAAAAAAAAA3hGOAG0AYQBwAHMAAAAUAFAAMQ==
@@ -25,15 +25,15 @@ source(gamePath .. "dataS/scripts/utils/Utils.lua")
 source("ui/MessageBox.lua")
 source("ui/YesNoDialog.lua")
 
-PlaceableToolkit = {}
-PlaceableToolkit.WINDOW_WIDTH = 600
-PlaceableToolkit.WINDOW_HEIGHT = -1
+ModPlaceableToolkit = {}
+ModPlaceableToolkit.WINDOW_WIDTH = 600
+ModPlaceableToolkit.WINDOW_HEIGHT = -1
 
-PlaceableToolkit.SETTINGS_PATH = getAppDataPath() .. "modPlaceableToolkit.xml"
-PlaceableToolkit.MOD_GRP_NAME = "ModPlaceables"
+ModPlaceableToolkit.SETTINGS_PATH = getAppDataPath() .. "modPlaceableToolkit.xml"
+ModPlaceableToolkit.MOD_GRP_NAME = "ModPlaceables"
 
-function PlaceableToolkit.new()
-    local self = setmetatable({}, {__index=PlaceableToolkit})
+function ModPlaceableToolkit.new()
+    local self = setmetatable({}, {__index=ModPlaceableToolkit})
 
     self.window = nil
 
@@ -61,8 +61,8 @@ function PlaceableToolkit.new()
     return self
 end
 
-function PlaceableToolkit:loadSettings()
-    local xmlFile = XMLFile.loadIfExists("placeableToolkitSettings", PlaceableToolkit.SETTINGS_PATH)
+function ModPlaceableToolkit:loadSettings()
+    local xmlFile = XMLFile.loadIfExists("placeableToolkitSettings", ModPlaceableToolkit.SETTINGS_PATH)
     if xmlFile == nil then
         return
     end
@@ -75,8 +75,8 @@ function PlaceableToolkit:loadSettings()
     xmlFile:delete()
 end
 
-function PlaceableToolkit:saveSettings()
-    local xmlFile = XMLFile.create("placeableToolkitSettings", PlaceableToolkit.SETTINGS_PATH, "settings")
+function ModPlaceableToolkit:saveSettings()
+    local xmlFile = XMLFile.create("placeableToolkitSettings", ModPlaceableToolkit.SETTINGS_PATH, "settings")
     if xmlFile == nil then
         return
     end
@@ -90,14 +90,14 @@ function PlaceableToolkit:saveSettings()
     xmlFile:delete()
 end
 
-function PlaceableToolkit:generateUI()
+function ModPlaceableToolkit:generateUI()
     local frameRowSizer = UIRowLayoutSizer.new()
     self.window = UIWindow.new(frameRowSizer, "Mod-Placeable Toolkit")
 
     local borderSizer = UIRowLayoutSizer.new()
     UIPanel.new(frameRowSizer, borderSizer, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
     local rowSizer = UIRowLayoutSizer.new()
-    UIPanel.new(borderSizer, rowSizer, -1, -1, PlaceableToolkit.WINDOW_WIDTH, PlaceableToolkit.WINDOW_HEIGHT, BorderDirection.ALL, 10, 1)
+    UIPanel.new(borderSizer, rowSizer, -1, -1, ModPlaceableToolkit.WINDOW_WIDTH, ModPlaceableToolkit.WINDOW_HEIGHT, BorderDirection.ALL, 10, 1)
 
     local title = UILabel.new(rowSizer, "Mod Folder", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
     title:setBold(true)
@@ -186,11 +186,11 @@ function PlaceableToolkit:generateUI()
     self.window:showWindow()
 end
 
-function PlaceableToolkit:close()
+function ModPlaceableToolkit:close()
     self.window:close()
 end
 
-function PlaceableToolkit:onClose()
+function ModPlaceableToolkit:onClose()
     if #self.pendingUniqueIds > 0 then
         YesNoDialog.show("Unsaved preplaced placeables?", string.format("Do you want to save them to '%s'?", self.settings.placeablesConfigFilename), function(yes)
             if yes then
@@ -207,7 +207,7 @@ function PlaceableToolkit:onClose()
     g_currentPlaceableToolkitDialog = nil
 end
 
-function PlaceableToolkit:setModFolder(folder)
+function ModPlaceableToolkit:setModFolder(folder)
     self.settings.modFolder = folder
 
     if self.modFolderText ~= nil then
@@ -216,7 +216,7 @@ function PlaceableToolkit:setModFolder(folder)
     end
 end
 
-function PlaceableToolkit:setModExtractFolder(folder)
+function ModPlaceableToolkit:setModExtractFolder(folder)
     if string.isNilOrWhitespace(folder) then
         return
     end
@@ -229,7 +229,7 @@ function PlaceableToolkit:setModExtractFolder(folder)
     end
 end
 
-function PlaceableToolkit:setPlaceableConfigFile(filepath)
+function ModPlaceableToolkit:setPlaceableConfigFile(filepath)
     self.settings.placeablesConfigFilename = filepath
 
     if self.placeablesConfigFilenameText ~= nil then
@@ -238,7 +238,7 @@ function PlaceableToolkit:setPlaceableConfigFile(filepath)
     end
 end
 
-function PlaceableToolkit:validatePlaceables()
+function ModPlaceableToolkit:validatePlaceables()
     local terrainNode = getChild(getRootNode(), "terrain")
     if terrainNode == nil or terrainNode == 0 then
         printError("Error: Preplaced placeables are only supported for maps")
@@ -345,7 +345,7 @@ function PlaceableToolkit:validatePlaceables()
     print("Placeables: Finished validation\n")
 end
 
-function PlaceableToolkit:fillPreplacedNodes(node, preplacedNodes, duplicateUniqueIdNodes, missingUniqueIdsNodes)
+function ModPlaceableToolkit:fillPreplacedNodes(node, preplacedNodes, duplicateUniqueIdNodes, missingUniqueIdsNodes)
     if getHasClassId(node, ClassIds.TRANSFORM_GROUP) then
         local callback = getUserAttribute(node, "onCreate")
         if callback ~= nil and callback == "Placeable.onCreate" then
@@ -371,7 +371,7 @@ function PlaceableToolkit:fillPreplacedNodes(node, preplacedNodes, duplicateUniq
     end
 end
 
-function PlaceableToolkit:createNewUniqueId(node)
+function ModPlaceableToolkit:createNewUniqueId(node)
     local existingUniqueIds = self:getPreplacedConfigEntries()
     local rootName = getName(node)
     local name = rootName
@@ -384,7 +384,7 @@ function PlaceableToolkit:createNewUniqueId(node)
     return uniqueId
 end
 
-function PlaceableToolkit:createPlaceable(isReferenced)
+function ModPlaceableToolkit:createPlaceable(isReferenced)
     local terrainNode = getChild(getRootNode(), "terrain")
     if terrainNode == nil or terrainNode == 0 then
         printError("Error: Preplaced placeables are only supported for maps")
@@ -495,11 +495,11 @@ function PlaceableToolkit:createPlaceable(isReferenced)
     print(string.format("Created new placeable '%s'", name))
 end
 
-function PlaceableToolkit:addPendingConfigEntry(uniqueId)
+function ModPlaceableToolkit:addPendingConfigEntry(uniqueId)
     table.insert(self.pendingUniqueIds, uniqueId)
 end
 
-function PlaceableToolkit:removeConfigEntry(uniqueId)
+function ModPlaceableToolkit:removeConfigEntry(uniqueId)
     local xmlFile = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
     if xmlFile == nil then
         printError("Error: Could not load map placable config file")
@@ -518,11 +518,11 @@ function PlaceableToolkit:removeConfigEntry(uniqueId)
     xmlFile:delete()
 end
 
-function PlaceableToolkit:onSave()
+function ModPlaceableToolkit:onSave()
     self:saveToXML()
 end
 
-function PlaceableToolkit:saveToXML()
+function ModPlaceableToolkit:saveToXML()
     local xmlFile = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
     if xmlFile == nil then
         printError("Error: Could not load map placable config file")
@@ -536,7 +536,7 @@ function PlaceableToolkit:saveToXML()
         xmlFile:setBool(key .. "#isPreplaced", true)
         xmlFile:setString(key .. "#uniqueId", pendingUniqueId)
 
-        print(string.format("    PlaceableToolkit: saved preplaced placeable '%s' to map config file", pendingUniqueId))
+        print(string.format("    ModPlaceableToolkit: saved preplaced placeable '%s' to map config file", pendingUniqueId))
     end
 
     table.clear(self.pendingUniqueIds)
@@ -545,7 +545,7 @@ function PlaceableToolkit:saveToXML()
     xmlFile:delete()
 end
 
-function PlaceableToolkit:getPreplacedConfigEntries()
+function ModPlaceableToolkit:getPreplacedConfigEntries()
     local xmlFile = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
     if xmlFile == nil then
         printError("Error: Could not load map placable config file")
@@ -633,7 +633,7 @@ local function createWrapperUnderModPlacables(i3dRef, wrapperBaseName, attrs)
         return false
     end
 
-    local modGroup = getOrCreateGroup(PlaceableToolkit.MOD_GRP_NAME)
+    local modGroup = getOrCreateGroup(ModPlaceableToolkit.MOD_GRP_NAME)
 
     local name = wrapperBaseName
     -- Avoid name collisions (optional but practical)
@@ -691,13 +691,13 @@ local function buildAttrsFromModNode(node)
         boughtWithFarmlandOverwrite = getUserAttribute(node, "boughtWithFarmlandOverwrite"),
         canBeDeletedOverwrite = getUserAttribute(node, "canBeDeletedOverwrite"),
         farmId = tonumber(getUserAttribute(node, "farmId")),
-        displayName = getUserAttribute(node, "displayName")
+        displayName = getUserAttribute(node, "displayName"),
         nameL10nKey = getUserAttribute(node, "nameL10nKey")
     }
 end
 
 -- Upsert in map/config placeables.xml by uniqueId using XMLFile. This is robust (no truncation on error) and matches the original toolkit approach.
-function PlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
+function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
     if attrs == nil then
         printError("Error: attrs is nil")
         return false
@@ -763,15 +763,15 @@ function PlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
 end
 
 -- Import alle Mod Placeables aus dem xml
-function PlaceableToolkit:loadAllModPlaceablesFromXml()
-    local entries = getModPlaceableConfigEntries()
+function ModPlaceableToolkit:loadAllModPlaceablesFromXml()
+    local entries = self:getModPlaceableConfigEntries()
 
     -- Mod-Nodes aus Gruppe ModPlaceables sammeln
-    local modGroup = getChild(getRootNode(), PlaceableToolkit.MOD_GRP_NAME)
+    local modGroup = getOrCreateGroup(ModPlaceableToolkit.MOD_GRP_NAME)
 
     local modNodes = {}
 
-    if modGroup ~= nil or modGroup > 0 then
+    if modGroup ~= nil and modGroup > 0 then
         for i = 0, getNumOfChildren(modGroup) - 1 do
             local node = getChildAt(modGroup, i)
             local uid = getUserAttribute(node, "uniqueId")
@@ -784,13 +784,13 @@ function PlaceableToolkit:loadAllModPlaceablesFromXml()
 
     for uid, entry in pairs(entries) do
         if modNodes[uid] == nil then
-            local ok, err = PlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
+            local ok, err = self:recreateModPlaceableNodeFromConfig(entry)
         end
     end
 end
 
 -- Import Mod aus entpacktem Ordner
-function PlaceableToolkit:importModPlaceableRefAndCreateEntry()
+function ModPlaceableToolkit:importModPlaceableRefAndCreateEntry()
     -- Startordner ist der Entpack-Ordner (Setting)
     local extractRoot = normalizeSlashes(self.settings.modExtractFolder or (getAppDataPath() .. "GE_ModCache/"))
     if extractRoot:sub(-1) ~= "/" then extractRoot = extractRoot .. "/" end
@@ -819,7 +819,7 @@ function PlaceableToolkit:importModPlaceableRefAndCreateEntry()
 
     -- uniqueId erzeugen (GIANTS-üblich: MD5-basiert)
     local existing = {}
-    for uid,_ in pairs(getModPlaceableConfigEntries()) do existing[uid] = true end
+    for uid,_ in pairs(self:getModPlaceableConfigEntries()) do existing[uid] = true end
     local uniqueId = Utils.getUniqueId(placeableXmlRel, existing, "placeable")
 
     -- wrapper node Attribute
@@ -867,7 +867,7 @@ end
 -- Recreate a ModPlaceables reference node from an XML config entry
 -- entry fields expected:
 -- entry.uniqueId, entry.modName, entry.filename, entry.position, entry.rotation
-function PlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
+function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
     if entry == nil or string.isNilOrWhitespace(entry.uniqueId) then
         return false, "Missing entry/uniqueId"
     end
@@ -929,8 +929,8 @@ function PlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
 end
 
 -- Position/Rotation für alle ModPlaceables aktualisieren
-function PlaceableToolkit:updateModPlaceablesPosRot()
-    local modGroup = getChild(getRootNode(), PlaceableToolkit.MOD_GRP_NAME)
+function ModPlaceableToolkit:updateModPlaceablesPosRot()
+    local modGroup = getChild(getRootNode(), ModPlaceableToolkit.MOD_GRP_NAME)
     if modGroup == nil or modGroup == 0 then
         printError("Error: Group 'ModPlaceables' not found")
         return
@@ -959,7 +959,7 @@ function PlaceableToolkit:updateModPlaceablesPosRot()
     print(string.format("Updated %d mod placeables (position/rotation) in placeables.xml", updated))
 end
 
-function PlaceableToolkit:removeModConfigEntry(uniqueId)
+function ModPlaceableToolkit:removeModConfigEntry(uniqueId)
     local xmlFile = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
     if xmlFile == nil then
         printError("Error: Could not load map placeables config file")
@@ -979,7 +979,7 @@ function PlaceableToolkit:removeModConfigEntry(uniqueId)
     xmlFile:delete()
 end
 
-local function getModPlaceableConfigEntries()
+function ModPlaceableToolkit:getModPlaceableConfigEntries()
     local xmlFile = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
     if xmlFile == nil then
         printError("Error: Could not load map placable config file")
@@ -1002,10 +1002,10 @@ local function getModPlaceableConfigEntries()
                         position = xmlFile:getString(key .. "#position"),
                         rotation = xmlFile:getString(key .. "#rotation"),
                         boughtWithFarmlandOverwrite = xmlFile:getBool(key .. "#boughtWithFarmlandOverwrite"),
-                        canBeDeletedOverwrite = xmlFile:getBool(Key .. "#canBeDeletedOverwrite"),
-                        farmId = xmlFile:getInt(Key .. "#farmId"),
-                        displayName = xmlFile:getString(Key .. "#name"),
-                        nameL10nKey = xmlFile:getString(Key .. "#nameL10nKey")
+                        canBeDeletedOverwrite = xmlFile:getBool(key .. "#canBeDeletedOverwrite"),
+                        farmId = xmlFile:getInt(key .. "#farmId"),
+                        displayName = xmlFile:getString(key .. "#name"),
+                        nameL10nKey = xmlFile:getString(key .. "#nameL10nKey")
                     }
                 else
                     printError(string.format("Error: duplicate unique id found. Ignoring '%s'", key))
@@ -1022,11 +1022,11 @@ local function getModPlaceableConfigEntries()
 end
 
 -- ModPlaceables Validieren
-function PlaceableToolkit:validateModPlaceables()
+function ModPlaceableToolkit:validateModPlaceables()
     print("\nPlaceables: Start MOD validation")
 
     -- 1) Mod-Nodes aus Gruppe ModPlaceables sammeln
-    local modGroup = getChild(getRootNode(), PlaceableToolkit.MOD_GRP_NAME)
+    local modGroup = getChild(getRootNode(), ModPlaceableToolkit.MOD_GRP_NAME)
     if modGroup == nil or modGroup == 0 then
         print("Placeables: No 'ModPlaceables' group found - skipping MOD validation")
         return
@@ -1220,7 +1220,7 @@ end
 -- - Jede modName in placeables.xml muss in modDesc.xml als <dependency> existieren
 -- - Dependencies ohne Vorkommen in placeables.xml werden entfernt
 -- =========================================================
-function PlaceableToolkit:CheckDependencies()
+function ModPlaceableToolkit:CheckDependencies()
     if string.isNilOrWhitespace(self.settings.placeablesConfigFilename) then
         printError("CheckDependencies: placeablesConfigFilename ist nicht gesetzt.")
         return
@@ -1353,6 +1353,7 @@ end
 -- =========================================================
 -- Helpers
 -- =========================================================
+
 local function getUA(node, key, default)
     local v = getUserAttribute(node, key)
     if v == nil then return default end
@@ -1462,7 +1463,7 @@ local function selectAndRefresh(node)
 end
 
 
-PlaceableToolkit.new()
+ModPlaceableToolkit.new()
 
 
 -- local function psSingleQuote(s)
@@ -1511,7 +1512,7 @@ PlaceableToolkit.new()
 -- end
 
 -- Funktion 1: Mod auswählen und auspacken
--- function PlaceableToolkit:extractModZipToExtractFolder()
+-- function ModPlaceableToolkit:extractModZipToExtractFolder()
 --     -- ZIP auswählen
 --     local zipFile = openFileDialog(self.settings.modFolder, "Mod ZIP|*.zip")
 --     if string.isNilOrWhitespace(zipFile) then return end
