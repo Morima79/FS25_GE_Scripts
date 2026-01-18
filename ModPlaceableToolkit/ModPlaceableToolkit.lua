@@ -238,6 +238,12 @@ function ModPlaceableToolkit:setPlaceableConfigFile(filepath)
     end
 end
 
+local function selectAndRefresh(node)
+    clearSelection()
+    addSelection(node)
+    refreshViewport(true)
+end
+
 function ModPlaceableToolkit:validatePlaceables()
     local terrainNode = getChild(getRootNode(), "terrain")
     if terrainNode == nil or terrainNode == 0 then
@@ -683,12 +689,6 @@ local function parseVec3(str)
     local a, b, c = str:match("^%s*([%-%d%.]+)%s+([%-%d%.]+)%s+([%-%d%.]+)%s*$")
     if a == nil then return nil end
     return tonumber(a), tonumber(b), tonumber(c)
-end
-
-local function selectAndRefresh(node)
-    clearSelection()
-    addSelection(node)
-    refreshViewport(true)
 end
 
 local function getOrCreateGroup(groupName)
