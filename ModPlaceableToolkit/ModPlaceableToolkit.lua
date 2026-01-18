@@ -579,6 +579,118 @@ end
 -- Mod Placeables (Map placeables.xml patching)
 -- =============================================================
 
+-- =========================================================
+-- Helpers
+-- =========================================================
+
+local function getUA(node, key, default)
+    local v = getUserAttribute(node, key)
+    if v == nil then return default end
+    return v
+end
+
+local function toBool(v)
+    if type(v) == "boolean" then return v end
+    if type(v) == "string" then return (v == "true" or v == "1") end
+    if type(v) == "number" then return v ~= 0 end
+    return false
+end
+
+local function normalizeSlashes(p)
+    return (p or ""):gsub("\\", "/"):gsub("//+", "/")
+end
+
+local function ensureTrailingSlash(p)
+    p = normalizeSlashes(p or "")
+    if p ~= "" and p:sub(-1) ~= "/" then p = p .. "/" end
+    return p
+end
+
+local function luaPatternEscape(s)
+    return (s or ""):gsub("([^%w])", "%%%1")
+end
+
+local function dirname(path)
+    path = normalizeSlashes(path)
+    return path:match("^(.*)/[^/]*$") or ""
+end
+
+local function makeRelativeToRoot(absPath, rootPath)
+    absPath = normalizeSlashes(absPath)
+    rootPath = normalizeSlashes(rootPath)
+    local tmp = absPath:sub(1, #rootPath)
+    if tmp == rootPath then
+        return absPath:sub(#rootPath+1)
+    end
+    return absPath
+end
+
+local function splitFirstPathSegment(relPath)
+    relPath = normalizeSlashes(relPath)
+    local first, rest = relPath:match("^([^/]+)/?(.*)$")
+    if first == nil then return nil, nil end
+    if rest == "" then rest = nil end
+    return first, rest
+end
+
+local function buildModPlaceableFilename(modName, relXml)
+    return "$moddir$" .. modName .. "/" .. normalizeSlashes(relXml)
+end
+
+-- Expecting: $moddir$<ModName>/<relPathInMod>
+local function parseModDirFilename(filename)
+    if filename == nil then return nil, nil end
+    if filename:sub(1,8) ~= "$moddir$" then return nil, nil end
+
+    local rest = filename:sub(9) -- after $moddir$
+    rest = rest:gsub("\\", "/")
+    rest = rest:gsub("^/+", "")
+
+    local modName, rel = rest:match("^([^/]+)/(.+)$")
+    return modName, rel
+end
+
+-- Resolve I3D path from a placeable xml "placeable.base.filename"
+-- Needs: modRoot (extractRoot/modName), placeableXmlAbs (absolute)
+local function resolveI3DFromPlaceableXml(modRoot, placeableXmlAbs, i3dFilename)
+    modRoot = normalizeSlashes(modRoot)
+    placeableXmlAbs = normalizeSlashes(placeableXmlAbs)
+    i3dFilename = normalizeSlashes(i3dFilename)
+
+    if i3dFilename:sub(1,8) == "$moddir$" then
+        local rel = i3dFilename:sub(9)
+        if rel:sub(1,1) == "/" then rel = rel:sub(2) end
+        return modRoot .. "/" .. rel
+    elseif i3dFilename:sub(1,1) == "$" then
+        return gamePath .. i3dFilename:sub(2)
+    else
+        -- Die relativen Pfade starten immer vom ModRoot aus
+        return modRoot .. "/" .. i3dFilename
+    end
+end
+
+local function radToDeg(r) return (r or 0) * 180 / math.pi end
+
+local function fmtPos(x,y,z) return string.format("%.3f %.3f %.3f", x or 0, y or 0, z or 0) end
+local function fmtRotDeg(rx,ry,rz) return string.format("%.2f %.2f %.2f", radToDeg(rx), radToDeg(ry), radToDeg(rz)) end
+
+local function degToRad(d)
+    return (d or 0) * math.pi / 180
+end
+
+local function parseVec3(str)
+    if str == nil then return nil end
+    local a, b, c = str:match("^%s*([%-%d%.]+)%s+([%-%d%.]+)%s+([%-%d%.]+)%s*$")
+    if a == nil then return nil end
+    return tonumber(a), tonumber(b), tonumber(c)
+end
+
+local function selectAndRefresh(node)
+    clearSelection()
+    addSelection(node)
+    refreshViewport(true)
+end
+
 local function getOrCreateGroup(groupName)
     local root = getRootNode()
     local node = getChild(root, groupName)
@@ -601,8 +713,12 @@ local function loadXmlAndImportI3dNode(modRoot, placeableXmlAbs)
     local i3dFilename = xmlFile:getString("placeable.base.filename")
     local dispName = xmlFile:getString("placeable.storeData.name.de")
     if string.isNilOrWhitespace(dispName) then
-        --Fallback english
+        -- Fallback english
         dispName = xmlFile:getString("placeable.storeData.name.en")
+    end
+    if string.isNilOrWhitespace(dispName) then
+        -- Fallback nur name
+        dispName = xmlFile:getString("placeable.storeData.name")
     end
     xmlFile:delete()
 
@@ -662,7 +778,7 @@ local function createWrapperUnderModPlacables(i3dRef, wrapperBaseName, attrs)
     setUserAttribute(wrapper, "modPlaceableXml", UserAttributeType.STRING, attrs.modPlaceableXml)
     setUserAttribute(wrapper, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, attrs.boughtWithFarmlandOverwrite)
     setUserAttribute(wrapper, "canBeDeletedOverwrite", UserAttributeType.BOOLEAN, attrs.canBeDeletedOverwrite)
-    setUserAttribute(wrapper, "farmId", UserAttributeType.INTEGER, attrs.farmId)
+    setUserAttribute(wrapper, "farmId", UserAttributeType.INTEGER, attrs.farmId, -1)
     setUserAttribute(wrapper, "displayName", UserAttributeType.STRING, attrs.displayName)
     setUserAttribute(wrapper, "nameL10nKey", UserAttributeType.STRING, attrs.nameL10nKey)
 
@@ -785,6 +901,9 @@ function ModPlaceableToolkit:loadAllModPlaceablesFromXml()
     for uid, entry in pairs(entries) do
         if modNodes[uid] == nil then
             local ok, err = self:recreateModPlaceableNodeFromConfig(entry)
+            if not ok then
+                printError(err)
+            end
         end
     end
 end
@@ -894,6 +1013,14 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
     local i3dRef, dispName = loadXmlAndImportI3dNode(modRoot, placeableXmlAbs)
     if i3dRef == nil then
         return false, "Error: I3D could not be loaded"
+    end
+
+    if string.startsWith(dispName, "$l10n_") then
+        entry.nameL10nKey = dispName
+        entry.displayName = ""
+    else
+        if string.isNilOrWhitespace(entry.displayName) then entry.displayName = dispName end
+        if entry.farmId == nil then entry.farmId = -1 end
     end
 
     -- wrapper node Attribute
@@ -1349,119 +1476,6 @@ function ModPlaceableToolkit:CheckDependencies()
         MessageBox.show("CheckDependencies", string.format("modDesc.xml Dependencies aktualisiert.\nHinzugefügt: %d\nEntfernt: %d", added, removed))
     end
 end
-
--- =========================================================
--- Helpers
--- =========================================================
-
-local function getUA(node, key, default)
-    local v = getUserAttribute(node, key)
-    if v == nil then return default end
-    return v
-end
-
-local function toBool(v)
-    if type(v) == "boolean" then return v end
-    if type(v) == "string" then return (v == "true" or v == "1") end
-    if type(v) == "number" then return v ~= 0 end
-    return false
-end
-
-local function normalizeSlashes(p)
-    return (p or ""):gsub("\\", "/"):gsub("//+", "/")
-end
-
-local function ensureTrailingSlash(p)
-    p = normalizeSlashes(p or "")
-    if p ~= "" and p:sub(-1) ~= "/" then p = p .. "/" end
-    return p
-end
-
-local function luaPatternEscape(s)
-    return (s or ""):gsub("([^%w])", "%%%1")
-end
-
-local function dirname(path)
-    path = normalizeSlashes(path)
-    return path:match("^(.*)/[^/]*$") or ""
-end
-
-local function makeRelativeToRoot(absPath, rootPath)
-    absPath = normalizeSlashes(absPath)
-    rootPath = normalizeSlashes(rootPath)
-    local tmp = absPath:sub(1, #rootPath)
-    if tmp == rootPath then
-        return absPath:sub(#rootPath+1)
-    end
-    return absPath
-end
-
-local function splitFirstPathSegment(relPath)
-    relPath = normalizeSlashes(relPath)
-    local first, rest = relPath:match("^([^/]+)/?(.*)$")
-    if first == nil then return nil, nil end
-    if rest == "" then rest = nil end
-    return first, rest
-end
-
-local function buildModPlaceableFilename(modName, relXml)
-    return "$moddir$" .. modName .. "/" .. normalizeSlashes(relXml)
-end
-
--- Expecting: $moddir$<ModName>/<relPathInMod>
-local function parseModDirFilename(filename)
-    if filename == nil then return nil, nil end
-    if filename:sub(1,8) ~= "$moddir$" then return nil, nil end
-
-    local rest = filename:sub(9) -- after $moddir$
-    rest = rest:gsub("\\", "/")
-    rest = rest:gsub("^/+", "")
-
-    local modName, rel = rest:match("^([^/]+)/(.+)$")
-    return modName, rel
-end
-
--- Resolve I3D path from a placeable xml "placeable.base.filename"
--- Needs: modRoot (extractRoot/modName), placeableXmlAbs (absolute)
-local function resolveI3DFromPlaceableXml(modRoot, placeableXmlAbs, i3dFilename)
-    modRoot = normalizeSlashes(modRoot)
-    placeableXmlAbs = normalizeSlashes(placeableXmlAbs)
-    i3dFilename = normalizeSlashes(i3dFilename)
-
-    if i3dFilename:sub(1,8) == "$moddir$" then
-        local rel = i3dFilename:sub(9)
-        if rel:sub(1,1) == "/" then rel = rel:sub(2) end
-        return modRoot .. "/" .. rel
-    elseif i3dFilename:sub(1,1) == "$" then
-        return gamePath .. i3dFilename:sub(2)
-    else
-        -- Die relativen Pfade starten immer vom ModRoot aus
-        return modRoot .. "/" .. i3dFilename
-    end
-end
-
-local function radToDeg(r) return (r or 0) * 180 / math.pi end
-
-local function fmtPos(x,y,z) return string.format("%.3f %.3f %.3f", x or 0, y or 0, z or 0) end
-local function fmtRotDeg(rx,ry,rz) return string.format("%.2f %.2f %.2f", radToDeg(rx), radToDeg(ry), radToDeg(rz)) end
-
-local function degToRad(d)
-    return (d or 0) * math.pi / 180
-end
-
-local function parseVec3(str)
-    if str == nil then return nil end
-    local a, b, c = str:match("^%s*([%-%d%.]+)%s+([%-%d%.]+)%s+([%-%d%.]+)%s*$")
-    if a == nil then return nil end
-    return tonumber(a), tonumber(b), tonumber(c)
-end
-
-local function selectAndRefresh(node)
-    clearSelection()
-    addSelection(node)
-    refreshViewport(true)
-end
-
 
 ModPlaceableToolkit.new()
 
