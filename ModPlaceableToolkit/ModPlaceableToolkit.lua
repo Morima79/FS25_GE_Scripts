@@ -169,7 +169,7 @@ function ModPlaceableToolkit:generateUI()
 
     columnSizer = UIColumnLayoutSizer.new()
     UIPanel.new(rowSizer, columnSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
-    UIButton.new(columnSizer, "Import Mod Placeable XML (from Extract Folder)", function() self:importModPlaceableRefAndCreateEntry() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 2, 1)
+    UIButton.new(columnSizer, "Update selected Placeable in XML", function() self:updateSelectedModPlaceableInXml() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 2, 1)
     UIButton.new(columnSizer, "Update ModPlaceables Position/Rotation", function() self:updateModPlaceablesPosRot() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 2, 1)
 
     -- =============================================================
@@ -743,23 +743,41 @@ local function loadXmlAndImportI3dNode(modRoot, placeableXmlAbs)
     return i3dRef, dispName
 end
 
-local function createWrapperUnderModPlacables(i3dRef, wrapperBaseName, attrs)
+local function updateUserAttrs(node, attrs)
+    if node == nil then
+        printError("Error: node is nil")
+        return false
+    end
     if attrs == nil then
         printError("Error: attrs is nil")
         return false
     end
+    local uniqueId = getUserAttribute(selNode, "uniqueId")
+
+    if uniqueId ~= attrs.uniqueId then
+        printError("Error: attrs.uniqueId and node.uniqueId is not identical")
+    end
+
+    setUserAttribute(node, "modName", UserAttributeType.STRING, attrs.modName)
+    setUserAttribute(node, "modPlaceableXml", UserAttributeType.STRING, attrs.modPlaceableXml)
+    setUserAttribute(node, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, attrs.boughtWithFarmlandOverwrite)
+    setUserAttribute(node, "canBeDeletedOverwrite", UserAttributeType.BOOLEAN, attrs.canBeDeletedOverwrite)
+    setUserAttribute(node, "farmId", UserAttributeType.INTEGER, attrs.farmId, -1)
+    setUserAttribute(node, "displayName", UserAttributeType.STRING, attrs.displayName)
+    setUserAttribute(node, "nameL10nKey", UserAttributeType.STRING, attrs.nameL10nKey)
+
+    return true
+end
+
+local function createWrapperUnderModPlacables(i3dRef, attrs)
+    if attrs == nil then
+        printError("Error: attrs is nil")
+        return nil
+    end
 
     local modGroup = getOrCreateGroup(ModPlaceableToolkit.MOD_GRP_NAME)
 
-    local name = wrapperBaseName
-    -- Avoid name collisions (optional but practical)
-    -- if getChild(modGroup, name) ~= 0 then
-    --     if not string.isNilOrWhitespace(attrs.uniqueId) then
-    --         name = name .. "_" .. attrs.uniqueId
-    --     else
-    --         name = name .. "_" .. tostring(getNumOfChildren(modGroup))
-    --     end
-    -- end
+    local name = "modPlaceable_" .. getName(i3dRef)
 
     local wrapper = createTransformGroup(name)
     link(modGroup, wrapper)
@@ -774,13 +792,7 @@ local function createWrapperUnderModPlacables(i3dRef, wrapperBaseName, attrs)
     setLockedGroup(wrapper, true)
 
     setUserAttribute(wrapper, "uniqueId", UserAttributeType.STRING, attrs.uniqueId)
-    setUserAttribute(wrapper, "modName", UserAttributeType.STRING, attrs.modName)
-    setUserAttribute(wrapper, "modPlaceableXml", UserAttributeType.STRING, attrs.modPlaceableXml)
-    setUserAttribute(wrapper, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, attrs.boughtWithFarmlandOverwrite)
-    setUserAttribute(wrapper, "canBeDeletedOverwrite", UserAttributeType.BOOLEAN, attrs.canBeDeletedOverwrite)
-    setUserAttribute(wrapper, "farmId", UserAttributeType.INTEGER, attrs.farmId, -1)
-    setUserAttribute(wrapper, "displayName", UserAttributeType.STRING, attrs.displayName)
-    setUserAttribute(wrapper, "nameL10nKey", UserAttributeType.STRING, attrs.nameL10nKey)
+    updateUserAttrs(wrapper, attrs)
 
     return wrapper
 end
@@ -818,7 +830,6 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
         printError("Error: attrs is nil")
         return false
     end
-
     if string.isNilOrWhitespace(attrs.uniqueId) then
         printError("Error: Missing attrs.uniqueId, can't empty")
         return false
@@ -847,22 +858,42 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
         else
             -- Eintrag existiert nicht: komplett neu anlegen (Attribute in fixer Reihenfolge)
             local n = xmlFile:getNumOfElements("placeables.placeable")
-            local newKey = string.format("placeables.placeable(%d)", n)
+            foundKey = string.format("placeables.placeable(%d)", n)
 
-            xmlFile:setString(newKey .. "#modName", attrs.modName)
-            xmlFile:setString(newKey .. "#filename", attrs.filename)
-            xmlFile:setString(newKey .. "#uniqueId", attrs.uniqueId)
-            xmlFile:setString(newKey .. "#position", attrs.position)
-            xmlFile:setString(newKey .. "#rotation", attrs.rotation)
+            xmlFile:setString(foundKey .. "#modName", attrs.modName)
+            xmlFile:setString(foundKey .. "#filename", attrs.filename)
+            xmlFile:setString(foundKey .. "#uniqueId", attrs.uniqueId)
+            xmlFile:setString(foundKey .. "#position", attrs.position)
+            xmlFile:setString(foundKey .. "#rotation", attrs.rotation)
         end
 
-        -- boughtWithFarmlandOverwrite ist bool (empfohlen):
-        local bought = toBool(attrs.boughtWithFarmlandOverwrite)
-        xmlFile:setBool(newKey .. "#boughtWithFarmlandOverwrite", bought)
-
-        -- canBeDeletedOverwrite ist bool (empfohlen):
-        local canDelete = toBool(attrs.canBeDeletedOverwrite)
-        xmlFile:setBool(newKey .. "#canBeDeletedOverwrite", canDelete)
+        if attrs.boughtWithFarmlandOverwrite ~= nil then
+            local bought = toBool(attrs.boughtWithFarmlandOverwrite)
+            xmlFile:setBool(foundKey .. "#boughtWithFarmlandOverwrite", bought)
+        else
+            xmlFile:removeProperty(foundKey .. "#boughtWithFarmlandOverwrite")
+        end
+        if attrs.canBeDeletedOverwrite ~= nil then
+            local canDelete = toBool(attrs.canBeDeletedOverwrite)
+            xmlFile:setBool(foundKey .. "#canBeDeletedOverwrite", canDelete)
+        else
+            xmlFile:removeProperty(foundKey .. "#canBeDeletedOverwrite")
+        end
+        if attrs.farmId > -1 then
+            xmlFile:setInt(foundKey .. "#farmId", attrs.farmId)
+        else
+            xmlFile:removeProperty(foundKey .. "#farmId")
+        end
+        if not string.isNilOrWhitespace(attrs.displayName) then
+            xmlFile:setString(foundKey .. "#name", attrs.displayName)
+        else
+            xmlFile:removeProperty(foundKey .. "#name")
+        end
+        if not string.isNilOrWhitespace(attrs.nameL10nKey) then
+            xmlFile:setString(foundKey .. "#nameL10nKey", attrs.nameL10nKey)
+        else
+            xmlFile:removeProperty(foundKey .. "#nameL10nKey")
+        end
 
         xmlFile:save()
     end)
@@ -878,32 +909,31 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
     return true
 end
 
+local function existsWrapper(uid)
+    if string.isNilOrWhitespace(uid) then
+        printError("existsWrapper Error: uid is empty/nil")
+    end
+
+    local modGroup = getOrCreateGroup(ModPlaceableToolkit.MOD_GRP_NAME)
+    if modGroup ~= nil and modGroup > 0 then
+        local node = getChildAt(modGroup, i)
+        local nodeUid = getUserAttribute(node, "uniqueId")
+        if uid == nodeUid then
+            return true, node
+        end
+    end
+
+    return false, nil
+end
+
 -- Import alle Mod Placeables aus dem xml
 function ModPlaceableToolkit:loadAllModPlaceablesFromXml()
     local entries = self:getModPlaceableConfigEntries()
 
-    -- Mod-Nodes aus Gruppe ModPlaceables sammeln
-    local modGroup = getOrCreateGroup(ModPlaceableToolkit.MOD_GRP_NAME)
-
-    local modNodes = {}
-
-    if modGroup ~= nil and modGroup > 0 then
-        for i = 0, getNumOfChildren(modGroup) - 1 do
-            local node = getChildAt(modGroup, i)
-            local uid = getUserAttribute(node, "uniqueId")
-
-            if not string.isNilOrWhitespace(uid) then
-                modNodes[uid] = node
-            end
-        end
-    end
-
     for uid, entry in pairs(entries) do
-        if modNodes[uid] == nil then
-            local ok, err = self:recreateModPlaceableNodeFromConfig(entry)
-            if not ok then
-                printError(err)
-            end
+        local ok, err = self:recreateModPlaceableNodeFromConfig(entry)
+        if not ok then
+            printError(err)
         end
     end
 end
@@ -928,9 +958,8 @@ function ModPlaceableToolkit:importModPlaceableRefAndCreateEntry()
         return
     end
 
-    local modRoot = extractRoot .. modName
-
     -- Load placeable xml and read I3D base filename
+    local modRoot = extractRoot .. modName
     local i3dRef, dispName = loadXmlAndImportI3dNode(modRoot, placeableXmlAbs)
     if i3dRef == nil then
         return
@@ -954,8 +983,8 @@ function ModPlaceableToolkit:importModPlaceableRefAndCreateEntry()
     }
 
     -- Create wrapper under ModPlaceables
-    local wrapperBaseName = "modPlaceable_" .. (placeableXmlRel:gsub("[^%w_%-]", "_"))
-    local wrapper = createWrapperUnderModPlacables(i3dRef, wrapperBaseName, attrs)
+    local wrapper = createWrapperUnderModPlacables(i3dRef, attrs)
+    if wrapper == nil then return end
 
     -- initial an Kamera-Position setzen (wie GIANTS-Toolkit)
     local x, y, z = localToWorld(getCamera(), 0, 0, -75)
@@ -1006,10 +1035,9 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
         return false, "Cannot parse $moddir$ filename (need $moddir$<ModName>/path.xml)"
     end
 
+    -- Load placeable xml and read I3D base filename
     local modRoot = extractRoot .. modName
     local placeableXmlAbs = (modRoot .. "/" .. relPlaceableXml):gsub("\\", "/")
-
-    -- Load placeable xml and read I3D base filename
     local i3dRef, dispName = loadXmlAndImportI3dNode(modRoot, placeableXmlAbs)
     if i3dRef == nil then
         return false, "Error: I3D could not be loaded"
@@ -1020,8 +1048,8 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
         entry.displayName = ""
     else
         if string.isNilOrWhitespace(entry.displayName) then entry.displayName = dispName end
-        if entry.farmId == nil then entry.farmId = -1 end
     end
+    if entry.farmId == nil then entry.farmId = -1 end
 
     -- wrapper node Attribute
     local attrs = {
@@ -1035,22 +1063,34 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
         nameL10nKey = entry.nameL10nKey
     }
 
-    -- Create wrapper under ModPlaceables
-    local wrapperBaseName = "modPlaceable_" .. (relPlaceableXml:gsub("[^%w_%-]", "_"))
-    local wrapper = createWrapperUnderModPlacables(i3dRef, wrapperBaseName, attrs)
+    local ok, wrapper = existsWrapper(entry.uniqueId)
+    if ok and wrapper ~= nil then
+        -- Wrapper schon vorhanden -> Updaten
+        if updateUserAttrs(wrapper, attrs) then
+            print("    ModPlaceable Successfully updated for mod: " .. modName .. " - " .. relPlaceableXml)
+        else
+            return false, "Error: ModPlaceable not updated for mod: " .. modName .. " - " .. relPlaceableXml
+        end
+    else
+        -- Create wrapper under ModPlaceables
+        wrapper = createWrapperUnderModPlacables(i3dRef, attrs)
+        if wrapper == nil then return false, "Error: wrapper not created" end
 
-    -- Apply transform from config (rotation is in degrees in placeables.xml)
-    local px, py, pz = parseVec3(entry.position)
-    if px ~= nil then
-        setWorldTranslation(wrapper, px, py, pz)
+        -- Apply transform from config (rotation is in degrees in placeables.xml)
+        local px, py, pz = parseVec3(entry.position)
+        if px ~= nil then
+            setWorldTranslation(wrapper, px, py, pz)
+        end
+
+        local rxDeg, ryDeg, rzDeg = parseVec3(entry.rotation)
+        if rxDeg ~= nil then
+            setWorldRotation(wrapper, degToRad(rxDeg), degToRad(ryDeg), degToRad(rzDeg))
+        end
+
+        selectAndRefresh(wrapper)
+
+        print("   ModPlaceable created for mod: " .. modName .. " - " .. relPlaceableXml)
     end
-
-    local rxDeg, ryDeg, rzDeg = parseVec3(entry.rotation)
-    if rxDeg ~= nil then
-        setWorldRotation(wrapper, degToRad(rxDeg), degToRad(ryDeg), degToRad(rzDeg))
-    end
-
-    selectAndRefresh(wrapper)
 
     return true, wrapper
 end
@@ -1084,6 +1124,30 @@ function ModPlaceableToolkit:updateModPlaceablesPosRot()
     end
 
     print(string.format("Updated %d mod placeables (position/rotation) in placeables.xml", updated))
+end
+
+function ModPlaceableToolkit:updateSelectedModPlaceableInXml()
+    local selNode = getSelection(0)
+    if selNode == 0 or selNode == nil then
+        printError("No node selected")
+    end
+    local uniqueId = getUserAttribute(selNode, "uniqueId")
+    local modName = getUserAttribute(selNode, "modName")
+    local relXml  = getUserAttribute(selNode, "modPlaceableXml")
+
+    if string.isNilOrWhitespace(uniqueId) or string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(relXml) then
+        return nil, "No Mod-Node selected or missing user attributes 'uniqueId', 'modName' or 'modPlaceableXml'"
+    end
+
+    local attrs, err = buildAttrsFromModNode(selNode)
+    if attrs == nil then
+        printError(err)
+    else
+        if self:upsertPlaceableByUniqueIdXML(attrs) then
+            MessageBox.show("Placeable updated", string.format("Successfully updated in placeables.xml.\nName: %s\nPath: %s", tostring(attrs.modName), tostring(attrs.filename)))
+        end
+    end
+
 end
 
 function ModPlaceableToolkit:removeModConfigEntry(uniqueId)
@@ -1219,7 +1283,7 @@ function ModPlaceableToolkit:validateModPlaceables()
         if modEntriesByUid[uid] == nil then
             local nodePath = EditorUtils.getNodeIndexPath(getRootNode(), node)
 
-            YesNoDialog.show("Missing mod placeable entry", string.format("The following mod placeable exists in the map but not in placeables.xml:\nName: %s\nPath: %s\nUniqueId: %s\nDo you want to add it to placeables.xml?", getName(node), nodePath, uid),
+            YesNoDialog.show("Missing mod placeable entry", string.format("The following mod placeable exists in the map but not in placeables.xml:\nName: %s\nPath: %sDo you want to add it to placeables.xml?", getName(node), nodePath),
                 function(yes)
                     if not yes then return end
 
@@ -1237,7 +1301,7 @@ function ModPlaceableToolkit:validateModPlaceables()
     -- 4) XML -> Scene: Mod-Entry existiert, aber kein Node in ModPlaceables
     for uid, entry in pairs(modEntriesByUid) do
         if modNodesByUid[uid] == nil then
-            YesNoDialog.show("Orphaned mod placeable entry", string.format("This mod placeable entry exists in placeables.xml but no reference node exists in 'ModPlaceables'.\nUniqueId: %s\nModName: %s\nFilename: %s\nDo you want to recreate a reference node in the editor from this entry?", tostring(uid), tostring(entry.modName), tostring(entry.filename)),
+            YesNoDialog.show("Orphaned mod placeable entry", string.format("This mod placeable entry exists in placeables.xml but no reference node exists in 'ModPlaceables'.ModName: %s\nFilename: %s\nDo you want to recreate a reference node in the editor from this entry?", tostring(entry.modName), tostring(entry.filename)),
                 function(yes)
                     if yes then
                         local ok, result = self:recreateModPlaceableNodeFromConfig(entry)
