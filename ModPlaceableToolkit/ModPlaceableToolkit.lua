@@ -160,11 +160,12 @@ function PlaceableToolkit:generateUI()
     title:setBold(true)
     UIHorizontalLine.new(rowSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
 
+    -- UIButton.new(columnSizer, "Extract Mod ZIP to Extract Folder", function() self:extractModZipToExtractFolder() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 2, 1)
+
     columnSizer = UIColumnLayoutSizer.new()
     UIPanel.new(rowSizer, columnSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
-    -- UIButton.new(columnSizer, "Extract Mod ZIP to Extract Folder", function() self:extractModZipToExtractFolder() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 2, 1)
     UIButton.new(columnSizer, "Import Mod Placeable XML (from Extract Folder)", function() self:importModPlaceableRefAndCreateEntry() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 2, 1)
-    UIButton.new(columnSizer, "Update ModPlaceables Position/Rotation", function() self:updateModPlaceablesPosRot() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 2, 1)
+    UIButton.new(columnSizer, "Load from placeable.xml", function() self:loadAllModPlaceablesFromXml() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 2, 1)
 
     columnSizer = UIColumnLayoutSizer.new()
     UIPanel.new(rowSizer, columnSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
@@ -661,19 +662,21 @@ local function createWrapperUnderModPlacables(i3dRef, wrapperBaseName, attrs)
     setUserAttribute(wrapper, "modPlaceableXml", UserAttributeType.STRING, attrs.modPlaceableXml)
     setUserAttribute(wrapper, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, attrs.boughtWithFarmlandOverwrite)
     setUserAttribute(wrapper, "canBeDeletedOverwrite", UserAttributeType.BOOLEAN, attrs.canBeDeletedOverwrite)
-    setUserAttribute(wrapper, "farmId", UserAttributeType.STRING, attrs.farmId)
+    setUserAttribute(wrapper, "farmId", UserAttributeType.INTEGER, attrs.farmId)
     setUserAttribute(wrapper, "displayName", UserAttributeType.STRING, attrs.displayName)
+    setUserAttribute(wrapper, "nameL10nKey", UserAttributeType.STRING, attrs.nameL10nKey)
 
     return wrapper
 end
 
-local function buildAttrsFromModNode(node, uniqueId)
+local function buildAttrsFromModNode(node)
+    local uniqueId = getUserAttribute(node, "uniqueId")
     local modName = getUserAttribute(node, "modName")
     local relXml  = getUserAttribute(node, "modPlaceableXml")
 
-    if string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(relXml) then
+    if string.isNilOrWhitespace(uniqueId) or string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(relXml) then
         selectAndRefresh(node)
-        return nil, "Missing user attributes 'modName' or 'modPlaceableXml'"
+        return nil, "Missing user attributes 'uniqueId', 'modName' or 'modPlaceableXml'"
     end
 
     local x,y,z    = getWorldTranslation(node)
@@ -687,8 +690,9 @@ local function buildAttrsFromModNode(node, uniqueId)
         rotation = fmtRotDeg(rx,ry,rz),
         boughtWithFarmlandOverwrite = getUserAttribute(node, "boughtWithFarmlandOverwrite"),
         canBeDeletedOverwrite = getUserAttribute(node, "canBeDeletedOverwrite"),
-        farmId = getUserAttribute(node, "farmId"),
+        farmId = tonumber(getUserAttribute(node, "farmId")),
         displayName = getUserAttribute(node, "displayName")
+        nameL10nKey = getUserAttribute(node, "nameL10nKey")
     }
 end
 
@@ -737,17 +741,12 @@ function PlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
         end
 
         -- boughtWithFarmlandOverwrite ist bool (empfohlen):
-        local bought = attrs.boughtWithFarmlandOverwrite
-        if type(bought) == "string" then
-            bought = (bought == "true" or bought == "1")
-        end
-        xmlFile:setBool(newKey .. "#boughtWithFarmlandOverwrite", bought == true)
+        local bought = toBool(attrs.boughtWithFarmlandOverwrite)
+        xmlFile:setBool(newKey .. "#boughtWithFarmlandOverwrite", bought)
+
         -- canBeDeletedOverwrite ist bool (empfohlen):
-        local canDelete = attrs.canBeDeletedOverwrite
-        if type(canDelete) == "string" then
-            canDelete = (canDelete == "true" or canDelete == "1")
-        end
-        xmlFile:setBool(newKey .. "#canBeDeletedOverwrite", canDelete == true)
+        local canDelete = toBool(attrs.canBeDeletedOverwrite)
+        xmlFile:setBool(newKey .. "#canBeDeletedOverwrite", canDelete)
 
         xmlFile:save()
     end)
@@ -761,6 +760,33 @@ function PlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
     end
 
     return true
+end
+
+-- Import alle Mod Placeables aus dem xml
+function PlaceableToolkit:loadAllModPlaceablesFromXml()
+    local entries = getModPlaceableConfigEntries()
+
+    -- Mod-Nodes aus Gruppe ModPlaceables sammeln
+    local modGroup = getChild(getRootNode(), PlaceableToolkit.MOD_GRP_NAME)
+
+    local modNodes = {}
+
+    if modGroup ~= nil or modGroup > 0 then
+        for i = 0, getNumOfChildren(modGroup) - 1 do
+            local node = getChildAt(modGroup, i)
+            local uid = getUserAttribute(node, "uniqueId")
+
+            if not string.isNilOrWhitespace(uid) then
+                modNodes[uid] = node
+            end
+        end
+    end
+
+    for uid, entry in pairs(entries) do
+        if modNodes[uid] == nil then
+            local ok, err = PlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
+        end
+    end
 end
 
 -- Import Mod aus entpacktem Ordner
@@ -793,7 +819,7 @@ function PlaceableToolkit:importModPlaceableRefAndCreateEntry()
 
     -- uniqueId erzeugen (GIANTS-üblich: MD5-basiert)
     local existing = {}
-    for uid,_ in pairs(self:getPreplacedConfigEntries()) do existing[uid] = true end
+    for uid,_ in pairs(getModPlaceableConfigEntries()) do existing[uid] = true end
     local uniqueId = Utils.getUniqueId(placeableXmlRel, existing, "placeable")
 
     -- wrapper node Attribute
@@ -804,7 +830,8 @@ function PlaceableToolkit:importModPlaceableRefAndCreateEntry()
         boughtWithFarmlandOverwrite = true,
         canBeDeletedOverwrite = false,
         farmId = -1,
-        displayName = dispName
+        displayName = dispName,
+        nameL10nKey = ""
     }
 
     -- Create wrapper under ModPlaceables
@@ -825,8 +852,8 @@ function PlaceableToolkit:importModPlaceableRefAndCreateEntry()
 
     selectAndRefresh(wrapper)
 
-    -- 4) Eintrag in Ihre Map placeables.xml (textuell, kommentarschonend)
-    local attrs, err = buildAttrsFromModNode(wrapper, uniqueId)
+    -- 4) Eintrag in Ihre Map placeables.xml schreiben
+    local attrs, err = buildAttrsFromModNode(wrapper)
     if attrs == nil then
         printError(err)
     else
@@ -877,7 +904,8 @@ function PlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
         boughtWithFarmlandOverwrite = entry.boughtWithFarmlandOverwrite,
         canBeDeletedOverwrite = entry.canBeDeletedOverwrite,
         farmId = entry.farmId,
-        displayName = entry.name
+        displayName = entry.displayName,
+        nameL10nKey = entry.nameL10nKey
     }
 
     -- Create wrapper under ModPlaceables
@@ -917,7 +945,7 @@ function PlaceableToolkit:updateModPlaceablesPosRot()
         local relXml   = getUserAttribute(node, "modPlaceableXml")
 
         if not string.isNilOrWhitespace(uniqueId) and not string.isNilOrWhitespace(modName) and not string.isNilOrWhitespace(relXml) then
-            local attrs, err = buildAttrsFromModNode(node, uniqueId)
+            local attrs, err = buildAttrsFromModNode(node)
             if attrs == nil then
                 printError(err)
             else
@@ -929,6 +957,68 @@ function PlaceableToolkit:updateModPlaceablesPosRot()
     end
 
     print(string.format("Updated %d mod placeables (position/rotation) in placeables.xml", updated))
+end
+
+function PlaceableToolkit:removeModConfigEntry(uniqueId)
+    local xmlFile = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
+    if xmlFile == nil then
+        printError("Error: Could not load map placeables config file")
+        return
+    end
+
+    for _, key in xmlFile:iterator("placeables.placeable") do
+        local uid = xmlFile:getString(key .. "#uniqueId")
+        local modName = xmlFile:getString(key .. "#modName")
+        if uid ~= nil and uid == uniqueId and not string.isNilOrWhitespace(modName) then
+            xmlFile:removeProperty(key)
+            break
+        end
+    end
+
+    xmlFile:save()
+    xmlFile:delete()
+end
+
+local function getModPlaceableConfigEntries()
+    local xmlFile = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
+    if xmlFile == nil then
+        printError("Error: Could not load map placable config file")
+        return {}
+    end
+
+    local entries = {}
+
+    for _, key in xmlFile:iterator("placeables.placeable") do
+        local modName = xmlFile:getString(key .. "#modName")
+        if not string.isNilOrWhitespace(modName) then
+            local uid = xmlFile:getString(key .. "#uniqueId")
+            if uid ~= nil then
+                if entries[uid] == nil then
+                    entries[uid] = {
+                        key = key,
+                        uniqueId = uid,
+                        modName = modName,
+                        filename = xmlFile:getString(key .. "#filename"),
+                        position = xmlFile:getString(key .. "#position"),
+                        rotation = xmlFile:getString(key .. "#rotation"),
+                        boughtWithFarmlandOverwrite = xmlFile:getBool(key .. "#boughtWithFarmlandOverwrite"),
+                        canBeDeletedOverwrite = xmlFile:getBool(Key .. "#canBeDeletedOverwrite"),
+                        farmId = xmlFile:getInt(Key .. "#farmId"),
+                        displayName = xmlFile:getString(Key .. "#name"),
+                        nameL10nKey = xmlFile:getString(Key .. "#nameL10nKey")
+                    }
+                else
+                    printError(string.format("Error: duplicate unique id found. Ignoring '%s'", key))
+                end
+            else
+                printError(string.format("Error: missing unique id for '%s'", key))
+            end
+        end
+    end
+
+    xmlFile:delete()
+
+    return entries
 end
 
 -- ModPlaceables Validieren
@@ -1006,7 +1096,7 @@ function PlaceableToolkit:validateModPlaceables()
                 function(yes)
                     if not yes then return end
 
-                    local attrs, err = buildAttrsFromModNode(node, uid)
+                    local attrs, err = buildAttrsFromModNode(node)
                     if attrs == nil then
                         printError(err)
                     else
@@ -1080,7 +1170,7 @@ function PlaceableToolkit:validateModPlaceables()
                     return
                 end
 
-                local attrs, err = buildAttrsFromModNode(node, newUid)
+                local attrs, err = buildAttrsFromModNode(node)
                 if attrs == nil then
                     printError(err)
                 else
@@ -1112,7 +1202,7 @@ function PlaceableToolkit:validateModPlaceables()
                     return
                 end
 
-                local attrs, err = buildAttrsFromModNode(node, newUid)
+                local attrs, err = buildAttrsFromModNode(node)
                 if attrs == nil then
                     printError(err)
                 else
@@ -1123,26 +1213,6 @@ function PlaceableToolkit:validateModPlaceables()
     end
 
     print("Placeables: Finished MOD validation\n")
-end
-
-function PlaceableToolkit:removeModConfigEntry(uniqueId)
-    local xmlFile = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
-    if xmlFile == nil then
-        printError("Error: Could not load map placeables config file")
-        return
-    end
-
-    for _, key in xmlFile:iterator("placeables.placeable") do
-        local uid = xmlFile:getString(key .. "#uniqueId")
-        local modName = xmlFile:getString(key .. "#modName")
-        if uid ~= nil and uid == uniqueId and not string.isNilOrWhitespace(modName) then
-            xmlFile:removeProperty(key)
-            break
-        end
-    end
-
-    xmlFile:save()
-    xmlFile:delete()
 end
 
 -- =========================================================
