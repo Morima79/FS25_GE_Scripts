@@ -1189,17 +1189,17 @@ function ModPlaceableToolkit:getModPlaceableConfigEntries()
       if uid ~= nil then
         if entries[uid] == nil then
           entries[uid] = {
-            key = key,
-            uniqueId = uid,
-            modName = modName,
-            filename = xmlFile:getString(key .. "#filename"),
-            position = xmlFile:getString(key .. "#position"),
-            rotation = xmlFile:getString(key .. "#rotation"),
+            key                         = key,
+            uniqueId                    = uid,
+            modName                     = modName,
+            filename                    = xmlFile:getString(key .. "#filename"),
+            position                    = xmlFile:getString(key .. "#position"),
+            rotation                    = xmlFile:getString(key .. "#rotation"),
             boughtWithFarmlandOverwrite = xmlFile:getBool(key .. "#boughtWithFarmlandOverwrite"),
-            canBeDeletedOverwrite = xmlFile:getBool(key .. "#canBeDeletedOverwrite"),
-            farmId = xmlFile:getInt(key .. "#farmId"),
-            displayName = xmlFile:getString(key .. "#name"),
-            nameL10nKey = xmlFile:getString(key .. "#nameL10nKey")
+            canBeDeletedOverwrite       = xmlFile:getBool(key .. "#canBeDeletedOverwrite"),
+            farmId                      = xmlFile:getInt(key .. "#farmId"),
+            displayName                 = xmlFile:getString(key .. "#name"),
+            nameL10nKey                 = xmlFile:getString(key .. "#nameL10nKey")
           }
         else
           printError(string.format("Error: duplicate unique id found. Ignoring '%s'", key))
