@@ -6,7 +6,8 @@
     ],
     "workspace.checkThirdParty": false,
     "diagnostics.disable": [
-        "undefined-global"
+        "undefined-global",
+        "param-type-mismatch"
     ],
     "diagnostics.globals": [
         "g_currentPlaceableToolkitDialog"
