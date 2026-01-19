@@ -2,10 +2,16 @@
     "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
     "runtime.version": "Lua 5.1",
     "workspace.library": [
-        "D:/LS25Workspace/repos/FS25_GE_Scripts/fs25_api/scripts"
+        "D:\\LS25Workspace\\fs25_api"
     ],
     "workspace.checkThirdParty": false,
     "diagnostics.disable": [
         "undefined-global"
-    ]
+    ],
+    "diagnostics.globals": [
+        "g_currentPlaceableToolkitDialog"
+    ],
+    "format.defaultConfig": {
+      "max_line_length": "500"
+    }
 }
