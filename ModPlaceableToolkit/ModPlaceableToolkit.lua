@@ -762,7 +762,7 @@ local function updateUserAttrs(node, attrs)
     setUserAttribute(node, "modPlaceableXml", UserAttributeType.STRING, attrs.modPlaceableXml)
     setUserAttribute(node, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, attrs.boughtWithFarmlandOverwrite)
     setUserAttribute(node, "canBeDeletedOverwrite", UserAttributeType.BOOLEAN, attrs.canBeDeletedOverwrite)
-    setUserAttribute(node, "farmId", UserAttributeType.INTEGER, attrs.farmId, -1)
+    setUserAttribute(node, "farmId", UserAttributeType.INTEGER, attrs.farmId)
     setUserAttribute(node, "displayName", UserAttributeType.STRING, attrs.displayName)
     setUserAttribute(node, "nameL10nKey", UserAttributeType.STRING, attrs.nameL10nKey)
 
@@ -1055,7 +1055,7 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
     end
     if entry.farmId == nil then entry.farmId = -1 end
 
-    -- wrapper node Attribute
+    -- wrapper node Attributes
     local attrs = {
         uniqueId                    = entry.uniqueId,
         modName                     = modName,
