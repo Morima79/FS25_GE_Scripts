@@ -2,7 +2,7 @@
 
 Dieses Skript erweitert das **GIANTS Placeable Toolkit** im **GIANTS Editor (FS25)**, damit Sie **Mod-Placeables** als Referenz importieren und anschließend die **Position/Rotation** komfortabel in die **Map-`placeables.xml`** übernehmen können.
 
-Der Fokus liegt auf einem stabilen, „mapperfreundlichen“ Workflow:
+Der Fokus liegt auf einem stabilen, "mapperfreundlichen" Workflow:
 
 - Referenz-Objekte landen gesammelt in einer Gruppe `ModPlaceables`
 - Einträge in `placeables.xml` werden über `uniqueId` wiedergefunden
@@ -18,7 +18,7 @@ Der Fokus liegt auf einem stabilen, „mapperfreundlichen“ Workflow:
   - Eintrag in der Map-`placeables.xml` anlegen
 - **Position/Rotation** aus dem Editor in `placeables.xml` aktualisieren
 - Einstellung für das Verzeichnis mit entpackten Mods (`modExtractFolder`)
-- Optionaler „Entpacken“-Button (nur, wenn die Editor-API eine passende `Files.*unzip*` Funktion bereitstellt)
+- Optionaler "Entpacken"-Button (nur, wenn die Editor-API eine passende `Files.*unzip*` Funktion bereitstellt)
 - Prüft in der `modDesc.xml` ob alle erforderlichen Dependencies eingetragen sind.
 
 ---
@@ -131,7 +131,7 @@ Beispiel (neu erstellt):
 
 - **`placeables.xml` ist gesperrt / lässt sich nicht speichern:**  
   Editor schließen, Datei im Editor/Explorer prüfen, ggf. aus Backup wiederherstellen.
-- **Rotation „stimmt nicht“:**  
+- **Rotation "stimmt nicht":**  
   Intern liefert `getWorldRotation()` Radiant; in der XML wird in Grad geschrieben → sicherstellen, dass umgerechnet wird.
 - **ZIP-Entpacken funktioniert nicht:**  
   Wahrscheinlich keine `Files.*unzip*` Funktion verfügbar und `os.execute` gesperrt → manuell entpacken.
