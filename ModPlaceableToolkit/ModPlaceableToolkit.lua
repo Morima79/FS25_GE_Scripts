@@ -979,14 +979,14 @@ function ModPlaceableToolkit:importModPlaceableRefAndCreateEntry()
 
     -- wrapper node Attribute
     local attrs = {
-        uniqueId = uniqueId,
-        modName = modName,
-        modPlaceableXml = placeableXmlRel,
+        uniqueId                    = uniqueId,
+        modName                     = modName,
+        modPlaceableXml             = placeableXmlRel,
         boughtWithFarmlandOverwrite = true,
-        canBeDeletedOverwrite = false,
-        farmId = -1,
-        displayName = dispName,
-        nameL10nKey = ""
+        canBeDeletedOverwrite       = false,
+        farmId                      = -1,
+        displayName                 = dispName,
+        nameL10nKey                 = ""
     }
 
     -- Create wrapper under ModPlaceables
@@ -1057,14 +1057,14 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
 
     -- wrapper node Attribute
     local attrs = {
-        uniqueId = entry.uniqueId,
-        modName = modName,
-        modPlaceableXml = relPlaceableXml,
+        uniqueId                    = entry.uniqueId,
+        modName                     = modName,
+        modPlaceableXml             = relPlaceableXml,
         boughtWithFarmlandOverwrite = entry.boughtWithFarmlandOverwrite,
-        canBeDeletedOverwrite = entry.canBeDeletedOverwrite,
-        farmId = entry.farmId,
-        displayName = entry.displayName,
-        nameL10nKey = entry.nameL10nKey
+        canBeDeletedOverwrite       = entry.canBeDeletedOverwrite,
+        farmId                      = entry.farmId,
+        displayName                 = entry.displayName,
+        nameL10nKey                 = entry.nameL10nKey
     }
 
     local ok, wrapper = existsWrapper(entry.uniqueId)
@@ -1232,7 +1232,7 @@ function ModPlaceableToolkit:validateModPlaceables()
 
     for i = 0, getNumOfChildren(modGroup) - 1 do
         local node = getChildAt(modGroup, i)
-        local uid = getUserAttribute(node, "uniqueId")
+        local uid  = getUserAttribute(node, "uniqueId")
 
         if string.isNilOrWhitespace(uid) then
             table.insert(missingUidNodes, node)
