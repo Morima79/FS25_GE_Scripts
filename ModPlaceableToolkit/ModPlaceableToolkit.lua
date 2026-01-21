@@ -24,6 +24,7 @@ source(gamePath .. "dataS/scripts/CollisionFlag.lua")
 source(gamePath .. "dataS/scripts/utils/Utils.lua")
 source("ui/MessageBox.lua")
 source("ui/YesNoDialog.lua")
+source("D:/LS25Workspace/repos/FS25_GE_Scripts/ModPlaceableToolkit/M79Utils.lua")
 
 ModPlaceableToolkit = {}
 ModPlaceableToolkit.WINDOW_WIDTH = 600
@@ -238,12 +239,6 @@ function ModPlaceableToolkit:setPlaceableConfigFile(filepath)
     end
 end
 
-local function selectAndRefresh(node)
-    clearSelection()
-    addSelection(node)
-    refreshViewport(true)
-end
-
 function ModPlaceableToolkit:validatePlaceables()
     local terrainNode = getChild(getRootNode(), "terrain")
     if terrainNode == nil or terrainNode == 0 then
@@ -317,7 +312,7 @@ function ModPlaceableToolkit:validatePlaceables()
             local callback = getUserAttribute(parentId, "onCreate")
             if callback == "Placeable.onCreate" then
                 MessageBox.show("Nested Placeable", string.format("The following preplaced placeable is nested in another preplaced placeable:\n\nName: %s\nPath: %s\n\nPlease readjust the hierarchy!", getName(node), nodePath))
-                selectAndRefresh(node)
+                M79Utils.selectAndRefresh(node)
                 printError("Placeables: Validation Error. Please fix the issue and rerun validation again!\n")
                 return
             end
@@ -334,12 +329,12 @@ function ModPlaceableToolkit:validatePlaceables()
             local aiSplineNode = EditorUtils.getNodeByIndexPath(aiSplineIndex, node)
             if aiSplineNode == nil then
                 MessageBox.show("Invalid AI Spline Node", string.format("The following preplaced placeable references to a \naiSplines index path '%s' but node does not exist:\n\nName: %s\nPath: %s\n\nPlease adjust user attribute value 'aiSplines' or remove the user attribute!", aiSplineIndex, getName(node), nodePath))
-                selectAndRefresh(node)
+                M79Utils.selectAndRefresh(node)
                 printError("Placeables: Validation Error. Please fix the issue and rerun validation again!\n")
                 return
             elseif getName(aiSplineNode) ~= "aiSplines" then
                 MessageBox.show("Invalid AI Spline Node", string.format("The following preplaced placeable references to a \naiSplines index path '%s' but node does not match naming schema:\n\nName: %s\nPath: %s\n\nPlease adjust user attribute value 'aiSplines' or rename the node to 'aiSplines'!", aiSplineIndex, getName(node), nodePath))
-                selectAndRefresh(node)
+                M79Utils.selectAndRefresh(node)
                 printError("Placeables: Validation Error. Please fix the issue and rerun validation again!\n")
                 return
             end
@@ -496,7 +491,7 @@ function ModPlaceableToolkit:createPlaceable(isReferenced)
     raycastAll(cx, cy, cz, dirX, dirY, dirZ, 500, "findTerrainPositionCallback", target, CollisionFlag.TERRAIN)
     setWorldTranslation(rootNode, x, y, z)
 
-    selectAndRefresh(rootNode)
+    M79Utils.selectAndRefresh(rootNode)
 
     print(string.format("Created new placeable '%s'", name))
 end
@@ -585,122 +580,6 @@ end
 -- Mod Placeables (Map placeables.xml patching)
 -- =============================================================
 
--- =========================================================
--- Helpers
--- =========================================================
-
-local function getUA(node, key, default)
-    local v = getUserAttribute(node, key)
-    if v == nil then return default end
-    return v
-end
-
-local function toBool(v)
-    if type(v) == "boolean" then return v end
-    if type(v) == "string" then return (v == "true" or v == "1") end
-    if type(v) == "number" then return v ~= 0 end
-    return false
-end
-
-local function normalizeSlashes(p)
-    return (p or ""):gsub("\\", "/"):gsub("//+", "/")
-end
-
-local function ensureTrailingSlash(p)
-    p = normalizeSlashes(p or "")
-    if p ~= "" and p:sub(-1) ~= "/" then p = p .. "/" end
-    return p
-end
-
-local function luaPatternEscape(s)
-    return (s or ""):gsub("([^%w])", "%%%1")
-end
-
-local function dirname(path)
-    path = normalizeSlashes(path)
-    return path:match("^(.*)/[^/]*$") or ""
-end
-
-local function makeRelativeToRoot(absPath, rootPath)
-    absPath = normalizeSlashes(absPath)
-    rootPath = normalizeSlashes(rootPath)
-    local tmp = absPath:sub(1, #rootPath)
-    if tmp == rootPath then
-        return absPath:sub(#rootPath + 1)
-    end
-    return absPath
-end
-
-local function splitFirstPathSegment(relPath)
-    relPath = normalizeSlashes(relPath)
-    local first, rest = relPath:match("^([^/]+)/?(.*)$")
-    if first == nil then return nil, nil end
-    if rest == "" then rest = nil end
-    return first, rest
-end
-
-local function buildModPlaceableFilename(modName, relXml)
-    return "$moddir$" .. modName .. "/" .. normalizeSlashes(relXml)
-end
-
--- Expecting: $moddir$<ModName>/<relPathInMod>
-local function parseModDirFilename(filename)
-    if filename == nil then return nil, nil end
-    if filename:sub(1, 8) ~= "$moddir$" then return nil, nil end
-
-    local rest = filename:sub(9) -- after $moddir$
-    rest = rest:gsub("\\", "/")
-    rest = rest:gsub("^/+", "")
-
-    local modName, rel = rest:match("^([^/]+)/(.+)$")
-    return modName, rel
-end
-
--- Resolve I3D path from a placeable xml "placeable.base.filename"
--- Needs: modRoot (extractRoot/modName), placeableXmlAbs (absolute)
-local function resolveI3DFromPlaceableXml(modRoot, placeableXmlAbs, i3dFilename)
-    modRoot = normalizeSlashes(modRoot)
-    placeableXmlAbs = normalizeSlashes(placeableXmlAbs)
-    i3dFilename = normalizeSlashes(i3dFilename)
-
-    if i3dFilename:sub(1, 8) == "$moddir$" then
-        local rel = i3dFilename:sub(9)
-        if rel:sub(1, 1) == "/" then rel = rel:sub(2) end
-        return modRoot .. "/" .. rel
-    elseif i3dFilename:sub(1, 1) == "$" then
-        return gamePath .. i3dFilename:sub(2)
-    else
-        -- Die relativen Pfade starten immer vom ModRoot aus
-        return modRoot .. "/" .. i3dFilename
-    end
-end
-
-local function radToDeg(r) return (r or 0) * 180 / math.pi end
-
-local function fmtPos(x, y, z) return string.format("%.3f %.3f %.3f", x or 0, y or 0, z or 0) end
-local function fmtRotDeg(rx, ry, rz) return string.format("%.2f %.2f %.2f", radToDeg(rx), radToDeg(ry), radToDeg(rz)) end
-
-local function degToRad(d)
-    return (d or 0) * math.pi / 180
-end
-
-local function parseVec3(str)
-    if str == nil then return nil end
-    local a, b, c = str:match("^%s*([%-%d%.]+)%s+([%-%d%.]+)%s+([%-%d%.]+)%s*$")
-    if a == nil then return nil end
-    return tonumber(a), tonumber(b), tonumber(c)
-end
-
-local function getOrCreateGroup(groupName)
-    local root = getRootNode()
-    local node = getChild(root, groupName)
-    if node == nil or node == 0 then
-        node = createTransformGroup(groupName)
-        link(root, node)
-    end
-    return node
-end
-
 local function loadXmlAndImportI3dNode(modRoot, placeableXmlAbs)
     -- Load placeable xml and read I3D base filename
     local xmlFile = XMLFile.load("modPlaceable", placeableXmlAbs)
@@ -727,7 +606,7 @@ local function loadXmlAndImportI3dNode(modRoot, placeableXmlAbs)
         return nil
     end
 
-    local i3dAbs = resolveI3DFromPlaceableXml(modRoot, placeableXmlAbs, i3dFilename)
+    local i3dAbs = M79Utils.resolveI3DFromPlaceableXml(modRoot, placeableXmlAbs, i3dFilename)
     if string.isNilOrWhitespace(i3dAbs) then
         printError("Could not resolve I3D path")
         return nil
@@ -775,7 +654,7 @@ local function createWrapperUnderModPlacables(i3dRef, attrs)
         return nil
     end
 
-    local modGroup = getOrCreateGroup(ModPlaceableToolkit.MOD_GRP_NAME)
+    local modGroup = M79Utils.getOrCreateGroup(ModPlaceableToolkit.MOD_GRP_NAME)
 
     local name = "modPlaceable_" .. getName(i3dRef)
 
@@ -803,7 +682,7 @@ local function buildAttrsFromModNode(node)
     local relXml   = getUserAttribute(node, "modPlaceableXml")
 
     if string.isNilOrWhitespace(uniqueId) or string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(relXml) then
-        selectAndRefresh(node)
+        M79Utils.selectAndRefresh(node)
         return nil, "Missing user attributes 'uniqueId', 'modName' or 'modPlaceableXml'"
     end
 
@@ -812,10 +691,10 @@ local function buildAttrsFromModNode(node)
 
     return {
         modName                     = modName,
-        filename                    = buildModPlaceableFilename(modName, relXml),
+        filename                    = M79Utils.buildModPlaceableFilename(modName, relXml),
         uniqueId                    = uniqueId,
-        position                    = fmtPos(x, y, z),
-        rotation                    = fmtRotDeg(rx, ry, rz),
+        position                    = M79Utils.fmtPos(x, y, z),
+        rotation                    = M79Utils.fmtRotDeg(rx, ry, rz),
         boughtWithFarmlandOverwrite = getUserAttribute(node, "boughtWithFarmlandOverwrite"),
         canBeDeletedOverwrite       = getUserAttribute(node, "canBeDeletedOverwrite"),
         farmId                      = tonumber(getUserAttribute(node, "farmId")),
@@ -867,33 +746,12 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
             xmlFile:setString(foundKey .. "#rotation", attrs.rotation)
         end
 
-        if attrs.boughtWithFarmlandOverwrite ~= nil then
-            local bought = toBool(attrs.boughtWithFarmlandOverwrite)
-            xmlFile:setBool(foundKey .. "#boughtWithFarmlandOverwrite", bought)
-        else
-            xmlFile:removeProperty(foundKey .. "#boughtWithFarmlandOverwrite")
-        end
-        if attrs.canBeDeletedOverwrite ~= nil then
-            local canDelete = toBool(attrs.canBeDeletedOverwrite)
-            xmlFile:setBool(foundKey .. "#canBeDeletedOverwrite", canDelete)
-        else
-            xmlFile:removeProperty(foundKey .. "#canBeDeletedOverwrite")
-        end
-        if attrs.farmId > -1 then
-            xmlFile:setInt(foundKey .. "#farmId", attrs.farmId)
-        else
-            xmlFile:removeProperty(foundKey .. "#farmId")
-        end
-        if not string.isNilOrWhitespace(attrs.displayName) then
-            xmlFile:setString(foundKey .. "#name", attrs.displayName)
-        else
-            xmlFile:removeProperty(foundKey .. "#name")
-        end
-        if not string.isNilOrWhitespace(attrs.nameL10nKey) then
-            xmlFile:setString(foundKey .. "#nameL10nKey", attrs.nameL10nKey)
-        else
-            xmlFile:removeProperty(foundKey .. "#nameL10nKey")
-        end
+        -- Optional Attributes (nur wenn gesetzt, sonst löschen)
+        M79Utils.setOptBool(xmlFile, foundKey, "boughtWithFarmlandOverwrite", attrs.boughtWithFarmlandOverwrite)
+        M79Utils.setOptBool(xmlFile, foundKey, "canBeDeletedOverwrite", attrs.canBeDeletedOverwrite)
+        M79Utils.setOptInt(xmlFile, foundKey, "farmId", attrs.farmId)
+        M79Utils.setOptString(xmlFile, foundKey, "name", attrs.displayName)
+        M79Utils.setOptString(xmlFile, foundKey, "nameL10nKey", attrs.nameL10nKey)
 
         xmlFile:save()
     end)
@@ -914,7 +772,7 @@ local function existsWrapper(uid)
         printError("existsWrapper Error: uid is empty/nil")
     end
 
-    local modGroup = getOrCreateGroup(ModPlaceableToolkit.MOD_GRP_NAME)
+    local modGroup = M79Utils.getOrCreateGroup(ModPlaceableToolkit.MOD_GRP_NAME)
     if modGroup ~= nil and modGroup > 0 then
         for i = 0, getNumOfChildren(modGroup) - 1 do
             local node = getChildAt(modGroup, i)
@@ -943,17 +801,17 @@ end
 -- Import Mod aus entpacktem Ordner
 function ModPlaceableToolkit:importModPlaceableRefAndCreateEntry()
     -- Startordner ist der Entpack-Ordner (Setting)
-    local extractRoot = normalizeSlashes(self.settings.modExtractFolder or (getAppDataPath() .. "GE_ModCache/"))
+    local extractRoot = M79Utils.normalizeSlashes(self.settings.modExtractFolder or (getAppDataPath() .. "GE_ModCache/"))
     if extractRoot:sub(-1) ~= "/" then extractRoot = extractRoot .. "/" end
 
     -- 1) direkt XML auswählen (damit man auch manuell entpackte Mods nutzen kann)
     local placeableXmlAbs = openFileDialog(extractRoot, "Placeable XML File|*.xml")
     if string.isNilOrWhitespace(placeableXmlAbs) then return end
-    placeableXmlAbs = normalizeSlashes(placeableXmlAbs)
+    placeableXmlAbs = M79Utils.normalizeSlashes(placeableXmlAbs)
 
     -- 2) modName + relativer Pfad im Mod aus dem Dateipfad ableiten
-    local relToExtract = makeRelativeToRoot(placeableXmlAbs, extractRoot) -- z.B. FS25_ModName/xml/garage.xml
-    local modName, placeableXmlRel = splitFirstPathSegment(relToExtract)
+    local relToExtract = M79Utils.makeRelativeToRoot(placeableXmlAbs, extractRoot) -- z.B. FS25_ModName/xml/garage.xml
+    local modName, placeableXmlRel = M79Utils.splitFirstPathSegment(relToExtract)
 
     if string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(placeableXmlRel) then
         printError("Konnte modName/relativen XML-Pfad nicht ableiten. Erwartet wird: <modExtractFolder>/<ModName>/.../file.xml")
@@ -967,7 +825,7 @@ function ModPlaceableToolkit:importModPlaceableRefAndCreateEntry()
         return
     end
 
-    if not string.startsWith(dispName, "$l10n_") then
+    if string.startsWith(dispName, "$l10n_") then
         -- Keine Translation keys übernehmen
         dispName = nil
     end
@@ -1005,7 +863,7 @@ function ModPlaceableToolkit:importModPlaceableRefAndCreateEntry()
     raycastAll(cx, cy, cz, dirX, dirY, dirZ, 500, "findTerrainPositionCallback", target, CollisionFlag.TERRAIN)
     setWorldTranslation(wrapper, x, y, z)
 
-    selectAndRefresh(wrapper)
+    M79Utils.selectAndRefresh(wrapper)
 
     -- 4) Eintrag in Ihre Map placeables.xml schreiben
     local attrs, err = buildAttrsFromModNode(wrapper)
@@ -1034,7 +892,7 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
     extractRoot = extractRoot:gsub("\\", "/")
     if extractRoot:sub(-1) ~= "/" then extractRoot = extractRoot .. "/" end
 
-    local modName, relPlaceableXml = parseModDirFilename(entry.filename)
+    local modName, relPlaceableXml = M79Utils.parseModDirFilename(entry.filename)
     -- Prefer modName from attribute, fallback to parsed
     if string.isNilOrWhitespace(modName) then modName = entry.modName end
 
@@ -1081,17 +939,17 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
         if wrapper == nil then return false, "Error: wrapper not created" end
 
         -- Apply transform from config (rotation is in degrees in placeables.xml)
-        local px, py, pz = parseVec3(entry.position)
+        local px, py, pz = M79Utils.parseVec3(entry.position)
         if px ~= nil then
             setWorldTranslation(wrapper, px, py, pz)
         end
 
-        local rxDeg, ryDeg, rzDeg = parseVec3(entry.rotation)
+        local rxDeg, ryDeg, rzDeg = M79Utils.parseVec3(entry.rotation)
         if rxDeg ~= nil then
-            setWorldRotation(wrapper, degToRad(rxDeg), degToRad(ryDeg), degToRad(rzDeg))
+            setWorldRotation(wrapper, M79Utils.degToRad(rxDeg), M79Utils.degToRad(ryDeg), M79Utils.degToRad(rzDeg))
         end
 
-        selectAndRefresh(wrapper)
+        M79Utils.selectAndRefresh(wrapper)
 
         print("   ModPlaceable created for mod: " .. modName .. " - " .. relPlaceableXml)
     end
@@ -1360,7 +1218,7 @@ function ModPlaceableToolkit:validateModPlaceables()
 
                 if string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(relXml) then
                     MessageBox.show("Missing attributes", "Cannot create config entry because 'modName' or 'modPlaceableXml' is missing on the node.")
-                    selectAndRefresh(node)
+                    M79Utils.selectAndRefresh(node)
                     return
                 end
 
@@ -1392,7 +1250,7 @@ function ModPlaceableToolkit:validateModPlaceables()
 
                 if string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(relXml) then
                     MessageBox.show("Missing attributes", "Cannot create config entry because 'modName' or 'modPlaceableXml' is missing on the node.")
-                    selectAndRefresh(node)
+                    M79Utils.selectAndRefresh(node)
                     return
                 end
 
@@ -1441,7 +1299,7 @@ function ModPlaceableToolkit:CheckDependencies()
     -- 2) modDesc.xml Pfad bestimmen (override möglich)
     local modDescFilename = self.settings.modDescFilename
     if string.isNilOrWhitespace(modDescFilename) then
-        local p = normalizeSlashes(self.settings.placeablesConfigFilename)
+        local p = M79Utils.normalizeSlashes(self.settings.placeablesConfigFilename)
 
         -- bevorzugt: alles vor "/maps/" nehmen => <modRoot>/modDesc.xml
         local modRoot = p:match("^(.-)/maps/")
@@ -1451,13 +1309,13 @@ function ModPlaceableToolkit:CheckDependencies()
             -- fallback: 4 Ebenen hoch ( .../maps/mapEU/config/placeables.xml -> .../<modRoot>/ )
             local up = p
             for i = 1, 4 do
-                up = dirname(up)
+                up = M79Utils.dirname(up)
             end
-            modDescFilename = normalizeSlashes(up) .. "/modDesc.xml"
+            modDescFilename = M79Utils.normalizeSlashes(up) .. "/modDesc.xml"
         end
     end
 
-    modDescFilename = normalizeSlashes(modDescFilename)
+    modDescFilename = M79Utils.normalizeSlashes(modDescFilename)
 
     -- 3) modDesc.xml laden
     local md = XMLFile.load("modDesc", modDescFilename)
@@ -1571,8 +1429,8 @@ ModPlaceableToolkit.new()
 
 -- ZIP entpacken (Windows fallback). Wenn Ihre GE-Version eine Unzip-API bietet, bevorzugen.
 -- local function extractZipIfPossible(zipFile, destDir)
---     zipFile = normalizeSlashes(zipFile)
---     destDir = normalizeSlashes(destDir)
+--     zipFile = M79Utils.normalizeSlashes(zipFile)
+--     destDir = M79Utils.normalizeSlashes(destDir)
 
 --     -- mögliche GIANTS-Funktionsnamen (je nach Version)
 --     local unzipFn =
@@ -1597,13 +1455,13 @@ ModPlaceableToolkit.new()
 --     -- ZIP auswählen
 --     local zipFile = openFileDialog(self.settings.modFolder, "Mod ZIP|*.zip")
 --     if string.isNilOrWhitespace(zipFile) then return end
---     zipFile = normalizeSlashes(zipFile)
+--     zipFile = M79Utils.normalizeSlashes(zipFile)
 
 --     -- Modname aus ZIP-Dateiname
 --     local modName = zipFile:match("([^/]+)%.zip$") or "UNKNOWN_MOD"
 
 --     -- Ziel: <modExtractFolder>/<modName>/
---     local destRoot = normalizeSlashes(self.settings.modExtractFolder or (getAppDataPath() .. "GE_ModCache/"))
+--     local destRoot = M79Utils.normalizeSlashes(self.settings.modExtractFolder or (getAppDataPath() .. "GE_ModCache/"))
 --     if destRoot:sub(-1) ~= "/" then destRoot = destRoot .. "/" end
 --     local destDir = destRoot .. modName
 
