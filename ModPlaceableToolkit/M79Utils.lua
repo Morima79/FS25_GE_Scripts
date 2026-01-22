@@ -3,8 +3,16 @@
 -- Description: Helper Functions
 -- Icon:
 -- Hide: yes
--- AlwaysLoaded: no
 -- Version: 1.0.0
+
+source("editorUtils.lua")
+local gamePath = EditorUtils.getGameBasePath()
+if gamePath == nil then
+    return
+end
+
+source(gamePath .. "dataS/scripts/xml/XMLFile.lua")
+source(gamePath .. "dataS/scripts/xml/XMLManager.lua")
 
 M79Utils = {}
 
