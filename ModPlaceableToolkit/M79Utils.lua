@@ -148,7 +148,7 @@ end
 
 function M79Utils.setOptBool(xmlFile, baseKey, attrName, value)
     local path = baseKey .. "#" .. attrName
-    if value == nil then
+    if value == nil or value == false then
         if xmlFile:hasProperty(path) then
             xmlFile:removeProperty(path)
         end
@@ -159,7 +159,7 @@ end
 
 function M79Utils.setOptInt(xmlFile, baseKey, attrName, value)
     local path = baseKey .. "#" .. attrName
-    if value == nil then
+    if value == nil or value == -1 then
         if xmlFile:hasProperty(path) then
             xmlFile:removeProperty(path)
         end

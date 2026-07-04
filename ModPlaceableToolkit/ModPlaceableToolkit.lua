@@ -47,7 +47,7 @@ function ModPlaceableToolkit.new()
     self.settings = {
         modFolder = gamePath,
         modExtractFolder = getAppDataPath() .. "GE_ModCache/",
-        placeablesConfigFilename = gamePath .. "data/maps/mapUS/config/placeables.xml",
+        placeablesConfigFilename = "",
         lastPlaceableConfig = ""
     }
 
