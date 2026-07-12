@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
 Runs the GIANTS Test Runner for an FS25 mod project.
 
@@ -20,9 +20,9 @@ Original license: MIT.
 
 [CmdletBinding()]
 param (
-    [Parameter(Mandatory)]
-    [ValidateNotNullOrEmpty()]
-    [string] $ModFolderPath
+  [Parameter(Mandatory)]
+  [ValidateNotNullOrEmpty()]
+  [string] $ModFolderPath
 )
 
 Set-StrictMode -Version Latest
@@ -34,81 +34,81 @@ $gamePath = 'E:\Steam\steamapps\common\Farming Simulator 25'
 $giantsEditorPath = 'C:\Program Files\GIANTS Software\GIANTS_Editor_10.0.13\editor.exe'
 
 function Assert-FileExists {
-    param (
-        [Parameter(Mandatory)]
-        [string] $LiteralPath,
+  param (
+    [Parameter(Mandatory)]
+    [string] $LiteralPath,
 
-        [Parameter(Mandatory)]
-        [string] $Description
-    )
+    [Parameter(Mandatory)]
+    [string] $Description
+  )
 
-    if (-not (Test-Path -LiteralPath $LiteralPath -PathType Leaf)) {
-        throw "$Description wurde nicht gefunden: '$LiteralPath'"
-    }
+  if (-not (Test-Path -LiteralPath $LiteralPath -PathType Leaf)) {
+    throw "$Description wurde nicht gefunden: '$LiteralPath'"
+  }
 }
 
 function Assert-DirectoryExists {
-    param (
-        [Parameter(Mandatory)]
-        [string] $LiteralPath,
+  param (
+    [Parameter(Mandatory)]
+    [string] $LiteralPath,
 
-        [Parameter(Mandatory)]
-        [string] $Description
-    )
+    [Parameter(Mandatory)]
+    [string] $Description
+  )
 
-    if (-not (Test-Path -LiteralPath $LiteralPath -PathType Container)) {
-        throw "$Description wurde nicht gefunden: '$LiteralPath'"
-    }
+  if (-not (Test-Path -LiteralPath $LiteralPath -PathType Container)) {
+    throw "$Description wurde nicht gefunden: '$LiteralPath'"
+  }
 }
 
 try {
-    Assert-FileExists -LiteralPath $testRunnerPath -Description 'GIANTS Test Runner'
-    Assert-FileExists -LiteralPath $giantsEditorPath -Description 'GIANTS Editor'
-    Assert-DirectoryExists -LiteralPath $gamePath -Description 'Farming-Simulator-Installation'
-    Assert-DirectoryExists -LiteralPath $ModFolderPath -Description 'Mod-Ordner'
+  Assert-FileExists -LiteralPath $testRunnerPath -Description 'GIANTS Test Runner'
+  Assert-FileExists -LiteralPath $giantsEditorPath -Description 'GIANTS Editor'
+  Assert-DirectoryExists -LiteralPath $gamePath -Description 'Farming-Simulator-Installation'
+  Assert-DirectoryExists -LiteralPath $ModFolderPath -Description 'Mod-Ordner'
 
-    $resolvedModPath = (Resolve-Path -LiteralPath $ModFolderPath).Path
-    $modDirectory = Get-Item -LiteralPath $resolvedModPath
-    $projectDirectory = $modDirectory.Parent
+  $resolvedModPath = (Resolve-Path -LiteralPath $ModFolderPath).Path
+  $modDirectory = Get-Item -LiteralPath $resolvedModPath
+  $projectDirectory = $modDirectory.Parent
 
-    if ($null -eq $projectDirectory) {
-        throw "Der Projektordner konnte aus dem Mod-Pfad nicht ermittelt werden: '$resolvedModPath'"
-    }
+  if ($null -eq $projectDirectory) {
+    throw "Der Projektordner konnte aus dem Mod-Pfad nicht ermittelt werden: '$resolvedModPath'"
+  }
 
-    $projectPath = $projectDirectory.FullName
-    $modName = $projectDirectory.Name
-    $outputBasePath = Join-Path -Path $projectPath -ChildPath 'build\test'
+  $projectPath = $projectDirectory.FullName
+  $modName = $projectDirectory.Name
+  $outputBasePath = Join-Path -Path $projectPath -ChildPath 'build\test'
 
-    $null = New-Item -Path $outputBasePath -ItemType Directory -Force
+  $null = New-Item -Path $outputBasePath -ItemType Directory -Force
 
-    $timestamp = Get-Date -Format 'yyyy-MM-dd_HH-mm-ss'
-    $counter = 1
+  $timestamp = Get-Date -Format 'yyyy-MM-dd_HH-mm-ss'
+  $counter = 1
 
-    do {
-        $runFolderName = 'Test_{0}_{1}' -f $counter, $timestamp
-        $runFolderPath = Join-Path -Path $outputBasePath -ChildPath $runFolderName
-        $counter++
-    } while (Test-Path -LiteralPath $runFolderPath)
+  do {
+    $runFolderName = 'Test_{0}_{1}' -f $counter, $timestamp
+    $runFolderPath = Join-Path -Path $outputBasePath -ChildPath $runFolderName
+    $counter++
+  } while (Test-Path -LiteralPath $runFolderPath)
 
-    $null = New-Item -Path $runFolderPath -ItemType Directory
+  $null = New-Item -Path $runFolderPath -ItemType Directory
 
-    Write-Host "Projekt:      $modName"
-    Write-Host "Projektpfad:  $projectPath"
-    Write-Host "Mod-Ordner:   $resolvedModPath"
-    Write-Host "Ausgabe:      $runFolderPath"
-    Write-Host "Test Runner:  $testRunnerPath"
+  Write-Host "Projekt:      $modName"
+  Write-Host "Projektpfad:  $projectPath"
+  Write-Host "Mod-Ordner:   $resolvedModPath"
+  Write-Host "Ausgabe:      $runFolderPath"
+  Write-Host "Test Runner:  $testRunnerPath"
 
-    & $testRunnerPath `
-        $resolvedModPath `
-        '-e' $giantsEditorPath `
-        '-g' $gamePath `
-        '--outputPath' $runFolderPath
+  & $testRunnerPath `
+    $resolvedModPath `
+    '-e' $giantsEditorPath `
+    '-g' $gamePath `
+    '--outputPath' $runFolderPath
 
-    if ($LASTEXITCODE -ne 0) {
-        throw "Der GIANTS Test Runner wurde mit Exitcode $LASTEXITCODE beendet."
-    }
+  if ($LASTEXITCODE -ne 0) {
+    throw "Der GIANTS Test Runner wurde mit Exitcode $LASTEXITCODE beendet."
+  }
 }
 catch {
-    Write-Error $_
-    exit 1
+  Write-Error $_
+  exit 1
 }
