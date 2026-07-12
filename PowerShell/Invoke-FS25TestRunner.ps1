@@ -1,74 +1,114 @@
 <#
 .SYNOPSIS
-This script executes a command to run a test runner for a Farming Simulator 25 mod.
+Runs the GIANTS Test Runner for an FS25 mod project.
 
 .DESCRIPTION
-The script executes the TestRunner_public.exe command with the specified mod folder path, game path, and output path.
+The script expects the deployable mod content in a directory such as
+<ProjectRoot>\mod. The project root is derived from the parent directory of
+that mod directory.
 
-.PARAMETER modFolderPath
-Specifies the path to the mod folder.
+Test Runner output is written to:
+<ProjectRoot>\build\test\Test_<number>_<timestamp>
+
+.PARAMETER ModFolderPath
+Path to the deployable mod directory, normally <ProjectRoot>\mod.
 
 .NOTES
-File Name      : Invoke-FS25TestRunner.ps1
-Author         : Miguel Pacheco
-Prerequisite   : PowerShell 3.0 or later
-License        : MIT
+Based on execute_TestRunner.ps1 by Miguel Pacheco.
+Original license: MIT.
 #>
 
+[CmdletBinding()]
 param (
-  [string]$modFolderPath
+    [Parameter(Mandatory)]
+    [ValidateNotNullOrEmpty()]
+    [string] $ModFolderPath
 )
 
-# Define the path where the TestRunner is installed (Mandatory)
-$testRunnerPath = "D:\LS25Workspace\Tools\TestRunner\TestRunner_public.exe"
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
 
-# Define the path where Farming Simulator is installed (Mandatory)
-$gamePath = "E:\Steam\steamapps\common\Farming Simulator 25"
+# Tool installation paths
+$testRunnerPath = 'D:\LS25Workspace\Tools\TestRunner\TestRunner_public.exe'
+$gamePath = 'E:\Steam\steamapps\common\Farming Simulator 25'
+$giantsEditorPath = 'C:\Program Files\GIANTS Software\GIANTS_Editor_10.0.13\editor.exe'
 
-# Define the base output folder (Mandatory)
-$outputBasePath = "D:\LS25Workspace\TestRunnerOutput"
+function Assert-FileExists {
+    param (
+        [Parameter(Mandatory)]
+        [string] $LiteralPath,
 
-# Define the Giants Editor exe Path (Mandatory)
-$giantsEditorPath = "C:\Program Files\GIANTS Software\GIANTS_Editor_10.0.13\editor.exe"
+        [Parameter(Mandatory)]
+        [string] $Description
+    )
 
-# Check if the mod folder path is provided
-if (-not $modFolderPath) {
-  Write-Host "Please provide the path to the mod folder."
-  exit
+    if (-not (Test-Path -LiteralPath $LiteralPath -PathType Leaf)) {
+        throw "$Description wurde nicht gefunden: '$LiteralPath'"
+    }
 }
 
-# Extract the mod name from the provided mod folder path
-$modName = $modFolderPath | Split-Path -Leaf
+function Assert-DirectoryExists {
+    param (
+        [Parameter(Mandatory)]
+        [string] $LiteralPath,
 
-# Create the mod-specific output folder
-$modOutputFolderPath = Join-Path -Path $outputBasePath -ChildPath $modName
+        [Parameter(Mandatory)]
+        [string] $Description
+    )
 
-# Check if the mod-specific output folder exists; if not, create it
-if (-not (Test-Path -Path $modOutputFolderPath -PathType Container)) {
-  New-Item -Path $modOutputFolderPath -ItemType Directory | Out-Null
+    if (-not (Test-Path -LiteralPath $LiteralPath -PathType Container)) {
+        throw "$Description wurde nicht gefunden: '$LiteralPath'"
+    }
 }
 
-# Generate a timestamp for the current run
-$timestamp = Get-Date -Format "yyyy-MM-dd_HH-mm-ss"
+try {
+    Assert-FileExists -LiteralPath $testRunnerPath -Description 'GIANTS Test Runner'
+    Assert-FileExists -LiteralPath $giantsEditorPath -Description 'GIANTS Editor'
+    Assert-DirectoryExists -LiteralPath $gamePath -Description 'Farming-Simulator-Installation'
+    Assert-DirectoryExists -LiteralPath $ModFolderPath -Description 'Mod-Ordner'
 
-# Create a new run folder with a unique run number and timestamp
-$counter = 1
-do {
-  $runFolderPath = Join-Path -Path $modOutputFolderPath -ChildPath "Test_${counter}_$timestamp"
-  $counter++
-} while (Test-Path -Path $runFolderPath -PathType Container)
+    $resolvedModPath = (Resolve-Path -LiteralPath $ModFolderPath).Path
+    $modDirectory = Get-Item -LiteralPath $resolvedModPath
+    $projectDirectory = $modDirectory.Parent
 
-# Create the run folder
-New-Item -Path $runFolderPath -ItemType Directory | Out-Null
+    if ($null -eq $projectDirectory) {
+        throw "Der Projektordner konnte aus dem Mod-Pfad nicht ermittelt werden: '$resolvedModPath'"
+    }
 
-# Display information about the paths being used
-Write-Host "Loading Giants TestRunner located on: $testRunnerPath"
-Write-Host "Using GamePath: $gamePath"
-Write-Host "Mod Folder: $modFolderPath"
-Write-Host "Output Path: $runFolderPath"
+    $projectPath = $projectDirectory.FullName
+    $modName = $projectDirectory.Name
+    $outputBasePath = Join-Path -Path $projectPath -ChildPath 'build\test'
 
-# Build the command to execute the test runner
-$command = "$testRunnerPath $modFolderPath -e '$giantsEditorPath' -g '$gamePath' --outputPath $runFolderPath"
+    $null = New-Item -Path $outputBasePath -ItemType Directory -Force
 
-# Execute the command
-Invoke-Expression -Command $command
+    $timestamp = Get-Date -Format 'yyyy-MM-dd_HH-mm-ss'
+    $counter = 1
+
+    do {
+        $runFolderName = 'Test_{0}_{1}' -f $counter, $timestamp
+        $runFolderPath = Join-Path -Path $outputBasePath -ChildPath $runFolderName
+        $counter++
+    } while (Test-Path -LiteralPath $runFolderPath)
+
+    $null = New-Item -Path $runFolderPath -ItemType Directory
+
+    Write-Host "Projekt:      $modName"
+    Write-Host "Projektpfad:  $projectPath"
+    Write-Host "Mod-Ordner:   $resolvedModPath"
+    Write-Host "Ausgabe:      $runFolderPath"
+    Write-Host "Test Runner:  $testRunnerPath"
+
+    & $testRunnerPath `
+        $resolvedModPath `
+        '-e' $giantsEditorPath `
+        '-g' $gamePath `
+        '--outputPath' $runFolderPath
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "Der GIANTS Test Runner wurde mit Exitcode $LASTEXITCODE beendet."
+    }
+}
+catch {
+    Write-Error $_
+    exit 1
+}
