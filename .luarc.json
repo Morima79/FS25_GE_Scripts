@@ -2,7 +2,7 @@
     "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
     "runtime.version": "Lua 5.1",
     "workspace.library": [
-        "D:\\LS25Workspace\\fs25_api"
+        "D:\\LS25Workspace\\References\\GIANTS\\FS25_API"
     ],
     "workspace.checkThirdParty": false,
     "diagnostics.disable": [
