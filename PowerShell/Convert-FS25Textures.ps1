@@ -242,11 +242,14 @@ try {
 
       Write-Host "Konvertiere: $relativeSourcePath"
 
-      & $textureToolFullPath $workingGimPath
+      & $textureToolFullPath `
+        -silent `
+        -abortOnError `
+        -inputs $workingGimPath
 
       $exitCode = $LASTEXITCODE
 
-      if ($null -ne $exitCode -and $exitCode -ne 0) {
+      if ($exitCode -ne 0) {
         throw "Texture Tool wurde mit Exitcode $exitCode beendet."
       }
 
