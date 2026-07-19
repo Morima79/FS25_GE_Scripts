@@ -44,7 +44,7 @@ ModPlaceableToolkit_Temporary                 mptTemporary=true, mptPreviewOnly=
 Pflichtattribute:
 
 | Attribut | Typ | Zweck |
-|---|---|---|
+| --- | --- | --- |
 | `mptTemporary` | Boolean | eindeutige Erkennung eines temporären Nodes |
 | `mptPreviewOnly` | Boolean | verhindert Verwechslung mit echten Map-Nodes |
 | `mptSourceType` | String | `basegame`, `map` oder `mod` |
@@ -338,7 +338,7 @@ Abnahme:
 Die aktuelle Hauptdatei enthält UI, Preplaced-Logik, Pfadauflösung, Preview-Lifecycle, XML-Sync, Validierung und Dependencies. Ohne vollständige Plugin-Architektur sollte sie in kleine, explizit geladene Module geteilt werden:
 
 | Modul | Verantwortung |
-|---|---|
+| --- | --- |
 | `ModPlaceableToolkit.lua` | Lifecycle, Settings, Orchestrierung, bestehender Preplaced-Workflow |
 | `M79Utils.lua` | kleine generische GE-/String-/XML-Helfer |
 | `MPTPlaceablesCache.lua` | XML lesen, Cache/Indizes und Statusgrundlage |
@@ -355,7 +355,7 @@ Die Module erhalten den Toolkit-Kontext explizit oder werden als Tabellen mit Fu
 Die Tests müssen im GIANTS Editor mit einer versionierten Test-Map und einer Kopie ihrer `placeables.xml` laufen.
 
 | ID | Testfall | Erwartung |
-|---|---|---|
+| --- | --- | --- |
 | T01 | GE-Save ohne Pending-IDs | XML unverändert |
 | T02 | Pending-ID doppelt hinzufügen | genau ein `isPreplaced`-Eintrag |
 | T03 | zwei gleich benannte Preplaced-Nodes | unterschiedliche `uniqueId` |
@@ -380,7 +380,7 @@ Für T08/T09 wird vor und nach dem Lauf ein Text-Diff der XML geprüft. Neben `p
 Grobe Größenordnung in fokussierten Entwicklungstagen inklusive manueller GE-Tests:
 
 | Meilenstein | Phasen | Aufwand | Ergebnis |
-|---|---:|---:|---|
+| --- | ---: | ---: | --- |
 | M1 Stabiler Bestand | 0 | 0,5–1 Tag | sichere Pending-/Save-/ID-Basis |
 | M2 Daten und Lifecycle | 1–2 | 2–4 Tage | Cache, eindeutige Preview-Struktur, Clear/Release-Check |
 | M3 Robustes Laden | 3 | 2–4 Tage | Pfadvarianten, Parent-Placeables, `deletedNodes`, ZIP-Test |
