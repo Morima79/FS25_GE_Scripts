@@ -77,6 +77,9 @@ end
 if not sourceToolkitFile("MPTPlaceablesCache.lua") then
     return
 end
+if not sourceToolkitFile("MPTPreviewManager.lua") then
+    return
+end
 
 ModPlaceableToolkit = {}
 ModPlaceableToolkit.WINDOW_WIDTH = 600
@@ -84,6 +87,8 @@ ModPlaceableToolkit.WINDOW_HEIGHT = -1
 
 ModPlaceableToolkit.SETTINGS_PATH = getAppDataPath() .. "modPlaceableToolkit.xml"
 ModPlaceableToolkit.MOD_GRP_NAME = "ModPlaceables"
+ModPlaceableToolkit.TEMP_ROOT_NAME = MPTPreviewManager.TEMP_ROOT_NAME
+ModPlaceableToolkit.PREVIEW_PREFIX = MPTPreviewManager.PREVIEW_PREFIX
 
 -- GE closes the toolkit window before another user script starts. Keep only
 -- the class globally accessible so Test.lua can create a windowless context.
@@ -354,6 +359,8 @@ function ModPlaceableToolkit:generateUI()
     UIButton.new(columnSizer, "Update selected Placeable in XML", function() self:updateSelectedModPlaceableInXml() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 2, 1)
     UIButton.new(columnSizer, "Update ModPlaceables Position/Rotation", function() self:updateModPlaceablesPosRot() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 2, 1)
 
+    UIButton.new(rowSizer, "Clear Temporary Preview Nodes", function() self:clearTemporaryPreviewNodes(true) end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 10, 1)
+
     -- =============================================================
     -- Validate
     -- =============================================================
@@ -361,6 +368,7 @@ function ModPlaceableToolkit:generateUI()
     title:setBold(true)
     UIHorizontalLine.new(rowSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
     UIButton.new(rowSizer, "Validate Placeables", function() self:validatePlaceables() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15, 1)
+    UIButton.new(rowSizer, "Validate Release State", function() self:validateNoTemporaryPreviewNodes() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15, 1)
     UIButton.new(rowSizer, "Check Dependencies", function() self:CheckDependencies() end, self, -1, -1, -1, -1, BorderDirection.BOTTOM, 15, 1)
 
     -- layout and show window
@@ -433,8 +441,23 @@ function ModPlaceableToolkit:loadPlaceablesCache()
     self.placeablesByUniqueId = result.placeablesByUniqueId
     self.modNames = result.modNames
     self.validationIssues = result.validationIssues
+    self:refreshPreviewNodeIndex()
 
     return ok
+end
+
+function ModPlaceableToolkit:refreshPreviewNodeIndex()
+    self.previewNodesByUniqueId = {}
+    MPTPreviewManager.iteratePreviewNodes(function(node)
+        local uniqueId = getUserAttribute(node, "uniqueId")
+        if not string.isNilOrWhitespace(uniqueId) and self.previewNodesByUniqueId[uniqueId] == nil then
+            self.previewNodesByUniqueId[uniqueId] = node
+            local cacheEntry = self.placeablesByUniqueId[uniqueId]
+            if cacheEntry ~= nil then
+                cacheEntry.status.previewLoaded = true
+            end
+        end
+    end, true)
 end
 
 function ModPlaceableToolkit:validatePlaceables()
@@ -863,43 +886,16 @@ local function updateUserAttrs(node, attrs)
         printError("Error: attrs.uniqueId and node.uniqueId is not identical")
     end
 
-    setUserAttribute(node, "modName", UserAttributeType.STRING, attrs.modName)
-    setUserAttribute(node, "modPlaceableXml", UserAttributeType.STRING, attrs.modPlaceableXml)
-    setUserAttribute(node, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, attrs.boughtWithFarmlandOverwrite)
-    setUserAttribute(node, "canBeDeletedOverwrite", UserAttributeType.BOOLEAN, attrs.canBeDeletedOverwrite)
-    setUserAttribute(node, "farmId", UserAttributeType.INTEGER, attrs.farmId)
-    setUserAttribute(node, "displayName", UserAttributeType.STRING, attrs.displayName)
-    setUserAttribute(node, "nameL10nKey", UserAttributeType.STRING, attrs.nameL10nKey)
-
-    return true
+    return MPTPreviewManager.applyPreviewAttributes(node, attrs)
 end
 
-local function createWrapperUnderModPlacables(i3dRef, attrs)
+local function createPreviewNode(i3dRef, attrs)
     if attrs == nil then
         printError("Error: attrs is nil")
         return nil
     end
 
-    local modGroup = M79Utils.getOrCreateGroup(ModPlaceableToolkit.MOD_GRP_NAME)
-
-    local name = "modPlaceable_" .. getName(i3dRef)
-
-    local wrapper = createTransformGroup(name)
-    link(modGroup, wrapper)
-
-    local placeableNode = createTransformGroup("placeable")
-    link(wrapper, placeableNode)
-    link(placeableNode, i3dRef)
-
-    local propsNode = createTransformGroup("props")
-    link(wrapper, propsNode)
-
-    setLockedGroup(wrapper, true)
-
-    setUserAttribute(wrapper, "uniqueId", UserAttributeType.STRING, attrs.uniqueId)
-    updateUserAttrs(wrapper, attrs)
-
-    return wrapper
+    return MPTPreviewManager.createPreviewNode(attrs, i3dRef)
 end
 
 local function buildAttrsFromModNode(node)
@@ -999,18 +995,8 @@ local function existsWrapper(uid)
         printError("existsWrapper Error: uid is empty/nil")
     end
 
-    local modGroup = M79Utils.getOrCreateGroup(ModPlaceableToolkit.MOD_GRP_NAME)
-    if modGroup ~= nil and modGroup > 0 then
-        for i = 0, getNumOfChildren(modGroup) - 1 do
-            local node = getChildAt(modGroup, i)
-            local nodeUid = getUserAttribute(node, "uniqueId")
-            if uid == nodeUid then
-                return true, node
-            end
-        end
-    end
-
-    return false, nil
+    local node = MPTPreviewManager.findByUniqueId(uid, true)
+    return node ~= nil, node
 end
 
 -- Import alle Mod Placeables aus dem xml
@@ -1067,6 +1053,9 @@ function ModPlaceableToolkit:importModPlaceableRefAndCreateEntry()
         uniqueId                    = uniqueId,
         modName                     = modName,
         modPlaceableXml             = placeableXmlRel,
+        xmlFilename                 = M79Utils.buildModPlaceableFilename(modName, placeableXmlRel),
+        placeablesXmlIndex           = -1,
+        sourceType                  = "mod",
         boughtWithFarmlandOverwrite = true,
         canBeDeletedOverwrite       = false,
         farmId                      = -1,
@@ -1074,8 +1063,8 @@ function ModPlaceableToolkit:importModPlaceableRefAndCreateEntry()
         nameL10nKey                 = ""
     }
 
-    -- Create wrapper under ModPlaceables
-    local wrapper = createWrapperUnderModPlacables(i3dRef, attrs)
+    -- Create temporary preview wrapper
+    local wrapper = createPreviewNode(i3dRef, attrs)
     if wrapper == nil then return end
 
     -- initial an Kamera-Position setzen (wie GIANTS-Toolkit)
@@ -1145,6 +1134,9 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
         uniqueId                    = entry.uniqueId,
         modName                     = modName,
         modPlaceableXml             = relPlaceableXml,
+        xmlFilename                 = entry.filename,
+        placeablesXmlIndex           = entry.index,
+        sourceType                  = entry.sourceType or "mod",
         boughtWithFarmlandOverwrite = entry.boughtWithFarmlandOverwrite,
         canBeDeletedOverwrite       = entry.canBeDeletedOverwrite,
         farmId                      = entry.farmId,
@@ -1156,13 +1148,16 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
     if ok and wrapper ~= nil then
         -- Wrapper schon vorhanden -> Updaten
         if updateUserAttrs(wrapper, attrs) then
+            if entityExists(i3dRef) then
+                delete(i3dRef)
+            end
             print("    ModPlaceable Successfully updated for mod: " .. modName .. " - " .. relPlaceableXml)
         else
             return false, "Error: ModPlaceable not updated for mod: " .. modName .. " - " .. relPlaceableXml
         end
     else
-        -- Create wrapper under ModPlaceables
-        wrapper = createWrapperUnderModPlacables(i3dRef, attrs)
+        -- Create temporary preview wrapper
+        wrapper = createPreviewNode(i3dRef, attrs)
         if wrapper == nil then return false, "Error: wrapper not created" end
 
         -- Apply transform from config (rotation is in degrees in placeables.xml)
@@ -1186,16 +1181,16 @@ end
 
 -- Position/Rotation für alle ModPlaceables aktualisieren
 function ModPlaceableToolkit:updateModPlaceablesPosRot()
-    local modGroup = getChild(getRootNode(), ModPlaceableToolkit.MOD_GRP_NAME)
-    if modGroup == nil or modGroup == 0 then
-        printError("Error: Group 'ModPlaceables' not found")
+    local previewEntries = MPTPreviewManager.collectPreviewNodes(true)
+    if #previewEntries == 0 then
+        printError("Error: No temporary or legacy ModPlaceable previews found")
         return
     end
 
     local updated = 0
 
-    for i = 0, getNumOfChildren(modGroup) - 1 do
-        local node     = getChildAt(modGroup, i)
+    for _, previewEntry in ipairs(previewEntries) do
+        local node     = previewEntry.node
         local uniqueId = getUserAttribute(node, "uniqueId")
         local modName  = getUserAttribute(node, "modName")
         local relXml   = getUserAttribute(node, "modPlaceableXml")
@@ -1213,6 +1208,94 @@ function ModPlaceableToolkit:updateModPlaceablesPosRot()
     end
 
     print(string.format("Updated %d mod placeables (position/rotation) in placeables.xml", updated))
+end
+
+function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation)
+    local temporaryRoot = MPTPreviewManager.getTemporaryRoot()
+    local previewCount = #MPTPreviewManager.collectPreviewNodes(false)
+    if temporaryRoot == nil then
+        print("ModPlaceableToolkit: No temporary preview nodes to clear")
+        return true
+    end
+
+    local clearNodes = function()
+        if self.drawCallback ~= nil then
+            removeDrawListener(self.drawCallback)
+            self.drawCallback = nil
+        end
+        if self.drawListener ~= nil then
+            removeDrawListener(self.drawListener)
+            self.drawListener = nil
+        end
+
+        local ok, removedCount = MPTPreviewManager.clearTemporaryRoot()
+        if not ok then
+            printError(string.format("ModPlaceableToolkit: Refusing to delete unmarked node '%s'", ModPlaceableToolkit.TEMP_ROOT_NAME))
+            return
+        end
+
+        self.previewNodesByUniqueId = {}
+        self:loadPlaceablesCache()
+        refreshViewport(true)
+        print(string.format("ModPlaceableToolkit: Cleared %d temporary preview nodes", removedCount))
+    end
+
+    if requireConfirmation then
+        YesNoDialog.show("Clear temporary previews?", string.format("Delete all %d temporary preview nodes?\n\nThe placeables.xml and real preplaced nodes will not be changed.", previewCount), function(yes)
+            if yes then
+                clearNodes()
+            end
+        end)
+        return true
+    end
+
+    clearNodes()
+    return true
+end
+
+function ModPlaceableToolkit:validateNoTemporaryPreviewNodes()
+    for index = #self.validationIssues, 1, -1 do
+        local code = self.validationIssues[index].code
+        if code == "TEMP_PREVIEWS_PRESENT" or code == "LEGACY_PREVIEW_ROOT" then
+            table.remove(self.validationIssues, index)
+        end
+    end
+
+    local temporaryRoot = MPTPreviewManager.getTemporaryRoot()
+    local temporaryCount = #MPTPreviewManager.collectPreviewNodes(false)
+    local legacyRoot = MPTPreviewManager.getLegacyRoot()
+    local isValid = true
+
+    if temporaryRoot ~= nil then
+        table.insert(self.validationIssues, {
+            severity = "error",
+            code = "TEMP_PREVIEWS_PRESENT",
+            message = string.format("Temporary preview root with %d preview nodes must be cleared before release", temporaryCount)
+        })
+        printError(string.format("Release validation: Temporary preview root with %d preview nodes is still present", temporaryCount))
+        isValid = false
+    end
+
+    if legacyRoot ~= nil then
+        local legacyCount = 0
+        for _, entry in ipairs(MPTPreviewManager.collectPreviewNodes(true)) do
+            if entry.isLegacy then
+                legacyCount = legacyCount + 1
+            end
+        end
+        table.insert(self.validationIssues, {
+            severity = "warning",
+            code = "LEGACY_PREVIEW_ROOT",
+            message = string.format("Legacy root '%s' contains %d preview nodes", ModPlaceableToolkit.MOD_GRP_NAME, legacyCount)
+        })
+        printWarning(string.format("Release validation: Legacy preview root '%s' is still present", ModPlaceableToolkit.MOD_GRP_NAME))
+        isValid = false
+    end
+
+    if isValid then
+        print("Release validation: No temporary or legacy preview nodes found")
+    end
+    return isValid
 end
 
 function ModPlaceableToolkit:updateSelectedModPlaceableInXml()
@@ -1284,19 +1367,13 @@ end
 function ModPlaceableToolkit:validateModPlaceables()
     print("\nPlaceables: Start MOD validation")
 
-    -- 1) Mod-Nodes aus Gruppe ModPlaceables sammeln
-    local modGroup = getChild(getRootNode(), ModPlaceableToolkit.MOD_GRP_NAME)
-    if modGroup == nil or modGroup == 0 then
-        print("Placeables: No 'ModPlaceables' group found - skipping MOD validation")
-        return
-    end
-
+    -- 1) Collect new temporary previews and readable legacy previews
     local modNodesByUid = {}
     local duplicateUidNodes = {}
     local missingUidNodes = {}
 
-    for i = 0, getNumOfChildren(modGroup) - 1 do
-        local node = getChildAt(modGroup, i)
+    for _, previewEntry in ipairs(MPTPreviewManager.collectPreviewNodes(true)) do
+        local node = previewEntry.node
         local uid  = getUserAttribute(node, "uniqueId")
 
         if string.isNilOrWhitespace(uid) then
@@ -1366,17 +1443,17 @@ function ModPlaceableToolkit:validateModPlaceables()
         end
     end
 
-    -- 4) XML -> Scene: Mod-Entry existiert, aber kein Node in ModPlaceables
+    -- 4) XML -> Scene: Mod entry exists, but no preview node exists
     for uid, entry in pairs(modEntriesByUid) do
         if modNodesByUid[uid] == nil then
-            YesNoDialog.show("Orphaned mod placeable entry", string.format("This mod placeable entry exists in placeables.xml but no reference node exists in 'ModPlaceables'.ModName: %s\nFilename: %s\nDo you want to recreate a reference node in the editor from this entry?", tostring(entry.modName), tostring(entry.filename)),
+            YesNoDialog.show("Orphaned mod placeable entry", string.format("This mod placeable entry exists in placeables.xml but no preview node exists.\nModName: %s\nFilename: %s\nDo you want to recreate a temporary preview node?", tostring(entry.modName), tostring(entry.filename)),
                 function(yes)
                     if yes then
                         local ok, result = self:recreateModPlaceableNodeFromConfig(entry)
                         if ok then
                             modNodesByUid[uid] = result
                             allConfigUniqueIds[uid] = true
-                            MessageBox.show("Recreated", "Reference node was recreated under 'ModPlaceables'.")
+                            MessageBox.show("Recreated", "Temporary preview node was recreated.")
                         else
                             MessageBox.show("Recreate failed", tostring(result))
 

@@ -27,7 +27,7 @@ Die folgenden Szenarien beschreiben den vorgesehenen Arbeitsablauf. Die Smoke-Te
 
 ## Sprint-1-Smoke-Tests
 
-Letzter Lauf: 2026-07-19 mit `FS25_BigFarmOnZielonka` – 6 bestanden, 0 fehlgeschlagen, 0 übersprungen. Zusätzlich zu T01–T04 wurden die automatische `modDesc.xml`-/`placeables.xml`-Erkennung und die Cache-Konsistenz mit der realen XML erfolgreich geprüft.
+Letzter Lauf: 2026-07-19 mit `FS25_BigFarmOnZielonka` – 7 bestanden, 0 fehlgeschlagen, 0 übersprungen. Zusätzlich zu T01–T05 wurden die automatische `modDesc.xml`-/`placeables.xml`-Erkennung und die Cache-Konsistenz mit der realen XML erfolgreich geprüft.
 
 ### T01: Save ohne Pending-IDs
 
@@ -55,4 +55,13 @@ Letzter Lauf: 2026-07-19 mit `FS25_BigFarmOnZielonka` – 6 bestanden, 0 fehlges
 - Vorbereitung: Test-XML mit mindestens einem `$data`-, `$mapdir$`-/relativen, `$moddir$`- und `isPreplaced="true"`-Eintrag bereitstellen.
 - Aktion: Toolkit öffnen oder die XML neu auswählen.
 - Erwartung: `placeablesCache` enthält jeden XML-Eintrag genau einmal. `sourceType` ist `basegame`, `map` oder `mod`; der Preplaced-Eintrag besitzt zusätzlich `isPreplaced=true`. Fehlende und doppelte IDs erscheinen in `validationIssues`.
+- Ergebnis: bestanden.
+
+## Phase-2-Smoke-Test
+
+### T05: Temporärer Preview-Lifecycle
+
+- Vorbereitung: Es dürfen keine vorhandenen Roots `ModPlaceableToolkit_Temporary` oder `ModPlaceables` existieren; andernfalls wird der Test zum Schutz vorhandener Vorschauen übersprungen.
+- Aktion: Der Test-Runner erstellt eine isolierte Mod-Vorschau und einen echten `preplaced_*`-Sentinel, prüft Root, Gruppen, Präfix, User-Attribute und Preview-Index und führt anschließend Clear aus.
+- Erwartung: Genau eine temporäre Vorschau wird entfernt. Der temporäre Root verschwindet vollständig, während der echte `preplaced_*`-Sentinel erhalten bleibt.
 - Ergebnis: bestanden.

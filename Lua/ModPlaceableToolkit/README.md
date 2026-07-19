@@ -1,10 +1,10 @@
-﻿# Erweiterung des Standard Placeable Toolkit
+# Erweiterung des Standard Placeable Toolkit
 
 Dieses Skript erweitert das **GIANTS Placeable Toolkit** im **GIANTS Editor (FS25)**, damit Sie **Mod-Placeables** als Referenz importieren und anschließend die **Position/Rotation** komfortabel in die **Map-`placeables.xml`** übernehmen können.
 
 Der Fokus liegt auf einem stabilen, "mapperfreundlichen" Workflow:
 
-- Referenz-Objekte landen gesammelt in einer Gruppe `ModPlaceables`
+- Referenz-Objekte landen unter `ModPlaceableToolkit_Temporary/Mods/<ModName>`
 - Einträge in `placeables.xml` werden über `uniqueId` wiedergefunden
 - Bei bestehenden Einträgen werden **nur `position` und `rotation`** überschrieben, damit **Sub-Tags** (z. B. `customImage`, spätere Erweiterungen) unangetastet bleiben
 
@@ -72,12 +72,13 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
 2. Im Toolkit: **Import Mod Placeable (XML auswählen)**  
    → Sie wählen die gewünschte Placeable-XML aus dem entpackten Mod.
 3. Das Tool erzeugt:
-   - Gruppe `ModPlaceables`, falls noch nicht vorhanden
-   - Wrapper-Node mit I3D-Referenz
+   - temporären Root `ModPlaceableToolkit_Temporary`, falls noch nicht vorhanden
+   - Wrapper-Node `mptPreview_<name>` mit I3D-Referenz
    - Benutzerattribute am Wrapper:
      - `uniqueId` (Join-Key)
      - `modName`
      - `modPlaceableXml` (relativer Pfad im Mod, z. B. `xml/garageWood4er.xml`)
+     - `mptTemporary`, `mptPreviewOnly` und `mptSourceType`
 4. Im GIANTS Editor ausrichten (verschieben/rotieren).
 5. **Update Position/Rotation** ausführen  
    → schreibt die Werte in die Map-`placeables.xml`.
@@ -120,10 +121,10 @@ Beispiel (neu erstellt):
 
 ## Hinweise für die Veröffentlichung der Map
 
-- Die Gruppe `ModPlaceables` dient nur als Editor-Referenz.
-- Vor Release:
-  - Gruppe löschen **oder**
-  - Gruppe unsichtbar machen / aus Export ausschließen (je nach Workflow/Projektstandard)
+- `ModPlaceableToolkit_Temporary` dient nur als Editor-Vorschau und wird mit `excludeFromSave` geschützt.
+- Vor Release **Clear Temporary Preview Nodes** ausführen.
+- **Validate Release State** muss anschließend melden, dass weder temporäre noch alte `ModPlaceables`-Vorschauen vorhanden sind.
+- Echte GIANTS-Preplaced-Nodes mit Präfix `preplaced_` werden nicht entfernt.
 
 ---
 
