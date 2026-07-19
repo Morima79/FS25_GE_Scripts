@@ -116,7 +116,9 @@ Hinweis: In vielen Editor-Umgebungen ist `os.execute` aus Sicherheitsgründen ni
 
 ## Zentrale Übersicht
 
-Die Phase-4-Oberfläche zeigt Quellenfilter und Placeables nebeneinander. Die Toolbar trennt `Reload XML`, `Load Preview`, `Sync selected`, `Sync all`, `Clear Preview Nodes`, Validierung und Dependency-Prüfung. Eine Auswahl springt über die `uniqueId` zum geladenen Preview-Node; nicht geladene Einträge bleiben mit Warn- oder Fehlerstatus sichtbar.
+Die Phase-4-Oberfläche zeigt Quellenfilter und Placeables nebeneinander. Die Toolbar trennt `Reload XML`, `Load Preview`, `Sync selected`, `Sync all`, `Clear Preview Nodes`, Validierung und Dependency-Prüfung. Eine Auswahl springt über ihren Runtime-Schlüssel zum geladenen Preview-Node; nicht geladene Einträge bleiben mit Warn- oder Fehlerstatus sichtbar.
+
+Beim Start lädt das Toolkit alle auflösbaren Einträge aus der konfigurierten `placeables.xml`. Nicht-Preplaced-Einträge landen unter `ModPlaceableToolkit_Temporary`; echte Preplaced-Einträge werden im bestehenden Scenegraph gesucht und nicht dupliziert. Fehlende oder doppelte `uniqueId` verhindern das Laden nicht: Die UI verwendet dafür einen temporären Runtime-Schlüssel. Ein sicherer XML-Sync benötigt weiterhin eine eindeutige `uniqueId`.
 
 Die Dependency-Prüfung ergänzt fehlende Mod-Abhängigkeiten und schließt die eigene Map-Mod-ID aus. Ungenutzte Dependencies werden nur gemeldet und nicht automatisch entfernt.
 

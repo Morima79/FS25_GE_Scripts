@@ -94,7 +94,8 @@ function MPTUI:formatEntry(entry)
     local _, statusLabel = self:getEntryStatus(entry)
     local name = entry.displayName or entry.nameL10nKey or ""
     if isBlank(name) then name = "(unnamed)" end
-    return string.format("%-10s | %s | %s | %s", statusLabel, name, tostring(entry.uniqueId or "-"), tostring(entry.filename or "-"))
+    local identity = not isBlank(entry.uniqueId) and entry.uniqueId or (tostring(entry.runtimeKey) .. " (temporary)")
+    return string.format("%-10s | %s | %s | %s", statusLabel, name, identity, tostring(entry.filename or "-"))
 end
 
 function MPTUI:refreshWidgets(refreshSources)
@@ -139,8 +140,10 @@ function MPTUI:onPlaceableChanged()
     local itemId = self.placeableList:getSelectedItem()
     local entry = itemId ~= nil and self.itemToEntry[tostring(itemId)] or nil
     self.selectedUniqueId = entry ~= nil and entry.uniqueId or nil
+    self.selectedRuntimeKey = entry ~= nil and entry.runtimeKey or nil
     self.toolkit.selectedPlaceableUniqueId = self.selectedUniqueId
-    if not isBlank(self.selectedUniqueId) then self.toolkit:selectPlaceableFromUI(self.selectedUniqueId) end
+    self.toolkit.selectedPlaceableRuntimeKey = self.selectedRuntimeKey
+    if not isBlank(self.selectedRuntimeKey) then self.toolkit:selectPlaceableFromUI(self.selectedRuntimeKey) end
 end
 
 function MPTUI:buildWindow()

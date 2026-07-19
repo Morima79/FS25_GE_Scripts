@@ -11,7 +11,7 @@ Nach Abschluss der geplanten Arbeiten kann der Benutzer:
 
 1. eine `placeables.xml` laden und ihren vollständigen Inhalt im Toolkit überblicken,
 2. Einträge nach Quelle und Mod filtern,
-3. temporäre Vorschau-Nodes laden, auswählen und im Scenegraph anspringen,
+3. beim Start alle ladbaren Einträge als temporäre Vorschau-Nodes laden, auswählen und im Scenegraph anspringen,
 4. Position und Rotation gezielt oder gesammelt in die XML zurückschreiben,
 5. fehlende Mods, Dateien, Dependencies und inkonsistente Einträge gesammelt erkennen,
 6. sämtliche temporären Vorschau-Nodes sicher entfernen und vor einem Release validieren.
@@ -81,7 +81,7 @@ Optionale Attribute bleiben: `boughtWithFarmlandOverwrite`, `canBeDeletedOverwri
 }
 ```
 
-Zusätzliche Indizes: `self.placeablesByUniqueId`, `self.previewNodesByUniqueId`, `self.modNames` und `self.validationIssues`. `uniqueId` ist der einzige Schlüssel für XML-Sync; der XML-Index ist nur Anzeige- und Cacheinformation.
+Zusätzliche Indizes: `self.placeablesByUniqueId`, `self.placeablesByRuntimeKey`, `self.previewNodesByUniqueId`, `self.previewNodesByRuntimeKey`, `self.modNames` und `self.validationIssues`. `uniqueId` bleibt der einzige Schlüssel für XML-Sync. Ein sitzungsinterner Runtime-Schlüssel hält Einträge mit fehlender oder doppelter `uniqueId` trotzdem ladbar und auswählbar.
 
 ## 3. Umsetzungsphasen
 
@@ -256,11 +256,11 @@ Aufgaben:
   - blau/markiert: aktuelle Auswahl.
 - Toolbar-Aktionen klar trennen:
   - `Reload XML` verändert den Scenegraph nicht,
-  - `Load Preview` lädt nur markierte/ausgewählte Einträge,
+  - beim Toolkit-Start werden alle ladbaren Einträge geladen; `Load Preview` lädt einen zuvor fehlgeschlagenen oder nachträglich ausgewählten Eintrag erneut,
   - `Sync selected` schreibt nur Transformdaten des ausgewählten Preview-Nodes,
   - `Sync all` schreibt alle gültigen geladenen Preview-Nodes,
   - `Clear Preview Nodes` verändert die XML nicht.
-- Zeilenauswahl über `uniqueId` auf Node abbilden und `M79Utils.selectAndRefresh` aufrufen; wenn kein Node geladen ist, eine Ladeaktion anbieten.
+- Zeilenauswahl über den Runtime-Schlüssel auf Node abbilden und `M79Utils.selectAndRefresh` aufrufen; `uniqueId` wird ausschließlich für eindeutigen XML-Sync vorausgesetzt.
 - Aktionen, die XML schreiben oder Nodes löschen, mit Ergebniszusammenfassung abschließen.
 - Beim Import eines neuen Mod-Placeables fehlende Dependency hinzufügen, aber die eigene Map-Mod-ID ausschließen.
 - Überflüssige Dependencies nur warnen und niemals ohne explizite Bestätigung löschen.

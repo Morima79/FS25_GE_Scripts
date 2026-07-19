@@ -107,6 +107,7 @@ function MPTPreviewManager.applyPreviewAttributes(node, attrs)
     setUserAttribute(node, "mptPreviewOnly", UserAttributeType.BOOLEAN, true)
     setUserAttribute(node, "mptSourceType", UserAttributeType.STRING, attrs.sourceType or "mod")
     setOptionalUserAttribute(node, "uniqueId", UserAttributeType.STRING, attrs.uniqueId)
+    setOptionalUserAttribute(node, "mptRuntimeKey", UserAttributeType.STRING, attrs.runtimeKey)
     setOptionalUserAttribute(node, "xmlFilename", UserAttributeType.STRING, attrs.xmlFilename)
     setOptionalUserAttribute(node, "modName", UserAttributeType.STRING, attrs.modName)
     setOptionalUserAttribute(node, "modPlaceableXml", UserAttributeType.STRING, attrs.modPlaceableXml)
@@ -197,6 +198,19 @@ function MPTPreviewManager.findByUniqueId(uniqueId, includeLegacy)
     local foundLegacy = false
     MPTPreviewManager.iteratePreviewNodes(function(node, isLegacy)
         if foundNode == nil and getUserAttribute(node, "uniqueId") == uniqueId then
+            foundNode = node
+            foundLegacy = isLegacy
+        end
+    end, includeLegacy)
+    return foundNode, foundLegacy
+end
+
+function MPTPreviewManager.findByRuntimeKey(runtimeKey, includeLegacy)
+    if string.isNilOrWhitespace(runtimeKey) then return nil, false end
+    local foundNode = nil
+    local foundLegacy = false
+    MPTPreviewManager.iteratePreviewNodes(function(node, isLegacy)
+        if foundNode == nil and getUserAttribute(node, "mptRuntimeKey") == runtimeKey then
             foundNode = node
             foundLegacy = isLegacy
         end

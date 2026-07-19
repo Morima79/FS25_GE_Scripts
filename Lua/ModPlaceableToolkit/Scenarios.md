@@ -27,7 +27,7 @@ Die folgenden Szenarien beschreiben den vorgesehenen Arbeitsablauf. Die Smoke-Te
 
 ## Sprint-1-Smoke-Tests
 
-Letzter Lauf: 2026-07-19 mit `FS25_TestMapA` – 10 bestanden, 0 fehlgeschlagen, 0 übersprungen. Zusätzlich zu T01–T05 wurden die automatische `modDesc.xml`-/`placeables.xml`-Erkennung, die Cache-Konsistenz, der temporäre Preview-Lifecycle, die Phase-3-Pfad- und Parent-Auflösung sowie das Phase-4-UI-Modell erfolgreich geprüft.
+Letzter Lauf: 2026-07-19 mit `FS25_TestMapA` – 11 bestanden, 0 fehlgeschlagen, 0 übersprungen. Zusätzlich zu T01–T05 wurden die automatische `modDesc.xml`-/`placeables.xml`-Erkennung, die Cache-Konsistenz, der temporäre Preview-Lifecycle, die Phase-3-Pfad- und Parent-Auflösung, das Phase-4-UI-Modell sowie Runtime-Schlüssel und Preplaced-Erkennung erfolgreich geprüft.
 
 ### T01: Save ohne Pending-IDs
 
@@ -86,4 +86,10 @@ Letzter Lauf: 2026-07-19 mit `FS25_TestMapA` – 10 bestanden, 0 fehlgeschlagen,
 
 - Aktion: Der Test-Runner erzeugt vier synthetische Basegame-, Map- und Mod-Einträge und baut daraus das Phase-4-UI-Modell auf.
 - Erwartung: `All`, `Basegame`, `Map` und beide Mod-Filter sind vorhanden. Filter, Fehler-/Warnstatus und Statuszusammenfassung liefern konsistente Werte.
+- Ergebnis: bestanden.
+
+### T09: Runtime-Schlüssel und Preplaced-Erkennung
+
+- Aktion: Der Test-Runner prüft einen Cache-Eintrag ohne `uniqueId` und erzeugt einen echten Preplaced-Node, der nur über seinen XML-Dateinamen zugeordnet werden kann.
+- Erwartung: Der Eintrag besitzt einen eindeutigen Runtime-Schlüssel. Der vorhandene Preplaced-Node gilt als geladen und wird nicht als temporäre Vorschau dupliziert.
 - Ergebnis: bestanden.
