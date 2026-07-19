@@ -61,7 +61,7 @@ Erstelle die Unterordner:
 ```powershell
 $projectPath = 'D:\LS25Workspace\Projects\FS25_LearningMap'
 
-'build', 'docs', 'mod', 'temp', 'tools' | ForEach-Object {
+'backups', 'build', 'docs', 'logs', 'mod', 'sources', 'temp', 'tools' | ForEach-Object {
     New-Item `
         -ItemType Directory `
         -Path (Join-Path $projectPath $_) `
