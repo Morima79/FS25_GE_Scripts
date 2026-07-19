@@ -18,7 +18,6 @@ Der Fokus liegt auf einem stabilen, "mapperfreundlichen" Workflow:
   - Eintrag in der Map-`placeables.xml` anlegen
 - **Position/Rotation** aus dem Editor in `placeables.xml` aktualisieren
 - Einstellung für das Verzeichnis mit entpackten Mods (`modExtractFolder`)
-- Optionaler "Entpacken"-Button (nur, wenn die Editor-API eine passende `Files.*unzip*` Funktion bereitstellt)
 - Prüft in der `modDesc.xml` ob alle erforderlichen Dependencies eingetragen sind.
 
 ---
@@ -59,9 +58,9 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
 
 ---
 
-## Workflow (empfohlen): Mod manuell entpacken, dann XML auswählen
+## Workflow: Entpackten Mod verwenden und XML auswählen
 
-1. Mod-ZIP extern entpacken (Explorer / 7-Zip) nach:
+1. Den bereits entpackten Mod unter folgender Struktur bereitstellen:
 
    ```txt
    <modExtractFolder>/<ModName>/
@@ -83,20 +82,6 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
 
 ---
 
-## Optional: Entpacken per Button (nur wenn unterstützt)
-
-Einige Editor-Versionen stellen ZIP-Funktionen über `Files.*` bereit. Falls verfügbar, kann ein Button die ZIP in:
-
-```txt
-<modExtractFolder>/<ModName>/
-```
-
-entpacken.
-
-Hinweis: In vielen Editor-Umgebungen ist `os.execute` aus Sicherheitsgründen nicht verfügbar. Deshalb ist das Entpacken aus Lua **nicht garantiert** und wird im Zweifel sauber mit einer Meldung abgebrochen.
-
----
-
 ## Verhalten beim Schreiben der `placeables.xml`
 
 - Das Tool verwendet `XMLFile.load(...):save()` (GIANTS-Standardmechanismus).
@@ -112,7 +97,6 @@ Hinweis: In vielen Editor-Umgebungen ist `os.execute` aus Sicherheitsgründen ni
 - Bei Fehlern protokolliert das Toolkit alle geprüften Kandidaten, statt nur den letzten Pfad zu melden.
 - `placeable.parentFile#xmlFilename` wird rekursiv mit Zyklenschutz aufgelöst.
 - Child-Placeables übernehmen die Parent-I3D; über `parentFile.attributes.set` konfigurierte `deletedNodes` werden aus der Vorschau entfernt.
-- ZIP-Pfade werden erst verwendet, nachdem der rein lesende Capability-Test XML- und I3D-Zugriff bestätigt hat. Das Toolkit entpackt keine ZIP-Dateien.
 
 ## Zentrale Übersicht
 
@@ -150,9 +134,6 @@ Beispiel (neu erstellt):
   Editor schließen, Datei im Editor/Explorer prüfen, ggf. aus Backup wiederherstellen.
 - **Rotation "stimmt nicht":**  
   Intern liefert `getWorldRotation()` Radiant; in der XML wird in Grad geschrieben → sicherstellen, dass umgerechnet wird.
-- **ZIP-Entpacken funktioniert nicht:**  
-  Wahrscheinlich keine `Files.*unzip*` Funktion verfügbar und `os.execute` gesperrt → manuell entpacken.
-
 ---
 
 ## Lizenz / Nutzung

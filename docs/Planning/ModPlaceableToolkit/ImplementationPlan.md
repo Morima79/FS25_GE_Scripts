@@ -16,7 +16,7 @@ Nach Abschluss der geplanten Arbeiten kann der Benutzer:
 5. fehlende Mods, Dateien, Dependencies und inkonsistente Einträge gesammelt erkennen,
 6. sämtliche temporären Vorschau-Nodes sicher entfernen und vor einem Release validieren.
 
-Nicht Bestandteil der ersten Umsetzung sind Fence-Generierung, ein vollständiges Neuschreiben der `placeables.xml`, automatische ZIP-Extraktion, eine Plugin-Architektur und dauerhaft gespeicherte Mod-Placeable-Nodes.
+Nicht Bestandteil der ersten Umsetzung sind Fence-Generierung, ein vollständiges Neuschreiben der `placeables.xml`, eine Plugin-Architektur und dauerhaft gespeicherte Mod-Placeable-Nodes.
 
 ## 2. Verbindliche technische Entscheidungen
 
@@ -198,9 +198,8 @@ Aufgaben:
   4. bekannte StoreItem-Zuordnung, falls im Editor verfügbar,
   5. `$mapdir$` relativ zum Map-Mod-Root,
   6. `$data`/`data/` relativ zum Game-Pfad,
-  7. relative Datei zum passenden Source-Root,
-  8. ZIP-Variante nur dann, wenn der Capability-Test sie bestätigt.
-- `fileExistsNormalized`, `resolveModDirPath`, `resolveMapDirPath` und Diagnoseausgabe mit allen geprüften Kandidaten ergänzen.
+  7. relative Datei zum passenden Source-Root.
+- `resolveModDirPath`, `resolveMapDirPath` und Diagnoseausgabe mit allen geprüften Kandidaten ergänzen.
 - `resolvePlaceableDefinition(xmlPath)` rekursiv implementieren:
   - `placeable.parentFile#xmlFilename` auflösen,
   - Zyklenerkennung und maximale Rekursionstiefe vorsehen,
@@ -209,7 +208,6 @@ Aufgaben:
   - referenzierte `placeable.deletedNodes.deletedNode#node` sammeln.
 - Nach Laden der I3D die gesammelten Child-Nodes relativ zur geladenen Referenz entfernen; nicht gefundene Node-Pfade als Warnung sammeln.
 - `loadXmlAndImportI3dNode` durch den Resolver ersetzen und keine Pfadlogik mehr direkt in UI-/Importfunktionen halten.
-- Einen separaten, nicht schreibenden `runZipCapabilityTest()` bereitstellen und Ergebnis nur für die aktuelle Sitzung cachen. Keine automatische Extraktion implementieren.
 
 Abnahme:
 
@@ -217,7 +215,6 @@ Abnahme:
 - Ein Child-Placeable übernimmt die Parent-I3D und entfernt konfigurierte `deletedNodes` sichtbar korrekt.
 - Parent-Zyklen führen zu einer kontrollierten Fehlermeldung statt Rekursion ohne Ende.
 - Fehlender Extract-Mod verhindert nicht das Laden anderer Einträge.
-- ZIP-Unterstützung wird nur als „supported“ angezeigt, wenn `fileExists`, XML-Lesen und I3D-Laden gemeinsam erfolgreich waren.
 
 ### Phase 4 – Haupt-GUI und Arbeitsabläufe
 
@@ -370,7 +367,6 @@ Die Tests müssen im GIANTS Editor mit einer versionierten Test-Map und einer Ko
 | T12 | I3D speichern bei Preview-Root | temporärer Root nicht gespeichert |
 | T13 | fehlende Dependency beim Import | Dependency ergänzt, eigene Map ausgeschlossen |
 | T14 | ungenutzte Dependency | Warnung, keine automatische Löschung |
-| T15 | ZIP Capability Test | klares Ergebnis ohne Extraktion/Dateiänderung |
 | T16 | Debug Draw an, dann Clear/Close | Listener sicher entfernt |
 
 Für T08/T09 wird vor und nach dem Lauf ein Text-Diff der XML geprüft. Neben `position` und `rotation` dürfen bei bestehenden Einträgen keine Attribute oder Sub-Tags verändert werden.
@@ -383,7 +379,7 @@ Grobe Größenordnung in fokussierten Entwicklungstagen inklusive manueller GE-T
 | --- | ---: | ---: | --- |
 | M1 Stabiler Bestand | 0 | 0,5–1 Tag | sichere Pending-/Save-/ID-Basis |
 | M2 Daten und Lifecycle | 1–2 | 2–4 Tage | Cache, eindeutige Preview-Struktur, Clear/Release-Check |
-| M3 Robustes Laden | 3 | 2–4 Tage | Pfadvarianten, Parent-Placeables, `deletedNodes`, ZIP-Test |
+| M3 Robustes Laden | 3 | 2–4 Tage | Pfadvarianten, Parent-Placeables, `deletedNodes` |
 | M4 Bedienbarer Workflow | 4 | 2–4 Tage | Mod-/Placeable-Listen, Filter, Auswahl, Load/Sync/Clear |
 | M5 Release-tauglich | 5 | 1,5–3 Tage | Sammelvalidierung, sichere XML-Regeln, Doku/Regression |
 | M6 Komfort | 6 | 1–2 Tage | optionales Debug-Rendering |

@@ -122,7 +122,6 @@ Die eigene Version kann aktuell `$moddir$`, `$data` und relative Mod-Pfade, aber
 
 - direkte Datei prüfen,
 - Mapping über bekannte StoreItems,
-- ZIP-Variante berücksichtigen,
 - `g_modNameToDirectory` berücksichtigen,
 - `$mapdir$` berücksichtigen,
 - Parent-File-Vererbung berücksichtigen.
@@ -205,28 +204,6 @@ Wichtig: Die GIANTS-Attribute sind nützlich, aber im Original gibt es keinen kl
 Abgrenzung: `preplaced_` und `isPreplaced="true"` gehören zum echten GIANTS-Preplaced-System. Die temporären Vorschau-Nodes des Toolkits sollen dagegen über Root-Gruppe, eigenen Präfix und `mptTemporary`/`mptPreviewOnly` erkennbar sein.
 
 Priorität: sehr hoch  
-Risiko: mittel
-
-### 3. ZIP-Verhalten sauber prüfen
-
-Quelle: GIANTS Pfadlogik und PlaceableImporter Annahmen zu entpackten Mods.
-
-Aktuelle Annahme: ZIP-Dateien können im GE-Script wahrscheinlich nicht zuverlässig extrahiert werden. Ob direktes Lesen aus ZIP-Pfaden funktioniert, muss separat geprüft werden.
-
-Zu prüfen:
-
-- Kann `fileExists` Pfade wie `FS25_Mod.zip/modDesc.xml` erkennen?
-- Können `XMLFile.load`, `loadXMLFile`, `createI3DReference` oder `loadSharedI3DFile` direkt aus ZIP-Pfaden lesen?
-- Gibt es im GE eine Script-API zum Extrahieren von ZIP-Dateien?
-- Falls nein: Workflow bleibt auf entpackte Mods im Extract-Ordner ausgelegt.
-
-Empfehlung:
-
-- ZIP-Support erst als Capability-Test implementieren.
-- Kein automatisches Extrahieren einplanen, solange die API nicht sicher bekannt ist.
-- GUI soll fehlende entpackte Mods klar markieren und den erwarteten Extract-Pfad anzeigen.
-
-Priorität: hoch  
 Risiko: mittel
 
 ### 4. Debug-Rendering für ModPlaceables
@@ -392,7 +369,6 @@ Risiko: niedrig
    - `resolvePlaceableFilename`/`resolveI3D` ausbauen.
    - Parent-Placeables und `deletedNodes` unterstützen.
    - Fehlende Dateien sauber sammeln und melden.
-   - ZIP-Lesbarkeit und mögliche Extract-APIs gezielt testen.
 
 5. Debug:
    - OBB/Label-Rendering nur für `ModPlaceables`.
@@ -413,11 +389,8 @@ Risiko: niedrig
 - `ModPlaceableToolkit:addPendingConfigEntry` gegen doppelte IDs absichern.
 - `ModPlaceableToolkit:saveToXML` mit `if #self.pendingUniqueIds == 0 then return end` starten.
 - `M79Utils` um robuste Pfadhelfer erweitern:
-  - `fileExistsNormalized`
   - `resolveModDirPath`
   - `resolveMapDirPath`
-  - optional `resolveZipVariant`
-- Capability-Test für ZIP-Pfade ergänzen.
 - `loadXmlAndImportI3dNode` so umbauen, dass Parent-XML und `deletedNodes` berücksichtigt werden.
 - `createWrapperUnderModPlacables` optional eine Liste zu löschender Child-Nodes übergeben.
 - `validateModPlaceables` Fehlermeldungen sammeln und am Ende zusammenfassen.

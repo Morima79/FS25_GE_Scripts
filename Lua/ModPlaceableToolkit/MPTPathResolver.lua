@@ -5,9 +5,7 @@
 -- Version: 1.0.0
 
 MPTPathResolver = {
-    MAX_PARENT_DEPTH = 16,
-    zipCapabilityCache = {},
-    zipSupported = false
+    MAX_PARENT_DEPTH = 16
 }
 
 local function isBlank(value)
@@ -96,9 +94,6 @@ function MPTPathResolver.resolveFile(rawFilename, context)
         end
         if g_modNameToDirectory ~= nil and not isBlank(g_modNameToDirectory[modName]) then
             addCandidate(candidates, seen, M79Utils.joinPath(g_modNameToDirectory[modName], modRelative), "g_modNameToDirectory")
-        end
-        if (context.zipCapabilitySupported or MPTPathResolver.zipSupported) and not isBlank(context.modExtractFolder) then
-            addCandidate(candidates, seen, M79Utils.joinPath(context.modExtractFolder, modName .. ".zip/" .. modRelative), "zipVariant")
         end
     elseif string.startsWith(string.lower(raw), "$mapdir$") then
         local relative = raw:sub(9):gsub("^/+", "")
@@ -303,41 +298,4 @@ function MPTPathResolver.applyDeletedNodes(i3dRoot, deletedNodePaths)
         end
     end
     return warnings
-end
-
-function MPTPathResolver.runZipCapabilityTest(placeableXmlFilename, context)
-    local cacheKey = string.lower(M79Utils.normalizeSlashes(placeableXmlFilename or ""))
-    if MPTPathResolver.zipCapabilityCache[cacheKey] ~= nil then
-        return MPTPathResolver.zipCapabilityCache[cacheKey]
-    end
-
-    local result = {supported = false, filename = placeableXmlFilename, reason = nil}
-    if isBlank(placeableXmlFilename) or not placeableXmlFilename:find(".zip/", 1, true) then
-        result.reason = "Select a placeable XML path inside a ZIP archive"
-    elseif not fileExists(placeableXmlFilename) then
-        result.reason = "fileExists cannot access the ZIP path"
-    else
-        local testContext = {}
-        for key, value in pairs(context or {}) do
-            testContext[key] = value
-        end
-        testContext.sourceType = "mod"
-        testContext.modRoot = M79Utils.normalizeSlashes(placeableXmlFilename):match("^(.*%.zip/)")
-        local definition, err = MPTPathResolver.resolvePlaceableDefinition(placeableXmlFilename, testContext)
-        if definition == nil then
-            result.reason = err
-        else
-            local i3dRef, failedReason = createI3DReference(definition.i3dFilename, true)
-            if failedReason == LoadI3DFailedReason.NONE then
-                result.supported = true
-                MPTPathResolver.zipSupported = true
-                delete(i3dRef)
-            else
-                result.reason = "createI3DReference cannot load the I3D from the ZIP path"
-            end
-        end
-    end
-
-    MPTPathResolver.zipCapabilityCache[cacheKey] = result
-    return result
 end
