@@ -103,6 +103,8 @@ Hinweis: In vielen Editor-Umgebungen ist `os.execute` aus Sicherheitsgründen ni
 - Kommentare bleiben in der Praxis erhalten; **Leerzeilen/Formatierung** können sich ändern.
 - **Attribut-Reihenfolge:** Damit die Ausgabe stabil bleibt, werden Attribute beim Erstellen **explizit in fester Reihenfolge gesetzt** (kein `pairs(attrs)`).
 - Bei bereits existierendem Eintrag (gleiche `uniqueId`) werden **nur `position` und `rotation`** überschrieben. Sub-Tags bleiben erhalten.
+- `Sync all` erstellt vor dem ersten Schreibzugriff ein Backup `placeables_bak_<timestamp>.xml` und meldet anschließend `updated`, `unchanged`, `skipped` und `failed`.
+- Der Validate-Button führt ausschließlich einen read-only Scan aus. Reparaturen benötigen eine separate Einzelbestätigung.
 
 ## Pfad- und Parent-Auflösung
 

@@ -163,7 +163,7 @@ function MPTUI:buildWindow()
     UIButton.new(toolbar, "Sync selected", function() owner:syncSelectedFromUI() end, owner)
     UIButton.new(toolbar, "Sync all", function() owner:syncAllFromUI() end, owner)
     UIButton.new(toolbar, "Clear Preview Nodes", function() owner:clearTemporaryPreviewNodes(true) end, owner)
-    UIButton.new(toolbar, "Validate", function() owner:validatePlaceables() end, owner)
+    UIButton.new(toolbar, "Validate", function() owner:runReadOnlyValidation() end, owner)
     UIButton.new(toolbar, "Dependencies", function() owner:CheckDependencies() end, owner)
 
     local settings = UIRowLayoutSizer.new()

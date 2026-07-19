@@ -41,6 +41,14 @@ local function skip(message)
     return "skip", message
 end
 
+local function deleteTestFiles(filenames)
+    for _, filename in ipairs(filenames) do
+        if fileExists(filename) then
+            deleteFile(filename)
+        end
+    end
+end
+
 function MPTTest:run(name, callback)
     local ok, status, detail = xpcall(callback, function(err)
         return tostring(err)
@@ -225,6 +233,69 @@ function MPTTest:testPreplacedScenegraphIndex(toolkit)
     if not ok then error(err, 0) end
 end
 
+function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
+    assertTrue(MPTValidation ~= nil, "MPTValidation is not loaded")
+    local fakeEntry = {
+        runtimeKey = "placeable:0",
+        filename = "missing.xml",
+        status = {missingUniqueId = true, previewLoaded = false}
+    }
+    local fakeToolkit = {
+        settings = {},
+        validationIssues = {},
+        placeablesCache = {fakeEntry},
+        placeablesByRuntimeKey = {[fakeEntry.runtimeKey] = fakeEntry},
+        placeablesByUniqueId = {}
+    }
+    local validation = MPTValidation.scan(fakeToolkit)
+    local codes = {}
+    for _, issue in ipairs(validation.issues) do codes[issue.code] = true end
+    assertTrue(codes.MISSING_UNIQUE_ID, "Read-only validation missed MISSING_UNIQUE_ID")
+    assertTrue(codes.MISSING_PREVIEW, "Read-only validation missed MISSING_PREVIEW")
+
+    local testSuffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    local filename = getAppDataPath() .. "mpt_phase5_sync_test_" .. testSuffix .. ".xml"
+    local backupFilename = nil
+    local originalFilename = toolkit.settings.placeablesConfigFilename
+    local ok, err = pcall(function()
+        local xmlFile = XMLFile.create("mptPhase5Sync", filename, "placeables")
+        assertTrue(xmlFile ~= nil, "Could not create Phase 5 test XML")
+        xmlFile:setString("placeables.placeable(0)#modName", "FS25_Test")
+        xmlFile:setString("placeables.placeable(0)#filename", "$moddir$FS25_Test/test.xml")
+        xmlFile:setString("placeables.placeable(0)#uniqueId", "phase5Test")
+        xmlFile:setString("placeables.placeable(0)#position", "0 0 0")
+        xmlFile:setString("placeables.placeable(0)#rotation", "0 0 0")
+        xmlFile:setString("placeables.placeable(0)#name", "Keep metadata")
+        xmlFile:save()
+        xmlFile:delete()
+
+        local backupError
+        backupFilename, backupError = MPTValidation.createXmlBackup(filename)
+        assertTrue(backupFilename ~= nil and fileExists(backupFilename), "XML backup failed: " .. tostring(backupError))
+
+        toolkit.settings.placeablesConfigFilename = filename
+        local updated, changed = toolkit:upsertPlaceableByUniqueIdXML({
+            uniqueId = "phase5Test",
+            position = "1 2 3",
+            rotation = "4 5 6",
+            displayName = "Must not overwrite"
+        }, {skipReload = true, existingOnly = true})
+        assertTrue(updated and changed, "Transform-only upsert did not report a change")
+        local resultXml = XMLFile.load("mptPhase5Result", filename)
+        assertTrue(resultXml ~= nil, "Could not reload Phase 5 test XML")
+        local position = resultXml:getString("placeables.placeable(0)#position")
+        local rotation = resultXml:getString("placeables.placeable(0)#rotation")
+        local name = resultXml:getString("placeables.placeable(0)#name")
+        resultXml:delete()
+        assertEqual(position, "1 2 3", "Position was not synchronized")
+        assertEqual(rotation, "4 5 6", "Rotation was not synchronized")
+        assertEqual(name, "Keep metadata", "Normal sync modified metadata")
+    end)
+    toolkit.settings.placeablesConfigFilename = originalFilename
+    deleteTestFiles({filename, backupFilename})
+    if not ok then error(err, 0) end
+end
+
 function MPTTest:testAutomaticPlaceablesDetection(toolkit)
     local modDescFilename = toolkit:findMapModDescFilename()
     if string.isNilOrWhitespace(modDescFilename) then
@@ -342,14 +413,6 @@ local function createTestXml(filename, rootName, writer)
     end
     xmlFile:save()
     xmlFile:delete()
-end
-
-local function deleteTestFiles(filenames)
-    for _, filename in ipairs(filenames) do
-        if fileExists(filename) then
-            deleteFile(filename)
-        end
-    end
 end
 
 function MPTTest:testPathResolutionStrategies()
@@ -569,6 +632,9 @@ function MPTTest:start()
     end)
     self:run("Runtime keys and preplaced Scenegraph detection", function()
         return self:testPreplacedScenegraphIndex(toolkit)
+    end)
+    self:run("Phase 5 read-only validation and XML safety", function()
+        return self:testPhase5ValidationAndXmlSafety(toolkit)
     end)
 
     print(string.format("[MPT TEST] Finished: %d passed, %d failed, %d skipped\n", self.passed, self.failed, self.skipped))

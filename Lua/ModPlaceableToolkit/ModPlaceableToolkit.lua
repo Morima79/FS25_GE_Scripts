@@ -86,6 +86,9 @@ end
 if not sourceToolkitFile("MPTUI.lua") then
     return
 end
+if not sourceToolkitFile("MPTValidation.lua") then
+    return
+end
 
 ModPlaceableToolkit = {}
 ModPlaceableToolkit.WINDOW_WIDTH = 600
@@ -485,6 +488,35 @@ function ModPlaceableToolkit:printUIIssues()
             printWarning(string.format("ModPlaceableToolkit: [MISSING_PREVIEW] %s | uniqueId=%s", tostring(entry.filename), tostring(entry.uniqueId)))
         end
     end
+end
+
+function ModPlaceableToolkit:runReadOnlyValidation()
+    local result = MPTValidation.scan(self)
+    self.validationResult = result
+    for _, issue in ipairs(result.issues) do
+        local message = string.format("[%s] %s%s", issue.code, issue.message, issue.runtimeKey ~= nil and (" | " .. issue.runtimeKey) or "")
+        if issue.severity == "error" then printError("ModPlaceableToolkit: " .. message) else printWarning("ModPlaceableToolkit: " .. message) end
+    end
+    local summary = string.format("Validation finished: %d errors, %d warnings", result.errors, result.warnings)
+    self:setUIStatus(summary)
+    if MessageBox ~= nil then MessageBox.show("ModPlaceableToolkit validation", summary .. "\n\nNo XML or Scenegraph changes were made.") end
+    return result
+end
+
+function ModPlaceableToolkit:requestIssueRepair(issue)
+    if issue == nil then return false end
+    YesNoDialog.show("Repair validation issue?", string.format("[%s] %s\n\nApply this repair?", tostring(issue.code), tostring(issue.message)), function(yes)
+        if not yes then return end
+        if issue.code == "MISSING_PREVIEW" and issue.entry ~= nil then
+            self:recreateModPlaceableNodeFromConfig(issue.entry)
+            self:loadPlaceablesCache()
+        elseif issue.code == "MISSING_DEPENDENCY" then
+            self:CheckDependencies()
+        else
+            MessageBox.show("Repair unavailable", "This issue requires a manual or later dedicated repair.")
+        end
+    end)
+    return true
 end
 
 function ModPlaceableToolkit:reloadFromUI()
@@ -1023,7 +1055,7 @@ local function loadXmlAndImportI3dNode(toolkit, entry, placeableXmlAbs, modRoot)
     if definition == nil then
         table.insert(toolkit.validationIssues, {
             severity = "error",
-            code = "UNRESOLVED_PLACEABLE_DEFINITION",
+            code = "UNRESOLVED_I3D",
             uniqueId = entry ~= nil and entry.uniqueId or nil,
             message = tostring(resolveError)
         })
@@ -1106,7 +1138,8 @@ local function buildAttrsFromModNode(node)
 end
 
 -- Upsert in map/config placeables.xml by uniqueId using XMLFile. This is robust (no truncation on error) and matches the original toolkit approach.
-function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
+function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs, options)
+    options = options or {}
     if attrs == nil then
         printError("Error: attrs is nil")
         return false
@@ -1122,6 +1155,8 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
         return false
     end
 
+    local changed = false
+    local isNewEntry = false
     local ok, err = pcall(function()
         local foundKey = nil
         for _, key in xmlFile:iterator("placeables.placeable") do
@@ -1134,9 +1169,13 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
 
         if foundKey ~= nil then
             -- Eintrag existiert: nur Position/Rotation überschreiben (wie gewünscht)
-            xmlFile:setString(foundKey .. "#position", attrs.position)
-            xmlFile:setString(foundKey .. "#rotation", attrs.rotation)
+            changed = xmlFile:getString(foundKey .. "#position") ~= attrs.position or xmlFile:getString(foundKey .. "#rotation") ~= attrs.rotation
+            if changed then
+                xmlFile:setString(foundKey .. "#position", attrs.position)
+                xmlFile:setString(foundKey .. "#rotation", attrs.rotation)
+            end
         else
+            if options.existingOnly then error("No XML entry found for uniqueId " .. tostring(attrs.uniqueId)) end
             -- Eintrag existiert nicht: komplett neu anlegen (Attribute in fixer Reihenfolge)
             local n = xmlFile:getNumOfElements("placeables.placeable")
             foundKey = string.format("placeables.placeable(%d)", n)
@@ -1146,16 +1185,19 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
             xmlFile:setString(foundKey .. "#uniqueId", attrs.uniqueId)
             xmlFile:setString(foundKey .. "#position", attrs.position)
             xmlFile:setString(foundKey .. "#rotation", attrs.rotation)
+            changed = true
+            isNewEntry = true
         end
 
-        -- Optional Attributes (nur wenn gesetzt, sonst löschen)
-        M79Utils.setOptBool(xmlFile, foundKey, "boughtWithFarmlandOverwrite", attrs.boughtWithFarmlandOverwrite)
-        M79Utils.setOptBool(xmlFile, foundKey, "canBeDeletedOverwrite", attrs.canBeDeletedOverwrite)
-        M79Utils.setOptInt(xmlFile, foundKey, "farmId", attrs.farmId)
-        M79Utils.setOptString(xmlFile, foundKey, "name", attrs.displayName)
-        M79Utils.setOptString(xmlFile, foundKey, "nameL10nKey", attrs.nameL10nKey)
+        if isNewEntry or options.syncMetadata then
+            M79Utils.setOptBool(xmlFile, foundKey, "boughtWithFarmlandOverwrite", attrs.boughtWithFarmlandOverwrite)
+            M79Utils.setOptBool(xmlFile, foundKey, "canBeDeletedOverwrite", attrs.canBeDeletedOverwrite)
+            M79Utils.setOptInt(xmlFile, foundKey, "farmId", attrs.farmId)
+            M79Utils.setOptString(xmlFile, foundKey, "name", attrs.displayName)
+            M79Utils.setOptString(xmlFile, foundKey, "nameL10nKey", attrs.nameL10nKey)
+        end
 
-        xmlFile:save()
+        if changed or options.syncMetadata then xmlFile:save() end
     end)
 
     -- Always release the file handle
@@ -1166,8 +1208,20 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
         return false
     end
 
-    self:loadPlaceablesCache()
-    return true
+    if not options.skipReload then self:loadPlaceablesCache() end
+    return true, changed
+end
+
+local function buildTransformAttrsFromNode(node)
+    local uniqueId = getUserAttribute(node, "uniqueId")
+    if string.isNilOrWhitespace(uniqueId) then return nil, "Missing uniqueId; transform sync skipped" end
+    local x, y, z = getWorldTranslation(node)
+    local rx, ry, rz = getWorldRotation(node)
+    return {
+        uniqueId = uniqueId,
+        position = M79Utils.fmtPos(x, y, z),
+        rotation = M79Utils.fmtRotDeg(rx, ry, rz)
+    }
 end
 
 local function existsWrapper(uid)
@@ -1379,32 +1433,40 @@ end
 -- Position/Rotation für alle ModPlaceables aktualisieren
 function ModPlaceableToolkit:updateModPlaceablesPosRot()
     local previewEntries = MPTPreviewManager.collectPreviewNodes(true)
+    local summary = {updated = 0, unchanged = 0, skipped = 0, failed = 0}
     if #previewEntries == 0 then
         printError("Error: No temporary or legacy ModPlaceable previews found")
-        return
+        return summary
     end
 
-    local updated = 0
+    if #previewEntries > 1 then
+        local backupFilename, backupError = MPTValidation.createXmlBackup(self.settings.placeablesConfigFilename)
+        if backupFilename == nil then
+            printError("ModPlaceableToolkit: Sync all aborted; backup failed: " .. tostring(backupError))
+            summary.failed = #previewEntries
+            return summary
+        end
+        print("ModPlaceableToolkit: XML backup created: " .. backupFilename)
+    end
 
     for _, previewEntry in ipairs(previewEntries) do
-        local node     = previewEntry.node
-        local uniqueId = getUserAttribute(node, "uniqueId")
-        local modName  = getUserAttribute(node, "modName")
-        local relXml   = getUserAttribute(node, "modPlaceableXml")
-
-        if not string.isNilOrWhitespace(uniqueId) and not string.isNilOrWhitespace(modName) and not string.isNilOrWhitespace(relXml) then
-            local attrs, err = buildAttrsFromModNode(node)
-            if attrs == nil then
-                printError(err)
-            else
-                if self:upsertPlaceableByUniqueIdXML(attrs) then
-                    updated = updated + 1
-                end
-            end
+        local attrs, attrError = buildTransformAttrsFromNode(previewEntry.node)
+        if attrs == nil then
+            summary.skipped = summary.skipped + 1
+            printWarning("ModPlaceableToolkit: " .. tostring(attrError))
+        else
+            local ok, changed = self:upsertPlaceableByUniqueIdXML(attrs, {skipReload = true, existingOnly = true})
+            if not ok then summary.failed = summary.failed + 1
+            elseif changed then summary.updated = summary.updated + 1
+            else summary.unchanged = summary.unchanged + 1 end
         end
     end
 
-    print(string.format("Updated %d mod placeables (position/rotation) in placeables.xml", updated))
+    self:loadPlaceablesCache()
+    local message = string.format("Sync all: updated=%d unchanged=%d skipped=%d failed=%d", summary.updated, summary.unchanged, summary.skipped, summary.failed)
+    print("ModPlaceableToolkit: " .. message)
+    if MessageBox ~= nil then MessageBox.show("Placeable sync", message) end
+    return summary
 end
 
 function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation)
@@ -1501,22 +1563,18 @@ function ModPlaceableToolkit:updateSelectedModPlaceableInXml()
     if selNode == 0 or selNode == nil then
         printError("No node selected")
     end
-    local uniqueId = getUserAttribute(selNode, "uniqueId")
-    local modName  = getUserAttribute(selNode, "modName")
-    local relXml   = getUserAttribute(selNode, "modPlaceableXml")
-
-    if string.isNilOrWhitespace(uniqueId) or string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(relXml) then
-        return nil, "No Mod-Node selected or missing user attributes 'uniqueId', 'modName' or 'modPlaceableXml'"
-    end
-
-    local attrs, err = buildAttrsFromModNode(selNode)
+    local attrs, err = buildTransformAttrsFromNode(selNode)
     if attrs == nil then
         printError(err)
+        return false, err
     else
-        if self:upsertPlaceableByUniqueIdXML(attrs) then
-            MessageBox.show("Placeable updated", string.format("Successfully updated in placeables.xml.\nName: %s\nPath: %s", tostring(attrs.modName), tostring(attrs.filename)))
+        local ok, changed = self:upsertPlaceableByUniqueIdXML(attrs, {existingOnly = true})
+        if ok then
+            MessageBox.show("Placeable updated", changed and "Transform updated in placeables.xml." or "Transform is already unchanged.")
+            return true, nil, changed
         end
     end
+    return false, "Could not update placeables.xml"
 end
 
 function ModPlaceableToolkit:removeModConfigEntry(uniqueId)
