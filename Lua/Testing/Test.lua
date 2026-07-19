@@ -295,6 +295,159 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
     end
 end
 
+local function createTestXml(filename, rootName, writer)
+    if fileExists(filename) then
+        deleteFile(filename)
+    end
+    local xmlFile = XMLFile.create("mptResolverTestXml", filename, rootName)
+    assertTrue(xmlFile ~= nil, "Could not create test XML: " .. tostring(filename))
+    if writer ~= nil then
+        writer(xmlFile)
+    end
+    xmlFile:save()
+    xmlFile:delete()
+end
+
+local function deleteTestFiles(filenames)
+    for _, filename in ipairs(filenames) do
+        if fileExists(filename) then
+            deleteFile(filename)
+        end
+    end
+end
+
+function MPTTest:testPathResolutionStrategies()
+    if MPTPathResolver == nil then
+        return skip("MPTPathResolver is not loaded")
+    end
+
+    local base = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_path_resolver_test")
+    local mapRoot = base .. "mapRoot/"
+    local extractRoot = base .. "extract/"
+    local modName = "FS25_MPT_PathTest"
+    local modRoot = extractRoot .. modName .. "/"
+    createFolder(base)
+    createFolder(mapRoot)
+    createFolder(extractRoot)
+    createFolder(modRoot)
+
+    local absoluteFile = base .. "absolute.xml"
+    local mapFile = mapRoot .. "mapPlaceable.xml"
+    local modFile = modRoot .. "modPlaceable.xml"
+    local relativeFile = base .. "relative.xml"
+    local files = {absoluteFile, mapFile, modFile, relativeFile}
+    for _, filename in ipairs(files) do
+        createTestXml(filename, "placeable")
+    end
+
+    local originalModDirectory = g_modNameToDirectory ~= nil and g_modNameToDirectory[modName] or nil
+    g_modNameToDirectory = g_modNameToDirectory or {}
+    g_modNameToDirectory[modName] = modRoot
+
+    local ok, err = pcall(function()
+        local context = {
+            gamePath = gamePath,
+            mapRoot = mapRoot,
+            modExtractFolder = extractRoot,
+            relativeBaseDirectory = base,
+            sourceType = "map"
+        }
+
+        local resolvedAbsolute = MPTPathResolver.resolveFile(absoluteFile, context)
+        assertEqual(resolvedAbsolute, M79Utils.normalizeSlashes(absoluteFile), "Absolute path resolution failed")
+
+        local resolvedMap = MPTPathResolver.resolveFile("$mapdir$/mapPlaceable.xml", context)
+        assertEqual(resolvedMap, M79Utils.normalizeSlashes(mapFile), "$mapdir$ resolution failed")
+
+        local resolvedMod = MPTPathResolver.resolveFile("$moddir$" .. modName .. "/modPlaceable.xml", context)
+        assertEqual(resolvedMod, M79Utils.normalizeSlashes(modFile), "$moddir$ resolution failed")
+
+        local resolvedData = MPTPathResolver.resolveFile("$dataS/scripts/std.lua", context)
+        assertEqual(resolvedData, M79Utils.normalizeSlashes(gamePath .. "dataS/scripts/std.lua"), "$dataS resolution failed")
+
+        local resolvedRelative = MPTPathResolver.resolveFile("relative.xml", context)
+        assertEqual(resolvedRelative, M79Utils.normalizeSlashes(relativeFile), "Relative path resolution failed")
+
+        local missing, candidates, diagnostic = MPTPathResolver.resolveFile("missing.xml", context)
+        assertTrue(missing == nil, "Missing file unexpectedly resolved")
+        assertTrue(#candidates > 0, "Missing file returned no candidates")
+        assertTrue(not string.isNilOrWhitespace(diagnostic) and diagnostic:find("Checked:", 1, true) ~= nil, "Missing file diagnostic is incomplete")
+    end)
+
+    if originalModDirectory == nil then
+        g_modNameToDirectory[modName] = nil
+    else
+        g_modNameToDirectory[modName] = originalModDirectory
+    end
+    deleteTestFiles(files)
+
+    if not ok then
+        error(err, 0)
+    end
+end
+
+function MPTTest:testParentPlaceableResolution()
+    if MPTPathResolver == nil then
+        return skip("MPTPathResolver is not loaded")
+    end
+
+    local base = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_parent_resolver_test")
+    createFolder(base)
+    local i3dFilename = base .. "parent.i3d"
+    local parentFilename = base .. "parent.xml"
+    local childFilename = base .. "child.xml"
+    local cycleAFilename = base .. "cycleA.xml"
+    local cycleBFilename = base .. "cycleB.xml"
+    local files = {i3dFilename, parentFilename, childFilename, cycleAFilename, cycleBFilename}
+
+    createTestXml(i3dFilename, "i3D")
+    createTestXml(parentFilename, "placeable", function(xmlFile)
+        xmlFile:setString("placeable.base.filename", "parent.i3d")
+    end)
+    createTestXml(childFilename, "placeable", function(xmlFile)
+        xmlFile:setString("placeable.parentFile#xmlFilename", "parent.xml")
+        xmlFile:setString("placeable.parentFile.attributes.set(0)#path", "placeable.deletedNodes.deletedNode(0)#node")
+        xmlFile:setString("placeable.parentFile.attributes.set(0)#value", "0>0")
+    end)
+    createTestXml(cycleAFilename, "placeable", function(xmlFile)
+        xmlFile:setString("placeable.parentFile#xmlFilename", "cycleB.xml")
+    end)
+    createTestXml(cycleBFilename, "placeable", function(xmlFile)
+        xmlFile:setString("placeable.parentFile#xmlFilename", "cycleA.xml")
+    end)
+
+    local deleteRoot = nil
+    local ok, err = pcall(function()
+        local context = {gamePath = gamePath, mapRoot = base, sourceType = "map"}
+        local definition, resolveError = MPTPathResolver.resolvePlaceableDefinition(childFilename, context)
+        assertTrue(definition ~= nil, resolveError)
+        assertEqual(definition.i3dFilename, M79Utils.normalizeSlashes(i3dFilename), "Child did not inherit parent I3D")
+        assertEqual(#definition.deletedNodes, 1, "Child deletedNodes were not inherited")
+        assertEqual(definition.deletedNodes[1], "0>0", "Unexpected deletedNodes path")
+        assertEqual(#definition.inheritanceChain, 2, "Unexpected parent inheritance depth")
+
+        local cycleDefinition, cycleError = MPTPathResolver.resolvePlaceableDefinition(cycleAFilename, context)
+        assertTrue(cycleDefinition == nil, "Parent cycle unexpectedly resolved")
+        assertTrue(not string.isNilOrWhitespace(cycleError) and cycleError:find("cycle detected", 1, true) ~= nil, "Parent cycle diagnostic is missing")
+
+        deleteRoot = createTransformGroup("MPT_DeletedNodesRoot")
+        local childNode = createTransformGroup("MPT_NodeToDelete")
+        link(deleteRoot, childNode)
+        local warnings = MPTPathResolver.applyDeletedNodes(deleteRoot, {"0>0"})
+        assertEqual(#warnings, 0, "Valid deletedNodes path produced a warning")
+        assertTrue(not entityExists(childNode), "deletedNodes did not remove the target node")
+    end)
+
+    if deleteRoot ~= nil and entityExists(deleteRoot) then
+        delete(deleteRoot)
+    end
+    deleteTestFiles(files)
+
+    if not ok then
+        error(err, 0)
+    end
+end
+
 function MPTTest:start()
     print("\n[MPT TEST] Starting ModPlaceableToolkit smoke tests")
 
@@ -333,6 +486,12 @@ function MPTTest:start()
     end)
     self:run("Phase 2 temporary preview lifecycle", function()
         return self:testTemporaryPreviewLifecycle(toolkit)
+    end)
+    self:run("Phase 3 path resolution strategies", function()
+        return self:testPathResolutionStrategies()
+    end)
+    self:run("Phase 3 parent placeable resolution", function()
+        return self:testParentPlaceableResolution()
     end)
 
     print(string.format("[MPT TEST] Finished: %d passed, %d failed, %d skipped\n", self.passed, self.failed, self.skipped))

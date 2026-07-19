@@ -48,6 +48,22 @@ function M79Utils.dirname(path)
     return path:match("^(.*)/[^/]*$") or ""
 end
 
+function M79Utils.isAbsolutePath(path)
+    path = M79Utils.normalizeSlashes(path)
+    return path:match("^%a:/") ~= nil or path:sub(1, 1) == "/"
+end
+
+function M79Utils.fileExistsNormalized(path)
+    local normalized = M79Utils.normalizeSlashes(path)
+    return normalized ~= "" and fileExists(normalized), normalized
+end
+
+function M79Utils.joinPath(basePath, relativePath)
+    basePath = M79Utils.ensureTrailingSlash(basePath)
+    relativePath = M79Utils.normalizeSlashes(relativePath):gsub("^/+", "")
+    return M79Utils.normalizeSlashes(basePath .. relativePath)
+end
+
 function M79Utils.makeRelativeToRoot(absPath, rootPath)
     absPath = M79Utils.normalizeSlashes(absPath)
     rootPath = M79Utils.normalizeSlashes(rootPath)
@@ -81,25 +97,6 @@ function M79Utils.parseModDirFilename(filename)
 
     local modName, rel = rest:match("^([^/]+)/(.+)$")
     return modName, rel
-end
-
--- Resolve I3D path from a placeable xml "placeable.base.filename"
--- Needs: modRoot (extractRoot/modName), placeableXmlAbs (absolute)
-function M79Utils.resolveI3DFromPlaceableXml(modRoot, placeableXmlAbs, i3dFilename)
-    modRoot = M79Utils.normalizeSlashes(modRoot)
-    placeableXmlAbs = M79Utils.normalizeSlashes(placeableXmlAbs)
-    i3dFilename = M79Utils.normalizeSlashes(i3dFilename)
-
-    if i3dFilename:sub(1, 8) == "$moddir$" then
-        local rel = i3dFilename:sub(9)
-        if rel:sub(1, 1) == "/" then rel = rel:sub(2) end
-        return modRoot .. "/" .. rel
-    elseif i3dFilename:sub(1, 1) == "$" then
-        return gamePath .. i3dFilename:sub(2)
-    else
-        -- Die relativen Pfade starten immer vom ModRoot aus
-        return modRoot .. "/" .. i3dFilename
-    end
 end
 
 function M79Utils.radToDeg(r) return (r or 0) * 180 / math.pi end

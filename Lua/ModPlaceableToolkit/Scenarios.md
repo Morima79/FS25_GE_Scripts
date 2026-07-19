@@ -27,7 +27,7 @@ Die folgenden Szenarien beschreiben den vorgesehenen Arbeitsablauf. Die Smoke-Te
 
 ## Sprint-1-Smoke-Tests
 
-Letzter Lauf: 2026-07-19 mit `FS25_BigFarmOnZielonka` – 7 bestanden, 0 fehlgeschlagen, 0 übersprungen. Zusätzlich zu T01–T05 wurden die automatische `modDesc.xml`-/`placeables.xml`-Erkennung und die Cache-Konsistenz mit der realen XML erfolgreich geprüft.
+Letzter Lauf: 2026-07-19 mit `FS25_BigFarmOnZielonka` – 9 bestanden, 0 fehlgeschlagen, 0 übersprungen. Zusätzlich zu T01–T05 wurden die automatische `modDesc.xml`-/`placeables.xml`-Erkennung, die Cache-Konsistenz, der temporäre Preview-Lifecycle sowie die Phase-3-Pfad- und Parent-Auflösung erfolgreich geprüft.
 
 ### T01: Save ohne Pending-IDs
 
@@ -64,4 +64,18 @@ Letzter Lauf: 2026-07-19 mit `FS25_BigFarmOnZielonka` – 7 bestanden, 0 fehlges
 - Vorbereitung: Es dürfen keine vorhandenen Roots `ModPlaceableToolkit_Temporary` oder `ModPlaceables` existieren; andernfalls wird der Test zum Schutz vorhandener Vorschauen übersprungen.
 - Aktion: Der Test-Runner erstellt eine isolierte Mod-Vorschau und einen echten `preplaced_*`-Sentinel, prüft Root, Gruppen, Präfix, User-Attribute und Preview-Index und führt anschließend Clear aus.
 - Erwartung: Genau eine temporäre Vorschau wird entfernt. Der temporäre Root verschwindet vollständig, während der echte `preplaced_*`-Sentinel erhalten bleibt.
+- Ergebnis: bestanden.
+
+## Phase-3-Smoke-Tests
+
+### T06: Pfadauflösungsstrategien
+
+- Aktion: Der Test-Runner erzeugt isolierte Dateien für absolute, `$mapdir$`-, `$moddir$`- und relative Pfade und prüft zusätzlich einen realen `$dataS`-Pfad.
+- Erwartung: Alle fünf Pfadklassen werden auf existierende Dateien aufgelöst. Ein fehlender Pfad liefert eine vollständige Kandidatenliste und Diagnose.
+- Ergebnis: bestanden.
+
+### T07: Parent-Placeable und deletedNodes
+
+- Aktion: Der Test-Runner erzeugt Parent-, Child- und zyklische Placeable-XMLs. Das Child erbt die Parent-I3D und injiziert einen `deletedNodes`-Pfad. Dieser wird zusätzlich an einem temporären Node ausgeführt.
+- Erwartung: Parent-I3D und Löschpfad werden korrekt geerbt, der Ziel-Node wird gelöscht und der Parent-Zyklus kontrolliert abgewiesen.
 - Ergebnis: bestanden.

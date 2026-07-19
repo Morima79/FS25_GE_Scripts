@@ -80,6 +80,9 @@ end
 if not sourceToolkitFile("MPTPreviewManager.lua") then
     return
 end
+if not sourceToolkitFile("MPTPathResolver.lua") then
+    return
+end
 
 ModPlaceableToolkit = {}
 ModPlaceableToolkit.WINDOW_WIDTH = 600
@@ -829,46 +832,65 @@ end
 -- Mod Placeables (Map placeables.xml patching)
 -- =============================================================
 
-local function loadXmlAndImportI3dNode(modRoot, placeableXmlAbs)
-    -- Load placeable xml and read I3D base filename
-    local xmlFile = XMLFile.load("modPlaceable", placeableXmlAbs)
-    if xmlFile == nil or not xmlFile:hasProperty("placeable") then
-        if xmlFile ~= nil then xmlFile:delete() end
-        printError("Error: Invalid placeable xml")
+local function loadXmlAndImportI3dNode(toolkit, entry, placeableXmlAbs, modRoot)
+    local context = {
+        gamePath = gamePath,
+        modExtractFolder = toolkit.settings.modExtractFolder,
+        modDescFilename = toolkit.settings.modDescFilename,
+        mapRoot = not string.isNilOrWhitespace(toolkit.settings.modDescFilename) and Utils.getDirectory(toolkit.settings.modDescFilename) or nil,
+        modRoot = modRoot,
+        modName = entry ~= nil and entry.modName or nil,
+        sourceType = entry ~= nil and entry.sourceType or "mod",
+        storeItemsFilenameMapping = toolkit.storeItemsFilenameMapping
+    }
+
+    local resolvedXml = placeableXmlAbs
+    local resolveError = nil
+    if string.isNilOrWhitespace(resolvedXml) or not fileExists(resolvedXml) then
+        resolvedXml, _, resolveError = MPTPathResolver.resolvePlaceableXml(entry, context)
+    end
+    if string.isNilOrWhitespace(resolvedXml) then
+        table.insert(toolkit.validationIssues, {
+            severity = "error",
+            code = "MISSING_XML",
+            uniqueId = entry ~= nil and entry.uniqueId or nil,
+            message = tostring(resolveError)
+        })
+        printError("ModPlaceableToolkit: " .. tostring(resolveError))
         return nil
     end
 
-    local i3dFilename = xmlFile:getString("placeable.base.filename")
-    local dispName = xmlFile:getString("placeable.storeData.name.de")
-    if string.isNilOrWhitespace(dispName) then
-        -- Fallback english
-        dispName = xmlFile:getString("placeable.storeData.name.en")
-    end
-    if string.isNilOrWhitespace(dispName) then
-        -- Fallback nur name
-        dispName = xmlFile:getString("placeable.storeData.name")
-    end
-    xmlFile:delete()
-
-    if string.isNilOrWhitespace(i3dFilename) then
-        printError("Error: placeable.base.filename not found in " .. tostring(placeableXmlAbs))
+    local definition
+    definition, resolveError = MPTPathResolver.resolvePlaceableDefinition(resolvedXml, context)
+    if definition == nil then
+        table.insert(toolkit.validationIssues, {
+            severity = "error",
+            code = "UNRESOLVED_PLACEABLE_DEFINITION",
+            uniqueId = entry ~= nil and entry.uniqueId or nil,
+            message = tostring(resolveError)
+        })
+        printError("ModPlaceableToolkit: " .. tostring(resolveError))
         return nil
     end
 
-    local i3dAbs = M79Utils.resolveI3DFromPlaceableXml(modRoot, placeableXmlAbs, i3dFilename)
-    if string.isNilOrWhitespace(i3dAbs) then
-        printError("Could not resolve I3D path")
-        return nil
-    end
-
-    -- I3D als Referenz laden
-    local i3dRef, failedReason = createI3DReference(i3dAbs, true)
+    local i3dRef, failedReason = createI3DReference(definition.i3dFilename, true)
     if failedReason ~= LoadI3DFailedReason.NONE then
-        printError("Error: I3D could not be loaded: " .. tostring(i3dAbs))
+        table.insert(toolkit.validationIssues, {
+            severity = "error",
+            code = "UNRESOLVED_I3D",
+            uniqueId = entry ~= nil and entry.uniqueId or nil,
+            message = "I3D could not be loaded: " .. tostring(definition.i3dFilename)
+        })
+        printError("Error: I3D could not be loaded: " .. tostring(definition.i3dFilename))
         return nil
     end
 
-    return i3dRef, dispName
+    local warnings = MPTPathResolver.applyDeletedNodes(i3dRef, definition.deletedNodes)
+    for _, warning in ipairs(warnings) do
+        printWarning(string.format("ModPlaceableToolkit: %s (%s)", warning, tostring(resolvedXml)))
+    end
+
+    return i3dRef, definition.displayName, definition
 end
 
 local function updateUserAttrs(node, attrs)
@@ -1002,12 +1024,21 @@ end
 -- Import alle Mod Placeables aus dem xml
 function ModPlaceableToolkit:loadAllModPlaceablesFromXml()
     local entries = self:getModPlaceableConfigEntries()
+    local loaded = 0
+    local failures = {}
 
     for uid, entry in pairs(entries) do
         local ok, err = self:recreateModPlaceableNodeFromConfig(entry)
         if not ok then
-            printError(err)
+            table.insert(failures, string.format("%s: %s", tostring(uid), tostring(err)))
+        else
+            loaded = loaded + 1
         end
+    end
+
+    print(string.format("ModPlaceableToolkit: Loaded %d previews; %d failed", loaded, #failures))
+    for _, failure in ipairs(failures) do
+        printError("ModPlaceableToolkit: " .. failure)
     end
 end
 
@@ -1033,7 +1064,11 @@ function ModPlaceableToolkit:importModPlaceableRefAndCreateEntry()
 
     -- Load placeable xml and read I3D base filename
     local modRoot = extractRoot .. modName
-    local i3dRef, dispName = loadXmlAndImportI3dNode(modRoot, placeableXmlAbs)
+    local i3dRef, dispName = loadXmlAndImportI3dNode(self, {
+        filename = placeableXmlAbs,
+        sourceType = "mod",
+        modName = modName
+    }, placeableXmlAbs, modRoot)
     if i3dRef == nil then
         return
     end
@@ -1118,8 +1153,7 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
 
     -- Load placeable xml and read I3D base filename
     local modRoot = extractRoot .. modName
-    local placeableXmlAbs = (modRoot .. "/" .. relPlaceableXml):gsub("\\", "/")
-    local i3dRef, dispName = loadXmlAndImportI3dNode(modRoot, placeableXmlAbs)
+    local i3dRef, dispName = loadXmlAndImportI3dNode(self, entry, nil, modRoot)
     if i3dRef == nil then
         return false, "Error: I3D could not be loaded"
     end
