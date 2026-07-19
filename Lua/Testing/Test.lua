@@ -227,6 +227,74 @@ function MPTTest:testCurrentCacheMatchesXml(toolkit)
     end
 end
 
+function MPTTest:testTemporaryPreviewLifecycle(toolkit)
+    if MPTPreviewManager == nil then
+        return skip("MPTPreviewManager is not loaded")
+    end
+    if MPTPreviewManager.getTemporaryRoot() ~= nil then
+        return skip("A temporary preview root already exists; refusing to clear user previews")
+    end
+    if MPTPreviewManager.getLegacyRoot() ~= nil then
+        return skip("A legacy ModPlaceables root exists; release validation cannot be isolated")
+    end
+
+    local sentinel = createTransformGroup("preplaced_MPT_TestSentinel")
+    link(getRootNode(), sentinel)
+    setUserAttribute(sentinel, "onCreate", UserAttributeType.CALLBACK, "Placeable.onCreate")
+    setUserAttribute(sentinel, "uniqueId", UserAttributeType.STRING, "mptTestPreplacedSentinel")
+    local i3dNode = createTransformGroup("MPT_TestPlaceable")
+
+    local ok, err = pcall(function()
+        local preview = MPTPreviewManager.createPreviewNode({
+            uniqueId = "mptLifecycleTest",
+            sourceType = "mod",
+            modName = "FS25_MPT_Test",
+            modPlaceableXml = "placeable.xml",
+            xmlFilename = "$moddir$FS25_MPT_Test/placeable.xml",
+            placeablesXmlIndex = 0
+        }, i3dNode)
+
+        assertTrue(preview ~= nil, "Temporary preview was not created")
+        assertTrue(string.startsWith(getName(preview), MPTPreviewManager.PREVIEW_PREFIX), "Preview prefix is missing")
+        assertTrue(M79Utils.toBool(getUserAttribute(preview, "mptTemporary")), "Preview is not marked temporary")
+        assertTrue(M79Utils.toBool(getUserAttribute(preview, "mptPreviewOnly")), "Preview is not marked preview-only")
+        assertEqual(getUserAttribute(preview, "mptSourceType"), "mod", "Preview source type differs")
+
+        local root = MPTPreviewManager.getTemporaryRoot()
+        assertTrue(root ~= nil, "Temporary root was not created")
+        assertTrue(M79Utils.toBool(getUserAttribute(root, "mptTemporary")), "Temporary root is not marked")
+        local modsGroup = getChild(root, "Mods")
+        assertTrue(modsGroup ~= nil and modsGroup ~= 0, "Mods source group is missing")
+        local modGroup = getChild(modsGroup, "FS25_MPT_Test")
+        assertTrue(modGroup ~= nil and modGroup ~= 0, "Per-mod source group is missing")
+        assertEqual(getParent(preview), modGroup, "Preview is linked below the wrong group")
+
+        toolkit:refreshPreviewNodeIndex()
+        assertEqual(toolkit.previewNodesByUniqueId.mptLifecycleTest, preview, "Preview index was not updated")
+
+        local cleared, removedCount = MPTPreviewManager.clearTemporaryRoot()
+        assertTrue(cleared, "Temporary root could not be cleared")
+        assertEqual(removedCount, 1, "Unexpected number of removed previews")
+        assertTrue(MPTPreviewManager.getTemporaryRoot() == nil, "Temporary root still exists after clear")
+        assertTrue(entityExists(sentinel), "Clear removed a real preplaced sentinel")
+    end)
+
+    local remainingRoot = MPTPreviewManager.getTemporaryRoot()
+    if remainingRoot ~= nil then
+        MPTPreviewManager.clearTemporaryRoot()
+    elseif entityExists(i3dNode) then
+        delete(i3dNode)
+    end
+    if entityExists(sentinel) then
+        delete(sentinel)
+    end
+    toolkit:refreshPreviewNodeIndex()
+
+    if not ok then
+        error(err, 0)
+    end
+end
+
 function MPTTest:start()
     print("\n[MPT TEST] Starting ModPlaceableToolkit smoke tests")
 
@@ -262,6 +330,9 @@ function MPTTest:start()
     end)
     self:run("Current placeables cache matches XML", function()
         return self:testCurrentCacheMatchesXml(toolkit)
+    end)
+    self:run("Phase 2 temporary preview lifecycle", function()
+        return self:testTemporaryPreviewLifecycle(toolkit)
     end)
 
     print(string.format("[MPT TEST] Finished: %d passed, %d failed, %d skipped\n", self.passed, self.failed, self.skipped))
