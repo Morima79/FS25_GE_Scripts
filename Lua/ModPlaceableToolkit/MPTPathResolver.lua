@@ -60,6 +60,15 @@ function MPTPathResolver.resolveModRoot(modName, context)
     return ""
 end
 
+function MPTPathResolver.resolveSourceRoot(modName, context)
+    if context.sourceType == "mod" then
+        return MPTPathResolver.resolveModRoot(modName, context)
+    elseif context.sourceType == "basegame" then
+        return M79Utils.ensureTrailingSlash(context.gamePath or EditorUtils.getGameBasePath())
+    end
+    return MPTPathResolver.resolveMapRoot(context)
+end
+
 function MPTPathResolver.resolveFile(rawFilename, context)
     local candidates = {}
     local seen = {}
@@ -104,11 +113,14 @@ function MPTPathResolver.resolveFile(rawFilename, context)
         if resolvedOk then
             addCandidate(candidates, seen, resolvedFilename, "gameDataHelper")
         end
+    elseif string.startsWith(string.lower(raw), "data/") or string.startsWith(string.lower(raw), "datas/") then
+        local gameBasePath = context.gamePath or EditorUtils.getGameBasePath()
+        addCandidate(candidates, seen, M79Utils.joinPath(gameBasePath, raw), "gameData")
     elseif not M79Utils.isAbsolutePath(raw) then
         if not isBlank(context.relativeBaseDirectory) then
             addCandidate(candidates, seen, M79Utils.joinPath(context.relativeBaseDirectory, raw), "relativeBaseDirectory")
         end
-        local sourceRoot = context.sourceType == "mod" and MPTPathResolver.resolveModRoot(modName, context) or MPTPathResolver.resolveMapRoot(context)
+        local sourceRoot = MPTPathResolver.resolveSourceRoot(modName, context)
         if not isBlank(sourceRoot) then
             addCandidate(candidates, seen, M79Utils.joinPath(sourceRoot, raw), "sourceRoot")
         end
@@ -256,7 +268,7 @@ function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
     for key, value in pairs(context) do
         i3dContext[key] = value
     end
-    local sourceRoot = context.sourceType == "mod" and MPTPathResolver.resolveModRoot(context.modName, context) or MPTPathResolver.resolveMapRoot(context)
+    local sourceRoot = MPTPathResolver.resolveSourceRoot(context.modName, context)
     i3dContext.relativeBaseDirectory = sourceRoot ~= "" and sourceRoot or M79Utils.dirname(normalizedXml)
     local resolvedI3D, _, i3dResolveError = MPTPathResolver.resolveFile(rawI3DFilename, i3dContext)
     if resolvedI3D == nil then

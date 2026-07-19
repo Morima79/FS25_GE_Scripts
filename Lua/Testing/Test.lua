@@ -401,6 +401,15 @@ function MPTTest:testPathResolutionStrategies()
         local resolvedData = MPTPathResolver.resolveFile("$dataS/scripts/std.lua", context)
         assertEqual(resolvedData, M79Utils.normalizeSlashes(gamePath .. "dataS/scripts/std.lua"), "$dataS resolution failed")
 
+        local resolvedGameRelative = MPTPathResolver.resolveFile("data/placeables/brandless/manureHeap/manureHeapExtension.xml", context)
+        assertEqual(resolvedGameRelative, M79Utils.normalizeSlashes(gamePath .. "data/placeables/brandless/manureHeap/manureHeapExtension.xml"), "data/ game path resolution failed")
+        local manureDefinition, manureError = MPTPathResolver.resolvePlaceableDefinition(resolvedGameRelative, {
+            gamePath = gamePath,
+            sourceType = "basegame"
+        })
+        assertTrue(manureDefinition ~= nil, "manureHeapExtension definition failed: " .. tostring(manureError))
+        assertTrue(not string.isNilOrWhitespace(manureDefinition.i3dFilename), "manureHeapExtension I3D path is empty")
+
         local resolvedRelative = MPTPathResolver.resolveFile("relative.xml", context)
         assertEqual(resolvedRelative, M79Utils.normalizeSlashes(relativeFile), "Relative path resolution failed")
 
