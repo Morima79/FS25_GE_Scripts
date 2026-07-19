@@ -23,9 +23,9 @@ Konsequenzen für die weitere Entwicklung:
 
 ## Quellen
 
-- Eigene Version: `D:/LS25Workspace/repos/FS25_GE_Scripts/ModPlaceableToolkit/`
-- Internet-Script: `D:/OneDrive/Dokumente/FarmingSimulator25/ToolsAndScripts/Scripts/PlaceableImporter_v2.0/`
-- GIANTS Editor Original: `D:/LS25Workspace/fs25_api/GE_Scripts/map/`
+- Eigene Version: `D:\LS25Workspace\Projects\FS25_GE_Scripts\Lua\ModPlaceableToolkit\`
+- Internet-Script: `D:\OneDrive\Dokumente\FarmingSimulator25\ToolsAndScripts\Scripts\PlaceableImporter_v2.0\`
+- GIANTS Editor Original: `D:\LS25Workspace\References\GIANTS\FS25_API\GE_Scripts\map\`
 
 ## Aktueller Stand der eigenen Version
 
