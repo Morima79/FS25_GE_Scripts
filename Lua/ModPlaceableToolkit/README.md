@@ -106,6 +106,14 @@ Hinweis: In vielen Editor-Umgebungen ist `os.execute` aus Sicherheitsgründen ni
 - **Attribut-Reihenfolge:** Damit die Ausgabe stabil bleibt, werden Attribute beim Erstellen **explizit in fester Reihenfolge gesetzt** (kein `pairs(attrs)`).
 - Bei bereits existierendem Eintrag (gleiche `uniqueId`) werden **nur `position` und `rotation`** überschrieben. Sub-Tags bleiben erhalten.
 
+## Pfad- und Parent-Auflösung
+
+- Placeable-Pfade werden zentral für absolute Pfade, `$moddir$`, `$mapdir$`, `$dataS`/`$data` und relative Quellen aufgelöst.
+- Bei Fehlern protokolliert das Toolkit alle geprüften Kandidaten, statt nur den letzten Pfad zu melden.
+- `placeable.parentFile#xmlFilename` wird rekursiv mit Zyklenschutz aufgelöst.
+- Child-Placeables übernehmen die Parent-I3D; über `parentFile.attributes.set` konfigurierte `deletedNodes` werden aus der Vorschau entfernt.
+- ZIP-Pfade werden erst verwendet, nachdem der rein lesende Capability-Test XML- und I3D-Zugriff bestätigt hat. Das Toolkit entpackt keine ZIP-Dateien.
+
 Beispiel (neu erstellt):
 
 ```xml
