@@ -205,19 +205,6 @@ function MPTPreviewManager.findByUniqueId(uniqueId, includeLegacy)
     return foundNode, foundLegacy
 end
 
-function MPTPreviewManager.findByRuntimeKey(runtimeKey, includeLegacy)
-    if string.isNilOrWhitespace(runtimeKey) then return nil, false end
-    local foundNode = nil
-    local foundLegacy = false
-    MPTPreviewManager.iteratePreviewNodes(function(node, isLegacy)
-        if foundNode == nil and getUserAttribute(node, "mptRuntimeKey") == runtimeKey then
-            foundNode = node
-            foundLegacy = isLegacy
-        end
-    end, includeLegacy)
-    return foundNode, foundLegacy
-end
-
 function MPTPreviewManager.clearTemporaryRoot()
     local root = MPTPreviewManager.getTemporaryRoot()
     if root == nil then

@@ -16,12 +16,6 @@ source(gamePath .. "dataS/scripts/xml/XMLManager.lua")
 
 M79Utils = {}
 
-function M79Utils.getUA(node, key, default)
-    local v = getUserAttribute(node, key)
-    if v == nil then return default end
-    return v
-end
-
 function M79Utils.toBool(v)
     if type(v) == "boolean" then return v end
     if type(v) == "string" then return (v == "true" or v == "1") end
@@ -39,10 +33,6 @@ function M79Utils.ensureTrailingSlash(p)
     return p
 end
 
-function M79Utils.luaPatternEscape(s)
-    return (s or ""):gsub("([^%w])", "%%%1")
-end
-
 function M79Utils.dirname(path)
     path = M79Utils.normalizeSlashes(path)
     return path:match("^(.*)/[^/]*$") or ""
@@ -53,37 +43,10 @@ function M79Utils.isAbsolutePath(path)
     return path:match("^%a:/") ~= nil or path:sub(1, 1) == "/"
 end
 
-function M79Utils.fileExistsNormalized(path)
-    local normalized = M79Utils.normalizeSlashes(path)
-    return normalized ~= "" and fileExists(normalized), normalized
-end
-
 function M79Utils.joinPath(basePath, relativePath)
     basePath = M79Utils.ensureTrailingSlash(basePath)
     relativePath = M79Utils.normalizeSlashes(relativePath):gsub("^/+", "")
     return M79Utils.normalizeSlashes(basePath .. relativePath)
-end
-
-function M79Utils.makeRelativeToRoot(absPath, rootPath)
-    absPath = M79Utils.normalizeSlashes(absPath)
-    rootPath = M79Utils.normalizeSlashes(rootPath)
-    local tmp = absPath:sub(1, #rootPath)
-    if tmp == rootPath then
-        return absPath:sub(#rootPath + 1)
-    end
-    return absPath
-end
-
-function M79Utils.splitFirstPathSegment(relPath)
-    relPath = M79Utils.normalizeSlashes(relPath)
-    local first, rest = relPath:match("^([^/]+)/?(.*)$")
-    if first == nil then return nil, nil end
-    if rest == "" then rest = nil end
-    return first, rest
-end
-
-function M79Utils.buildModPlaceableFilename(modName, relXml)
-    return "$moddir$" .. modName .. "/" .. M79Utils.normalizeSlashes(relXml)
 end
 
 -- Expecting: $moddir$<ModName>/<relPathInMod>
@@ -114,16 +77,6 @@ function M79Utils.parseVec3(str)
     local a, b, c = str:match("^%s*([%-%d%.]+)%s+([%-%d%.]+)%s+([%-%d%.]+)%s*$")
     if a == nil then return nil end
     return tonumber(a), tonumber(b), tonumber(c)
-end
-
-function M79Utils.getOrCreateGroup(groupName)
-    local root = getRootNode()
-    local node = getChild(root, groupName)
-    if node == nil or node == 0 then
-        node = createTransformGroup(groupName)
-        link(root, node)
-    end
-    return node
 end
 
 function M79Utils.selectAndRefresh(node)
