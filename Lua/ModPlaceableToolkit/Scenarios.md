@@ -1,15 +1,58 @@
-﻿# Anwendungs-Szenarios
+# Anwendungsszenarien und GE-Smoke-Tests
 
-Szenarien wie das Toolkit verwendet werden kann.
+Die folgenden Szenarien beschreiben den vorgesehenen Arbeitsablauf. Die Smoke-Tests werden manuell im GIANTS Editor mit einer Kopie der `placeables.xml` ausgeführt.
 
-## Szenario 1
+## Szenario 1: Neues Mod-Placeable platzieren
 
-Neue Mods in Map einbinden und Platzieren.
+1. Mod in den konfigurierten Extract-Ordner entpacken.
+2. Placeable-XML über **Import Mod Placeable XML** auswählen.
+3. Vorschau im Scenegraph positionieren und rotieren.
+4. Den ausgewählten Eintrag in die `placeables.xml` synchronisieren.
+5. Prüfen, ob die benötigte Mod-Dependency vorhanden ist.
 
-## Szenario 2
+## Szenario 2: Vorhandene Mod-Placeables ausrichten
 
-Alle Mods aus der Placeable.xml in die map laden um z.B. um Anpassungen an der Ausrichtung vorzunehmen.
+1. Die `placeables.xml` der Map auswählen.
+2. Alle Mod-Placeables als Vorschau laden.
+3. Gewünschte Nodes im Scenegraph neu ausrichten.
+4. Einzelne oder alle Positionen und Rotationen zurückschreiben.
+5. Mit einem XML-Diff prüfen, dass bestehende Sub-Tags unverändert geblieben sind.
 
-## Szenario 3
+## Szenario 3: Map für Veröffentlichung bereinigen
 
+1. Placeables und Dependencies validieren.
+2. Alle temporären Mod-Placeable-Vorschauen aus dem Scenegraph entfernen.
+3. Prüfen, dass echte `preplaced_*`-Nodes erhalten bleiben.
+4. Map speichern und die `placeables.xml` sowie `modDesc.xml` versionieren.
 
+## Sprint-1-Smoke-Tests
+
+Letzter Lauf: 2026-07-19 mit `FS25_TestMapA` – 6 bestanden, 0 fehlgeschlagen, 0 übersprungen. Zusätzlich zu T01–T04 wurden die automatische `modDesc.xml`-/`placeables.xml`-Erkennung und die Cache-Konsistenz mit der realen XML erfolgreich geprüft.
+
+### T01: Save ohne Pending-IDs
+
+- Vorbereitung: Toolkit öffnen, keine neuen Preplaced-Nodes erzeugen, Hash oder Git-Diff der `placeables.xml` festhalten.
+- Aktion: Map im GIANTS Editor speichern.
+- Erwartung: `saveToXML()` beendet sich vor dem XML-Laden; die Datei bleibt unverändert.
+- Ergebnis: bestanden.
+
+### T02: Doppelte Pending-ID
+
+- Vorbereitung: Im Lua-Debugger oder temporären Testaufruf dieselbe ID zweimal an `addPendingConfigEntry` übergeben.
+- Aktion: Map speichern.
+- Erwartung: In `pendingUniqueIds` und anschließend in der XML existiert die ID genau einmal.
+- Ergebnis: bestanden.
+
+### T03: Gleich benannte Preplaced-Nodes
+
+- Vorbereitung: Zwei echte Preplaced-Nodes mit demselben Node-Namen und ohne `uniqueId` anlegen.
+- Aktion: Validierung ausführen und beiden Nodes eine ID zuweisen.
+- Erwartung: Beide IDs unterscheiden sich; XML-, Pending- und Scenegraph-IDs werden bei der Erzeugung berücksichtigt.
+- Ergebnis: bestanden.
+
+### T04: Vollständige Cache-Klassifikation
+
+- Vorbereitung: Test-XML mit mindestens einem `$data`-, `$mapdir$`-/relativen, `$moddir$`- und `isPreplaced="true"`-Eintrag bereitstellen.
+- Aktion: Toolkit öffnen oder die XML neu auswählen.
+- Erwartung: `placeablesCache` enthält jeden XML-Eintrag genau einmal. `sourceType` ist `basegame`, `map` oder `mod`; der Preplaced-Eintrag besitzt zusätzlich `isPreplaced=true`. Fehlende und doppelte IDs erscheinen in `validationIssues`.
+- Ergebnis: bestanden.
