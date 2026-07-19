@@ -40,6 +40,7 @@ local function readEntry(xmlFile, key, index)
     return {
         index = index,
         key = key,
+        runtimeKey = string.format("placeable:%d", index),
         uniqueId = xmlFile:getString(key .. "#uniqueId"),
         filename = filename,
         modName = modName,
@@ -68,6 +69,7 @@ function MPTPlaceablesCache.load(filename, options)
     local result = {
         placeablesCache = {},
         placeablesByUniqueId = {},
+        placeablesByRuntimeKey = {},
         modNames = {},
         validationIssues = {}
     }
@@ -90,6 +92,7 @@ function MPTPlaceablesCache.load(filename, options)
         local index = #result.placeablesCache
         local entry = readEntry(xmlFile, key, index)
         table.insert(result.placeablesCache, entry)
+        result.placeablesByRuntimeKey[entry.runtimeKey] = entry
 
         if isBlank(entry.uniqueId) then
             entry.status.missingUniqueId = true

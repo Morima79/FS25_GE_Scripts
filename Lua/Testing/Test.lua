@@ -178,6 +178,8 @@ function MPTTest:testSyntheticCacheClassification()
         assertTrue(result.placeablesCache[3].status.duplicateUniqueId, "First duplicate entry was not marked")
         assertTrue(result.placeablesCache[5].status.duplicateUniqueId, "Second duplicate entry was not marked")
         assertTrue(result.placeablesCache[6].status.missingUniqueId, "Missing unique ID was not marked")
+        assertEqual(result.placeablesCache[6].runtimeKey, "placeable:5", "Missing-ID entry has no runtime key")
+        assertTrue(result.placeablesByRuntimeKey["placeable:5"] == result.placeablesCache[6], "Runtime-key index is inconsistent")
     end)
 
     if fileExists(filename) then
@@ -187,6 +189,40 @@ function MPTTest:testSyntheticCacheClassification()
     if not ok then
         error(err, 0)
     end
+end
+
+function MPTTest:testPreplacedScenegraphIndex(toolkit)
+    local node = createTransformGroup("preplaced_mptRuntimeTest")
+    link(getRootNode(), node)
+    setUserAttribute(node, "onCreate", UserAttributeType.CALLBACK, "Placeable.onCreate")
+    setUserAttribute(node, "xmlFilename", UserAttributeType.STRING, "$mapdir$/mptRuntimeTest.xml")
+
+    local oldCache = toolkit.placeablesCache
+    local oldByRuntimeKey = toolkit.placeablesByRuntimeKey
+    local oldByUniqueId = toolkit.placeablesByUniqueId
+    local ok, err = pcall(function()
+        local entry = {
+            index = 0,
+            runtimeKey = "placeable:0",
+            uniqueId = nil,
+            filename = "$mapdir$/mptRuntimeTest.xml",
+            isPreplaced = true,
+            status = {previewLoaded = false}
+        }
+        toolkit.placeablesCache = {entry}
+        toolkit.placeablesByRuntimeKey = {[entry.runtimeKey] = entry}
+        toolkit.placeablesByUniqueId = {}
+        toolkit:refreshPreviewNodeIndex()
+        assertTrue(entry.status.previewLoaded, "Preplaced node without uniqueId was not detected")
+        assertTrue(toolkit.previewNodesByRuntimeKey[entry.runtimeKey] == node, "Preplaced runtime key was not mapped to its Scenegraph node")
+    end)
+
+    toolkit.placeablesCache = oldCache
+    toolkit.placeablesByRuntimeKey = oldByRuntimeKey
+    toolkit.placeablesByUniqueId = oldByUniqueId
+    if entityExists(node) then delete(node) end
+    toolkit:refreshPreviewNodeIndex()
+    if not ok then error(err, 0) end
 end
 
 function MPTTest:testAutomaticPlaceablesDetection(toolkit)
@@ -524,6 +560,9 @@ function MPTTest:start()
     end)
     self:run("Phase 4 UI model, filters and status", function()
         return self:testPhase4UIModel(toolkit)
+    end)
+    self:run("Runtime keys and preplaced Scenegraph detection", function()
+        return self:testPreplacedScenegraphIndex(toolkit)
     end)
 
     print(string.format("[MPT TEST] Finished: %d passed, %d failed, %d skipped\n", self.passed, self.failed, self.skipped))

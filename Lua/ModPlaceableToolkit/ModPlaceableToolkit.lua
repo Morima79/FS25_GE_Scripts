@@ -123,13 +123,16 @@ function ModPlaceableToolkit.new()
     self.pendingUniqueIds = {}
     self.placeablesCache = {}
     self.placeablesByUniqueId = {}
+    self.placeablesByRuntimeKey = {}
     self.previewNodesByUniqueId = {}
+    self.previewNodesByRuntimeKey = {}
     self.modNames = {}
     self.validationIssues = {}
 
     self:loadSettings()
     self:autoDetectPlaceablesConfigFilename()
     self:loadPlaceablesCache()
+    self:loadAllPlaceablePreviews()
 
     self:generateUI()
 
@@ -158,7 +161,9 @@ function ModPlaceableToolkit.newHeadless()
     self.pendingUniqueIds = {}
     self.placeablesCache = {}
     self.placeablesByUniqueId = {}
+    self.placeablesByRuntimeKey = {}
     self.previewNodesByUniqueId = {}
+    self.previewNodesByRuntimeKey = {}
     self.modNames = {}
     self.validationIssues = {}
 
@@ -484,6 +489,7 @@ function ModPlaceableToolkit:loadPlaceablesCache()
 
     self.placeablesCache = result.placeablesCache
     self.placeablesByUniqueId = result.placeablesByUniqueId
+    self.placeablesByRuntimeKey = result.placeablesByRuntimeKey
     self.modNames = result.modNames
     self.validationIssues = result.validationIssues
     self:refreshPreviewNodeIndex()
@@ -530,25 +536,21 @@ function ModPlaceableToolkit:openPlaceablesXmlFromUI()
     return true
 end
 
-function ModPlaceableToolkit:selectPlaceableFromUI(uniqueId)
-    local node = self.previewNodesByUniqueId[uniqueId]
+function ModPlaceableToolkit:selectPlaceableFromUI(runtimeKey)
+    local node = self.previewNodesByRuntimeKey[runtimeKey]
     if node ~= nil and entityExists(node) then
         M79Utils.selectAndRefresh(node)
-        self:setUIStatus("Selected preview " .. tostring(uniqueId))
+        self:setUIStatus("Selected placeable " .. tostring(runtimeKey))
         return true
     end
-    self:setUIStatus("Preview is not loaded: " .. tostring(uniqueId))
+    self:setUIStatus("Placeable is not loaded: " .. tostring(runtimeKey))
     return false
 end
 
 function ModPlaceableToolkit:loadSelectedPreviewFromUI()
-    local entry = self.placeablesByUniqueId[self.selectedPlaceableUniqueId]
+    local entry = self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
     if entry == nil then
         self:setUIStatus("No placeable selected")
-        return false
-    end
-    if entry.sourceType ~= "mod" then
-        self:setUIStatus("Preview loading currently requires a mod placeable")
         return false
     end
     local ok, result = self:recreateModPlaceableNodeFromConfig(entry)
@@ -559,7 +561,7 @@ function ModPlaceableToolkit:loadSelectedPreviewFromUI()
 end
 
 function ModPlaceableToolkit:syncSelectedFromUI()
-    local node = self.previewNodesByUniqueId[self.selectedPlaceableUniqueId]
+    local node = self.previewNodesByRuntimeKey[self.selectedPlaceableRuntimeKey]
     if node == nil or not entityExists(node) then
         self:setUIStatus("Selected preview is not loaded")
         return false
@@ -578,18 +580,79 @@ function ModPlaceableToolkit:syncAllFromUI()
     return true
 end
 
-function ModPlaceableToolkit:refreshPreviewNodeIndex()
-    self.previewNodesByUniqueId = {}
-    MPTPreviewManager.iteratePreviewNodes(function(node)
-        local uniqueId = getUserAttribute(node, "uniqueId")
-        if not string.isNilOrWhitespace(uniqueId) and self.previewNodesByUniqueId[uniqueId] == nil then
-            self.previewNodesByUniqueId[uniqueId] = node
-            local cacheEntry = self.placeablesByUniqueId[uniqueId]
-            if cacheEntry ~= nil then
-                cacheEntry.status.previewLoaded = true
+function ModPlaceableToolkit:indexPreplacedSceneNodes()
+    local sceneEntries = {}
+    local function filenamesMatch(left, right)
+        local normalizedLeft = string.lower(M79Utils.normalizeSlashes(left or ""))
+        local normalizedRight = string.lower(M79Utils.normalizeSlashes(right or ""))
+        if normalizedLeft == "" or normalizedRight == "" then return false end
+        if normalizedLeft == normalizedRight then return true end
+        return normalizedLeft:match("([^/]+)$") == normalizedRight:match("([^/]+)$")
+    end
+    local function visit(node)
+        if node == nil or node == 0 or M79Utils.toBool(getUserAttribute(node, "mptTemporary")) then return end
+        if getHasClassId(node, ClassIds.TRANSFORM_GROUP) and getUserAttribute(node, "onCreate") == "Placeable.onCreate" then
+            table.insert(sceneEntries, {
+                node = node,
+                uniqueId = getUserAttribute(node, "uniqueId"),
+                xmlFilename = getUserAttribute(node, "xmlFilename")
+            })
+        end
+        for i = 0, getNumOfChildren(node) - 1 do visit(getChildAt(node, i)) end
+    end
+    visit(getRootNode())
+
+    local usedNodes = {}
+    for _, entry in ipairs(self.placeablesCache or {}) do
+        if entry.isPreplaced then
+            local match = nil
+            if not string.isNilOrWhitespace(entry.uniqueId) then
+                for _, sceneEntry in ipairs(sceneEntries) do
+                    if not usedNodes[sceneEntry.node] and sceneEntry.uniqueId == entry.uniqueId then match = sceneEntry; break end
+                end
+            end
+            if match == nil and not string.isNilOrWhitespace(entry.filename) then
+                for _, sceneEntry in ipairs(sceneEntries) do
+                    if not usedNodes[sceneEntry.node] and filenamesMatch(sceneEntry.xmlFilename, entry.filename) then match = sceneEntry; break end
+                end
+            end
+            if match ~= nil then
+                usedNodes[match.node] = true
+                entry.status.previewLoaded = true
+                entry.sceneNode = match.node
+                self.previewNodesByRuntimeKey[entry.runtimeKey] = match.node
+                if not string.isNilOrWhitespace(entry.uniqueId) and self.previewNodesByUniqueId[entry.uniqueId] == nil then
+                    self.previewNodesByUniqueId[entry.uniqueId] = match.node
+                end
             end
         end
+    end
+end
+
+function ModPlaceableToolkit:refreshPreviewNodeIndex()
+    self.previewNodesByUniqueId = {}
+    self.previewNodesByRuntimeKey = {}
+    for _, entry in ipairs(self.placeablesCache or {}) do
+        entry.status.previewLoaded = false
+        entry.sceneNode = nil
+    end
+    MPTPreviewManager.iteratePreviewNodes(function(node)
+        local uniqueId = getUserAttribute(node, "uniqueId")
+        local runtimeKey = getUserAttribute(node, "mptRuntimeKey")
+        if not string.isNilOrWhitespace(uniqueId) and self.previewNodesByUniqueId[uniqueId] == nil then
+            self.previewNodesByUniqueId[uniqueId] = node
+        end
+        if string.isNilOrWhitespace(runtimeKey) and not string.isNilOrWhitespace(uniqueId) then
+            local cacheEntry = self.placeablesByUniqueId[uniqueId]
+            runtimeKey = cacheEntry ~= nil and cacheEntry.runtimeKey or nil
+        end
+        if not string.isNilOrWhitespace(runtimeKey) and self.previewNodesByRuntimeKey[runtimeKey] == nil then
+            self.previewNodesByRuntimeKey[runtimeKey] = node
+            local cacheEntry = self.placeablesByRuntimeKey[runtimeKey]
+            if cacheEntry ~= nil then cacheEntry.status.previewLoaded = true; cacheEntry.sceneNode = node end
+        end
     end, true)
+    self:indexPreplacedSceneNodes()
 end
 
 function ModPlaceableToolkit:validatePlaceables()
@@ -1262,39 +1325,40 @@ end
 -- entry fields expected:
 -- entry.uniqueId, entry.modName, entry.filename, entry.position, entry.rotation
 function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
-    if entry == nil or string.isNilOrWhitespace(entry.uniqueId) then
-        return false, "Missing entry/uniqueId"
+    if entry == nil then
+        return false, "Missing entry"
     end
-
-    local extractRoot = self.settings.modExtractFolder
-    if string.isNilOrWhitespace(extractRoot) then
-        return false, "modExtractFolder not configured"
+    if string.isNilOrWhitespace(entry.runtimeKey) then
+        entry.runtimeKey = string.format("placeable:%s", tostring(entry.index or "unknown"))
     end
-    extractRoot = extractRoot:gsub("\\", "/")
-    if extractRoot:sub(-1) ~= "/" then extractRoot = extractRoot .. "/" end
 
     local modName, relPlaceableXml = M79Utils.parseModDirFilename(entry.filename)
-    -- Prefer modName from attribute, fallback to parsed
     if string.isNilOrWhitespace(modName) then modName = entry.modName end
+    if entry.sourceType ~= "mod" then relPlaceableXml = nil end
 
-    if string.isNilOrWhitespace(modName) or string.isNilOrWhitespace(relPlaceableXml) then
-        return false, "Cannot parse $moddir$ filename (need $moddir$<ModName>/path.xml)"
+    local existing = self.previewNodesByRuntimeKey[entry.runtimeKey]
+    if existing ~= nil and entityExists(existing) then
+        entry.status.previewLoaded = true
+        entry.sceneNode = existing
+        return true, existing
     end
 
-    -- Load placeable xml and read I3D base filename
-    local modRoot = extractRoot .. modName
+    local modRoot = nil
+    if entry.sourceType == "mod" and not string.isNilOrWhitespace(self.settings.modExtractFolder) and not string.isNilOrWhitespace(modName) then
+        modRoot = M79Utils.joinPath(self.settings.modExtractFolder, modName)
+    end
     local i3dRef, dispName = loadXmlAndImportI3dNode(self, entry, nil, modRoot)
     if i3dRef == nil then
-        return false, "Error: I3D could not be loaded"
+        return false, "Placeable XML or I3D could not be loaded"
     end
 
-    if not string.startsWith(dispName, "$l10n_") then
+    if not string.isNilOrWhitespace(dispName) and not string.startsWith(dispName, "$l10n_") then
         if string.isNilOrWhitespace(entry.displayName) then entry.displayName = dispName end
     end
     if entry.farmId == nil then entry.farmId = -1 end
 
-    -- wrapper node Attributes
     local attrs = {
+        runtimeKey                  = entry.runtimeKey,
         uniqueId                    = entry.uniqueId,
         modName                     = modName,
         modPlaceableXml             = relPlaceableXml,
@@ -1308,39 +1372,42 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
         nameL10nKey                 = entry.nameL10nKey
     }
 
-    local ok, wrapper = existsWrapper(entry.uniqueId)
-    if ok and wrapper ~= nil then
-        -- Wrapper schon vorhanden -> Updaten
-        if updateUserAttrs(wrapper, attrs) then
-            if entityExists(i3dRef) then
-                delete(i3dRef)
-            end
-            print("    ModPlaceable Successfully updated for mod: " .. modName .. " - " .. relPlaceableXml)
-        else
-            return false, "Error: ModPlaceable not updated for mod: " .. modName .. " - " .. relPlaceableXml
-        end
-    else
-        -- Create temporary preview wrapper
-        wrapper = createPreviewNode(i3dRef, attrs)
-        if wrapper == nil then return false, "Error: wrapper not created" end
+    local wrapper = createPreviewNode(i3dRef, attrs)
+    if wrapper == nil then return false, "Preview wrapper could not be created" end
 
-        -- Apply transform from config (rotation is in degrees in placeables.xml)
-        local px, py, pz = M79Utils.parseVec3(entry.position)
-        if px ~= nil then
-            setWorldTranslation(wrapper, px, py, pz)
-        end
-
-        local rxDeg, ryDeg, rzDeg = M79Utils.parseVec3(entry.rotation)
-        if rxDeg ~= nil then
-            setWorldRotation(wrapper, M79Utils.degToRad(rxDeg), M79Utils.degToRad(ryDeg), M79Utils.degToRad(rzDeg))
-        end
-
-        M79Utils.selectAndRefresh(wrapper)
-
-        print("   ModPlaceable created for mod: " .. modName .. " - " .. relPlaceableXml)
+    local px, py, pz = M79Utils.parseVec3(entry.position)
+    if px ~= nil then setWorldTranslation(wrapper, px, py, pz) end
+    local rxDeg, ryDeg, rzDeg = M79Utils.parseVec3(entry.rotation)
+    if rxDeg ~= nil then
+        setWorldRotation(wrapper, M79Utils.degToRad(rxDeg), M79Utils.degToRad(ryDeg), M79Utils.degToRad(rzDeg))
     end
 
+    entry.status.previewLoaded = true
+    entry.sceneNode = wrapper
+    self.previewNodesByRuntimeKey[entry.runtimeKey] = wrapper
+    if not string.isNilOrWhitespace(entry.uniqueId) and self.previewNodesByUniqueId[entry.uniqueId] == nil then
+        self.previewNodesByUniqueId[entry.uniqueId] = wrapper
+    end
+    print(string.format("ModPlaceableToolkit: loaded %s (%s)", tostring(entry.filename), entry.runtimeKey))
     return true, wrapper
+end
+
+function ModPlaceableToolkit:loadAllPlaceablePreviews()
+    self:refreshPreviewNodeIndex()
+    local loaded = 0
+    local alreadyLoaded = 0
+    local failed = 0
+    for _, entry in ipairs(self.placeablesCache or {}) do
+        if entry.status.previewLoaded then
+            alreadyLoaded = alreadyLoaded + 1
+        else
+            local ok, err = self:recreateModPlaceableNodeFromConfig(entry)
+            if ok then loaded = loaded + 1 else failed = failed + 1; printError(string.format("ModPlaceableToolkit: [%s] %s", entry.runtimeKey, tostring(err))) end
+        end
+    end
+    self:refreshPreviewNodeIndex()
+    print(string.format("ModPlaceableToolkit: startup load finished: %d loaded, %d existing, %d failed", loaded, alreadyLoaded, failed))
+    return {loaded = loaded, alreadyLoaded = alreadyLoaded, failed = failed}
 end
 
 -- Position/Rotation für alle ModPlaceables aktualisieren
@@ -1399,6 +1466,7 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation)
         end
 
         self.previewNodesByUniqueId = {}
+        self.previewNodesByRuntimeKey = {}
         self:loadPlaceablesCache()
         refreshViewport(true)
         print(string.format("ModPlaceableToolkit: Cleared %d temporary preview nodes", removedCount))
