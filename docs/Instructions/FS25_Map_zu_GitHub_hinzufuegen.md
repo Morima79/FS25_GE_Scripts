@@ -10,6 +10,7 @@ Beispiel:
 
 ```text
 D:\LS25Workspace\Projects\FS25_LearningMap
+├─ .gitattributes
 ├─ .gitignore
 ├─ README.md
 ├─ build
@@ -132,7 +133,98 @@ Prüfe den Status:
 git status
 ```
 
-## 5. `.gitignore` anlegen
+## 5. Git LFS einrichten
+
+FS25-Maps enthalten zahlreiche Binärdateien, die Git nicht effizient als normale Repository-Objekte verwalten kann. Dazu gehören insbesondere Texturen, Density-Maps, Shape-Dateien und Audiodateien.
+
+Für diese Dateitypen sollte Git Large File Storage verwendet werden.
+
+### Git LFS installieren
+
+Prüfe zuerst, ob Git LFS verfügbar ist:
+
+```powershell
+git lfs version
+```
+
+Falls der Befehl nicht gefunden wird, installiere Git LFS. Bei einer aktuellen Git-for-Windows-Installation ist Git LFS häufig bereits enthalten.
+
+Initialisiere Git LFS anschließend für Dein Benutzerkonto:
+
+```powershell
+git lfs install
+```
+
+Dieser Befehl muss normalerweise nur einmal pro Windows-Benutzer ausgeführt werden.
+
+### `.gitattributes` anlegen
+
+Erstelle im Projektstamm die Datei:
+
+```text
+.gitattributes
+```
+
+Empfohlener Inhalt:
+
+```gitattributes
+# GIANTS / Farming Simulator binary assets
+*.i3d.shapes filter=lfs diff=lfs merge=lfs -text
+*.grle filter=lfs diff=lfs merge=lfs -text
+*.gdm filter=lfs diff=lfs merge=lfs -text
+*.cache filter=lfs diff=lfs merge=lfs -text
+
+# Textures / images
+*.dds filter=lfs diff=lfs merge=lfs -text
+*.png filter=lfs diff=lfs merge=lfs -text
+*.jpg filter=lfs diff=lfs merge=lfs -text
+*.jpeg filter=lfs diff=lfs merge=lfs -text
+*.tga filter=lfs diff=lfs merge=lfs -text
+*.pdn filter=lfs diff=lfs merge=lfs -text
+
+# Audio
+*.wav filter=lfs diff=lfs merge=lfs -text
+*.ogg filter=lfs diff=lfs merge=lfs -text
+
+# Archives should normally be ignored, but if committed anyway, use LFS
+*.zip filter=lfs diff=lfs merge=lfs -text
+```
+
+Die Datei `.gitattributes` selbst wird normal mit Git versioniert. Sie muss deshalb vor dem ersten `git add .` vorhanden sein.
+
+Prüfe die LFS-Regeln:
+
+```powershell
+git lfs track
+```
+
+Prüfe für eine konkrete Datei, ob die erwartete Regel greift:
+
+```powershell
+git check-attr filter -- 'mod\maps\mapEU\data\map.i3d.shapes'
+```
+
+Erwartete Ausgabe:
+
+```text
+mod/maps/mapEU/data/map.i3d.shapes: filter: lfs
+```
+
+### Umfang der LFS-Regeln abwägen
+
+Die obige Konfiguration legt auch alle PNG- und JPEG-Dateien in Git LFS ab. Das ist für Map-Projekte nachvollziehbar, kann aber auch kleine Bilder wie Dokumentationsgrafiken oder GitHub-Screenshots erfassen.
+
+Falls Du nur große Spielressourcen über LFS verwalten möchtest, kannst Du `*.png`, `*.jpg` und `*.jpeg` aus der Datei entfernen oder die Regeln auf den Ordner `mod` begrenzen:
+
+```gitattributes
+mod/**/*.png filter=lfs diff=lfs merge=lfs -text
+mod/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+mod/**/*.jpeg filter=lfs diff=lfs merge=lfs -text
+```
+
+Für eine einfache, konsistente FS25-Projektstruktur ist die globale Variante jedoch leichter nachvollziehbar.
+
+## 6. `.gitignore` anlegen
 
 Erstelle im Projektstamm die Datei:
 
@@ -195,11 +287,10 @@ Folgende Dateitypen dürfen nicht pauschal ignoriert werden, da sie Bestandteil 
 *.png
 *.gdm
 *.grle
-*.cache
 *.dynlod
 ```
 
-## 6. README-Datei anlegen
+## 7. README-Datei anlegen
 
 Erstelle im Projektstamm:
 
@@ -231,9 +322,16 @@ Der Inhalt von `mod/` wird als Mod-ZIP verpackt.
 Die TestRunner-Ausgaben werden unter `build/test/` abgelegt.
 ```
 
-## 7. Dateien für den ersten Commit prüfen
+## 8. Dateien für den ersten Commit prüfen
 
-Füge zunächst alle Dateien zur Staging Area hinzu:
+Stelle vor dem ersten Hinzufügen sicher, dass `.gitattributes` bereits vorhanden ist und Git LFS initialisiert wurde:
+
+```powershell
+git lfs install
+git lfs track
+```
+
+Füge anschließend alle Dateien zur Staging Area hinzu:
 
 ```powershell
 git add .
@@ -256,7 +354,15 @@ backups
 
 Falls dort Dateien auftauchen, ist die `.gitignore` zu korrigieren.
 
-## 8. Ersten Commit erstellen
+Prüfe zusätzlich, welche Dateien Git LFS verwaltet:
+
+```powershell
+git lfs ls-files
+```
+
+Bei einem neuen Repository sollten dort beispielsweise `.dds`, `.gdm`, `.grle` und `.i3d.shapes`-Dateien erscheinen.
+
+## 9. Ersten Commit erstellen
 
 Erstelle den ersten Commit:
 
@@ -276,7 +382,7 @@ Erwartete Ausgabe:
 nothing to commit, working tree clean
 ```
 
-## 9. GitHub-Repository als Remote hinzufügen
+## 10. GitHub-Repository als Remote hinzufügen
 
 GitHub zeigt nach dem Erstellen des leeren Repositories die Repository-URL an.
 
@@ -299,7 +405,7 @@ origin  https://github.com/DEIN-BENUTZERNAME/FS25_LearningMap.git (fetch)
 origin  https://github.com/DEIN-BENUTZERNAME/FS25_LearningMap.git (push)
 ```
 
-## 10. Projekt zu GitHub übertragen
+## 11. Projekt zu GitHub übertragen
 
 Übertrage den Hauptbranch:
 
@@ -315,7 +421,7 @@ Spätere Push-Vorgänge benötigen dann nur noch:
 git push
 ```
 
-## 11. Repository in VS Code öffnen
+## 12. Repository in VS Code öffnen
 
 Öffne das Projekt:
 
@@ -327,7 +433,7 @@ VS Code sollte das Git-Repository automatisch erkennen.
 
 Im Bereich **Source Control** sollten keine uncommitteten Dateien mehr angezeigt werden.
 
-## 12. Teständerung durchführen
+## 13. Teständerung durchführen
 
 Ändere beispielsweise die `README.md` oder ergänze eine Datei unter `docs`.
 
@@ -342,7 +448,7 @@ git push
 
 Prüfe anschließend auf GitHub, ob der neue Commit sichtbar ist.
 
-## 13. Empfohlener Arbeitsablauf
+## 14. Empfohlener Arbeitsablauf
 
 Für normale Änderungen:
 
@@ -367,7 +473,7 @@ git commit -m "Add new map feature"
 git push -u origin feature/neue-kartenfunktion
 ```
 
-## 14. Typische Fehler
+## 15. Typische Fehler
 
 ### GitHub-Repository wurde mit README erstellt
 
@@ -414,6 +520,26 @@ git push
 
 Die Dateien bleiben lokal erhalten, sofern sie weiterhin auf der Festplatte vorhanden sind.
 
+### Binärdateien wurden vor `.gitattributes` committed
+
+Wurden Binärdateien bereits normal committed, genügt das spätere Hinzufügen von `.gitattributes` nicht. Bereits vorhandene Git-Objekte werden dadurch nicht automatisch nach LFS verschoben.
+
+Bei einem neuen, noch nicht veröffentlichten Repository kannst Du die Dateien aus dem Index entfernen und erneut hinzufügen:
+
+```powershell
+git rm -r --cached .
+git add .
+git commit --amend --no-edit
+```
+
+Prüfe danach:
+
+```powershell
+git lfs ls-files
+```
+
+Wurde die Historie bereits zu GitHub übertragen oder von anderen Personen verwendet, darf sie nicht unkoordiniert umgeschrieben werden. In diesem Fall ist eine gezielte Migration mit `git lfs migrate` erforderlich.
+
 ### Remote wurde falsch eingetragen
 
 Prüfen:
@@ -428,11 +554,12 @@ Korrigieren:
 git remote set-url origin https://github.com/DEIN-BENUTZERNAME/FS25_LearningMap.git
 ```
 
-## 15. Empfohlene Endstruktur
+## 16. Empfohlene Endstruktur
 
 ```text
 D:\LS25Workspace\Projects\FS25_LearningMap
 ├─ .git
+├─ .gitattributes
 ├─ .gitignore
 ├─ README.md
 ├─ build
