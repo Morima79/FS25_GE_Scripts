@@ -26,7 +26,57 @@ source(gamePath .. "dataS/scripts/CollisionFlag.lua")
 source(gamePath .. "dataS/scripts/utils/Utils.lua")
 source("ui/MessageBox.lua")
 source("ui/YesNoDialog.lua")
-source("D:/LS25Workspace/repos/FS25_GE_Scripts/ModPlaceableToolkit/M79Utils.lua")
+
+local function getToolkitScriptDirectory()
+    if debug == nil then
+        return ""
+    end
+
+    local filename = nil
+    if debug.info ~= nil then
+        -- GIANTS Editor uses the Luau-style debug.info API.
+        filename = debug.info(getToolkitScriptDirectory, "s")
+    elseif debug.getinfo ~= nil then
+        -- Fallback for standard Lua tooling outside the GIANTS Editor.
+        local info = debug.getinfo(1, "S")
+        filename = info ~= nil and info.source or nil
+    end
+
+    if filename == nil then
+        return ""
+    end
+
+    filename = filename:gsub("^@", ""):gsub("\\", "/")
+    return filename:match("^(.*)/[^/]*$") or ""
+end
+
+local toolkitScriptDirectory = getToolkitScriptDirectory()
+
+local function sourceToolkitFile(filename)
+    local candidates = {}
+    if toolkitScriptDirectory ~= "" then
+        table.insert(candidates, toolkitScriptDirectory .. "/" .. filename)
+    end
+    table.insert(candidates, "Lua/ModPlaceableToolkit/" .. filename)
+    table.insert(candidates, filename)
+
+    for _, candidate in ipairs(candidates) do
+        if fileExists(candidate) then
+            source(candidate)
+            return true
+        end
+    end
+
+    printError(string.format("ModPlaceableToolkit: required file '%s' not found", filename))
+    return false
+end
+
+if not sourceToolkitFile("M79Utils.lua") then
+    return
+end
+if not sourceToolkitFile("MPTPlaceablesCache.lua") then
+    return
+end
 
 ModPlaceableToolkit = {}
 ModPlaceableToolkit.WINDOW_WIDTH = 600
@@ -34,6 +84,10 @@ ModPlaceableToolkit.WINDOW_HEIGHT = -1
 
 ModPlaceableToolkit.SETTINGS_PATH = getAppDataPath() .. "modPlaceableToolkit.xml"
 ModPlaceableToolkit.MOD_GRP_NAME = "ModPlaceables"
+
+-- GE closes the toolkit window before another user script starts. Keep only
+-- the class globally accessible so Test.lua can create a windowless context.
+_G["g_modPlaceableToolkitClass"] = ModPlaceableToolkit
 
 function ModPlaceableToolkit.new()
     local self = setmetatable({}, { __index = ModPlaceableToolkit })
@@ -52,14 +106,46 @@ function ModPlaceableToolkit.new()
     }
 
     self.pendingUniqueIds = {}
+    self.placeablesCache = {}
+    self.placeablesByUniqueId = {}
+    self.previewNodesByUniqueId = {}
+    self.modNames = {}
+    self.validationIssues = {}
 
     self:loadSettings()
+    self:autoDetectPlaceablesConfigFilename()
+    self:loadPlaceablesCache()
 
     self:generateUI()
 
     g_currentPlaceableToolkitDialog = self
 
     self.saveListener = addEventListener(HookType.ON_SAVE, self.onSave, self)
+
+    return self
+end
+
+function ModPlaceableToolkit.newHeadless()
+    local self = setmetatable({}, { __index = ModPlaceableToolkit })
+
+    self.window = nil
+    self.isHeadless = true
+    self.settings = {
+        modFolder = gamePath,
+        modExtractFolder = getAppDataPath() .. "GE_ModCache/",
+        placeablesConfigFilename = "",
+        lastPlaceableConfig = ""
+    }
+    self.pendingUniqueIds = {}
+    self.placeablesCache = {}
+    self.placeablesByUniqueId = {}
+    self.previewNodesByUniqueId = {}
+    self.modNames = {}
+    self.validationIssues = {}
+
+    self:loadSettings()
+    self:autoDetectPlaceablesConfigFilename()
+    self:loadPlaceablesCache()
 
     return self
 end
@@ -76,6 +162,99 @@ function ModPlaceableToolkit:loadSettings()
     self.settings.lastPlaceableConfig = xmlFile:getString("settings.lastPlaceableConfig", self.settings.lastPlaceableConfig)
 
     xmlFile:delete()
+end
+
+function ModPlaceableToolkit:findMapModDescFilename()
+    local sceneFilename = getSceneFilename()
+    if string.isNilOrWhitespace(sceneFilename) then
+        return nil
+    end
+
+    local path = M79Utils.dirname(sceneFilename)
+    local depth = 0
+    local maxDepth = 8
+
+    while not string.isNilOrWhitespace(path) and depth <= maxDepth do
+        local modDescFilename = M79Utils.ensureTrailingSlash(path) .. "modDesc.xml"
+        if fileExists(modDescFilename) then
+            return modDescFilename
+        end
+
+        local parent = M79Utils.dirname(path)
+        if string.isNilOrWhitespace(parent) or parent == path then
+            break
+        end
+
+        path = parent
+        depth = depth + 1
+    end
+
+    return nil
+end
+
+function ModPlaceableToolkit:autoDetectPlaceablesConfigFilename()
+    local sceneFilename = getSceneFilename()
+    local modDescFilename = self:findMapModDescFilename()
+    if string.isNilOrWhitespace(modDescFilename) then
+        return false
+    end
+
+    local xmlFile = XMLFile.load("mptModDesc", modDescFilename)
+    if xmlFile == nil or not xmlFile:hasProperty("modDesc.maps") then
+        if xmlFile ~= nil then
+            xmlFile:delete()
+        end
+        return false
+    end
+
+    local modDirectory = Utils.getDirectory(modDescFilename)
+    local normalizedSceneFilename = string.lower(M79Utils.normalizeSlashes(sceneFilename))
+    local candidates = {}
+    local matchingCandidate = nil
+
+    for _, key in xmlFile:iterator("modDesc.maps.map") do
+        local relativePlaceablesFilename = xmlFile:getString(key .. "#defaultPlaceablesXMLFilename")
+        if not string.isNilOrWhitespace(relativePlaceablesFilename) then
+            local relativeConfigFilename = xmlFile:getString(key .. "#configFilename")
+            local candidate = {
+                id = xmlFile:getString(key .. "#id"),
+                filename = Utils.getFilename(relativePlaceablesFilename, modDirectory),
+                configFilename = not string.isNilOrWhitespace(relativeConfigFilename) and Utils.getFilename(relativeConfigFilename, modDirectory) or nil
+            }
+            table.insert(candidates, candidate)
+
+            if not string.isNilOrWhitespace(candidate.configFilename) then
+                local mapXmlFile = XMLFile.load("mptMapConfig", candidate.configFilename)
+                if mapXmlFile ~= nil then
+                    local relativeMapI3DFilename = mapXmlFile:getString("map.filename")
+                    local mapI3DFilename = not string.isNilOrWhitespace(relativeMapI3DFilename) and Utils.getFilename(relativeMapI3DFilename, modDirectory) or nil
+                    mapXmlFile:delete()
+
+                    if not string.isNilOrWhitespace(mapI3DFilename) and string.lower(M79Utils.normalizeSlashes(mapI3DFilename)) == normalizedSceneFilename then
+                        matchingCandidate = candidate
+                    end
+                end
+            end
+        end
+    end
+
+    xmlFile:delete()
+
+    local selectedCandidate = matchingCandidate
+    if selectedCandidate == nil and #candidates == 1 then
+        selectedCandidate = candidates[1]
+    end
+    if selectedCandidate == nil then
+        printWarning(string.format("ModPlaceableToolkit: Could not uniquely match scene '%s' to a map in '%s'", tostring(sceneFilename), tostring(modDescFilename)))
+        return false
+    end
+
+    self.settings.modDescFilename = modDescFilename
+    self.settings.placeablesConfigFilename = selectedCandidate.filename
+    self:saveSettings()
+
+    print(string.format("ModPlaceableToolkit: detected placeables.xml for map '%s': %s", tostring(selectedCandidate.id), tostring(selectedCandidate.filename)))
+    return true
 end
 
 function ModPlaceableToolkit:saveSettings()
@@ -230,6 +409,8 @@ function ModPlaceableToolkit:setModExtractFolder(folder)
         self.modExtractFolderText:setValue(folder)
         self:saveSettings()
     end
+
+    self:loadPlaceablesCache()
 end
 
 function ModPlaceableToolkit:setPlaceableConfigFile(filepath)
@@ -239,6 +420,21 @@ function ModPlaceableToolkit:setPlaceableConfigFile(filepath)
         self.placeablesConfigFilenameText:setValue(filepath)
         self:saveSettings()
     end
+
+    self:loadPlaceablesCache()
+end
+
+function ModPlaceableToolkit:loadPlaceablesCache()
+    local result, ok = MPTPlaceablesCache.load(self.settings.placeablesConfigFilename, {
+        modExtractFolder = self.settings.modExtractFolder
+    })
+
+    self.placeablesCache = result.placeablesCache
+    self.placeablesByUniqueId = result.placeablesByUniqueId
+    self.modNames = result.modNames
+    self.validationIssues = result.validationIssues
+
+    return ok
 end
 
 function ModPlaceableToolkit:validatePlaceables()
@@ -376,12 +572,30 @@ end
 
 function ModPlaceableToolkit:createNewUniqueId(node)
     local existingUniqueIds = self:getPreplacedConfigEntries()
+    for _, pendingUniqueId in ipairs(self.pendingUniqueIds) do
+        existingUniqueIds[pendingUniqueId] = true
+    end
+
+    local sceneNodes = {}
+    local duplicateNodes = {}
+    local missingNodes = {}
+    self:fillPreplacedNodes(getRootNode(), sceneNodes, duplicateNodes, missingNodes)
+    for uniqueId, _ in pairs(sceneNodes) do
+        existingUniqueIds[uniqueId] = true
+    end
+    for _, duplicateNode in ipairs(duplicateNodes) do
+        local duplicateUniqueId = getUserAttribute(duplicateNode, "uniqueId")
+        if duplicateUniqueId ~= nil then
+            existingUniqueIds[duplicateUniqueId] = true
+        end
+    end
+
     local rootName = getName(node)
-    local name = rootName
+    local name = string.trim(rootName)
     if not string.startsWith(name, "preplaced_") then
         name = string.format("preplaced_%s", name)
     end
-    local uniqueId = Utils.getUniqueId(rootName, existingUniqueIds, name .. "_")
+    local uniqueId = Utils.getUniqueId(rootName, existingUniqueIds, name .. "_" .. #self.pendingUniqueIds)
     setUserAttribute(node, "uniqueId", UserAttributeType.STRING, uniqueId)
 
     return uniqueId
@@ -499,6 +713,10 @@ function ModPlaceableToolkit:createPlaceable(isReferenced)
 end
 
 function ModPlaceableToolkit:addPendingConfigEntry(uniqueId)
+    if table.find(self.pendingUniqueIds, uniqueId) ~= nil then
+        return
+    end
+
     table.insert(self.pendingUniqueIds, uniqueId)
 end
 
@@ -519,6 +737,7 @@ function ModPlaceableToolkit:removeConfigEntry(uniqueId)
 
     xmlFile:save()
     xmlFile:delete()
+    self:loadPlaceablesCache()
 end
 
 function ModPlaceableToolkit:onSave()
@@ -526,6 +745,10 @@ function ModPlaceableToolkit:onSave()
 end
 
 function ModPlaceableToolkit:saveToXML()
+    if #self.pendingUniqueIds == 0 then
+        return
+    end
+
     local xmlFile = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
     if xmlFile == nil then
         printError("Error: Could not load map placable config file")
@@ -546,6 +769,7 @@ function ModPlaceableToolkit:saveToXML()
 
     xmlFile:save()
     xmlFile:delete()
+    self:loadPlaceablesCache()
 end
 
 function ModPlaceableToolkit:getPreplacedConfigEntries()
@@ -766,6 +990,7 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs)
         return false
     end
 
+    self:loadPlaceablesCache()
     return true
 end
 
@@ -1031,46 +1256,26 @@ function ModPlaceableToolkit:removeModConfigEntry(uniqueId)
 
     xmlFile:save()
     xmlFile:delete()
+    self:loadPlaceablesCache()
 end
 
 function ModPlaceableToolkit:getModPlaceableConfigEntries()
-    local xmlFile = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
-    if xmlFile == nil then
-        printError("Error: Could not load map placable config file")
+    if not self:loadPlaceablesCache() then
+        printError("Error: Could not load map placeables config file")
         return {}
     end
 
     local entries = {}
 
-    for _, key in xmlFile:iterator("placeables.placeable") do
-        local modName = xmlFile:getString(key .. "#modName")
-        if not string.isNilOrWhitespace(modName) then
-            local uid = xmlFile:getString(key .. "#uniqueId")
-            if uid ~= nil then
-                if entries[uid] == nil then
-                    entries[uid] = {
-                        key                         = key,
-                        uniqueId                    = uid,
-                        modName                     = modName,
-                        filename                    = xmlFile:getString(key .. "#filename"),
-                        position                    = xmlFile:getString(key .. "#position"),
-                        rotation                    = xmlFile:getString(key .. "#rotation"),
-                        boughtWithFarmlandOverwrite = xmlFile:getBool(key .. "#boughtWithFarmlandOverwrite"),
-                        canBeDeletedOverwrite       = xmlFile:getBool(key .. "#canBeDeletedOverwrite"),
-                        farmId                      = xmlFile:getInt(key .. "#farmId"),
-                        displayName                 = xmlFile:getString(key .. "#name"),
-                        nameL10nKey                 = xmlFile:getString(key .. "#nameL10nKey")
-                    }
-                else
-                    printError(string.format("Error: duplicate unique id found. Ignoring '%s'", key))
-                end
+    for _, entry in ipairs(self.placeablesCache) do
+        if entry.sourceType == "mod" and not entry.isPreplaced and not string.isNilOrWhitespace(entry.modName) and not string.isNilOrWhitespace(entry.uniqueId) then
+            if entries[entry.uniqueId] == nil then
+                entries[entry.uniqueId] = entry
             else
-                printError(string.format("Error: missing unique id for '%s'", key))
+                printError(string.format("Error: duplicate unique id found. Ignoring '%s'", entry.key))
             end
         end
     end
-
-    xmlFile:delete()
 
     return entries
 end

@@ -1,92 +1,270 @@
 -- Author:Morima79
--- Name:Test
+-- Name:Test ModPlaceableToolkit
 -- Namespace: local
--- Description:Testcode
+-- Description:Non-destructive smoke tests for ModPlaceableToolkit
 -- Icon:
 -- Hide: no
 -- AlwaysLoaded: no
 
-
 source("editorUtils.lua")
 local gamePath = EditorUtils.getGameBasePath()
 if gamePath == nil then
-  return
+    return
 end
 
 source(gamePath .. "dataS/scripts/std.lua")
-source(gamePath .. "dataS/scripts/shared/class.lua")
 source(gamePath .. "dataS/scripts/misc/Logging.lua")
 source(gamePath .. "dataS/scripts/xml/XMLFile.lua")
 source(gamePath .. "dataS/scripts/xml/XMLManager.lua")
 source(gamePath .. "dataS/scripts/Files.lua")
-source(gamePath .. "dataS/scripts/io.lua")
-source(gamePath .. "dataS/scripts/i3d/I3DManager.lua")
-source(gamePath .. "dataS/scripts/CollisionFlag.lua")
 source(gamePath .. "dataS/scripts/utils/Utils.lua")
 
-test = {}
+MPTTest = {
+    passed = 0,
+    failed = 0,
+    skipped = 0
+}
 
-function test.start()
-  if EditorUtils ~= nil then
-    for k, v in pairs(EditorUtils) do
-      -- if type(v) == "function" and string.find(string.lower(k), "zip") then
-      print("EditorUtils." .. k)
-      -- end
+local function assertTrue(value, message)
+    if not value then
+        error(message or "Expected value to be true", 2)
     end
-  end
-
-  if std ~= nil then
-    for k, v in pairs(std) do
-      -- if type(v) == "function" and string.find(string.lower(k), "zip") then
-      print("std." .. k)
-      -- end
-    end
-  end
-
-  if Files ~= nil then
-    for k, v in pairs(Files) do
-      -- if type(v) == "function" and string.find(string.lower(k), "zip") then
-      print("Files." .. k)
-      -- end
-    end
-  else
-    print("Files is nil")
-  end
-
-  if io ~= nil then
-    for k, v in pairs(io) do
-      -- if type(v) == "function" and string.find(string.lower(k), "zip") then
-      print("io." .. k)
-      -- end
-    end
-  else
-    print("io is nil")
-  end
-
-  if I3DManager ~= nil then
-    for k, v in pairs(I3DManager) do
-      -- if type(v) == "function" and string.find(string.lower(k), "zip") then
-      print("I3DManager." .. k)
-      -- end
-    end
-  end
-
-
-  if XMLFile ~= nil then
-    for k, v in pairs(XMLFile) do
-      -- if type(v) == "function" and string.find(string.lower(k), "zip") then
-      print("XMLFile." .. k)
-      -- end
-    end
-  end
-
-  if XMLManager ~= nil then
-    for k, v in pairs(XMLManager) do
-      -- if type(v) == "function" and string.find(string.lower(k), "zip") then
-      print("XMLManager." .. k)
-      -- end
-    end
-  end
 end
 
-test.start()
+local function assertEqual(actual, expected, message)
+    if actual ~= expected then
+        error(string.format("%s (expected=%s, actual=%s)", message or "Values are not equal", tostring(expected), tostring(actual)), 2)
+    end
+end
+
+local function skip(message)
+    return "skip", message
+end
+
+function MPTTest:run(name, callback)
+    local ok, status, detail = xpcall(callback, function(err)
+        return tostring(err)
+    end)
+
+    if not ok then
+        self.failed = self.failed + 1
+        printError(string.format("[MPT TEST] FAIL  %s\n%s", name, tostring(status)))
+    elseif status == "skip" then
+        self.skipped = self.skipped + 1
+        printWarning(string.format("[MPT TEST] SKIP  %s - %s", name, tostring(detail)))
+    else
+        self.passed = self.passed + 1
+        print(string.format("[MPT TEST] PASS  %s", name))
+    end
+end
+
+function MPTTest:testSaveWithoutPendingIds(toolkit)
+    local originalPending = toolkit.pendingUniqueIds
+    local originalLoad = XMLFile.load
+    local loadCalls = 0
+
+    toolkit.pendingUniqueIds = {}
+    XMLFile.load = function(...)
+        loadCalls = loadCalls + 1
+        return originalLoad(...)
+    end
+
+    local ok, err = pcall(function()
+        toolkit:saveToXML()
+        assertEqual(loadCalls, 0, "saveToXML performed XML I/O without pending IDs")
+    end)
+
+    XMLFile.load = originalLoad
+    toolkit.pendingUniqueIds = originalPending
+
+    if not ok then
+        error(err, 0)
+    end
+end
+
+function MPTTest:testPendingIdDeduplication(toolkit)
+    local originalPending = toolkit.pendingUniqueIds
+    toolkit.pendingUniqueIds = {}
+
+    local ok, err = pcall(function()
+        toolkit:addPendingConfigEntry("mptTestDuplicateId")
+        toolkit:addPendingConfigEntry("mptTestDuplicateId")
+        assertEqual(#toolkit.pendingUniqueIds, 1, "Duplicate pending ID was inserted")
+        assertEqual(toolkit.pendingUniqueIds[1], "mptTestDuplicateId", "Unexpected pending ID")
+    end)
+
+    toolkit.pendingUniqueIds = originalPending
+
+    if not ok then
+        error(err, 0)
+    end
+end
+
+function MPTTest:testUniqueIdUsesOccupiedSceneIds(toolkit)
+    local originalPending = toolkit.pendingUniqueIds
+    local originalFillPreplacedNodes = toolkit.fillPreplacedNodes
+    local occupiedIds = {}
+    local firstNode = createTransformGroup("MPT_Test_UniqueId")
+    local secondNode = createTransformGroup("MPT_Test_UniqueId")
+
+    toolkit.pendingUniqueIds = {}
+    toolkit.fillPreplacedNodes = function(_, _, preplacedNodes)
+        for uniqueId, entry in pairs(occupiedIds) do
+            preplacedNodes[uniqueId] = entry
+        end
+    end
+
+    local ok, err = pcall(function()
+        local firstId = toolkit:createNewUniqueId(firstNode)
+        occupiedIds[firstId] = {node = firstNode, uniqueId = firstId}
+        local secondId = toolkit:createNewUniqueId(secondNode)
+
+        assertTrue(not string.isNilOrWhitespace(firstId), "First unique ID is empty")
+        assertTrue(not string.isNilOrWhitespace(secondId), "Second unique ID is empty")
+        assertTrue(firstId ~= secondId, "Occupied Scenegraph ID was reused")
+    end)
+
+    toolkit.fillPreplacedNodes = originalFillPreplacedNodes
+    toolkit.pendingUniqueIds = originalPending
+    delete(firstNode)
+    delete(secondNode)
+
+    if not ok then
+        error(err, 0)
+    end
+end
+
+function MPTTest:testSyntheticCacheClassification()
+    if MPTPlaceablesCache == nil then
+        return skip("MPTPlaceablesCache is not loaded")
+    end
+
+    local filename = getAppDataPath() .. "mpt_placeables_cache_test.xml"
+    if fileExists(filename) then
+        deleteFile(filename)
+    end
+
+    local xmlFile = XMLFile.create("mptTestPlaceables", filename, "placeables")
+    assertTrue(xmlFile ~= nil, "Could not create temporary placeables.xml")
+
+    local function setEntry(index, attributes)
+        local key = string.format("placeables.placeable(%d)", index)
+        for attributeName, value in pairs(attributes) do
+            if type(value) == "boolean" then
+                xmlFile:setBool(key .. "#" .. attributeName, value)
+            else
+                xmlFile:setString(key .. "#" .. attributeName, value)
+            end
+        end
+    end
+
+    setEntry(0, {uniqueId = "mptBase", filename = "$data/placeables/base.xml"})
+    setEntry(1, {uniqueId = "mptMap", filename = "$mapdir$/placeables/map.xml"})
+    setEntry(2, {uniqueId = "mptMod", modName = "FS25_MPT_Test", filename = "$moddir$FS25_MPT_Test/placeable.xml"})
+    setEntry(3, {uniqueId = "mptPreplaced", isPreplaced = true})
+    setEntry(4, {uniqueId = "mptMod", filename = "duplicate.xml"})
+    setEntry(5, {filename = "missingUniqueId.xml"})
+    xmlFile:save()
+    xmlFile:delete()
+
+    local ok, err = pcall(function()
+        local result, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
+        assertTrue(loaded, "Temporary placeables.xml was not loaded")
+        assertEqual(#result.placeablesCache, 6, "Cache entry count differs from XML")
+        assertEqual(result.placeablesCache[1].sourceType, "basegame", "Basegame source classification failed")
+        assertEqual(result.placeablesCache[2].sourceType, "map", "Map source classification failed")
+        assertEqual(result.placeablesCache[3].sourceType, "mod", "Mod source classification failed")
+        assertTrue(result.placeablesCache[4].isPreplaced, "isPreplaced was not read")
+        assertTrue(result.placeablesCache[3].status.duplicateUniqueId, "First duplicate entry was not marked")
+        assertTrue(result.placeablesCache[5].status.duplicateUniqueId, "Second duplicate entry was not marked")
+        assertTrue(result.placeablesCache[6].status.missingUniqueId, "Missing unique ID was not marked")
+    end)
+
+    if fileExists(filename) then
+        deleteFile(filename)
+    end
+
+    if not ok then
+        error(err, 0)
+    end
+end
+
+function MPTTest:testAutomaticPlaceablesDetection(toolkit)
+    local modDescFilename = toolkit:findMapModDescFilename()
+    if string.isNilOrWhitespace(modDescFilename) then
+        return skip("No modDesc.xml found for the current scene")
+    end
+
+    assertTrue(fileExists(modDescFilename), "Detected modDesc.xml does not exist")
+    assertTrue(not string.isNilOrWhitespace(toolkit.settings.placeablesConfigFilename), "No placeables.xml path was configured")
+    assertTrue(fileExists(toolkit.settings.placeablesConfigFilename), "Configured placeables.xml does not exist")
+end
+
+function MPTTest:testCurrentCacheMatchesXml(toolkit)
+    local filename = toolkit.settings.placeablesConfigFilename
+    if string.isNilOrWhitespace(filename) or not fileExists(filename) then
+        return skip("No existing placeables.xml configured")
+    end
+
+    assertTrue(toolkit:loadPlaceablesCache(), "Toolkit could not reload placeables.xml")
+
+    local xmlFile = XMLFile.load("mptTestCurrentPlaceables", filename)
+    assertTrue(xmlFile ~= nil, "Could not open current placeables.xml")
+    local xmlEntryCount = xmlFile:getNumOfElements("placeables.placeable")
+    xmlFile:delete()
+
+    assertEqual(#toolkit.placeablesCache, xmlEntryCount, "Current cache entry count differs from XML")
+
+    local previousModName = nil
+    local seenModNames = {}
+    for _, modName in ipairs(toolkit.modNames) do
+        assertTrue(not seenModNames[modName], "Mod list contains a duplicate: " .. tostring(modName))
+        if previousModName ~= nil then
+            assertTrue(previousModName <= modName, "Mod list is not sorted")
+        end
+        seenModNames[modName] = true
+        previousModName = modName
+    end
+end
+
+function MPTTest:start()
+    print("\n[MPT TEST] Starting ModPlaceableToolkit smoke tests")
+
+    local toolkit = g_currentPlaceableToolkitDialog
+    local toolkitClass = _G["g_modPlaceableToolkitClass"] or ModPlaceableToolkit
+    if toolkitClass == nil then
+        printError("[MPT TEST] ModPlaceableToolkit code is not loaded. Start the toolkit once, then run this test script.")
+        return
+    end
+    if toolkit == nil then
+        toolkit = toolkitClass.newHeadless()
+        print("[MPT TEST] Toolkit window was closed by GE; using a headless test context")
+    end
+
+    self.passed = 0
+    self.failed = 0
+    self.skipped = 0
+
+    self:run("T01 save without pending IDs performs no XML I/O", function()
+        self:testSaveWithoutPendingIds(toolkit)
+    end)
+    self:run("T02 pending IDs are deduplicated", function()
+        self:testPendingIdDeduplication(toolkit)
+    end)
+    self:run("T03 unique IDs include occupied Scenegraph IDs", function()
+        self:testUniqueIdUsesOccupiedSceneIds(toolkit)
+    end)
+    self:run("T04 synthetic cache classification and validation", function()
+        return self:testSyntheticCacheClassification()
+    end)
+    self:run("Automatic modDesc/placeables.xml detection", function()
+        return self:testAutomaticPlaceablesDetection(toolkit)
+    end)
+    self:run("Current placeables cache matches XML", function()
+        return self:testCurrentCacheMatchesXml(toolkit)
+    end)
+
+    print(string.format("[MPT TEST] Finished: %d passed, %d failed, %d skipped\n", self.passed, self.failed, self.skipped))
+end
+
+MPTTest:start()
