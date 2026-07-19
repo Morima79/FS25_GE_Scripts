@@ -1,18 +1,103 @@
 {
     "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+
     "runtime.version": "Lua 5.1",
+
     "workspace.library": [
         "D:\\LS25Workspace\\References\\GIANTS\\FS25_API"
     ],
-    "workspace.checkThirdParty": false,
-    "diagnostics.disable": [
-        "undefined-global",
-        "param-type-mismatch"
+    
+    "runtime.path": [
+        "?.lua",
+        "?/init.lua",
+        "scripts/?.lua",
+        "scripts/?/init.lua"
     ],
+
     "diagnostics.globals": [
-        "g_currentPlaceableToolkitDialog"
+        "Class",
+        "Event",
+        "InitEventClass",
+        "Utils",
+
+        "g_currentMission",
+        "g_server",
+        "g_client",
+        "g_networkManager",
+        "g_messageCenter",
+        "g_i18n",
+        "g_inputBinding",
+        "g_gui",
+        "g_gameSettings",
+        "g_gameStateManager",
+        "g_modManager",
+        "g_addCheatCommands",
+        "g_currentModDirectory",
+        "g_currentModName",
+
+        "source",
+        "addModEventListener",
+        "removeModEventListener",
+
+        "Logging",
+        "XMLFile",
+        "XMLValueType",
+        "FileAccess",
+        "MathUtil",
+        "StringUtil",
+        "TableUtil",
+        "ClassUtil",
+
+        "Mission00",
+        "FSBaseMission",
+        "BaseMission",
+        "BaseMaterial",
+        "BaseObject",
+
+        "FillType",
+        "FruitType",
+        "DensityMapHeightType",
+        "FieldGroundType",
+        "TerrainDeformation",
+
+        "Placeable",
+        "PlaceableUtil",
+        "Vehicle",
+        "VehicleTypeManager",
+        "SpecializationUtil"
     ],
-    "format.defaultConfig": {
-      "max_line_length": "500"
-    }
+
+    "diagnostics.disable": [
+        "lowercase-global",
+        "inject-field",
+        "need-check-nil",
+        "undefined-field",
+        "missing-fields",
+        "duplicate-set-field"
+    ],
+
+    "diagnostics.severity": {
+        "undefined-global": "Hint",
+        "undefined-field": "Hint",
+        "inject-field": "Hint",
+        "need-check-nil": "Hint"
+    },
+
+    "workspace.checkThirdParty": false,
+    "workspace.useGitIgnore": true,
+    "workspace.ignoreDir": [
+        ".git",
+        ".vscode",
+        "backup",
+        "backups",
+        "screenshots",
+        "mapUS",
+        "mapEU",
+        "mapAS"
+    ],
+
+    "completion.callSnippet": "Replace",
+    "completion.keywordSnippet": "Replace",
+
+    "format.enable": false
 }
