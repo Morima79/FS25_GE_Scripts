@@ -1,0 +1,127 @@
+-- Author: Morima79
+-- Name: MPTValidation
+-- Description: Read-only validation and XML backup support for ModPlaceableToolkit
+-- Hide: yes
+-- Version: 1.0.0
+
+MPTValidation = {}
+
+local function isBlank(value)
+    return value == nil or string.isNilOrWhitespace(value)
+end
+
+local function addIssue(result, severity, code, message, entry, node)
+    table.insert(result.issues, {
+        severity = severity,
+        code = code,
+        message = message,
+        uniqueId = entry ~= nil and entry.uniqueId or nil,
+        runtimeKey = entry ~= nil and entry.runtimeKey or nil,
+        entry = entry,
+        node = node
+    })
+    result[severity == "error" and "errors" or "warnings"] = result[severity == "error" and "errors" or "warnings"] + 1
+end
+
+local function transformsDiffer(entry, node)
+    local px, py, pz = M79Utils.parseVec3(entry.position)
+    local rx, ry, rz = M79Utils.parseVec3(entry.rotation)
+    if px == nil or rx == nil then return false end
+    local nx, ny, nz = getWorldTranslation(node)
+    local nrx, nry, nrz = getWorldRotation(node)
+    local epsilonPosition = 0.0005
+    local epsilonRotation = 0.005
+    return math.abs(px - nx) > epsilonPosition or math.abs(py - ny) > epsilonPosition or math.abs(pz - nz) > epsilonPosition
+        or math.abs(rx - M79Utils.radToDeg(nrx)) > epsilonRotation
+        or math.abs(ry - M79Utils.radToDeg(nry)) > epsilonRotation
+        or math.abs(rz - M79Utils.radToDeg(nrz)) > epsilonRotation
+end
+
+local function scanDependencies(toolkit, result)
+    local modDescFilename = toolkit.settings.modDescFilename
+    if isBlank(modDescFilename) or not fileExists(modDescFilename) then return end
+    local xmlFile = XMLFile.load("mptValidationModDesc", modDescFilename)
+    if xmlFile == nil then return end
+
+    local required = {}
+    local ownModName = M79Utils.dirname(M79Utils.normalizeSlashes(modDescFilename)):match("([^/]+)$")
+    for _, entry in ipairs(toolkit.placeablesCache or {}) do
+        if entry.sourceType == "mod" and not isBlank(entry.modName) and entry.modName ~= ownModName then required[entry.modName] = true end
+    end
+    local existing = {}
+    local dependencyRoot = xmlFile:hasProperty("modDesc.dependencies") and "modDesc.dependencies" or "dependencies"
+    for _, key in xmlFile:iterator(dependencyRoot .. ".dependency") do
+        local modName = xmlFile:getString(key)
+        if not isBlank(modName) then existing[modName] = true end
+    end
+    xmlFile:delete()
+
+    for modName, _ in pairs(required) do
+        if not existing[modName] then addIssue(result, "error", "MISSING_DEPENDENCY", "Missing dependency: " .. modName) end
+    end
+    for modName, _ in pairs(existing) do
+        if not required[modName] then addIssue(result, "warning", "UNUSED_DEPENDENCY", "Unused dependency retained: " .. modName) end
+    end
+end
+
+function MPTValidation.scan(toolkit)
+    local result = {issues = {}, errors = 0, warnings = 0}
+    local knownCodes = {}
+    for _, issue in ipairs(toolkit.validationIssues or {}) do
+        addIssue(result, issue.severity or "error", issue.code or "UNKNOWN", issue.message or "Validation issue", (toolkit.placeablesByRuntimeKey or {})[issue.runtimeKey], nil)
+        knownCodes[(issue.code or "UNKNOWN") .. ":" .. tostring(issue.uniqueId or issue.runtimeKey or "")] = true
+    end
+
+    for _, entry in ipairs(toolkit.placeablesCache or {}) do
+        local status = entry.status or {}
+        if status.missingUniqueId and not knownCodes["MISSING_UNIQUE_ID:"] then addIssue(result, "error", "MISSING_UNIQUE_ID", "Entry has no uniqueId", entry) end
+        if status.duplicateUniqueId then addIssue(result, "error", "DUPLICATE_UNIQUE_ID", "Entry uses a duplicate uniqueId", entry) end
+        if status.missingMod then addIssue(result, "error", "MISSING_MOD", "Extracted mod directory is missing", entry) end
+        if not status.previewLoaded then addIssue(result, "warning", "MISSING_PREVIEW", "Placeable is not loaded in the Scenegraph", entry) end
+        if status.previewLoaded and entry.sceneNode ~= nil and entityExists(entry.sceneNode) and transformsDiffer(entry, entry.sceneNode) then
+            addIssue(result, "warning", "TRANSFORM_CHANGED", "Scenegraph transform differs from placeables.xml", entry, entry.sceneNode)
+        end
+    end
+
+    for _, preview in ipairs(MPTPreviewManager.collectPreviewNodes(true)) do
+        local runtimeKey = getUserAttribute(preview.node, "mptRuntimeKey")
+        local uniqueId = getUserAttribute(preview.node, "uniqueId")
+        if (isBlank(runtimeKey) or toolkit.placeablesByRuntimeKey[runtimeKey] == nil) and (isBlank(uniqueId) or toolkit.placeablesByUniqueId[uniqueId] == nil) then
+            addIssue(result, "warning", "ORPHAN_PREVIEW", "Preview has no matching XML entry", nil, preview.node)
+        end
+    end
+
+    local temporaryCount = #MPTPreviewManager.collectPreviewNodes(false)
+    if temporaryCount > 0 then addIssue(result, "error", "TEMP_PREVIEWS_PRESENT", string.format("%d temporary previews must be cleared before release", temporaryCount)) end
+    if MPTPreviewManager.getLegacyRoot() ~= nil then addIssue(result, "warning", "LEGACY_PREVIEW_ROOT", "Legacy ModPlaceables root is present") end
+    scanDependencies(toolkit, result)
+    return result
+end
+
+function MPTValidation.createXmlBackup(filename)
+    if isBlank(filename) or not fileExists(filename) then return nil, "placeables.xml is missing" end
+    local directory = M79Utils.dirname(filename)
+    local backupBase = M79Utils.joinPath(directory, "placeables_bak_" .. getDate("%Y%m%d_%H%M%S"))
+    local backupFilename = backupBase .. ".xml"
+    local suffix = 2
+    while fileExists(backupFilename) do
+        backupFilename = string.format("%s_%d.xml", backupBase, suffix)
+        suffix = suffix + 1
+    end
+
+    -- The GE deliberately restricts io.open to write mode. copyFile is the
+    -- engine-provided binary-safe way to preserve the complete XML document.
+    if type(copyFile) ~= "function" then
+        return nil, "GIANTS copyFile API is not available"
+    end
+
+    local ok, result = pcall(copyFile, filename, backupFilename, false)
+    if not ok then
+        ok, result = pcall(copyFile, filename, backupFilename)
+    end
+    if not ok or result == false or not fileExists(backupFilename) then
+        if fileExists(backupFilename) then deleteFile(backupFilename) end
+        return nil, "Could not copy source XML: " .. tostring(result)
+    end
+    return backupFilename, nil
+end

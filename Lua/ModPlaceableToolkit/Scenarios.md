@@ -93,3 +93,11 @@ Letzter Lauf: 2026-07-19 mit `FS25_TestMapA` – 11 bestanden, 0 fehlgeschlagen,
 - Aktion: Der Test-Runner prüft einen Cache-Eintrag ohne `uniqueId` und erzeugt einen echten Preplaced-Node, der nur über seinen XML-Dateinamen zugeordnet werden kann.
 - Erwartung: Der Eintrag besitzt einen eindeutigen Runtime-Schlüssel. Der vorhandene Preplaced-Node gilt als geladen und wird nicht als temporäre Vorschau dupliziert.
 - Ergebnis: bestanden.
+
+## Phase-5-Smoke-Test
+
+### T10: Read-only Validation und XML-Sicherheit
+
+- Aktion: Der Test-Runner validiert einen synthetischen Eintrag ohne ID und Preview, erstellt ein XML-Backup und synchronisiert einen vorhandenen Eintrag mit geänderten Transformwerten.
+- Erwartung: Der Scan meldet `MISSING_UNIQUE_ID` und `MISSING_PREVIEW`, ohne Daten zu verändern. Das Backup existiert; normaler Sync ändert nur `position` und `rotation`, während Metadaten unverändert bleiben.
+- Ergebnis: bestanden.
