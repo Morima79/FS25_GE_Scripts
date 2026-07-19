@@ -27,7 +27,7 @@ Die folgenden Szenarien beschreiben den vorgesehenen Arbeitsablauf. Die Smoke-Te
 
 ## Sprint-1-Smoke-Tests
 
-Letzter Lauf: 2026-07-19 mit `FS25_TestMapA` – 9 bestanden, 0 fehlgeschlagen, 0 übersprungen. Zusätzlich zu T01–T05 wurden die automatische `modDesc.xml`-/`placeables.xml`-Erkennung, die Cache-Konsistenz, der temporäre Preview-Lifecycle sowie die Phase-3-Pfad- und Parent-Auflösung erfolgreich geprüft.
+Letzter Lauf: 2026-07-19 mit `FS25_TestMapA` – 10 bestanden, 0 fehlgeschlagen, 0 übersprungen. Zusätzlich zu T01–T05 wurden die automatische `modDesc.xml`-/`placeables.xml`-Erkennung, die Cache-Konsistenz, der temporäre Preview-Lifecycle, die Phase-3-Pfad- und Parent-Auflösung sowie das Phase-4-UI-Modell erfolgreich geprüft.
 
 ### T01: Save ohne Pending-IDs
 
@@ -78,4 +78,12 @@ Letzter Lauf: 2026-07-19 mit `FS25_TestMapA` – 9 bestanden, 0 fehlgeschlagen, 
 
 - Aktion: Der Test-Runner erzeugt Parent-, Child- und zyklische Placeable-XMLs. Das Child erbt die Parent-I3D und injiziert einen `deletedNodes`-Pfad. Dieser wird zusätzlich an einem temporären Node ausgeführt.
 - Erwartung: Parent-I3D und Löschpfad werden korrekt geerbt, der Ziel-Node wird gelöscht und der Parent-Zyklus kontrolliert abgewiesen.
+- Ergebnis: bestanden.
+
+## Phase-4-Smoke-Test
+
+### T08: UI-Modell, Quellenfilter und Status
+
+- Aktion: Der Test-Runner erzeugt vier synthetische Basegame-, Map- und Mod-Einträge und baut daraus das Phase-4-UI-Modell auf.
+- Erwartung: `All`, `Basegame`, `Map` und beide Mod-Filter sind vorhanden. Filter, Fehler-/Warnstatus und Statuszusammenfassung liefern konsistente Werte.
 - Ergebnis: bestanden.
