@@ -110,7 +110,6 @@ function ModPlaceableToolkit.new()
     end
 
     self.settings = {
-        modFolder = gamePath,
         modExtractFolder = getAppDataPath() .. "GE_ModCache/",
         placeablesConfigFilename = "",
         lastPlaceableConfig = "",
@@ -149,7 +148,6 @@ function ModPlaceableToolkit.newHeadless()
     self.window = nil
     self.isHeadless = true
     self.settings = {
-        modFolder = gamePath,
         modExtractFolder = getAppDataPath() .. "GE_ModCache/",
         placeablesConfigFilename = "",
         lastPlaceableConfig = "",
@@ -180,7 +178,6 @@ function ModPlaceableToolkit:loadSettings()
         return
     end
 
-    self.settings.modFolder = xmlFile:getString("settings.modFolder", self.settings.modFolder)
     self.settings.modExtractFolder = xmlFile:getString("settings.modExtractFolder", self.settings.modExtractFolder)
     self.settings.placeablesConfigFilename = xmlFile:getString("settings.placeablesConfig", self.settings.placeablesConfigFilename)
     self.settings.lastPlaceableConfig = xmlFile:getString("settings.lastPlaceableConfig", self.settings.lastPlaceableConfig)
@@ -291,7 +288,6 @@ function ModPlaceableToolkit:saveSettings()
         return
     end
 
-    xmlFile:setString("settings.modFolder", self.settings.modFolder)
     xmlFile:setString("settings.modExtractFolder", self.settings.modExtractFolder)
     xmlFile:setString("settings.placeablesConfig", self.settings.placeablesConfigFilename)
     xmlFile:setString("settings.lastPlaceableConfig", self.settings.lastPlaceableConfig)
@@ -313,24 +309,7 @@ function ModPlaceableToolkit:generateLegacyUI()
     local rowSizer = UIRowLayoutSizer.new()
     UIPanel.new(borderSizer, rowSizer, -1, -1, ModPlaceableToolkit.WINDOW_WIDTH, ModPlaceableToolkit.WINDOW_HEIGHT, BorderDirection.ALL, 10, 1)
 
-    local title = UILabel.new(rowSizer, "Mod Folder", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
-    title:setBold(true)
-    UIHorizontalLine.new(rowSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
-
-    local modFolderColumnLayout = UIColumnLayoutSizer.new()
-    UIPanel.new(rowSizer, modFolderColumnLayout, -1, -1, -1, -1, BorderDirection.BOTTOM, 10)
-    self.modFolderText = UITextArea.new(modFolderColumnLayout, self.settings.modFolder, TextAlignment.LEFT, true, false, -1, -1, -1, -1, BorderDirection.RIGHT, 5, 1)
-    local onSelectModFolder = function()
-        local modFolder = openDirDialog(self.settings.modFolder)
-        self:setModFolder(modFolder)
-    end
-    UIButton.new(modFolderColumnLayout, "🗁", onSelectModFolder, nil, -1, -1, 25, -1)
-    local onClearModFolder = function()
-        self:setModFolder(gamePath)
-    end
-    UIButton.new(modFolderColumnLayout, "X", onClearModFolder, nil, -1, -1, 25, -1)
-
-    title = UILabel.new(rowSizer, "Map Placeables Config", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
+    local title = UILabel.new(rowSizer, "Map Placeables Config", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
     title:setBold(true)
     UIHorizontalLine.new(rowSizer, -1, -1, -1, -1, BorderDirection.BOTTOM, 5)
 
@@ -441,19 +420,6 @@ function ModPlaceableToolkit:saveWindowGeometry()
     if windowHeight ~= nil and windowHeight > 0 then self.settings.windowHeight = windowHeight end
     self:saveSettings()
     print(string.format("ModPlaceableToolkit: saved window geometry %d x %d at %d, %d", self.settings.windowWidth, self.settings.windowHeight, self.settings.windowX, self.settings.windowY))
-end
-
-function ModPlaceableToolkit:setModFolder(folder)
-    if string.isNilOrWhitespace(folder) then
-        return false
-    end
-    self.settings.modFolder = folder
-
-    if self.modFolderText ~= nil then
-        self.modFolderText:setValue(folder)
-        self:saveSettings()
-    end
-    return true
 end
 
 function ModPlaceableToolkit:setModExtractFolder(folder)
@@ -855,7 +821,7 @@ function ModPlaceableToolkit:createPlaceable(isReferenced)
     if i3dFilename:sub(1, 1) == "$" then
         i3dFilename = gamePath .. i3dFilename:sub(2)
     else
-        i3dFilename = self.settings.modFolder .. "/" .. i3dFilename
+        i3dFilename = M79Utils.joinPath(M79Utils.dirname(xmlFilename), i3dFilename)
     end
 
     xmlFile:delete()
@@ -1963,7 +1929,7 @@ ModPlaceableToolkit.new()
 -- Funktion 1: Mod auswählen und auspacken
 -- function ModPlaceableToolkit:extractModZipToExtractFolder()
 --     -- ZIP auswählen
---     local zipFile = openFileDialog(self.settings.modFolder, "Mod ZIP|*.zip")
+--     local zipFile = openFileDialog(self.settings.modExtractFolder, "Mod ZIP|*.zip")
 --     if string.isNilOrWhitespace(zipFile) then return end
 --     zipFile = M79Utils.normalizeSlashes(zipFile)
 

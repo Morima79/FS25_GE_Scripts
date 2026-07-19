@@ -44,8 +44,6 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
 
 - `placeablesConfigFilename`  
   Pfad zur **Map/Config `placeables.xml`** (nicht Savegame).
-- `modFolder`  
-  Startordner für die Auswahl von Mod-ZIPs (optional).
 - `modExtractFolder`  
   **Wichtig:** Root-Ordner, in dem Mods **entpackt** liegen sollen, Struktur:
 

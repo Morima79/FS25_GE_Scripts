@@ -508,9 +508,6 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertEqual(severity, "warning", "Unloaded preview did not produce warning status")
     assertEqual(ui:getSummary(), "Status: 4 entries | 2 previews | 1 errors | 1 warnings", "Unexpected Phase 4 summary")
 
-    local originalModFolder = toolkit.settings.modFolder
-    assertTrue(not toolkit:setModFolder(nil), "Cancelled folder selection unexpectedly succeeded")
-    assertEqual(toolkit.settings.modFolder, originalModFolder, "Cancelled folder selection cleared the configured path")
 end
 
 function MPTTest:start()
