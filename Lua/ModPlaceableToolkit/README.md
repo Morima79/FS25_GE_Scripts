@@ -114,6 +114,12 @@ Hinweis: In vielen Editor-Umgebungen ist `os.execute` aus Sicherheitsgründen ni
 - Child-Placeables übernehmen die Parent-I3D; über `parentFile.attributes.set` konfigurierte `deletedNodes` werden aus der Vorschau entfernt.
 - ZIP-Pfade werden erst verwendet, nachdem der rein lesende Capability-Test XML- und I3D-Zugriff bestätigt hat. Das Toolkit entpackt keine ZIP-Dateien.
 
+## Zentrale Übersicht
+
+Die Phase-4-Oberfläche zeigt Quellenfilter und Placeables nebeneinander. Die Toolbar trennt `Reload XML`, `Load Preview`, `Sync selected`, `Sync all`, `Clear Preview Nodes`, Validierung und Dependency-Prüfung. Eine Auswahl springt über die `uniqueId` zum geladenen Preview-Node; nicht geladene Einträge bleiben mit Warn- oder Fehlerstatus sichtbar.
+
+Die Dependency-Prüfung ergänzt fehlende Mod-Abhängigkeiten und schließt die eigene Map-Mod-ID aus. Ungenutzte Dependencies werden nur gemeldet und nicht automatisch entfernt.
+
 Beispiel (neu erstellt):
 
 ```xml

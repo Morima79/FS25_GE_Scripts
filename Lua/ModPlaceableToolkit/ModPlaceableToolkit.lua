@@ -83,6 +83,9 @@ end
 if not sourceToolkitFile("MPTPathResolver.lua") then
     return
 end
+if not sourceToolkitFile("MPTUI.lua") then
+    return
+end
 
 ModPlaceableToolkit = {}
 ModPlaceableToolkit.WINDOW_WIDTH = 600
@@ -110,7 +113,11 @@ function ModPlaceableToolkit.new()
         modFolder = gamePath,
         modExtractFolder = getAppDataPath() .. "GE_ModCache/",
         placeablesConfigFilename = "",
-        lastPlaceableConfig = ""
+        lastPlaceableConfig = "",
+        windowX = -1,
+        windowY = -1,
+        windowWidth = 1050,
+        windowHeight = 1000
     }
 
     self.pendingUniqueIds = {}
@@ -142,7 +149,11 @@ function ModPlaceableToolkit.newHeadless()
         modFolder = gamePath,
         modExtractFolder = getAppDataPath() .. "GE_ModCache/",
         placeablesConfigFilename = "",
-        lastPlaceableConfig = ""
+        lastPlaceableConfig = "",
+        windowX = -1,
+        windowY = -1,
+        windowWidth = 1050,
+        windowHeight = 1000
     }
     self.pendingUniqueIds = {}
     self.placeablesCache = {}
@@ -168,6 +179,10 @@ function ModPlaceableToolkit:loadSettings()
     self.settings.modExtractFolder = xmlFile:getString("settings.modExtractFolder", self.settings.modExtractFolder)
     self.settings.placeablesConfigFilename = xmlFile:getString("settings.placeablesConfig", self.settings.placeablesConfigFilename)
     self.settings.lastPlaceableConfig = xmlFile:getString("settings.lastPlaceableConfig", self.settings.lastPlaceableConfig)
+    self.settings.windowX = xmlFile:getInt("settings.window#x", self.settings.windowX)
+    self.settings.windowY = xmlFile:getInt("settings.window#y", self.settings.windowY)
+    self.settings.windowWidth = xmlFile:getInt("settings.window#width", self.settings.windowWidth)
+    self.settings.windowHeight = xmlFile:getInt("settings.window#height", self.settings.windowHeight)
 
     xmlFile:delete()
 end
@@ -275,12 +290,16 @@ function ModPlaceableToolkit:saveSettings()
     xmlFile:setString("settings.modExtractFolder", self.settings.modExtractFolder)
     xmlFile:setString("settings.placeablesConfig", self.settings.placeablesConfigFilename)
     xmlFile:setString("settings.lastPlaceableConfig", self.settings.lastPlaceableConfig)
+    xmlFile:setInt("settings.window#x", self.settings.windowX)
+    xmlFile:setInt("settings.window#y", self.settings.windowY)
+    xmlFile:setInt("settings.window#width", self.settings.windowWidth)
+    xmlFile:setInt("settings.window#height", self.settings.windowHeight)
 
     xmlFile:save()
     xmlFile:delete()
 end
 
-function ModPlaceableToolkit:generateUI()
+function ModPlaceableToolkit:generateLegacyUI()
     local frameRowSizer = UIRowLayoutSizer.new()
     self.window = UIWindow.new(frameRowSizer, "Mod-Placeable Toolkit")
 
@@ -379,11 +398,18 @@ function ModPlaceableToolkit:generateUI()
     self.window:showWindow()
 end
 
+function ModPlaceableToolkit:generateUI()
+    self.ui = MPTUI.new(self)
+    self.ui:buildWindow()
+    self:printUIIssues()
+end
+
 function ModPlaceableToolkit:close()
     self.window:close()
 end
 
 function ModPlaceableToolkit:onClose()
+    self:saveWindowGeometry()
     if #self.pendingUniqueIds > 0 then
         YesNoDialog.show("Unsaved preplaced placeables?", string.format("Do you want to save them to '%s'?", self.settings.placeablesConfigFilename), function(yes)
             if yes then
@@ -400,13 +426,29 @@ function ModPlaceableToolkit:onClose()
     g_currentPlaceableToolkitDialog = nil
 end
 
+function ModPlaceableToolkit:saveWindowGeometry()
+    if self.window == nil then return end
+    local windowX, windowY = self.window:getPosition()
+    local windowWidth, windowHeight = self.window:getSize()
+    if windowX ~= nil then self.settings.windowX = windowX end
+    if windowY ~= nil then self.settings.windowY = windowY end
+    if windowWidth ~= nil and windowWidth > 0 then self.settings.windowWidth = windowWidth end
+    if windowHeight ~= nil and windowHeight > 0 then self.settings.windowHeight = windowHeight end
+    self:saveSettings()
+    print(string.format("ModPlaceableToolkit: saved window geometry %d x %d at %d, %d", self.settings.windowWidth, self.settings.windowHeight, self.settings.windowX, self.settings.windowY))
+end
+
 function ModPlaceableToolkit:setModFolder(folder)
+    if string.isNilOrWhitespace(folder) then
+        return false
+    end
     self.settings.modFolder = folder
 
     if self.modFolderText ~= nil then
         self.modFolderText:setValue(folder)
         self:saveSettings()
     end
+    return true
 end
 
 function ModPlaceableToolkit:setModExtractFolder(folder)
@@ -446,7 +488,94 @@ function ModPlaceableToolkit:loadPlaceablesCache()
     self.validationIssues = result.validationIssues
     self:refreshPreviewNodeIndex()
 
+    if self.ui ~= nil then
+        self.ui:refreshWidgets()
+    end
+
     return ok
+end
+
+function ModPlaceableToolkit:setUIStatus(message)
+    self.lastUIStatus = message
+    if self.ui ~= nil and self.ui.statusLabel ~= nil then
+        self.ui.statusLabel:setText(message)
+    end
+    print("ModPlaceableToolkit: " .. tostring(message))
+end
+
+function ModPlaceableToolkit:printUIIssues()
+    for _, issue in ipairs(self.validationIssues or {}) do
+        local message = string.format("[%s] %s%s", tostring(issue.code), tostring(issue.message), issue.uniqueId ~= nil and (" | uniqueId=" .. tostring(issue.uniqueId)) or "")
+        if issue.severity == "error" then printError("ModPlaceableToolkit: " .. message) else printWarning("ModPlaceableToolkit: " .. message) end
+    end
+    for _, entry in ipairs(self.placeablesCache or {}) do
+        if entry.status ~= nil and not entry.status.previewLoaded and not entry.status.missingUniqueId and not entry.status.duplicateUniqueId and not entry.status.missingMod and not entry.status.missingXml then
+            printWarning(string.format("ModPlaceableToolkit: [MISSING_PREVIEW] %s | uniqueId=%s", tostring(entry.filename), tostring(entry.uniqueId)))
+        end
+    end
+end
+
+function ModPlaceableToolkit:reloadFromUI()
+    local ok = self:loadPlaceablesCache()
+    self:printUIIssues()
+    self:setUIStatus(ok and self.ui:getSummary() or "Reload failed; see validation issues")
+    return ok
+end
+
+function ModPlaceableToolkit:openPlaceablesXmlFromUI()
+    local filepath = openFileDialog(self.settings.placeablesConfigFilename, "Placeable XML File|*.xml")
+    if string.isNilOrWhitespace(filepath) then return false end
+    self:setPlaceableConfigFile(filepath)
+    self:setUIStatus(self.ui:getSummary())
+    return true
+end
+
+function ModPlaceableToolkit:selectPlaceableFromUI(uniqueId)
+    local node = self.previewNodesByUniqueId[uniqueId]
+    if node ~= nil and entityExists(node) then
+        M79Utils.selectAndRefresh(node)
+        self:setUIStatus("Selected preview " .. tostring(uniqueId))
+        return true
+    end
+    self:setUIStatus("Preview is not loaded: " .. tostring(uniqueId))
+    return false
+end
+
+function ModPlaceableToolkit:loadSelectedPreviewFromUI()
+    local entry = self.placeablesByUniqueId[self.selectedPlaceableUniqueId]
+    if entry == nil then
+        self:setUIStatus("No placeable selected")
+        return false
+    end
+    if entry.sourceType ~= "mod" then
+        self:setUIStatus("Preview loading currently requires a mod placeable")
+        return false
+    end
+    local ok, result = self:recreateModPlaceableNodeFromConfig(entry)
+    self:refreshPreviewNodeIndex()
+    if self.ui ~= nil then self.ui:refreshWidgets() end
+    self:setUIStatus(ok and ("Preview loaded: " .. tostring(entry.uniqueId)) or ("Preview failed: " .. tostring(result)))
+    return ok
+end
+
+function ModPlaceableToolkit:syncSelectedFromUI()
+    local node = self.previewNodesByUniqueId[self.selectedPlaceableUniqueId]
+    if node == nil or not entityExists(node) then
+        self:setUIStatus("Selected preview is not loaded")
+        return false
+    end
+    M79Utils.selectAndRefresh(node)
+    local result, err = self:updateSelectedModPlaceableInXml()
+    self:loadPlaceablesCache()
+    self:setUIStatus(err == nil and "Selected preview synchronized" or tostring(err))
+    return err == nil
+end
+
+function ModPlaceableToolkit:syncAllFromUI()
+    self:updateModPlaceablesPosRot()
+    self:loadPlaceablesCache()
+    self:setUIStatus("All valid loaded previews synchronized")
+    return true
 end
 
 function ModPlaceableToolkit:refreshPreviewNodeIndex()
@@ -1124,6 +1253,7 @@ function ModPlaceableToolkit:importModPlaceableRefAndCreateEntry()
         local ok = self:upsertPlaceableByUniqueIdXML(attrs)
         if ok then
             print("Created map placeable entry for mod placeable: " .. modName .. " - " .. placeableXmlRel)
+            self:CheckDependencies()
         end
     end
 end
@@ -1634,6 +1764,10 @@ function ModPlaceableToolkit:CheckDependencies()
     end
 
     modDescFilename = M79Utils.normalizeSlashes(modDescFilename)
+    local ownModName = M79Utils.dirname(modDescFilename):match("([^/]+)$")
+    if not string.isNilOrWhitespace(ownModName) then
+        requiredMods[ownModName] = nil
+    end
 
     -- 3) modDesc.xml laden
     local md = XMLFile.load("modDesc", modDescFilename)
@@ -1666,24 +1800,11 @@ function ModPlaceableToolkit:CheckDependencies()
         end
     end
 
-    -- 5) Entfernen: (a) nicht mehr benötigt (b) Duplikate
-    local removed = 0
-    table.sort(depEntries, function(a, b)
-        return (a.idx or -1) > (b.idx or -1) -- rückwärts entfernen ist am sichersten
-    end)
-
-    local seen = {}
+    -- 5) Ungenutzte Dependencies nur melden und unverändert behalten
+    local unused = {}
     for _, e in ipairs(depEntries) do
         if not requiredMods[e.name] then
-            md:removeProperty(e.key)
-            removed = removed + 1
-        else
-            if seen[e.name] then
-                md:removeProperty(e.key)
-                removed = removed + 1
-            else
-                seen[e.name] = true
-            end
+            table.insert(unused, e.name)
         end
     end
 
@@ -1714,9 +1835,12 @@ function ModPlaceableToolkit:CheckDependencies()
     md:save()
     md:delete()
 
-    print(string.format("CheckDependencies: modDesc.xml aktualisiert. Added=%d Removed=%d (%s)", added, removed, modDescFilename))
+    for _, modName in ipairs(unused) do
+        printWarning("CheckDependencies: Unused dependency retained: " .. tostring(modName))
+    end
+    print(string.format("CheckDependencies: modDesc.xml aktualisiert. Added=%d Unused=%d (%s)", added, #unused, modDescFilename))
     if MessageBox ~= nil then
-        MessageBox.show("CheckDependencies", string.format("modDesc.xml Dependencies aktualisiert.\nHinzugefügt: %d\nEntfernt: %d", added, removed))
+        MessageBox.show("CheckDependencies", string.format("modDesc.xml Dependencies geprüft.\nHinzugefügt: %d\nUngenutzt (beibehalten): %d", added, #unused))
     end
 end
 

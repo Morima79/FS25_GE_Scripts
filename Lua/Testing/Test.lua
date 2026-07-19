@@ -448,6 +448,35 @@ function MPTTest:testParentPlaceableResolution()
     end
 end
 
+function MPTTest:testPhase4UIModel(toolkit)
+    assertTrue(MPTUI ~= nil, "MPTUI is not loaded")
+    local owner = {
+        modNames = {"FS25_ModA", "FS25_ModB"},
+        placeablesCache = {
+            {uniqueId = "base", filename = "$data/placeables/a.xml", sourceType = "basegame", status = {previewLoaded = true}},
+            {uniqueId = "map", filename = "$mapdir$/b.xml", sourceType = "map", status = {previewLoaded = false}},
+            {uniqueId = "modA", filename = "$moddir$FS25_ModA/c.xml", sourceType = "mod", modName = "FS25_ModA", status = {missingMod = true}},
+            {uniqueId = "modB", filename = "$moddir$FS25_ModB/d.xml", sourceType = "mod", modName = "FS25_ModB", status = {previewLoaded = true}}
+        }
+    }
+    local ui = MPTUI.new(owner)
+    assertEqual(#ui.sources, 5, "Unexpected Phase 4 source filter count")
+    assertEqual(#ui.visibleEntries, 4, "All filter omitted entries")
+    ui:setFilter("FS25_ModA")
+    assertEqual(#ui.visibleEntries, 1, "Mod filter returned wrong entry count")
+    assertEqual(ui.visibleEntries[1].uniqueId, "modA", "Mod filter returned wrong entry")
+    local severity = ui:getEntryStatus(ui.visibleEntries[1])
+    assertEqual(severity, "error", "Missing mod did not produce error status")
+    ui:setFilter("map")
+    severity = ui:getEntryStatus(ui.visibleEntries[1])
+    assertEqual(severity, "warning", "Unloaded preview did not produce warning status")
+    assertEqual(ui:getSummary(), "Status: 4 entries | 2 previews | 1 errors | 1 warnings", "Unexpected Phase 4 summary")
+
+    local originalModFolder = toolkit.settings.modFolder
+    assertTrue(not toolkit:setModFolder(nil), "Cancelled folder selection unexpectedly succeeded")
+    assertEqual(toolkit.settings.modFolder, originalModFolder, "Cancelled folder selection cleared the configured path")
+end
+
 function MPTTest:start()
     print("\n[MPT TEST] Starting ModPlaceableToolkit smoke tests")
 
@@ -492,6 +521,9 @@ function MPTTest:start()
     end)
     self:run("Phase 3 parent placeable resolution", function()
         return self:testParentPlaceableResolution()
+    end)
+    self:run("Phase 4 UI model, filters and status", function()
+        return self:testPhase4UIModel(toolkit)
     end)
 
     print(string.format("[MPT TEST] Finished: %d passed, %d failed, %d skipped\n", self.passed, self.failed, self.skipped))
