@@ -101,3 +101,15 @@ Letzter Lauf: 2026-07-19 mit `FS25_TestMapA` – 11 bestanden, 0 fehlgeschlagen,
 - Aktion: Der Test-Runner validiert einen synthetischen Eintrag ohne ID und Preview, erstellt ein XML-Backup und synchronisiert einen vorhandenen Eintrag mit geänderten Transformwerten.
 - Erwartung: Der Scan meldet `MISSING_UNIQUE_ID` und `MISSING_PREVIEW`, ohne Daten zu verändern. Das Backup existiert; normaler Sync ändert nur `position` und `rotation`, während Metadaten unverändert bleiben.
 - Ergebnis: bestanden.
+
+## Manuelle Release-Tests
+
+Die ausführliche, abharkbare Fassung mit Platz für Bemerkungen befindet sich in `docs/Planning/ModPlaceableToolkit/ManualTestChecklist.md`.
+
+### T12: Preview-Root wird nicht in der Map-I3D gespeichert
+
+- Aktion: Temporäre Vorschauen laden, Map-I3D speichern und nach einem Neustart des GIANTS Editors erneut öffnen.
+- Erwartung: `ModPlaceableToolkit_Temporary` ist nicht Bestandteil der gespeicherten Map-I3D.
+- Ergebnis: bestanden am 2026-07-20.
+
+Hinweis zur Nummerierung: Ein früher möglicherweise vorgesehener ZIP-Extraktionstest entfällt, da ZIP-Unterstützung nicht mehr zum Funktionsumfang gehört. Der Debug-Listener-Test wird deshalb als T15 geführt.

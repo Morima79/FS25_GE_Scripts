@@ -367,7 +367,7 @@ Die Tests müssen im GIANTS Editor mit einer versionierten Test-Map und einer Ko
 | T12 | I3D speichern bei Preview-Root | temporärer Root nicht gespeichert |
 | T13 | fehlende Dependency beim Import | Dependency ergänzt, eigene Map ausgeschlossen |
 | T14 | ungenutzte Dependency | Warnung, keine automatische Löschung |
-| T16 | Debug Draw an, dann Clear/Close | Listener sicher entfernt |
+| T15 | Debug Draw an, dann Clear/Close | Listener sicher entfernt |
 
 Für T08/T09 wird vor und nach dem Lauf ein Text-Diff der XML geprüft. Neben `position` und `rotation` dürfen bei bestehenden Einträgen keine Attribute oder Sub-Tags verändert werden.
 
