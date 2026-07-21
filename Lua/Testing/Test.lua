@@ -186,6 +186,12 @@ function MPTTest:testSyntheticCacheClassification()
         assertTrue(result.placeablesCache[3].status.duplicateUniqueId, "First duplicate entry was not marked")
         assertTrue(result.placeablesCache[5].status.duplicateUniqueId, "Second duplicate entry was not marked")
         assertTrue(result.placeablesCache[6].status.missingUniqueId, "Missing unique ID was not marked")
+        local missingIdIssue = nil
+        for _, issue in ipairs(result.validationIssues) do
+            if issue.code == "MISSING_UNIQUE_ID" then missingIdIssue = issue; break end
+        end
+        assertTrue(missingIdIssue ~= nil, "Missing unique ID issue was not created")
+        assertEqual(missingIdIssue.severity, "warning", "Missing unique ID is not a warning")
         assertEqual(result.placeablesCache[6].runtimeKey, "placeable:5", "Missing-ID entry has no runtime key")
         assertTrue(result.placeablesByRuntimeKey["placeable:5"] == result.placeablesCache[6], "Runtime-key index is inconsistent")
     end)
@@ -249,8 +255,13 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
     }
     local validation = MPTValidation.scan(fakeToolkit)
     local codes = {}
-    for _, issue in ipairs(validation.issues) do codes[issue.code] = true end
+    local missingUniqueIdIssue = nil
+    for _, issue in ipairs(validation.issues) do
+        codes[issue.code] = true
+        if issue.code == "MISSING_UNIQUE_ID" then missingUniqueIdIssue = issue end
+    end
     assertTrue(codes.MISSING_UNIQUE_ID, "Read-only validation missed MISSING_UNIQUE_ID")
+    assertEqual(missingUniqueIdIssue.severity, "warning", "Missing unique ID was treated as a validation error")
     assertTrue(codes.MISSING_PREVIEW, "Read-only validation missed MISSING_PREVIEW")
 
     local testSuffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
@@ -292,6 +303,73 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         assertEqual(name, "Keep metadata", "Normal sync modified metadata")
     end)
     toolkit.settings.placeablesConfigFilename = originalFilename
+    deleteTestFiles({filename, backupFilename})
+    if not ok then error(err, 0) end
+end
+
+function MPTTest:testAddMissingUniqueIds(toolkit)
+    local testSuffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    local filename = getAppDataPath() .. "mpt_missing_unique_ids_test_" .. testSuffix .. ".xml"
+    local backupFilename = nil
+    local original = {
+        filename = toolkit.settings.placeablesConfigFilename,
+        placeablesCache = toolkit.placeablesCache,
+        placeablesByUniqueId = toolkit.placeablesByUniqueId,
+        placeablesByRuntimeKey = toolkit.placeablesByRuntimeKey,
+        modNames = toolkit.modNames,
+        validationIssues = toolkit.validationIssues,
+        previewNodesByUniqueId = toolkit.previewNodesByUniqueId,
+        previewNodesByRuntimeKey = toolkit.previewNodesByRuntimeKey
+    }
+
+    local ok, err = pcall(function()
+        local xmlFile = XMLFile.create("mptMissingUniqueIds", filename, "placeables")
+        assertTrue(xmlFile ~= nil, "Could not create missing-ID test XML")
+        xmlFile:setString("placeables.placeable(0)#filename", "$data/placeables/test.xml")
+        xmlFile:setString("placeables.placeable(0)#position", "1 2 3")
+        xmlFile:setString("placeables.placeable(0)#rotation", "4 5 6")
+        xmlFile:setString("placeables.placeable(1)#filename", "$data/placeables/existing.xml")
+        xmlFile:setString("placeables.placeable(1)#uniqueId", "existingId")
+        xmlFile:setString("placeables.placeable(1)#position", "7 8 9")
+        xmlFile:setString("placeables.placeable(1)#rotation", "10 11 12")
+        xmlFile:save()
+        xmlFile:delete()
+
+        local cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
+        assertTrue(loaded, "Could not load missing-ID test cache")
+        toolkit.settings.placeablesConfigFilename = filename
+        toolkit.placeablesCache = cache.placeablesCache
+        toolkit.placeablesByUniqueId = cache.placeablesByUniqueId
+        toolkit.placeablesByRuntimeKey = cache.placeablesByRuntimeKey
+        toolkit.modNames = cache.modNames
+        toolkit.validationIssues = cache.validationIssues
+
+        local added, result = toolkit:addMissingUniqueIds()
+        assertTrue(added, "Adding missing unique IDs failed: " .. tostring(result))
+        assertEqual(result.added, 1, "Unexpected number of added unique IDs")
+        backupFilename = result.backupFilename
+        assertTrue(not string.isNilOrWhitespace(backupFilename) and fileExists(backupFilename), "Missing-ID backup was not created")
+
+        local resultXml = XMLFile.load("mptMissingUniqueIdsResult", filename)
+        assertTrue(resultXml ~= nil, "Could not reload missing-ID test XML")
+        local generatedId = resultXml:getString("placeables.placeable(0)#uniqueId")
+        assertTrue(not string.isNilOrWhitespace(generatedId), "Generated unique ID is empty")
+        assertTrue(generatedId ~= "existingId", "Generated unique ID collided with an existing ID")
+        assertEqual(resultXml:getString("placeables.placeable(0)#filename"), "$data/placeables/test.xml", "Filename changed while adding unique ID")
+        assertEqual(resultXml:getString("placeables.placeable(0)#position"), "1 2 3", "Position changed while adding unique ID")
+        assertEqual(resultXml:getString("placeables.placeable(0)#rotation"), "4 5 6", "Rotation changed while adding unique ID")
+        assertEqual(resultXml:getString("placeables.placeable(1)#uniqueId"), "existingId", "Existing unique ID was modified")
+        resultXml:delete()
+    end)
+
+    toolkit.settings.placeablesConfigFilename = original.filename
+    toolkit.placeablesCache = original.placeablesCache
+    toolkit.placeablesByUniqueId = original.placeablesByUniqueId
+    toolkit.placeablesByRuntimeKey = original.placeablesByRuntimeKey
+    toolkit.modNames = original.modNames
+    toolkit.validationIssues = original.validationIssues
+    toolkit.previewNodesByUniqueId = original.previewNodesByUniqueId
+    toolkit.previewNodesByRuntimeKey = original.previewNodesByRuntimeKey
     deleteTestFiles({filename, backupFilename})
     if not ok then error(err, 0) end
 end
@@ -638,6 +716,9 @@ function MPTTest:start()
     end)
     self:run("Phase 5 read-only validation and XML safety", function()
         return self:testPhase5ValidationAndXmlSafety(toolkit)
+    end)
+    self:run("Add missing unique IDs with XML safety checks", function()
+        return self:testAddMissingUniqueIds(toolkit)
     end)
 
     print(string.format("[MPT TEST] Finished: %d passed, %d failed, %d skipped\n", self.passed, self.failed, self.skipped))

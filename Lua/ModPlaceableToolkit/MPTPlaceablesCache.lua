@@ -96,7 +96,7 @@ function MPTPlaceablesCache.load(filename, options)
 
         if isBlank(entry.uniqueId) then
             entry.status.missingUniqueId = true
-            addIssue(result, "error", "MISSING_UNIQUE_ID", entry, string.format("Missing uniqueId at %s", key))
+            addIssue(result, "warning", "MISSING_UNIQUE_ID", entry, string.format("Missing uniqueId at %s", key))
         elseif result.placeablesByUniqueId[entry.uniqueId] == nil then
             result.placeablesByUniqueId[entry.uniqueId] = entry
         else
