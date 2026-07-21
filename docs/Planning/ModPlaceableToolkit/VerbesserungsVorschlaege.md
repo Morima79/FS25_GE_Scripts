@@ -27,6 +27,10 @@ Diese Buttons am unteren Rand einfügen
 - Wenn das Toolfenster geöffnet wird und wieder geschlossen, wird es jedesmal etwas grösser. Nach meinem test genau um 59 pixel.  
 Getestet: Einstellung der höhe im `C:\Users\MoriMa\AppData\Local\GIANTS Editor 64bit 10.0.13\modPlaceableToolkit.xml` auf 1100 gesetzt, danach fenster geöffnet und wieder geschlossen, wert ist jetzt 1159.
 
+## Dateien
+
+- Alle Lua Module in einen Ordner Verschieben für eine bessere übersicht.
+
 ## Später
 
 - Wenn im Tree ein placable ausgewählt wird links die details zu den benutzerattributen anzeigen. Damit z.B. das customimage über einen öffnen dialog hinzugefügt werden kann.
