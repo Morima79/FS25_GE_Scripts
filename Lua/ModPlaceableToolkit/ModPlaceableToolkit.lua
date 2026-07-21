@@ -343,8 +343,13 @@ function ModPlaceableToolkit:resetWindowGeometry()
     self.skipWindowGeometrySave = true
     self:saveSettings()
 
+    local closeToolkit = function()
+        self:close()
+    end
     if MessageBox ~= nil then
-        MessageBox.show("Window size reset", "Close and reopen the Mod-Placeable Toolkit to apply the default window size.")
+        MessageBox.show("Window size reset", "The Mod-Placeable Toolkit will close now. Reopen it to apply the default window size.", closeToolkit)
+    else
+        closeToolkit()
     end
 end
 
