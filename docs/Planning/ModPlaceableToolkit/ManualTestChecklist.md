@@ -8,10 +8,10 @@ Diese Checkliste enthält die Tests, die im GIANTS Editor manuell durchgeführt 
 
 - Map/Projekt: ______________________________________________
 - Branch/Commit: ____________________________________________
-- GIANTS-Editor-Version: ____________________________________
-- Tester: ___________________________________________________
+- GIANTS-Editor-Version: **10.0.13**
+- Tester: Morima
 - Datum: ____________________________________________________
-- Sicherheitskopie von `placeables.xml` erstellt: [ ]
+- Sicherheitskopie von `placeables.xml` erstellt: [x] (in Git Versioniert)
 - Arbeitsbaum beziehungsweise Ausgangs-Diff gesichert: [ ]
 
 Ergebniskennzeichnung: `[x]` bestanden, `[ ]` offen, `[!]` fehlgeschlagen, `[-]` nicht anwendbar.
