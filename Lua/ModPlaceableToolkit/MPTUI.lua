@@ -42,8 +42,11 @@ end
 
 function MPTUI:getEntryStatus(entry)
     local status = entry.status or {}
-    if status.missingUniqueId or status.duplicateUniqueId or status.missingMod or status.missingXml then
+    if status.duplicateUniqueId or status.missingMod or status.missingXml then
         return "error", "ERROR"
+    end
+    if status.missingUniqueId then
+        return "warning", "MISSING ID"
     end
     if not status.previewLoaded then
         return "warning", "NOT LOADED"
@@ -240,6 +243,7 @@ function MPTUI:buildWindow()
     local statusRow = UIColumnLayoutSizer.new()
     UIPanel.new(rows, statusRow, -1, -1, -1, 24, BorderDirection.NONE, 0)
     self.statusLabel = UILabel.new(statusRow, self:getSummary(), false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.RIGHT, 8, 1)
+    UIButton.new(statusRow, "Add Missing Unique IDs", function() owner:promptAddMissingUniqueIds() end, owner, -1, -1, 180, -1, BorderDirection.RIGHT, 5)
     UIButton.new(statusRow, "Reset Window Size", function() owner:resetWindowGeometry() end, owner, -1, -1, 150, -1)
     self:refreshWidgets()
     owner.window:setOnCloseCallback(function() owner:onClose() end)

@@ -74,7 +74,7 @@ function MPTValidation.scan(toolkit)
 
     for _, entry in ipairs(toolkit.placeablesCache or {}) do
         local status = entry.status or {}
-        if status.missingUniqueId and not knownCodes["MISSING_UNIQUE_ID:"] then addIssue(result, "error", "MISSING_UNIQUE_ID", "Entry has no uniqueId", entry) end
+        if status.missingUniqueId and not knownCodes["MISSING_UNIQUE_ID:"] then addIssue(result, "warning", "MISSING_UNIQUE_ID", "Entry has no uniqueId", entry) end
         if status.duplicateUniqueId then addIssue(result, "error", "DUPLICATE_UNIQUE_ID", "Entry uses a duplicate uniqueId", entry) end
         if status.missingMod then addIssue(result, "error", "MISSING_MOD", "Extracted mod directory is missing", entry) end
         if not status.previewLoaded then addIssue(result, "warning", "MISSING_PREVIEW", "Placeable is not loaded in the Scenegraph", entry) end

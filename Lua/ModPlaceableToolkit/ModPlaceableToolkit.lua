@@ -439,7 +439,11 @@ function ModPlaceableToolkit:runReadOnlyValidation()
     end
     local summary = string.format("Validation finished: %d errors, %d warnings", result.errors, result.warnings)
     self:setUIStatus(summary)
-    if MessageBox ~= nil then MessageBox.show("ModPlaceableToolkit validation", summary .. "\n\nNo XML or Scenegraph changes were made.") end
+    if self:getMissingUniqueIdCount() > 0 then
+        self:promptAddMissingUniqueIds(summary .. "\n\n")
+    elseif MessageBox ~= nil then
+        MessageBox.show("ModPlaceableToolkit validation", summary .. "\n\nNo XML or Scenegraph changes were made.")
+    end
     return result
 end
 
@@ -499,6 +503,115 @@ function ModPlaceableToolkit:syncAllFromUI()
     self:updateModPlaceablesPosRot()
     self:loadPlaceablesCache()
     self:setUIStatus("All valid loaded previews synchronized")
+    return true
+end
+
+function ModPlaceableToolkit:getMissingUniqueIdCount()
+    local count = 0
+    for _, entry in ipairs(self.placeablesCache or {}) do
+        if entry.status ~= nil and entry.status.missingUniqueId then
+            count = count + 1
+        end
+    end
+    return count
+end
+
+local function cachedEntryStillMatches(xmlFile, entry)
+    if entry == nil or string.isNilOrWhitespace(entry.key) or not xmlFile:hasProperty(entry.key) then
+        return false, "XML entry no longer exists: " .. tostring(entry ~= nil and entry.key or nil)
+    end
+    if not string.isNilOrWhitespace(xmlFile:getString(entry.key .. "#uniqueId")) then
+        return false, "XML entry already has a uniqueId: " .. tostring(entry.key)
+    end
+
+    local attributes = {"filename", "position", "rotation"}
+    for _, attribute in ipairs(attributes) do
+        local currentValue = xmlFile:getString(entry.key .. "#" .. attribute)
+        if currentValue ~= entry[attribute] then
+            return false, string.format("XML entry changed at %s#%s", entry.key, attribute)
+        end
+    end
+    return true, nil
+end
+
+function ModPlaceableToolkit:addMissingUniqueIds()
+    local missingEntries = {}
+    for _, entry in ipairs(self.placeablesCache or {}) do
+        if entry.status ~= nil and entry.status.missingUniqueId then
+            table.insert(missingEntries, entry)
+        end
+    end
+    if #missingEntries == 0 then
+        return true, {added = 0, backupFilename = nil}
+    end
+
+    local function verifyEntries()
+        local xmlFile = XMLFile.load("mptVerifyMissingUniqueIds", self.settings.placeablesConfigFilename)
+        if xmlFile == nil then return false, "Could not load map placeables XML" end
+        for _, entry in ipairs(missingEntries) do
+            local matches, matchError = cachedEntryStillMatches(xmlFile, entry)
+            if not matches then
+                xmlFile:delete()
+                return false, matchError
+            end
+        end
+        xmlFile:delete()
+        return true, nil
+    end
+
+    local verified, verifyError = verifyEntries()
+    if not verified then return false, verifyError end
+
+    local backupFilename, backupError = MPTValidation.createXmlBackup(self.settings.placeablesConfigFilename)
+    if backupFilename == nil then return false, "Backup failed: " .. tostring(backupError) end
+
+    verified, verifyError = verifyEntries()
+    if not verified then return false, verifyError end
+
+    local xmlFile = XMLFile.load("mptAddMissingUniqueIds", self.settings.placeablesConfigFilename)
+    if xmlFile == nil then return false, "Could not reload map placeables XML" end
+    local existingUniqueIds = {}
+    for _, key in xmlFile:iterator("placeables.placeable") do
+        local uniqueId = xmlFile:getString(key .. "#uniqueId")
+        if not string.isNilOrWhitespace(uniqueId) then existingUniqueIds[uniqueId] = true end
+    end
+
+    for _, entry in ipairs(missingEntries) do
+        local matches, matchError = cachedEntryStillMatches(xmlFile, entry)
+        if not matches then
+            xmlFile:delete()
+            return false, matchError
+        end
+        local identity = table.concat({entry.filename or "", entry.position or "", entry.rotation or "", entry.key}, "|")
+        local uniqueId = Utils.getUniqueId(identity, existingUniqueIds, "placeable")
+        xmlFile:setString(entry.key .. "#uniqueId", uniqueId)
+        existingUniqueIds[uniqueId] = true
+    end
+    xmlFile:save()
+    xmlFile:delete()
+    self:loadPlaceablesCache()
+    return true, {added = #missingEntries, backupFilename = backupFilename}
+end
+
+function ModPlaceableToolkit:promptAddMissingUniqueIds(messagePrefix)
+    local missingCount = self:getMissingUniqueIdCount()
+    if missingCount == 0 then
+        if MessageBox ~= nil then MessageBox.show("Unique IDs", "All placeables already have a uniqueId.") end
+        return false
+    end
+
+    YesNoDialog.show("Add missing unique IDs?", string.format("%sAdd a generated uniqueId to %d placeable entries?\n\nThe filename, position and rotation are verified and an XML backup is created first.", messagePrefix or "", missingCount), function(yes)
+        if not yes then return end
+        local ok, result = self:addMissingUniqueIds()
+        if ok then
+            local message = string.format("Added %d unique IDs.\n\nBackup: %s", result.added, tostring(result.backupFilename))
+            self:setUIStatus(string.format("Added %d missing unique IDs", result.added))
+            if MessageBox ~= nil then MessageBox.show("Unique IDs added", message) end
+        else
+            self:setUIStatus("Adding unique IDs failed: " .. tostring(result))
+            if MessageBox ~= nil then MessageBox.show("Unique IDs not changed", tostring(result)) end
+        end
+    end)
     return true
 end
 
