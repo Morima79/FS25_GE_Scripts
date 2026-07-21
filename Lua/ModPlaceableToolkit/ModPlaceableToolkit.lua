@@ -93,6 +93,10 @@ end
 ModPlaceableToolkit = {}
 ModPlaceableToolkit.WINDOW_WIDTH = 600
 ModPlaceableToolkit.WINDOW_HEIGHT = -1
+ModPlaceableToolkit.DEFAULT_WINDOW_X = -1
+ModPlaceableToolkit.DEFAULT_WINDOW_Y = -1
+ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH = 1166
+ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT = 1059
 
 ModPlaceableToolkit.SETTINGS_PATH = getAppDataPath() .. "modPlaceableToolkit.xml"
 ModPlaceableToolkit.MOD_GRP_NAME = "ModPlaceables"
@@ -116,10 +120,10 @@ function ModPlaceableToolkit.new()
         modExtractFolder = getAppDataPath() .. "GE_ModCache/",
         placeablesConfigFilename = "",
         lastPlaceableConfig = "",
-        windowX = -1,
-        windowY = -1,
-        windowWidth = 1050,
-        windowHeight = 1000
+        windowX = ModPlaceableToolkit.DEFAULT_WINDOW_X,
+        windowY = ModPlaceableToolkit.DEFAULT_WINDOW_Y,
+        windowWidth = ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH,
+        windowHeight = ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT
     }
 
     self.pendingUniqueIds = {}
@@ -154,10 +158,10 @@ function ModPlaceableToolkit.newHeadless()
         modExtractFolder = getAppDataPath() .. "GE_ModCache/",
         placeablesConfigFilename = "",
         lastPlaceableConfig = "",
-        windowX = -1,
-        windowY = -1,
-        windowWidth = 1050,
-        windowHeight = 1000
+        windowX = ModPlaceableToolkit.DEFAULT_WINDOW_X,
+        windowY = ModPlaceableToolkit.DEFAULT_WINDOW_Y,
+        windowWidth = ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH,
+        windowHeight = ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT
     }
     self.pendingUniqueIds = {}
     self.placeablesCache = {}
@@ -314,7 +318,9 @@ function ModPlaceableToolkit:close()
 end
 
 function ModPlaceableToolkit:onClose()
-    self:saveWindowGeometry()
+    if not self.skipWindowGeometrySave then
+        self:saveWindowGeometry()
+    end
     if #self.pendingUniqueIds > 0 then
         YesNoDialog.show("Unsaved preplaced placeables?", string.format("Do you want to save them to '%s'?", self.settings.placeablesConfigFilename), function(yes)
             if yes then
@@ -329,6 +335,17 @@ function ModPlaceableToolkit:onClose()
     end
 
     g_currentPlaceableToolkitDialog = nil
+end
+
+function ModPlaceableToolkit:resetWindowGeometry()
+    self.settings.windowWidth = ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH
+    self.settings.windowHeight = ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT
+    self.skipWindowGeometrySave = true
+    self:saveSettings()
+
+    if MessageBox ~= nil then
+        MessageBox.show("Window size reset", "Close and reopen the Mod-Placeable Toolkit to apply the default window size.")
+    end
 end
 
 function ModPlaceableToolkit:saveWindowGeometry()

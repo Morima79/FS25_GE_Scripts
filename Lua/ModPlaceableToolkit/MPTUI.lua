@@ -6,6 +6,10 @@
 
 MPTUI = {}
 MPTUI.__index = MPTUI
+MPTUI.LIST_MINIMUM_HEIGHT = 780
+MPTUI.WINDOW_FIXED_HEIGHT = 279
+MPTUI.PATH_FIELD_MINIMUM_WIDTH = 650
+MPTUI.WINDOW_PATH_FIELD_OFFSET = 161
 
 MPTUI.STATUS_COLORS = {
     error = {0.85, 0.15, 0.15},
@@ -168,28 +172,33 @@ function MPTUI:buildWindow()
 
     local settings = UIRowLayoutSizer.new()
     UIPanel.new(rows, settings, -1, -1, -1, 62, BorderDirection.BOTTOM, 8)
+    local pathFieldWidth = math.max(MPTUI.PATH_FIELD_MINIMUM_WIDTH, (owner.settings.windowWidth or 1050) - MPTUI.WINDOW_PATH_FIELD_OFFSET)
     local xmlSettings = UIColumnLayoutSizer.new()
     UIPanel.new(settings, xmlSettings, -1, -1, -1, 26, BorderDirection.BOTTOM, 3)
-    owner.placeablesConfigFilenameText = UITextArea.new(xmlSettings, owner.settings.placeablesConfigFilename, TextAlignment.LEFT, true, false, -1, -1, 850, -1, BorderDirection.RIGHT, 5, 1)
+    owner.placeablesConfigFilenameText = UITextArea.new(xmlSettings, owner.settings.placeablesConfigFilename, TextAlignment.LEFT, true, false, -1, -1, pathFieldWidth, -1, BorderDirection.RIGHT, 5, 1)
     UIButton.new(xmlSettings, "Browse XML", function() owner:openPlaceablesXmlFromUI() end, owner, -1, -1, 120, -1)
     local extractSettings = UIColumnLayoutSizer.new()
     UIPanel.new(settings, extractSettings, -1, -1, -1, 26, BorderDirection.NONE, 0)
-    owner.modExtractFolderText = UITextArea.new(extractSettings, owner.settings.modExtractFolder, TextAlignment.LEFT, true, false, -1, -1, 850, -1, BorderDirection.RIGHT, 5, 1)
+    owner.modExtractFolderText = UITextArea.new(extractSettings, owner.settings.modExtractFolder, TextAlignment.LEFT, true, false, -1, -1, pathFieldWidth, -1, BorderDirection.RIGHT, 5, 1)
     UIButton.new(extractSettings, "Extract Folder", function()
         local folder = openDirDialog(owner.settings.modExtractFolder)
         if not isBlank(folder) then owner:setModExtractFolder(folder) end
     end, owner, -1, -1, 120, -1)
 
     local lists = UIColumnLayoutSizer.new()
-    local savedListHeight = (owner.settings.windowHeight or 1000) - 220
-    local listMinimumHeight = math.max(780, savedListHeight)
-    UIPanel.new(rows, lists, -1, -1, -1, listMinimumHeight, BorderDirection.BOTTOM, 8, 1)
+    -- UIWindow is fitted to its child layout. Account for the fixed controls,
+    -- borders and title bar so the resulting outer size matches the saved size.
+    local listHeight = math.max(MPTUI.LIST_MINIMUM_HEIGHT, (owner.settings.windowHeight or 1000) - MPTUI.WINDOW_FIXED_HEIGHT)
+    UIPanel.new(rows, lists, -1, -1, -1, listHeight, BorderDirection.BOTTOM, 8, 1)
     self.sourceList = UIList.new(lists, -1, -1, 220, -1, BorderDirection.RIGHT, 5, 0)
     self.placeableList = UITree.new(lists, "Placeables", -1, -1, -1, -1, BorderDirection.NONE, 1, 1)
     self.sourceList:setOnChangeCallback(function() self:onSourceChanged() end, self)
     self.placeableList:setOnItemSelectCallback(function() self:onPlaceableChanged() end)
 
-    self.statusLabel = UILabel.new(rows, self:getSummary(), false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 24)
+    local statusRow = UIColumnLayoutSizer.new()
+    UIPanel.new(rows, statusRow, -1, -1, -1, 24, BorderDirection.NONE, 0)
+    self.statusLabel = UILabel.new(statusRow, self:getSummary(), false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.RIGHT, 8, 1)
+    UIButton.new(statusRow, "Reset Window Size", function() owner:resetWindowGeometry() end, owner, -1, -1, 150, -1)
     self:refreshWidgets()
     owner.window:setOnCloseCallback(function() owner:onClose() end)
     owner.window:showWindow()
