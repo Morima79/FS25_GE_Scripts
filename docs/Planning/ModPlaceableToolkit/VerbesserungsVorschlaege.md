@@ -11,12 +11,12 @@ Diese Buttons am unteren Rand einfügen
 - Button Open Xml durch import Savegame Placeable XML ersetzen. übernimmt alle placeables die in der map placeable noch fehlen.
 - Button zum hinzufügen von mod Placeables durch auswählen einer xml aus den extrahierten mods.
 - Eventuell die Toolbar mit den Buttons anstatt oben, am linken rand vertikal anordnen.
-- Zusätzliches benutzerattribut Hinzufügen für das ´\<customImage filename="..." />´
+- Zusätzliches benutzerattribut Hinzufügen für das `<customImage filename="..." />`
 - Button eventuell durch farben besser erkennbar machen, oder mit farben gruppieren.
 
 ## Workflow
 
-- Fehlende ´uniqueId´ ist eigentlich kein Fehler. Wenn die Karte im Spiel das erste mal gespeichert wird, werden die fehlenden uniqueId automatisch ergänzt. Bei der validierung sollte gfragt werden ob fehlende uniqueId ergänzt werden sollen. optional eventuell schon beim laden. Oder ein neuer Button um fehlende uniqueId zu ergänzen.
+- Fehlende `uniqueId` ist eigentlich kein Fehler. Wenn die Karte im Spiel das erste mal gespeichert wird, werden die fehlenden `uniqueId` automatisch ergänzt. Bei der validierung sollte gfragt werden ob fehlende `uniqueId` ergänzt werden sollen. optional eventuell schon beim laden. Oder ein neuer Button um fehlende `uniqueId` zu ergänzen.
 - Laden und anzeigen der Zäune ist für mich wichtig, wird in die erste Version aufgenommen
 - Zusätzlich herausfinden ob die Zäune der Preplaced Basegame Ställen auch geladen werden können.
 - Herausfinden ob das RiceField korrekt positioniert werden kann.
@@ -25,7 +25,7 @@ Diese Buttons am unteren Rand einfügen
 ## Fehler
 
 - Wenn das Toolfenster geöffnet wird und wieder geschlossen, wird es jedesmal etwas grösser. Nach meinem test genau um 59 pixel.  
-Getestet: Einstellung der höhe im C:\Users\MoriMa\AppData\Local\GIANTS Editor 64bit 10.0.13\modPlaceableToolkit.xml auf 1100 gesetzt, danach fenster geöffnet und wieder geschlossen, wert ist jetzt 1159.
+Getestet: Einstellung der höhe im `C:\Users\MoriMa\AppData\Local\GIANTS Editor 64bit 10.0.13\modPlaceableToolkit.xml` auf 1100 gesetzt, danach fenster geöffnet und wieder geschlossen, wert ist jetzt 1159.
 
 ## Später
 
