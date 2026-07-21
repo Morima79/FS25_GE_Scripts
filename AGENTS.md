@@ -1,5 +1,10 @@
 # Repository-Regeln
 
+## Allgemein
+
+- Du kannst mich Duzen "Du".
+- Bitte Deutsch Schweiz verwenden, kein `ß` sondern `ss`.
+
 ## Commits
 
 Vor dem Commit sind die Zeilenenden zu prüfen, bevorzugt wird ´CRLF´.
