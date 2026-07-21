@@ -9,13 +9,20 @@ MPTUI.__index = MPTUI
 MPTUI.LIST_MINIMUM_HEIGHT = 780
 MPTUI.WINDOW_FIXED_HEIGHT = 279
 MPTUI.PATH_FIELD_MINIMUM_WIDTH = 650
-MPTUI.WINDOW_PATH_FIELD_OFFSET = 161
+MPTUI.WINDOW_PATH_FIELD_OFFSET = 166
+MPTUI.PATH_LABEL_WIDTH = 145
 
 MPTUI.STATUS_COLORS = {
-    error = {0.85, 0.15, 0.15},
-    warning = {0.9, 0.55, 0.1},
-    ready = {0.1, 0.65, 0.2},
-    selected = {0.15, 0.4, 0.9}
+    error = {1, 0.84, 0.84},
+    warning = {1, 0.94, 0.76},
+    ready = {0.84, 0.96, 0.84},
+    selected = {0.82, 0.9, 1}
+}
+
+MPTUI.BUTTON_GROUP_COLORS = {
+    data = {0.86, 0.92, 1},
+    selected = {0.86, 0.96, 0.86},
+    all = {1, 0.93, 0.82}
 }
 
 local function isBlank(value)
@@ -94,6 +101,14 @@ function MPTUI:getSummary()
     return string.format("Status: %d entries | %d previews | %d errors | %d warnings", #(self.toolkit.placeablesCache or {}), previews, errors, warnings)
 end
 
+function MPTUI:getSourceListTitle()
+    return string.format("Sources (%d)", #self.sources)
+end
+
+function MPTUI:getPlaceableListTitle()
+    return string.format("Placeables (%d / %d)", #self.visibleEntries, #(self.toolkit.placeablesCache or {}))
+end
+
 function MPTUI:formatEntry(entry)
     local _, statusLabel = self:getEntryStatus(entry)
     local name = entry.displayName or entry.nameL10nKey or ""
@@ -128,6 +143,8 @@ function MPTUI:refreshWidgets(refreshSources)
         self.placeableList:scrollToTop()
     end
     if self.statusLabel ~= nil then self.statusLabel:setText(self:getSummary()) end
+    if self.sourceListLabel ~= nil then self.sourceListLabel:setText(self:getSourceListTitle()) end
+    if self.placeableListLabel ~= nil then self.placeableListLabel:setText(self:getPlaceableListTitle()) end
     self.rebuildingWidgets = false
 end
 
@@ -159,26 +176,45 @@ function MPTUI:buildWindow()
     local rows = UIRowLayoutSizer.new()
     UIPanel.new(border, rows, -1, -1, -1, -1, BorderDirection.ALL, 10, 1)
 
-    local toolbar = UIGridSizer.new(4, 2, 4, 4)
+    local toolbar = UIColumnLayoutSizer.new()
     UIPanel.new(rows, toolbar, -1, -1, -1, 110, BorderDirection.BOTTOM, 8)
-    UIButton.new(toolbar, "Reload XML", function() owner:reloadFromUI() end, owner)
-    UIButton.new(toolbar, "Open XML", function() owner:openPlaceablesXmlFromUI() end, owner)
-    UIButton.new(toolbar, "Load Preview", function() owner:loadSelectedPreviewFromUI() end, owner)
-    UIButton.new(toolbar, "Sync selected", function() owner:syncSelectedFromUI() end, owner)
-    UIButton.new(toolbar, "Sync all", function() owner:syncAllFromUI() end, owner)
-    UIButton.new(toolbar, "Clear Preview Nodes", function() owner:clearTemporaryPreviewNodes(true) end, owner)
-    UIButton.new(toolbar, "Validate", function() owner:runReadOnlyValidation() end, owner)
-    UIButton.new(toolbar, "Dependencies", function() owner:CheckDependencies() end, owner)
+
+    local function addButtonGroup(title, color, actions, borderDirection)
+        local group = UIRowLayoutSizer.new()
+        UIPanel.new(toolbar, group, -1, -1, -1, -1, borderDirection, 8, 1)
+        UILabel.new(group, title, false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, -1, 22, BorderDirection.BOTTOM, 3)
+        for _, action in ipairs(actions) do
+            local button = UIButton.new(group, action.label, action.callback, owner, -1, -1, -1, 24, BorderDirection.BOTTOM, 3)
+            button:setBackgroundColor(color[1], color[2], color[3], 1)
+        end
+    end
+
+    addButtonGroup("Data", MPTUI.BUTTON_GROUP_COLORS.data, {
+        {label = "Reload XML Data", callback = function() owner:reloadFromUI() end},
+        {label = "Select Map XML", callback = function() owner:openPlaceablesXmlFromUI() end},
+        {label = "Validate Data", callback = function() owner:runReadOnlyValidation() end}
+    }, BorderDirection.RIGHT)
+    addButtonGroup("Selected Placeable", MPTUI.BUTTON_GROUP_COLORS.selected, {
+        {label = "Load Selected Preview", callback = function() owner:loadSelectedPreviewFromUI() end},
+        {label = "Save Selected Transform", callback = function() owner:syncSelectedFromUI() end}
+    }, BorderDirection.RIGHT)
+    addButtonGroup("All Placeables", MPTUI.BUTTON_GROUP_COLORS.all, {
+        {label = "Save All Transforms", callback = function() owner:syncAllFromUI() end},
+        {label = "Clear All Previews", callback = function() owner:clearTemporaryPreviewNodes(true) end},
+        {label = "Update Dependencies", callback = function() owner:CheckDependencies() end}
+    }, BorderDirection.NONE)
 
     local settings = UIRowLayoutSizer.new()
     UIPanel.new(rows, settings, -1, -1, -1, 62, BorderDirection.BOTTOM, 8)
-    local pathFieldWidth = math.max(MPTUI.PATH_FIELD_MINIMUM_WIDTH, (owner.settings.windowWidth or 1050) - MPTUI.WINDOW_PATH_FIELD_OFFSET)
+    local pathFieldWidth = math.max(MPTUI.PATH_FIELD_MINIMUM_WIDTH - MPTUI.PATH_LABEL_WIDTH, (owner.settings.windowWidth or 1050) - MPTUI.WINDOW_PATH_FIELD_OFFSET - MPTUI.PATH_LABEL_WIDTH)
     local xmlSettings = UIColumnLayoutSizer.new()
     UIPanel.new(settings, xmlSettings, -1, -1, -1, 26, BorderDirection.BOTTOM, 3)
+    UILabel.new(xmlSettings, "Map placeables XML", false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, MPTUI.PATH_LABEL_WIDTH, -1, BorderDirection.RIGHT, 5)
     owner.placeablesConfigFilenameText = UITextArea.new(xmlSettings, owner.settings.placeablesConfigFilename, TextAlignment.LEFT, true, false, -1, -1, pathFieldWidth, -1, BorderDirection.RIGHT, 5, 1)
     UIButton.new(xmlSettings, "Browse XML", function() owner:openPlaceablesXmlFromUI() end, owner, -1, -1, 120, -1)
     local extractSettings = UIColumnLayoutSizer.new()
     UIPanel.new(settings, extractSettings, -1, -1, -1, 26, BorderDirection.NONE, 0)
+    UILabel.new(extractSettings, "Extracted mods folder", false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, MPTUI.PATH_LABEL_WIDTH, -1, BorderDirection.RIGHT, 5)
     owner.modExtractFolderText = UITextArea.new(extractSettings, owner.settings.modExtractFolder, TextAlignment.LEFT, true, false, -1, -1, pathFieldWidth, -1, BorderDirection.RIGHT, 5, 1)
     UIButton.new(extractSettings, "Extract Folder", function()
         local folder = openDirDialog(owner.settings.modExtractFolder)
@@ -190,8 +226,14 @@ function MPTUI:buildWindow()
     -- borders and title bar so the resulting outer size matches the saved size.
     local listHeight = math.max(MPTUI.LIST_MINIMUM_HEIGHT, (owner.settings.windowHeight or 1000) - MPTUI.WINDOW_FIXED_HEIGHT)
     UIPanel.new(rows, lists, -1, -1, -1, listHeight, BorderDirection.BOTTOM, 8, 1)
-    self.sourceList = UIList.new(lists, -1, -1, 220, -1, BorderDirection.RIGHT, 5, 0)
-    self.placeableList = UITree.new(lists, "Placeables", -1, -1, -1, -1, BorderDirection.NONE, 1, 1)
+    local sourceColumn = UIRowLayoutSizer.new()
+    UIPanel.new(lists, sourceColumn, -1, -1, 220, -1, BorderDirection.RIGHT, 5, 0)
+    self.sourceListLabel = UILabel.new(sourceColumn, self:getSourceListTitle(), false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, -1, 24, BorderDirection.BOTTOM, 3)
+    self.sourceList = UIList.new(sourceColumn, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
+    local placeableColumn = UIRowLayoutSizer.new()
+    UIPanel.new(lists, placeableColumn, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
+    self.placeableListLabel = UILabel.new(placeableColumn, self:getPlaceableListTitle(), false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, -1, 24, BorderDirection.BOTTOM, 3)
+    self.placeableList = UITree.new(placeableColumn, "Placeables", -1, -1, -1, -1, BorderDirection.NONE, 1, 1)
     self.sourceList:setOnChangeCallback(function() self:onSourceChanged() end, self)
     self.placeableList:setOnItemSelectCallback(function() self:onPlaceableChanged() end)
 
