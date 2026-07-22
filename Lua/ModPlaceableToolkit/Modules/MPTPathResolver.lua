@@ -148,6 +148,37 @@ function MPTPathResolver.resolvePlaceableXml(entry, context)
     return MPTPathResolver.resolveFile(entry.filename or entry.xmlFilename, context)
 end
 
+function MPTPathResolver.resolveHusbandryFence(placeableXmlFilename, context)
+    if isBlank(placeableXmlFilename) then
+        return nil, nil, "Placeable XML filename is empty"
+    end
+
+    local xmlId = loadXMLFile("mptHusbandryFence", placeableXmlFilename)
+    if xmlId == nil or xmlId == 0 or not hasXMLProperty(xmlId, "placeable") then
+        if xmlId ~= nil and xmlId ~= 0 then delete(xmlId) end
+        return nil, nil, "Invalid placeable XML: " .. tostring(placeableXmlFilename)
+    end
+    local rawFenceFilename = getXMLString(xmlId, "placeable.husbandry.fence#xmlFilename")
+    delete(xmlId)
+    if isBlank(rawFenceFilename) then
+        return nil, nil, "Husbandry fence XML is not configured in " .. tostring(placeableXmlFilename)
+    end
+
+    local fenceContext = {}
+    for key, value in pairs(context or {}) do fenceContext[key] = value end
+    fenceContext.relativeBaseDirectory = M79Utils.dirname(placeableXmlFilename)
+    local resolvedFenceXml, _, resolveError = MPTPathResolver.resolveFile(rawFenceFilename, fenceContext)
+    if resolvedFenceXml == nil then
+        return nil, nil, resolveError
+    end
+
+    local definition, definitionError = MPTPathResolver.resolvePlaceableDefinition(resolvedFenceXml, context)
+    if definition == nil then
+        return nil, nil, definitionError
+    end
+    return definition, resolvedFenceXml, nil
+end
+
 local function readDeletedNodes(xmlId)
     local deletedNodes = {}
     local seen = {}

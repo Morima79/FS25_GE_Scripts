@@ -1,6 +1,6 @@
 -- Author: Morima79
 -- Name: MPTFencePreview
--- Description: Temporary newFence geometry previews for ModPlaceableToolkit
+-- Description: Temporary newFence and husbandry-fence geometry previews for ModPlaceableToolkit
 -- Hide: yes
 -- Version: 1.0.0
 
@@ -274,8 +274,9 @@ end
 
 function MPTFencePreview.draw(toolkit)
     local entry = toolkit.placeablesByRuntimeKey ~= nil and toolkit.placeablesByRuntimeKey[toolkit.selectedPlaceableRuntimeKey] or nil
-    if entry ~= nil and entry.isFence and entry.status ~= nil and entry.status.previewLoaded then
-        for _, segment in ipairs(entry.fenceSegments or {}) do
+    if entry ~= nil and (entry.isFence or entry.hasHusbandryFence) and entry.status ~= nil and entry.status.previewLoaded then
+        local segments = entry.isFence and entry.fenceSegments or entry.husbandryFenceSegments
+        for _, segment in ipairs(segments or {}) do
             drawFenceSegment(segment)
         end
     end
@@ -294,8 +295,10 @@ function MPTFencePreview.removeDrawListener(toolkit)
     end
 end
 
-function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition)
-    if entry == nil or definition == nil or entry.fenceSegments == nil or #entry.fenceSegments == 0 then
+function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition, options)
+    options = options or {}
+    local segments = options.segments or (entry ~= nil and entry.fenceSegments) or {}
+    if entry == nil or definition == nil or #segments == 0 then
         return nil, {"Fence entry has no segments"}
     end
 
@@ -308,12 +311,13 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition)
     if sourceGroup == nil then
         return nil, {"Could not create fence source group"}
     end
-    local wrapperName = MPTPreviewManager.PREVIEW_PREFIX .. "fence_" .. tostring(entry.uniqueId or entry.runtimeKey)
+    local runtimeKey = options.runtimeKey or entry.runtimeKey
+    local wrapperName = MPTPreviewManager.PREVIEW_PREFIX .. (options.namePrefix or "fence_") .. tostring(entry.uniqueId or runtimeKey)
     local wrapper = createTransformGroup(wrapperName)
     link(sourceGroup, wrapper)
     MPTPreviewManager.applyPreviewAttributes(wrapper, {
-        runtimeKey = entry.runtimeKey,
-        uniqueId = entry.uniqueId,
+        runtimeKey = runtimeKey,
+        uniqueId = options.auxiliary and nil or entry.uniqueId,
         modName = entry.modName,
         xmlFilename = entry.filename,
         placeablesXmlIndex = entry.index,
@@ -323,6 +327,7 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition)
     })
     setUserAttribute(wrapper, "mptFencePreview", UserAttributeType.BOOLEAN, true)
     setUserAttribute(wrapper, "mptReadOnly", UserAttributeType.BOOLEAN, true)
+    if options.auxiliary then setUserAttribute(wrapper, "mptAuxiliaryPreview", UserAttributeType.BOOLEAN, true) end
     setLockedGroup(wrapper, true)
 
     local selectionNode = createTransformGroup("fenceSelection")
@@ -336,14 +341,14 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition)
     end
 
     local warnings = {}
-    for segmentIndex, segment in ipairs(entry.fenceSegments) do
+    for segmentIndex, segment in ipairs(segments) do
         local data = fenceData[segment.id]
         if data == nil then
             addWarning(warnings, string.format("Fence segment definition '%s' not found", tostring(segment.id)))
         else
             local segmentNode = createTransformGroup(string.format("segment%02d", segmentIndex))
             link(wrapper, segmentNode)
-            local nextSegment = entry.fenceSegments[segmentIndex + 1]
+            local nextSegment = segments[segmentIndex + 1]
             local nextData = nextSegment ~= nil and fenceData[nextSegment.id] or nil
             createSegmentGeometry(segment, nextSegment, data, nextData, segmentNode, cache, warnings, segmentIndex)
         end
