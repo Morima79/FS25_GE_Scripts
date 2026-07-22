@@ -27,7 +27,7 @@ Die folgenden Szenarien beschreiben den vorgesehenen Arbeitsablauf. Die Smoke-Te
 
 ## Sprint-1-Smoke-Tests
 
-Letzter Lauf: 2026-07-19 mit `FS25_TestMapA` – 11 bestanden, 0 fehlgeschlagen, 0 übersprungen. Zusätzlich zu T01–T05 wurden die automatische `modDesc.xml`-/`placeables.xml`-Erkennung, die Cache-Konsistenz, der temporäre Preview-Lifecycle, die Phase-3-Pfad- und Parent-Auflösung, das Phase-4-UI-Modell sowie Runtime-Schlüssel und Preplaced-Erkennung erfolgreich geprüft.
+Letzter Lauf: 2026-07-22 mit `FS25_TestMapA` – 13 bestanden, 0 fehlgeschlagen, 0 übersprungen. Geprüft wurden T01–T04, die automatische `modDesc.xml`-/`placeables.xml`-Erkennung, die Cache-Konsistenz, der temporäre Preview-Lifecycle, die Pfad-, Parent- und `i3dMappings`-Auflösung, das Phase-4-UI-Modell, Runtime-Schlüssel und Preplaced-Erkennung, die Phase-5-Validierung und XML-Sicherheit sowie das sichere Ergänzen fehlender `uniqueId`s. Der anschliessende frische Preview-Ladevorgang endete mit 43 geladenen, 44 bereits vorhandenen und 0 fehlgeschlagenen Einträgen; dabei traten weder `deletedNodes`- noch UI-Ausrichtungsfehler auf.
 
 ### T01: Save ohne Pending-IDs
 

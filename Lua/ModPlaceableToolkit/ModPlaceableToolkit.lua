@@ -71,22 +71,22 @@ local function sourceToolkitFile(filename)
     return false
 end
 
-if not sourceToolkitFile("M79Utils.lua") then
+if not sourceToolkitFile("Modules/M79Utils.lua") then
     return
 end
-if not sourceToolkitFile("MPTPlaceablesCache.lua") then
+if not sourceToolkitFile("Modules/MPTPlaceablesCache.lua") then
     return
 end
-if not sourceToolkitFile("MPTPreviewManager.lua") then
+if not sourceToolkitFile("Modules/MPTPreviewManager.lua") then
     return
 end
-if not sourceToolkitFile("MPTPathResolver.lua") then
+if not sourceToolkitFile("Modules/MPTPathResolver.lua") then
     return
 end
-if not sourceToolkitFile("MPTUI.lua") then
+if not sourceToolkitFile("Modules/MPTUI.lua") then
     return
 end
-if not sourceToolkitFile("MPTValidation.lua") then
+if not sourceToolkitFile("Modules/MPTValidation.lua") then
     return
 end
 
@@ -874,7 +874,7 @@ local function loadXmlAndImportI3dNode(toolkit, entry, placeableXmlAbs, modRoot)
         return nil
     end
 
-    local warnings = MPTPathResolver.applyDeletedNodes(i3dRef, definition.deletedNodes)
+    local warnings = MPTPathResolver.applyDeletedNodes(i3dRef, definition.deletedNodes, definition.i3dMappings)
     for _, warning in ipairs(warnings) do
         printWarning(string.format("ModPlaceableToolkit: %s (%s)", warning, tostring(resolvedXml)))
     end
