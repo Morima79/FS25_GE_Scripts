@@ -27,6 +27,15 @@
 - Herausfinden, ob das `RiceField` korrekt positioniert werden kann.
 - Ermitteln, ob sich die Position eines Placeables geändert hat, damit beim Schliessen des Fensters eine Meldung angezeigt wird, die fragt, ob die Positionen jetzt in die XML übernommen werden sollen. Das Gleiche gilt für hinzugefügte Placeables, falls diese nicht sofort zur XML hinzugefügt werden.
 
+## Zaunpunkte verschieben
+
+- Aus zusammenhängenden Segmenten logische Steuerpunkte erzeugen. Ein innerer Punkt entspricht gleichzeitig `end` des vorherigen und `start` des nächsten Segments.
+- Steuerpunkte eindeutig als `fencePoint_###_joint` benennen und getrennt von der sichtbaren `pole01`-/`pole02`-Geometrie ablegen.
+- Zunächst nur eindeutige innere Verbindungspunkte verschiebbar machen. Start-, End-, Tor- und unterbrochene Punkte bleiben gesperrt.
+- Beim Übernehmen eines verschobenen Steuerpunkts beide betroffenen Segmentkoordinaten aktualisieren und nur die Zaungeometrie neu aufbauen. Auswahl und Steuerpunkt bleiben dabei erhalten.
+- Die Vorschau zuerst über einen Button aktualisieren; eine verzögerte Live-Aktualisierung kann später ergänzt werden.
+- Das Zurückschreiben in die `placeables.xml` separat umsetzen: Originalwerte prüfen, Backup erstellen und beide Koordinaten gemeinsam speichern.
+
 ## Fehler
 
 - **Fixed** Wenn das Toolfenster geöffnet und wieder geschlossen wird, wird es jedes Mal etwas grösser. Nach meinem Test genau um 59 Pixel.
