@@ -1,0 +1,355 @@
+-- Author: Morima79
+-- Name: MPTFencePreview
+-- Description: Temporary newFence geometry previews for ModPlaceableToolkit
+-- Hide: yes
+-- Version: 1.0.0
+
+MPTFencePreview = {}
+
+local function isBlank(value)
+    return value == nil or string.isNilOrWhitespace(value)
+end
+
+local function addWarning(warnings, message)
+    table.insert(warnings, message)
+end
+
+local function readFenceData(xmlFilename, i3dMappings)
+    local xmlFile = XMLFile.load("mptFenceDefinition", xmlFilename)
+    if xmlFile == nil then
+        return nil, "Could not load fence XML: " .. tostring(xmlFilename)
+    end
+
+    local fenceData = {}
+    local segmentIndex = 0
+    local segmentKey = string.format("placeable.fence.segment(%d)", segmentIndex)
+    while xmlFile:hasProperty(segmentKey) do
+        local id = xmlFile:getString(segmentKey .. "#id")
+        local className = xmlFile:getString(segmentKey .. "#class") or "FenceSegment"
+        if not isBlank(id) then
+            if className == "FenceGate" then
+                local nodeName = xmlFile:getString(segmentKey .. ".gate#node")
+                fenceData[id] = {
+                    class = className,
+                    nodeName = nodeName,
+                    nodePath = not isBlank(nodeName) and i3dMappings[nodeName] or nil,
+                    length = xmlFile:getFloat(segmentKey .. ".gate#length") or 2
+                }
+            else
+                local data = {
+                    class = "FenceSegment",
+                    poles = {},
+                    panels = {},
+                    maxScale = xmlFile:getFloat(segmentKey .. ".panels#maxScale") or 1.3
+                }
+
+                local poleIndex = 0
+                local poleKey = string.format("%s.poles.pole(%d)", segmentKey, poleIndex)
+                while xmlFile:hasProperty(poleKey) do
+                    local nodeName = xmlFile:getString(poleKey .. "#node")
+                    local nodePath = not isBlank(nodeName) and i3dMappings[nodeName] or nil
+                    if not isBlank(nodePath) then
+                        table.insert(data.poles, {nodeName = nodeName, nodePath = nodePath})
+                    end
+                    poleIndex = poleIndex + 1
+                    poleKey = string.format("%s.poles.pole(%d)", segmentKey, poleIndex)
+                end
+
+                local panelIndex = 0
+                local panelKey = string.format("%s.panels.panel(%d)", segmentKey, panelIndex)
+                while xmlFile:hasProperty(panelKey) do
+                    local nodeName = xmlFile:getString(panelKey .. "#node")
+                    local nodePath = not isBlank(nodeName) and i3dMappings[nodeName] or nil
+                    if not isBlank(nodePath) then
+                        table.insert(data.panels, {
+                            nodeName = nodeName,
+                            nodePath = nodePath,
+                            length = xmlFile:getFloat(panelKey .. "#length") or 2
+                        })
+                    end
+                    panelIndex = panelIndex + 1
+                    panelKey = string.format("%s.panels.panel(%d)", segmentKey, panelIndex)
+                end
+                fenceData[id] = data
+            end
+        end
+        segmentIndex = segmentIndex + 1
+        segmentKey = string.format("placeable.fence.segment(%d)", segmentIndex)
+    end
+
+    xmlFile:delete()
+    return fenceData, nil
+end
+
+local function createFenceCache(i3dFilename, parent)
+    local cache = createTransformGroup("mptFenceCache")
+    link(parent, cache)
+    local i3dRoot = loadI3DFile(i3dFilename)
+    if i3dRoot == nil or i3dRoot == 0 then
+        delete(cache)
+        return nil
+    end
+    link(cache, i3dRoot)
+    return cache
+end
+
+local function cloneMappedNode(cache, nodePath, target)
+    if cache == nil or cache == 0 or isBlank(nodePath) then
+        return nil
+    end
+    local node = getChildAt(cache, 0)
+    if node == nil or node == 0 then
+        return nil
+    end
+    for indexText in tostring(nodePath):gmatch("%d+") do
+        local index = tonumber(indexText)
+        if index == nil or index < 0 or index >= getNumOfChildren(node) then
+            return nil
+        end
+        node = getChildAt(node, index)
+        if node == nil or node == 0 then
+            return nil
+        end
+    end
+    local clonedNode = clone(node, false, false, true)
+    link(target, clonedNode)
+    return clonedNode
+end
+
+local function applyYOffsetRecursive(node, yOffset)
+    if node == nil or node == 0 then
+        return
+    end
+    if getHasClassId(node, ClassIds.SHAPE) then
+        local ok, numMaterials = pcall(getNumOfMaterials, node)
+        if ok then
+            for materialIndex = 0, numMaterials - 1 do
+                pcall(setShaderParameter, node, "yOffset", yOffset, 0, 0, 0, false, materialIndex)
+            end
+        end
+    end
+    for childIndex = 0, getNumOfChildren(node) - 1 do
+        applyYOffsetRecursive(getChildAt(node, childIndex), yOffset)
+    end
+end
+
+local function chooseVariant(values, index)
+    if values == nil or #values == 0 then
+        return nil
+    end
+    return values[((index - 1) % #values) + 1]
+end
+
+local function createSegmentGeometry(segment, nextSegment, data, nextData, segmentNode, cache, warnings, segmentIndex)
+    local sx, sy, sz = M79Utils.parseVec3(segment.start)
+    local ex, ey, ez = M79Utils.parseVec3(segment["end"])
+    if sx == nil or ex == nil then
+        addWarning(warnings, string.format("Fence segment %d has invalid start/end coordinates", segmentIndex))
+        return
+    end
+
+    local dx, dy, dz = ex - sx, ey - sy, ez - sz
+    local segmentLength = math.sqrt(dx * dx + dy * dy + dz * dz)
+    if segmentLength <= 0.0001 then
+        addWarning(warnings, string.format("Fence segment %d has zero length", segmentIndex))
+        return
+    end
+    local rotationY = math.atan2(dx, dz)
+
+    if data.class == "FenceGate" then
+        local gate = cloneMappedNode(cache, data.nodePath, segmentNode)
+        if gate == nil then
+            addWarning(warnings, string.format("Fence gate mapping not found for '%s'", tostring(segment.id)))
+            return
+        end
+        setTranslation(gate, sx, sy, sz)
+        setRotation(gate, 0, rotationY, 0)
+        return
+    end
+
+    if data.panels == nil or #data.panels == 0 then
+        addWarning(warnings, string.format("Fence segment definition '%s' has no panels", tostring(segment.id)))
+        return
+    end
+
+    local baseLength = data.panels[1].length or 2
+    local maxScale = data.maxScale or 1.3
+    local minScale = 1 / maxScale
+    local panelCount = math.floor(segmentLength / baseLength)
+    local rest = segmentLength - panelCount * baseLength
+    local scales = {}
+    if panelCount == 0 then
+        scales[1] = math.max(minScale, math.min(maxScale, segmentLength / baseLength))
+    elseif rest == 0 then
+        for index = 1, panelCount do scales[index] = 1 end
+    elseif rest >= baseLength * minScale then
+        for index = 1, panelCount do scales[index] = 1 end
+        table.insert(scales, rest / baseLength)
+    else
+        for index = 1, panelCount - 1 do scales[index] = 1 end
+        scales[panelCount] = math.max(minScale, math.min(maxScale, (baseLength + rest) / baseLength))
+    end
+
+    local currentX, currentY, currentZ = sx, sy, sz
+    for panelIndex, scale in ipairs(scales) do
+        local usedLength = baseLength * scale
+        local step = usedLength / segmentLength
+        local panelDef = chooseVariant(data.panels, segmentIndex + panelIndex - 1)
+        local panel = cloneMappedNode(cache, panelDef.nodePath, segmentNode)
+        if panel ~= nil then
+            setTranslation(panel, currentX, currentY, currentZ)
+            setRotation(panel, 0, rotationY, 0)
+            setScale(panel, 1, 1, scale)
+            applyYOffsetRecursive(panel, dy * step)
+        end
+
+        local poleDef = chooseVariant(data.poles, segmentIndex + panelIndex - 1)
+        if poleDef ~= nil then
+            local pole = cloneMappedNode(cache, poleDef.nodePath, segmentNode)
+            if pole ~= nil then
+                setTranslation(pole, currentX, currentY, currentZ)
+                setRotation(pole, 0, rotationY, 0)
+            end
+        end
+
+        currentX = currentX + dx * step
+        currentY = currentY + dy * step
+        currentZ = currentZ + dz * step
+    end
+
+    local placeEndPole = true
+    if nextSegment ~= nil and (nextData == nil or nextData.class ~= "FenceGate") then
+        local nsx, nsy, nsz = M79Utils.parseVec3(nextSegment.start)
+        if nsx ~= nil and math.abs(ex - nsx) < 0.001 and math.abs(ey - nsy) < 0.001 and math.abs(ez - nsz) < 0.001 then
+            placeEndPole = false
+        end
+    end
+    local endPoleDef = chooseVariant(data.poles, segmentIndex + #scales)
+    if placeEndPole and endPoleDef ~= nil then
+        local endPole = cloneMappedNode(cache, endPoleDef.nodePath, segmentNode)
+        if endPole ~= nil then
+            setTranslation(endPole, ex, ey, ez)
+            setRotation(endPole, 0, rotationY, 0)
+        end
+    end
+end
+
+local function drawFenceSegment(segment)
+    local sx, sy, sz = M79Utils.parseVec3(segment.start)
+    local ex, ey, ez = M79Utils.parseVec3(segment["end"])
+    if sx == nil or ex == nil then
+        return
+    end
+    local dx, dy, dz = ex - sx, ey - sy, ez - sz
+    local length = math.sqrt(dx * dx + dy * dy + dz * dz)
+    if length <= 0.001 then
+        return
+    end
+
+    local ndx, ndz = dx / length, dz / length
+    local halfWidth, height = 0.125, 2
+    local b1x, b1y, b1z = sx - ndz * halfWidth, sy, sz + ndx * halfWidth
+    local b2x, b2y, b2z = sx + ndz * halfWidth, sy, sz - ndx * halfWidth
+    local b3x, b3y, b3z = ex + ndz * halfWidth, ey, ez - ndx * halfWidth
+    local b4x, b4y, b4z = ex - ndz * halfWidth, ey, ez + ndx * halfWidth
+    local t1x, t1y, t1z = b1x, b1y + height, b1z
+    local t2x, t2y, t2z = b2x, b2y + height, b2z
+    local t3x, t3y, t3z = b3x, b3y + height, b3z
+    local t4x, t4y, t4z = b4x, b4y + height, b4z
+    local r, g, b = 0, 0.8, 1
+
+    drawDebugLine(b1x,b1y,b1z, r,g,b, b2x,b2y,b2z, r,g,b, false)
+    drawDebugLine(b2x,b2y,b2z, r,g,b, b3x,b3y,b3z, r,g,b, false)
+    drawDebugLine(b3x,b3y,b3z, r,g,b, b4x,b4y,b4z, r,g,b, false)
+    drawDebugLine(b4x,b4y,b4z, r,g,b, b1x,b1y,b1z, r,g,b, false)
+    drawDebugLine(t1x,t1y,t1z, r,g,b, t2x,t2y,t2z, r,g,b, false)
+    drawDebugLine(t2x,t2y,t2z, r,g,b, t3x,t3y,t3z, r,g,b, false)
+    drawDebugLine(t3x,t3y,t3z, r,g,b, t4x,t4y,t4z, r,g,b, false)
+    drawDebugLine(t4x,t4y,t4z, r,g,b, t1x,t1y,t1z, r,g,b, false)
+    drawDebugLine(b1x,b1y,b1z, r,g,b, t1x,t1y,t1z, r,g,b, false)
+    drawDebugLine(b2x,b2y,b2z, r,g,b, t2x,t2y,t2z, r,g,b, false)
+    drawDebugLine(b3x,b3y,b3z, r,g,b, t3x,t3y,t3z, r,g,b, false)
+    drawDebugLine(b4x,b4y,b4z, r,g,b, t4x,t4y,t4z, r,g,b, false)
+end
+
+function MPTFencePreview.draw(toolkit)
+    local entry = toolkit.placeablesByRuntimeKey ~= nil and toolkit.placeablesByRuntimeKey[toolkit.selectedPlaceableRuntimeKey] or nil
+    if entry ~= nil and entry.isFence and entry.status ~= nil and entry.status.previewLoaded then
+        for _, segment in ipairs(entry.fenceSegments or {}) do
+            drawFenceSegment(segment)
+        end
+    end
+end
+
+function MPTFencePreview.ensureDrawListener(toolkit)
+    if toolkit.fenceDrawListener == nil then
+        toolkit.fenceDrawListener = addDrawListener("mptFencePreviewDraw", toolkit, MPTFencePreview.draw)
+    end
+end
+
+function MPTFencePreview.removeDrawListener(toolkit)
+    if toolkit.fenceDrawListener ~= nil then
+        removeDrawListener(toolkit.fenceDrawListener)
+        toolkit.fenceDrawListener = nil
+    end
+end
+
+function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition)
+    if entry == nil or definition == nil or entry.fenceSegments == nil or #entry.fenceSegments == 0 then
+        return nil, {"Fence entry has no segments"}
+    end
+
+    local fenceData, fenceDataError = readFenceData(resolvedXmlFilename, definition.i3dMappings or {})
+    if fenceData == nil then
+        return nil, {fenceDataError}
+    end
+
+    local sourceGroup = MPTPreviewManager.getOrCreateSourceGroup(entry)
+    if sourceGroup == nil then
+        return nil, {"Could not create fence source group"}
+    end
+    local wrapperName = MPTPreviewManager.PREVIEW_PREFIX .. "fence_" .. tostring(entry.uniqueId or entry.runtimeKey)
+    local wrapper = createTransformGroup(wrapperName)
+    link(sourceGroup, wrapper)
+    MPTPreviewManager.applyPreviewAttributes(wrapper, {
+        runtimeKey = entry.runtimeKey,
+        uniqueId = entry.uniqueId,
+        modName = entry.modName,
+        xmlFilename = entry.filename,
+        placeablesXmlIndex = entry.index,
+        sourceType = entry.sourceType,
+        displayName = entry.displayName,
+        nameL10nKey = entry.nameL10nKey
+    })
+    setUserAttribute(wrapper, "mptFencePreview", UserAttributeType.BOOLEAN, true)
+    setUserAttribute(wrapper, "mptReadOnly", UserAttributeType.BOOLEAN, true)
+    setLockedGroup(wrapper, true)
+
+    local selectionNode = createTransformGroup("fenceSelection")
+    link(wrapper, selectionNode)
+    setUserAttribute(selectionNode, "mptFenceSelection", UserAttributeType.BOOLEAN, true)
+
+    local cache = createFenceCache(definition.i3dFilename, wrapper)
+    if cache == nil then
+        delete(wrapper)
+        return nil, {"Fence I3D could not be loaded: " .. tostring(definition.i3dFilename)}
+    end
+
+    local warnings = {}
+    for segmentIndex, segment in ipairs(entry.fenceSegments) do
+        local data = fenceData[segment.id]
+        if data == nil then
+            addWarning(warnings, string.format("Fence segment definition '%s' not found", tostring(segment.id)))
+        else
+            local segmentNode = createTransformGroup(string.format("segment%02d", segmentIndex))
+            link(wrapper, segmentNode)
+            local nextSegment = entry.fenceSegments[segmentIndex + 1]
+            local nextData = nextSegment ~= nil and fenceData[nextSegment.id] or nil
+            createSegmentGeometry(segment, nextSegment, data, nextData, segmentNode, cache, warnings, segmentIndex)
+        end
+    end
+    delete(cache)
+    MPTFencePreview.ensureDrawListener(toolkit)
+    refreshViewport(true)
+    return wrapper, warnings
+end

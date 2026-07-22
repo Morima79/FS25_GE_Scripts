@@ -172,13 +172,17 @@ function MPTTest:testSyntheticCacheClassification()
     setEntry(3, {uniqueId = "mptPreplaced", isPreplaced = true})
     setEntry(4, {uniqueId = "mptMod", filename = "duplicate.xml"})
     setEntry(5, {filename = "missingUniqueId.xml"})
+    setEntry(6, {uniqueId = "mptFence", filename = "$data/placeables/fence.xml"})
+    xmlFile:setString("placeables.placeable(6).newFence.segment(0)#start", "1 2 3")
+    xmlFile:setString("placeables.placeable(6).newFence.segment(0)#end", "4 5 6")
+    xmlFile:setString("placeables.placeable(6).newFence.segment(0)#id", "SEGMENT")
     xmlFile:save()
     xmlFile:delete()
 
     local ok, err = pcall(function()
         local result, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
         assertTrue(loaded, "Temporary placeables.xml was not loaded")
-        assertEqual(#result.placeablesCache, 6, "Cache entry count differs from XML")
+        assertEqual(#result.placeablesCache, 7, "Cache entry count differs from XML")
         assertEqual(result.placeablesCache[1].sourceType, "basegame", "Basegame source classification failed")
         assertEqual(result.placeablesCache[2].sourceType, "map", "Map source classification failed")
         assertEqual(result.placeablesCache[3].sourceType, "mod", "Mod source classification failed")
@@ -194,6 +198,9 @@ function MPTTest:testSyntheticCacheClassification()
         assertEqual(missingIdIssue.severity, "warning", "Missing unique ID is not a warning")
         assertEqual(result.placeablesCache[6].runtimeKey, "placeable:5", "Missing-ID entry has no runtime key")
         assertTrue(result.placeablesByRuntimeKey["placeable:5"] == result.placeablesCache[6], "Runtime-key index is inconsistent")
+        assertTrue(result.placeablesCache[7].isFence, "newFence entry was not classified as a fence")
+        assertEqual(#result.placeablesCache[7].fenceSegments, 1, "Fence segment count differs from XML")
+        assertEqual(result.placeablesCache[7].fenceSegments[1].id, "SEGMENT", "Fence segment ID was not read")
     end)
 
     if fileExists(filename) then
@@ -642,10 +649,10 @@ function MPTTest:testPhase4UIModel(toolkit)
     local owner = {
         modNames = {"FS25_ModA", "FS25_ModB"},
         placeablesCache = {
-            {uniqueId = "base", filename = "$data/placeables/a.xml", sourceType = "basegame", status = {previewLoaded = true}},
-            {uniqueId = "map", filename = "$mapdir$/b.xml", sourceType = "map", status = {previewLoaded = false}},
-            {uniqueId = "modA", filename = "$moddir$FS25_ModA/c.xml", sourceType = "mod", modName = "FS25_ModA", status = {missingMod = true}},
-            {uniqueId = "modB", filename = "$moddir$FS25_ModB/d.xml", sourceType = "mod", modName = "FS25_ModB", status = {previewLoaded = true}}
+            {index = 0, runtimeKey = "placeable:0", uniqueId = "base", filename = "$data/placeables/a.xml", sourceType = "basegame", status = {previewLoaded = true}},
+            {index = 1, runtimeKey = "placeable:1", uniqueId = "map", filename = "$mapdir$/b.xml", sourceType = "map", status = {previewLoaded = false}},
+            {index = 2, runtimeKey = "placeable:2", uniqueId = "modA", filename = "$moddir$FS25_ModA/c.xml", sourceType = "mod", modName = "FS25_ModA", status = {missingMod = true}},
+            {index = 3, runtimeKey = "placeable:3", uniqueId = "modB", filename = "$moddir$FS25_ModB/d.xml", sourceType = "mod", modName = "FS25_ModB", isFence = true, status = {previewLoaded = true}}
         }
     }
     local ui = MPTUI.new(owner)
@@ -663,6 +670,9 @@ function MPTTest:testPhase4UIModel(toolkit)
     severity = ui:getEntryStatus(ui.visibleEntries[1])
     assertEqual(severity, "warning", "Unloaded preview did not produce warning status")
     assertEqual(ui:getSummary(), "Status: 4 entries | 2 previews | 1 errors | 1 warnings", "Unexpected Phase 4 summary")
+    local fenceLabel = ui:formatEntry(owner.placeablesCache[4])
+    assertTrue(fenceLabel:find("[003]", 1, true) ~= nil, "Tree label does not contain the zero-padded placeable number")
+    assertTrue(fenceLabel:find("[FENCE]", 1, true) ~= nil, "Tree label does not identify the fence entry compactly")
 
 end
 
