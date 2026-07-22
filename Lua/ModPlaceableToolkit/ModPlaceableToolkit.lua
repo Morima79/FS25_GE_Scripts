@@ -83,6 +83,9 @@ end
 if not sourceToolkitFile("Modules/MPTPathResolver.lua") then
     return
 end
+if not sourceToolkitFile("Modules/MPTFencePreview.lua") then
+    return
+end
 if not sourceToolkitFile("Modules/MPTUI.lua") then
     return
 end
@@ -334,6 +337,8 @@ function ModPlaceableToolkit:onClose()
         self.saveListener = nil
     end
 
+    MPTFencePreview.removeDrawListener(self)
+
     g_currentPlaceableToolkitDialog = nil
 end
 
@@ -465,8 +470,11 @@ end
 function ModPlaceableToolkit:selectPlaceableFromUI(runtimeKey)
     local node = self.previewNodesByRuntimeKey[runtimeKey]
     if node ~= nil and entityExists(node) then
-        M79Utils.selectAndRefresh(node)
-        self:setUIStatus("Selected placeable " .. tostring(runtimeKey))
+        local entry = self.placeablesByRuntimeKey[runtimeKey]
+        local selectionNode = entry ~= nil and entry.isFence and getChild(node, "fenceSelection") or node
+        if selectionNode == nil or selectionNode == 0 then selectionNode = node end
+        M79Utils.selectAndRefresh(selectionNode)
+        self:setUIStatus(entry ~= nil and entry.isFence and ("Fence preview selected (read-only): " .. tostring(runtimeKey)) or ("Selected placeable " .. tostring(runtimeKey)))
         return true
     end
     self:setUIStatus("Placeable is not loaded: " .. tostring(runtimeKey))
@@ -821,7 +829,7 @@ end
 -- Mod Placeables (Map placeables.xml patching)
 -- =============================================================
 
-local function loadXmlAndImportI3dNode(toolkit, entry, placeableXmlAbs, modRoot)
+local function resolveEntryDefinition(toolkit, entry, placeableXmlAbs, modRoot)
     local context = {
         gamePath = gamePath,
         modExtractFolder = toolkit.settings.modExtractFolder,
@@ -846,7 +854,7 @@ local function loadXmlAndImportI3dNode(toolkit, entry, placeableXmlAbs, modRoot)
             message = tostring(resolveError)
         })
         printError("ModPlaceableToolkit: " .. tostring(resolveError))
-        return nil
+        return nil, nil
     end
 
     local definition
@@ -859,6 +867,15 @@ local function loadXmlAndImportI3dNode(toolkit, entry, placeableXmlAbs, modRoot)
             message = tostring(resolveError)
         })
         printError("ModPlaceableToolkit: " .. tostring(resolveError))
+        return nil, nil
+    end
+
+    return definition, resolvedXml
+end
+
+local function loadXmlAndImportI3dNode(toolkit, entry, placeableXmlAbs, modRoot)
+    local definition, resolvedXml = resolveEntryDefinition(toolkit, entry, placeableXmlAbs, modRoot)
+    if definition == nil then
         return nil
     end
 
@@ -966,6 +983,9 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs, options)
 end
 
 local function buildTransformAttrsFromNode(node)
+    if M79Utils.toBool(getUserAttribute(node, "mptFencePreview")) then
+        return nil, "Fence preview geometry cannot be synchronized as a placeable transform"
+    end
     local uniqueId = getUserAttribute(node, "uniqueId")
     if string.isNilOrWhitespace(uniqueId) then return nil, "Missing uniqueId; transform sync skipped" end
     local x, y, z = getWorldTranslation(node)
@@ -1001,6 +1021,32 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
     if entry.sourceType == "mod" and not string.isNilOrWhitespace(self.settings.modExtractFolder) and not string.isNilOrWhitespace(modName) then
         modRoot = M79Utils.joinPath(self.settings.modExtractFolder, modName)
     end
+
+    if entry.isFence then
+        local definition, resolvedXml = resolveEntryDefinition(self, entry, nil, modRoot)
+        if definition == nil then
+            return false, "Fence XML or I3D could not be resolved"
+        end
+        if not string.isNilOrWhitespace(definition.displayName) and not string.startsWith(definition.displayName, "$l10n_") and string.isNilOrWhitespace(entry.displayName) then
+            entry.displayName = definition.displayName
+        end
+        local wrapper, warnings = MPTFencePreview.create(self, entry, resolvedXml, definition)
+        if wrapper == nil then
+            return false, warnings ~= nil and table.concat(warnings, "; ") or "Fence preview could not be created"
+        end
+        for _, warning in ipairs(warnings or {}) do
+            printWarning(string.format("ModPlaceableToolkit: %s (%s)", warning, tostring(resolvedXml)))
+        end
+        entry.status.previewLoaded = true
+        entry.sceneNode = wrapper
+        self.previewNodesByRuntimeKey[entry.runtimeKey] = wrapper
+        if not string.isNilOrWhitespace(entry.uniqueId) and self.previewNodesByUniqueId[entry.uniqueId] == nil then
+            self.previewNodesByUniqueId[entry.uniqueId] = wrapper
+        end
+        print(string.format("ModPlaceableToolkit: loaded fence %s with %d segments (%s)", tostring(entry.filename), #entry.fenceSegments, entry.runtimeKey))
+        return true, wrapper
+    end
+
     local i3dRef, dispName = loadXmlAndImportI3dNode(self, entry, nil, modRoot)
     if i3dRef == nil then
         return false, "Placeable XML or I3D could not be loaded"
@@ -1112,6 +1158,7 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation)
     end
 
     local clearNodes = function()
+        MPTFencePreview.removeDrawListener(self)
         if self.drawCallback ~= nil then
             removeDrawListener(self.drawCallback)
             self.drawCallback = nil

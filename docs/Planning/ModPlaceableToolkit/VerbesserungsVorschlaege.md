@@ -13,13 +13,17 @@
 - Einen Button zum Hinzufügen von Mod-Placeables durch Auswahl einer XML-Datei aus den extrahierten Mods ergänzen.
 - Die Toolbar mit den Buttons eventuell vertikal am linken Rand statt oben anordnen.
 - **Fixed** Die Buttons eventuell durch Farben besser erkennbar machen oder farblich gruppieren.
+- **Fixed** Fence-Einträge im Tree kompakt mit `[FENCE]` und einer eigenen blauen Zeilenfarbe kennzeichnen.
+- **Fixed** Im Tree bei jedem Eintrag die Nummer aus der `placeable:N`-Kennung des Logs dreistellig mit führenden Nullen anzeigen, zum Beispiel `[003]`.
+- **Fixed** Fence-Segmente im 3D-Ansichtsfenster mit eigenen cyan-blauen Boxen hervorheben. Der zugehörige Fence-Node soll im Scenegraph weiterhin normal ausgewählt werden.
 
 ## Workflow
 
 - Ein zusätzliches Benutzerattribut für `<customImage filename="..." />` hinzufügen.
 - **Fixed** Eine fehlende `uniqueId` ist eigentlich kein Fehler. Wenn die Karte im Spiel zum ersten Mal gespeichert wird, werden fehlende `uniqueId`s automatisch ergänzt. Bei der Validierung sollte gefragt werden, ob fehlende `uniqueId`s ergänzt werden sollen. Optional könnte dies bereits beim Laden geschehen oder über einen neuen Button zum Ergänzen fehlender `uniqueId`s.
-- Das Laden und Anzeigen der Zäune ist für mich wichtig und soll in die erste Version aufgenommen werden.
+- **Fixed** `newFence`-Zäune laden und als temporäre Vorschau anzeigen.
 - Zusätzlich herausfinden, ob die Zäune der preplaced Basegame-Ställe ebenfalls geladen werden können.
+- Das Verschieben eines kompletten Zauns ermöglichen und die entsprechend verschobenen `start`-/`end`-Koordinaten aller Segmente sicher in die `placeables.xml` zurückschreiben.
 - Herausfinden, ob das `RiceField` korrekt positioniert werden kann.
 - Ermitteln, ob sich die Position eines Placeables geändert hat, damit beim Schliessen des Fensters eine Meldung angezeigt wird, die fragt, ob die Positionen jetzt in die XML übernommen werden sollen. Das Gleiche gilt für hinzugefügte Placeables, falls diese nicht sofort zur XML hinzugefügt werden.
 

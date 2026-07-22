@@ -78,7 +78,7 @@ function MPTValidation.scan(toolkit)
         if status.duplicateUniqueId then addIssue(result, "error", "DUPLICATE_UNIQUE_ID", "Entry uses a duplicate uniqueId", entry) end
         if status.missingMod then addIssue(result, "error", "MISSING_MOD", "Extracted mod directory is missing", entry) end
         if not status.previewLoaded then addIssue(result, "warning", "MISSING_PREVIEW", "Placeable is not loaded in the Scenegraph", entry) end
-        if status.previewLoaded and entry.sceneNode ~= nil and entityExists(entry.sceneNode) and transformsDiffer(entry, entry.sceneNode) then
+        if not entry.isFence and status.previewLoaded and entry.sceneNode ~= nil and entityExists(entry.sceneNode) and transformsDiffer(entry, entry.sceneNode) then
             addIssue(result, "warning", "TRANSFORM_CHANGED", "Scenegraph transform differs from placeables.xml", entry, entry.sceneNode)
         end
     end
