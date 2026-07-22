@@ -119,7 +119,7 @@ function MPTUI:formatEntry(entry)
     local name = entry.displayName or entry.nameL10nKey or ""
     if isBlank(name) then name = "(unnamed)" end
     local identity = not isBlank(entry.uniqueId) and entry.uniqueId or (tostring(entry.runtimeKey) .. " (temporary)")
-    local entryType = entry.isFence and "FENCE" or (entry.isPreplaced and "PREPLACED" or "PLACEABLE")
+    local entryType = entry.isFence and "FENCE" or (entry.hasHusbandryFence and "STALL" or (entry.isPreplaced and "PREPLACED" or "PLACEABLE"))
     return string.format("[%03d] [%s] %-10s | %s | %s | %s", tonumber(entry.index) or 0, entryType, statusLabel, name, identity, tostring(entry.filename or "-"))
 end
 
@@ -143,7 +143,7 @@ function MPTUI:refreshWidgets(refreshSources)
             local itemId = self.placeableList:appendItem(self:formatEntry(entry), root)
             self.itemToEntry[tostring(itemId)] = entry
             local severity = self:getEntryStatus(entry)
-            local color = entry.isFence and severity == "ready" and MPTUI.FENCE_ROW_COLOR or MPTUI.STATUS_COLORS[severity]
+            local color = (entry.isFence or entry.hasHusbandryFence) and severity == "ready" and MPTUI.FENCE_ROW_COLOR or MPTUI.STATUS_COLORS[severity]
             self.placeableList:setItemBackgroundColor(itemId, color[1], color[2], color[3])
         end
         self.placeableList:scrollToTop()

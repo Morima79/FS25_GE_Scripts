@@ -22,7 +22,7 @@
 - Ein zusätzliches Benutzerattribut für `<customImage filename="..." />` hinzufügen.
 - **Fixed** Eine fehlende `uniqueId` ist eigentlich kein Fehler. Wenn die Karte im Spiel zum ersten Mal gespeichert wird, werden fehlende `uniqueId`s automatisch ergänzt. Bei der Validierung sollte gefragt werden, ob fehlende `uniqueId`s ergänzt werden sollen. Optional könnte dies bereits beim Laden geschehen oder über einen neuen Button zum Ergänzen fehlender `uniqueId`s.
 - **Fixed** `newFence`-Zäune laden und als temporäre Vorschau anzeigen.
-- Zusätzlich herausfinden, ob die Zäune der preplaced Basegame-Ställe ebenfalls geladen werden können.
+- **Fixed** Die Zäune der preplaced Basegame-Ställe laden und als getrennte temporäre Vorschau anzeigen.
 - Das Verschieben eines kompletten Zauns ermöglichen und die entsprechend verschobenen `start`-/`end`-Koordinaten aller Segmente sicher in die `placeables.xml` zurückschreiben.
 - Herausfinden, ob das `RiceField` korrekt positioniert werden kann.
 - Ermitteln, ob sich die Position eines Placeables geändert hat, damit beim Schliessen des Fensters eine Meldung angezeigt wird, die fragt, ob die Positionen jetzt in die XML übernommen werden sollen. Das Gleiche gilt für hinzugefügte Placeables, falls diese nicht sofort zur XML hinzugefügt werden.

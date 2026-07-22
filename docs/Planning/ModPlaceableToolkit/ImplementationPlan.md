@@ -16,7 +16,7 @@ Nach Abschluss der geplanten Arbeiten kann der Benutzer:
 5. fehlende Mods, Dateien, Dependencies und inkonsistente Einträge gesammelt erkennen,
 6. sämtliche temporären Vorschau-Nodes sicher entfernen und vor einem Release validieren.
 
-Nicht Bestandteil der ersten Umsetzung sind `husbandryFence`-Generierung für preplaced Ställe, ein vollständiges Neuschreiben der `placeables.xml`, eine Plugin-Architektur und dauerhaft gespeicherte Mod-Placeable-Nodes. Temporäre `newFence`-Vorschauen werden dagegen unterstützt.
+Nicht Bestandteil der ersten Umsetzung sind ein vollständiges Neuschreiben der `placeables.xml`, eine Plugin-Architektur und dauerhaft gespeicherte Mod-Placeable-Nodes. Temporäre Vorschauen werden sowohl für `newFence`-Einträge als auch für `husbandryFence`-Segmente von preplaced Ställen unterstützt.
 
 ## 2. Verbindliche technische Entscheidungen
 
@@ -341,7 +341,7 @@ Die aktuelle Hauptdatei enthält UI, Preplaced-Logik, Pfadauflösung, Preview-Li
 | `MPTPlaceablesCache.lua` | XML lesen, Cache/Indizes und Statusgrundlage |
 | `MPTPathResolver.lua` | Source-, Parent-, I3D- und Capability-Auflösung |
 | `MPTPreviewManager.lua` | Root/Gruppen, Nodes laden, Attribute, Traversierung, Clear |
-| `MPTFencePreview.lua` | `newFence`-Segmente lesen und temporäre Zaun-/Tor-Geometrie erzeugen |
+| `MPTFencePreview.lua` | `newFence`- und `husbandryFence`-Segmente lesen und temporäre Zaun-/Tor-Geometrie erzeugen |
 | `MPTValidation.lua` | read-only Regeln und strukturierter Report |
 | `MPTUI.lua` | Widgets, Filter, Auswahlmapping, Toolbar-Aktionen |
 | `MPTDebugRenderer.lua` | optionaler Draw-Listener und Debug-Cache |

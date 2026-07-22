@@ -46,6 +46,15 @@ local function readEntry(xmlFile, key, index)
         })
     end
 
+    local husbandryFenceSegments = {}
+    for _, segmentKey in xmlFile:iterator(key .. ".husbandryFence.fence.segment") do
+        table.insert(husbandryFenceSegments, {
+            start = xmlFile:getString(segmentKey .. "#start"),
+            ["end"] = xmlFile:getString(segmentKey .. "#end"),
+            id = xmlFile:getString(segmentKey .. "#id")
+        })
+    end
+
     return {
         index = index,
         key = key,
@@ -64,6 +73,8 @@ local function readEntry(xmlFile, key, index)
         nameL10nKey = xmlFile:getString(key .. "#nameL10nKey"),
         isFence = #fenceSegments > 0,
         fenceSegments = fenceSegments,
+        hasHusbandryFence = #husbandryFenceSegments > 0,
+        husbandryFenceSegments = husbandryFenceSegments,
         resolvedXmlFilename = nil,
         status = {
             duplicateUniqueId = false,

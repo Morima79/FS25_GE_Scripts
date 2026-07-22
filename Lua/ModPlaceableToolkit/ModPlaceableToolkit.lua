@@ -829,8 +829,8 @@ end
 -- Mod Placeables (Map placeables.xml patching)
 -- =============================================================
 
-local function resolveEntryDefinition(toolkit, entry, placeableXmlAbs, modRoot)
-    local context = {
+local function buildResolverContext(toolkit, entry, modRoot)
+    return {
         gamePath = gamePath,
         modExtractFolder = toolkit.settings.modExtractFolder,
         modDescFilename = toolkit.settings.modDescFilename,
@@ -840,6 +840,10 @@ local function resolveEntryDefinition(toolkit, entry, placeableXmlAbs, modRoot)
         sourceType = entry ~= nil and entry.sourceType or "mod",
         storeItemsFilenameMapping = toolkit.storeItemsFilenameMapping
     }
+end
+
+local function resolveEntryDefinition(toolkit, entry, placeableXmlAbs, modRoot)
+    local context = buildResolverContext(toolkit, entry, modRoot)
 
     local resolvedXml = placeableXmlAbs
     local resolveError = nil
@@ -871,6 +875,68 @@ local function resolveEntryDefinition(toolkit, entry, placeableXmlAbs, modRoot)
     end
 
     return definition, resolvedXml
+end
+
+local function findAuxiliaryPreview(runtimeKey)
+    local found = nil
+    MPTPreviewManager.iteratePreviewNodes(function(node)
+        if found == nil and M79Utils.toBool(getUserAttribute(node, "mptAuxiliaryPreview")) and getUserAttribute(node, "mptRuntimeKey") == runtimeKey then
+            found = node
+        end
+    end, false)
+    return found
+end
+
+function ModPlaceableToolkit:loadHusbandryFencePreviews()
+    local summary = {loaded = 0, alreadyLoaded = 0, failed = 0}
+    for _, entry in ipairs(self.placeablesCache or {}) do
+        if entry.hasHusbandryFence then
+            local auxiliaryRuntimeKey = entry.runtimeKey .. ":husbandryFence"
+            if findAuxiliaryPreview(auxiliaryRuntimeKey) ~= nil then
+                summary.alreadyLoaded = summary.alreadyLoaded + 1
+            elseif not entry.isPreplaced or entry.sceneNode == nil or not entityExists(entry.sceneNode) then
+                summary.failed = summary.failed + 1
+                printError(string.format("ModPlaceableToolkit: [%s] Husbandry fence requires a matched preplaced scene node", entry.runtimeKey))
+            else
+                local context = buildResolverContext(self, entry, nil)
+                local sceneXml = getUserAttribute(entry.sceneNode, "xmlFilename")
+                local resolvedPlaceableXml, _, placeableResolveError = MPTPathResolver.resolvePlaceableXml({
+                    filename = not string.isNilOrWhitespace(sceneXml) and sceneXml or entry.filename,
+                    sourceType = entry.sourceType,
+                    modName = entry.modName
+                }, context)
+                local definition, fenceXml, fenceError
+                if resolvedPlaceableXml ~= nil then
+                    definition, fenceXml, fenceError = MPTPathResolver.resolveHusbandryFence(resolvedPlaceableXml, context)
+                else
+                    fenceError = placeableResolveError
+                end
+
+                if definition == nil then
+                    summary.failed = summary.failed + 1
+                    printError(string.format("ModPlaceableToolkit: [%s] Husbandry fence could not be resolved: %s", entry.runtimeKey, tostring(fenceError)))
+                else
+                    local wrapper, warnings = MPTFencePreview.create(self, entry, fenceXml, definition, {
+                        auxiliary = true,
+                        runtimeKey = auxiliaryRuntimeKey,
+                        namePrefix = "husbandryFence_",
+                        segments = entry.husbandryFenceSegments
+                    })
+                    if wrapper == nil then
+                        summary.failed = summary.failed + 1
+                        printError(string.format("ModPlaceableToolkit: [%s] Husbandry fence could not be created: %s", entry.runtimeKey, table.concat(warnings or {}, "; ")))
+                    else
+                        summary.loaded = summary.loaded + 1
+                        for _, warning in ipairs(warnings or {}) do
+                            printWarning(string.format("ModPlaceableToolkit: %s (%s)", warning, tostring(fenceXml)))
+                        end
+                        print(string.format("ModPlaceableToolkit: loaded husbandry fence with %d segments (%s)", #entry.husbandryFenceSegments, entry.runtimeKey))
+                    end
+                end
+            end
+        end
+    end
+    return summary
 end
 
 local function loadXmlAndImportI3dNode(toolkit, entry, placeableXmlAbs, modRoot)
@@ -1105,9 +1171,11 @@ function ModPlaceableToolkit:loadAllPlaceablePreviews()
             if ok then loaded = loaded + 1 else failed = failed + 1; printError(string.format("ModPlaceableToolkit: [%s] %s", entry.runtimeKey, tostring(err))) end
         end
     end
+    local husbandryFences = self:loadHusbandryFencePreviews()
     self:refreshPreviewNodeIndex()
     print(string.format("ModPlaceableToolkit: startup load finished: %d loaded, %d existing, %d failed", loaded, alreadyLoaded, failed))
-    return {loaded = loaded, alreadyLoaded = alreadyLoaded, failed = failed}
+    print(string.format("ModPlaceableToolkit: husbandry fences: %d loaded, %d existing, %d failed", husbandryFences.loaded, husbandryFences.alreadyLoaded, husbandryFences.failed))
+    return {loaded = loaded, alreadyLoaded = alreadyLoaded, failed = failed, husbandryFences = husbandryFences}
 end
 
 -- Position/Rotation für alle ModPlaceables aktualisieren

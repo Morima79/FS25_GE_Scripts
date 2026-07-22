@@ -31,6 +31,8 @@ Letzter Lauf: 2026-07-22 mit `FS25_TestMapA` – 13 bestanden, 0 fehlgeschlagen,
 
 Fence-Abnahme vom 2026-07-22: Die drei `newFence`-Einträge `placeable:3`, `placeable:59` und `placeable:74` wurden mit insgesamt zehn Segmenten erfolgreich als temporäre Vorschau geladen. Der Transform-Sync einer Fence-Vorschau wurde erwartungsgemäss blockiert; anschliessend liefen alle 13 Smoke-Tests ohne Fehler oder Übersprünge.
 
+Stallzaun-Abnahme vom 2026-07-22: Die fünf `husbandryFence`-Einträge `placeable:13`, `placeable:55`, `placeable:80`, `placeable:81` und `placeable:84` wurden mit insgesamt 39 Segmenten als getrennte temporäre Vorschauen geladen. Der Ladebericht enthielt 0 Fehler, beim Bereinigen wurden alle fünf zusätzlichen Vorschauen entfernt und anschliessend liefen alle 13 Smoke-Tests ohne Fehler oder Übersprünge.
+
 ### T01: Save ohne Pending-IDs
 
 - Vorbereitung: Toolkit öffnen, keine neuen Preplaced-Nodes erzeugen, Hash oder Git-Diff der `placeables.xml` festhalten.
