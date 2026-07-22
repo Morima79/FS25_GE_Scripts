@@ -179,6 +179,28 @@ local function readDeletedNodes(xmlId)
     return deletedNodes
 end
 
+local function readI3DMappings(xmlId)
+    local mappings = {}
+    local index = 0
+    local key = string.format("placeable.i3dMappings.i3dMapping(%d)", index)
+    while hasXMLProperty(xmlId, key) do
+        local id = getXMLString(xmlId, key .. "#id")
+        local nodePath = getXMLString(xmlId, key .. "#node")
+        if not isBlank(id) and not isBlank(nodePath) then
+            mappings[id] = nodePath
+        end
+        index = index + 1
+        key = string.format("placeable.i3dMappings.i3dMapping(%d)", index)
+    end
+    return mappings
+end
+
+local function mergeMappings(target, source)
+    for id, nodePath in pairs(source or {}) do
+        target[id] = nodePath
+    end
+end
+
 local function appendUnique(target, values)
     local seen = {}
     for _, value in ipairs(target) do
@@ -227,6 +249,7 @@ function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
     end
     local parentFilename = getXMLString(xmlId, "placeable.parentFile#xmlFilename")
     local deletedNodes = readDeletedNodes(xmlId)
+    local i3dMappings = readI3DMappings(xmlId)
     local rawI3DFilename = getXMLString(xmlId, "placeable.base.filename")
     delete(xmlId)
 
@@ -248,6 +271,7 @@ function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
             return nil, parentResolveError
         end
         appendUnique(definition.deletedNodes, deletedNodes)
+        mergeMappings(definition.i3dMappings, i3dMappings)
         definition.childXmlFilename = normalizedXml
         if not isBlank(displayName) then
             definition.displayName = displayName
@@ -275,19 +299,60 @@ function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
         i3dFilename = resolvedI3D,
         displayName = displayName,
         deletedNodes = deletedNodes,
+        i3dMappings = i3dMappings,
         inheritanceChain = state.chain
     }
     return definition, nil
 end
 
-function MPTPathResolver.applyDeletedNodes(i3dRoot, deletedNodePaths)
+local function resolveNodePath(i3dRoot, nodePath)
+    local relativeNodePath = tostring(nodePath):match("^%d+>(.*)$") or tostring(nodePath)
+    if relativeNodePath == ""
+        or relativeNodePath:match("^%d") == nil
+        or relativeNodePath:match("%d$") == nil
+        or relativeNodePath:find("[^%d>|]") ~= nil
+        or relativeNodePath:find("[>|][>|]") ~= nil then
+        return nil
+    end
+
+    local node = i3dRoot
+    for indexText in relativeNodePath:gmatch("%d+") do
+        local index = tonumber(indexText)
+        if node == nil or node == 0 or index == nil or index < 0 or index >= getNumOfChildren(node) then
+            return nil
+        end
+        node = getChildAt(node, index)
+    end
+    return node
+end
+
+local function collectSkinnedMeshBones(i3dRoot)
+    local bones = {}
+    local function visit(node)
+        if getHasClassId(node, ClassIds.SHAPE) and getShapeIsSkinned(node) then
+            for boneIndex = 0, getNumOfShapeBones(node) - 1 do
+                bones[getShapeBone(node, boneIndex)] = node
+            end
+        end
+        for childIndex = 0, getNumOfChildren(node) - 1 do
+            visit(getChildAt(node, childIndex))
+        end
+    end
+    visit(i3dRoot)
+    return bones
+end
+
+function MPTPathResolver.applyDeletedNodes(i3dRoot, deletedNodePaths, i3dMappings)
     local warnings = {}
     local nodesToDelete = {}
+    local bones = collectSkinnedMeshBones(i3dRoot)
     for _, nodePath in ipairs(deletedNodePaths or {}) do
-        local relativeNodePath = tostring(nodePath):match("^%d+>(.*)$") or tostring(nodePath)
-        local node = EditorUtils.getNodeByIndexPath(relativeNodePath, i3dRoot)
+        local resolvedPath = i3dMappings ~= nil and i3dMappings[nodePath] or nil
+        local node = resolveNodePath(i3dRoot, resolvedPath or nodePath)
         if node == nil or node == 0 then
             table.insert(warnings, string.format("deletedNodes path not found: %s", tostring(nodePath)))
+        elseif bones[node] ~= nil and bones[node] ~= node then
+            table.insert(warnings, string.format("deletedNodes cannot remove bone '%s' from skinned mesh '%s'", getName(node), getName(bones[node])))
         else
             table.insert(nodesToDelete, node)
         end
