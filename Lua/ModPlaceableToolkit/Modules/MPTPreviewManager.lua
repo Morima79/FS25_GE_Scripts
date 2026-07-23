@@ -98,6 +98,14 @@ function MPTPreviewManager.getOrCreateSourceGroup(entry)
     return getOrCreateChild(modsGroup, modName)
 end
 
+function MPTPreviewManager.getOrCreateFenceGroup()
+    local root = MPTPreviewManager.getOrCreateTemporaryRoot()
+    if root == nil then
+        return nil
+    end
+    return getOrCreateChild(root, "Fences")
+end
+
 function MPTPreviewManager.applyPreviewAttributes(node, attrs)
     if not isValidNode(node) or attrs == nil then
         return false

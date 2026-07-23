@@ -140,7 +140,161 @@ local function chooseVariant(values, index)
     return values[((index - 1) % #values) + 1]
 end
 
-local function createSegmentGeometry(segment, nextSegment, data, nextData, segmentNode, cache, warnings, segmentIndex)
+local function positionsMatch(a, b)
+    local ax, ay, az = M79Utils.parseVec3(a)
+    local bx, by, bz = M79Utils.parseVec3(b)
+    return ax ~= nil and bx ~= nil
+        and math.abs(ax - bx) < 0.001
+        and math.abs(ay - by) < 0.001
+        and math.abs(az - bz) < 0.001
+end
+
+local function positionKey(value)
+    local x, y, z = M79Utils.parseVec3(value)
+    if x == nil then
+        return nil
+    end
+    return string.format("%.3f|%.3f|%.3f", x, y, z)
+end
+
+local function buildControlPoints(segments, fenceData, runtimeKey)
+    local endpointCounts = {}
+    for _, segment in ipairs(segments) do
+        for _, value in ipairs({segment.start, segment["end"]}) do
+            local key = positionKey(value)
+            if key ~= nil then
+                endpointCounts[key] = (endpointCounts[key] or 0) + 1
+            end
+        end
+    end
+
+    local points = {}
+    local function addPoint(kind, value, beforeIndex, afterIndex, editable, isGatePoint)
+        local pointIndex = #points + 1
+        table.insert(points, {
+            index = pointIndex,
+            name = string.format("%s_%03d_%s", isGatePoint and "gatePoint" or "fencePoint", pointIndex, kind),
+            kind = kind,
+            position = value,
+            beforeSegmentIndex = beforeIndex,
+            afterSegmentIndex = afterIndex,
+            editable = editable == true,
+            runtimeKey = runtimeKey
+        })
+    end
+
+    if #segments > 0 then
+        local firstData = fenceData[segments[1].id]
+        addPoint("start", segments[1].start, nil, 1, false, firstData ~= nil and firstData.class == "FenceGate")
+    end
+    for segmentIndex = 1, #segments - 1 do
+        local segment = segments[segmentIndex]
+        local nextSegment = segments[segmentIndex + 1]
+        local data = fenceData[segment.id]
+        local nextData = fenceData[nextSegment.id]
+        local connected = positionsMatch(segment["end"], nextSegment.start)
+        local key = positionKey(segment["end"])
+        local editable = connected
+            and key ~= nil
+            and endpointCounts[key] == 2
+            and data ~= nil and data.class ~= "FenceGate"
+            and nextData ~= nil and nextData.class ~= "FenceGate"
+        local isGatePoint = (data ~= nil and data.class == "FenceGate") or (nextData ~= nil and nextData.class == "FenceGate")
+        addPoint(editable and "joint" or "locked", segment["end"], segmentIndex, connected and segmentIndex + 1 or nil, editable, isGatePoint)
+        if not connected then
+            addPoint("start", nextSegment.start, nil, segmentIndex + 1, false, nextData ~= nil and nextData.class == "FenceGate")
+        end
+    end
+    if #segments > 0 then
+        local lastData = fenceData[segments[#segments].id]
+        addPoint("end", segments[#segments]["end"], #segments, nil, false, lastData ~= nil and lastData.class == "FenceGate")
+    end
+    return points
+end
+
+MPTFencePreview.buildControlPoints = buildControlPoints
+
+local function createControlPointNodes(wrapper, points, segments, fenceData, definition)
+    local markerCache = createFenceCache(definition.i3dFilename, wrapper)
+    for _, point in ipairs(points) do
+        local pointNode = createTransformGroup(point.name)
+        link(wrapper, pointNode)
+        local x, y, z = M79Utils.parseVec3(point.position)
+        if x ~= nil then
+            setTranslation(pointNode, x, y, z)
+        end
+        setUserAttribute(pointNode, "mptFencePoint", UserAttributeType.BOOLEAN, true)
+        setUserAttribute(pointNode, "mptFencePointEditable", UserAttributeType.BOOLEAN, point.editable)
+        setUserAttribute(pointNode, "mptFencePointIndex", UserAttributeType.INTEGER, point.index)
+        setUserAttribute(pointNode, "mptRuntimeKey", UserAttributeType.STRING, point.runtimeKey)
+        setUserAttribute(pointNode, "mptFenceOriginalPosition", UserAttributeType.STRING, point.position)
+        if point.beforeSegmentIndex ~= nil then
+            setUserAttribute(pointNode, "mptFenceSegmentBefore", UserAttributeType.INTEGER, point.beforeSegmentIndex)
+        end
+        if point.afterSegmentIndex ~= nil then
+            setUserAttribute(pointNode, "mptFenceSegmentAfter", UserAttributeType.INTEGER, point.afterSegmentIndex)
+        end
+
+        local markerSegmentIndex = point.afterSegmentIndex or point.beforeSegmentIndex
+        local markerSegment = markerSegmentIndex ~= nil and segments[markerSegmentIndex] or nil
+        local markerData = markerSegment ~= nil and fenceData[markerSegment.id] or nil
+        if markerCache ~= nil and markerData ~= nil and markerData.class ~= "FenceGate" and markerData.poles ~= nil and #markerData.poles > 0 then
+            local poleDef = chooseVariant(markerData.poles, point.index)
+            local pole = cloneMappedNode(markerCache, poleDef.nodePath, pointNode)
+            if pole ~= nil then
+                setName(pole, "pole")
+                setTranslation(pole, 0, 0, 0)
+                local sx, sy, sz = M79Utils.parseVec3(markerSegment.start)
+                local ex, ey, ez = M79Utils.parseVec3(markerSegment["end"])
+                if sx ~= nil and ex ~= nil then
+                    setRotation(pole, 0, math.atan2(ex - sx, ez - sz), 0)
+                end
+            end
+        end
+        -- Treat the pole marker as one selectable unit with its control-point
+        -- transform. Logical editability is enforced by the user attribute.
+        setLockedGroup(pointNode, true)
+        point.node = pointNode
+    end
+    if markerCache ~= nil then
+        delete(markerCache)
+    end
+end
+
+local createSegmentGeometry
+
+local function rebuildGeometry(wrapper, segments, fenceData, definition, warnings)
+    local oldGeometry = getChild(wrapper, "fenceGeometry")
+    local geometryGroup = createTransformGroup("fenceGeometry_pending")
+    link(wrapper, geometryGroup)
+    setLockedGroup(geometryGroup, true)
+    local cache = createFenceCache(definition.i3dFilename, geometryGroup)
+    if cache == nil then
+        delete(geometryGroup)
+        return false
+    end
+
+    for segmentIndex, segment in ipairs(segments) do
+        local data = fenceData[segment.id]
+        if data == nil then
+            addWarning(warnings, string.format("Fence segment definition '%s' not found", tostring(segment.id)))
+        else
+            local segmentNode = createTransformGroup(string.format("segment%02d", segmentIndex))
+            link(geometryGroup, segmentNode)
+            local nextSegment = segments[segmentIndex + 1]
+            local nextData = nextSegment ~= nil and fenceData[nextSegment.id] or nil
+            createSegmentGeometry(segment, nextSegment, data, nextData, segmentNode, cache, warnings, segmentIndex)
+        end
+    end
+    delete(cache)
+    if oldGeometry ~= nil and oldGeometry ~= 0 then
+        delete(oldGeometry)
+    end
+    setName(geometryGroup, "fenceGeometry")
+    return true
+end
+
+createSegmentGeometry = function(segment, nextSegment, data, nextData, segmentNode, cache, warnings, segmentIndex)
     local sx, sy, sz = M79Utils.parseVec3(segment.start)
     local ex, ey, ez = M79Utils.parseVec3(segment["end"])
     if sx == nil or ex == nil then
@@ -307,7 +461,7 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
         return nil, {fenceDataError}
     end
 
-    local sourceGroup = MPTPreviewManager.getOrCreateSourceGroup(entry)
+    local sourceGroup = MPTPreviewManager.getOrCreateFenceGroup()
     if sourceGroup == nil then
         return nil, {"Could not create fence source group"}
     end
@@ -326,35 +480,133 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
         nameL10nKey = entry.nameL10nKey
     })
     setUserAttribute(wrapper, "mptFencePreview", UserAttributeType.BOOLEAN, true)
-    setUserAttribute(wrapper, "mptReadOnly", UserAttributeType.BOOLEAN, true)
+    setUserAttribute(wrapper, "mptFencePointEditing", UserAttributeType.BOOLEAN, true)
     if options.auxiliary then setUserAttribute(wrapper, "mptAuxiliaryPreview", UserAttributeType.BOOLEAN, true) end
-    setLockedGroup(wrapper, true)
+    setLockedGroup(wrapper, false)
 
     local selectionNode = createTransformGroup("fenceSelection")
     link(wrapper, selectionNode)
     setUserAttribute(selectionNode, "mptFenceSelection", UserAttributeType.BOOLEAN, true)
 
-    local cache = createFenceCache(definition.i3dFilename, wrapper)
-    if cache == nil then
+    local warnings = {}
+    if not rebuildGeometry(wrapper, segments, fenceData, definition, warnings) then
         delete(wrapper)
         return nil, {"Fence I3D could not be loaded: " .. tostring(definition.i3dFilename)}
     end
 
-    local warnings = {}
-    for segmentIndex, segment in ipairs(segments) do
-        local data = fenceData[segment.id]
-        if data == nil then
-            addWarning(warnings, string.format("Fence segment definition '%s' not found", tostring(segment.id)))
-        else
-            local segmentNode = createTransformGroup(string.format("segment%02d", segmentIndex))
-            link(wrapper, segmentNode)
-            local nextSegment = segments[segmentIndex + 1]
-            local nextData = nextSegment ~= nil and fenceData[nextSegment.id] or nil
-            createSegmentGeometry(segment, nextSegment, data, nextData, segmentNode, cache, warnings, segmentIndex)
-        end
+    local controlPoints = buildControlPoints(segments, fenceData, runtimeKey)
+    createControlPointNodes(wrapper, controlPoints, segments, fenceData, definition)
+    if options.auxiliary then
+        entry.husbandryFenceControlPoints = controlPoints
+    else
+        entry.fenceControlPoints = controlPoints
     end
-    delete(cache)
     MPTFencePreview.ensureDrawListener(toolkit)
     refreshViewport(true)
     return wrapper, warnings
+end
+
+function MPTFencePreview.updateSelectedPoint(toolkit, entry, wrapper, resolvedXmlFilename, definition, options)
+    options = options or {}
+    local segments = options.segments or entry.fenceSegments or {}
+    local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
+    if selectedNode == nil or selectedNode == 0 or not M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint")) then
+        return false, "Select one fence control point in the Scenegraph or toolkit tree"
+    end
+    if not M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePointEditable")) then
+        return false, "The selected fence point is locked"
+    end
+    if getUserAttribute(selectedNode, "mptRuntimeKey") ~= (options.runtimeKey or entry.runtimeKey) then
+        return false, "The selected fence point belongs to a different fence"
+    end
+
+    local fenceData, fenceDataError = readFenceData(resolvedXmlFilename, definition.i3dMappings or {})
+    if fenceData == nil then
+        return false, fenceDataError
+    end
+
+    local points = options.auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
+    local stagedSegments = {}
+    for segmentIndex, segment in ipairs(segments) do
+        stagedSegments[segmentIndex] = {
+            id = segment.id,
+            start = segment.start,
+            ["end"] = segment["end"]
+        }
+    end
+
+    local changedPoints = {}
+    for _, point in ipairs(points or {}) do
+        if point.editable and point.node ~= nil and entityExists(point.node) then
+            local x, y, z = getTranslation(point.node)
+            local position = M79Utils.fmtPos(x, y, z)
+            if not positionsMatch(position, point.position) then
+                local beforeIndex = point.beforeSegmentIndex
+                local afterIndex = point.afterSegmentIndex
+                if beforeIndex == nil or afterIndex == nil or stagedSegments[beforeIndex] == nil or stagedSegments[afterIndex] == nil then
+                    return false, "A moved fence point has no unambiguous adjacent segments"
+                end
+                stagedSegments[beforeIndex]["end"] = position
+                stagedSegments[afterIndex].start = position
+                table.insert(changedPoints, {point = point, position = position})
+            end
+        end
+    end
+    if #changedPoints == 0 then
+        return false, "No moved fence control points were found"
+    end
+
+    local warnings = {}
+    if not rebuildGeometry(wrapper, stagedSegments, fenceData, definition, warnings) then
+        return false, "Fence geometry could not be rebuilt"
+    end
+
+    for segmentIndex, stagedSegment in ipairs(stagedSegments) do
+        segments[segmentIndex].start = stagedSegment.start
+        segments[segmentIndex]["end"] = stagedSegment["end"]
+    end
+    for _, changed in ipairs(changedPoints) do
+        changed.point.position = changed.position
+        setUserAttribute(changed.point.node, "mptFenceOriginalPosition", UserAttributeType.STRING, changed.position)
+    end
+    M79Utils.selectAndRefresh(selectedNode)
+    refreshViewport(true)
+    return true, warnings, #changedPoints
+end
+
+function MPTFencePreview.restoreControlPoints(entry, wrapper, auxiliary)
+    if entry == nil or wrapper == nil or wrapper == 0 then
+        return {}
+    end
+    local points = {}
+    local function visit(node)
+        if M79Utils.toBool(getUserAttribute(node, "mptFencePoint")) then
+            local pointIndex = getUserAttribute(node, "mptFencePointIndex")
+            local originalPosition = getUserAttribute(node, "mptFenceOriginalPosition")
+            if string.isNilOrWhitespace(originalPosition) then
+                local x, y, z = getTranslation(node)
+                originalPosition = M79Utils.fmtPos(x, y, z)
+            end
+            points[pointIndex] = {
+                index = pointIndex,
+                name = getName(node),
+                position = originalPosition,
+                beforeSegmentIndex = getUserAttribute(node, "mptFenceSegmentBefore"),
+                afterSegmentIndex = getUserAttribute(node, "mptFenceSegmentAfter"),
+                editable = M79Utils.toBool(getUserAttribute(node, "mptFencePointEditable")),
+                runtimeKey = getUserAttribute(node, "mptRuntimeKey"),
+                node = node
+            }
+        end
+        for childIndex = 0, getNumOfChildren(node) - 1 do
+            visit(getChildAt(node, childIndex))
+        end
+    end
+    visit(wrapper)
+    if auxiliary then
+        entry.husbandryFenceControlPoints = points
+    else
+        entry.fenceControlPoints = points
+    end
+    return points
 end

@@ -59,6 +59,8 @@ end
 function MPTUI:matchesFilter(entry)
     if self.sourceFilter == "all" then
         return true
+    elseif self.sourceFilter == "fences" then
+        return entry.isFence or entry.hasHusbandryFence
     elseif self.sourceFilter == "basegame" or self.sourceFilter == "map" then
         return entry.sourceType == self.sourceFilter
     end
@@ -69,7 +71,8 @@ function MPTUI:rebuildModel()
     self.sources = {
         {key = "all", label = "All"},
         {key = "basegame", label = "Basegame"},
-        {key = "map", label = "Map"}
+        {key = "map", label = "Map"},
+        {key = "fences", label = "Fences"}
     }
     for _, modName in ipairs(self.toolkit.modNames or {}) do
         table.insert(self.sources, {key = modName, label = modName})
@@ -126,6 +129,7 @@ end
 function MPTUI:refreshWidgets(refreshSources)
     self.rebuildingWidgets = true
     self:rebuildModel()
+    local itemToRestore = nil
     if refreshSources ~= false and self.sourceList ~= nil then
         self.sourceList:clear()
         for index, source in ipairs(self.sources) do
@@ -139,14 +143,35 @@ function MPTUI:refreshWidgets(refreshSources)
             self.placeableList:removeItem(self.placeableList:getChildItemAt(root, 0))
         end
         self.itemToEntry = {}
+        self.itemToFencePoint = {}
         for _, entry in ipairs(self.visibleEntries) do
             local itemId = self.placeableList:appendItem(self:formatEntry(entry), root)
             self.itemToEntry[tostring(itemId)] = entry
             local severity = self:getEntryStatus(entry)
             local color = (entry.isFence or entry.hasHusbandryFence) and severity == "ready" and MPTUI.FENCE_ROW_COLOR or MPTUI.STATUS_COLORS[severity]
             self.placeableList:setItemBackgroundColor(itemId, color[1], color[2], color[3])
+
+            local pointParent = itemId
+            if entry.hasHusbandryFence and entry.husbandryFenceControlPoints ~= nil then
+                pointParent = self.placeableList:appendItem("Fence", itemId)
+                self.itemToEntry[tostring(pointParent)] = entry
+            end
+            local points = entry.isFence and entry.fenceControlPoints or entry.husbandryFenceControlPoints
+            for _, point in ipairs(points or {}) do
+                local label = point.editable and point.name or (point.name .. " [LOCKED]")
+                local pointItem = self.placeableList:appendItem(label, pointParent)
+                self.itemToEntry[tostring(pointItem)] = entry
+                self.itemToFencePoint[tostring(pointItem)] = point
+                if point.runtimeKey == self.selectedFencePointRuntimeKey and point.index == self.selectedFencePointIndex then
+                    itemToRestore = pointItem
+                end
+            end
         end
-        self.placeableList:scrollToTop()
+        if itemToRestore ~= nil then
+            self.placeableList:setSelectedItem(itemToRestore)
+        else
+            self.placeableList:scrollToTop()
+        end
     end
     if self.statusLabel ~= nil then self.statusLabel:setText(self:getSummary()) end
     if self.sourceListLabel ~= nil then self.sourceListLabel:setText(self:getSourceListTitle()) end
@@ -166,11 +191,21 @@ function MPTUI:onPlaceableChanged()
     if self.rebuildingWidgets then return end
     local itemId = self.placeableList:getSelectedItem()
     local entry = itemId ~= nil and self.itemToEntry[tostring(itemId)] or nil
+    local fencePoint = itemId ~= nil and self.itemToFencePoint[tostring(itemId)] or nil
     self.selectedUniqueId = entry ~= nil and entry.uniqueId or nil
     self.selectedRuntimeKey = entry ~= nil and entry.runtimeKey or nil
     self.toolkit.selectedPlaceableUniqueId = self.selectedUniqueId
     self.toolkit.selectedPlaceableRuntimeKey = self.selectedRuntimeKey
-    if not isBlank(self.selectedRuntimeKey) then self.toolkit:selectPlaceableFromUI(self.selectedRuntimeKey) end
+    if fencePoint ~= nil and fencePoint.node ~= nil and entityExists(fencePoint.node) then
+        self.selectedFencePointRuntimeKey = fencePoint.runtimeKey
+        self.selectedFencePointIndex = fencePoint.index
+        M79Utils.selectAndRefresh(fencePoint.node)
+        self.toolkit:setUIStatus(fencePoint.editable and ("Fence point selected: " .. fencePoint.name) or ("Locked fence point selected: " .. fencePoint.name))
+    elseif not isBlank(self.selectedRuntimeKey) then
+        self.selectedFencePointRuntimeKey = nil
+        self.selectedFencePointIndex = nil
+        self.toolkit:selectPlaceableFromUI(self.selectedRuntimeKey)
+    end
 end
 
 function MPTUI:buildWindow()
@@ -202,6 +237,7 @@ function MPTUI:buildWindow()
     }, BorderDirection.RIGHT)
     addButtonGroup("Selected Placeable", MPTUI.BUTTON_GROUP_COLORS.selected, {
         {label = "Load Selected Preview", callback = function() owner:loadSelectedPreviewFromUI() end},
+        {label = "Update Fence Preview", callback = function() owner:updateSelectedFencePreviewFromUI() end},
         {label = "Save Selected Transform", callback = function() owner:syncSelectedFromUI() end}
     }, BorderDirection.RIGHT)
     addButtonGroup("All Placeables", MPTUI.BUTTON_GROUP_COLORS.all, {
