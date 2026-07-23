@@ -17,6 +17,39 @@
 - **Fixed** Im Tree bei jedem Eintrag die Nummer aus der `placeable:N`-Kennung des Logs dreistellig mit führenden Nullen anzeigen, zum Beispiel `[003]`.
 - **Fixed** Fence-Segmente im 3D-Ansichtsfenster mit eigenen cyan-blauen Boxen hervorheben. Der zugehörige Fence-Node soll im Scenegraph weiterhin normal ausgewählt werden.
 
+### Placeable Tree
+
+- Stall-Zäune als subnode vom Stall Placeable einordnen
+- Die Steuerpunkte dann als subnodes des Zauns einordnen
+- Dasselbe für die anderen Zäune nur dass diese keinem placeable untergeordnet sind.
+
+Beispiel:
+
+```text
+Stall
+  |- Zaun
+    |- startpunkt
+    |- Steuerpunkt001
+    |- steuerbunkt002
+    |- ...
+    |-Endpunkt
+```
+
+Normaler Zaun
+
+```text
+Zaun
+  |- startpunkt
+  |- Steuerpunkt001
+  |- steuerbunkt002
+  |- ...
+  |-Endpunkt
+```
+
+### Temporären Scenegraph
+
+- Zäune im Scenegraph ähnlich gruppieren
+
 ## Workflow
 
 - Ein zusätzliches Benutzerattribut für `<customImage filename="..." />` hinzufügen.
