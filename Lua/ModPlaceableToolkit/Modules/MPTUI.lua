@@ -254,7 +254,7 @@ function MPTUI:buildWindow()
     addButtonGroup("Selected Placeable", MPTUI.BUTTON_GROUP_COLORS.selected, {
         {label = "Load Selected Preview", callback = function() owner:loadSelectedPreviewFromUI() end},
         {label = "Update Fence Preview", callback = function() owner:updateSelectedFencePreviewFromUI() end},
-        {label = "Save Selected Transform", callback = function() owner:syncSelectedFromUI() end}
+        {label = "Save Selected Changes", callback = function() owner:saveSelectedChangesFromUI() end}
     }, BorderDirection.RIGHT)
     addButtonGroup("All Placeables", MPTUI.BUTTON_GROUP_COLORS.all, {
         {label = "Save All Transforms", callback = function() owner:syncAllFromUI() end},

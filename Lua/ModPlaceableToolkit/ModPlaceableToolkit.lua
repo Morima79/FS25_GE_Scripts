@@ -1038,6 +1038,183 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     return true
 end
 
+local function verifyFenceEntryIdentity(xmlFile, entry)
+    if entry == nil or string.isNilOrWhitespace(entry.key) or not xmlFile:hasProperty(entry.key) then
+        return false, "The cached placeable XML entry no longer exists"
+    end
+    if not string.isNilOrWhitespace(entry.uniqueId) then
+        if xmlFile:getString(entry.key .. "#uniqueId") ~= entry.uniqueId then
+            return false, "The placeable uniqueId no longer matches the cached XML entry"
+        end
+        return true
+    end
+    for _, attribute in ipairs({"filename", "position", "rotation"}) do
+        local expected = entry[attribute]
+        if not string.isNilOrWhitespace(expected) and xmlFile:getString(entry.key .. "#" .. attribute) ~= expected then
+            return false, "The placeable " .. attribute .. " no longer matches the cached XML entry"
+        end
+    end
+    return true
+end
+
+local function verifyFencePointXmlState(xmlFile, entry, auxiliary, pendingPoints)
+    local identityOk, identityError = verifyFenceEntryIdentity(xmlFile, entry)
+    if not identityOk then
+        return false, identityError
+    end
+
+    local segments = auxiliary and entry.husbandryFenceSegments or entry.fenceSegments
+    local segmentRoot = auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment"
+    for _, point in ipairs(pendingPoints) do
+        local beforeIndex = point.beforeSegmentIndex
+        local afterIndex = point.afterSegmentIndex
+        local beforeSegment = beforeIndex ~= nil and segments[beforeIndex] or nil
+        local afterSegment = afterIndex ~= nil and segments[afterIndex] or nil
+        if beforeSegment == nil or afterSegment == nil then
+            return false, "A changed fence point no longer has two adjacent segments"
+        end
+
+        local beforeKey = string.format("%s%s(%d)", entry.key, segmentRoot, beforeIndex - 1)
+        local afterKey = string.format("%s%s(%d)", entry.key, segmentRoot, afterIndex - 1)
+        if not xmlFile:hasProperty(beforeKey) or not xmlFile:hasProperty(afterKey) then
+            return false, "An adjacent fence segment no longer exists in placeables.xml"
+        end
+        if xmlFile:getString(beforeKey .. "#id") ~= beforeSegment.id or xmlFile:getString(afterKey .. "#id") ~= afterSegment.id then
+            return false, "An adjacent fence segment ID changed in placeables.xml"
+        end
+        if xmlFile:getString(beforeKey .. "#end") ~= point.xmlPosition or xmlFile:getString(afterKey .. "#start") ~= point.xmlPosition then
+            return false, "Fence point coordinates changed externally; reload before saving"
+        end
+    end
+    return true
+end
+
+function ModPlaceableToolkit:saveFencePointsToXml(entry, auxiliary)
+    local pendingPoints = MPTFencePreview.getPendingXmlPoints(entry, auxiliary)
+    if #pendingPoints == 0 then
+        return true, {saved = 0, backupFilename = nil}
+    end
+    local filename = self.settings.placeablesConfigFilename
+    if string.isNilOrWhitespace(filename) or not fileExists(filename) then
+        return false, "Configured placeables.xml does not exist"
+    end
+
+    local verifyXml = XMLFile.load("mptVerifyFencePoints", filename)
+    if verifyXml == nil then
+        return false, "Could not load placeables.xml for fence-point verification"
+    end
+    local verified, verifyError = verifyFencePointXmlState(verifyXml, entry, auxiliary, pendingPoints)
+    verifyXml:delete()
+    if not verified then
+        return false, verifyError
+    end
+
+    local backupFilename, backupError = MPTValidation.createXmlBackup(filename)
+    if backupFilename == nil then
+        return false, "Backup failed: " .. tostring(backupError)
+    end
+
+    local xmlFile = XMLFile.load("mptSaveFencePoints", filename)
+    if xmlFile == nil then
+        return false, "Could not reopen placeables.xml after backup: " .. backupFilename
+    end
+    local reverified, reverifyError = verifyFencePointXmlState(xmlFile, entry, auxiliary, pendingPoints)
+    if not reverified then
+        xmlFile:delete()
+        return false, tostring(reverifyError) .. "\nBackup: " .. backupFilename
+    end
+
+    local segmentRoot = auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment"
+    local ok, saveError = pcall(function()
+        for _, point in ipairs(pendingPoints) do
+            local beforeKey = string.format("%s%s(%d)", entry.key, segmentRoot, point.beforeSegmentIndex - 1)
+            local afterKey = string.format("%s%s(%d)", entry.key, segmentRoot, point.afterSegmentIndex - 1)
+            xmlFile:setString(beforeKey .. "#end", point.position)
+            xmlFile:setString(afterKey .. "#start", point.position)
+        end
+        local saveResult = xmlFile:save()
+        if saveResult == false then
+            error("XMLFile.save returned false")
+        end
+    end)
+    xmlFile:delete()
+    if not ok then
+        return false, "Could not save fence points: " .. tostring(saveError) .. "\nBackup: " .. backupFilename
+    end
+
+    local resultXml = XMLFile.load("mptVerifySavedFencePoints", filename)
+    if resultXml == nil then
+        return false, "Could not verify saved fence points\nBackup: " .. backupFilename
+    end
+    local persisted = true
+    for _, point in ipairs(pendingPoints) do
+        local beforeKey = string.format("%s%s(%d)", entry.key, segmentRoot, point.beforeSegmentIndex - 1)
+        local afterKey = string.format("%s%s(%d)", entry.key, segmentRoot, point.afterSegmentIndex - 1)
+        if resultXml:getString(beforeKey .. "#end") ~= point.position or resultXml:getString(afterKey .. "#start") ~= point.position then
+            persisted = false
+            break
+        end
+    end
+    resultXml:delete()
+    if not persisted then
+        return false, "Saved fence point verification failed\nBackup: " .. backupFilename
+    end
+
+    MPTFencePreview.markPointsSaved(pendingPoints)
+    return true, {
+        saved = #pendingPoints,
+        backupFilename = backupFilename
+    }
+end
+
+function ModPlaceableToolkit:promptSaveSelectedFencePoints()
+    local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
+    if selectedNode == nil or selectedNode == 0 or not M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint")) then
+        self:setUIStatus("Select one fence control point first")
+        return false
+    end
+    local runtimeKey = getUserAttribute(selectedNode, "mptRuntimeKey")
+    if string.isNilOrWhitespace(runtimeKey) then
+        self:setUIStatus("Selected fence point has no runtime key")
+        return false
+    end
+    local auxiliarySuffix = ":husbandryFence"
+    local auxiliary = string.endsWith(runtimeKey, auxiliarySuffix)
+    local entryRuntimeKey = auxiliary and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix) or runtimeKey
+    local entry = self.placeablesByRuntimeKey[entryRuntimeKey]
+    if entry == nil then
+        self:setUIStatus("Fence entry could not be found")
+        return false
+    end
+    local pendingCount = #MPTFencePreview.getPendingXmlPoints(entry, auxiliary)
+    if pendingCount == 0 then
+        self:setUIStatus("No updated fence points are pending for XML")
+        return true
+    end
+
+    YesNoDialog.show("Save fence points?", string.format("Save %d updated fence point(s) to placeables.xml?\n\nOriginal coordinates are verified and an XML backup is created first.", pendingCount), function(yes)
+        if not yes then return end
+        local ok, result = self:saveFencePointsToXml(entry, auxiliary)
+        if not ok then
+            self:setUIStatus("Fence point save failed: " .. tostring(result))
+            MessageBox.show("Fence point save failed", tostring(result))
+            return
+        end
+        local message = string.format("Saved %d fence point(s).\n\nBackup: %s", result.saved, tostring(result.backupFilename))
+        self:setUIStatus(string.format("Saved %d fence point(s) to placeables.xml", result.saved))
+        MessageBox.show("Fence points saved", message)
+    end)
+    return true
+end
+
+function ModPlaceableToolkit:saveSelectedChangesFromUI()
+    local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
+    if selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint")) then
+        return self:promptSaveSelectedFencePoints()
+    end
+    return self:syncSelectedFromUI()
+end
+
 local function loadXmlAndImportI3dNode(toolkit, entry, placeableXmlAbs, modRoot)
     local definition, resolvedXml = resolveEntryDefinition(toolkit, entry, placeableXmlAbs, modRoot)
     if definition == nil then
