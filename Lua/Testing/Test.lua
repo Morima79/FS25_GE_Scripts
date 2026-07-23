@@ -662,9 +662,9 @@ function MPTTest:testPhase4UIModel(toolkit)
         }
     }
     local ui = MPTUI.new(owner)
-    assertEqual(#ui.sources, 5, "Unexpected Phase 4 source filter count")
+    assertEqual(#ui.sources, 6, "Unexpected Phase 4 source filter count")
     assertEqual(#ui.visibleEntries, 4, "All filter omitted entries")
-    assertEqual(ui:getSourceListTitle(), "Sources (5)", "Unexpected source list title")
+    assertEqual(ui:getSourceListTitle(), "Sources (6)", "Unexpected source list title")
     assertEqual(ui:getPlaceableListTitle(), "Placeables (4 / 4)", "Unexpected unfiltered placeable list title")
     ui:setFilter("FS25_ModA")
     assertEqual(#ui.visibleEntries, 1, "Mod filter returned wrong entry count")
@@ -676,10 +676,42 @@ function MPTTest:testPhase4UIModel(toolkit)
     severity = ui:getEntryStatus(ui.visibleEntries[1])
     assertEqual(severity, "warning", "Unloaded preview did not produce warning status")
     assertEqual(ui:getSummary(), "Status: 4 entries | 2 previews | 1 errors | 1 warnings", "Unexpected Phase 4 summary")
+    ui:setFilter("fences")
+    assertEqual(#ui.visibleEntries, 1, "Fence filter returned wrong entry count")
+    assertEqual(ui.visibleEntries[1].runtimeKey, "placeable:3", "Fence filter returned wrong entry")
     local fenceLabel = ui:formatEntry(owner.placeablesCache[4])
     assertTrue(fenceLabel:find("[003]", 1, true) ~= nil, "Tree label does not contain the zero-padded placeable number")
     assertTrue(fenceLabel:find("[FENCE]", 1, true) ~= nil, "Tree label does not identify the fence entry compactly")
 
+end
+
+function MPTTest:testFenceControlPointModel()
+    assertTrue(MPTFencePreview ~= nil, "MPTFencePreview is not loaded")
+    local fenceData = {
+        panel = {class = "FenceSegment"},
+        gate = {class = "FenceGate"}
+    }
+    local points = MPTFencePreview.buildControlPoints({
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "2 0 0", ["end"] = "4 0 0"},
+        {id = "gate", start = "4 0 0", ["end"] = "6 0 0"}
+    }, fenceData, "placeable:test")
+
+    assertEqual(#points, 4, "Unexpected fence control-point count")
+    assertEqual(points[1].name, "fencePoint_001_start", "Fence start point was named incorrectly")
+    assertTrue(points[2].editable, "Unambiguous inner panel junction is not editable")
+    assertEqual(points[2].beforeSegmentIndex, 1, "Editable junction has wrong preceding segment")
+    assertEqual(points[2].afterSegmentIndex, 2, "Editable junction has wrong following segment")
+    assertTrue(not points[3].editable, "Gate junction must remain locked")
+    assertEqual(points[3].name, "gatePoint_003_locked", "Gate junction was not named as gate point")
+    assertEqual(points[4].name, "gatePoint_004_end", "Gate end point was named incorrectly")
+
+    local interrupted = MPTFencePreview.buildControlPoints({
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "3 0 0", ["end"] = "4 0 0"}
+    }, fenceData, "placeable:interrupted")
+    assertEqual(#interrupted, 4, "Interrupted fence must expose both locked boundary points")
+    assertTrue(not interrupted[2].editable and not interrupted[3].editable, "Interrupted fence boundaries must remain locked")
 end
 
 function MPTTest:start()
@@ -729,6 +761,9 @@ function MPTTest:start()
     end)
     self:run("Phase 4 UI model, filters and status", function()
         return self:testPhase4UIModel(toolkit)
+    end)
+    self:run("Fence control-point model and locks", function()
+        return self:testFenceControlPointModel()
     end)
     self:run("Runtime keys and preplaced Scenegraph detection", function()
         return self:testPreplacedScenegraphIndex(toolkit)

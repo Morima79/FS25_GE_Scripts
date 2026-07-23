@@ -693,6 +693,15 @@ function ModPlaceableToolkit:refreshPreviewNodeIndex()
             self.previewNodesByRuntimeKey[runtimeKey] = node
             local cacheEntry = self.placeablesByRuntimeKey[runtimeKey]
             if cacheEntry ~= nil then cacheEntry.status.previewLoaded = true; cacheEntry.sceneNode = node end
+            if M79Utils.toBool(getUserAttribute(node, "mptFencePreview")) then
+                local auxiliarySuffix = ":husbandryFence"
+                local isAuxiliary = string.endsWith(runtimeKey, auxiliarySuffix)
+                local entryRuntimeKey = isAuxiliary and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix) or runtimeKey
+                local fenceEntry = self.placeablesByRuntimeKey[entryRuntimeKey]
+                if fenceEntry ~= nil then
+                    MPTFencePreview.restoreControlPoints(fenceEntry, node, isAuxiliary)
+                end
+            end
         end
     end, true)
     self:indexPreplacedSceneNodes()
@@ -937,6 +946,75 @@ function ModPlaceableToolkit:loadHusbandryFencePreviews()
         end
     end
     return summary
+end
+
+function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
+    local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
+    if selectedNode == nil or selectedNode == 0 or not M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint")) then
+        self:setUIStatus("Select one fence control point first")
+        return false
+    end
+
+    local runtimeKey = getUserAttribute(selectedNode, "mptRuntimeKey")
+    local auxiliarySuffix = ":husbandryFence"
+    local isAuxiliary = not string.isNilOrWhitespace(runtimeKey) and string.endsWith(runtimeKey, auxiliarySuffix)
+    local entryRuntimeKey = isAuxiliary and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix) or runtimeKey
+    local entry = self.placeablesByRuntimeKey[entryRuntimeKey]
+    if entry == nil then
+        self:setUIStatus("Fence entry could not be found")
+        return false
+    end
+
+    local wrapper = isAuxiliary and findAuxiliaryPreview(runtimeKey) or self.previewNodesByRuntimeKey[entryRuntimeKey]
+    if wrapper == nil or not entityExists(wrapper) then
+        self:setUIStatus("Fence preview is not loaded")
+        return false
+    end
+
+    local definition, fenceXml, resolveError
+    local options = {
+        auxiliary = isAuxiliary,
+        runtimeKey = runtimeKey,
+        segments = isAuxiliary and entry.husbandryFenceSegments or entry.fenceSegments
+    }
+    if isAuxiliary then
+        local context = buildResolverContext(self, entry, nil)
+        local sceneXml = entry.sceneNode ~= nil and entityExists(entry.sceneNode) and getUserAttribute(entry.sceneNode, "xmlFilename") or nil
+        local resolvedPlaceableXml, _, placeableResolveError = MPTPathResolver.resolvePlaceableXml({
+            filename = not string.isNilOrWhitespace(sceneXml) and sceneXml or entry.filename,
+            sourceType = entry.sourceType,
+            modName = entry.modName
+        }, context)
+        if resolvedPlaceableXml ~= nil then
+            definition, fenceXml, resolveError = MPTPathResolver.resolveHusbandryFence(resolvedPlaceableXml, context)
+        else
+            resolveError = placeableResolveError
+        end
+    else
+        definition, fenceXml = resolveEntryDefinition(self, entry, nil, nil)
+        if definition == nil then
+            resolveError = "Fence XML or I3D could not be resolved"
+        end
+    end
+
+    if definition == nil then
+        self:setUIStatus("Fence preview update failed: " .. tostring(resolveError))
+        return false
+    end
+
+    local ok, result, changedPointCount = MPTFencePreview.updateSelectedPoint(self, entry, wrapper, fenceXml, definition, options)
+    if not ok then
+        self:setUIStatus(tostring(result))
+        return false
+    end
+    for _, warning in ipairs(result or {}) do
+        printWarning(string.format("ModPlaceableToolkit: %s (%s)", warning, tostring(fenceXml)))
+    end
+    if self.ui ~= nil then
+        self.ui:refreshWidgets(false)
+    end
+    self:setUIStatus(string.format("Fence preview updated from %d moved point(s); XML is unchanged", changedPointCount or 0))
+    return true
 end
 
 local function loadXmlAndImportI3dNode(toolkit, entry, placeableXmlAbs, modRoot)
