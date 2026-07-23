@@ -516,6 +516,7 @@ function MPTTest:testPathResolutionStrategies()
     local extractRoot = base .. "extract/"
     local modName = "FS25_MPT_PathTest"
     local modRoot = extractRoot .. modName .. "/"
+    local modDescFilename = modRoot .. "modDesc.xml"
     createFolder(base)
     createFolder(mapRoot)
     createFolder(extractRoot)
@@ -525,10 +526,16 @@ function MPTTest:testPathResolutionStrategies()
     local mapFile = mapRoot .. "mapPlaceable.xml"
     local modFile = modRoot .. "modPlaceable.xml"
     local relativeFile = base .. "relative.xml"
-    local files = {absoluteFile, mapFile, modFile, relativeFile}
+    local files = {absoluteFile, mapFile, modFile, relativeFile, modDescFilename}
     for _, filename in ipairs(files) do
-        createTestXml(filename, "placeable")
+        if filename ~= modDescFilename then
+            createTestXml(filename, "placeable")
+        end
     end
+    createTestXml(modDescFilename, "modDesc", function(xmlFile)
+        xmlFile:setString("modDesc.title.de", "MPT Testmod")
+        xmlFile:setString("modDesc.title.en", "MPT Test Mod")
+    end)
 
     local originalModDirectory = g_modNameToDirectory ~= nil and g_modNameToDirectory[modName] or nil
     g_modNameToDirectory = g_modNameToDirectory or {}
@@ -551,6 +558,9 @@ function MPTTest:testPathResolutionStrategies()
 
         local resolvedMod = MPTPathResolver.resolveFile("$moddir$" .. modName .. "/modPlaceable.xml", context)
         assertEqual(resolvedMod, M79Utils.normalizeSlashes(modFile), "$moddir$ resolution failed")
+        local modTitle, resolvedModDesc = MPTPathResolver.resolveModDescTitleFromSource(resolvedMod)
+        assertEqual(modTitle, "MPT Testmod", "German modDesc title was not resolved")
+        assertEqual(resolvedModDesc, M79Utils.normalizeSlashes(modDescFilename), "Unexpected modDesc title source")
 
         local resolvedData = MPTPathResolver.resolveFile("$dataS/scripts/std.lua", context)
         assertEqual(resolvedData, M79Utils.normalizeSlashes(gamePath .. "dataS/scripts/std.lua"), "$dataS resolution failed")
@@ -658,7 +668,7 @@ function MPTTest:testPhase4UIModel(toolkit)
             {index = 0, runtimeKey = "placeable:0", uniqueId = "base", filename = "$data/placeables/a.xml", sourceType = "basegame", status = {previewLoaded = true}},
             {index = 1, runtimeKey = "placeable:1", uniqueId = "map", filename = "$mapdir$/b.xml", sourceType = "map", status = {previewLoaded = false}},
             {index = 2, runtimeKey = "placeable:2", uniqueId = "modA", filename = "$moddir$FS25_ModA/c.xml", sourceType = "mod", modName = "FS25_ModA", status = {missingMod = true}},
-            {index = 3, runtimeKey = "placeable:3", uniqueId = "modB", filename = "$moddir$FS25_ModB/d.xml", sourceType = "mod", modName = "FS25_ModB", isFence = true, status = {previewLoaded = true}}
+            {index = 3, runtimeKey = "placeable:3", uniqueId = "modB", filename = "$moddir$FS25_ModB/d.xml", sourceType = "mod", modName = "FS25_ModB", fallbackDisplayName = "Fence Mod", isFence = true, status = {previewLoaded = true}}
         }
     }
     local ui = MPTUI.new(owner)
@@ -682,7 +692,24 @@ function MPTTest:testPhase4UIModel(toolkit)
     local fenceLabel = ui:formatEntry(owner.placeablesCache[4])
     assertTrue(fenceLabel:find("[003]", 1, true) ~= nil, "Tree label does not contain the zero-padded placeable number")
     assertTrue(fenceLabel:find("[FENCE]", 1, true) ~= nil, "Tree label does not identify the fence entry compactly")
+    assertTrue(fenceLabel:find("Fence Mod", 1, true) ~= nil, "Tree label did not use the modDesc fallback title")
+    assertTrue(fenceLabel:find("| modB |", 1, true) == nil, "Tree label still contains the unique ID")
 
+    local preplacedNode = createTransformGroup("MPT_UI_PreplacedFilenameTest")
+    setUserAttribute(preplacedNode, "xmlFilename", UserAttributeType.STRING, "$data/placeables/test/preplaced.xml")
+    local preplacedLabel = ui:formatEntry({
+        index = 4,
+        runtimeKey = "placeable:4",
+        uniqueId = "preplaced_test_uniqueId",
+        isPreplaced = true,
+        sceneNode = preplacedNode,
+        status = {previewLoaded = true}
+    })
+    delete(preplacedNode)
+    assertTrue(preplacedLabel:find("$data/placeables/test/preplaced.xml", 1, true) ~= nil, "Tree label did not use the preplaced Scenegraph XML path")
+    assertTrue(preplacedLabel:find("(unnamed)", 1, true) == nil, "Tree label did not use the XML filename as name fallback")
+    assertTrue(preplacedLabel:find("| preplaced |", 1, true) ~= nil, "Tree label did not use the XML basename as name fallback")
+    assertTrue(preplacedLabel:find("preplaced_test_uniqueId", 1, true) == nil, "Preplaced tree label still contains the unique ID")
 end
 
 function MPTTest:testFenceControlPointModel()
