@@ -16,12 +16,14 @@
 - **Fixed** Fence-Einträge im Tree kompakt mit `[FENCE]` und einer eigenen blauen Zeilenfarbe kennzeichnen.
 - **Fixed** Im Tree bei jedem Eintrag die Nummer aus der `placeable:N`-Kennung des Logs dreistellig mit führenden Nullen anzeigen, zum Beispiel `[003]`.
 - **Fixed** Fence-Segmente im 3D-Ansichtsfenster mit eigenen cyan-blauen Boxen hervorheben. Der zugehörige Fence-Node soll im Scenegraph weiterhin normal ausgewählt werden.
+- **Fixed** Einen Sources-Eintrag `Fences` ergänzen, der normale Zäune und Stallzäune gemeinsam filtert.
+- **Fixed** Die platzraubende `uniqueId` aus den Tree-Zeilen entfernen. Fehlende Namen über den ModDesc-Titel und zuletzt über den Dateistamm der Placeable-XML ergänzen; fehlende XML-Pfade von zugeordneten Preplaced-Scenegraph-Nodes übernehmen.
 
 ### Placeable Tree
 
-- Stall-Zäune als subnode vom Stall Placeable einordnen
-- Die Steuerpunkte dann als subnodes des Zauns einordnen
-- Dasselbe für die anderen Zäune nur dass diese keinem placeable untergeordnet sind.
+- **Fixed** Stall-Zäune als Subnode vom Stall-Placeable einordnen.
+- **Fixed** Die Steuerpunkte als Subnodes des Zauns einordnen.
+- **Fixed** Dasselbe für die anderen Zäune umsetzen, nur dass diese keinem Placeable untergeordnet sind.
 
 Beispiel:
 
@@ -48,7 +50,7 @@ Zaun
 
 ### Temporären Scenegraph
 
-- Zäune im Scenegraph ähnlich gruppieren
+- **Fixed** Zäune im temporären Scenegraph unter einer eigenen Gruppe `Fences` neben `Basegame`, `Map` und `Mods` gruppieren.
 
 ## Workflow
 
@@ -62,12 +64,12 @@ Zaun
 
 ## Zaunpunkte verschieben
 
-- Aus zusammenhängenden Segmenten logische Steuerpunkte erzeugen. Ein innerer Punkt entspricht gleichzeitig `end` des vorherigen und `start` des nächsten Segments.
-- Steuerpunkte eindeutig als `fencePoint_###_joint` benennen und getrennt von der sichtbaren `pole01`-/`pole02`-Geometrie ablegen.
-- Zunächst nur eindeutige innere Verbindungspunkte verschiebbar machen. Start-, End-, Tor- und unterbrochene Punkte bleiben gesperrt.
-- Beim Übernehmen eines verschobenen Steuerpunkts beide betroffenen Segmentkoordinaten aktualisieren und nur die Zaungeometrie neu aufbauen. Auswahl und Steuerpunkt bleiben dabei erhalten.
-- Die Vorschau zuerst über einen Button aktualisieren; eine verzögerte Live-Aktualisierung kann später ergänzt werden.
-- Das Zurückschreiben in die `placeables.xml` separat umsetzen: Originalwerte prüfen, Backup erstellen und beide Koordinaten gemeinsam speichern.
+- **Fixed** Aus zusammenhängenden Segmenten logische Steuerpunkte erzeugen. Ein innerer Punkt entspricht gleichzeitig `end` des vorherigen und `start` des nächsten Segments.
+- **Fixed** Steuerpunkte mit sichtbarer Pole-Geometrie direkt unter dem Zaun ablegen und eindeutig als `fencePoint_###_joint` beziehungsweise bei Toranschlüssen als `gatePoint_###_*` benennen.
+- **Fixed** Nur eindeutige innere Verbindungspunkte verschiebbar machen. Start-, End-, Tor- und unterbrochene Punkte bleiben für die Übernahme gesperrt.
+- **Fixed** Mehrere verschobene Steuerpunkte gemeinsam übernehmen, beide betroffenen Segmentkoordinaten aktualisieren und nur die Zaungeometrie neu aufbauen. Auswahl und Steuerpunkte bleiben dabei erhalten.
+- **Fixed** Die Vorschau über `Update Fence Preview` aktualisieren; eine verzögerte Live-Aktualisierung kann später ergänzt werden.
+- **Fixed** Verschobene Punkte separat und sicher in die `placeables.xml` zurückschreiben: Placeable und Segment-IDs sowie Originalwerte vor und nach dem Backup prüfen, beide Koordinaten gemeinsam speichern und das Ergebnis erneut aus der Datei verifizieren.
 
 ## Fehler
 

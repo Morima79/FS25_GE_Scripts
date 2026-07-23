@@ -387,6 +387,92 @@ function MPTTest:testAddMissingUniqueIds(toolkit)
     if not ok then error(err, 0) end
 end
 
+function MPTTest:testFencePointXmlSafety(toolkit)
+    local testSuffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    local filename = getAppDataPath() .. "mpt_fence_points_test_" .. testSuffix .. ".xml"
+    local filesToDelete = {filename}
+    local originalFilename = toolkit.settings.placeablesConfigFilename
+    local ok, err = pcall(function()
+        local xmlFile = XMLFile.create("mptFencePointSafety", filename, "placeables")
+        assertTrue(xmlFile ~= nil, "Could not create fence-point test XML")
+        local entryKey = "placeables.placeable(0)"
+        xmlFile:setString(entryKey .. "#filename", "$data/placeables/fence.xml")
+        xmlFile:setString(entryKey .. "#uniqueId", "fencePointSafety")
+        xmlFile:setString(entryKey .. ".newFence.segment(0)#start", "0 0 0")
+        xmlFile:setString(entryKey .. ".newFence.segment(0)#end", "2 0 0")
+        xmlFile:setString(entryKey .. ".newFence.segment(0)#id", "panel")
+        xmlFile:setString(entryKey .. ".newFence.segment(1)#start", "2 0 0")
+        xmlFile:setString(entryKey .. ".newFence.segment(1)#end", "4 0 0")
+        xmlFile:setString(entryKey .. ".newFence.segment(1)#id", "panel")
+        xmlFile:setString(entryKey .. ".newFence.segment(2)#start", "4 0 0")
+        xmlFile:setString(entryKey .. ".newFence.segment(2)#end", "6 0 0")
+        xmlFile:setString(entryKey .. ".newFence.segment(2)#id", "panel")
+        local husbandryKey = "placeables.placeable(1)"
+        xmlFile:setString(husbandryKey .. "#filename", "$data/placeables/husbandry.xml")
+        xmlFile:setString(husbandryKey .. "#uniqueId", "husbandryFencePointSafety")
+        xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(0)#start", "10 0 0")
+        xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(0)#end", "12 0 0")
+        xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(0)#id", "panel")
+        xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(1)#start", "12 0 0")
+        xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(1)#end", "14 0 0")
+        xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(1)#id", "panel")
+        xmlFile:save()
+        xmlFile:delete()
+
+        local cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
+        assertTrue(loaded, "Could not load fence-point test cache")
+        local entry = cache.placeablesCache[1]
+        entry.fenceControlPoints = MPTFencePreview.buildControlPoints(entry.fenceSegments, {
+            panel = {class = "FenceSegment"}
+        }, entry.runtimeKey)
+        entry.fenceControlPoints[2].position = "2.500 0.000 0.000"
+        toolkit.settings.placeablesConfigFilename = filename
+
+        local saved, result = toolkit:saveFencePointsToXml(entry, false)
+        assertTrue(saved, "Fence-point save failed: " .. tostring(result))
+        assertEqual(result.saved, 1, "Unexpected saved fence-point count")
+        assertTrue(not string.isNilOrWhitespace(result.backupFilename) and fileExists(result.backupFilename), "Fence-point backup was not created")
+        table.insert(filesToDelete, result.backupFilename)
+
+        local resultXml = XMLFile.load("mptFencePointResult", filename)
+        assertTrue(resultXml ~= nil, "Could not reload fence-point result XML")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(0)#start"), "0 0 0", "Unrelated fence start changed")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(0)#end"), "2.500 0.000 0.000", "Previous segment end was not saved")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(1)#start"), "2.500 0.000 0.000", "Next segment start was not saved")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(1)#end"), "4 0 0", "Unrelated fence end changed")
+        assertEqual(resultXml:getString(entryKey .. "#uniqueId"), "fencePointSafety", "Fence save changed placeable metadata")
+        resultXml:delete()
+
+        local husbandryEntry = cache.placeablesCache[2]
+        husbandryEntry.husbandryFenceControlPoints = MPTFencePreview.buildControlPoints(husbandryEntry.husbandryFenceSegments, {
+            panel = {class = "FenceSegment"}
+        }, husbandryEntry.runtimeKey .. ":husbandryFence")
+        husbandryEntry.husbandryFenceControlPoints[2].position = "12.500 0.000 0.000"
+        local husbandrySaved, husbandryResult = toolkit:saveFencePointsToXml(husbandryEntry, true)
+        assertTrue(husbandrySaved, "Husbandry fence-point save failed: " .. tostring(husbandryResult))
+        assertEqual(husbandryResult.saved, 1, "Unexpected saved husbandry fence-point count")
+        assertTrue(not string.isNilOrWhitespace(husbandryResult.backupFilename) and fileExists(husbandryResult.backupFilename), "Husbandry fence-point backup was not created")
+        table.insert(filesToDelete, husbandryResult.backupFilename)
+
+        resultXml = XMLFile.load("mptHusbandryFencePointResult", filename)
+        assertTrue(resultXml ~= nil, "Could not reload husbandry fence-point result XML")
+        assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(0)#end"), "12.500 0.000 0.000", "Previous husbandry segment end was not saved")
+        assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(1)#start"), "12.500 0.000 0.000", "Next husbandry segment start was not saved")
+        resultXml:setString(entryKey .. ".newFence.segment(1)#end", "4.500 0.000 0.000")
+        resultXml:save()
+        resultXml:delete()
+
+        entry.fenceControlPoints[3].position = "4.250 0.000 0.000"
+        local conflictSaved, conflictError = toolkit:saveFencePointsToXml(entry, false)
+        assertTrue(not conflictSaved, "Fence-point save ignored externally changed coordinates")
+        assertTrue(tostring(conflictError):find("changed externally", 1, true) ~= nil, "Fence-point conflict diagnostic is missing")
+    end)
+
+    toolkit.settings.placeablesConfigFilename = originalFilename
+    deleteTestFiles(filesToDelete)
+    if not ok then error(err, 0) end
+end
+
 function MPTTest:testAutomaticPlaceablesDetection(toolkit)
     local modDescFilename = toolkit:findMapModDescFilename()
     if string.isNilOrWhitespace(modDescFilename) then
@@ -800,6 +886,9 @@ function MPTTest:start()
     end)
     self:run("Add missing unique IDs with XML safety checks", function()
         return self:testAddMissingUniqueIds(toolkit)
+    end)
+    self:run("Save fence points with backup and XML conflict checks", function()
+        return self:testFencePointXmlSafety(toolkit)
     end)
 
     print(string.format("[MPT TEST] Finished: %d passed, %d failed, %d skipped\n", self.passed, self.failed, self.skipped))

@@ -176,6 +176,7 @@ local function buildControlPoints(segments, fenceData, runtimeKey)
             name = string.format("%s_%03d_%s", isGatePoint and "gatePoint" or "fencePoint", pointIndex, kind),
             kind = kind,
             position = value,
+            xmlPosition = value,
             beforeSegmentIndex = beforeIndex,
             afterSegmentIndex = afterIndex,
             editable = editable == true,
@@ -228,6 +229,7 @@ local function createControlPointNodes(wrapper, points, segments, fenceData, def
         setUserAttribute(pointNode, "mptFencePointIndex", UserAttributeType.INTEGER, point.index)
         setUserAttribute(pointNode, "mptRuntimeKey", UserAttributeType.STRING, point.runtimeKey)
         setUserAttribute(pointNode, "mptFenceOriginalPosition", UserAttributeType.STRING, point.position)
+        setUserAttribute(pointNode, "mptFenceXmlPosition", UserAttributeType.STRING, point.xmlPosition)
         if point.beforeSegmentIndex ~= nil then
             setUserAttribute(pointNode, "mptFenceSegmentBefore", UserAttributeType.INTEGER, point.beforeSegmentIndex)
         end
@@ -587,10 +589,15 @@ function MPTFencePreview.restoreControlPoints(entry, wrapper, auxiliary)
                 local x, y, z = getTranslation(node)
                 originalPosition = M79Utils.fmtPos(x, y, z)
             end
+            local xmlPosition = getUserAttribute(node, "mptFenceXmlPosition")
+            if string.isNilOrWhitespace(xmlPosition) then
+                xmlPosition = originalPosition
+            end
             points[pointIndex] = {
                 index = pointIndex,
                 name = getName(node),
                 position = originalPosition,
+                xmlPosition = xmlPosition,
                 beforeSegmentIndex = getUserAttribute(node, "mptFenceSegmentBefore"),
                 afterSegmentIndex = getUserAttribute(node, "mptFenceSegmentAfter"),
                 editable = M79Utils.toBool(getUserAttribute(node, "mptFencePointEditable")),
@@ -609,4 +616,24 @@ function MPTFencePreview.restoreControlPoints(entry, wrapper, auxiliary)
         entry.fenceControlPoints = points
     end
     return points
+end
+
+function MPTFencePreview.getPendingXmlPoints(entry, auxiliary)
+    local points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
+    local pending = {}
+    for _, point in ipairs(points or {}) do
+        if point.editable and not positionsMatch(point.position, point.xmlPosition) then
+            table.insert(pending, point)
+        end
+    end
+    return pending
+end
+
+function MPTFencePreview.markPointsSaved(points)
+    for _, point in ipairs(points or {}) do
+        point.xmlPosition = point.position
+        if point.node ~= nil and entityExists(point.node) then
+            setUserAttribute(point.node, "mptFenceXmlPosition", UserAttributeType.STRING, point.xmlPosition)
+        end
+    end
 end
