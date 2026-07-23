@@ -406,6 +406,27 @@ function ModPlaceableToolkit:loadPlaceablesCache()
     self.placeablesByRuntimeKey = result.placeablesByRuntimeKey
     self.modNames = result.modNames
     self.validationIssues = result.validationIssues
+    local modTitleCache = {}
+    for _, entry in ipairs(self.placeablesCache) do
+        if entry.sourceType == "mod"
+            and string.isNilOrWhitespace(entry.displayName)
+            and string.isNilOrWhitespace(entry.nameL10nKey)
+            and not string.isNilOrWhitespace(entry.modName) then
+            local title = modTitleCache[entry.modName]
+            if title == nil then
+                local resolvedXml = MPTPathResolver.resolveFile(entry.filename, {
+                    sourceType = entry.sourceType,
+                    modName = entry.modName,
+                    modExtractFolder = self.settings.modExtractFolder
+                })
+                title = resolvedXml ~= nil and MPTPathResolver.resolveModDescTitleFromSource(resolvedXml) or nil
+                if title ~= nil then
+                    modTitleCache[entry.modName] = title
+                end
+            end
+            entry.fallbackDisplayName = title
+        end
+    end
     self:refreshPreviewNodeIndex()
 
     if self.ui ~= nil then

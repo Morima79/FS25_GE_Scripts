@@ -85,8 +85,8 @@ function MPTUI:rebuildModel()
         end
     end
     table.sort(self.visibleEntries, function(a, b)
-        local aName = a.displayName or a.uniqueId or a.filename or ""
-        local bName = b.displayName or b.uniqueId or b.filename or ""
+        local aName = a.displayName or a.nameL10nKey or a.fallbackDisplayName or a.filename or a.uniqueId or ""
+        local bName = b.displayName or b.nameL10nKey or b.fallbackDisplayName or b.filename or b.uniqueId or ""
         return string.lower(aName) < string.lower(bName)
     end)
 end
@@ -117,13 +117,29 @@ function MPTUI:getPlaceableListTitle()
     return string.format("Placeables (%d / %d)", #self.visibleEntries, #(self.toolkit.placeablesCache or {}))
 end
 
+local function getDisplayFilename(entry)
+    local filename = entry.filename
+    if isBlank(filename) and entry.sceneNode ~= nil and entityExists(entry.sceneNode) then
+        filename = getUserAttribute(entry.sceneNode, "xmlFilename")
+    end
+    if isBlank(filename) then filename = "-" end
+    return filename
+end
+
 function MPTUI:formatEntry(entry)
     local _, statusLabel = self:getEntryStatus(entry)
-    local name = entry.displayName or entry.nameL10nKey or ""
-    if isBlank(name) then name = "(unnamed)" end
-    local identity = not isBlank(entry.uniqueId) and entry.uniqueId or (tostring(entry.runtimeKey) .. " (temporary)")
+    local filename = getDisplayFilename(entry)
+    local name = entry.displayName or entry.nameL10nKey or entry.fallbackDisplayName or ""
+    if isBlank(name) then
+        if filename ~= "-" then
+            local shortFilename = M79Utils.normalizeSlashes(filename):match("([^/]+)$") or filename
+            name = shortFilename:gsub("%.[Xx][Mm][Ll]$", "")
+        else
+            name = "(unnamed)"
+        end
+    end
     local entryType = entry.isFence and "FENCE" or (entry.hasHusbandryFence and "STALL" or (entry.isPreplaced and "PREPLACED" or "PLACEABLE"))
-    return string.format("[%03d] [%s] %-10s | %s | %s | %s", tonumber(entry.index) or 0, entryType, statusLabel, name, identity, tostring(entry.filename or "-"))
+    return string.format("[%03d] [%s] %-10s | %s | %s", tonumber(entry.index) or 0, entryType, statusLabel, name, tostring(filename))
 end
 
 function MPTUI:refreshWidgets(refreshSources)

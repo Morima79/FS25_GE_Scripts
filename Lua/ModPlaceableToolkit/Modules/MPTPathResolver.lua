@@ -58,6 +58,42 @@ function MPTPathResolver.resolveModRoot(modName, context)
     return ""
 end
 
+function MPTPathResolver.resolveModDescTitleFromSource(sourceFilename)
+    if isBlank(sourceFilename) then
+        return nil, nil
+    end
+
+    local directory = M79Utils.dirname(sourceFilename)
+    local modDescFilename = nil
+    local depth = 0
+    while not isBlank(directory) and depth <= 8 do
+        local candidate = M79Utils.joinPath(directory, "modDesc.xml")
+        if fileExists(candidate) then
+            modDescFilename = candidate
+            break
+        end
+        local parent = M79Utils.dirname(directory)
+        if isBlank(parent) or parent == directory then
+            break
+        end
+        directory = parent
+        depth = depth + 1
+    end
+    if modDescFilename == nil then
+        return nil, nil
+    end
+
+    local xmlFile = XMLFile.load("mptModDescTitle", modDescFilename)
+    if xmlFile == nil then
+        return nil, modDescFilename
+    end
+    local title = xmlFile:getString("modDesc.title.de")
+        or xmlFile:getString("modDesc.title.en")
+        or xmlFile:getString("modDesc.title")
+    xmlFile:delete()
+    return not isBlank(title) and title or nil, modDescFilename
+end
+
 function MPTPathResolver.resolveSourceRoot(modName, context)
     if context.sourceType == "mod" then
         return MPTPathResolver.resolveModRoot(modName, context)
