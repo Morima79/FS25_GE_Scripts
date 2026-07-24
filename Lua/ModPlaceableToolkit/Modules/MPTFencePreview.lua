@@ -133,6 +133,35 @@ local function applyYOffsetRecursive(node, yOffset)
     end
 end
 
+local function getTerrainNode()
+    local root = getRootNode()
+    if root == nil or root == 0 then
+        return nil
+    end
+    local terrain = getChild(root, "terrain")
+    if terrain == nil or terrain == 0 then
+        return nil
+    end
+    return terrain
+end
+
+local function resolveTerrainHeight(terrainNode, x, z, fallbackHeight, sampler)
+    if terrainNode == nil or terrainNode == 0 then
+        return fallbackHeight
+    end
+    sampler = sampler or getTerrainHeightAtWorldPos
+    if type(sampler) ~= "function" then
+        return fallbackHeight
+    end
+    local ok, height = pcall(sampler, terrainNode, x, 0, z)
+    if ok and type(height) == "number" then
+        return height
+    end
+    return fallbackHeight
+end
+
+MPTFencePreview.resolveTerrainHeight = resolveTerrainHeight
+
 local function chooseVariant(values, index)
     if values == nil or #values == 0 then
         return nil
@@ -276,6 +305,7 @@ MPTFencePreview.buildControlPoints = buildControlPoints
 
 local function createControlPointNodes(wrapper, points, segments, fenceData, definition)
     local markerCache = createFenceCache(definition.i3dFilename, wrapper)
+    local terrainNode = getTerrainNode()
     for _, point in ipairs(points) do
         local pointNode = createTransformGroup(point.name)
         link(wrapper, pointNode)
@@ -326,7 +356,12 @@ local function createControlPointNodes(wrapper, points, segments, fenceData, def
             local pole = cloneMappedNode(markerCache, poleDef.nodePath, pointNode)
             if pole ~= nil then
                 setName(pole, "pole")
-                setTranslation(pole, 0, 0, 0)
+                if x ~= nil then
+                    local terrainY = resolveTerrainHeight(terrainNode, x, z, y)
+                    setTranslation(pole, 0, terrainY - y, 0)
+                else
+                    setTranslation(pole, 0, 0, 0)
+                end
                 local sx, sy, sz = M79Utils.parseVec3(markerSegment.start)
                 local ex, ey, ez = M79Utils.parseVec3(markerSegment["end"])
                 if sx ~= nil and ex ~= nil then
@@ -357,6 +392,7 @@ local function rebuildGeometry(wrapper, segments, fenceData, definition, warning
         return false
     end
 
+    local terrainNode = getTerrainNode()
     for segmentIndex, segment in ipairs(segments) do
         local data = fenceData[segment.id]
         if data == nil then
@@ -366,7 +402,7 @@ local function rebuildGeometry(wrapper, segments, fenceData, definition, warning
             link(geometryGroup, segmentNode)
             local nextSegment = segments[segmentIndex + 1]
             local nextData = nextSegment ~= nil and fenceData[nextSegment.id] or nil
-            createSegmentGeometry(segment, nextSegment, data, nextData, segmentNode, cache, warnings, segmentIndex)
+            createSegmentGeometry(segment, nextSegment, data, nextData, segmentNode, cache, warnings, segmentIndex, terrainNode)
         end
     end
     delete(cache)
@@ -377,7 +413,7 @@ local function rebuildGeometry(wrapper, segments, fenceData, definition, warning
     return true
 end
 
-createSegmentGeometry = function(segment, nextSegment, data, nextData, segmentNode, cache, warnings, segmentIndex)
+createSegmentGeometry = function(segment, nextSegment, data, nextData, segmentNode, cache, warnings, segmentIndex, terrainNode)
     local sx, sy, sz = M79Utils.parseVec3(segment.start)
     local ex, ey, ez = M79Utils.parseVec3(segment["end"])
     if sx == nil or ex == nil then
@@ -386,7 +422,7 @@ createSegmentGeometry = function(segment, nextSegment, data, nextData, segmentNo
     end
 
     local dx, dy, dz = ex - sx, ey - sy, ez - sz
-    local segmentLength = math.sqrt(dx * dx + dy * dy + dz * dz)
+    local segmentLength = math.sqrt(dx * dx + dz * dz)
     if segmentLength <= 0.0001 then
         addWarning(warnings, string.format("Fence segment %d has zero length", segmentIndex))
         return
@@ -399,7 +435,8 @@ createSegmentGeometry = function(segment, nextSegment, data, nextData, segmentNo
             addWarning(warnings, string.format("Fence gate mapping not found for '%s'", tostring(segment.id)))
             return
         end
-        setTranslation(gate, sx, sy, sz)
+        local gateY = resolveTerrainHeight(terrainNode, sx, sz, sy)
+        setTranslation(gate, sx, gateY, sz)
         setRotation(gate, 0, rotationY, 0)
         return
     end
@@ -431,27 +468,30 @@ createSegmentGeometry = function(segment, nextSegment, data, nextData, segmentNo
     for panelIndex, scale in ipairs(scales) do
         local usedLength = baseLength * scale
         local step = usedLength / segmentLength
+        local nextX = currentX + dx * step
+        local nextY = currentY + dy * step
+        local nextZ = currentZ + dz * step
+        local terrainStartY = resolveTerrainHeight(terrainNode, currentX, currentZ, currentY)
+        local terrainEndY = resolveTerrainHeight(terrainNode, nextX, nextZ, nextY)
         local panelDef = chooseVariant(data.panels, segmentIndex + panelIndex - 1)
         local panel = cloneMappedNode(cache, panelDef.nodePath, segmentNode)
         if panel ~= nil then
-            setTranslation(panel, currentX, currentY, currentZ)
+            setTranslation(panel, currentX, terrainStartY, currentZ)
             setRotation(panel, 0, rotationY, 0)
             setScale(panel, 1, 1, scale)
-            applyYOffsetRecursive(panel, dy * step)
+            applyYOffsetRecursive(panel, terrainEndY - terrainStartY)
         end
 
         local poleDef = chooseVariant(data.poles, segmentIndex + panelIndex - 1)
         if poleDef ~= nil then
             local pole = cloneMappedNode(cache, poleDef.nodePath, segmentNode)
             if pole ~= nil then
-                setTranslation(pole, currentX, currentY, currentZ)
+                setTranslation(pole, currentX, terrainStartY, currentZ)
                 setRotation(pole, 0, rotationY, 0)
             end
         end
 
-        currentX = currentX + dx * step
-        currentY = currentY + dy * step
-        currentZ = currentZ + dz * step
+        currentX, currentY, currentZ = nextX, nextY, nextZ
     end
 
     local placeEndPole = true
@@ -465,20 +505,23 @@ createSegmentGeometry = function(segment, nextSegment, data, nextData, segmentNo
     if placeEndPole and endPoleDef ~= nil then
         local endPole = cloneMappedNode(cache, endPoleDef.nodePath, segmentNode)
         if endPole ~= nil then
-            setTranslation(endPole, ex, ey, ez)
+            local endPoleY = resolveTerrainHeight(terrainNode, ex, ez, ey)
+            setTranslation(endPole, ex, endPoleY, ez)
             setRotation(endPole, 0, rotationY, 0)
         end
     end
 end
 
-local function drawFenceSegment(segment)
+local function drawFenceSegment(segment, terrainNode)
     local sx, sy, sz = M79Utils.parseVec3(segment.start)
     local ex, ey, ez = M79Utils.parseVec3(segment["end"])
     if sx == nil or ex == nil then
         return
     end
-    local dx, dy, dz = ex - sx, ey - sy, ez - sz
-    local length = math.sqrt(dx * dx + dy * dy + dz * dz)
+    sy = resolveTerrainHeight(terrainNode, sx, sz, sy)
+    ey = resolveTerrainHeight(terrainNode, ex, ez, ey)
+    local dx, dz = ex - sx, ez - sz
+    local length = math.sqrt(dx * dx + dz * dz)
     if length <= 0.001 then
         return
     end
@@ -513,8 +556,9 @@ function MPTFencePreview.draw(toolkit)
     local entry = toolkit.placeablesByRuntimeKey ~= nil and toolkit.placeablesByRuntimeKey[toolkit.selectedPlaceableRuntimeKey] or nil
     if entry ~= nil and (entry.isFence or entry.hasHusbandryFence) and entry.status ~= nil and entry.status.previewLoaded then
         local segments = entry.isFence and entry.fenceSegments or entry.husbandryFenceSegments
+        local terrainNode = getTerrainNode()
         for _, segment in ipairs(segments or {}) do
-            drawFenceSegment(segment)
+            drawFenceSegment(segment, terrainNode)
         end
     end
 end
@@ -706,10 +750,16 @@ function MPTFencePreview.updateSelectedPoint(toolkit, entry, wrapper, resolvedXm
         segments[segmentIndex].start = stagedSegment.start
         segments[segmentIndex]["end"] = stagedSegment["end"]
     end
+    local terrainNode = getTerrainNode()
     for _, changed in ipairs(changedPoints) do
         changed.point.position = changed.position
         local x, y, z = M79Utils.parseVec3(changed.position)
         setTranslation(changed.point.node, x, y, z)
+        local pole = getChild(changed.point.node, "pole")
+        if pole ~= nil and pole ~= 0 then
+            local terrainY = resolveTerrainHeight(terrainNode, x, z, y)
+            setTranslation(pole, 0, terrainY - y, 0)
+        end
         setUserAttribute(changed.point.node, "mptFenceOriginalPosition", UserAttributeType.STRING, changed.position)
     end
     M79Utils.selectAndRefresh(selectedNode)

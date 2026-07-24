@@ -70,6 +70,7 @@ Zaun
 - **Fixed** Mehrere verschobene Steuerpunkte gemeinsam übernehmen, beide betroffenen Segmentkoordinaten aktualisieren und nur die Zaungeometrie neu aufbauen. Auswahl und Steuerpunkte bleiben dabei erhalten.
 - **Fixed** Die Vorschau über `Update Fence Preview` aktualisieren; eine verzögerte Live-Aktualisierung kann später ergänzt werden.
 - **Fixed** Verschobene Punkte separat und sicher in die `placeables.xml` zurückschreiben: Placeable und Segment-IDs sowie Originalwerte vor und nach dem Backup prüfen, beide Koordinaten gemeinsam speichern und das Ergebnis erneut aus der Datei verifizieren.
+- **Fixed** Pfosten und Panelenden beim Aufbau der Vorschau einzeln an der Terrainhöhe ausrichten. Gates bleiben breitenstabile starre Einheiten und werden am Terrain ihres Startpunkts verankert. XML- und Steuerpunktkoordinaten werden dadurch nicht verändert.
 
 ## Fehler
 

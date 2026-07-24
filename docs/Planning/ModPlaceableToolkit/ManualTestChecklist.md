@@ -1,6 +1,6 @@
 # ModPlaceableToolkit – manuelle Testcheckliste
 
-Stand: 2026-07-20
+Stand: 2026-07-24
 
 Diese Checkliste enthält die Tests, die im GIANTS Editor manuell durchgeführt oder abschließend manuell bestätigt werden sollen. Automatisierte Smoke-Tests T01–T10 bleiben in `Lua/Testing/Test.lua` und `Lua/ModPlaceableToolkit/Scenarios.md` dokumentiert.
 
@@ -131,7 +131,7 @@ ________________________________________________________________________________
 
 Status: [-] nicht ausführbar – Phase 6 noch nicht implementiert
 
-Dieser Test war zuvor als T16 vorgesehen. Ein möglicherweise früher geplanter ZIP-Extraktionstest entfällt, weil ZIP-Unterstützung nicht mehr zum Funktionsumfang gehört.
+Der Debug-Listener-Test bleibt T15. Der frühere ZIP-Extraktionstest entfällt, weil ZIP-Unterstützung nicht mehr zum Funktionsumfang gehört; T16 deckt neu die terrainadaptive Zaunvorschau ab.
 
 Nach Implementierung von Phase 6 prüfen:
 
@@ -149,7 +149,42 @@ ________________________________________________________________________________
 
 ________________________________________________________________________________
 
-## Abschließender Real-Map-Regressionstest
+## T16 – Zaunvorschau am Terrain ausrichten
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Durchgeführt am: 2026-07-24
+
+Vorbereitung:
+
+- [x] Einen normalen Zaun mit Pfosten, Panels und Gate auf deutlich unebenem Terrain auswählen.
+- [x] Einen Stallzaun auf unebenem Terrain als Vergleich auswählen.
+- [x] Ausgangs-Diff der `placeables.xml` sichern.
+
+Durchführung:
+
+- [x] Vorschauen über `Reload XML Data` neu aufbauen.
+- [x] Pfosten, Panelverlauf und Gate beider Zauntypen im Viewport kontrollieren.
+- [x] Einen normalen Fencepoint verschieben und `Update Fence Preview` ausführen.
+- [x] Erneut `Reload XML Data` ausführen.
+- [x] `placeables.xml` mit dem Ausgangsstand vergleichen.
+
+Erwartetes Ergebnis:
+
+- [x] Jeder Pfosten steht auf der Terrainhöhe seiner XZ-Position.
+- [x] Panels folgen der Höhendifferenz zwischen ihren beiden Terrain-Endpunkten.
+- [x] Gates stehen auf dem Terrain, bleiben starr und behalten ihre feste Breite.
+- [x] `Update Fence Preview` baut die Geometrie erneut terrainadaptiv auf.
+- [x] Terrainanpassung und Reload verändern keine XML- oder Steuerpunktkoordinaten.
+- [x] Im GE-Log treten keine neuen Lua-Fehler auf.
+
+Bemerkungen:
+
+________________________________________________________________________________
+
+________________________________________________________________________________
+
+## Abschliessender Real-Map-Regressionstest
 
 Status: [ ] bestanden  [ ] fehlgeschlagen
 
@@ -158,6 +193,7 @@ Status: [ ] bestanden  [ ] fehlgeschlagen
 - [ ] Ein Mod-Placeable wird korrekt geladen.
 - [ ] Ein Parent-Placeable mit `deletedNodes` wird optisch korrekt geladen.
 - [ ] Ein echtes Preplaced-Placeable wird erkannt und nicht dupliziert.
+- [ ] Normale Zäune und Stallzäune folgen auf unebenem Gelände sichtbar dem Terrain.
 - [ ] `Sync selected` ändert nur Position und Rotation des gewählten Eintrags.
 - [ ] `Sync all` erstellt vor mehreren Änderungen ein Backup.
 - [ ] Ein absichtlich fehlerhafter Eintrag verhindert die Verarbeitung gültiger Einträge nicht.

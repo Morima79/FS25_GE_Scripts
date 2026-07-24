@@ -1,6 +1,6 @@
 # ModPlaceableToolkit – konkreter Umsetzungsplan
 
-Stand: 2026-07-19  
+Stand: 2026-07-24
 Grundlage: `FeatureTransferAnalysis.md`, aktueller Code in `Lua/ModPlaceableToolkit/`, GIANTS `MapToolkitPlaceable` und `PlaceableImporter_v2.0`.
 
 ## 1. Zielbild und Abgrenzung
@@ -82,6 +82,14 @@ Optionale Attribute bleiben: `boughtWithFarmlandOverwrite`, `canBeDeletedOverwri
 ```
 
 Zusätzliche Indizes: `self.placeablesByUniqueId`, `self.placeablesByRuntimeKey`, `self.previewNodesByUniqueId`, `self.previewNodesByRuntimeKey`, `self.modNames` und `self.validationIssues`. `uniqueId` bleibt der einzige Schlüssel für XML-Sync. Ein sitzungsinterner Runtime-Schlüssel hält Einträge mit fehlender oder doppelter `uniqueId` trotzdem ladbar und auswählbar.
+
+### 2.4 Terrainadaptive Zaunvorschau
+
+- `MPTFencePreview` fragt die Terrainhöhe für jeden erzeugten Pfosten und für beide Enden eines Panels separat ab.
+- Panels verwenden die Höhendifferenz ihrer Terrain-Endpunkte für den vorhandenen `yOffset`-Shader.
+- Gates bleiben starre Einheiten mit unveränderter Breite und werden am Terrain ihres Startpunkts verankert.
+- Die Anpassung betrifft ausschliesslich die temporäre Geometrie. Segment-, Steuerpunkt- und XML-Koordinaten bleiben unverändert.
+- Fehlt ein Terrain-Node oder schlägt die Höhenabfrage fehl, dienen die Y-Werte aus `placeables.xml` als Fallback.
 
 ## 3. Umsetzungsphasen
 
@@ -369,6 +377,7 @@ Die Tests müssen im GIANTS Editor mit einer versionierten Test-Map und einer Ko
 | T13 | fehlende Dependency beim Import | Dependency ergänzt, eigene Map ausgeschlossen |
 | T14 | ungenutzte Dependency | Warnung, keine automatische Löschung |
 | T15 | Debug Draw an, dann Clear/Close | Listener sicher entfernt |
+| T16 | Zaunvorschau auf unebenem Terrain | Pfosten, Panels und Gates terrainadaptiv; XML unverändert |
 
 Für T08/T09 wird vor und nach dem Lauf ein Text-Diff der XML geprüft. Neben `position` und `rotation` dürfen bei bestehenden Einträgen keine Attribute oder Sub-Tags verändert werden.
 
@@ -392,7 +401,7 @@ Gesamt für den Kernumfang M1–M5: etwa 8–16 Entwicklungstage. M6 folgt erst,
 Version 1 ist abgeschlossen, wenn:
 
 - M1–M5 vollständig abgenommen sind,
-- alle Testfälle T01–T15 dokumentiert durchgeführt wurden,
+- alle Testfälle T01–T16 dokumentiert durchgeführt wurden,
 - keine temporären Nodes unter dem GIANTS-Präfix `preplaced_` erzeugt werden,
 - `placeables.xml` bei Transform-Sync keine unerwarteten Änderungen zeigt,
 - fehlende Mods/Dateien als Einzelfehler behandelt werden und Batch-Aktionen fortlaufen,

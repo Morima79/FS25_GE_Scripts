@@ -1,14 +1,14 @@
 # ModPlaceableToolkit – Implementations-Statusbericht
 
-Stand: 2026-07-20
+Stand: 2026-07-24
 
 ## Kurzfazit
 
 Das ModPlaceableToolkit ist als Arbeitswerkzeug für bestehende `placeables.xml`-Einträge bereits weitgehend implementiert. Cache, temporärer Preview-Lifecycle, Pfad- und Parent-Auflösung, zentrale GUI, Transform-Sync, Backup, Validierung und Dependency-Abgleich sind im aktuellen Code vorhanden.
 
-Für einen belastbaren Version-1-Abschluss fehlt weniger Kernentwicklung als vielmehr der Feinschliff: die Abnahme der noch offenen Release-Fälle T11 und T13–T14, ein klarer Import-Workflow für neue Placeables, konsistente Dokumentation und einige UX-/Fehlerbehandlungsdetails. T12 wurde am 2026-07-20 erfolgreich manuell geprüft. Das optionale Debug-Rendering (Phase 6) und damit T15 sind noch nicht implementiert.
+Für einen belastbaren Version-1-Abschluss fehlt weniger Kernentwicklung als vielmehr der Feinschliff: die Abnahme der noch offenen Release-Fälle T11 und T13–T15, ein klarer Import-Workflow für neue Placeables, konsistente Dokumentation und einige UX-/Fehlerbehandlungsdetails. T12 wurde am 2026-07-20 erfolgreich manuell geprüft. Zaun-Steuerpunkte, sicheres Fencepoint-Speichern, breitenstabil gekoppelte Gates und die terrainadaptive Zaunvorschau wurden am 2026-07-24 im GE mit `15/0/0` bestätigt; T16 ist bestanden.
 
-Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung. Der zuletzt dokumentierte Lauf im GIANTS Editor stammt vom 2026-07-19; die Tests wurden für diesen Bericht nicht erneut im Editor ausgeführt.
+Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der letzte bestätigte Lauf inklusive Terrainanpassung stammt vom 2026-07-24.
 
 ## Gesamtstatus
 
@@ -40,6 +40,7 @@ Einordnung: Der implementierte Kernumfang M1–M5 liegt nach Codeumfang grob bei
 - Der Root wird mit `excludeFromSave` geschützt.
 - `Clear Preview Nodes` verlangt eine Bestätigung, entfernt nur den markierten temporären Root und lässt echte Preplaced-Nodes unangetastet.
 - Der alte Root `ModPlaceables` wird weiterhin erkannt und in Validierung beziehungsweise Sync berücksichtigt, aber nicht automatisch gelöscht.
+- `newFence`- und `husbandryFence`-Vorschauen richten Pfosten und Panelenden renderseitig am Terrain aus. Gates bleiben starr und breitenstabil; XML- und Steuerpunktkoordinaten bleiben unverändert.
 
 ### Laden und Pfadauflösung
 
@@ -68,7 +69,7 @@ Einordnung: Der implementierte Kernumfang M1–M5 liegt nach Codeumfang grob bei
 
 ## Test- und Nachweisstand
 
-`Lua/Testing/Test.lua` enthält aktuell zwölf nicht-destruktive Smoke-Test-Aufrufe:
+`Lua/Testing/Test.lua` enthält aktuell fünfzehn Smoke-Test-Aufrufe:
 
 1. Save ohne Pending-IDs.
 2. Deduplizierung von Pending-IDs.
@@ -80,10 +81,13 @@ Einordnung: Der implementierte Kernumfang M1–M5 liegt nach Codeumfang grob bei
 8. Pfadauflösungsstrategien.
 9. Parent-Placeable-Auflösung.
 10. UI-Modell, Filter und Status.
-11. Runtime-Key und Preplaced-Erkennung.
-12. Read-only-Validierung und sicherer XML-Sync.
+11. Fence-Steuerpunktmodell, Gate-Kopplung und Terrain-Fallback.
+12. Runtime-Key und Preplaced-Erkennung.
+13. Read-only-Validierung und XML-Sicherheit.
+14. sichere Ergänzung fehlender `uniqueId`s.
+15. Fencepoint-Speichern mit Backup und Konfliktprüfung.
 
-Die Szenario-Dokumentation meldet für den Lauf vom 2026-07-19 „11 bestanden“, beschreibt aber nur T01–T10 explizit. Testdatei, Zählung und Szenariodokument sind damit nicht synchron. Für den Status dieses Berichts gilt nur der dokumentierte historische Lauf als ausgeführt; der zwölfte aktuelle Test ist nicht durch ein neues Protokoll belegt.
+Der GE-Lauf vom 2026-07-24 bestand inklusive Terrain-Fallback-Assertions mit `15 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Der manuelle Geländetest T16 wurde ebenfalls erfolgreich bestätigt.
 
 Stand der im Implementationsplan geforderten Release-/Regressionstests:
 
@@ -92,14 +96,15 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T13: fehlende Dependency ergänzen und Ausschluss der eigenen Map prüfen.
 - T14: ungenutzte Dependency nur warnen und beibehalten.
 - T15: Debug-Listener bei Clear/Close entfernen; erst nach Implementierung von Phase 6 ausführbar. Der zuvor möglicherweise als T15 gedachte ZIP-Extraktionstest entfällt, weil ZIP-Unterstützung nicht mehr zum Funktionsumfang gehört.
+- T16: **am 2026-07-24 bestanden** – normale Zaun- und Stallzaun-Vorschauen folgen unebenem Terrain; XML- und Steuerpunktdaten bleiben von der Renderanpassung unberührt.
 
 ## Offene Punkte und Risiken
 
 ### Priorität A – vor Version 1
 
-1. **Release-Regression im GIANTS Editor abschließen.** T11 und T13–T14 konkret ausführen und XML-/I3D-Diffs sichern. T15 folgt erst mit dem optionalen Debug-Rendering.
+1. **Release-Regression im GIANTS Editor abschliessen.** T11 und T13–T14 konkret ausführen und XML-/I3D-Diffs sichern. T15 folgt erst mit dem optionalen Debug-Rendering.
 2. **Import eines neuen Mod-Placeables klären und umsetzen.** README und Anwendungsszenario beschreiben „Import Mod Placeable XML“, die aktuelle Toolbar bietet aber nur das Laden bereits vorhandener XML-Einträge. Entweder fehlt dieser Button/Workflow oder die Dokumentation muss bewusst auf „extern in `placeables.xml` anlegen“ geändert werden.
-3. **Dokumentation und Testzählung synchronisieren.** Die Angabe „11 bestanden“ passt weder zu den zehn nummerierten Szenariotests noch zu den zwölf aktuellen Testaufrufen.
+3. **Szenario-Dokumentation synchronisieren.** Die Planungsdokumente führen T01–T16; `Scenarios.md` soll beim nächsten vollständigen Lauf auf denselben Stand gebracht werden.
 4. **Echten Map-Workflow als Abnahme fahren.** Mindestens ein Basegame-, Map-, Mod-, Parent- und echtes Preplaced-Placeable gemeinsam laden, verändern, synchronisieren, clearen, speichern und nach GE-Neustart prüfen.
 
 ### Priorität B – UX und Robustheit
@@ -116,13 +121,13 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 1. Phase 6 mit OBB, Label und Auswahlhervorhebung implementieren.
 2. Längere Lade-/Validierungsvorgänge mit Fortschrittsanzeige versehen.
 3. Optionales AutoLoad erst nach stabiler Version 1 bewerten.
-4. Fence-Vorschau und Plugin-Architektur weiterhin außerhalb des Version-1-Scopes lassen.
+4. Plugin-Architektur weiterhin ausserhalb des Version-1-Scopes lassen.
 
 ## Empfohlener Feinschliff-Plan
 
 ### Sprint A – Release-Sicherheit und Wahrheit in der Doku (0,5–1,5 Tage)
 
-- Testnummerierung auf T01–T15 bereinigen; der Debug-Listener-Test ist T15.
+- Testnummerierung T01–T16 beibehalten; der Debug-Listener-Test ist T15 und die terrainadaptive Zaunvorschau T16.
 - T11 und T13–T14 im GE-Testskript ergänzen, soweit automatisierbar.
 - Den bestandenen manuellen I3D-Persistenztest T12 im Testprotokoll führen.
 - Szenarien, README und tatsächliche Resultate synchronisieren.
