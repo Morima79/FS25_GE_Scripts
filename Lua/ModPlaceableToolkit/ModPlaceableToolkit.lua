@@ -473,11 +473,49 @@ function ModPlaceableToolkit:runReadOnlyValidation()
     return result
 end
 
+local function removePreviewDrawListeners(toolkit)
+    MPTFencePreview.removeDrawListener(toolkit)
+    if toolkit.drawCallback ~= nil then
+        removeDrawListener(toolkit.drawCallback)
+        toolkit.drawCallback = nil
+    end
+    if toolkit.drawListener ~= nil then
+        removeDrawListener(toolkit.drawListener)
+        toolkit.drawListener = nil
+    end
+end
+
 function ModPlaceableToolkit:reloadFromUI()
+    local cleared, removedCount = MPTPreviewManager.clearTemporaryRoot()
+    if not cleared then
+        self:setUIStatus(string.format("Reload failed; refusing to delete unmarked node '%s'", ModPlaceableToolkit.TEMP_ROOT_NAME))
+        return false
+    end
+
+    removePreviewDrawListeners(self)
+    self.previewNodesByUniqueId = {}
+    self.previewNodesByRuntimeKey = {}
     local ok = self:loadPlaceablesCache()
+    if not ok then
+        self:printUIIssues()
+        self:setUIStatus("Reload failed; see validation issues")
+        refreshViewport(true)
+        return false
+    end
+
+    local previewSummary = self:loadAllPlaceablePreviews()
+    local husbandrySummary = previewSummary.husbandryFences
+    local loaded = previewSummary.loaded + husbandrySummary.loaded
+    local existing = previewSummary.alreadyLoaded + husbandrySummary.alreadyLoaded
+    local failed = previewSummary.failed + husbandrySummary.failed
+    if self.ui ~= nil then
+        self.ui:refreshWidgets()
+    end
     self:printUIIssues()
-    self:setUIStatus(ok and self.ui:getSummary() or "Reload failed; see validation issues")
-    return ok
+    refreshViewport(true)
+    print(string.format("ModPlaceableToolkit: Reload removed %d previews", removedCount))
+    self:setUIStatus(string.format("XML and previews reloaded: %d loaded, %d existing, %d failed", loaded, existing, failed))
+    return failed == 0
 end
 
 function ModPlaceableToolkit:openPlaceablesXmlFromUI()
@@ -1541,15 +1579,7 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation)
     end
 
     local clearNodes = function()
-        MPTFencePreview.removeDrawListener(self)
-        if self.drawCallback ~= nil then
-            removeDrawListener(self.drawCallback)
-            self.drawCallback = nil
-        end
-        if self.drawListener ~= nil then
-            removeDrawListener(self.drawListener)
-            self.drawListener = nil
-        end
+        removePreviewDrawListeners(self)
 
         local ok, removedCount = MPTPreviewManager.clearTemporaryRoot()
         if not ok then
