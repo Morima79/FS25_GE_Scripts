@@ -815,6 +815,18 @@ end
 
 function MPTTest:testFenceControlPointModel()
     assertTrue(MPTFencePreview ~= nil, "MPTFencePreview is not loaded")
+    assertEqual(MPTFencePreview.resolveTerrainHeight(nil, 2, 3, 7), 7, "Missing terrain did not retain the XML height")
+    local sampledHeight = MPTFencePreview.resolveTerrainHeight(123, 2, 3, 7, function(terrainNode, x, y, z)
+        assertEqual(terrainNode, 123, "Terrain sampler received wrong terrain node")
+        assertEqual(y, 0, "Terrain sampler received a nonzero query height")
+        return x + z
+    end)
+    assertEqual(sampledHeight, 5, "Terrain height was not used for fence rendering")
+    local fallbackHeight = MPTFencePreview.resolveTerrainHeight(123, 2, 3, 7, function()
+        error("Synthetic terrain sampling failure")
+    end)
+    assertEqual(fallbackHeight, 7, "Failed terrain sampling did not retain the XML height")
+
     local fenceData = {
         panel = {class = "FenceSegment"},
         gate = {class = "FenceGate"}
