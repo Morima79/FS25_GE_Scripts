@@ -1070,20 +1070,39 @@ local function verifyFencePointXmlState(xmlFile, entry, auxiliary, pendingPoints
         local afterIndex = point.afterSegmentIndex
         local beforeSegment = beforeIndex ~= nil and segments[beforeIndex] or nil
         local afterSegment = afterIndex ~= nil and segments[afterIndex] or nil
-        if beforeSegment == nil or afterSegment == nil then
-            return false, "A changed fence point no longer has two adjacent segments"
+        if beforeSegment == nil and afterSegment == nil then
+            return false, "A changed fence point no longer has an adjacent segment"
         end
 
-        local beforeKey = string.format("%s%s(%d)", entry.key, segmentRoot, beforeIndex - 1)
-        local afterKey = string.format("%s%s(%d)", entry.key, segmentRoot, afterIndex - 1)
-        if not xmlFile:hasProperty(beforeKey) or not xmlFile:hasProperty(afterKey) then
-            return false, "An adjacent fence segment no longer exists in placeables.xml"
+        if beforeIndex ~= nil and beforeSegment == nil then
+            return false, "The previous fence segment no longer exists in the cache"
         end
-        if xmlFile:getString(beforeKey .. "#id") ~= beforeSegment.id or xmlFile:getString(afterKey .. "#id") ~= afterSegment.id then
-            return false, "An adjacent fence segment ID changed in placeables.xml"
+        if afterIndex ~= nil and afterSegment == nil then
+            return false, "The next fence segment no longer exists in the cache"
         end
-        if xmlFile:getString(beforeKey .. "#end") ~= point.xmlPosition or xmlFile:getString(afterKey .. "#start") ~= point.xmlPosition then
-            return false, "Fence point coordinates changed externally; reload before saving"
+        if beforeSegment ~= nil then
+            local beforeKey = string.format("%s%s(%d)", entry.key, segmentRoot, beforeIndex - 1)
+            if not xmlFile:hasProperty(beforeKey) then
+                return false, "The previous fence segment no longer exists in placeables.xml"
+            end
+            if xmlFile:getString(beforeKey .. "#id") ~= beforeSegment.id then
+                return false, "The previous fence segment ID changed in placeables.xml"
+            end
+            if xmlFile:getString(beforeKey .. "#end") ~= point.xmlPosition then
+                return false, "Fence point coordinates changed externally; reload before saving"
+            end
+        end
+        if afterSegment ~= nil then
+            local afterKey = string.format("%s%s(%d)", entry.key, segmentRoot, afterIndex - 1)
+            if not xmlFile:hasProperty(afterKey) then
+                return false, "The next fence segment no longer exists in placeables.xml"
+            end
+            if xmlFile:getString(afterKey .. "#id") ~= afterSegment.id then
+                return false, "The next fence segment ID changed in placeables.xml"
+            end
+            if xmlFile:getString(afterKey .. "#start") ~= point.xmlPosition then
+                return false, "Fence point coordinates changed externally; reload before saving"
+            end
         end
     end
     return true
@@ -1093,6 +1112,10 @@ function ModPlaceableToolkit:saveFencePointsToXml(entry, auxiliary)
     local pendingPoints = MPTFencePreview.getPendingXmlPoints(entry, auxiliary)
     if #pendingPoints == 0 then
         return true, {saved = 0, backupFilename = nil}
+    end
+    local gateTranslationsValid, gateTranslationError = MPTFencePreview.validatePendingGateTranslations(entry, auxiliary, pendingPoints)
+    if not gateTranslationsValid then
+        return false, gateTranslationError
     end
     local filename = self.settings.placeablesConfigFilename
     if string.isNilOrWhitespace(filename) or not fileExists(filename) then
@@ -1127,10 +1150,14 @@ function ModPlaceableToolkit:saveFencePointsToXml(entry, auxiliary)
     local segmentRoot = auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment"
     local ok, saveError = pcall(function()
         for _, point in ipairs(pendingPoints) do
-            local beforeKey = string.format("%s%s(%d)", entry.key, segmentRoot, point.beforeSegmentIndex - 1)
-            local afterKey = string.format("%s%s(%d)", entry.key, segmentRoot, point.afterSegmentIndex - 1)
-            xmlFile:setString(beforeKey .. "#end", point.position)
-            xmlFile:setString(afterKey .. "#start", point.position)
+            if point.beforeSegmentIndex ~= nil then
+                local beforeKey = string.format("%s%s(%d)", entry.key, segmentRoot, point.beforeSegmentIndex - 1)
+                xmlFile:setString(beforeKey .. "#end", point.position)
+            end
+            if point.afterSegmentIndex ~= nil then
+                local afterKey = string.format("%s%s(%d)", entry.key, segmentRoot, point.afterSegmentIndex - 1)
+                xmlFile:setString(afterKey .. "#start", point.position)
+            end
         end
         local saveResult = xmlFile:save()
         if saveResult == false then
@@ -1148,9 +1175,21 @@ function ModPlaceableToolkit:saveFencePointsToXml(entry, auxiliary)
     end
     local persisted = true
     for _, point in ipairs(pendingPoints) do
-        local beforeKey = string.format("%s%s(%d)", entry.key, segmentRoot, point.beforeSegmentIndex - 1)
-        local afterKey = string.format("%s%s(%d)", entry.key, segmentRoot, point.afterSegmentIndex - 1)
-        if resultXml:getString(beforeKey .. "#end") ~= point.position or resultXml:getString(afterKey .. "#start") ~= point.position then
+        if point.beforeSegmentIndex ~= nil then
+            local beforeKey = string.format("%s%s(%d)", entry.key, segmentRoot, point.beforeSegmentIndex - 1)
+            if resultXml:getString(beforeKey .. "#end") ~= point.position then
+                persisted = false
+                break
+            end
+        end
+        if point.afterSegmentIndex ~= nil then
+            local afterKey = string.format("%s%s(%d)", entry.key, segmentRoot, point.afterSegmentIndex - 1)
+            if resultXml:getString(afterKey .. "#start") ~= point.position then
+                persisted = false
+                break
+            end
+        end
+        if point.beforeSegmentIndex == nil and point.afterSegmentIndex == nil then
             persisted = false
             break
         end

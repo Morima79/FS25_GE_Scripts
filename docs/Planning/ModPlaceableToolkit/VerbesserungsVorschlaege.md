@@ -66,7 +66,7 @@ Zaun
 
 - **Fixed** Aus zusammenhängenden Segmenten logische Steuerpunkte erzeugen. Ein innerer Punkt entspricht gleichzeitig `end` des vorherigen und `start` des nächsten Segments.
 - **Fixed** Steuerpunkte mit sichtbarer Pole-Geometrie direkt unter dem Zaun ablegen und eindeutig als `fencePoint_###_joint` beziehungsweise bei Toranschlüssen als `gatePoint_###_*` benennen.
-- **Fixed** Nur eindeutige innere Verbindungspunkte verschiebbar machen. Start-, End-, Tor- und unterbrochene Punkte bleiben für die Übernahme gesperrt.
+- **Fixed** Bei Stallzäunen nur eindeutige innere Verbindungspunkte verschiebbar machen; Start-, End-, Tor- und unterbrochene Punkte bleiben dort gesperrt. Bei normalen `newFence`-Zäunen zusätzlich Start-, End- und eindeutige Torpunkte zur Bearbeitung freigeben. Wird einer der beiden Punkte eines Tors verschoben, folgt der Partnerpunkt beim Aktualisieren automatisch um denselben Vektor; die feste Torbreite bleibt dadurch unverändert.
 - **Fixed** Mehrere verschobene Steuerpunkte gemeinsam übernehmen, beide betroffenen Segmentkoordinaten aktualisieren und nur die Zaungeometrie neu aufbauen. Auswahl und Steuerpunkte bleiben dabei erhalten.
 - **Fixed** Die Vorschau über `Update Fence Preview` aktualisieren; eine verzögerte Live-Aktualisierung kann später ergänzt werden.
 - **Fixed** Verschobene Punkte separat und sicher in die `placeables.xml` zurückschreiben: Placeable und Segment-IDs sowie Originalwerte vor und nach dem Backup prüfen, beide Koordinaten gemeinsam speichern und das Ergebnis erneut aus der Datei verifizieren.

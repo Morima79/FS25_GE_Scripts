@@ -406,7 +406,7 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         xmlFile:setString(entryKey .. ".newFence.segment(1)#id", "panel")
         xmlFile:setString(entryKey .. ".newFence.segment(2)#start", "4 0 0")
         xmlFile:setString(entryKey .. ".newFence.segment(2)#end", "6 0 0")
-        xmlFile:setString(entryKey .. ".newFence.segment(2)#id", "panel")
+        xmlFile:setString(entryKey .. ".newFence.segment(2)#id", "gate")
         local husbandryKey = "placeables.placeable(1)"
         xmlFile:setString(husbandryKey .. "#filename", "$data/placeables/husbandry.xml")
         xmlFile:setString(husbandryKey .. "#uniqueId", "husbandryFencePointSafety")
@@ -423,25 +423,40 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         assertTrue(loaded, "Could not load fence-point test cache")
         local entry = cache.placeablesCache[1]
         entry.fenceControlPoints = MPTFencePreview.buildControlPoints(entry.fenceSegments, {
-            panel = {class = "FenceSegment"}
-        }, entry.runtimeKey)
+            panel = {class = "FenceSegment"},
+            gate = {class = "FenceGate"}
+        }, entry.runtimeKey, {
+            allowOpenEnds = true,
+            allowGatePoints = true
+        })
+        entry.fenceControlPoints[1].position = "-1.000 0.000 0.000"
         entry.fenceControlPoints[2].position = "2.500 0.000 0.000"
+        entry.fenceControlPoints[3].position = "5.000 0.000 0.000"
+        entry.fenceControlPoints[4].position = "7.000 0.000 0.000"
         toolkit.settings.placeablesConfigFilename = filename
 
         local saved, result = toolkit:saveFencePointsToXml(entry, false)
         assertTrue(saved, "Fence-point save failed: " .. tostring(result))
-        assertEqual(result.saved, 1, "Unexpected saved fence-point count")
+        assertEqual(result.saved, 4, "Unexpected saved fence-point count")
         assertTrue(not string.isNilOrWhitespace(result.backupFilename) and fileExists(result.backupFilename), "Fence-point backup was not created")
         table.insert(filesToDelete, result.backupFilename)
 
         local resultXml = XMLFile.load("mptFencePointResult", filename)
         assertTrue(resultXml ~= nil, "Could not reload fence-point result XML")
-        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(0)#start"), "0 0 0", "Unrelated fence start changed")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(0)#start"), "-1.000 0.000 0.000", "Fence start point was not saved")
         assertEqual(resultXml:getString(entryKey .. ".newFence.segment(0)#end"), "2.500 0.000 0.000", "Previous segment end was not saved")
         assertEqual(resultXml:getString(entryKey .. ".newFence.segment(1)#start"), "2.500 0.000 0.000", "Next segment start was not saved")
-        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(1)#end"), "4 0 0", "Unrelated fence end changed")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(1)#end"), "5.000 0.000 0.000", "Fence segment before gate was not translated")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(2)#start"), "5.000 0.000 0.000", "Gate start point was not translated")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(2)#end"), "7.000 0.000 0.000", "Fence end point was not saved")
         assertEqual(resultXml:getString(entryKey .. "#uniqueId"), "fencePointSafety", "Fence save changed placeable metadata")
         resultXml:delete()
+
+        entry.fenceControlPoints[3].position = "5.250 0.000 0.000"
+        local gateWidthSaved, gateWidthError = toolkit:saveFencePointsToXml(entry, false)
+        assertTrue(not gateWidthSaved, "Fence-point save accepted a changed gate width")
+        assertTrue(tostring(gateWidthError):find("same offset", 1, true) ~= nil, "Gate-width diagnostic is missing")
+        entry.fenceControlPoints[3].position = "5.000 0.000 0.000"
 
         local husbandryEntry = cache.placeablesCache[2]
         husbandryEntry.husbandryFenceControlPoints = MPTFencePreview.buildControlPoints(husbandryEntry.husbandryFenceSegments, {
@@ -458,11 +473,11 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         assertTrue(resultXml ~= nil, "Could not reload husbandry fence-point result XML")
         assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(0)#end"), "12.500 0.000 0.000", "Previous husbandry segment end was not saved")
         assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(1)#start"), "12.500 0.000 0.000", "Next husbandry segment start was not saved")
-        resultXml:setString(entryKey .. ".newFence.segment(1)#end", "4.500 0.000 0.000")
+        resultXml:setString(entryKey .. ".newFence.segment(0)#end", "2.750 0.000 0.000")
         resultXml:save()
         resultXml:delete()
 
-        entry.fenceControlPoints[3].position = "4.250 0.000 0.000"
+        entry.fenceControlPoints[2].position = "2.250 0.000 0.000"
         local conflictSaved, conflictError = toolkit:saveFencePointsToXml(entry, false)
         assertTrue(not conflictSaved, "Fence-point save ignored externally changed coordinates")
         assertTrue(tostring(conflictError):find("changed externally", 1, true) ~= nil, "Fence-point conflict diagnostic is missing")
@@ -808,21 +823,43 @@ function MPTTest:testFenceControlPointModel()
         {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
         {id = "panel", start = "2 0 0", ["end"] = "4 0 0"},
         {id = "gate", start = "4 0 0", ["end"] = "6 0 0"}
-    }, fenceData, "placeable:test")
+    }, fenceData, "placeable:test", {
+        allowOpenEnds = true,
+        allowGatePoints = true
+    })
 
     assertEqual(#points, 4, "Unexpected fence control-point count")
     assertEqual(points[1].name, "fencePoint_001_start", "Fence start point was named incorrectly")
+    assertTrue(points[1].editable, "Normal-fence start point is not editable")
     assertTrue(points[2].editable, "Unambiguous inner panel junction is not editable")
     assertEqual(points[2].beforeSegmentIndex, 1, "Editable junction has wrong preceding segment")
     assertEqual(points[2].afterSegmentIndex, 2, "Editable junction has wrong following segment")
-    assertTrue(not points[3].editable, "Gate junction must remain locked")
-    assertEqual(points[3].name, "gatePoint_003_locked", "Gate junction was not named as gate point")
+    assertTrue(points[3].editable, "Normal-fence gate junction is not editable")
+    assertEqual(points[3].name, "gatePoint_003_joint", "Gate junction was not named as editable gate point")
+    assertEqual(points[3].gateSegmentIndex, 3, "Gate start point has no gate-segment link")
+    assertEqual(points[3].gatePartnerPointIndex, 4, "Gate start point has wrong partner")
     assertEqual(points[4].name, "gatePoint_004_end", "Gate end point was named incorrectly")
+    assertTrue(points[4].editable, "Normal-fence gate end point is not editable")
+    assertEqual(points[4].gateSegmentIndex, 3, "Gate end point has no gate-segment link")
+    assertEqual(points[4].gatePartnerPointIndex, 3, "Gate end point has wrong partner")
+
+    local husbandryPoints = MPTFencePreview.buildControlPoints({
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "2 0 0", ["end"] = "4 0 0"},
+        {id = "gate", start = "4 0 0", ["end"] = "6 0 0"}
+    }, fenceData, "placeable:husbandryFence")
+    assertTrue(not husbandryPoints[1].editable, "Husbandry-fence start point must remain locked")
+    assertTrue(husbandryPoints[2].editable, "Husbandry inner panel junction should remain editable")
+    assertTrue(not husbandryPoints[3].editable, "Husbandry gate junction must remain locked")
+    assertTrue(not husbandryPoints[4].editable, "Husbandry-fence end point must remain locked")
 
     local interrupted = MPTFencePreview.buildControlPoints({
         {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
         {id = "panel", start = "3 0 0", ["end"] = "4 0 0"}
-    }, fenceData, "placeable:interrupted")
+    }, fenceData, "placeable:interrupted", {
+        allowOpenEnds = true,
+        allowGatePoints = true
+    })
     assertEqual(#interrupted, 4, "Interrupted fence must expose both locked boundary points")
     assertTrue(not interrupted[2].editable and not interrupted[3].editable, "Interrupted fence boundaries must remain locked")
 end

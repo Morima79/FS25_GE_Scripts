@@ -157,7 +157,10 @@ local function positionKey(value)
     return string.format("%.3f|%.3f|%.3f", x, y, z)
 end
 
-local function buildControlPoints(segments, fenceData, runtimeKey)
+local function buildControlPoints(segments, fenceData, runtimeKey, options)
+    options = options or {}
+    local allowOpenEnds = options.allowOpenEnds == true
+    local allowGatePoints = options.allowGatePoints == true
     local endpointCounts = {}
     for _, segment in ipairs(segments) do
         for _, value in ipairs({segment.start, segment["end"]}) do
@@ -175,6 +178,7 @@ local function buildControlPoints(segments, fenceData, runtimeKey)
             index = pointIndex,
             name = string.format("%s_%03d_%s", isGatePoint and "gatePoint" or "fencePoint", pointIndex, kind),
             kind = kind,
+            isGatePoint = isGatePoint == true,
             position = value,
             xmlPosition = value,
             beforeSegmentIndex = beforeIndex,
@@ -186,7 +190,7 @@ local function buildControlPoints(segments, fenceData, runtimeKey)
 
     if #segments > 0 then
         local firstData = fenceData[segments[1].id]
-        addPoint("start", segments[1].start, nil, 1, false, firstData ~= nil and firstData.class == "FenceGate")
+        addPoint("start", segments[1].start, nil, 1, allowOpenEnds, firstData ~= nil and firstData.class == "FenceGate")
     end
     for segmentIndex = 1, #segments - 1 do
         local segment = segments[segmentIndex]
@@ -195,12 +199,13 @@ local function buildControlPoints(segments, fenceData, runtimeKey)
         local nextData = fenceData[nextSegment.id]
         local connected = positionsMatch(segment["end"], nextSegment.start)
         local key = positionKey(segment["end"])
+        local isGatePoint = (data ~= nil and data.class == "FenceGate") or (nextData ~= nil and nextData.class == "FenceGate")
         local editable = connected
             and key ~= nil
             and endpointCounts[key] == 2
-            and data ~= nil and data.class ~= "FenceGate"
-            and nextData ~= nil and nextData.class ~= "FenceGate"
-        local isGatePoint = (data ~= nil and data.class == "FenceGate") or (nextData ~= nil and nextData.class == "FenceGate")
+            and data ~= nil
+            and nextData ~= nil
+            and (allowGatePoints or not isGatePoint)
         addPoint(editable and "joint" or "locked", segment["end"], segmentIndex, connected and segmentIndex + 1 or nil, editable, isGatePoint)
         if not connected then
             addPoint("start", nextSegment.start, nil, segmentIndex + 1, false, nextData ~= nil and nextData.class == "FenceGate")
@@ -208,7 +213,61 @@ local function buildControlPoints(segments, fenceData, runtimeKey)
     end
     if #segments > 0 then
         local lastData = fenceData[segments[#segments].id]
-        addPoint("end", segments[#segments]["end"], #segments, nil, false, lastData ~= nil and lastData.class == "FenceGate")
+        addPoint("end", segments[#segments]["end"], #segments, nil, allowOpenEnds, lastData ~= nil and lastData.class == "FenceGate")
+    end
+
+    if allowGatePoints then
+        local gatePairs = {}
+        local gateMemberships = {}
+        for segmentIndex, segment in ipairs(segments) do
+            local data = fenceData[segment.id]
+            if data ~= nil and data.class == "FenceGate" then
+                local startPoint = nil
+                local endPoint = nil
+                for _, point in ipairs(points) do
+                    if point.afterSegmentIndex == segmentIndex then
+                        startPoint = point
+                    end
+                    if point.beforeSegmentIndex == segmentIndex then
+                        endPoint = point
+                    end
+                end
+                gatePairs[segmentIndex] = {startPoint = startPoint, endPoint = endPoint}
+                if startPoint ~= nil then
+                    gateMemberships[startPoint.index] = (gateMemberships[startPoint.index] or 0) + 1
+                end
+                if endPoint ~= nil then
+                    gateMemberships[endPoint.index] = (gateMemberships[endPoint.index] or 0) + 1
+                end
+            end
+        end
+        for gateSegmentIndex, pair in pairs(gatePairs) do
+            local startPoint = pair.startPoint
+            local endPoint = pair.endPoint
+            local pairIsEditable = startPoint ~= nil
+                and endPoint ~= nil
+                and startPoint.editable
+                and endPoint.editable
+                and gateMemberships[startPoint.index] == 1
+                and gateMemberships[endPoint.index] == 1
+            if pairIsEditable then
+                startPoint.gateSegmentIndex = gateSegmentIndex
+                startPoint.gatePartnerPointIndex = endPoint.index
+                endPoint.gateSegmentIndex = gateSegmentIndex
+                endPoint.gatePartnerPointIndex = startPoint.index
+            else
+                if startPoint ~= nil then
+                    startPoint.editable = false
+                    startPoint.kind = "locked"
+                    startPoint.name = string.format("gatePoint_%03d_locked", startPoint.index)
+                end
+                if endPoint ~= nil then
+                    endPoint.editable = false
+                    endPoint.kind = "locked"
+                    endPoint.name = string.format("gatePoint_%03d_locked", endPoint.index)
+                end
+            end
+        end
     end
     return points
 end
@@ -236,11 +295,33 @@ local function createControlPointNodes(wrapper, points, segments, fenceData, def
         if point.afterSegmentIndex ~= nil then
             setUserAttribute(pointNode, "mptFenceSegmentAfter", UserAttributeType.INTEGER, point.afterSegmentIndex)
         end
+        if point.gateSegmentIndex ~= nil then
+            setUserAttribute(pointNode, "mptFenceGateSegment", UserAttributeType.INTEGER, point.gateSegmentIndex)
+            setUserAttribute(pointNode, "mptFenceGatePartnerPoint", UserAttributeType.INTEGER, point.gatePartnerPointIndex)
+        end
 
-        local markerSegmentIndex = point.afterSegmentIndex or point.beforeSegmentIndex
-        local markerSegment = markerSegmentIndex ~= nil and segments[markerSegmentIndex] or nil
-        local markerData = markerSegment ~= nil and fenceData[markerSegment.id] or nil
-        if markerCache ~= nil and markerData ~= nil and markerData.class ~= "FenceGate" and markerData.poles ~= nil and #markerData.poles > 0 then
+        local markerSegment = nil
+        local markerData = nil
+        local markerCandidates = {}
+        local function addMarkerCandidate(segmentIndex)
+            if segmentIndex ~= nil and segmentIndex >= 1 then
+                table.insert(markerCandidates, segmentIndex)
+            end
+        end
+        addMarkerCandidate(point.afterSegmentIndex)
+        addMarkerCandidate(point.beforeSegmentIndex)
+        addMarkerCandidate(point.beforeSegmentIndex ~= nil and point.beforeSegmentIndex - 1 or nil)
+        addMarkerCandidate(point.afterSegmentIndex ~= nil and point.afterSegmentIndex + 1 or nil)
+        for _, markerSegmentIndex in ipairs(markerCandidates) do
+            local candidateSegment = markerSegmentIndex ~= nil and segments[markerSegmentIndex] or nil
+            local candidateData = candidateSegment ~= nil and fenceData[candidateSegment.id] or nil
+            if candidateData ~= nil and candidateData.class ~= "FenceGate" and candidateData.poles ~= nil and #candidateData.poles > 0 then
+                markerSegment = candidateSegment
+                markerData = candidateData
+                break
+            end
+        end
+        if markerCache ~= nil and markerData ~= nil then
             local poleDef = chooseVariant(markerData.poles, point.index)
             local pole = cloneMappedNode(markerCache, poleDef.nodePath, pointNode)
             if pole ~= nil then
@@ -496,7 +577,10 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
         return nil, {"Fence I3D could not be loaded: " .. tostring(definition.i3dFilename)}
     end
 
-    local controlPoints = buildControlPoints(segments, fenceData, runtimeKey)
+    local controlPoints = buildControlPoints(segments, fenceData, runtimeKey, {
+        allowOpenEnds = not options.auxiliary,
+        allowGatePoints = not options.auxiliary
+    })
     createControlPointNodes(wrapper, controlPoints, segments, fenceData, definition)
     if options.auxiliary then
         entry.husbandryFenceControlPoints = controlPoints
@@ -538,24 +622,79 @@ function MPTFencePreview.updateSelectedPoint(toolkit, entry, wrapper, resolvedXm
     end
 
     local changedPoints = {}
+    local gateGroups = {}
     for _, point in ipairs(points or {}) do
         if point.editable and point.node ~= nil and entityExists(point.node) then
             local x, y, z = getTranslation(point.node)
             local position = M79Utils.fmtPos(x, y, z)
-            if not positionsMatch(position, point.position) then
-                local beforeIndex = point.beforeSegmentIndex
-                local afterIndex = point.afterSegmentIndex
-                if beforeIndex == nil or afterIndex == nil or stagedSegments[beforeIndex] == nil or stagedSegments[afterIndex] == nil then
-                    return false, "A moved fence point has no unambiguous adjacent segments"
-                end
-                stagedSegments[beforeIndex]["end"] = position
-                stagedSegments[afterIndex].start = position
+            if point.gateSegmentIndex ~= nil then
+                gateGroups[point.gateSegmentIndex] = gateGroups[point.gateSegmentIndex] or {}
+                table.insert(gateGroups[point.gateSegmentIndex], {point = point, observedPosition = position})
+            elseif not positionsMatch(position, point.position) then
                 table.insert(changedPoints, {point = point, position = position})
             end
         end
     end
+
+    for _, gatePoints in pairs(gateGroups) do
+        if #gatePoints ~= 2 then
+            return false, "An editable gate no longer has exactly two control points"
+        end
+        if gatePoints[1].point.gatePartnerPointIndex ~= gatePoints[2].point.index
+            or gatePoints[2].point.gatePartnerPointIndex ~= gatePoints[1].point.index then
+            return false, "The gate control-point pairing is inconsistent"
+        end
+        local moveX, moveY, moveZ = nil, nil, nil
+        for _, gatePoint in ipairs(gatePoints) do
+            if not positionsMatch(gatePoint.observedPosition, gatePoint.point.position) then
+                local x, y, z = M79Utils.parseVec3(gatePoint.observedPosition)
+                local originalX, originalY, originalZ = M79Utils.parseVec3(gatePoint.point.position)
+                if x == nil or originalX == nil then
+                    return false, "A gate control point has invalid coordinates"
+                end
+                local deltaX, deltaY, deltaZ = x - originalX, y - originalY, z - originalZ
+                if moveX ~= nil and (math.abs(moveX - deltaX) >= 0.001 or math.abs(moveY - deltaY) >= 0.001 or math.abs(moveZ - deltaZ) >= 0.001) then
+                    return false, "Both gate control points must be moved by the same offset"
+                end
+                moveX, moveY, moveZ = deltaX, deltaY, deltaZ
+            end
+        end
+        if moveX ~= nil then
+            for _, gatePoint in ipairs(gatePoints) do
+                local originalX, originalY, originalZ = M79Utils.parseVec3(gatePoint.point.position)
+                table.insert(changedPoints, {
+                    point = gatePoint.point,
+                    position = M79Utils.fmtPos(originalX + moveX, originalY + moveY, originalZ + moveZ)
+                })
+            end
+        end
+    end
+
     if #changedPoints == 0 then
         return false, "No moved fence control points were found"
+    end
+
+    for _, changed in ipairs(changedPoints) do
+        local point = changed.point
+        local beforeIndex = point.beforeSegmentIndex
+        local afterIndex = point.afterSegmentIndex
+        local beforeSegment = beforeIndex ~= nil and stagedSegments[beforeIndex] or nil
+        local afterSegment = afterIndex ~= nil and stagedSegments[afterIndex] or nil
+        if beforeSegment == nil and afterSegment == nil then
+            return false, "A moved fence point has no adjacent segment"
+        end
+        if beforeIndex ~= nil and beforeSegment == nil then
+            return false, "A moved fence point references a missing previous segment"
+        end
+        if afterIndex ~= nil and afterSegment == nil then
+            return false, "A moved fence point references a missing next segment"
+        end
+        if beforeSegment ~= nil then
+            beforeSegment["end"] = changed.position
+        end
+        if afterSegment ~= nil then
+            afterSegment.start = changed.position
+        end
     end
 
     local warnings = {}
@@ -569,6 +708,8 @@ function MPTFencePreview.updateSelectedPoint(toolkit, entry, wrapper, resolvedXm
     end
     for _, changed in ipairs(changedPoints) do
         changed.point.position = changed.position
+        local x, y, z = M79Utils.parseVec3(changed.position)
+        setTranslation(changed.point.node, x, y, z)
         setUserAttribute(changed.point.node, "mptFenceOriginalPosition", UserAttributeType.STRING, changed.position)
     end
     M79Utils.selectAndRefresh(selectedNode)
@@ -596,14 +737,21 @@ function MPTFencePreview.restoreControlPoints(entry, wrapper, auxiliary)
             points[pointIndex] = {
                 index = pointIndex,
                 name = getName(node),
+                isGatePoint = getName(node):sub(1, 10) == "gatePoint_",
                 position = originalPosition,
                 xmlPosition = xmlPosition,
                 beforeSegmentIndex = getUserAttribute(node, "mptFenceSegmentBefore"),
                 afterSegmentIndex = getUserAttribute(node, "mptFenceSegmentAfter"),
+                gateSegmentIndex = getUserAttribute(node, "mptFenceGateSegment"),
+                gatePartnerPointIndex = getUserAttribute(node, "mptFenceGatePartnerPoint"),
                 editable = M79Utils.toBool(getUserAttribute(node, "mptFencePointEditable")),
                 runtimeKey = getUserAttribute(node, "mptRuntimeKey"),
                 node = node
             }
+            if points[pointIndex].isGatePoint and points[pointIndex].gateSegmentIndex == nil then
+                points[pointIndex].editable = false
+                setUserAttribute(node, "mptFencePointEditable", UserAttributeType.BOOLEAN, false)
+            end
         end
         for childIndex = 0, getNumOfChildren(node) - 1 do
             visit(getChildAt(node, childIndex))
@@ -627,6 +775,40 @@ function MPTFencePreview.getPendingXmlPoints(entry, auxiliary)
         end
     end
     return pending
+end
+
+function MPTFencePreview.validatePendingGateTranslations(entry, auxiliary, pendingPoints)
+    local points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
+    local pendingByIndex = {}
+    for _, point in ipairs(pendingPoints or {}) do
+        pendingByIndex[point.index] = point
+    end
+    for _, point in ipairs(pendingPoints or {}) do
+        if point.gateSegmentIndex ~= nil then
+            local partner = points ~= nil and points[point.gatePartnerPointIndex] or nil
+            if partner == nil
+                or partner.gateSegmentIndex ~= point.gateSegmentIndex
+                or partner.gatePartnerPointIndex ~= point.index then
+                return false, "Both control points of a moved gate must be saved together"
+            end
+            local x, y, z = M79Utils.parseVec3(point.position)
+            local xmlX, xmlY, xmlZ = M79Utils.parseVec3(point.xmlPosition)
+            local partnerX, partnerY, partnerZ = M79Utils.parseVec3(partner.position)
+            local partnerXmlX, partnerXmlY, partnerXmlZ = M79Utils.parseVec3(partner.xmlPosition)
+            if x == nil or xmlX == nil or partnerX == nil or partnerXmlX == nil then
+                return false, "A gate control point has invalid coordinates"
+            end
+            if math.abs((x - xmlX) - (partnerX - partnerXmlX)) >= 0.001
+                or math.abs((y - xmlY) - (partnerY - partnerXmlY)) >= 0.001
+                or math.abs((z - xmlZ) - (partnerZ - partnerXmlZ)) >= 0.001 then
+                return false, "Both gate control points must retain the same offset"
+            end
+            if pendingByIndex[partner.index] == nil then
+                return false, "Both control points of a moved gate must be saved together"
+            end
+        end
+    end
+    return true
 end
 
 function MPTFencePreview.markPointsSaved(points)
