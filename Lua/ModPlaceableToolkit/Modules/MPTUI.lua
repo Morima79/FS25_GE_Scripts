@@ -148,6 +148,7 @@ function MPTUI:refreshWidgets(refreshSources)
     self.rebuildingWidgets = true
     self:rebuildModel()
     local itemToRestore = nil
+    local placeableUniqueIdToRestore = self.placeableUniqueIdToRestore
     if refreshSources ~= false and self.sourceList ~= nil then
         self.sourceList:clear()
         for index, source in ipairs(self.sources) do
@@ -165,6 +166,9 @@ function MPTUI:refreshWidgets(refreshSources)
         for _, entry in ipairs(self.visibleEntries) do
             local itemId = self.placeableList:appendItem(self:formatEntry(entry), root)
             self.itemToEntry[tostring(itemId)] = entry
+            if not isBlank(placeableUniqueIdToRestore) and entry.uniqueId == placeableUniqueIdToRestore then
+                itemToRestore = itemId
+            end
             local severity = self:getEntryStatus(entry)
             local color = (entry.isFence or entry.hasHusbandryFence) and severity == "ready" and MPTUI.FENCE_ROW_COLOR or MPTUI.STATUS_COLORS[severity]
             self.placeableList:setItemBackgroundColor(itemId, color[1], color[2], color[3])
@@ -180,7 +184,9 @@ function MPTUI:refreshWidgets(refreshSources)
                 local pointItem = self.placeableList:appendItem(label, pointParent)
                 self.itemToEntry[tostring(pointItem)] = entry
                 self.itemToFencePoint[tostring(pointItem)] = point
-                if point.runtimeKey == self.selectedFencePointRuntimeKey and point.index == self.selectedFencePointIndex then
+                if isBlank(placeableUniqueIdToRestore)
+                    and point.runtimeKey == self.selectedFencePointRuntimeKey
+                    and point.index == self.selectedFencePointIndex then
                     itemToRestore = pointItem
                 end
             end
@@ -195,6 +201,20 @@ function MPTUI:refreshWidgets(refreshSources)
     if self.sourceListLabel ~= nil then self.sourceListLabel:setText(self:getSourceListTitle()) end
     if self.placeableListLabel ~= nil then self.placeableListLabel:setText(self:getPlaceableListTitle()) end
     self.rebuildingWidgets = false
+    self.placeableUniqueIdToRestore = nil
+    if itemToRestore ~= nil and not isBlank(placeableUniqueIdToRestore) then
+        self:onPlaceableChanged()
+    end
+end
+
+function MPTUI:selectPlaceableByUniqueId(uniqueId)
+    if isBlank(uniqueId) then
+        return false
+    end
+    self.sourceFilter = "all"
+    self.placeableUniqueIdToRestore = uniqueId
+    self:refreshWidgets(true)
+    return self.selectedUniqueId == uniqueId
 end
 
 function MPTUI:onSourceChanged()
@@ -253,6 +273,11 @@ function MPTUI:buildWindow()
     addButtonGroup("Data", MPTUI.BUTTON_GROUP_COLORS.data, {
         {label = "Reload XML Data", callback = function() owner:reloadFromUI() end},
         {label = "Validate Data", callback = function() owner:runReadOnlyValidation() end}
+    }, BorderDirection.BOTTOM)
+    addButtonGroup("Add Placeable", MPTUI.BUTTON_GROUP_COLORS.data, {
+        {label = "Add Mod Placeable", callback = function() owner:addModPlaceableFromUI() end},
+        {label = "Add Placeable (Reference)", callback = function() owner:addReferencedPlaceableFromUI() end},
+        {label = "Add Placeable (Import)", callback = function() owner:addImportedPlaceableFromUI() end}
     }, BorderDirection.BOTTOM)
     addButtonGroup("Selected Placeable", MPTUI.BUTTON_GROUP_COLORS.selected, {
         {label = "Load Selected Preview", callback = function() owner:loadSelectedPreviewFromUI() end},
