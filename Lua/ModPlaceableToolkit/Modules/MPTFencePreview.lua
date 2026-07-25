@@ -593,7 +593,7 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
         return nil, {"Could not create fence source group"}
     end
     local runtimeKey = options.runtimeKey or entry.runtimeKey
-    local wrapperName = MPTPreviewManager.PREVIEW_PREFIX .. (options.namePrefix or "fence_") .. tostring(entry.uniqueId or runtimeKey)
+    local wrapperName = MPTPreviewManager.PREVIEW_PREFIX .. M79Utils.getPlaceableDisplayName(entry) .. (options.auxiliary and " Fence" or "")
     local wrapper = createTransformGroup(wrapperName)
     link(sourceGroup, wrapper)
     MPTPreviewManager.applyPreviewAttributes(wrapper, {

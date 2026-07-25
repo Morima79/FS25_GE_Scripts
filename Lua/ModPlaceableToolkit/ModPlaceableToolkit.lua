@@ -154,6 +154,8 @@ function ModPlaceableToolkit.new()
     g_currentPlaceableToolkitDialog = self
 
     self.saveListener = addEventListener(HookType.ON_SAVE, self.onSave, self)
+    self.selectionSyncDrawListener = addDrawListener("mptScenegraphSelectionSync", self, self.updateSelectionFromScenegraph)
+    self:updateSelectionFromScenegraph()
 
     return self
 end
@@ -351,6 +353,10 @@ function ModPlaceableToolkit:onClose()
     if self.saveListener ~= nil then
         removeEventListener(HookType.ON_SAVE, self.saveListener)
         self.saveListener = nil
+    end
+    if self.selectionSyncDrawListener ~= nil then
+        removeDrawListener(self.selectionSyncDrawListener)
+        self.selectionSyncDrawListener = nil
     end
 
     MPTFencePreview.removeDrawListener(self)
@@ -611,7 +617,7 @@ function ModPlaceableToolkit:selectPlaceableFromUI(runtimeKey)
         local entry = self.placeablesByRuntimeKey[runtimeKey]
         local selectionNode = entry ~= nil and entry.isFence and getChild(node, "fenceSelection") or node
         if selectionNode == nil or selectionNode == 0 then selectionNode = node end
-        M79Utils.selectAndRefresh(selectionNode)
+        self:selectScenegraphNodeFromUI(selectionNode)
         self:setUIStatus(entry ~= nil and entry.isFence and ("Fence preview selected (read-only): " .. tostring(runtimeKey)) or ("Selected placeable " .. tostring(runtimeKey)))
         return true
     end
@@ -630,6 +636,90 @@ function ModPlaceableToolkit:loadSelectedPreviewFromUI()
     if self.ui ~= nil then self.ui:refreshWidgets() end
     self:setUIStatus(ok and ("Preview loaded: " .. tostring(entry.uniqueId)) or ("Preview failed: " .. tostring(result)))
     return ok
+end
+
+function ModPlaceableToolkit:selectScenegraphNodeFromUI(node)
+    if node == nil or node == 0 or not entityExists(node) then
+        return false
+    end
+
+    self.syncingSelectionFromToolkit = true
+    local ok, selectionError = pcall(M79Utils.selectAndRefresh, node)
+    self.syncingSelectionFromToolkit = false
+    if not ok then
+        printError("ModPlaceableToolkit: Scenegraph selection failed: " .. tostring(selectionError))
+        return false
+    end
+    self.lastScenegraphSelectionCount = 1
+    self.lastScenegraphSelectionNode = node
+    return true
+end
+
+function ModPlaceableToolkit:getToolkitSelectionTarget(node)
+    local currentNode = node
+    local depth = 0
+    local auxiliarySuffix = ":husbandryFence"
+
+    while currentNode ~= nil and currentNode ~= 0 and entityExists(currentNode) and depth < 256 do
+        local runtimeKey = getUserAttribute(currentNode, "mptRuntimeKey")
+        local uniqueId = getUserAttribute(currentNode, "uniqueId")
+        if M79Utils.toBool(getUserAttribute(currentNode, "mptFencePoint")) and not string.isNilOrWhitespace(runtimeKey) then
+            local entryRuntimeKey = string.endsWith(runtimeKey, auxiliarySuffix)
+                and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix)
+                or runtimeKey
+            if self.placeablesByRuntimeKey[entryRuntimeKey] ~= nil then
+                return entryRuntimeKey, runtimeKey, getUserAttribute(currentNode, "mptFencePointIndex")
+            end
+        end
+
+        if not string.isNilOrWhitespace(runtimeKey) then
+            local entryRuntimeKey = string.endsWith(runtimeKey, auxiliarySuffix)
+                and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix)
+                or runtimeKey
+            if self.placeablesByRuntimeKey[entryRuntimeKey] ~= nil then
+                return entryRuntimeKey, nil, nil
+            end
+        end
+
+        if not string.isNilOrWhitespace(uniqueId) then
+            local entry = self.placeablesByUniqueId[uniqueId]
+            if entry ~= nil then
+                return entry.runtimeKey, nil, nil
+            end
+        end
+
+        currentNode = getParent(currentNode)
+        depth = depth + 1
+    end
+    return nil, nil, nil
+end
+
+function ModPlaceableToolkit:updateSelectionFromScenegraph()
+    if self.syncingSelectionFromToolkit or self.ui == nil or self.ui.rebuildingWidgets then
+        return
+    end
+
+    local selectionCount = getNumSelected()
+    local node = selectionCount == 1 and getSelection(0) or nil
+    if selectionCount == self.lastScenegraphSelectionCount and node == self.lastScenegraphSelectionNode then
+        return
+    end
+    self.lastScenegraphSelectionCount = selectionCount
+    self.lastScenegraphSelectionNode = node
+
+    if node == nil or node == 0 or not entityExists(node) then return end
+
+    if self.ui.parentNodeItems ~= nil and self.ui.parentNodeItems[tostring(node)] ~= nil then
+        self.ui:selectFromScenegraph(nil, nil, nil, node)
+        return
+    end
+
+    local runtimeKey, fencePointRuntimeKey, fencePointIndex = self:getToolkitSelectionTarget(node)
+    if not string.isNilOrWhitespace(runtimeKey) then
+        self.ui:selectFromScenegraph(runtimeKey, fencePointRuntimeKey, fencePointIndex)
+    else
+        self.ui:selectFromScenegraph(nil, nil, nil, node)
+    end
 end
 
 function ModPlaceableToolkit:getSelectedPreplacedEntry(node)
@@ -951,12 +1041,13 @@ function ModPlaceableToolkit:refreshPreviewNodeIndex()
         end
         if not string.isNilOrWhitespace(runtimeKey) and self.previewNodesByRuntimeKey[runtimeKey] == nil then
             self.previewNodesByRuntimeKey[runtimeKey] = node
-            local cacheEntry = self.placeablesByRuntimeKey[runtimeKey]
-            if cacheEntry ~= nil then cacheEntry.status.previewLoaded = true; cacheEntry.sceneNode = node end
+            local auxiliarySuffix = ":husbandryFence"
+            local isAuxiliary = string.endsWith(runtimeKey, auxiliarySuffix)
+            local entryRuntimeKey = isAuxiliary and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix) or runtimeKey
+            local cacheEntry = self.placeablesByRuntimeKey[entryRuntimeKey]
+            MPTPreviewManager.updatePreviewName(node, cacheEntry, isAuxiliary and " Fence" or "")
+            if cacheEntry ~= nil and not isAuxiliary then cacheEntry.status.previewLoaded = true; cacheEntry.sceneNode = node end
             if M79Utils.toBool(getUserAttribute(node, "mptFencePreview")) then
-                local auxiliarySuffix = ":husbandryFence"
-                local isAuxiliary = string.endsWith(runtimeKey, auxiliarySuffix)
-                local entryRuntimeKey = isAuxiliary and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix) or runtimeKey
                 local fenceEntry = self.placeablesByRuntimeKey[entryRuntimeKey]
                 if fenceEntry ~= nil then
                     MPTFencePreview.restoreControlPoints(fenceEntry, node, isAuxiliary)
@@ -1194,7 +1285,6 @@ function ModPlaceableToolkit:loadHusbandryFencePreviews()
                     local wrapper, warnings = MPTFencePreview.create(self, entry, fenceXml, definition, {
                         auxiliary = true,
                         runtimeKey = auxiliaryRuntimeKey,
-                        namePrefix = "husbandryFence_",
                         segments = entry.husbandryFenceSegments
                     })
                     if wrapper == nil then
