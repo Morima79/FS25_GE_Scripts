@@ -344,49 +344,29 @@ function ModPlaceableToolkit:onClose()
     end
     local previewChanges = self:collectUnsavedPreviewChanges()
     local promptPreviewSave = function()
-        local saveableCount = #previewChanges.transforms + previewChanges.pendingFencePointCount
+        local saveableCount = #previewChanges.transforms + previewChanges.fencePointChangeCount
         if saveableCount > 0 then
             local prompt = string.format(
-                "Save %d changed placeable transform(s) and %d adopted fence point(s) to placeables.xml?",
+                "Save %d changed placeable transform(s) and %d changed fence point(s) to placeables.xml?",
                 #previewChanges.transforms,
-                previewChanges.pendingFencePointCount
+                previewChanges.fencePointChangeCount
             )
-            if previewChanges.movedScenePointCount > 0 then
-                prompt = prompt .. string.format(
-                    "\n\n%d moved fence point(s) have not been adopted and cannot be saved automatically.",
-                    previewChanges.movedScenePointCount
-                )
-            end
             YesNoDialog.show("Save changes before closing?", prompt, function(saveChanges)
                 if not saveChanges then
                     printWarning("ModPlaceableToolkit: Toolkit closed with unsaved preview changes; preview nodes remain in the Scenegraph")
                     return
                 end
-                local saved, saveError = self:saveUnsavedPreviewChanges(previewChanges, {suppressUIRefresh = true})
+                local saved, saveResult = self:saveUnsavedPreviewChanges(previewChanges, {suppressUIRefresh = true})
                 if not saved then
-                    printError("ModPlaceableToolkit: Close save failed: " .. tostring(saveError))
+                    printError("ModPlaceableToolkit: Close save failed: " .. tostring(saveResult))
                     return
                 end
                 print(string.format(
                     "ModPlaceableToolkit: Close save completed: %d placeable transform(s), %d fence point(s)",
-                    #previewChanges.transforms,
-                    previewChanges.pendingFencePointCount
+                    saveResult.transforms or 0,
+                    saveResult.fencePoints or 0
                 ))
-                if previewChanges.movedScenePointCount > 0 then
-                    print(string.format(
-                        "ModPlaceableToolkit: %d moved fence point(s) remain unsaved because 'Update Fence Preview' was not run",
-                        previewChanges.movedScenePointCount
-                    ))
-                end
             end)
-        elseif previewChanges.movedScenePointCount > 0 then
-            MessageBox.show(
-                "Unsaved fence points",
-                string.format(
-                    "%d moved fence point(s) cannot be saved because 'Update Fence Preview' was not run. The preview nodes remain in the Scenegraph.",
-                    previewChanges.movedScenePointCount
-                )
-            )
         end
     end
 
@@ -959,15 +939,24 @@ function ModPlaceableToolkit:syncSelectedFromUI()
 end
 
 function ModPlaceableToolkit:syncAllFromUI()
-    local summary = self:updateModPlaceablesPosRot()
-    self:setUIStatusSilent(string.format(
-        "Sync all: updated=%d unchanged=%d skipped=%d failed=%d",
-        summary.updated,
-        summary.unchanged,
-        summary.skipped,
-        summary.failed
-    ))
-    return summary.failed == 0
+    local changes = self:collectUnsavedPreviewChanges()
+    if #changes.transforms == 0 and changes.fencePointChangeCount == 0 then
+        self:setUIStatus("No changed placeable transforms or fence points found")
+        return true
+    end
+    local saved, saveResult = self:saveUnsavedPreviewChanges(changes)
+    if not saved then
+        self:setUIStatusSilent("Save all changes failed; see console")
+        printError("ModPlaceableToolkit: Save all changes failed: " .. tostring(saveResult))
+        return false
+    end
+    local message = string.format(
+        "Saved all changes: %d placeable transform(s), %d fence point(s)",
+        saveResult.transforms or 0,
+        saveResult.fencePoints or 0
+    )
+    self:setUIStatus(message)
+    return true
 end
 
 function ModPlaceableToolkit:getMissingUniqueIdCount()
@@ -1411,6 +1400,45 @@ function ModPlaceableToolkit:loadHusbandryFencePreviews()
     return summary
 end
 
+local function resolveFencePreviewEditContext(toolkit, entry, auxiliary)
+    local runtimeKey = auxiliary and (entry.runtimeKey .. ":husbandryFence") or entry.runtimeKey
+    local wrapper = auxiliary and findAuxiliaryPreview(runtimeKey) or toolkit.previewNodesByRuntimeKey[entry.runtimeKey]
+    if wrapper == nil or not entityExists(wrapper) then
+        return nil, nil, nil, nil, "Fence preview is not loaded"
+    end
+
+    local definition, fenceXml, resolveError
+    local options = {
+        auxiliary = auxiliary,
+        runtimeKey = runtimeKey,
+        segments = auxiliary and entry.husbandryFenceSegments or entry.fenceSegments
+    }
+    if auxiliary then
+        local context = buildResolverContext(toolkit, entry, nil)
+        local sceneXml = entry.sceneNode ~= nil and entityExists(entry.sceneNode) and getUserAttribute(entry.sceneNode, "xmlFilename") or nil
+        local resolvedPlaceableXml, _, placeableResolveError = MPTPathResolver.resolvePlaceableXml({
+            filename = not string.isNilOrWhitespace(sceneXml) and sceneXml or entry.filename,
+            sourceType = entry.sourceType,
+            modName = entry.modName
+        }, context)
+        if resolvedPlaceableXml ~= nil then
+            definition, fenceXml, resolveError = MPTPathResolver.resolveHusbandryFence(resolvedPlaceableXml, context)
+        else
+            resolveError = placeableResolveError
+        end
+    else
+        definition, fenceXml = resolveEntryDefinition(toolkit, entry, nil, nil)
+        if definition == nil then
+            resolveError = "Fence XML or I3D could not be resolved"
+        end
+    end
+
+    if definition == nil then
+        return nil, nil, nil, nil, tostring(resolveError)
+    end
+    return wrapper, fenceXml, definition, options, nil
+end
+
 function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
     if selectedNode == nil or selectedNode == 0 or not M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint")) then
@@ -1428,39 +1456,8 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
         return false
     end
 
-    local wrapper = isAuxiliary and findAuxiliaryPreview(runtimeKey) or self.previewNodesByRuntimeKey[entryRuntimeKey]
-    if wrapper == nil or not entityExists(wrapper) then
-        self:setUIStatus("Fence preview is not loaded")
-        return false
-    end
-
-    local definition, fenceXml, resolveError
-    local options = {
-        auxiliary = isAuxiliary,
-        runtimeKey = runtimeKey,
-        segments = isAuxiliary and entry.husbandryFenceSegments or entry.fenceSegments
-    }
-    if isAuxiliary then
-        local context = buildResolverContext(self, entry, nil)
-        local sceneXml = entry.sceneNode ~= nil and entityExists(entry.sceneNode) and getUserAttribute(entry.sceneNode, "xmlFilename") or nil
-        local resolvedPlaceableXml, _, placeableResolveError = MPTPathResolver.resolvePlaceableXml({
-            filename = not string.isNilOrWhitespace(sceneXml) and sceneXml or entry.filename,
-            sourceType = entry.sourceType,
-            modName = entry.modName
-        }, context)
-        if resolvedPlaceableXml ~= nil then
-            definition, fenceXml, resolveError = MPTPathResolver.resolveHusbandryFence(resolvedPlaceableXml, context)
-        else
-            resolveError = placeableResolveError
-        end
-    else
-        definition, fenceXml = resolveEntryDefinition(self, entry, nil, nil)
-        if definition == nil then
-            resolveError = "Fence XML or I3D could not be resolved"
-        end
-    end
-
-    if definition == nil then
+    local wrapper, fenceXml, definition, options, resolveError = resolveFencePreviewEditContext(self, entry, isAuxiliary)
+    if wrapper == nil then
         self:setUIStatus("Fence preview update failed: " .. tostring(resolveError))
         return false
     end
@@ -1550,25 +1547,48 @@ local function verifyFencePointXmlState(xmlFile, entry, auxiliary, pendingPoints
     return true
 end
 
-function ModPlaceableToolkit:saveFencePointsToXml(entry, auxiliary)
-    local pendingPoints = MPTFencePreview.getPendingXmlPoints(entry, auxiliary)
-    if #pendingPoints == 0 then
-        return true, {saved = 0, backupFilename = nil}
+function ModPlaceableToolkit:saveFencePointGroupsToXml(groups)
+    local preparedGroups = {}
+    local totalPoints = 0
+    for _, group in ipairs(groups or {}) do
+        local pendingPoints = group.points or MPTFencePreview.getPendingXmlPoints(group.entry, group.auxiliary)
+        if #pendingPoints > 0 then
+            local gateTranslationsValid, gateTranslationError = MPTFencePreview.validatePendingGateTranslations(group.entry, group.auxiliary, pendingPoints)
+            if not gateTranslationsValid then
+                return false, string.format("%s: %s", tostring(group.entry.runtimeKey), tostring(gateTranslationError))
+            end
+            table.insert(preparedGroups, {
+                entry = group.entry,
+                auxiliary = group.auxiliary,
+                points = pendingPoints
+            })
+            totalPoints = totalPoints + #pendingPoints
+        end
     end
-    local gateTranslationsValid, gateTranslationError = MPTFencePreview.validatePendingGateTranslations(entry, auxiliary, pendingPoints)
-    if not gateTranslationsValid then
-        return false, gateTranslationError
+    if totalPoints == 0 then
+        return true, {saved = 0, groups = 0, backupFilename = nil}
     end
+
     local filename = self.settings.placeablesConfigFilename
     if string.isNilOrWhitespace(filename) or not fileExists(filename) then
         return false, "Configured placeables.xml does not exist"
     end
 
-    local verifyXml = XMLFile.load("mptVerifyFencePoints", filename)
+    local function verifyAllGroups(xmlFile)
+        for _, group in ipairs(preparedGroups) do
+            local verified, verifyError = verifyFencePointXmlState(xmlFile, group.entry, group.auxiliary, group.points)
+            if not verified then
+                return false, string.format("%s: %s", tostring(group.entry.runtimeKey), tostring(verifyError))
+            end
+        end
+        return true, nil
+    end
+
+    local verifyXml = XMLFile.load("mptVerifyFencePointGroups", filename)
     if verifyXml == nil then
         return false, "Could not load placeables.xml for fence-point verification"
     end
-    local verified, verifyError = verifyFencePointXmlState(verifyXml, entry, auxiliary, pendingPoints)
+    local verified, verifyError = verifyAllGroups(verifyXml)
     verifyXml:delete()
     if not verified then
         return false, verifyError
@@ -1579,26 +1599,28 @@ function ModPlaceableToolkit:saveFencePointsToXml(entry, auxiliary)
         return false, "Backup failed: " .. tostring(backupError)
     end
 
-    local xmlFile = XMLFile.load("mptSaveFencePoints", filename)
+    local xmlFile = XMLFile.load("mptSaveFencePointGroups", filename)
     if xmlFile == nil then
         return false, "Could not reopen placeables.xml after backup: " .. backupFilename
     end
-    local reverified, reverifyError = verifyFencePointXmlState(xmlFile, entry, auxiliary, pendingPoints)
+    local reverified, reverifyError = verifyAllGroups(xmlFile)
     if not reverified then
         xmlFile:delete()
         return false, tostring(reverifyError) .. "\nBackup: " .. backupFilename
     end
 
-    local segmentRoot = auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment"
     local ok, saveError = pcall(function()
-        for _, point in ipairs(pendingPoints) do
-            if point.beforeSegmentIndex ~= nil then
-                local beforeKey = string.format("%s%s(%d)", entry.key, segmentRoot, point.beforeSegmentIndex - 1)
-                xmlFile:setString(beforeKey .. "#end", point.position)
-            end
-            if point.afterSegmentIndex ~= nil then
-                local afterKey = string.format("%s%s(%d)", entry.key, segmentRoot, point.afterSegmentIndex - 1)
-                xmlFile:setString(afterKey .. "#start", point.position)
+        for _, group in ipairs(preparedGroups) do
+            local segmentRoot = group.auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment"
+            for _, point in ipairs(group.points) do
+                if point.beforeSegmentIndex ~= nil then
+                    local beforeKey = string.format("%s%s(%d)", group.entry.key, segmentRoot, point.beforeSegmentIndex - 1)
+                    xmlFile:setString(beforeKey .. "#end", point.position)
+                end
+                if point.afterSegmentIndex ~= nil then
+                    local afterKey = string.format("%s%s(%d)", group.entry.key, segmentRoot, point.afterSegmentIndex - 1)
+                    xmlFile:setString(afterKey .. "#start", point.position)
+                end
             end
         end
         local saveResult = xmlFile:save()
@@ -1611,41 +1633,54 @@ function ModPlaceableToolkit:saveFencePointsToXml(entry, auxiliary)
         return false, "Could not save fence points: " .. tostring(saveError) .. "\nBackup: " .. backupFilename
     end
 
-    local resultXml = XMLFile.load("mptVerifySavedFencePoints", filename)
+    local resultXml = XMLFile.load("mptVerifySavedFencePointGroups", filename)
     if resultXml == nil then
         return false, "Could not verify saved fence points\nBackup: " .. backupFilename
     end
     local persisted = true
-    for _, point in ipairs(pendingPoints) do
-        if point.beforeSegmentIndex ~= nil then
-            local beforeKey = string.format("%s%s(%d)", entry.key, segmentRoot, point.beforeSegmentIndex - 1)
-            if resultXml:getString(beforeKey .. "#end") ~= point.position then
+    for _, group in ipairs(preparedGroups) do
+        local segmentRoot = group.auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment"
+        for _, point in ipairs(group.points) do
+            if point.beforeSegmentIndex ~= nil then
+                local beforeKey = string.format("%s%s(%d)", group.entry.key, segmentRoot, point.beforeSegmentIndex - 1)
+                if resultXml:getString(beforeKey .. "#end") ~= point.position then
+                    persisted = false
+                    break
+                end
+            end
+            if point.afterSegmentIndex ~= nil then
+                local afterKey = string.format("%s%s(%d)", group.entry.key, segmentRoot, point.afterSegmentIndex - 1)
+                if resultXml:getString(afterKey .. "#start") ~= point.position then
+                    persisted = false
+                    break
+                end
+            end
+            if point.beforeSegmentIndex == nil and point.afterSegmentIndex == nil then
                 persisted = false
                 break
             end
         end
-        if point.afterSegmentIndex ~= nil then
-            local afterKey = string.format("%s%s(%d)", entry.key, segmentRoot, point.afterSegmentIndex - 1)
-            if resultXml:getString(afterKey .. "#start") ~= point.position then
-                persisted = false
-                break
-            end
-        end
-        if point.beforeSegmentIndex == nil and point.afterSegmentIndex == nil then
-            persisted = false
-            break
-        end
+        if not persisted then break end
     end
     resultXml:delete()
     if not persisted then
         return false, "Saved fence point verification failed\nBackup: " .. backupFilename
     end
 
-    MPTFencePreview.markPointsSaved(pendingPoints)
+    for _, group in ipairs(preparedGroups) do
+        MPTFencePreview.markPointsSaved(group.points)
+    end
     return true, {
-        saved = #pendingPoints,
+        saved = totalPoints,
+        groups = #preparedGroups,
         backupFilename = backupFilename
     }
+end
+
+function ModPlaceableToolkit:saveFencePointsToXml(entry, auxiliary)
+    return self:saveFencePointGroupsToXml({
+        {entry = entry, auxiliary = auxiliary}
+    })
 end
 
 function ModPlaceableToolkit:promptSaveSelectedFencePoints()
@@ -1667,23 +1702,42 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
         self:setUIStatus("Fence entry could not be found")
         return false
     end
-    local pendingCount = #MPTFencePreview.getPendingXmlPoints(entry, auxiliary)
-    if pendingCount == 0 then
-        self:setUIStatus("No updated fence points are pending for XML")
+    local pendingPoints = MPTFencePreview.getPendingXmlPoints(entry, auxiliary)
+    local movedPoints = MPTFencePreview.getMovedScenePoints(entry, auxiliary)
+    local changedPoints = {}
+    for _, point in ipairs(pendingPoints) do changedPoints[point] = true end
+    for _, moved in ipairs(movedPoints) do changedPoints[moved.point] = true end
+    local changedPointCount = 0
+    for _ in pairs(changedPoints) do changedPointCount = changedPointCount + 1 end
+    if changedPointCount == 0 then
+        self:setUIStatus("No changed fence points found")
         return true
     end
 
-    YesNoDialog.show("Save fence points?", string.format("Save %d updated fence point(s) to placeables.xml?\n\nOriginal coordinates are verified and an XML backup is created first.", pendingCount), function(yes)
+    YesNoDialog.show("Save fence points?", string.format("Save %d changed fence point(s) to placeables.xml?\n\nMoved points are adopted automatically. Original coordinates are verified and an XML backup is created first.", changedPointCount), function(yes)
         if not yes then return end
+        if #movedPoints > 0 then
+            local adopted, adoptError = self:adoptMovedFencePoints({
+                movedScenePointCount = #movedPoints,
+                movedFenceGroups = {
+                    {entry = entry, auxiliary = auxiliary, movedPoints = movedPoints}
+                }
+            })
+            if not adopted then
+                self:setUIStatusSilent("Fence point save failed; see console")
+                printError("ModPlaceableToolkit: Fence point adoption failed: " .. tostring(adoptError))
+                return
+            end
+        end
         local ok, result = self:saveFencePointsToXml(entry, auxiliary)
         if not ok then
-            self:setUIStatus("Fence point save failed: " .. tostring(result))
-            MessageBox.show("Fence point save failed", tostring(result))
+            self:setUIStatusSilent("Fence point save failed; see console")
+            printError("ModPlaceableToolkit: Fence point save failed: " .. tostring(result))
             return
         end
-        local message = string.format("Saved %d fence point(s).\n\nBackup: %s", result.saved, tostring(result.backupFilename))
+        self:loadPlaceablesCache()
         self:setUIStatus(string.format("Saved %d fence point(s) to placeables.xml", result.saved))
-        MessageBox.show("Fence points saved", message)
+        print(string.format("ModPlaceableToolkit: Fence point backup: %s", tostring(result.backupFilename)))
     end)
     return true
 end
@@ -1981,9 +2035,12 @@ function ModPlaceableToolkit:collectUnsavedPreviewChanges()
     local changes = {
         transforms = {},
         pendingFenceGroups = {},
+        movedFenceGroups = {},
         pendingFencePointCount = 0,
-        movedScenePointCount = 0
+        movedScenePointCount = 0,
+        fencePointChangeCount = 0
     }
+    local changedFencePoints = {}
     for _, preview in ipairs(MPTPreviewManager.collectPreviewNodes(false)) do
         local runtimeKey = getUserAttribute(preview.node, "mptRuntimeKey")
         local auxiliary = M79Utils.toBool(getUserAttribute(preview.node, "mptAuxiliaryPreview"))
@@ -2002,7 +2059,18 @@ function ModPlaceableToolkit:collectUnsavedPreviewChanges()
         }
         for _, variant in ipairs(variants) do
             if variant.enabled then
-                changes.movedScenePointCount = changes.movedScenePointCount + #MPTFencePreview.getMovedScenePoints(entry, variant.auxiliary)
+                local movedPoints = MPTFencePreview.getMovedScenePoints(entry, variant.auxiliary)
+                if #movedPoints > 0 then
+                    changes.movedScenePointCount = changes.movedScenePointCount + #movedPoints
+                    table.insert(changes.movedFenceGroups, {
+                        entry = entry,
+                        auxiliary = variant.auxiliary,
+                        movedPoints = movedPoints
+                    })
+                    for _, moved in ipairs(movedPoints) do
+                        changedFencePoints[moved.point] = true
+                    end
+                end
                 local pendingPoints = MPTFencePreview.getPendingXmlPoints(entry, variant.auxiliary)
                 if #pendingPoints > 0 then
                     changes.pendingFencePointCount = changes.pendingFencePointCount + #pendingPoints
@@ -2011,15 +2079,57 @@ function ModPlaceableToolkit:collectUnsavedPreviewChanges()
                         auxiliary = variant.auxiliary,
                         points = pendingPoints
                     })
+                    for _, point in ipairs(pendingPoints) do
+                        changedFencePoints[point] = true
+                    end
                 end
             end
         end
     end
+    for _ in pairs(changedFencePoints) do
+        changes.fencePointChangeCount = changes.fencePointChangeCount + 1
+    end
     return changes
+end
+
+function ModPlaceableToolkit:adoptMovedFencePoints(changes)
+    local adoptedPointCount = 0
+    for _, group in ipairs(changes.movedFenceGroups or {}) do
+        local wrapper, fenceXml, definition, options, resolveError = resolveFencePreviewEditContext(self, group.entry, group.auxiliary)
+        if wrapper == nil then
+            return false, string.format("%s: %s", tostring(group.entry.runtimeKey), tostring(resolveError))
+        end
+        local adopted, warnings, changedPointCount = MPTFencePreview.adoptMovedPoints(
+            self,
+            group.entry,
+            wrapper,
+            fenceXml,
+            definition,
+            options
+        )
+        if not adopted then
+            return false, string.format("%s: %s", tostring(group.entry.runtimeKey), tostring(warnings))
+        end
+        adoptedPointCount = adoptedPointCount + (changedPointCount or 0)
+        for _, warning in ipairs(warnings or {}) do
+            printWarning(string.format("ModPlaceableToolkit: %s (%s)", warning, tostring(fenceXml)))
+        end
+    end
+    return true, adoptedPointCount
 end
 
 function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     options = options or {}
+    local adoptedFencePoints = 0
+    if changes.movedScenePointCount > 0 then
+        local adopted, adoptResult = self:adoptMovedFencePoints(changes)
+        if not adopted then
+            return false, "Moved fence points could not be adopted: " .. tostring(adoptResult)
+        end
+        adoptedFencePoints = adoptResult or 0
+        changes = self:collectUnsavedPreviewChanges()
+    end
+
     local savedTransforms = 0
     local transformBackupFilename = nil
     if #changes.transforms > 0 then
@@ -2040,11 +2150,15 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
             if changed then savedTransforms = savedTransforms + 1 end
         end
     end
-    for _, group in ipairs(changes.pendingFenceGroups) do
-        local saved, saveResult = self:saveFencePointsToXml(group.entry, group.auxiliary)
+    local savedFencePoints = 0
+    local fenceBackupFilename = nil
+    if #changes.pendingFenceGroups > 0 then
+        local saved, saveResult = self:saveFencePointGroupsToXml(changes.pendingFenceGroups)
         if not saved then
             return false, "Fence points could not be saved: " .. tostring(saveResult)
         end
+        savedFencePoints = saveResult.saved or 0
+        fenceBackupFilename = saveResult.backupFilename
     end
     if #changes.transforms > 0 or #changes.pendingFenceGroups > 0 then
         self:loadPlaceablesCache({suppressUIRefresh = options.suppressUIRefresh})
@@ -2052,7 +2166,21 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     if transformBackupFilename ~= nil then
         print(string.format("ModPlaceableToolkit: Saved %d changed preview transform(s); backup: %s", savedTransforms, transformBackupFilename))
     end
-    return true
+    if fenceBackupFilename ~= nil then
+        print(string.format(
+            "ModPlaceableToolkit: Saved %d fence point(s) from %d fence(s); backup: %s",
+            savedFencePoints,
+            #changes.pendingFenceGroups,
+            fenceBackupFilename
+        ))
+    end
+    return true, {
+        transforms = savedTransforms,
+        fencePoints = savedFencePoints,
+        adoptedFencePoints = adoptedFencePoints,
+        transformBackupFilename = transformBackupFilename,
+        fenceBackupFilename = fenceBackupFilename
+    }
 end
 
 function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation)
@@ -2101,16 +2229,6 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation)
 
     local changes = self:collectUnsavedPreviewChanges()
 
-    if changes.movedScenePointCount > 0 then
-        local message = string.format(
-            "Clear cancelled: %d moved fence point(s) have not been adopted yet. Run 'Update Fence Preview' and save the fence changes before clearing.",
-            changes.movedScenePointCount
-        )
-        printWarning("ModPlaceableToolkit: " .. message)
-        self:setUIStatusSilent(message)
-        return false
-    end
-
     local saveChangesAndClear = function()
         local saved, saveError = self:saveUnsavedPreviewChanges(changes)
         if not saved then
@@ -2123,11 +2241,11 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation)
     end
 
     if requireConfirmation then
-        if #changes.transforms > 0 or changes.pendingFencePointCount > 0 then
+        if #changes.transforms > 0 or changes.fencePointChangeCount > 0 then
             local prompt = string.format(
                 "Save %d changed placeable transform(s) and %d changed fence point(s) before clearing %d temporary previews?",
                 #changes.transforms,
-                changes.pendingFencePointCount,
+                changes.fencePointChangeCount,
                 previewCount
             )
             YesNoDialog.show("Save changes before clearing?", prompt, function(saveChanges)

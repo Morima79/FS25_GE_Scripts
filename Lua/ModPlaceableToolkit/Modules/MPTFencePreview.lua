@@ -636,19 +636,9 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
     return wrapper, warnings
 end
 
-function MPTFencePreview.updateSelectedPoint(toolkit, entry, wrapper, resolvedXmlFilename, definition, options)
+function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFilename, definition, options)
     options = options or {}
     local segments = options.segments or entry.fenceSegments or {}
-    local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
-    if selectedNode == nil or selectedNode == 0 or not M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint")) then
-        return false, "Select one fence control point in the Scenegraph or toolkit tree"
-    end
-    if not M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePointEditable")) then
-        return false, "The selected fence point is locked"
-    end
-    if getUserAttribute(selectedNode, "mptRuntimeKey") ~= (options.runtimeKey or entry.runtimeKey) then
-        return false, "The selected fence point belongs to a different fence"
-    end
 
     local fenceData, fenceDataError = readFenceData(resolvedXmlFilename, definition.i3dMappings or {})
     if fenceData == nil then
@@ -762,9 +752,28 @@ function MPTFencePreview.updateSelectedPoint(toolkit, entry, wrapper, resolvedXm
         end
         setUserAttribute(changed.point.node, "mptFenceOriginalPosition", UserAttributeType.STRING, changed.position)
     end
-    M79Utils.selectAndRefresh(selectedNode)
+    local selectionNode = options.selectionNode
+    if selectionNode ~= nil and selectionNode ~= 0 and entityExists(selectionNode) then
+        M79Utils.selectAndRefresh(selectionNode)
+    end
     refreshViewport(true)
     return true, warnings, #changedPoints
+end
+
+function MPTFencePreview.updateSelectedPoint(toolkit, entry, wrapper, resolvedXmlFilename, definition, options)
+    options = options or {}
+    local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
+    if selectedNode == nil or selectedNode == 0 or not M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint")) then
+        return false, "Select one fence control point in the Scenegraph or toolkit tree"
+    end
+    if not M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePointEditable")) then
+        return false, "The selected fence point is locked"
+    end
+    if getUserAttribute(selectedNode, "mptRuntimeKey") ~= (options.runtimeKey or entry.runtimeKey) then
+        return false, "The selected fence point belongs to a different fence"
+    end
+    options.selectionNode = selectedNode
+    return MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFilename, definition, options)
 end
 
 function MPTFencePreview.restoreControlPoints(entry, wrapper, auxiliary)

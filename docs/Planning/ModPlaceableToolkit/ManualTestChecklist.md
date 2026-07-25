@@ -502,8 +502,8 @@ Durchführung:
 
 Erwartetes Ergebnis:
 
-- [ ] Ein noch nicht übernommener Fencepoint blockiert Clear mit einer konkreten Handlungsanweisung.
-- [ ] Speicherbare Transform- und Fencepoint-Änderungen werden vor Clear zum Speichern angeboten; beim Schliessen warnt das Toolkit und behält die Preview-Nodes.
+- [ ] Ein noch nicht übernommener Fencepoint wird beim bestätigten Speichern automatisch übernommen und blockiert Clear nicht.
+- [ ] Speicherbare Transform- und Fencepoint-Änderungen werden vor Clear und beim Schliessen zum Speichern angeboten.
 - [ ] Speichern erfolgt vor dem Löschen mit Backup; bei einem Fehler bleiben die Preview-Nodes erhalten.
 - [ ] Verwerfen benötigt nach der abgelehnten Speicherabfrage eine zweite Bestätigung.
 - [ ] Nach bewusstem Clear entstehen keine einzelnen `MISSING_PREVIEW`-Warnungen für temporäre Placeables.
@@ -536,8 +536,43 @@ zuverlässig. Beim Schliessen fehlte sie jedoch, und `Sync all` meldete für jed
 Fence-Vorschau irreführend, dass Fence-Geometrie nicht als Placeable-Transform
 gespeichert werden könne. Close fragt speicherbare Transform- und übernommene
 Fencepoint-Änderungen nun wieder ab, ohne beim Cache-Refresh auf das geschlossene
-Fenster zuzugreifen. `Sync all` überspringt Fence-Geometrie weiterhin, gibt
-dafür aber keine einzelnen Warnungen mehr aus. Der Nachtest ist offen.
+Fenster zuzugreifen. Der globale Speicherworkflow wurde danach erweitert:
+Rohe Fencepoint-Bewegungen werden beim Speichern automatisch übernommen und
+können gemeinsam aus mehreren Zäunen gespeichert werden. Der Nachtest ist
+offen.
+
+________________________________________________________________________________
+
+## T26 – Fencepoints aus mehreren Zäunen direkt speichern
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [x] Mindestens zwei normale Zäune oder Stallzäune mit bearbeitbaren Steuerpunkten laden.
+- [x] Ausgangswerte der betroffenen Segmentkoordinaten in `placeables.xml` sichern.
+
+Durchführung:
+
+- [x] Mehrere Fencepoints in mindestens zwei verschiedenen Zäunen verschieben.
+- [x] `Update Fence Preview` nicht ausführen.
+- [x] Einen beliebigen Nicht-Fence-Node auswählen oder die Scenegraph-Auswahl leeren.
+- [x] `Save All Changes` ausführen.
+
+Erwartetes Ergebnis:
+
+- [x] Alle verschobenen Fencepoints werden unabhängig von der Auswahl erkannt.
+- [x] Die Zaungeometrie wird automatisch aus den verschobenen Punkten aktualisiert.
+- [x] Alle betroffenen `start`-/`end`-Koordinaten werden mit einem gemeinsamen Fencepoint-Backup gespeichert.
+- [x] Gate-Paare behalten ihre feste Breite; inkonsistente Gate-Bewegungen brechen den Schreibvorgang mit einer konkreten Konsolenmeldung ab.
+- [x] Nicht betroffene Placeable- und Fence-Einträge bleiben unverändert.
+- [x] Konsole und Status nennen die Anzahl gespeicherter Transforms und Fencepoints; es erscheint kein Erfolgsfenster.
+- [x] Im GE-Log treten keine neuen Lua-Fehler auf.
+
+Bemerkungen:
+
+- Am 2026-07-25 im GE erfolgreich bestätigt. Das Log weist zweimal `2 fence point(s) from 2 fence(s)` mit je einem gemeinsamen Backup sowie `Saved all changes: 0 placeable transform(s), 2 fence point(s)` aus.
+- Der anschliessende Smoke-Test endete mit `17 bestanden, 0 fehlgeschlagen, 1 übersprungen`; der Preview-Lifecycle-Test wurde wegen vorhandener Benutzer-Previews erwartungsgemäss übersprungen.
 
 ________________________________________________________________________________
 
@@ -552,7 +587,7 @@ Status: [ ] bestanden  [ ] fehlgeschlagen
 - [ ] Ein echtes Preplaced-Placeable wird erkannt und nicht dupliziert.
 - [ ] Normale Zäune und Stallzäune folgen auf unebenem Gelände sichtbar dem Terrain.
 - [ ] `Sync selected` ändert nur Position und Rotation des gewählten Eintrags.
-- [ ] `Sync all` erstellt vor mehreren Änderungen ein Backup.
+- [ ] `Save All Changes` erstellt vor mehreren Änderungen die erforderlichen Backups.
 - [ ] Ein absichtlich fehlerhafter Eintrag verhindert die Verarbeitung gültiger Einträge nicht.
 - [ ] `Clear Preview Nodes` entfernt keine echten Map-Inhalte.
 - [ ] Map-Save und GE-Neustart funktionieren ohne temporären Preview-Root.

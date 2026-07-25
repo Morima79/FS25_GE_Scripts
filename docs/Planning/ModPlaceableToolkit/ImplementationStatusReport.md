@@ -6,9 +6,9 @@ Stand: 2026-07-25
 
 Das ModPlaceableToolkit ist als Arbeitswerkzeug für bestehende `placeables.xml`-Einträge bereits weitgehend implementiert. Cache, temporärer Preview-Lifecycle, Pfad- und Parent-Auflösung, zentrale GUI, Transform-Sync, Backup, Validierung und Dependency-Abgleich sind im aktuellen Code vorhanden.
 
-Für einen belastbaren Version-1-Abschluss fehlt weniger Kernentwicklung als vielmehr der Feinschliff: die Abnahme der noch offenen Release-Fälle T11, T13–T15 und T17–T25, konsistente Dokumentation und einige UX-/Fehlerbehandlungsdetails. T12 wurde am 2026-07-20 erfolgreich manuell geprüft. Zaun-Steuerpunkte, sicheres Fencepoint-Speichern, breitenstabil gekoppelte Gates und die terrainadaptive Zaunvorschau wurden am 2026-07-24 im GE mit `15/0/0` bestätigt; T16 ist bestanden. Der erweiterte Smoke-Test lief am 2026-07-25 mit `17 bestanden, 0 fehlgeschlagen, 1 übersprungen`; der Preview-Lifecycle-Test wurde wegen vorhandener Benutzer-Previews erwartungsgemäss übersprungen. Der Kernablauf von T17 wurde mit `FS25_ExampleGarden` erfolgreich bestätigt: Backup, neuer XML-Eintrag, Vorschau, Dependency und Transform-Sync waren korrekt; die beiden Pfad-Randfälle bleiben offen. Die Nachtests von Referenz und Import bestätigten direktes XML-Speichern mit getrennten Backups, unveränderte bestehende Einträge, Cache-/Tree-Refresh und automatische Auswahl. Im aktuellen GE-Lauf traten keine neuen Lua-Fehler auf.
+Für einen belastbaren Version-1-Abschluss fehlt weniger Kernentwicklung als vielmehr der Feinschliff: die Abnahme der noch offenen Release-Fälle T11, T13–T15 und T17–T25, konsistente Dokumentation und einige UX-/Fehlerbehandlungsdetails. T12 wurde am 2026-07-20 erfolgreich manuell geprüft. Zaun-Steuerpunkte, sicheres Fencepoint-Speichern, breitenstabil gekoppelte Gates und die terrainadaptive Zaunvorschau wurden am 2026-07-24 im GE mit `15/0/0` bestätigt; T16 ist bestanden. Der erweiterte Smoke-Test lief am 2026-07-25 mit `17 bestanden, 0 fehlgeschlagen, 1 übersprungen`; der Preview-Lifecycle-Test wurde wegen vorhandener Benutzer-Previews erwartungsgemäss übersprungen. Der Kernablauf von T17 wurde mit `FS25_ExampleGarden` erfolgreich bestätigt: Backup, neuer XML-Eintrag, Vorschau, Dependency und Transform-Sync waren korrekt; die beiden Pfad-Randfälle bleiben offen. Die Nachtests von Referenz und Import bestätigten direktes XML-Speichern mit getrennten Backups, unveränderte bestehende Einträge, Cache-/Tree-Refresh und automatische Auswahl. T26 bestätigte das auswahlunabhängige direkte Speichern mehrerer Fencepoint-Änderungen aus mehreren Zäunen mit gemeinsamem Backup. Im aktuellen GE-Lauf traten keine neuen Lua-Fehler auf.
 
-Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der letzte bestätigte Smoke-Test stammt vom 2026-07-25; die neuen Schreib-, Scenegraph- und Usability-Workflows T17–T25 sind noch nicht vollständig abgenommen.
+Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der letzte bestätigte Smoke-Test stammt vom 2026-07-25; die neuen Schreib-, Scenegraph- und Usability-Workflows T17–T25 sind noch nicht vollständig abgenommen. T26 ist bestanden.
 
 ## Gesamtstatus
 
@@ -95,7 +95,7 @@ Einordnung: Der implementierte Kernumfang M1–M5 liegt nach Codeumfang grob bei
 15. Sperre des Preplaced-Transform-Syncs.
 16. konfigurierter Backup-Ordner und Aufbewahrung von zehn Dateien.
 17. sichere Ergänzung fehlender `uniqueId`s.
-18. Fencepoint-Speichern mit Backup und Konfliktprüfung.
+18. Fencepoint-Speichern für einzelne und mehrere Zäune mit Backup und Konfliktprüfung.
 
 Die beiden neuen Prüfungen für Preplaced-Sperre und Backup-Aufbewahrung sind
 implementiert, aber noch nicht im GIANTS Editor ausgeführt.
@@ -116,7 +116,8 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T21/T22: Preplaced-Metadaten-Sync ohne Transformänderung, eigener Backup-Ordner und Begrenzung auf zehn Backups sind implementiert; der GE-Nachtest ist offen.
 - T23: **am 2026-07-25 bestanden** – Tree-Aufbau, kompakte Preview-Namen, Preplaced-Parent-Gruppierung und Toolkit → Scenegraph wurden im GE bestätigt. Scenegraph → Toolkit verwendet einen änderungsbasierten Selection-Monitor; der Nachtest bestätigte Placeables und Fencepoints ohne String-/Pointer-Fehler.
 - T24: **am 2026-07-25 bestanden** – Fence-Umrandung, Validierung ohne False Positives und die detaillierte `TRANSFORM_CHANGED`-Warnung nach einer echten Placeable-Änderung wurden im GE bestätigt.
-- T25: Der erste Nachtest blockierte rohe Fencepoint-Bewegungen korrekt. Nach externem Zurücksetzen der `placeables.xml` stürzte GE beim anschliessenden Reload ohne Lua-Stack mitten im Preview-Laden ab. Reload und Clear laufen nun mit pausierter Auswahl, abgewähltem altem Preview-Node und verzögertem Tree-Refresh; eine weiterhin gültige Toolkit-Auswahl wird erst nach dem vollständigen Neuaufbau wiederhergestellt. Der Nachtest mit ausgewähltem Placeable, extern zurückgesetzter XML und anschliessendem Reload war erfolgreich: `48 geladen, 44 vorhanden, 0 fehlgeschlagen`, ohne neuen Lua-Fehler. Die Speicherabfrage vor Clear erscheint zuverlässig. Close bietet erkannte speicherbare Änderungen ebenfalls wieder an und unterdrückt beim anschliessenden Cache-Refresh Zugriffe auf das bereits geschlossene Fenster. `Sync all` überspringt Fence-Geometrie ohne wiederholte Transformwarnungen. Die erneute Close-/Sync-All-Abnahme sowie Verwerfen und Validieren nach Clear bleiben offen.
+- T25: Der erste Nachtest blockierte rohe Fencepoint-Bewegungen korrekt. Nach externem Zurücksetzen der `placeables.xml` stürzte GE beim anschliessenden Reload ohne Lua-Stack mitten im Preview-Laden ab. Reload und Clear laufen nun mit pausierter Auswahl, abgewähltem altem Preview-Node und verzögertem Tree-Refresh; eine weiterhin gültige Toolkit-Auswahl wird erst nach dem vollständigen Neuaufbau wiederhergestellt. Der Nachtest mit ausgewähltem Placeable, extern zurückgesetzter XML und anschliessendem Reload war erfolgreich: `48 geladen, 44 vorhanden, 0 fehlgeschlagen`, ohne neuen Lua-Fehler. Die Speicherabfrage vor Clear erscheint zuverlässig. Close bietet erkannte Änderungen ebenfalls wieder an und unterdrückt beim anschliessenden Cache-Refresh Zugriffe auf das bereits geschlossene Fenster. Rohe Fencepoint-Bewegungen werden beim Speichern automatisch übernommen. Die erneute Close-/Clear-Abnahme sowie Verwerfen und Validieren nach Clear bleiben offen.
+- T26: **am 2026-07-25 bestanden** – `Save All Changes` erkannte rohe Scenegraph-Bewegungen aus mehreren Zäunen auswahlunabhängig und speicherte zweimal je zwei Fencepoints aus zwei Zäunen mit einem gemeinsamen Fencepoint-Backup. Konsole und Status meldeten die gespeicherten Änderungen ohne Erfolgsfenster. Der anschliessende Smoke-Test lief mit `17 bestanden, 0 fehlgeschlagen, 1 übersprungen`; im aktuellen GE-Log traten keine Lua-Fehler auf.
 
 ## Offene Punkte und Risiken
 
@@ -124,17 +125,15 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 
 1. **Release-Regression im GIANTS Editor abschliessen.** T11 und T13–T14 konkret ausführen und XML-/I3D-Diffs sichern. T15 folgt erst mit dem optionalen Debug-Rendering.
 2. **Neue Placeable-Workflows im GIANTS Editor abnehmen.** Die Toolbar und Datenlogik für Mod-Placeables sowie referenzierte und importierte Preplaced-Placeables sind implementiert; T17–T20 müssen den XML-, Dependency-, Scenegraph- und Usability-Workflow noch vollständig bestätigen.
-3. **Szenario-Dokumentation synchronisieren.** Die Planungsdokumente führen T01–T25; `Scenarios.md` soll beim nächsten vollständigen Lauf auf denselben Stand gebracht werden.
-4. **Echten Map-Workflow als Abnahme fahren.** Mindestens ein Basegame-, Map-, Mod-, Parent- und echtes Preplaced-Placeable gemeinsam laden, verändern, synchronisieren, clearen, speichern und nach GE-Neustart prüfen.
+3. **Echten Map-Workflow als Abnahme fahren.** Mindestens ein Basegame-, Map-, Mod-, Parent- und echtes Preplaced-Placeable gemeinsam laden, verändern, synchronisieren, clearen, speichern und nach GE-Neustart prüfen.
 
 ### Priorität B – UX und Robustheit
 
 1. **Schreibende Dependency-Aktion deutlicher kennzeichnen.** `Validate` ist read-only, `Dependencies` schreibt dagegen ohne separate Bestätigung in `modDesc.xml`. Eine Bestätigung mit Vorschau der Ergänzungen wäre sicherer und konsistenter.
-2. **Ergebnisstatus aus Aktionen korrekt in die UI übernehmen.** `syncAllFromUI()` meldet derzeit unabhängig von `failed` einen erfolgreichen Abschlussstatus; Fehler sollten sichtbar im Status landen.
-3. **Clear-Ergebnis an die UI zurückgeben.** Die asynchrone Bestätigung liefert sofort `true`, auch wenn später abgebrochen wird. Das ist funktional harmlos, aber für Status/Automatisierung missverständlich.
-4. **Validierungs-Deduplizierung prüfen.** Fehlende und doppelte IDs können aus Cache-Issues und Status erneut gemeldet werden. Der Report sollte pro XML-Eintrag und Fehlercode genau einen Befund zeigen.
-5. **Legacy-Root-Strategie festlegen.** Der alte Root wird erkannt und mit synchronisiert, aber „Clear Preview Nodes“ entfernt nur den neuen Root. Für Release sollte es einen expliziten, bestätigten Legacy-Cleanup oder eine klare manuelle Anleitung geben.
-6. **Mod-Root-Auflösung im Zielsetup prüfen.** Da ZIP-Support entfernt wurde, sollte die UI klar kommunizieren, dass `modExtractFolder/<ModName>` erforderlich ist.
+2. **Clear-Ergebnis an die UI zurückgeben.** Die asynchrone Bestätigung liefert sofort `true`, auch wenn später abgebrochen wird. Das ist funktional harmlos, aber für Status/Automatisierung missverständlich.
+3. **Validierungs-Deduplizierung prüfen.** Fehlende und doppelte IDs können aus Cache-Issues und Status erneut gemeldet werden. Der Report sollte pro XML-Eintrag und Fehlercode genau einen Befund zeigen.
+4. **Legacy-Root-Strategie festlegen.** Der alte Root wird erkannt und mit synchronisiert, aber „Clear Preview Nodes“ entfernt nur den neuen Root. Für Release sollte es einen expliziten, bestätigten Legacy-Cleanup oder eine klare manuelle Anleitung geben.
+5. **Mod-Root-Auflösung im Zielsetup prüfen.** Da ZIP-Support entfernt wurde, sollte die UI klar kommunizieren, dass `modExtractFolder/<ModName>` erforderlich ist.
 
 ### Priorität C – optionaler Komfort
 
@@ -147,7 +146,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 
 ### Sprint A – Release-Sicherheit und Wahrheit in der Doku (0,5–1,5 Tage)
 
-- Testnummerierung T01–T25 beibehalten; der Debug-Listener-Test ist T15, die terrainadaptive Zaunvorschau T16, die Creator-Usability T20, Preplaced-Sperre und Backup-Aufbewahrung T21/T22, Tree-/Scenegraph-Synchronisierung T23, Fence-Draw-/Transformvalidierung T24 sowie Schutz ungespeicherter Preview-Änderungen T25.
+- Testnummerierung T01–T26 beibehalten; der Debug-Listener-Test ist T15, die terrainadaptive Zaunvorschau T16, die Creator-Usability T20, Preplaced-Sperre und Backup-Aufbewahrung T21/T22, Tree-/Scenegraph-Synchronisierung T23, Fence-Draw-/Transformvalidierung T24, Schutz ungespeicherter Preview-Änderungen T25 sowie direktes Multi-Fence-Speichern T26.
 - T11 und T13–T14 im GE-Testskript ergänzen, soweit automatisierbar.
 - Den bestandenen manuellen I3D-Persistenztest T12 im Testprotokoll führen.
 - Szenarien, README und tatsächliche Resultate synchronisieren.
