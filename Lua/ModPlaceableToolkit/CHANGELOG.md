@@ -4,6 +4,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-07-25
 
+- **Fixed:** Der Toolkit-Tree stellt nach jedem Refresh den zuletzt ausgewählten Placeable- oder Fencepoint-Node über Runtime-Schlüssel und Punktindex wieder her.
 - **Fixed:** `Save Selected Changes` lässt Position und Rotation echter Preplaced-Placeables unverändert, synchronisiert aber weiterhin `boughtWithFarmlandOverwrite` aus dem Scenegraph in den bestehenden XML-Eintrag.
 - **Changed:** Erfolgsfenster von `Save Selected Changes` entfernt; Status und Konsole nennen stattdessen die tatsächlich gespeicherten Metadaten beziehungsweise Transformwerte.
 - **Added:** Konfigurierbaren `Backup folder` als dritte Pfadangabe im Toolkit-Fenster ergänzt; ohne eigene Auswahl wird das Verzeichnis der aktiven Map-`placeables.xml` verwendet.
