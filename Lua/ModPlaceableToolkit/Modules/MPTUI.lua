@@ -252,7 +252,6 @@ function MPTUI:buildWindow()
 
     addButtonGroup("Data", MPTUI.BUTTON_GROUP_COLORS.data, {
         {label = "Reload XML Data", callback = function() owner:reloadFromUI() end},
-        {label = "Select Map XML", callback = function() owner:openPlaceablesXmlFromUI() end},
         {label = "Validate Data", callback = function() owner:runReadOnlyValidation() end}
     }, BorderDirection.BOTTOM)
     addButtonGroup("Selected Placeable", MPTUI.BUTTON_GROUP_COLORS.selected, {
