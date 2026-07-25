@@ -81,7 +81,7 @@ Zaun
 - **Fixed** Es dürfen keine Position und Rotation gespeichert werden, wenn ein Preplaced-Objekt ausgewählt ist (`Save Selected Changes`). `boughtWithFarmlandOverwrite` wird dabei weiterhin aktualisiert.
 - **Fixed** Beim Hinzufügen eines Placeables wird `boughtWithFarmlandOverwrite` nicht in die `placeable.xml` geschrieben
 - Beim hinzufügen eines Mod Placeables wird das Benutzerattribut `boughtWithFarmlandOverwrite` nicht erstellt. Wenn es erstellt wird, hat es `True` als standardwert.
-- Beim speichern ins `placeable.xml` sollen die Boolean Attribute entfernt werden, wenn diese False sind.
+- Beim speichern ins `placeable.xml` sollen die Boolean Attribute entfernt werden, wenn diese False sind. (Benutzerattribut bleibt erhalten um den wert ändern zu können)
 
 ## Dateien
 
