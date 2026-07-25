@@ -6,10 +6,10 @@
 - **Fixed** Oberhalb der Liste und des Trees Labels mit der Anzahl der Einträge hinzufügen.
 - **Fixed** Die Statusfarben sind zu grell und sollten heller eingestellt werden.
 - **Fixed** Die Buttons besser gruppieren und benennen, zum Beispiel alle Buttons, die nur auf markierte Einträge angewendet werden, in einer Gruppe zusammenfassen.
-- Das Aktualisieren beziehungsweise Neuladen der XML und der Vorschau zusammenfassen.
-- Zwei getrennte Buttons zum Hinzufügen referenzierter oder importierter Preplaceables ergänzen, wie es das originale GIANTS Toolkit macht. Zuvor soll eine Meldung bestätigen lassen, ob das Placeable wirklich unter dem aktuell ausgewählten Scenegraph-Node erstellt werden soll. Implementiert; direkte XML-Speicherung, Tree-Refresh und Auswahl werden erneut im GE geprüft.
+- **Fixed** Das Aktualisieren beziehungsweise Neuladen der XML und der Vorschau zusammenfassen.
+- **Fixed** Zwei getrennte Buttons zum Hinzufügen referenzierter oder importierter Preplaceables ergänzen, wie es das originale GIANTS Toolkit macht. Zuvor soll eine Meldung bestätigen lassen, ob das Placeable wirklich unter dem aktuell ausgewählten Scenegraph-Node erstellt werden soll.
 - Den Button «Open XML» durch «Import Savegame Placeables XML» ersetzen. Dabei sollen alle Placeables übernommen werden, die in der Map-`placeables.xml` noch fehlen.
-- Einen Button zum Hinzufügen von Mod-Placeables durch Auswahl einer XML-Datei aus den extrahierten Mods ergänzen. Implementiert; Pfad-Randfälle bleiben in T17 offen.
+- **Fixed** Einen Button zum Hinzufügen von Mod-Placeables durch Auswahl einer XML-Datei aus den extrahierten Mods ergänzen.
 - **Fixed** Die Toolbar mit den Buttons vertikal am linken Rand statt oben anordnen.
 - **Fixed** Die Buttons eventuell durch Farben besser erkennbar machen oder farblich gruppieren.
 - **Fixed** Fence-Einträge im Tree kompakt mit `[FENCE]` und einer eigenen blauen Zeilenfarbe kennzeichnen.
@@ -59,9 +59,9 @@ Zaun
 - **Fixed** Die Zäune der preplaced Basegame-Ställe laden und als getrennte temporäre Vorschau anzeigen.
 - Das Verschieben eines kompletten Zauns ermöglichen und die entsprechend verschobenen `start`-/`end`-Koordinaten aller Segmente sicher in die `placeables.xml` zurückschreiben.
 - Herausfinden, ob das `RiceField` korrekt positioniert werden kann.
-- Ermitteln, ob sich die Position eines Placeables geändert hat, damit beim Schliessen des Fensters eine Meldung angezeigt wird, die fragt, ob die Positionen jetzt in die XML übernommen werden sollen. Das Gleiche gilt für hinzugefügte Placeables, falls diese nicht sofort zur XML hinzugefügt werden.
+- Ermitteln, ob sich die Position eines Placeables geändert hat, damit beim Schliessen des Fensters eine Meldung angezeigt wird, die fragt, ob die Positionen jetzt in die XML übernommen werden sollen. Neu hinzugefügte Placeables werden inzwischen sofort mit Backup in die XML geschrieben; offen ist damit nur noch die Erkennung nachträglich geänderter Transforms.
 - **Fixed** Da ständig Backups der XML erstellt werden, werden pro gewähltem Backup-Ordner automatisch nur die zehn neuesten Toolkit-Backups behalten.
-- Grundsätzlich müssen alle Fehler ins Konsolenfenster geschrieben werden
+- Teilweise umgesetzt: Creator- und ausgewählte Sync-Fehler werden in die Konsole geschrieben. Noch prüfen und vereinheitlichen, dass wirklich alle übrigen Fehlerpfade `printError` verwenden und nicht ausschliesslich Statuszeile oder Dialog.
 
 ## Zaunpunkte verschieben
 
@@ -79,9 +79,9 @@ Zaun
   Getestet: Die Höhe in `C:\Users\MoriMa\AppData\Local\GIANTS Editor 64bit 10.0.13\modPlaceableToolkit.xml` wurde auf 1100 gesetzt. Danach wurde das Fenster geöffnet und wieder geschlossen; der Wert lag anschliessend bei 1159.
 
 - **Fixed** Es dürfen keine Position und Rotation gespeichert werden, wenn ein Preplaced-Objekt ausgewählt ist (`Save Selected Changes`). `boughtWithFarmlandOverwrite` wird dabei weiterhin aktualisiert.
-- **Fixed** Beim Hinzufügen eines Placeables wird `boughtWithFarmlandOverwrite` nicht in die `placeable.xml` geschrieben
-- Beim hinzufügen eines Mod Placeables wird das Benutzerattribut `boughtWithFarmlandOverwrite` nicht erstellt. Wenn es erstellt wird, hat es `True` als standardwert.
-- Beim speichern ins `placeable.xml` sollen die Boolean Attribute entfernt werden, wenn diese False sind. (Benutzerattribut bleibt erhalten um den wert ändern zu können)
+- **Fixed** Beim Hinzufügen eines Preplaced-Placeables wird `boughtWithFarmlandOverwrite` in die Map-`placeables.xml` geschrieben.
+- Beim Hinzufügen eines Mod-Placeables wird das Benutzerattribut `boughtWithFarmlandOverwrite` nicht erstellt. Wenn es erstellt wird, hat es `true` als Standardwert.
+- Beim Speichern in die Map-`placeables.xml` sollen Boolean-Attribute entfernt werden, wenn sie `false` sind. Das Benutzerattribut im Scenegraph bleibt erhalten, damit der Wert weiterhin geändert werden kann.
 
 ## Dateien
 
@@ -89,11 +89,11 @@ Zaun
 
 ## Usability
 
-- Toolkit Tree und Scenengraph Tree sollten das ausgewählte Objekt synchronisieren in beiden Richtungen.
-- Teilweise umgesetzt: Erfolgsfenster beim Hinzufügen von Mod- und Preplaced-Placeables sowie die doppelte Bestätigung nach der Mod-XML-Auswahl wurden entfernt. Statuszeile und Konsole übernehmen die Ausgabe. Die Parent-Bestätigung für Preplaced-Placeables und Fehlerdialoge bleiben erhalten.
-- Im Temporären Scenegraph Tree sollten die diselben Namen wie im Toolkit verwendet werden, ohne `[PREPLACED] READY` und filename-pfad.
+- Teilweise umgesetzt: Eine Auswahl im Toolkit-Tree wird in den Scenegraph übernommen und nach jedem Tree-Refresh für Placeables und Fencepoints wiederhergestellt. Die Gegenrichtung Scenegraph → Toolkit-Tree bleibt offen.
+- Teilweise umgesetzt: Erfolgsfenster beim Hinzufügen von Mod- und Preplaced-Placeables, bei `Save Selected Changes` sowie die doppelte Bestätigung nach der Mod-XML-Auswahl wurden entfernt. Statuszeile und Konsole übernehmen die Ausgabe. Die Parent-Bestätigung für Preplaced-Placeables, Fehlerdialoge und Ergebnisfenster anderer Aktionen bleiben erhalten.
+- Im temporären Scenegraph-Tree dieselben Namen wie im Toolkit verwenden, ohne `[PREPLACED] READY` und Dateipfad.
 - **Fixed** Der Toolkit-Baum behält die gleiche Reihenfolge wie die XML-Einträge bei.
-- Preplaced Objekte nach der übergeordneten Scenegraph Transformgroup gruppieren. Heisst für Preplaced Objekte zuerst den Parent aus dem Scenegraph node übernehmen und darunter die preplaced Objekte einfügen.
+- Preplaced-Objekte nach der übergeordneten Scenegraph-Transformgroup gruppieren. Das heisst, für Preplaced-Objekte zuerst den Parent aus dem Scenegraph-Node übernehmen und darunter die Preplaced-Objekte einfügen.
 - Separates Speichern der zuletzt verwendeten Pfade:
   - **Fixed** Für `Add Mod Placeable`
   - **Fixed** Für `Add Placeable (Reference)` und `Add Placeable (Import)`
