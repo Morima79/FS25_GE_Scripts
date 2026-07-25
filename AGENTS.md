@@ -1,25 +1,278 @@
 # Repository-Regeln
 
+## Vorrang der Anweisungen
+
+- Sicherheits-, Versionskontroll- und Repository-Schutzregeln gelten immer.
+- Repositoryspezifische Regeln gelten vor konkreten Prompt-Anweisungen.
+- Konkrete Prompt-Anweisungen dürfen den Arbeitsumfang erweitern, sofern keine Schutzregel verletzt wird.
+- Bei fachlich unklaren oder nicht belegbaren Änderungen nicht spekulieren. Offene Punkte klar benennen oder in Markdown mit `<!-- TODO: ... -->` markieren.
+
 ## Allgemein
 
-- Du kannst mich Duzen "Du".
-- Bitte Deutsch Schweiz verwenden, kein `ß` sondern `ss`.
+- Antworte auf Deutsch und verwende Schweizer Hochdeutsch mit `ss` statt `ß`.
+- Sprich den Benutzer mit `Du` an.
+- Der Schwerpunkt liegt auf Modding für Farming Simulator 25.
+- Bestehendes beobachtbares Verhalten, Spielkompatibilität, Dateiformate und Repository-Struktur schützen.
+- Alte oder unnötig komplizierte Implementierungen müssen nicht erhalten bleiben, wenn das geforderte Verhalten bestehen bleibt.
+- Keine VB.NET-spezifischen Regeln oder Annahmen verwenden.
+- Keine Inhalte, APIs, XML-Attribute, Spielmechaniken oder GIANTS-Konventionen erfinden.
+
+## Arbeitsbereich FS25
+
+Typische Inhalte sind:
+
+- FS25-Mods und Mod-Pakete
+- Lua-Skripte
+- XML-Konfigurationen
+- i3d-Dateien und zugehörige Ressourcen
+- Shader-, Material-, Textur- und Store-Daten
+- Lokalisierungsdateien
+- GIANTS-Editor-bezogene Anpassungen
+- Hilfs- und Prüfscripte für Mods
+
+Vor Änderungen zuerst vorhandene Repository-Regeln, README-Dateien, Dokumentation und vergleichbare Mod-Komponenten prüfen.
+
+## FS25-Referenzen
+
+### Skripte und Werkzeuge
+
+- `D:\OneDrive\Dokumente\FarmingSimulator25\ToolsAndScripts`
+
+### GIANTS-API
+
+- `D:\LS25Workspace\References\GIANTS\FS25_API`
+
+Vor einer eigenen Hilfsimplementierung prüfen, ob dort bereits eine passende Referenz oder ein wiederverwendbares Skript vorhanden ist.
+
+## GIANTS Editor
+
+- Version: `10.0.13`
+- Log-Datei: `C:\Users\MoriMa\AppData\Local\GIANTS Editor 64bit 10.0.13\editor_log.txt`
+- Bei Editorfehlern oder Ladeproblemen das Log selbst prüfen, sofern der Zugriff möglich ist.
+- Die neuesten Logeinträge stehen am Dateiende.
+- Logmeldungen nicht isoliert interpretieren, sondern zusammen mit Mod-Pfad, XML-Datei, i3d-Datei und vorausgehenden Fehlern beurteilen.
+
+## Git und GitHub
+
+- Arbeitsbereiche verwenden Git-Repositories, typischerweise mit GitHub als Remote-Plattform.
+- Vor Änderungen den Repository-Status mit `git status --short` prüfen.
+- Vor Umbenennungen oder Verschiebungen getrackter Dateien `git mv` verwenden.
+- Getrackte Dateien nicht unnötig löschen und neu anlegen, wenn eine direkte Änderung oder ein Rename möglich ist.
+- Keine zusätzlichen Sicherungskopien wie `.bak`, `.old` oder `.copy` erstellen.
+- Nach Änderungen erneut `git status --short` prüfen und nur erwartete Änderungen akzeptieren.
+- Keine Commits, Pushes, Tags, Releases, Pull Requests oder Branch-Löschungen ohne ausdrückliche Freigabe.
+- Secrets, Tokens, persönliche Pfade, lokale Einstellungen, Logs, Cache-Dateien und generierte temporäre Artefakte nicht committen.
+- Vor einem vorgeschlagenen Commit prüfen, ob `.gitignore` und Repository-Status plausibel sind.
 
 ## Commits
 
-Vor dem Commit sind die Zeilenenden zu prüfen, bevorzugt wird ´CRLF´.
+Vor einem Commit sind Kodierung und Zeilenenden der geänderten Textdateien zu prüfen. Bevorzugt werden CRLF-Zeilenenden, sofern keine Repository-Regel etwas anderes verlangt.
 
-1. Commit-Nachrichten müssen aussagekräftig sein. Sie sind so kurz wie möglich und so ausführlich wie nötig zu formulieren. Wenn kein Changelog vorhanden ist, darf die Commit-Nachricht ausführlicher ausfallen, damit die Änderungen nachvollziehbar dokumentiert sind. Text in der Vergangenheitsform, denn die Aufgabe ist schon Erledigt.
-2. Jede Commit-Nachricht endet mit dem Suffix `Mithilfe von Codex`. Das Suffix steht als letzte Zeile der Commit-Nachricht.
-3. Ohne ausdrückliche Freigabe des Benutzers darf kein Commit ausgeführt werden. Das Vorbereiten und Vorschlagen einer Commit-Nachricht gilt nicht als Freigabe zum Committen.
+Commit-Nachrichten:
 
-## FS25 Skript Referenzen
+1. Aussagekräftig, so kurz wie möglich und so ausführlich wie nötig formulieren.
+2. Den abgeschlossenen Zustand in der Vergangenheitsform beschreiben.
+3. Bei mehreren zusammengehörenden Änderungen eine kurze Betreffzeile und bei Bedarf einen erläuternden Text verwenden.
+4. Als letzte Zeile immer folgendes Suffix ergänzen:  
 
-- `D:\OneDrive\Dokumente\FarmingSimulator25\ToolsAndScripts`
-- `D:\LS25Workspace\References\GIANTS\FS25_API`
+    ```text
+    Mithilfe von Codex
+    ```
 
-## FS25 GIANTS Editor
+5. Ohne ausdrückliche Freigabe keinen Commit ausführen. Das Vorbereiten oder Vorschlagen einer Commit-Nachricht gilt nicht als Freigabe.
 
-- Version: `10.0.13`
-- Log-Datei: `C:\Users\MoriMa\AppData\Local\GIANTS Editor 64bit 10.0.13\editor_log.txt`  
-  Damit kannst du das Log selber prüfen, falls nötig. Neuste Einträge sind immer am Ende.
+Push wird nie automatisch ausgeführt, explizite freigabe ist immer erforderlich.
+
+## Changelog
+
+- Wenn bereits eine Changelog-Datei vorhanden ist, fachlich relevante Änderungen fortlaufend ergänzen.
+- Kein neues Changelog erstellen, wenn keines vorhanden ist.
+- Neue Einträge im obersten passenden Datumsabschnitt ergänzen.
+- Fehlt der Abschnitt für das aktuelle Datum, diesen oben ergänzen und das bestehende Datumsformat übernehmen.
+- Innerhalb des Datumsabschnitts die neuesten Einträge zuerst einfügen.
+- Einträge verwenden bevorzugt dieses Format:
+
+```markdown
+- **Added:** Neue Funktion oder Datei ergänzt.
+- **Changed:** Bestehendes Verhalten oder Struktur angepasst.
+- **Fixed:** Fehler korrigiert.
+- **Removed:** Nicht mehr benötigte Inhalte entfernt.
+- **Docs:** Dokumentation angepasst.
+```
+
+- Reine interne Arbeitsnotizen oder Prompt-Zusammenfassungen nicht in das Changelog übernehmen.
+
+## Markdown-Dokumentation
+
+### Arbeitsumfang
+
+- Bei einer ausdrücklich genannten Markdown-Datei standardmässig nur diese Datei bearbeiten.
+- Direkt verlinkte lokale Bilder dürfen angepasst oder umbenannt werden, wenn dies verlangt oder sachlich notwendig ist.
+- Mehrere Dateien, Dokumentationsordner oder Querverweise nur bearbeiten, wenn der Auftrag diesen Umfang einschliesst.
+- Keine fachlichen Inhalte erfinden.
+
+### Sprache und Struktur
+
+- Schweizer Hochdeutsch verwenden.
+- Rechtschreibung, Grammatik und Satzstellung korrigieren, ohne die fachliche Aussage zu verändern.
+- Genau einen H1-Titel verwenden, sofern der Haupttitel eindeutig bestimmbar ist.
+- Weitere Überschriften logisch unterordnen und Ebenensprünge korrigieren.
+- Codeblöcke, Inline-Code, technische Namen, Pfade und Dateinamen nur bei eindeutigem Fehler ändern.
+- Markdown-Struktur und Tabellen erhalten, sofern keine konkrete Korrektur nötig ist.
+
+### YAML-Frontmatter
+
+Vorhandenes Frontmatter prüfen, insbesondere:
+
+- `tags`
+- `subject`
+- `description`
+- `category`
+
+Regeln:
+
+- Bestehende fachlich passende Werte erhalten.
+- Fehlende Werte nur ergänzen, wenn sie aus Titel und Inhalt eindeutig ableitbar sind.
+- `tags` als YAML-Liste führen, zum Beispiel:
+
+```yaml
+tags: ["FS25", "Modding", "Lua"]
+```
+
+- Fehlt das gesamte Frontmatter, keinen Block erfinden, sofern der Auftrag oder die Repository-Konvention dies nicht verlangt.
+
+### Bilder
+
+- Fehlende oder nichtssagende Alt-Texte verbessern, wenn eine eindeutige Beschreibung ableitbar ist.
+- Fehlende lokale Bilddateien nicht durch erfundene Pfade ersetzen; stattdessen einen konkreten TODO-Kommentar setzen.
+- Externe Bild-URLs nicht eigenmächtig ändern.
+- Getrackte lokale Bilder mit `git mv` umbenennen und alle betroffenen Markdown-Links anpassen.
+
+Bilddateinamen sollen:
+
+- mit einer zweistelligen Nummer beginnen,
+- danach PascalCase verwenden,
+- keine Umlaute, Sonderzeichen, Bindestriche oder Leerzeichen enthalten,
+- ohne Dateiendung höchstens 37 Zeichen lang sein,
+- die bestehende Dateiendung behalten.
+
+Beispiel: `01GiantsEditorSetup.png`
+
+### Tabellen
+
+- Gültige Markdown-Standardsyntax sicherstellen.
+- Kopfzeile, Trennzeile und Spaltenanzahl konsistent halten.
+- Technische Werte, Parameter, Pfade und Code in Tabellen nicht verändern.
+- Bei unklarer Spaltenzuordnung keine Inhalte verschieben, sondern einen TODO-Kommentar setzen.
+
+#### Tabellen und Spaltenbreiten (Pandoc-Verhalten)
+
+Pandoc generiert beim Export nach HTML automatisch `<colgroup>`-Elemente mit festen Spaltenbreiten, basierend auf der Markdown-Definition der Tabelle.
+
+##### Steuerung der Spaltenbreiten im Markdown
+
+Die **Breite der Trennstriche in der zweiten Zeile** einer Pipe-Tabelle bestimmt die prozentuale Spaltenbreite:
+
+```markdown
+| Eingabefeld  | Beschreibung |
+| ------------ | ------------ |
+```
+
+→ ergibt zwei gleich breite Spalten (`50% / 50%`)
+
+```markdown
+| Eingabefeld  | Beschreibung                                                  |
+| ------------ | ------------------------------------------------------------- |
+```
+
+→ ergibt z. B. `20% / 80%` (je nach Textlänge in der Kopfzeile)
+
+##### Empfehlung
+
+- Nutze visuell angepasste Trenner (mehr `-` für breitere Spalten).
+- Lass das automatische `<colgroup>` von Pandoc bestehen.
+- In Kombination mit `table-layout: auto` wird so ein sauberes Layout erreicht.
+
+Dieses Verhalten ist PDF- und Word-kompatibel.
+
+### Kodierung
+
+- Markdown- und YAML-Dateien als UTF-8 ohne BOM und mit CRLF speichern, sofern das Repository nichts anderes verlangt.
+- PowerShell-Dateien als UTF-8 mit BOM und CRLF speichern.
+- Bestehende Kodierung anderer FS25-Dateitypen erhalten, sofern keine eindeutig belegte Korrektur notwendig ist.
+- Keine Umlaute durch `ae`, `oe` oder `ue` ersetzen, ausser ein technisches Format verlangt ASCII.
+
+## Lua- und XML-Änderungen
+
+- Vor Lua-Änderungen bestehende FS25-API-Aufrufe und vergleichbare GIANTS-Implementierungen prüfen.
+- Keine veralteten FS22- oder älteren APIs ungeprüft auf FS25 übertragen.
+- Event-, Callback- und Lifecycle-Reihenfolgen erhalten, sofern eine Änderung nicht ausdrücklich verlangt wird.
+- XML-Strukturen, Attributnamen, Dateiverweise und Gross-/Kleinschreibung exakt behandeln.
+- Bei Änderungen an `modDesc.xml` die unterstützte FS25-Version und bestehende Repository-Konvention berücksichtigen.
+- Keine IDs, Store-Kategorien, Spezialisierungen oder Konfigurationswerte erfinden.
+- Bei i3d- oder Materialreferenzen Dateipfade und Gross-/Kleinschreibung besonders prüfen.
+
+## Verifikation
+
+Nach Änderungen die jeweils verfügbaren Prüfungen verwenden:
+
+- `git diff --check`
+- `git diff`
+- `git status --short`
+- vorhandene Repository-Skripte oder Prüfwerkzeuge
+- XML-Validierung oder zumindest XML-Parserprüfung
+- Lua-Syntaxprüfung, sofern ein passendes Werkzeug vorhanden ist
+- GIANTS Editor und dessen Log bei Editor-, i3d- oder Materialänderungen
+- In-Game-Log bei Laufzeitproblemen, sofern verfügbar
+
+Keine erfolgreiche Prüfung behaupten, wenn sie nicht ausgeführt wurde. Fehlende Werkzeuge oder nicht ausführbare Tests klar nennen.
+
+## Abschlussbericht
+
+Am Ende eines abgeschlossenen Runs diese Struktur verwenden:
+
+```markdown
+## Abschluss
+
+### Ergebnis
+
+Kurze Zusammenfassung des erreichten Zustands.
+
+### Geänderte Dateien
+
+- `<Pfad>` – kurze Beschreibung
+
+### Verifikation
+
+- Prüfungen: `<erfolgreich | fehlgeschlagen | nicht ausgeführt>` – Ergebnis oder Grund
+- Repository-Status: `<kurze Zusammenfassung>`
+
+### Changelog
+
+- Status: `<aktualisiert | nicht vorhanden | nicht nötig>`
+- Datei: `<Pfad oder Keine>`
+
+### Versionskontrolle
+
+- System: `Git`
+- Commit: `<nicht durchgeführt | Freigabe erforderlich | nicht angefordert>`
+
+### Manuelle Tests
+
+Schritt für Schritt liste für manuelle Tests, falls nötig um die neuste anpassung zu validieren.
+
+### Offene Punkte
+
+- `<offener Punkt oder Keine>`
+```
+
+## Stop-Bedingungen
+
+Stoppen und den aktuellen Stand dokumentieren, wenn:
+
+- eine fachliche Entscheidung fehlt und andernfalls Spielverhalten geraten werden müsste,
+- notwendige Mod-, Referenz- oder Spieldateien fehlen,
+- Änderungen nur mit nicht verfügbaren GIANTS-Werkzeugen zuverlässig geprüft werden könnten,
+- ein Sicherheitsrisiko oder Verdacht auf Secrets besteht,
+- unerwartete Repository-Änderungen nicht eindeutig zum Auftrag gehören,
+- der Auftrag vollständig umgesetzt ist.
