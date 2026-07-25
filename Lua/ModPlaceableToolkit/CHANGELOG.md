@@ -4,6 +4,10 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-07-25
 
+- **Fixed:** `Save Selected Changes` lässt Position und Rotation echter Preplaced-Placeables unverändert, synchronisiert aber weiterhin `boughtWithFarmlandOverwrite` aus dem Scenegraph in den bestehenden XML-Eintrag.
+- **Changed:** Erfolgsfenster von `Save Selected Changes` entfernt; Status und Konsole nennen stattdessen die tatsächlich gespeicherten Metadaten beziehungsweise Transformwerte.
+- **Added:** Konfigurierbaren `Backup folder` als dritte Pfadangabe im Toolkit-Fenster ergänzt; ohne eigene Auswahl wird das Verzeichnis der aktiven Map-`placeables.xml` verwendet.
+- **Changed:** Alle schreibenden Placeables-Workflows verwenden das zentrale Backup-Handling; pro gewähltem Backup-Ordner bleiben höchstens zehn `placeables_bak_*.xml` erhalten.
 - **Fixed:** `Browse XML` leitet aus dem sichtbaren Feld `Map placeables XML` ein gültiges Startverzeichnis ab und speichert `lastPlaceableConfig` als Verzeichnis.
 - **Fixed:** Fehler beim Hinzufügen werden genau einmal mit `printError` in die GE-Konsole geschrieben und danach ohne zweite schwarze Konsolenzeile im Status und Dialog angezeigt.
 - **Changed:** Der Toolkit-Tree behält die Reihenfolge der Einträge aus `placeables.xml` bei.

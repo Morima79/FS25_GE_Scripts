@@ -125,6 +125,7 @@ function ModPlaceableToolkit.new()
     self.settings = {
         modExtractFolder = getAppDataPath() .. "GE_ModCache/",
         placeablesConfigFilename = "",
+        backupFolder = "",
         lastPlaceableConfig = "",
         lastModPlaceableConfig = "",
         lastPreplacedPlaceableConfig = "",
@@ -165,6 +166,7 @@ function ModPlaceableToolkit.newHeadless()
     self.settings = {
         modExtractFolder = getAppDataPath() .. "GE_ModCache/",
         placeablesConfigFilename = "",
+        backupFolder = "",
         lastPlaceableConfig = "",
         lastModPlaceableConfig = "",
         lastPreplacedPlaceableConfig = "",
@@ -197,6 +199,7 @@ function ModPlaceableToolkit:loadSettings()
 
     self.settings.modExtractFolder = xmlFile:getString("settings.modExtractFolder", self.settings.modExtractFolder)
     self.settings.placeablesConfigFilename = xmlFile:getString("settings.placeablesConfig", self.settings.placeablesConfigFilename)
+    self.settings.backupFolder = xmlFile:getString("settings.backupFolder", self.settings.backupFolder)
     self.settings.lastPlaceableConfig = xmlFile:getString("settings.lastPlaceableConfig", self.settings.lastPlaceableConfig)
     self.settings.lastPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastPlaceableConfig)
     self.settings.lastModPlaceableConfig = xmlFile:getString("settings.lastModPlaceableConfig", self.settings.lastModPlaceableConfig)
@@ -310,6 +313,7 @@ function ModPlaceableToolkit:saveSettings()
 
     xmlFile:setString("settings.modExtractFolder", self.settings.modExtractFolder)
     xmlFile:setString("settings.placeablesConfig", self.settings.placeablesConfigFilename)
+    xmlFile:setString("settings.backupFolder", self.settings.backupFolder)
     xmlFile:setString("settings.lastPlaceableConfig", self.settings.lastPlaceableConfig)
     xmlFile:setString("settings.lastModPlaceableConfig", self.settings.lastModPlaceableConfig)
     xmlFile:setString("settings.lastPreplacedPlaceableConfig", self.settings.lastPreplacedPlaceableConfig)
@@ -397,11 +401,49 @@ function ModPlaceableToolkit:setModExtractFolder(folder)
     self:loadPlaceablesCache()
 end
 
+function ModPlaceableToolkit:getBackupFolder()
+    if not string.isNilOrWhitespace(self.settings.backupFolder) then
+        return self.settings.backupFolder
+    end
+    return M79Utils.dirname(self.settings.placeablesConfigFilename)
+end
+
+function ModPlaceableToolkit:setBackupFolder(folder)
+    if string.isNilOrWhitespace(folder) then
+        return
+    end
+
+    self.settings.backupFolder = folder
+    if self.backupFolderText ~= nil then
+        self.backupFolderText:setValue(folder)
+    end
+    self:saveSettings()
+end
+
+function ModPlaceableToolkit:createPlaceablesXmlBackup(filename)
+    local backupFilename, backupError, cleanup = MPTValidation.createXmlBackup(filename, {
+        backupFolder = self:getBackupFolder(),
+        maxBackups = 10
+    })
+    if backupFilename ~= nil and cleanup ~= nil then
+        if cleanup.deleted > 0 then
+            print(string.format("ModPlaceableToolkit: removed %d old XML backup(s)", cleanup.deleted))
+        end
+        if cleanup.cleanupError ~= nil then
+            printWarning("ModPlaceableToolkit: backup cleanup incomplete: " .. tostring(cleanup.cleanupError))
+        end
+    end
+    return backupFilename, backupError
+end
+
 function ModPlaceableToolkit:setPlaceableConfigFile(filepath)
     self.settings.placeablesConfigFilename = filepath
 
     if self.placeablesConfigFilenameText ~= nil then
         self.placeablesConfigFilenameText:setValue(filepath)
+        if string.isNilOrWhitespace(self.settings.backupFolder) and self.backupFolderText ~= nil then
+            self.backupFolderText:setValue(self:getBackupFolder())
+        end
         self:saveSettings()
     end
 
@@ -590,6 +632,121 @@ function ModPlaceableToolkit:loadSelectedPreviewFromUI()
     return ok
 end
 
+function ModPlaceableToolkit:getSelectedPreplacedEntry(node)
+    local entry = self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
+    if entry ~= nil and entry.isPreplaced then
+        return entry
+    end
+
+    if node ~= nil and node ~= 0 and entityExists(node) then
+        local uniqueId = getUserAttribute(node, "uniqueId")
+        entry = not string.isNilOrWhitespace(uniqueId) and self.placeablesByUniqueId[uniqueId] or nil
+        if entry ~= nil and entry.isPreplaced then
+            return entry
+        end
+    end
+    return nil
+end
+
+function ModPlaceableToolkit:syncSelectedPreplacedMetadata(entry, node)
+    if entry == nil or string.isNilOrWhitespace(entry.uniqueId) then
+        return false, "Selected preplaced placeable has no uniqueId"
+    end
+    if node == nil or node == 0 or not entityExists(node) then
+        return false, "Selected preplaced Scenegraph node is not available"
+    end
+
+    local boughtWithFarmlandOverwrite = getUserAttribute(node, "boughtWithFarmlandOverwrite")
+    if boughtWithFarmlandOverwrite == nil then
+        return false, "Selected preplaced placeable has no boughtWithFarmlandOverwrite user attribute"
+    end
+    boughtWithFarmlandOverwrite = M79Utils.toBool(boughtWithFarmlandOverwrite)
+
+    local filename = self.settings.placeablesConfigFilename
+    local function readState(xmlName)
+        local xmlFile = XMLFile.load(xmlName, filename)
+        if xmlFile == nil then
+            return nil, "Could not load map placeables XML"
+        end
+        local state = nil
+        local matches = 0
+        for _, key in xmlFile:iterator("placeables.placeable") do
+            if xmlFile:getString(key .. "#uniqueId") == entry.uniqueId then
+                matches = matches + 1
+                state = {
+                    key = key,
+                    isPreplaced = xmlFile:getBool(key .. "#isPreplaced", false),
+                    position = xmlFile:getString(key .. "#position"),
+                    rotation = xmlFile:getString(key .. "#rotation"),
+                    boughtWithFarmlandOverwrite = xmlFile:getBool(key .. "#boughtWithFarmlandOverwrite")
+                }
+            end
+        end
+        xmlFile:delete()
+        if state == nil then
+            return nil, "No XML entry found for uniqueId " .. tostring(entry.uniqueId)
+        end
+        if matches ~= 1 then
+            return nil, "uniqueId is not unique in placeables.xml: " .. tostring(entry.uniqueId)
+        end
+        if not state.isPreplaced then
+            return nil, "Selected XML entry is not marked as preplaced"
+        end
+        return state, nil
+    end
+
+    local before, stateError = readState("mptPreplacedMetadataBefore")
+    if before == nil then
+        return false, stateError
+    end
+    if before.boughtWithFarmlandOverwrite == boughtWithFarmlandOverwrite then
+        return true, nil, false, nil
+    end
+
+    local backupFilename, backupError = self:createPlaceablesXmlBackup(filename)
+    if backupFilename == nil then
+        return false, "Backup failed: " .. tostring(backupError)
+    end
+
+    local verified, verifyError = readState("mptPreplacedMetadataVerified")
+    if verified == nil then
+        return false, verifyError
+    end
+    if verified.key ~= before.key
+        or verified.position ~= before.position
+        or verified.rotation ~= before.rotation
+        or verified.boughtWithFarmlandOverwrite ~= before.boughtWithFarmlandOverwrite then
+        return false, "Preplaced XML state changed while the backup was created"
+    end
+
+    local xmlFile = XMLFile.load("mptPreplacedMetadataWrite", filename)
+    if xmlFile == nil then
+        return false, "Could not reopen map placeables XML after backup"
+    end
+    xmlFile:setBool(verified.key .. "#boughtWithFarmlandOverwrite", boughtWithFarmlandOverwrite)
+    local saveOk, saveResult = pcall(function()
+        return xmlFile:save()
+    end)
+    xmlFile:delete()
+    if not saveOk or saveResult == false then
+        return false, "Could not save boughtWithFarmlandOverwrite: " .. tostring(saveResult)
+    end
+
+    local after, afterError = readState("mptPreplacedMetadataAfter")
+    if after == nil then
+        return false, afterError
+    end
+    if after.position ~= before.position or after.rotation ~= before.rotation then
+        return false, "Preplaced position or rotation changed unexpectedly"
+    end
+    if after.boughtWithFarmlandOverwrite ~= boughtWithFarmlandOverwrite then
+        return false, "boughtWithFarmlandOverwrite could not be verified"
+    end
+
+    self:loadPlaceablesCache()
+    return true, nil, true, backupFilename
+end
+
 function ModPlaceableToolkit:syncSelectedFromUI()
     local node = self.previewNodesByRuntimeKey[self.selectedPlaceableRuntimeKey]
     if node == nil or not entityExists(node) then
@@ -597,9 +754,16 @@ function ModPlaceableToolkit:syncSelectedFromUI()
         return false
     end
     M79Utils.selectAndRefresh(node)
-    local result, err = self:updateSelectedModPlaceableInXml()
+    local result, err, _, savedMessage = self:updateSelectedModPlaceableInXml()
     self:loadPlaceablesCache()
-    self:setUIStatus(err == nil and "Selected preview synchronized" or tostring(err))
+    if err == nil then
+        self:setUIStatus(savedMessage or "Selected preview synchronized")
+    else
+        self.lastUIStatus = tostring(err)
+        if self.ui ~= nil and self.ui.statusLabel ~= nil then
+            self.ui.statusLabel:setText(self.lastUIStatus)
+        end
+    end
     return err == nil
 end
 
@@ -666,7 +830,7 @@ function ModPlaceableToolkit:addMissingUniqueIds()
     local verified, verifyError = verifyEntries()
     if not verified then return false, verifyError end
 
-    local backupFilename, backupError = MPTValidation.createXmlBackup(self.settings.placeablesConfigFilename)
+    local backupFilename, backupError = self:createPlaceablesXmlBackup(self.settings.placeablesConfigFilename)
     if backupFilename == nil then return false, "Backup failed: " .. tostring(backupError) end
 
     verified, verifyError = verifyEntries()
@@ -874,6 +1038,12 @@ end
 
 function ModPlaceableToolkit:saveToXML()
     if #self.pendingUniqueIds == 0 then
+        return
+    end
+
+    local backupFilename, backupError = self:createPlaceablesXmlBackup(self.settings.placeablesConfigFilename)
+    if backupFilename == nil then
+        printError("ModPlaceableToolkit: pending preplaced save aborted; backup failed: " .. tostring(backupError))
         return
     end
 
@@ -1207,7 +1377,7 @@ function ModPlaceableToolkit:saveFencePointsToXml(entry, auxiliary)
         return false, verifyError
     end
 
-    local backupFilename, backupError = MPTValidation.createXmlBackup(filename)
+    local backupFilename, backupError = self:createPlaceablesXmlBackup(filename)
     if backupFilename == nil then
         return false, "Backup failed: " .. tostring(backupError)
     end
@@ -1577,8 +1747,8 @@ function ModPlaceableToolkit:updateModPlaceablesPosRot()
         return summary
     end
 
-    if #previewEntries > 1 then
-        local backupFilename, backupError = MPTValidation.createXmlBackup(self.settings.placeablesConfigFilename)
+    if #previewEntries > 0 then
+        local backupFilename, backupError = self:createPlaceablesXmlBackup(self.settings.placeablesConfigFilename)
         if backupFilename == nil then
             printError("ModPlaceableToolkit: Sync all aborted; backup failed: " .. tostring(backupError))
             summary.failed = #previewEntries
@@ -1648,16 +1818,42 @@ function ModPlaceableToolkit:updateSelectedModPlaceableInXml()
     local selNode = getSelection(0)
     if selNode == 0 or selNode == nil then
         printError("No node selected")
+        return false, "No node selected"
+    end
+    local preplacedEntry = self:getSelectedPreplacedEntry(selNode)
+    if preplacedEntry ~= nil then
+        local ok, syncError, changed, backupFilename = self:syncSelectedPreplacedMetadata(preplacedEntry, selNode)
+        if not ok then
+            printError("ModPlaceableToolkit: Preplaced metadata sync failed: " .. tostring(syncError))
+            return false, syncError
+        end
+        local boughtWithFarmlandOverwrite = M79Utils.toBool(getUserAttribute(selNode, "boughtWithFarmlandOverwrite"))
+        local message = changed
+            and string.format("Saved preplaced metadata: boughtWithFarmlandOverwrite=%s (uniqueId=%s); position and rotation unchanged", tostring(boughtWithFarmlandOverwrite), tostring(preplacedEntry.uniqueId))
+            or string.format("No XML changes: boughtWithFarmlandOverwrite is already %s for preplaced %s; position and rotation unchanged", tostring(boughtWithFarmlandOverwrite), tostring(preplacedEntry.uniqueId))
+        if backupFilename ~= nil then
+            print("ModPlaceableToolkit: XML backup created: " .. backupFilename)
+        end
+        return true, nil, changed, message
     end
     local attrs, err = buildTransformAttrsFromNode(selNode)
     if attrs == nil then
         printError(err)
         return false, err
     else
+        local backupFilename, backupError = self:createPlaceablesXmlBackup(self.settings.placeablesConfigFilename)
+        if backupFilename == nil then
+            local message = "Backup failed: " .. tostring(backupError)
+            printError("ModPlaceableToolkit: selected transform sync aborted; " .. message)
+            return false, message
+        end
         local ok, changed = self:upsertPlaceableByUniqueIdXML(attrs, {existingOnly = true})
         if ok then
-            MessageBox.show("Placeable updated", changed and "Transform updated in placeables.xml." or "Transform is already unchanged.")
-            return true, nil, changed
+            print("ModPlaceableToolkit: XML backup created: " .. backupFilename)
+            local message = changed
+                and string.format("Saved placeable transform: position=%s rotation=%s (uniqueId=%s)", tostring(attrs.position), tostring(attrs.rotation), tostring(attrs.uniqueId))
+                or string.format("No XML changes: placeable transform is already unchanged (uniqueId=%s)", tostring(attrs.uniqueId))
+            return true, nil, changed, message
         end
     end
     return false, "Could not update placeables.xml"

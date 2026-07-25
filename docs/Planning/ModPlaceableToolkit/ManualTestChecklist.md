@@ -344,6 +344,69 @@ ________________________________________________________________________________
 
 ________________________________________________________________________________
 
+## T21 – Preplaced-Transform nicht in XML speichern
+
+Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [ ] Echtes Preplaced-Placeable im Toolkit-Tree auswählen.
+- [ ] Position und Rotation seines XML-Eintrags sowie den XML-Diff sichern.
+
+Durchführung:
+
+- [ ] Preplaced-Node im Scenegraph verschieben oder drehen.
+- [ ] `boughtWithFarmlandOverwrite` gegenüber dem aktuellen XML-Wert ändern.
+- [ ] `Save Selected Changes` anklicken.
+
+Erwartetes Ergebnis:
+
+- [ ] Position und Rotation in `placeables.xml` bleiben unverändert.
+- [ ] `boughtWithFarmlandOverwrite` entspricht danach dem Scenegraph-Benutzerattribut.
+- [ ] Vor der Metadatenänderung wird ein Backup erzeugt; bei unverändertem Wert entsteht kein unnötiges Backup.
+- [ ] Statuszeile meldet, dass die Preplaced-Metadaten synchronisiert, Position und Rotation aber nicht gespeichert wurden.
+- [ ] Es erscheint kein Erfolgsfenster; die Konsole nennt den gespeicherten Wert von `boughtWithFarmlandOverwrite`.
+- [ ] Fencepoint-Speichern bleibt von der Transform-Sperre unberührt.
+
+Bemerkungen:
+
+Teilprüfung am 2026-07-25: Das selektive Speichern von
+`boughtWithFarmlandOverwrite` bei unveränderten Preplaced-Transforms wurde
+bestätigt. Die Erfolgs-MessageBox und die ungenaue Konsolenmeldung wurden
+anschliessend entfernt; dieser UI-Nachtest ist noch offen.
+
+________________________________________________________________________________
+
+________________________________________________________________________________
+
+## T22 – Backup-Ordner und Aufbewahrung
+
+Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [ ] Eigenen leeren Testordner über `Backup Folder` auswählen.
+- [ ] Elf ältere `placeables_bak_*.xml` im Testordner vorbereiten.
+
+Durchführung:
+
+- [ ] Einen schreibenden Mod-Placeable-Workflow ausführen.
+- [ ] Toolkit neu öffnen und den gespeicherten Backup-Pfad kontrollieren.
+
+Erwartetes Ergebnis:
+
+- [ ] Das neue Backup liegt im gewählten Ordner und ist eine vollständige Kopie der Ausgangs-XML.
+- [ ] Nach dem Speichern bleiben genau die zehn neuesten Toolkit-Backups erhalten.
+- [ ] Andere Dateinamen und Unterordner werden nicht gelöscht.
+- [ ] Ohne gespeicherten Backup-Ordner wird das Verzeichnis der aktiven Map-`placeables.xml` angezeigt und verwendet.
+- [ ] Die gespeicherte Fensterhöhe bleibt nach Schliessen und erneutem Öffnen unverändert.
+
+Bemerkungen:
+
+________________________________________________________________________________
+
+________________________________________________________________________________
+
 ## Abschliessender Real-Map-Regressionstest
 
 Status: [ ] bestanden  [ ] fehlgeschlagen

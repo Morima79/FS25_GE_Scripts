@@ -198,7 +198,7 @@ local function appendPreplacedPlaceable(toolkit, uniqueId, boughtWithFarmlandOve
         return false, "Could not capture map placeables XML state"
     end
 
-    local backupFilename, backupError = MPTValidation.createXmlBackup(mapFilename)
+    local backupFilename, backupError = toolkit:createPlaceablesXmlBackup(mapFilename)
     if backupFilename == nil then
         return false, "Could not create XML backup: " .. tostring(backupError)
     end
@@ -291,7 +291,7 @@ local function appendModPlaceable(toolkit, selected)
         return false, "Could not capture map placeables XML state"
     end
 
-    local backupFilename, backupError = MPTValidation.createXmlBackup(mapFilename)
+    local backupFilename, backupError = toolkit:createPlaceablesXmlBackup(mapFilename)
     if backupFilename == nil then
         return false, "Could not create XML backup: " .. tostring(backupError)
     end
