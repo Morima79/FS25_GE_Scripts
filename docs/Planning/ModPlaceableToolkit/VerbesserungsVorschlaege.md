@@ -61,6 +61,7 @@ Zaun
 - Herausfinden, ob das `RiceField` korrekt positioniert werden kann.
 - Ermitteln, ob sich die Position eines Placeables geändert hat, damit beim Schliessen des Fensters eine Meldung angezeigt wird, die fragt, ob die Positionen jetzt in die XML übernommen werden sollen. Das Gleiche gilt für hinzugefügte Placeables, falls diese nicht sofort zur XML hinzugefügt werden.
 - da ständig backups der xml erstellt werden, ist ein automatisches löschen sinnvoll, z.B. werden nur 10 Dateien behalten. Oder wenn das Backup zur Validierung des speicherprozesses gehört, wird nach dem erfolgreichen speichern das Backup gleich wieder gelöscht.
+- Grundsätzlich müssen alle Fehler ins Konsolenfenster zu geschrieben werden
 
 ## Zaunpunkte verschieben
 
@@ -87,13 +88,14 @@ Zaun
 ## Usability
 
 - Toolkit Tree und Scenengraph Tree sollten das ausgewählte Objekt synchronisieren in beiden Richtungen.
-- Es gibt zu viele Bestätigungsfenster, diese müssen reduziert werden. Ausgabe ins Konsolenfenster reicht völlig.
-- Im Temporären Scenegraph Tree sollten die diselben Namen wie im Toolkit verwendet werden, ohne `[PREPLACED] READY`
-- Der Toolkit Baum sollte die gleiche Reihenfolge wie die XML Einträge haben.
+- Teilweise umgesetzt: Erfolgsfenster beim Hinzufügen von Mod- und Preplaced-Placeables sowie die doppelte Bestätigung nach der Mod-XML-Auswahl wurden entfernt. Statuszeile und Konsole übernehmen die Ausgabe. Die Parent-Bestätigung für Preplaced-Placeables und Fehlerdialoge bleiben erhalten.
+- Im Temporären Scenegraph Tree sollten die diselben Namen wie im Toolkit verwendet werden, ohne `[PREPLACED] READY` und filename-pfad.
+- **Fixed** Der Toolkit-Baum behält die gleiche Reihenfolge wie die XML-Einträge bei.
 - Preplaced Objekte nach der übergeordneten Scenegraph Transformgroup gruppieren. Heisst für Preplaced Objekte zuerst den Parent aus dem Scenegraph node übernehmen und darunter die preplaced Objekte einfügen.
-- Seperates speichern der zuletzt verwendeten Pfaden:
-  - Für Mod Placeable hinzufügen
-  - Für Preplaceable hinzfügen
+- Separates Speichern der zuletzt verwendeten Pfade:
+  - **Fixed** Für `Add Mod Placeable`
+  - **Fixed** Für `Add Placeable (Reference)` und `Add Placeable (Import)`
+  - **Fixed** Für `Browse XML`
   - Für Import Savegame placeables aus savegame placeable.xml
 - Zusätzliche Pfadangabe oben im Fenster hinzufügen um bestimmen zu können wo die Backups gespeichert werden sollen.
 

@@ -126,6 +126,8 @@ function ModPlaceableToolkit.new()
         modExtractFolder = getAppDataPath() .. "GE_ModCache/",
         placeablesConfigFilename = "",
         lastPlaceableConfig = "",
+        lastModPlaceableConfig = "",
+        lastPreplacedPlaceableConfig = "",
         windowX = ModPlaceableToolkit.DEFAULT_WINDOW_X,
         windowY = ModPlaceableToolkit.DEFAULT_WINDOW_Y,
         windowWidth = ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH,
@@ -164,6 +166,8 @@ function ModPlaceableToolkit.newHeadless()
         modExtractFolder = getAppDataPath() .. "GE_ModCache/",
         placeablesConfigFilename = "",
         lastPlaceableConfig = "",
+        lastModPlaceableConfig = "",
+        lastPreplacedPlaceableConfig = "",
         windowX = ModPlaceableToolkit.DEFAULT_WINDOW_X,
         windowY = ModPlaceableToolkit.DEFAULT_WINDOW_Y,
         windowWidth = ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH,
@@ -194,6 +198,9 @@ function ModPlaceableToolkit:loadSettings()
     self.settings.modExtractFolder = xmlFile:getString("settings.modExtractFolder", self.settings.modExtractFolder)
     self.settings.placeablesConfigFilename = xmlFile:getString("settings.placeablesConfig", self.settings.placeablesConfigFilename)
     self.settings.lastPlaceableConfig = xmlFile:getString("settings.lastPlaceableConfig", self.settings.lastPlaceableConfig)
+    self.settings.lastPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastPlaceableConfig)
+    self.settings.lastModPlaceableConfig = xmlFile:getString("settings.lastModPlaceableConfig", self.settings.lastModPlaceableConfig)
+    self.settings.lastPreplacedPlaceableConfig = xmlFile:getString("settings.lastPreplacedPlaceableConfig", self.settings.lastPreplacedPlaceableConfig)
     self.settings.windowX = xmlFile:getInt("settings.window#x", self.settings.windowX)
     self.settings.windowY = xmlFile:getInt("settings.window#y", self.settings.windowY)
     self.settings.windowWidth = xmlFile:getInt("settings.window#width", self.settings.windowWidth)
@@ -304,6 +311,8 @@ function ModPlaceableToolkit:saveSettings()
     xmlFile:setString("settings.modExtractFolder", self.settings.modExtractFolder)
     xmlFile:setString("settings.placeablesConfig", self.settings.placeablesConfigFilename)
     xmlFile:setString("settings.lastPlaceableConfig", self.settings.lastPlaceableConfig)
+    xmlFile:setString("settings.lastModPlaceableConfig", self.settings.lastModPlaceableConfig)
+    xmlFile:setString("settings.lastPreplacedPlaceableConfig", self.settings.lastPreplacedPlaceableConfig)
     xmlFile:setInt("settings.window#x", self.settings.windowX)
     xmlFile:setInt("settings.window#y", self.settings.windowY)
     xmlFile:setInt("settings.window#width", self.settings.windowWidth)
@@ -534,9 +543,22 @@ function ModPlaceableToolkit:reloadFromUI()
 end
 
 function ModPlaceableToolkit:openPlaceablesXmlFromUI()
-    local filepath = openFileDialog(self.settings.placeablesConfigFilename, "Placeable XML File|*.xml")
+    local displayedPlaceablesFilename = MPTPlaceableCreator.getDisplayedPath(
+        self,
+        "placeablesConfigFilenameText",
+        "placeablesConfigFilename"
+    )
+    local startPath = MPTPlaceableCreator.getDialogStartPath(
+        self,
+        "lastPlaceableConfig",
+        MPTPlaceableCreator.getDialogDirectory(displayedPlaceablesFilename),
+        MPTPlaceableCreator.getMapModRoot(self)
+    )
+    local filepath = openFileDialog(startPath, "Placeable XML File|*.xml")
     if string.isNilOrWhitespace(filepath) then return false end
+    self.settings.lastPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(filepath)
     self:setPlaceableConfigFile(filepath)
+    self:saveSettings()
     self:setUIStatus(self.ui:getSummary())
     return true
 end

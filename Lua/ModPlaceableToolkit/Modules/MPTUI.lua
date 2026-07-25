@@ -86,11 +86,6 @@ function MPTUI:rebuildModel()
             table.insert(self.visibleEntries, entry)
         end
     end
-    table.sort(self.visibleEntries, function(a, b)
-        local aName = a.displayName or a.nameL10nKey or a.fallbackDisplayName or a.filename or a.uniqueId or ""
-        local bName = b.displayName or b.nameL10nKey or b.fallbackDisplayName or b.filename or b.uniqueId or ""
-        return string.lower(aName) < string.lower(bName)
-    end)
 end
 
 function MPTUI:setFilter(filterKey)

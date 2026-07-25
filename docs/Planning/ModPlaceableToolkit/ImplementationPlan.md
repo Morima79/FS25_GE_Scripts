@@ -382,6 +382,7 @@ Die Tests müssen im GIANTS Editor mit einer versionierten Test-Map und einer Ko
 | T17 | Mod-Placeable aus entpacktem Mod hinzufügen | Backup, neuer XML-Eintrag, Dependency und temporäre Vorschau korrekt |
 | T18 | referenziertes Preplaced unter bestätigtem Parent | I3D-Referenz, Attribute, direkt gesicherter `isPreplaced`-Eintrag, Tree-Refresh und Auswahl korrekt |
 | T19 | importiertes Preplaced unter bestätigtem Parent | importierte Geometrie, Attribute, direkt gesicherter `isPreplaced`-Eintrag, Tree-Refresh und Auswahl korrekt |
+| T20 | Creator-Usability | XML-Reihenfolge, getrennte letzte Pfade und reduzierte Erfolgsdialoge korrekt |
 
 Für T08/T09 wird vor und nach dem Lauf ein Text-Diff der XML geprüft. Neben `position` und `rotation` dürfen bei bestehenden Einträgen keine Attribute oder Sub-Tags verändert werden.
 
@@ -405,7 +406,7 @@ Gesamt für den Kernumfang M1–M5: etwa 8–16 Entwicklungstage. M6 folgt erst,
 Version 1 ist abgeschlossen, wenn:
 
 - M1–M5 vollständig abgenommen sind,
-- alle Testfälle T01–T16 dokumentiert durchgeführt wurden,
+- alle Testfälle T01–T20 dokumentiert durchgeführt wurden,
 - keine temporären Nodes unter dem GIANTS-Präfix `preplaced_` erzeugt werden,
 - `placeables.xml` bei Transform-Sync keine unerwarteten Änderungen zeigt,
 - fehlende Mods/Dateien als Einzelfehler behandelt werden und Batch-Aktionen fortlaufen,

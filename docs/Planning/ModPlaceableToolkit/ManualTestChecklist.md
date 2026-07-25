@@ -303,6 +303,47 @@ ________________________________________________________________________________
 
 ________________________________________________________________________________
 
+## T20 – Creator-Usability
+
+Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [ ] Toolkit mit mindestens drei unterschiedlich benannten XML-Einträgen öffnen.
+- [x] Je eine XML für ein Mod- und ein Preplaced-Placeable bereithalten.
+
+Durchführung:
+
+- [ ] Reihenfolge der Toolkit-Einträge mit `placeables.xml` vergleichen.
+- [ ] Nacheinander Mod- und Preplaced-Dateidialog verwenden und Toolkit neu öffnen.
+- [x] Je ein Placeable erfolgreich hinzufügen.
+
+Erwartetes Ergebnis:
+
+- [ ] Der Toolkit-Tree entspricht auch bei aktiven Quellenfiltern der XML-Reihenfolge.
+- [ ] Mod-, Preplaced- und Browse-XML-Dialog öffnen erneut an ihrem jeweils eigenen letzten Pfad.
+- [ ] `Add Mod Placeable` fällt auf Extract-Ordner und danach Map-Verzeichnis zurück.
+- [ ] Referenz/Import fallen auf Map-Verzeichnis und danach den Game-`data`-Ordner zurück.
+- [x] `Browse XML` fällt auf das Verzeichnis des tatsächlich sichtbaren `placeables.xml`-Feldwerts und danach das Map-Verzeichnis zurück.
+- [ ] Nach erfolgreichem Hinzufügen erscheint kein zusätzliches Erfolgsfenster.
+- [ ] Nach Auswahl einer gültigen Mod-XML startet das Hinzufügen ohne zweite Bestätigung; Referenz/Import bestätigen weiterhin den Scenegraph-Parent.
+- [ ] Die Statuszeile meldet Ergebnis und `uniqueId`; die Konsole zusätzlich den Backup-Pfad.
+- [x] Ein absichtlich ausgelöster Creator-Fehler erscheint genau einmal rot als `printError` in der Konsole sowie zusätzlich im Status und Fehlerdialog; keine zweite schwarze Konsolenzeile entsteht.
+
+Bemerkungen:
+
+Teilprüfung am 2026-07-25: Der Browse-Fallback auf das Verzeichnis der sichtbaren
+Map-`placeables.xml` wurde bestätigt. Der absichtlich ungültige Preplaced-Pfad
+erschien im aktuellen GE-Log genau einmal als Fehler. Anschliessend wurden
+`preplaced_archwall_0a05b848fa18133f825b3c95bf7672548` und
+`placeablef133c0a2ae4d0e8c81b396fb7bd9282a` erfolgreich hinzugefügt. Tree-
+Reihenfolge, sämtliche Pfad-Randfälle und Dialogreduktion bleiben separat zu
+prüfen.
+
+________________________________________________________________________________
+
+________________________________________________________________________________
+
 ## Abschliessender Real-Map-Regressionstest
 
 Status: [ ] bestanden  [ ] fehlgeschlagen

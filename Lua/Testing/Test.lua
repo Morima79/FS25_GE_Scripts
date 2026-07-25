@@ -766,8 +766,8 @@ function MPTTest:testPhase4UIModel(toolkit)
     local owner = {
         modNames = {"FS25_ModA", "FS25_ModB"},
         placeablesCache = {
-            {index = 0, runtimeKey = "placeable:0", uniqueId = "base", filename = "$data/placeables/a.xml", sourceType = "basegame", status = {previewLoaded = true}},
-            {index = 1, runtimeKey = "placeable:1", uniqueId = "map", filename = "$mapdir$/b.xml", sourceType = "map", status = {previewLoaded = false}},
+            {index = 0, runtimeKey = "placeable:0", uniqueId = "base", filename = "$data/placeables/a.xml", displayName = "Zulu", sourceType = "basegame", status = {previewLoaded = true}},
+            {index = 1, runtimeKey = "placeable:1", uniqueId = "map", filename = "$mapdir$/b.xml", displayName = "Alpha", sourceType = "map", status = {previewLoaded = false}},
             {index = 2, runtimeKey = "placeable:2", uniqueId = "modA", filename = "$moddir$FS25_ModA/c.xml", sourceType = "mod", modName = "FS25_ModA", status = {missingMod = true}},
             {index = 3, runtimeKey = "placeable:3", uniqueId = "modB", filename = "$moddir$FS25_ModB/d.xml", sourceType = "mod", modName = "FS25_ModB", fallbackDisplayName = "Fence Mod", isFence = true, status = {previewLoaded = true}}
         }
@@ -775,6 +775,8 @@ function MPTTest:testPhase4UIModel(toolkit)
     local ui = MPTUI.new(owner)
     assertEqual(#ui.sources, 6, "Unexpected Phase 4 source filter count")
     assertEqual(#ui.visibleEntries, 4, "All filter omitted entries")
+    assertEqual(ui.visibleEntries[1].runtimeKey, "placeable:0", "Toolkit tree no longer follows XML order")
+    assertEqual(ui.visibleEntries[2].runtimeKey, "placeable:1", "Toolkit tree sorted entries instead of retaining XML order")
     assertEqual(ui:getSourceListTitle(), "Sources (6)", "Unexpected source list title")
     assertEqual(ui:getPlaceableListTitle(), "Placeables (4 / 4)", "Unexpected unfiltered placeable list title")
     ui:setFilter("FS25_ModA")
@@ -815,6 +817,89 @@ end
 
 function MPTTest:testPlaceableCreatorPaths()
     assertTrue(MPTPlaceableCreator ~= nil, "MPTPlaceableCreator is not loaded")
+
+    local dialogToolkit = {
+        settings = {
+            lastPlaceableConfig = "D:/MPTMap/config/placeables.xml",
+            lastModPlaceableConfig = "D:/MPTMods/FS25_ModA/mod.xml",
+            lastPreplacedPlaceableConfig = "D:/MPTMap/placeables/map.xml"
+        }
+    }
+    local displayedToolkit = {
+        settings = {
+            placeablesConfigFilename = "D:/Settings/placeables.xml"
+        },
+        placeablesConfigFilenameText = {
+            getValue = function()
+                return "D:/Displayed/placeables.xml"
+            end
+        }
+    }
+    assertEqual(
+        MPTPlaceableCreator.getDisplayedPath(displayedToolkit, "placeablesConfigFilenameText", "placeablesConfigFilename"),
+        "D:/Displayed/placeables.xml",
+        "Browse XML did not read the currently displayed path"
+    )
+    assertEqual(
+        MPTPlaceableCreator.getDisplayedPath(displayedToolkit, "missingWidget", "placeablesConfigFilename"),
+        "D:/Settings/placeables.xml",
+        "Displayed path fallback did not use the settings value"
+    )
+    assertEqual(
+        MPTPlaceableCreator.getDialogDirectory("D:\\MPTMap\\config\\placeables.xml"),
+        "D:/MPTMap/config",
+        "Browse XML did not derive the directory from the displayed XML path"
+    )
+    assertEqual(
+        MPTPlaceableCreator.getDialogDirectory("D:/MPTMap/config"),
+        "D:/MPTMap/config",
+        "Browse XML changed an existing directory path"
+    )
+    assertEqual(
+        MPTPlaceableCreator.getDialogStartPath(dialogToolkit, "lastModPlaceableConfig", "D:/DisplayedMods", "D:/FallbackMap"),
+        "D:/MPTMods/FS25_ModA/mod.xml",
+        "Mod placeable dialog did not use its own remembered path"
+    )
+    assertEqual(
+        MPTPlaceableCreator.getDialogStartPath(dialogToolkit, "lastPreplacedPlaceableConfig", "D:/DisplayedMap/placeables.xml", "D:/FallbackMap"),
+        "D:/MPTMap/placeables/map.xml",
+        "Preplaced dialog did not use its own remembered path"
+    )
+    assertEqual(
+        MPTPlaceableCreator.getDialogStartPath(dialogToolkit, "lastPlaceableConfig", "D:/DisplayedMap/placeables.xml", "D:/Map"),
+        "D:/MPTMap/config/placeables.xml",
+        "Browse XML dialog did not use its own remembered path"
+    )
+    assertEqual(
+        MPTPlaceableCreator.getDialogStartPath({settings = {}}, "lastModPlaceableConfig", "D:/DisplayedMods", "D:/Map"),
+        "D:/DisplayedMods",
+        "Mod placeable dialog did not use the extracted mods folder"
+    )
+    assertEqual(
+        MPTPlaceableCreator.getDialogStartPath({settings = {}}, "lastModPlaceableConfig", "", "D:/Map"),
+        "D:/Map",
+        "Mod placeable dialog did not fall back to the map path"
+    )
+    assertEqual(
+        MPTPlaceableCreator.getDialogStartPath({settings = {}}, "lastPreplacedPlaceableConfig", "D:/Map", "E:/Game/data"),
+        "D:/Map",
+        "Preplaced dialog did not use the map path"
+    )
+    assertEqual(
+        MPTPlaceableCreator.getDialogStartPath({settings = {}}, "lastPreplacedPlaceableConfig", "", "E:/Game/data"),
+        "E:/Game/data",
+        "Preplaced dialog did not fall back to the game data path"
+    )
+    assertEqual(
+        MPTPlaceableCreator.getDialogStartPath({settings = {}}, "lastPlaceableConfig", "D:/DisplayedMap", "D:/Map"),
+        "D:/DisplayedMap",
+        "Browse XML dialog did not use the directory of the displayed placeables path"
+    )
+    assertEqual(
+        MPTPlaceableCreator.getDialogStartPath({settings = {}}, "lastPlaceableConfig", "", "D:/Map"),
+        "D:/Map",
+        "Browse XML dialog did not fall back to the map path"
+    )
 
     local selected, classifyError = MPTPlaceableCreator.classifyModXmlPath(
         "D:/MPTMods/FS25_TestMod/placeables/test.xml",
