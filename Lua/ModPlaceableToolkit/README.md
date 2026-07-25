@@ -107,7 +107,8 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
 - `Save Selected Changes` verwendet keine Erfolgsfenster. Statuszeile und Konsole nennen die gespeicherten Werte oder melden, dass keine XML-Änderung erforderlich war.
 - Jeder schreibende Placeables-Workflow erstellt vor dem ersten XML-Zugriff ein Backup `placeables_bak_<timestamp>.xml`.
 - Das Backup-Verzeichnis ist in der dritten Pfadzeile der Oberfläche wählbar. Pro gewähltem Ordner bleiben höchstens die zehn neuesten Toolkit-Backups erhalten; Fehler beim Aufräumen werden als Warnung protokolliert und löschen das neue Backup nicht.
-- `Sync all` meldet anschließend `updated`, `unchanged`, `skipped` und `failed`.
+- `Sync all` meldet anschliessend `updated`, `unchanged`, `skipped` und `failed`. Fence-Preview-Geometrie wird ohne Einzelwarnungen übersprungen; Zaunpunkte werden ausschliesslich über den Fencepoint-Workflow gespeichert.
+- Beim Schliessen des Toolkit-Fensters werden erkannte Placeable-Transformänderungen und bereits mit `Update Fence Preview` übernommene Fencepoints zum Speichern angeboten. Noch nicht übernommene Fencepoint-Bewegungen können nicht automatisch gespeichert werden und werden separat gemeldet.
 - Der Validate-Button führt ausschließlich einen read-only Scan aus. Reparaturen benötigen eine separate Einzelbestätigung.
 
 ## Pfad- und Parent-Auflösung
@@ -141,7 +142,7 @@ Beispiel (neu erstellt):
 ## Hinweise für die Veröffentlichung der Map
 
 - `ModPlaceableToolkit_Temporary` dient nur als Editor-Vorschau und wird mit `excludeFromSave` geschützt.
-- Vor Release **Clear Temporary Preview Nodes** ausführen.
+- Vor Release **Clear All Previews** ausführen. Erkannte Transform- und übernommene Fencepoint-Änderungen können zuvor gespeichert werden; Verwerfen benötigt eine zweite Bestätigung. Noch nicht mit `Update Fence Preview` übernommene Fencepoint-Bewegungen blockieren das Löschen.
 - **Validate Release State** muss anschließend melden, dass weder temporäre noch alte `ModPlaceables`-Vorschauen vorhanden sind.
 - Echte GIANTS-Preplaced-Nodes mit Präfix `preplaced_` werden nicht entfernt.
 

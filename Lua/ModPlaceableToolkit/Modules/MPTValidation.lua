@@ -23,18 +23,50 @@ local function addIssue(result, severity, code, message, entry, node)
     result[severity == "error" and "errors" or "warnings"] = result[severity == "error" and "errors" or "warnings"] + 1
 end
 
-local function transformsDiffer(entry, node)
+local function getTransformDifference(entry, node)
     local px, py, pz = M79Utils.parseVec3(entry.position)
     local rx, ry, rz = M79Utils.parseVec3(entry.rotation)
-    if px == nil or rx == nil then return false end
+    if px == nil or rx == nil then return nil end
     local nx, ny, nz = getWorldTranslation(node)
     local nrx, nry, nrz = getWorldRotation(node)
-    local epsilonPosition = 0.0005
-    local epsilonRotation = 0.005
-    return math.abs(px - nx) > epsilonPosition or math.abs(py - ny) > epsilonPosition or math.abs(pz - nz) > epsilonPosition
-        or math.abs(rx - M79Utils.radToDeg(nrx)) > epsilonRotation
-        or math.abs(ry - M79Utils.radToDeg(nry)) > epsilonRotation
-        or math.abs(rz - M79Utils.radToDeg(nrz)) > epsilonRotation
+    local qx1, qy1, qz1, qw1 = mathEulerToQuaternion(
+        M79Utils.degToRad(rx),
+        M79Utils.degToRad(ry),
+        M79Utils.degToRad(rz)
+    )
+    local qx2, qy2, qz2, qw2 = mathEulerToQuaternion(nrx, nry, nrz)
+    local quaternionLength1 = math.sqrt(qx1 * qx1 + qy1 * qy1 + qz1 * qz1 + qw1 * qw1)
+    local quaternionLength2 = math.sqrt(qx2 * qx2 + qy2 * qy2 + qz2 * qz2 + qw2 * qw2)
+    local quaternionDot = math.abs((qx1 * qx2 + qy1 * qy2 + qz1 * qz2 + qw1 * qw2) / (quaternionLength1 * quaternionLength2))
+    local rotationDifference = M79Utils.radToDeg(2 * math.acos(math.min(1, math.max(0, quaternionDot))))
+    local positionDifference = math.max(math.abs(px - nx), math.abs(py - ny), math.abs(pz - nz))
+    local epsilonPosition = 0.001
+    local epsilonRotation = 0.1
+    local positionChanged = positionDifference > epsilonPosition
+    local rotationChanged = rotationDifference > epsilonRotation
+    return {
+        changed = positionChanged or rotationChanged,
+        positionChanged = positionChanged,
+        rotationChanged = rotationChanged,
+        positionDifference = positionDifference,
+        rotationDifference = rotationDifference,
+        xmlPosition = string.format("%.6f %.6f %.6f", px, py, pz),
+        scenePosition = string.format("%.6f %.6f %.6f", nx, ny, nz),
+        xmlRotation = string.format("%.4f %.4f %.4f", rx, ry, rz),
+        sceneRotation = string.format("%.4f %.4f %.4f", M79Utils.radToDeg(nrx), M79Utils.radToDeg(nry), M79Utils.radToDeg(nrz))
+    }
+end
+
+local function transformsDiffer(entry, node)
+    local difference = getTransformDifference(entry, node)
+    return difference ~= nil and difference.changed
+end
+
+MPTValidation.transformsDiffer = transformsDiffer
+MPTValidation.getTransformDifference = getTransformDifference
+
+function MPTValidation.shouldWarnMissingPreview(entry, temporaryRootPresent)
+    return entry ~= nil and (entry.isPreplaced or temporaryRootPresent)
 end
 
 local function scanDependencies(toolkit, result)
@@ -67,6 +99,7 @@ end
 function MPTValidation.scan(toolkit)
     local result = {issues = {}, errors = 0, warnings = 0}
     local knownCodes = {}
+    local temporaryRootPresent = MPTPreviewManager.getTemporaryRoot() ~= nil
     for _, issue in ipairs(toolkit.validationIssues or {}) do
         addIssue(result, issue.severity or "error", issue.code or "UNKNOWN", issue.message or "Validation issue", (toolkit.placeablesByRuntimeKey or {})[issue.runtimeKey], nil)
         knownCodes[(issue.code or "UNKNOWN") .. ":" .. tostring(issue.uniqueId or issue.runtimeKey or "")] = true
@@ -77,9 +110,26 @@ function MPTValidation.scan(toolkit)
         if status.missingUniqueId and not knownCodes["MISSING_UNIQUE_ID:"] then addIssue(result, "warning", "MISSING_UNIQUE_ID", "Entry has no uniqueId", entry) end
         if status.duplicateUniqueId then addIssue(result, "error", "DUPLICATE_UNIQUE_ID", "Entry uses a duplicate uniqueId", entry) end
         if status.missingMod then addIssue(result, "error", "MISSING_MOD", "Extracted mod directory is missing", entry) end
-        if not status.previewLoaded then addIssue(result, "warning", "MISSING_PREVIEW", "Placeable is not loaded in the Scenegraph", entry) end
-        if not entry.isFence and status.previewLoaded and entry.sceneNode ~= nil and entityExists(entry.sceneNode) and transformsDiffer(entry, entry.sceneNode) then
-            addIssue(result, "warning", "TRANSFORM_CHANGED", "Scenegraph transform differs from placeables.xml", entry, entry.sceneNode)
+        if not status.previewLoaded and MPTValidation.shouldWarnMissingPreview(entry, temporaryRootPresent) then
+            addIssue(result, "warning", "MISSING_PREVIEW", "Placeable is not loaded in the Scenegraph", entry)
+        end
+        if not entry.isFence and status.previewLoaded and entry.sceneNode ~= nil and entityExists(entry.sceneNode) then
+            local difference = getTransformDifference(entry, entry.sceneNode)
+            if difference ~= nil and difference.changed then
+                local trigger = difference.positionChanged and difference.rotationChanged and "position+rotation"
+                    or (difference.positionChanged and "position" or "rotation")
+                local message = string.format(
+                    "Scenegraph transform differs from placeables.xml | trigger=%s | position XML='%s' Scenegraph='%s' delta=%.6f | rotation XML='%s' Scenegraph='%s' angleDelta=%.4f deg",
+                    trigger,
+                    difference.xmlPosition,
+                    difference.scenePosition,
+                    difference.positionDifference,
+                    difference.xmlRotation,
+                    difference.sceneRotation,
+                    difference.rotationDifference
+                )
+                addIssue(result, "warning", "TRANSFORM_CHANGED", message, entry, entry.sceneNode)
+            end
         end
     end
 

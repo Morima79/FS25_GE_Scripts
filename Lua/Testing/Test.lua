@@ -275,7 +275,26 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
     end
     assertTrue(codes.MISSING_UNIQUE_ID, "Read-only validation missed MISSING_UNIQUE_ID")
     assertEqual(missingUniqueIdIssue.severity, "warning", "Missing unique ID was treated as a validation error")
-    assertTrue(codes.MISSING_PREVIEW, "Read-only validation missed MISSING_PREVIEW")
+    assertTrue(MPTValidation.shouldWarnMissingPreview(fakeEntry, true), "Partial preview load no longer reports MISSING_PREVIEW")
+    assertTrue(not MPTValidation.shouldWarnMissingPreview(fakeEntry, false), "Intentionally cleared temporary previews still report MISSING_PREVIEW")
+    assertTrue(MPTValidation.shouldWarnMissingPreview({isPreplaced = true}, false), "Missing real preplaced node is no longer reported")
+    assertEqual(codes.MISSING_PREVIEW == true, MPTPreviewManager.getTemporaryRoot() ~= nil, "MISSING_PREVIEW did not follow temporary-root state")
+
+    local transformNode = createTransformGroup("MPT_EquivalentRotationValidation")
+    link(getRootNode(), transformNode)
+    local transformOk, transformError = pcall(function()
+        setWorldTranslation(transformNode, 10, 20, 30)
+        setWorldRotation(transformNode, 0, M79Utils.degToRad(-90), 0)
+        local transformEntry = {position = "10 20 30", rotation = "0 270 0"}
+        assertTrue(not MPTValidation.transformsDiffer(transformEntry, transformNode), "Equivalent Euler rotations produced TRANSFORM_CHANGED")
+        setWorldRotation(transformNode, 0, M79Utils.degToRad(-89.75), 0)
+        assertTrue(MPTValidation.transformsDiffer(transformEntry, transformNode), "Meaningful rotation change was not detected")
+        local difference = MPTValidation.getTransformDifference(transformEntry, transformNode)
+        assertTrue(difference.rotationChanged and not difference.positionChanged, "Transform diagnostic identified the wrong trigger")
+        assertTrue(difference.rotationDifference > 0.2, "Transform diagnostic reported an implausible angle difference")
+    end)
+    if entityExists(transformNode) then delete(transformNode) end
+    if not transformOk then error(transformError, 0) end
 
     local testSuffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
     local filename = getAppDataPath() .. "mpt_phase5_sync_test_" .. testSuffix .. ".xml"

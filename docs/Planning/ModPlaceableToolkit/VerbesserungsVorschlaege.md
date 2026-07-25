@@ -59,7 +59,7 @@ Zaun
 - **Fixed** Die Zäune der preplaced Basegame-Ställe laden und als getrennte temporäre Vorschau anzeigen.
 - Das Verschieben eines kompletten Zauns ermöglichen und die entsprechend verschobenen `start`-/`end`-Koordinaten aller Segmente sicher in die `placeables.xml` zurückschreiben.
 - Herausfinden, ob das `RiceField` korrekt positioniert werden kann.
-- Ermitteln, ob sich die Position eines Placeables geändert hat, damit beim Schliessen des Fensters eine Meldung angezeigt wird, die fragt, ob die Positionen jetzt in die XML übernommen werden sollen. Neu hinzugefügte Placeables werden inzwischen sofort mit Backup in die XML geschrieben; offen ist damit nur noch die Erkennung nachträglich geänderter Transforms.
+- **Fixed** Nachträglich geänderte Placeable-Transforms werden beim Schliessen erkannt und zum Speichern in die `placeables.xml` angeboten. Übernommene Fencepoints werden einbezogen; nicht übernommene Fencepoint-Bewegungen werden separat gemeldet.
 - **Fixed** Da ständig Backups der XML erstellt werden, werden pro gewähltem Backup-Ordner automatisch nur die zehn neuesten Toolkit-Backups behalten.
 - Teilweise umgesetzt: Creator- und ausgewählte Sync-Fehler werden in die Konsole geschrieben. Noch prüfen und vereinheitlichen, dass wirklich alle übrigen Fehlerpfade `printError` verwenden und nicht ausschliesslich Statuszeile oder Dialog.
 
@@ -80,6 +80,9 @@ Zaun
 
 - **Fixed** Es dürfen keine Position und Rotation gespeichert werden, wenn ein Preplaced-Objekt ausgewählt ist (`Save Selected Changes`). `boughtWithFarmlandOverwrite` wird dabei weiterhin aktualisiert.
 - **Fixed** Beim Hinzufügen eines Preplaced-Placeables wird `boughtWithFarmlandOverwrite` in die Map-`placeables.xml` geschrieben.
+- **Fixed** `Clear All Previews` erkennt ungespeicherte Transform- und übernommene Fencepoint-Änderungen, bietet sie vor dem Löschen zum Speichern an und verlangt vor dem Verwerfen eine zweite Bestätigung.
+- **Fixed** `Reload XML Data` baut Previews nach externen XML-Änderungen mit pausierter Auswahl neu auf und stellt eine weiterhin gültige Auswahl erst nach dem vollständigen Laden wieder her.
+- **Fixed** `Sync all` überspringt Fence-Preview-Geometrie ohne wiederholte Warnungen, da Zaunpunkte über den getrennten Fencepoint-Workflow gespeichert werden.
 - Beim Hinzufügen eines Mod-Placeables wird das Benutzerattribut `boughtWithFarmlandOverwrite` nicht erstellt. Wenn es erstellt wird, hat es `true` als Standardwert.
 - Beim Speichern in die Map-`placeables.xml` sollen Boolean-Attribute entfernt werden, wenn sie `false` sind. Das Benutzerattribut im Scenegraph bleibt erhalten, damit der Wert weiterhin geändert werden kann.
 
