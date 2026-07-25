@@ -320,6 +320,136 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
     if not ok then error(err, 0) end
 end
 
+local function deleteTestFolderFiles(folder)
+    if string.isNilOrWhitespace(folder) or Files == nil or type(Files.getFilesRecursive) ~= "function" then
+        return
+    end
+    local ok, files = pcall(Files.getFilesRecursive, folder)
+    if not ok or type(files) ~= "table" then
+        return
+    end
+    for _, file in ipairs(files) do
+        if type(file) == "table" and not file.isDirectory and file.path ~= nil and fileExists(file.path) then
+            deleteFile(file.path)
+        end
+    end
+end
+
+function MPTTest:testPreplacedTransformSyncIsBlocked(toolkit)
+    local testSuffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    local filename = getAppDataPath() .. "mpt_preplaced_metadata_test_" .. testSuffix .. ".xml"
+    local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_preplaced_metadata_backups_" .. testSuffix)
+    local node = createTransformGroup("MPT_Preplaced_Metadata_Test")
+    local backupFilename = nil
+    createFolder(backupFolder)
+    local original = {
+        selectedPlaceableRuntimeKey = toolkit.selectedPlaceableRuntimeKey,
+        placeablesByRuntimeKey = toolkit.placeablesByRuntimeKey,
+        placeablesByUniqueId = toolkit.placeablesByUniqueId,
+        filename = toolkit.settings.placeablesConfigFilename,
+        backupFolder = toolkit.settings.backupFolder
+    }
+    local entry = {
+        runtimeKey = "placeable:mptPreplacedSyncGuard",
+        uniqueId = "mptPreplacedSyncGuard",
+        isPreplaced = true
+    }
+
+    local ok, err = pcall(function()
+        local xmlFile = XMLFile.create("mptPreplacedMetadataTest", filename, "placeables")
+        assertTrue(xmlFile ~= nil, "Could not create preplaced metadata test XML")
+        xmlFile:setBool("placeables.placeable(0)#isPreplaced", true)
+        xmlFile:setString("placeables.placeable(0)#uniqueId", entry.uniqueId)
+        xmlFile:setString("placeables.placeable(0)#position", "1 2 3")
+        xmlFile:setString("placeables.placeable(0)#rotation", "4 5 6")
+        xmlFile:setBool("placeables.placeable(0)#boughtWithFarmlandOverwrite", false)
+        xmlFile:save()
+        xmlFile:delete()
+
+        setUserAttribute(node, "uniqueId", UserAttributeType.STRING, entry.uniqueId)
+        setUserAttribute(node, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, true)
+        toolkit.selectedPlaceableRuntimeKey = entry.runtimeKey
+        toolkit.placeablesByRuntimeKey = {[entry.runtimeKey] = entry}
+        toolkit.placeablesByUniqueId = {[entry.uniqueId] = entry}
+        toolkit.settings.placeablesConfigFilename = filename
+        toolkit.settings.backupFolder = backupFolder
+
+        local synchronized, syncError, changed
+        synchronized, syncError, changed, backupFilename = toolkit:syncSelectedPreplacedMetadata(entry, node)
+        assertTrue(synchronized, "Preplaced metadata sync failed: " .. tostring(syncError))
+        assertTrue(changed, "Preplaced metadata sync did not report the changed value")
+        assertTrue(backupFilename ~= nil and fileExists(backupFilename), "Preplaced metadata sync created no backup")
+
+        local resultXml = XMLFile.load("mptPreplacedMetadataResult", filename)
+        assertTrue(resultXml ~= nil, "Could not reload preplaced metadata test XML")
+        local position = resultXml:getString("placeables.placeable(0)#position")
+        local rotation = resultXml:getString("placeables.placeable(0)#rotation")
+        local bought = resultXml:getBool("placeables.placeable(0)#boughtWithFarmlandOverwrite", false)
+        resultXml:delete()
+        assertEqual(position, "1 2 3", "Preplaced position was modified")
+        assertEqual(rotation, "4 5 6", "Preplaced rotation was modified")
+        assertTrue(bought, "boughtWithFarmlandOverwrite was not updated")
+    end)
+
+    toolkit.selectedPlaceableRuntimeKey = original.selectedPlaceableRuntimeKey
+    toolkit.placeablesByRuntimeKey = original.placeablesByRuntimeKey
+    toolkit.placeablesByUniqueId = original.placeablesByUniqueId
+    toolkit.settings.placeablesConfigFilename = original.filename
+    toolkit.settings.backupFolder = original.backupFolder
+    if entityExists(node) then delete(node) end
+    deleteTestFiles({filename, backupFilename})
+    deleteTestFolderFiles(backupFolder)
+    toolkit:loadPlaceablesCache()
+    if not ok then error(err, 0) end
+end
+
+function MPTTest:testConfiguredBackupFolderAndRetention()
+    local testSuffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    local sourceFilename = getAppDataPath() .. "mpt_backup_source_" .. testSuffix .. ".xml"
+    local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_backup_test_" .. testSuffix)
+    local createdFiles = {sourceFilename}
+    createFolder(backupFolder)
+
+    local ok, err = pcall(function()
+        local sourceXml = XMLFile.create("mptBackupSource", sourceFilename, "placeables")
+        assertTrue(sourceXml ~= nil, "Could not create backup source XML")
+        sourceXml:setString("placeables.placeable(0)#uniqueId", "mptBackupTest")
+        sourceXml:save()
+        sourceXml:delete()
+
+        for index = 0, 10 do
+            local oldBackup = string.format("%splaceables_bak_20000101_0000%02d.xml", backupFolder, index)
+            local oldXml = XMLFile.create("mptOldBackup", oldBackup, "placeables")
+            assertTrue(oldXml ~= nil, "Could not create old backup fixture")
+            oldXml:save()
+            oldXml:delete()
+            table.insert(createdFiles, oldBackup)
+        end
+
+        local backupFilename, backupError, cleanup = MPTValidation.createXmlBackup(sourceFilename, {
+            backupFolder = backupFolder,
+            maxBackups = 10
+        })
+        assertTrue(backupFilename ~= nil, "Configured backup failed: " .. tostring(backupError))
+        table.insert(createdFiles, backupFilename)
+        assertEqual(M79Utils.dirname(backupFilename):gsub("/+$", ""), backupFolder:gsub("/+$", ""), "Backup used the wrong folder")
+        assertEqual(cleanup.deleted, 2, "Backup retention did not remove the expected old files")
+        assertTrue(cleanup.cleanupError == nil, "Backup retention reported an error: " .. tostring(cleanup.cleanupError))
+
+        local remaining = 0
+        for _, file in ipairs(Files.getFilesRecursive(backupFolder)) do
+            if not file.isDirectory and file.filename:match("^placeables_bak_.*%.xml$") then
+                remaining = remaining + 1
+            end
+        end
+        assertEqual(remaining, 10, "Backup retention did not keep exactly ten files")
+    end)
+
+    deleteTestFiles(createdFiles)
+    deleteTestFolderFiles(backupFolder)
+    if not ok then error(err, 0) end
+end
+
 function MPTTest:testAddMissingUniqueIds(toolkit)
     local testSuffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
     local filename = getAppDataPath() .. "mpt_missing_unique_ids_test_" .. testSuffix .. ".xml"
@@ -1058,6 +1188,12 @@ function MPTTest:start()
     end)
     self:run("Phase 5 read-only validation and XML safety", function()
         return self:testPhase5ValidationAndXmlSafety(toolkit)
+    end)
+    self:run("Preplaced sync updates metadata but not transforms", function()
+        return self:testPreplacedTransformSyncIsBlocked(toolkit)
+    end)
+    self:run("Configured backup folder and retention", function()
+        return self:testConfiguredBackupFolderAndRetention()
     end)
     self:run("Add missing unique IDs with XML safety checks", function()
         return self:testAddMissingUniqueIds(toolkit)

@@ -99,9 +99,76 @@ function MPTValidation.scan(toolkit)
     return result
 end
 
-function MPTValidation.createXmlBackup(filename)
+local function pruneXmlBackups(directory, keepCount, protectedFilename)
+    if keepCount == nil or keepCount < 1 then
+        return 0, nil
+    end
+    if Files == nil or type(Files.getFilesRecursive) ~= "function" then
+        return 0, "GIANTS Files.getFilesRecursive API is not available"
+    end
+    if type(deleteFile) ~= "function" then
+        return 0, "GIANTS deleteFile API is not available"
+    end
+
+    local normalizedDirectory = string.lower(M79Utils.normalizeSlashes(directory)):gsub("/+$", "")
+    local ok, files = pcall(Files.getFilesRecursive, directory)
+    if not ok or type(files) ~= "table" then
+        return 0, "Could not enumerate backup folder: " .. tostring(files)
+    end
+
+    local backups = {}
+    for _, file in ipairs(files) do
+        local path = type(file) == "table" and file.path or nil
+        local filenameOnly = type(file) == "table" and file.filename or nil
+        if type(file) == "table" and not file.isDirectory and not isBlank(path) and not isBlank(filenameOnly) then
+            local fileDirectory = string.lower(M79Utils.normalizeSlashes(M79Utils.dirname(path))):gsub("/+$", "")
+            local isToolkitBackup = filenameOnly:match("^placeables_bak_%d%d%d%d%d%d%d%d_%d%d%d%d%d%d%.xml$") ~= nil
+                or filenameOnly:match("^placeables_bak_%d%d%d%d%d%d%d%d_%d%d%d%d%d%d_%d+%.xml$") ~= nil
+            if fileDirectory == normalizedDirectory and isToolkitBackup then
+                table.insert(backups, path)
+            end
+        end
+    end
+
+    table.sort(backups, function(left, right)
+        return string.lower(M79Utils.normalizeSlashes(left)) > string.lower(M79Utils.normalizeSlashes(right))
+    end)
+
+    local protectedKey = string.lower(M79Utils.normalizeSlashes(protectedFilename))
+    local keep = {[protectedKey] = true}
+    local kept = 1
+    for _, backupFilename in ipairs(backups) do
+        local backupKey = string.lower(M79Utils.normalizeSlashes(backupFilename))
+        if not keep[backupKey] and kept < keepCount then
+            keep[backupKey] = true
+            kept = kept + 1
+        end
+    end
+
+    local deleted = 0
+    local failures = {}
+    for _, backupFilename in ipairs(backups) do
+        local backupKey = string.lower(M79Utils.normalizeSlashes(backupFilename))
+        if not keep[backupKey] then
+            local deleteOk, deleteResult = pcall(deleteFile, backupFilename)
+            if deleteOk and deleteResult ~= false and not fileExists(backupFilename) then
+                deleted = deleted + 1
+            else
+                table.insert(failures, backupFilename)
+            end
+        end
+    end
+
+    if #failures > 0 then
+        return deleted, string.format("Could not delete %d old backup(s)", #failures)
+    end
+    return deleted, nil
+end
+
+function MPTValidation.createXmlBackup(filename, options)
+    options = options or {}
     if isBlank(filename) or not fileExists(filename) then return nil, "placeables.xml is missing" end
-    local directory = M79Utils.dirname(filename)
+    local directory = not isBlank(options.backupFolder) and options.backupFolder or M79Utils.dirname(filename)
     local backupBase = M79Utils.joinPath(directory, "placeables_bak_" .. getDate("%Y%m%d_%H%M%S"))
     local backupFilename = backupBase .. ".xml"
     local suffix = 2
@@ -124,5 +191,10 @@ function MPTValidation.createXmlBackup(filename)
         if fileExists(backupFilename) then deleteFile(backupFilename) end
         return nil, "Could not copy source XML: " .. tostring(result)
     end
-    return backupFilename, nil
+
+    local deleted, cleanupError = pruneXmlBackups(directory, options.maxBackups, backupFilename)
+    return backupFilename, nil, {
+        deleted = deleted,
+        cleanupError = cleanupError
+    }
 end

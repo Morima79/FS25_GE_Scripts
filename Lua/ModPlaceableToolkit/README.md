@@ -55,6 +55,9 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
   ```txt
   D:/FS25/ModDevelopment/ExtractedMods/FS25_MachineBarn/machineBarn.xml
   ```
+- `backupFolder`
+  Zielordner für die automatisch erstellten `placeables_bak_*.xml`. Bleibt der
+  Wert leer, wird das Verzeichnis der aktiven Map-`placeables.xml` verwendet.
 
 ---
 
@@ -100,7 +103,11 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
 - Kommentare bleiben in der Praxis erhalten; **Leerzeilen/Formatierung** können sich ändern.
 - **Attribut-Reihenfolge:** Damit die Ausgabe stabil bleibt, werden Attribute beim Erstellen **explizit in fester Reihenfolge gesetzt** (kein `pairs(attrs)`).
 - Bei bereits existierendem Eintrag (gleiche `uniqueId`) werden **nur `position` und `rotation`** überschrieben. Sub-Tags bleiben erhalten.
-- `Sync all` erstellt vor dem ersten Schreibzugriff ein Backup `placeables_bak_<timestamp>.xml` und meldet anschließend `updated`, `unchanged`, `skipped` und `failed`.
+- Für echte Preplaced-Einträge lässt `Save Selected Changes` Position und Rotation vollständig unverändert. `boughtWithFarmlandOverwrite` wird dagegen weiterhin aus dem Scenegraph-Benutzerattribut in den bestehenden XML-Eintrag übernommen. Deren Scenegraph-Transform wird über die Map-I3D verwaltet.
+- `Save Selected Changes` verwendet keine Erfolgsfenster. Statuszeile und Konsole nennen die gespeicherten Werte oder melden, dass keine XML-Änderung erforderlich war.
+- Jeder schreibende Placeables-Workflow erstellt vor dem ersten XML-Zugriff ein Backup `placeables_bak_<timestamp>.xml`.
+- Das Backup-Verzeichnis ist in der dritten Pfadzeile der Oberfläche wählbar. Pro gewähltem Ordner bleiben höchstens die zehn neuesten Toolkit-Backups erhalten; Fehler beim Aufräumen werden als Warnung protokolliert und löschen das neue Backup nicht.
+- `Sync all` meldet anschließend `updated`, `unchanged`, `skipped` und `failed`.
 - Der Validate-Button führt ausschließlich einen read-only Scan aus. Reparaturen benötigen eine separate Einzelbestätigung.
 
 ## Pfad- und Parent-Auflösung
@@ -112,7 +119,7 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
 
 ## Zentrale Übersicht
 
-Die Phase-4-Oberfläche zeigt Quellenfilter und Placeables nebeneinander. Die Toolbar ist als linke Seitenleiste angeordnet und trennt die farblich markierten Gruppen `Data`, `Add Placeable`, `Selected Placeable` und `All Placeables`. Die Gruppe `Add Placeable` enthält die getrennten Aktionen für Mod-Placeables sowie referenzierte und importierte Preplaced-Placeables. Jeder Dateidialog führt seinen eigenen letzten Pfad. `Add Mod Placeable` verwendet danach den sichtbaren Extract-Ordner und zuletzt das Map-Verzeichnis. Referenz/Import verwenden danach das Map-Verzeichnis und zuletzt den `data`-Ordner des Spiels. `Browse XML` speichert sein letztes Verzeichnis und leitet andernfalls aus dem sichtbaren Wert von `Map placeables XML` dessen Verzeichnis ab; zuletzt folgt das Map-Verzeichnis. `Add Missing Unique IDs` und `Reset Window Size` befinden sich am unteren Rand der Seitenleiste. Der Toolkit-Tree behält auch innerhalb eines Filters die Reihenfolge aus `placeables.xml` bei. Eine Auswahl springt über ihren Runtime-Schlüssel zum geladenen Preview-Node; neu hinzugefügte Placeables werden nach dem Tree-Refresh automatisch ausgewählt. Nicht geladene Einträge bleiben mit Warn- oder Fehlerstatus sichtbar. Creator-Fehler werden genau einmal rot in der GE-Konsole protokolliert und zusätzlich im Status sowie als Fehlerdialog angezeigt.
+Die Phase-4-Oberfläche zeigt Quellenfilter und Placeables nebeneinander. Die Toolbar ist als linke Seitenleiste angeordnet und trennt die farblich markierten Gruppen `Data`, `Add Placeable`, `Selected Placeable` und `All Placeables`. Die Gruppe `Add Placeable` enthält die getrennten Aktionen für Mod-Placeables sowie referenzierte und importierte Preplaced-Placeables. Jeder Dateidialog führt seinen eigenen letzten Pfad. `Add Mod Placeable` verwendet danach den sichtbaren Extract-Ordner und zuletzt das Map-Verzeichnis. Referenz/Import verwenden danach das Map-Verzeichnis und zuletzt den `data`-Ordner des Spiels. `Browse XML` speichert sein letztes Verzeichnis und leitet andernfalls aus dem sichtbaren Wert von `Map placeables XML` dessen Verzeichnis ab; zuletzt folgt das Map-Verzeichnis. Eine dritte Pfadzeile wählt den Backup-Ordner. `Add Missing Unique IDs` und `Reset Window Size` befinden sich am unteren Rand der Seitenleiste. Der Toolkit-Tree behält auch innerhalb eines Filters die Reihenfolge aus `placeables.xml` bei. Eine Auswahl springt über ihren Runtime-Schlüssel zum geladenen Preview-Node; neu hinzugefügte Placeables werden nach dem Tree-Refresh automatisch ausgewählt. Nicht geladene Einträge bleiben mit Warn- oder Fehlerstatus sichtbar. Creator-Fehler werden genau einmal rot in der GE-Konsole protokolliert und zusätzlich im Status sowie als Fehlerdialog angezeigt.
 
 Beim Start lädt das Toolkit alle auflösbaren Einträge aus der konfigurierten `placeables.xml`. Nicht-Preplaced-Einträge landen unter `ModPlaceableToolkit_Temporary`; echte Preplaced-Einträge werden im bestehenden Scenegraph gesucht und nicht dupliziert. Fehlende oder doppelte `uniqueId` verhindern das Laden nicht: Die UI verwendet dafür einen temporären Runtime-Schlüssel. Ein sicherer XML-Sync benötigt weiterhin eine eindeutige `uniqueId`.
 

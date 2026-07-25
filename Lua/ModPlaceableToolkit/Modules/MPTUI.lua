@@ -7,7 +7,7 @@
 MPTUI = {}
 MPTUI.__index = MPTUI
 MPTUI.LIST_MINIMUM_HEIGHT = 780
-MPTUI.WINDOW_FIXED_HEIGHT = 161
+MPTUI.WINDOW_FIXED_HEIGHT = 190
 MPTUI.TOOLBAR_WIDTH = 190
 MPTUI.TOOLBAR_BUTTON_HEIGHT = 29
 MPTUI.PATH_FIELD_MINIMUM_WIDTH = 650
@@ -291,7 +291,7 @@ function MPTUI:buildWindow()
     UIButton.new(toolbar, "Reset Window Size", function() owner:resetWindowGeometry() end, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT)
 
     local settings = UIRowLayoutSizer.new()
-    UIPanel.new(rows, settings, -1, -1, -1, 62, BorderDirection.BOTTOM, 8)
+    UIPanel.new(rows, settings, -1, -1, -1, 91, BorderDirection.BOTTOM, 8)
     local pathFieldWidth = math.max(MPTUI.PATH_FIELD_MINIMUM_WIDTH - MPTUI.PATH_LABEL_WIDTH, (owner.settings.windowWidth or 1050) - MPTUI.TOOLBAR_WIDTH - MPTUI.WINDOW_PATH_FIELD_OFFSET - MPTUI.PATH_LABEL_WIDTH)
     local xmlSettings = UIColumnLayoutSizer.new()
     UIPanel.new(settings, xmlSettings, -1, -1, -1, 26, BorderDirection.BOTTOM, 3)
@@ -305,6 +305,14 @@ function MPTUI:buildWindow()
     UIButton.new(extractSettings, "Extract Folder", function()
         local folder = openDirDialog(owner.settings.modExtractFolder)
         if not isBlank(folder) then owner:setModExtractFolder(folder) end
+    end, owner, -1, -1, 120, -1)
+    local backupSettings = UIColumnLayoutSizer.new()
+    UIPanel.new(settings, backupSettings, -1, -1, -1, 26, BorderDirection.NONE, 0)
+    UILabel.new(backupSettings, "Backup folder", false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, MPTUI.PATH_LABEL_WIDTH, -1, BorderDirection.RIGHT, 5)
+    owner.backupFolderText = UITextArea.new(backupSettings, owner:getBackupFolder(), TextAlignment.LEFT, true, false, -1, -1, pathFieldWidth, -1, BorderDirection.RIGHT, 5, 1)
+    UIButton.new(backupSettings, "Backup Folder", function()
+        local folder = openDirDialog(owner:getBackupFolder())
+        if not isBlank(folder) then owner:setBackupFolder(folder) end
     end, owner, -1, -1, 120, -1)
 
     local lists = UIColumnLayoutSizer.new()

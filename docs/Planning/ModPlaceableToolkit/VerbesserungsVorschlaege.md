@@ -60,7 +60,7 @@ Zaun
 - Das Verschieben eines kompletten Zauns ermöglichen und die entsprechend verschobenen `start`-/`end`-Koordinaten aller Segmente sicher in die `placeables.xml` zurückschreiben.
 - Herausfinden, ob das `RiceField` korrekt positioniert werden kann.
 - Ermitteln, ob sich die Position eines Placeables geändert hat, damit beim Schliessen des Fensters eine Meldung angezeigt wird, die fragt, ob die Positionen jetzt in die XML übernommen werden sollen. Das Gleiche gilt für hinzugefügte Placeables, falls diese nicht sofort zur XML hinzugefügt werden.
-- da ständig backups der xml erstellt werden, ist ein automatisches löschen sinnvoll, z.B. werden nur 10 Dateien behalten. Oder wenn das Backup zur Validierung des speicherprozesses gehört, wird nach dem erfolgreichen speichern das Backup gleich wieder gelöscht.
+- **Fixed** Da ständig Backups der XML erstellt werden, werden pro gewähltem Backup-Ordner automatisch nur die zehn neuesten Toolkit-Backups behalten.
 - Grundsätzlich müssen alle Fehler ins Konsolenfenster geschrieben werden
 
 ## Zaunpunkte verschieben
@@ -78,7 +78,7 @@ Zaun
 - **Fixed** Wenn das Toolfenster geöffnet und wieder geschlossen wird, wird es jedes Mal etwas grösser. Nach meinem Test genau um 59 Pixel.
   Getestet: Die Höhe in `C:\Users\MoriMa\AppData\Local\GIANTS Editor 64bit 10.0.13\modPlaceableToolkit.xml` wurde auf 1100 gesetzt. Danach wurde das Fenster geöffnet und wieder geschlossen; der Wert lag anschliessend bei 1159.
 
-- Es dürfen keine Position und Rotation gespeichert werden, wenn ein Preplaced Objekt ausgewählt ist. (Sava Selected Changes)
+- **Fixed** Es dürfen keine Position und Rotation gespeichert werden, wenn ein Preplaced-Objekt ausgewählt ist (`Save Selected Changes`). `boughtWithFarmlandOverwrite` wird dabei weiterhin aktualisiert.
 - **Fixed** Beim Hinzufügen eines Placeables wird boughtWithFarmlandOverwrite nicht in die `placeable.xml` geschrieben
 
 ## Dateien
@@ -97,7 +97,7 @@ Zaun
   - **Fixed** Für `Add Placeable (Reference)` und `Add Placeable (Import)`
   - **Fixed** Für `Browse XML`
   - Für Import Savegame placeables aus savegame placeable.xml
-- Zusätzliche Pfadangabe oben im Fenster hinzufügen um bestimmen zu können wo die Backups gespeichert werden sollen.
+- **Fixed** Zusätzliche Pfadangabe oben im Fenster hinzufügen, um bestimmen zu können, wo die Backups gespeichert werden sollen.
 
 ## Später
 

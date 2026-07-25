@@ -301,7 +301,7 @@ Aufgaben:
   - `MISSING_PREVIEW`, `ORPHAN_PREVIEW`, `TRANSFORM_CHANGED`,
   - `MISSING_DEPENDENCY`, `UNUSED_DEPENDENCY`.
 - `upsertPlaceableByUniqueIdXML` weiter als gezielten Upsert behalten. Optionalattribute bei einem bestehenden Eintrag nur dann aktualisieren, wenn die UI ausdrücklich „Metadaten synchronisieren“ ausführt; normaler Transform-Sync schreibt ausschließlich Position/Rotation.
-- Vor jeder künftigen Operation, die mehr als einzelne Upserts ausführt, `createXmlBackup()` verwenden (`placeables_bak_<timestamp>.xml`). Für die erste Version ist keine Vollrewrite-Funktion vorgesehen.
+- Vor jeder schreibenden Placeables-Operation das zentrale `createPlaceablesXmlBackup()` verwenden (`placeables_bak_<timestamp>.xml`). Der Backup-Ordner ist konfigurierbar; pro Ordner bleiben höchstens zehn Toolkit-Backups erhalten. Für die erste Version ist keine Vollrewrite-Funktion vorgesehen.
 - Nach Sync eine Zusammenfassung mit `updated`, `unchanged`, `skipped`, `failed` ausgeben.
 - README auf den temporären Workflow umstellen; „unsichtbar machen“ nicht mehr als Release-Alternative empfehlen.
 - Manuelle Regressionstests in `Scenarios.md` dokumentieren.
@@ -383,6 +383,8 @@ Die Tests müssen im GIANTS Editor mit einer versionierten Test-Map und einer Ko
 | T18 | referenziertes Preplaced unter bestätigtem Parent | I3D-Referenz, Attribute, direkt gesicherter `isPreplaced`-Eintrag, Tree-Refresh und Auswahl korrekt |
 | T19 | importiertes Preplaced unter bestätigtem Parent | importierte Geometrie, Attribute, direkt gesicherter `isPreplaced`-Eintrag, Tree-Refresh und Auswahl korrekt |
 | T20 | Creator-Usability | XML-Reihenfolge, getrennte letzte Pfade und reduzierte Erfolgsdialoge korrekt |
+| T21 | `Save Selected Changes` mit echtem Preplaced | Position/Rotation bleiben unverändert; `boughtWithFarmlandOverwrite` wird mit Backup synchronisiert |
+| T22 | eigener Backup-Ordner und Aufbewahrung | Backup entsteht im gewählten Ordner; höchstens zehn Toolkit-Backups bleiben erhalten |
 
 Für T08/T09 wird vor und nach dem Lauf ein Text-Diff der XML geprüft. Neben `position` und `rotation` dürfen bei bestehenden Einträgen keine Attribute oder Sub-Tags verändert werden.
 
@@ -406,7 +408,7 @@ Gesamt für den Kernumfang M1–M5: etwa 8–16 Entwicklungstage. M6 folgt erst,
 Version 1 ist abgeschlossen, wenn:
 
 - M1–M5 vollständig abgenommen sind,
-- alle Testfälle T01–T20 dokumentiert durchgeführt wurden,
+- alle Testfälle T01–T22 dokumentiert durchgeführt wurden,
 - keine temporären Nodes unter dem GIANTS-Präfix `preplaced_` erzeugt werden,
 - `placeables.xml` bei Transform-Sync keine unerwarteten Änderungen zeigt,
 - fehlende Mods/Dateien als Einzelfehler behandelt werden und Batch-Aktionen fortlaufen,

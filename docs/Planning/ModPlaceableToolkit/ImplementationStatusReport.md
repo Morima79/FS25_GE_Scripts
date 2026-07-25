@@ -6,9 +6,9 @@ Stand: 2026-07-25
 
 Das ModPlaceableToolkit ist als Arbeitswerkzeug für bestehende `placeables.xml`-Einträge bereits weitgehend implementiert. Cache, temporärer Preview-Lifecycle, Pfad- und Parent-Auflösung, zentrale GUI, Transform-Sync, Backup, Validierung und Dependency-Abgleich sind im aktuellen Code vorhanden.
 
-Für einen belastbaren Version-1-Abschluss fehlt weniger Kernentwicklung als vielmehr der Feinschliff: die Abnahme der noch offenen Release-Fälle T11, T13–T15 und T17–T20, konsistente Dokumentation und einige UX-/Fehlerbehandlungsdetails. T12 wurde am 2026-07-20 erfolgreich manuell geprüft. Zaun-Steuerpunkte, sicheres Fencepoint-Speichern, breitenstabil gekoppelte Gates und die terrainadaptive Zaunvorschau wurden am 2026-07-24 im GE mit `15/0/0` bestätigt; T16 ist bestanden. Der erweiterte Smoke-Test inklusive Creator-Pfadklassifikation lief am 2026-07-25 mit `15 bestanden, 0 fehlgeschlagen, 1 übersprungen`; der Preview-Lifecycle-Test wurde wegen vorhandener Benutzer-Previews erwartungsgemäss übersprungen. Der Kernablauf von T17 wurde mit `FS25_ExampleGarden` erfolgreich bestätigt: Backup, neuer XML-Eintrag, Vorschau, Dependency und Transform-Sync waren korrekt; die beiden Pfad-Randfälle bleiben offen. Die Nachtests von Referenz und Import bestätigten direktes XML-Speichern mit getrennten Backups, unveränderte bestehende Einträge, Cache-/Tree-Refresh und automatische Auswahl. Im aktuellen GE-Lauf traten keine neuen Lua-Fehler auf.
+Für einen belastbaren Version-1-Abschluss fehlt weniger Kernentwicklung als vielmehr der Feinschliff: die Abnahme der noch offenen Release-Fälle T11, T13–T15 und T17–T22, konsistente Dokumentation und einige UX-/Fehlerbehandlungsdetails. T12 wurde am 2026-07-20 erfolgreich manuell geprüft. Zaun-Steuerpunkte, sicheres Fencepoint-Speichern, breitenstabil gekoppelte Gates und die terrainadaptive Zaunvorschau wurden am 2026-07-24 im GE mit `15/0/0` bestätigt; T16 ist bestanden. Der erweiterte Smoke-Test inklusive Creator-Pfadklassifikation lief am 2026-07-25 mit `15 bestanden, 0 fehlgeschlagen, 1 übersprungen`; der Preview-Lifecycle-Test wurde wegen vorhandener Benutzer-Previews erwartungsgemäss übersprungen. Der Kernablauf von T17 wurde mit `FS25_ExampleGarden` erfolgreich bestätigt: Backup, neuer XML-Eintrag, Vorschau, Dependency und Transform-Sync waren korrekt; die beiden Pfad-Randfälle bleiben offen. Die Nachtests von Referenz und Import bestätigten direktes XML-Speichern mit getrennten Backups, unveränderte bestehende Einträge, Cache-/Tree-Refresh und automatische Auswahl. Im aktuellen GE-Lauf traten keine neuen Lua-Fehler auf.
 
-Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der letzte bestätigte Smoke-Test stammt vom 2026-07-25; die neuen Schreib-, Scenegraph- und Usability-Workflows T17–T20 sind noch nicht vollständig abgenommen.
+Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der letzte bestätigte Smoke-Test stammt vom 2026-07-25; die neuen Schreib-, Scenegraph- und Usability-Workflows T17–T22 sind noch nicht vollständig abgenommen.
 
 ## Gesamtstatus
 
@@ -60,12 +60,15 @@ Einordnung: Der implementierte Kernumfang M1–M5 liegt nach Codeumfang grob bei
 - Die Toolbar ist als linke Seitenleiste mit den Gruppen `Data`, `Selected Placeable` und `All Placeables` angeordnet; die Aktionen für fehlende Unique IDs und das Zurücksetzen der Fenstergrösse befinden sich am unteren Rand.
 - Fehlende Mods/Dateien und nicht geladene Vorschauen werden über Status und Validierung sichtbar.
 - XML- und Extract-Ordner lassen sich über die Oberfläche konfigurieren.
+- Der Backup-Ordner lässt sich über eine dritte Pfadzeile konfigurieren; ohne eigenen Wert wird das Verzeichnis der aktiven Map-`placeables.xml` verwendet.
 
 ### XML- und Release-Sicherheit
 
 - Bestehende XML-Einträge werden über `uniqueId` gefunden.
 - Beim normalen Sync werden nur `position` und `rotation` geändert; bestehende Metadaten und Sub-Tags bleiben erhalten.
-- `Sync all` erstellt bei mehreren Vorschauen vor dem Schreiben ein timestamp-basiertes Backup und bricht bei fehlgeschlagenem Backup ab.
+- Bei echten Preplaced-Einträgen synchronisiert `Save Selected Changes` ausschliesslich `boughtWithFarmlandOverwrite`; Position und Rotation bleiben unverändert.
+- Alle schreibenden Placeables-Aktionen verwenden das zentrale timestamp-basierte Backup und brechen bei fehlgeschlagenem Backup ab.
+- Pro konfiguriertem Backup-Ordner bleiben höchstens zehn Toolkit-Backups erhalten; Aufräumfehler werden als Warnung protokolliert.
 - Neue Mod- und Preplaced-Placeables werden jeweils sofort nach einem Backup als einzelner Eintrag angefügt; bestehende Einträge werden anschliessend gegen den vorherigen Zustand geprüft.
 - Batch-Sync zählt `updated`, `unchanged`, `skipped` und `failed`.
 - Die Validierung ist read-only und meldet unter anderem fehlende/doppelte IDs, fehlende Mods, fehlende Previews, Transformabweichungen, verwaiste Vorschauen, temporäre Release-Nodes und Dependency-Probleme.
@@ -73,7 +76,7 @@ Einordnung: Der implementierte Kernumfang M1–M5 liegt nach Codeumfang grob bei
 
 ## Test- und Nachweisstand
 
-`Lua/Testing/Test.lua` enthält aktuell fünfzehn Smoke-Test-Aufrufe:
+`Lua/Testing/Test.lua` enthält aktuell achtzehn Smoke-Test-Aufrufe:
 
 1. Save ohne Pending-IDs.
 2. Deduplizierung von Pending-IDs.
@@ -85,11 +88,17 @@ Einordnung: Der implementierte Kernumfang M1–M5 liegt nach Codeumfang grob bei
 8. Pfadauflösungsstrategien.
 9. Parent-Placeable-Auflösung.
 10. UI-Modell, Filter und Status.
-11. Fence-Steuerpunktmodell, Gate-Kopplung und Terrain-Fallback.
-12. Runtime-Key und Preplaced-Erkennung.
-13. Read-only-Validierung und XML-Sicherheit.
-14. sichere Ergänzung fehlender `uniqueId`s.
-15. Fencepoint-Speichern mit Backup und Konfliktprüfung.
+11. Creator-Pfadklassifikation.
+12. Fence-Steuerpunktmodell, Gate-Kopplung und Terrain-Fallback.
+13. Runtime-Key und Preplaced-Erkennung.
+14. Read-only-Validierung und XML-Sicherheit.
+15. Sperre des Preplaced-Transform-Syncs.
+16. konfigurierter Backup-Ordner und Aufbewahrung von zehn Dateien.
+17. sichere Ergänzung fehlender `uniqueId`s.
+18. Fencepoint-Speichern mit Backup und Konfliktprüfung.
+
+Die beiden neuen Prüfungen für Preplaced-Sperre und Backup-Aufbewahrung sind
+implementiert, aber noch nicht im GIANTS Editor ausgeführt.
 
 Der GE-Lauf vom 2026-07-24 bestand inklusive Terrain-Fallback-Assertions mit `15 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Der manuelle Geländetest T16 wurde ebenfalls erfolgreich bestätigt.
 
@@ -104,6 +113,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T17: Kernablauf am 2026-07-25 bestanden; Wiederöffnungspfad und Ablehnung ausserhalb des Extract-Ordners bleiben offen.
 - T18/T19: Kernabläufe am 2026-07-25 nach der Korrektur bestätigt – direkter XML-Save, getrennte Backups, unveränderte bestehende Einträge, Tree-Refresh und automatische Auswahl sind korrekt. Die gemeinsame Referenz-/Import-Serialisierung von `boughtWithFarmlandOverwrite=true` wurde im Referenzmodus bestätigt; der separate Import-Nachtest und die Negativprüfung ohne genau einen ausgewählten Parent bleiben offen.
 - T20: XML-Reihenfolge, getrennte Creator-Pfade und reduzierte Erfolgsdialoge sind implementiert. Browse-Fallback und einmalige rote Creator-Fehlerausgabe wurden am 2026-07-25 im GE bestätigt; Tree-Reihenfolge, übrige Pfad-Randfälle und Dialogreduktion bleiben offen.
+- T21/T22: Preplaced-Metadaten-Sync ohne Transformänderung, eigener Backup-Ordner und Begrenzung auf zehn Backups sind implementiert; der GE-Nachtest ist offen.
 
 ## Offene Punkte und Risiken
 
@@ -111,7 +121,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 
 1. **Release-Regression im GIANTS Editor abschliessen.** T11 und T13–T14 konkret ausführen und XML-/I3D-Diffs sichern. T15 folgt erst mit dem optionalen Debug-Rendering.
 2. **Neue Placeable-Workflows im GIANTS Editor abnehmen.** Die Toolbar und Datenlogik für Mod-Placeables sowie referenzierte und importierte Preplaced-Placeables sind implementiert; T17–T20 müssen den XML-, Dependency-, Scenegraph- und Usability-Workflow noch vollständig bestätigen.
-3. **Szenario-Dokumentation synchronisieren.** Die Planungsdokumente führen T01–T20; `Scenarios.md` soll beim nächsten vollständigen Lauf auf denselben Stand gebracht werden.
+3. **Szenario-Dokumentation synchronisieren.** Die Planungsdokumente führen T01–T22; `Scenarios.md` soll beim nächsten vollständigen Lauf auf denselben Stand gebracht werden.
 4. **Echten Map-Workflow als Abnahme fahren.** Mindestens ein Basegame-, Map-, Mod-, Parent- und echtes Preplaced-Placeable gemeinsam laden, verändern, synchronisieren, clearen, speichern und nach GE-Neustart prüfen.
 
 ### Priorität B – UX und Robustheit
@@ -134,7 +144,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 
 ### Sprint A – Release-Sicherheit und Wahrheit in der Doku (0,5–1,5 Tage)
 
-- Testnummerierung T01–T20 beibehalten; der Debug-Listener-Test ist T15, die terrainadaptive Zaunvorschau T16 und die Creator-Usability T20.
+- Testnummerierung T01–T22 beibehalten; der Debug-Listener-Test ist T15, die terrainadaptive Zaunvorschau T16, die Creator-Usability T20 sowie Preplaced-Sperre und Backup-Aufbewahrung T21/T22.
 - T11 und T13–T14 im GE-Testskript ergänzen, soweit automatisierbar.
 - Den bestandenen manuellen I3D-Persistenztest T12 im Testprotokoll führen.
 - Szenarien, README und tatsächliche Resultate synchronisieren.
