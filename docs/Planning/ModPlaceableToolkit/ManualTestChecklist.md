@@ -449,6 +449,98 @@ Fencepoints im Toolkit-Tree.
 
 ________________________________________________________________________________
 
+## T24 – Fence-Umrandung und Transformvalidierung
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [ ] Temporäre Fence-Previews laden, Toolkit schliessen und mit bestehenden Previews erneut öffnen.
+- [ ] Sicherstellen, dass seit dem Laden keine Placeable-Transforms verändert wurden.
+
+Durchführung:
+
+- [x] Einen normalen Fence und einen Stallzaun im Toolkit-Tree auswählen.
+- [x] `Validate Data` ohne vorherige Transformänderung ausführen.
+- [x] Danach einen normalen Placeable-Transform sichtbar verändern und erneut validieren.
+
+Erwartetes Ergebnis:
+
+- [x] Die cyan-blaue Umrandung erscheint nach dem erneuten Öffnen für beide Zauntypen.
+- [x] Unveränderte Placeables erzeugen keine `TRANSFORM_CHANGED`-Warnung.
+- [x] Äquivalente Euler-Rotationen wie `270°` und `-90°` werden als gleiche Ausrichtung erkannt.
+- [x] Die sichtbare Teständerung erzeugt weiterhin genau eine passende `TRANSFORM_CHANGED`-Warnung mit Auslöser, XML-/Scenegraph-Werten und Differenz.
+- [ ] Im GE-Log treten keine neuen Lua-Fehler auf.
+
+Bemerkungen:
+
+Teilprüfung am 2026-07-25: Die cyan-blaue Fence-Umrandung funktioniert nach
+dem erneuten Öffnen wieder. Der erste Quaternion-Vergleich erzeugte wegen
+Gleitkommarundung 40 falsche Transformwarnungen. Die Toleranz wurde auf
+`0.1°` korrigiert und die Konsolenausgabe um konkrete Differenzwerte ergänzt;
+der Nachtest erzeugte danach keine falschen Transformwarnungen mehr. Die
+Kontrollprobe mit einer echten Placeable-Transformänderung erzeugte die
+erwartete Warnung.
+
+________________________________________________________________________________
+
+## T25 – Ungespeicherte Preview-Änderungen vor Clear und Close schützen
+
+Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [ ] Ein normales Placeable verschieben und einen Fencepoint bewegen.
+- [ ] Für einen zweiten Fencepoint `Update Fence Preview` ausführen, aber noch nicht speichern.
+
+Durchführung:
+
+- [ ] `Clear All Previews` ausführen und zuerst Speichern, danach Verwerfen testen.
+- [ ] Toolkit mit einer weiteren ungespeicherten Placeable-Änderung schliessen.
+- [ ] Nach dem Clear ohne temporären Preview-Root erneut validieren.
+- [x] Bei ausgewähltem Placeable die `placeables.xml` extern zurücksetzen und `Reload XML Data` ausführen.
+
+Erwartetes Ergebnis:
+
+- [ ] Ein noch nicht übernommener Fencepoint blockiert Clear mit einer konkreten Handlungsanweisung.
+- [ ] Speicherbare Transform- und Fencepoint-Änderungen werden vor Clear zum Speichern angeboten; beim Schliessen warnt das Toolkit und behält die Preview-Nodes.
+- [ ] Speichern erfolgt vor dem Löschen mit Backup; bei einem Fehler bleiben die Preview-Nodes erhalten.
+- [ ] Verwerfen benötigt nach der abgelehnten Speicherabfrage eine zweite Bestätigung.
+- [ ] Nach bewusstem Clear entstehen keine einzelnen `MISSING_PREVIEW`-Warnungen für temporäre Placeables.
+- [ ] Echte Preplaced-Nodes bleiben indexiert und werden weiterhin validiert.
+- [x] Der Reload entfernt alte Preview-Nodes sicher, baut alle Vorschauen neu auf und stellt die weiterhin gültige Auswahl ohne Absturz wieder her.
+
+Bemerkungen:
+
+Ausgangsfehler am 2026-07-25: `Clear All Previews` löschte einen geänderten
+Placeable-Preview ohne Speicherabfrage. Die Änderung ging verloren; die
+anschliessende Validierung meldete 43 erwartungsgemäss nicht mehr geladene
+temporäre Vorschauen einzeln als Warnung. Der Schutzworkflow wurde danach
+ergänzt; der Nachtest ist offen.
+
+Der erste Nachtest blockierte rohe Fencepoint-Bewegungen korrekt. Nach einem
+externen Zurücksetzen der `placeables.xml` stürzte GE beim anschliessenden
+`Reload XML Data` ohne Lua-Stack mitten im Preview-Laden ab. Der Reload wurde
+daraufhin als geschützte Rebuild-Phase umgesetzt: Auswahl und
+Selection-Monitor ruhen, der selektierte alte Preview-Node wird vor dem
+Löschen abgewählt und der Tree erst nach dem vollständigen Laden aktualisiert.
+Eine im neuen Cache weiterhin gültige Toolkit-Auswahl wird danach auf den neu
+geladenen Node gesetzt. Close warnt nur noch in der Konsole; es startet keinen
+asynchronen Schreibvorgang. Der Nachtest mit ausgewähltem Placeable und extern
+zurückgesetzter XML war erfolgreich. Das GE-Log bestätigt `48 loaded, 44
+existing, 0 failed`, die Auswahl von `placeable:66` und keine neuen
+Lua-Fehler. Die übrigen Clear-/Close-Prüfungen sind noch offen.
+
+Die Speicherabfrage vor `Clear All Previews` erschien im nächsten Nachtest
+zuverlässig. Beim Schliessen fehlte sie jedoch, und `Sync all` meldete für jede
+Fence-Vorschau irreführend, dass Fence-Geometrie nicht als Placeable-Transform
+gespeichert werden könne. Close fragt speicherbare Transform- und übernommene
+Fencepoint-Änderungen nun wieder ab, ohne beim Cache-Refresh auf das geschlossene
+Fenster zuzugreifen. `Sync all` überspringt Fence-Geometrie weiterhin, gibt
+dafür aber keine einzelnen Warnungen mehr aus. Der Nachtest ist offen.
+
+________________________________________________________________________________
+
 ## Abschliessender Real-Map-Regressionstest
 
 Status: [ ] bestanden  [ ] fehlgeschlagen

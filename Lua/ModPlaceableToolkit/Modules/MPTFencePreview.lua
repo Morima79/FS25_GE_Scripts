@@ -827,6 +827,24 @@ function MPTFencePreview.getPendingXmlPoints(entry, auxiliary)
     return pending
 end
 
+function MPTFencePreview.getMovedScenePoints(entry, auxiliary)
+    local points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
+    local moved = {}
+    for _, point in ipairs(points or {}) do
+        if point.editable and point.node ~= nil and entityExists(point.node) then
+            local x, y, z = getTranslation(point.node)
+            local observedPosition = M79Utils.fmtPos(x, y, z)
+            if not positionsMatch(observedPosition, point.position) then
+                table.insert(moved, {
+                    point = point,
+                    observedPosition = observedPosition
+                })
+            end
+        end
+    end
+    return moved
+end
+
 function MPTFencePreview.validatePendingGateTranslations(entry, auxiliary, pendingPoints)
     local points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
     local pendingByIndex = {}

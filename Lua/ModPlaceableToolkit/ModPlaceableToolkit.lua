@@ -342,12 +342,63 @@ function ModPlaceableToolkit:onClose()
     if not self.skipWindowGeometrySave then
         self:saveWindowGeometry()
     end
+    local previewChanges = self:collectUnsavedPreviewChanges()
+    local promptPreviewSave = function()
+        local saveableCount = #previewChanges.transforms + previewChanges.pendingFencePointCount
+        if saveableCount > 0 then
+            local prompt = string.format(
+                "Save %d changed placeable transform(s) and %d adopted fence point(s) to placeables.xml?",
+                #previewChanges.transforms,
+                previewChanges.pendingFencePointCount
+            )
+            if previewChanges.movedScenePointCount > 0 then
+                prompt = prompt .. string.format(
+                    "\n\n%d moved fence point(s) have not been adopted and cannot be saved automatically.",
+                    previewChanges.movedScenePointCount
+                )
+            end
+            YesNoDialog.show("Save changes before closing?", prompt, function(saveChanges)
+                if not saveChanges then
+                    printWarning("ModPlaceableToolkit: Toolkit closed with unsaved preview changes; preview nodes remain in the Scenegraph")
+                    return
+                end
+                local saved, saveError = self:saveUnsavedPreviewChanges(previewChanges, {suppressUIRefresh = true})
+                if not saved then
+                    printError("ModPlaceableToolkit: Close save failed: " .. tostring(saveError))
+                    return
+                end
+                print(string.format(
+                    "ModPlaceableToolkit: Close save completed: %d placeable transform(s), %d fence point(s)",
+                    #previewChanges.transforms,
+                    previewChanges.pendingFencePointCount
+                ))
+                if previewChanges.movedScenePointCount > 0 then
+                    print(string.format(
+                        "ModPlaceableToolkit: %d moved fence point(s) remain unsaved because 'Update Fence Preview' was not run",
+                        previewChanges.movedScenePointCount
+                    ))
+                end
+            end)
+        elseif previewChanges.movedScenePointCount > 0 then
+            MessageBox.show(
+                "Unsaved fence points",
+                string.format(
+                    "%d moved fence point(s) cannot be saved because 'Update Fence Preview' was not run. The preview nodes remain in the Scenegraph.",
+                    previewChanges.movedScenePointCount
+                )
+            )
+        end
+    end
+
     if #self.pendingUniqueIds > 0 then
         YesNoDialog.show("Unsaved preplaced placeables?", string.format("Do you want to save them to '%s'?", self.settings.placeablesConfigFilename), function(yes)
             if yes then
                 self:saveToXML()
             end
+            promptPreviewSave()
         end)
+    else
+        promptPreviewSave()
     end
 
     if self.saveListener ~= nil then
@@ -456,7 +507,8 @@ function ModPlaceableToolkit:setPlaceableConfigFile(filepath)
     self:loadPlaceablesCache()
 end
 
-function ModPlaceableToolkit:loadPlaceablesCache()
+function ModPlaceableToolkit:loadPlaceablesCache(options)
+    options = options or {}
     local result, ok = MPTPlaceablesCache.load(self.settings.placeablesConfigFilename, {
         modExtractFolder = self.settings.modExtractFolder
     })
@@ -489,7 +541,7 @@ function ModPlaceableToolkit:loadPlaceablesCache()
     end
     self:refreshPreviewNodeIndex()
 
-    if self.ui ~= nil then
+    if self.ui ~= nil and not options.suppressUIRefresh then
         self.ui:refreshWidgets()
     end
 
@@ -497,11 +549,15 @@ function ModPlaceableToolkit:loadPlaceablesCache()
 end
 
 function ModPlaceableToolkit:setUIStatus(message)
+    self:setUIStatusSilent(message)
+    print("ModPlaceableToolkit: " .. tostring(message))
+end
+
+function ModPlaceableToolkit:setUIStatusSilent(message)
     self.lastUIStatus = message
     if self.ui ~= nil and self.ui.statusLabel ~= nil then
         self.ui.statusLabel:setText(message)
     end
-    print("ModPlaceableToolkit: " .. tostring(message))
 end
 
 function ModPlaceableToolkit:addModPlaceableFromUI()
@@ -557,32 +613,77 @@ local function removePreviewDrawListeners(toolkit)
     end
 end
 
+local function resetPreviewSelection(toolkit)
+    toolkit.syncingSelectionFromToolkit = true
+    clearSelection()
+    toolkit.syncingSelectionFromToolkit = false
+    toolkit.lastScenegraphSelectionCount = 0
+    toolkit.lastScenegraphSelectionNode = nil
+    toolkit.selectedPlaceableUniqueId = nil
+    toolkit.selectedPlaceableRuntimeKey = nil
+    if toolkit.ui ~= nil then
+        toolkit.ui.selectedUniqueId = nil
+        toolkit.ui.selectedRuntimeKey = nil
+        toolkit.ui.selectedFencePointRuntimeKey = nil
+        toolkit.ui.selectedFencePointIndex = nil
+        toolkit.ui.placeableUniqueIdToRestore = nil
+    end
+end
+
 function ModPlaceableToolkit:reloadFromUI()
+    local selectedUniqueId = self.selectedPlaceableUniqueId
+    local selectedRuntimeKey = self.selectedPlaceableRuntimeKey
+    self.rebuildingPreviews = true
+    resetPreviewSelection(self)
+    removePreviewDrawListeners(self)
+
     local cleared, removedCount = MPTPreviewManager.clearTemporaryRoot()
     if not cleared then
+        self.rebuildingPreviews = false
         self:setUIStatus(string.format("Reload failed; refusing to delete unmarked node '%s'", ModPlaceableToolkit.TEMP_ROOT_NAME))
         return false
     end
 
-    removePreviewDrawListeners(self)
     self.previewNodesByUniqueId = {}
     self.previewNodesByRuntimeKey = {}
-    local ok = self:loadPlaceablesCache()
-    if not ok then
-        self:printUIIssues()
-        self:setUIStatus("Reload failed; see validation issues")
+    local cacheCallOk, cacheOk = pcall(self.loadPlaceablesCache, self, {suppressUIRefresh = true})
+    if not cacheCallOk or not cacheOk then
+        if not cacheCallOk then
+            printError("ModPlaceableToolkit: Reload cache failed: " .. tostring(cacheOk))
+        else
+            self:printUIIssues()
+        end
+        self:refreshPreviewNodeIndex()
+        if self.ui ~= nil then self.ui:refreshWidgets(nil, true) end
+        self.rebuildingPreviews = false
+        self:setUIStatus("Reload failed; see console")
         refreshViewport(true)
         return false
     end
 
-    local previewSummary = self:loadAllPlaceablePreviews()
+    local previewCallOk, previewSummary = pcall(self.loadAllPlaceablePreviews, self)
+    if not previewCallOk then
+        self:refreshPreviewNodeIndex()
+        if self.ui ~= nil then self.ui:refreshWidgets(nil, true) end
+        self.rebuildingPreviews = false
+        printError("ModPlaceableToolkit: Reload preview rebuild failed: " .. tostring(previewSummary))
+        self:setUIStatusSilent("Reload failed while rebuilding previews; see console")
+        refreshViewport(true)
+        return false
+    end
     local husbandrySummary = previewSummary.husbandryFences
     local loaded = previewSummary.loaded + husbandrySummary.loaded
     local existing = previewSummary.alreadyLoaded + husbandrySummary.alreadyLoaded
     local failed = previewSummary.failed + husbandrySummary.failed
     if self.ui ~= nil then
+        if not string.isNilOrWhitespace(selectedUniqueId) and self.placeablesByUniqueId[selectedUniqueId] ~= nil then
+            self.ui.placeableUniqueIdToRestore = selectedUniqueId
+        elseif not string.isNilOrWhitespace(selectedRuntimeKey) and self.placeablesByRuntimeKey[selectedRuntimeKey] ~= nil then
+            self.ui.selectedRuntimeKey = selectedRuntimeKey
+        end
         self.ui:refreshWidgets()
     end
+    self.rebuildingPreviews = false
     self:printUIIssues()
     refreshViewport(true)
     print(string.format("ModPlaceableToolkit: Reload removed %d previews", removedCount))
@@ -695,7 +796,7 @@ function ModPlaceableToolkit:getToolkitSelectionTarget(node)
 end
 
 function ModPlaceableToolkit:updateSelectionFromScenegraph()
-    if self.syncingSelectionFromToolkit or self.ui == nil or self.ui.rebuildingWidgets then
+    if self.syncingSelectionFromToolkit or self.rebuildingPreviews or self.ui == nil or self.ui.rebuildingWidgets then
         return
     end
 
@@ -858,10 +959,15 @@ function ModPlaceableToolkit:syncSelectedFromUI()
 end
 
 function ModPlaceableToolkit:syncAllFromUI()
-    self:updateModPlaceablesPosRot()
-    self:loadPlaceablesCache()
-    self:setUIStatus("All valid loaded previews synchronized")
-    return true
+    local summary = self:updateModPlaceablesPosRot()
+    self:setUIStatusSilent(string.format(
+        "Sync all: updated=%d unchanged=%d skipped=%d failed=%d",
+        summary.updated,
+        summary.unchanged,
+        summary.skipped,
+        summary.failed
+    ))
+    return summary.failed == 0
 end
 
 function ModPlaceableToolkit:getMissingUniqueIdCount()
@@ -1048,6 +1154,7 @@ function ModPlaceableToolkit:refreshPreviewNodeIndex()
             MPTPreviewManager.updatePreviewName(node, cacheEntry, isAuxiliary and " Fence" or "")
             if cacheEntry ~= nil and not isAuxiliary then cacheEntry.status.previewLoaded = true; cacheEntry.sceneNode = node end
             if M79Utils.toBool(getUserAttribute(node, "mptFencePreview")) then
+                if not self.isHeadless then MPTFencePreview.ensureDrawListener(self) end
                 local fenceEntry = self.placeablesByRuntimeKey[entryRuntimeKey]
                 if fenceEntry ~= nil then
                     MPTFencePreview.restoreControlPoints(fenceEntry, node, isAuxiliary)
@@ -1848,23 +1955,104 @@ function ModPlaceableToolkit:updateModPlaceablesPosRot()
     end
 
     for _, previewEntry in ipairs(previewEntries) do
-        local attrs, attrError = buildTransformAttrsFromNode(previewEntry.node)
-        if attrs == nil then
+        if M79Utils.toBool(getUserAttribute(previewEntry.node, "mptFencePreview")) then
             summary.skipped = summary.skipped + 1
-            printWarning("ModPlaceableToolkit: " .. tostring(attrError))
         else
-            local ok, changed = self:upsertPlaceableByUniqueIdXML(attrs, {skipReload = true, existingOnly = true})
-            if not ok then summary.failed = summary.failed + 1
-            elseif changed then summary.updated = summary.updated + 1
-            else summary.unchanged = summary.unchanged + 1 end
+            local attrs, attrError = buildTransformAttrsFromNode(previewEntry.node)
+            if attrs == nil then
+                summary.skipped = summary.skipped + 1
+                printWarning("ModPlaceableToolkit: " .. tostring(attrError))
+            else
+                local ok, changed = self:upsertPlaceableByUniqueIdXML(attrs, {skipReload = true, existingOnly = true})
+                if not ok then summary.failed = summary.failed + 1
+                elseif changed then summary.updated = summary.updated + 1
+                else summary.unchanged = summary.unchanged + 1 end
+            end
         end
     end
 
     self:loadPlaceablesCache()
     local message = string.format("Sync all: updated=%d unchanged=%d skipped=%d failed=%d", summary.updated, summary.unchanged, summary.skipped, summary.failed)
     print("ModPlaceableToolkit: " .. message)
-    if MessageBox ~= nil then MessageBox.show("Placeable sync", message) end
     return summary
+end
+
+function ModPlaceableToolkit:collectUnsavedPreviewChanges()
+    local changes = {
+        transforms = {},
+        pendingFenceGroups = {},
+        pendingFencePointCount = 0,
+        movedScenePointCount = 0
+    }
+    for _, preview in ipairs(MPTPreviewManager.collectPreviewNodes(false)) do
+        local runtimeKey = getUserAttribute(preview.node, "mptRuntimeKey")
+        local auxiliary = M79Utils.toBool(getUserAttribute(preview.node, "mptAuxiliaryPreview"))
+        local entry = not auxiliary and not string.isNilOrWhitespace(runtimeKey) and self.placeablesByRuntimeKey[runtimeKey] or nil
+        if entry ~= nil and not entry.isFence then
+            local difference = MPTValidation.getTransformDifference(entry, preview.node)
+            if difference ~= nil and difference.changed then
+                table.insert(changes.transforms, {entry = entry, node = preview.node})
+            end
+        end
+    end
+    for _, entry in ipairs(self.placeablesCache or {}) do
+        local variants = {
+            {enabled = entry.isFence, auxiliary = false},
+            {enabled = entry.hasHusbandryFence, auxiliary = true}
+        }
+        for _, variant in ipairs(variants) do
+            if variant.enabled then
+                changes.movedScenePointCount = changes.movedScenePointCount + #MPTFencePreview.getMovedScenePoints(entry, variant.auxiliary)
+                local pendingPoints = MPTFencePreview.getPendingXmlPoints(entry, variant.auxiliary)
+                if #pendingPoints > 0 then
+                    changes.pendingFencePointCount = changes.pendingFencePointCount + #pendingPoints
+                    table.insert(changes.pendingFenceGroups, {
+                        entry = entry,
+                        auxiliary = variant.auxiliary,
+                        points = pendingPoints
+                    })
+                end
+            end
+        end
+    end
+    return changes
+end
+
+function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
+    options = options or {}
+    local savedTransforms = 0
+    local transformBackupFilename = nil
+    if #changes.transforms > 0 then
+        local backupFilename, backupError = self:createPlaceablesXmlBackup(self.settings.placeablesConfigFilename)
+        if backupFilename == nil then
+            return false, "Transform backup failed: " .. tostring(backupError)
+        end
+        transformBackupFilename = backupFilename
+        for _, transform in ipairs(changes.transforms) do
+            local attrs, attrError = buildTransformAttrsFromNode(transform.node)
+            if attrs == nil then
+                return false, tostring(attrError)
+            end
+            local updated, changed = self:upsertPlaceableByUniqueIdXML(attrs, {skipReload = true, existingOnly = true})
+            if not updated then
+                return false, "Transform could not be written: " .. tostring(transform.entry.runtimeKey)
+            end
+            if changed then savedTransforms = savedTransforms + 1 end
+        end
+    end
+    for _, group in ipairs(changes.pendingFenceGroups) do
+        local saved, saveResult = self:saveFencePointsToXml(group.entry, group.auxiliary)
+        if not saved then
+            return false, "Fence points could not be saved: " .. tostring(saveResult)
+        end
+    end
+    if #changes.transforms > 0 or #changes.pendingFenceGroups > 0 then
+        self:loadPlaceablesCache({suppressUIRefresh = options.suppressUIRefresh})
+    end
+    if transformBackupFilename ~= nil then
+        print(string.format("ModPlaceableToolkit: Saved %d changed preview transform(s); backup: %s", savedTransforms, transformBackupFilename))
+    end
+    return true
 end
 
 function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation)
@@ -1876,22 +2064,87 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation)
     end
 
     local clearNodes = function()
+        self.rebuildingPreviews = true
+        resetPreviewSelection(self)
         removePreviewDrawListeners(self)
 
         local ok, removedCount = MPTPreviewManager.clearTemporaryRoot()
         if not ok then
+            self.rebuildingPreviews = false
             printError(string.format("ModPlaceableToolkit: Refusing to delete unmarked node '%s'", ModPlaceableToolkit.TEMP_ROOT_NAME))
             return
         end
 
         self.previewNodesByUniqueId = {}
         self.previewNodesByRuntimeKey = {}
-        self:loadPlaceablesCache()
+        local cacheCallOk, cacheOk = pcall(self.loadPlaceablesCache, self, {suppressUIRefresh = true})
+        if not cacheCallOk or not cacheOk then
+            if not cacheCallOk then
+                printError("ModPlaceableToolkit: Clear cache reload failed: " .. tostring(cacheOk))
+            else
+                self:printUIIssues()
+            end
+            self:refreshPreviewNodeIndex()
+            if self.ui ~= nil then self.ui:refreshWidgets(nil, true) end
+            self.rebuildingPreviews = false
+            self:setUIStatusSilent("Previews cleared, but XML reload failed; see console")
+            refreshViewport(true)
+            return
+        end
+        if self.ui ~= nil then
+            self.ui:refreshWidgets()
+        end
+        self.rebuildingPreviews = false
         refreshViewport(true)
         print(string.format("ModPlaceableToolkit: Cleared %d temporary preview nodes", removedCount))
     end
 
+    local changes = self:collectUnsavedPreviewChanges()
+
+    if changes.movedScenePointCount > 0 then
+        local message = string.format(
+            "Clear cancelled: %d moved fence point(s) have not been adopted yet. Run 'Update Fence Preview' and save the fence changes before clearing.",
+            changes.movedScenePointCount
+        )
+        printWarning("ModPlaceableToolkit: " .. message)
+        self:setUIStatusSilent(message)
+        return false
+    end
+
+    local saveChangesAndClear = function()
+        local saved, saveError = self:saveUnsavedPreviewChanges(changes)
+        if not saved then
+            local message = "Clear cancelled: " .. tostring(saveError)
+            printError("ModPlaceableToolkit: " .. message)
+            self:setUIStatusSilent(message)
+            return
+        end
+        clearNodes()
+    end
+
     if requireConfirmation then
+        if #changes.transforms > 0 or changes.pendingFencePointCount > 0 then
+            local prompt = string.format(
+                "Save %d changed placeable transform(s) and %d changed fence point(s) before clearing %d temporary previews?",
+                #changes.transforms,
+                changes.pendingFencePointCount,
+                previewCount
+            )
+            YesNoDialog.show("Save changes before clearing?", prompt, function(saveChanges)
+                if saveChanges then
+                    saveChangesAndClear()
+                    return
+                end
+                YesNoDialog.show(
+                    "Discard unsaved changes?",
+                    "Delete all temporary previews and permanently discard the detected changes?",
+                    function(discardChanges)
+                        if discardChanges then clearNodes() end
+                    end
+                )
+            end)
+            return true
+        end
         YesNoDialog.show("Clear temporary previews?", string.format("Delete all %d temporary preview nodes?\n\nThe placeables.xml and real preplaced nodes will not be changed.", previewCount), function(yes)
             if yes then
                 clearNodes()

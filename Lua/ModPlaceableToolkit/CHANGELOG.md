@@ -4,6 +4,15 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-07-25
 
+- **Fixed:** `Clear All Previews` erkennt ungespeicherte Transforms und Fencepoints, bietet Speichern an und verlangt vor dem Verwerfen eine zweite Bestätigung; rohe Fencepoint-Bewegungen blockieren das Löschen.
+- **Fixed:** Beim Schliessen bietet das Toolkit erkannte Transform- und übernommene Fencepoint-Änderungen wieder zum Speichern an; der anschliessende Cache-Refresh greift nicht mehr auf das geschlossene Fenster zu und eine Warnung erscheint nur beim Ablehnen der Speicherabfrage.
+- **Fixed:** `Sync all` überspringt Fence-Preview-Geometrie ohne wiederholte Transformwarnungen; Zaunpunkte bleiben dem separaten Fencepoint-Workflow vorbehalten.
+- **Fixed:** `Reload XML Data` läuft nach externen XML-Änderungen mit pausierter Auswahl, verwirft keine alten Node-Referenzen im Toolkit und stellt eine weiterhin gültige Auswahl erst nach dem vollständigen Preview-Aufbau wieder her.
+- **Changed:** Speichern vor `Clear All Previews` schreibt nur tatsächlich erkannte Transformänderungen statt pauschal alle geladenen Vorschauen.
+- **Changed:** Nach bewusstem Löschen des temporären Preview-Roots erzeugen dessen nicht geladene Einträge keine einzelnen `MISSING_PREVIEW`-Warnungen; echte Preplaced-Nodes werden neu indexiert.
+- **Changed:** `TRANSFORM_CHANGED` nennt Auslöser, XML-/Scenegraph-Werte sowie Positions- und Winkeldifferenz; Quaternion-Rundungsrauschen unter `0.1°` wird ignoriert.
+- **Fixed:** Bereits vorhandene Fence-Previews registrieren beim erneuten Öffnen des Toolkits ihren cyan-blauen Draw-Listener wieder.
+- **Fixed:** Transformvalidierung vergleicht Rotationen als Quaternionen, damit äquivalente Euler-Darstellungen wie `270°` und `-90°` keine falsche `TRANSFORM_CHANGED`-Warnung erzeugen.
 - **Fixed:** Scenegraph → Toolkit behält für Fencepoints die originale UITree-Pointer-ID, statt einen ungültigen String an `setSelectedItem()` zu übergeben.
 - **Fixed:** Scenegraph-Auswahl wird über einen änderungsbasierten Selection-Monitor synchronisiert, da der native `ON_SELECTION_CHANGED`-Hook bei manueller GE-Auswahl nicht ausgelöst wird.
 - **Added:** Auswahl von Placeables, untergeordneter Geometrie, Fencepoints und Preplaced-Parent-Gruppen wird vom Scenegraph zurück in den Toolkit-Tree synchronisiert.
