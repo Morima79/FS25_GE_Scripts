@@ -1,14 +1,14 @@
 # ModPlaceableToolkit – Implementations-Statusbericht
 
-Stand: 2026-07-24
+Stand: 2026-07-25
 
 ## Kurzfazit
 
 Das ModPlaceableToolkit ist als Arbeitswerkzeug für bestehende `placeables.xml`-Einträge bereits weitgehend implementiert. Cache, temporärer Preview-Lifecycle, Pfad- und Parent-Auflösung, zentrale GUI, Transform-Sync, Backup, Validierung und Dependency-Abgleich sind im aktuellen Code vorhanden.
 
-Für einen belastbaren Version-1-Abschluss fehlt weniger Kernentwicklung als vielmehr der Feinschliff: die Abnahme der noch offenen Release-Fälle T11 und T13–T15, ein klarer Import-Workflow für neue Placeables, konsistente Dokumentation und einige UX-/Fehlerbehandlungsdetails. T12 wurde am 2026-07-20 erfolgreich manuell geprüft. Zaun-Steuerpunkte, sicheres Fencepoint-Speichern, breitenstabil gekoppelte Gates und die terrainadaptive Zaunvorschau wurden am 2026-07-24 im GE mit `15/0/0` bestätigt; T16 ist bestanden.
+Für einen belastbaren Version-1-Abschluss fehlt weniger Kernentwicklung als vielmehr der Feinschliff: die Abnahme der noch offenen Release-Fälle T11, T13–T15 und T17–T19, konsistente Dokumentation und einige UX-/Fehlerbehandlungsdetails. T12 wurde am 2026-07-20 erfolgreich manuell geprüft. Zaun-Steuerpunkte, sicheres Fencepoint-Speichern, breitenstabil gekoppelte Gates und die terrainadaptive Zaunvorschau wurden am 2026-07-24 im GE mit `15/0/0` bestätigt; T16 ist bestanden. Der erweiterte Smoke-Test inklusive Creator-Pfadklassifikation lief am 2026-07-25 mit `15 bestanden, 0 fehlgeschlagen, 1 übersprungen`; der Preview-Lifecycle-Test wurde wegen vorhandener Benutzer-Previews erwartungsgemäss übersprungen. Der Kernablauf von T17 wurde mit `FS25_openAirGarden` erfolgreich bestätigt: Backup, neuer XML-Eintrag, Vorschau, Dependency und Transform-Sync waren korrekt; die beiden Pfad-Randfälle bleiben offen. Die Nachtests von Referenz und Import bestätigten direktes XML-Speichern mit getrennten Backups, unveränderte bestehende Einträge, Cache-/Tree-Refresh und automatische Auswahl. Im aktuellen GE-Lauf traten keine neuen Lua-Fehler auf.
 
-Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der letzte bestätigte Lauf inklusive Terrainanpassung stammt vom 2026-07-24.
+Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der letzte bestätigte Smoke-Test stammt vom 2026-07-25; die neuen Schreib- und Scenegraph-Workflows T17–T19 sind noch offen.
 
 ## Gesamtstatus
 
@@ -54,6 +54,7 @@ Einordnung: Der implementierte Kernumfang M1–M5 liegt nach Codeumfang grob bei
 
 - Quellen-/Modfilter und Placeable-Liste sind vorhanden.
 - Auswahl springt zum geladenen Node im Scenegraph.
+- Neu hinzugefügte Mod- und Preplaced-Placeables werden nach dem Cache-/Tree-Refresh automatisch ausgewählt.
 - Die Toolbar ist als linke Seitenleiste mit den Gruppen `Data`, `Selected Placeable` und `All Placeables` angeordnet; die Aktionen für fehlende Unique IDs und das Zurücksetzen der Fenstergrösse befinden sich am unteren Rand.
 - Fehlende Mods/Dateien und nicht geladene Vorschauen werden über Status und Validierung sichtbar.
 - XML- und Extract-Ordner lassen sich über die Oberfläche konfigurieren.
@@ -63,6 +64,7 @@ Einordnung: Der implementierte Kernumfang M1–M5 liegt nach Codeumfang grob bei
 - Bestehende XML-Einträge werden über `uniqueId` gefunden.
 - Beim normalen Sync werden nur `position` und `rotation` geändert; bestehende Metadaten und Sub-Tags bleiben erhalten.
 - `Sync all` erstellt bei mehreren Vorschauen vor dem Schreiben ein timestamp-basiertes Backup und bricht bei fehlgeschlagenem Backup ab.
+- Neue Mod- und Preplaced-Placeables werden jeweils sofort nach einem Backup als einzelner Eintrag angefügt; bestehende Einträge werden anschliessend gegen den vorherigen Zustand geprüft.
 - Batch-Sync zählt `updated`, `unchanged`, `skipped` und `failed`.
 - Die Validierung ist read-only und meldet unter anderem fehlende/doppelte IDs, fehlende Mods, fehlende Previews, Transformabweichungen, verwaiste Vorschauen, temporäre Release-Nodes und Dependency-Probleme.
 - Fehlende Dependencies können ergänzt werden; ungenutzte Dependencies werden nur gemeldet und beibehalten. Die eigene Map-Mod-ID wird ausgeschlossen.
@@ -97,14 +99,16 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T14: ungenutzte Dependency nur warnen und beibehalten.
 - T15: Debug-Listener bei Clear/Close entfernen; erst nach Implementierung von Phase 6 ausführbar. Der zuvor möglicherweise als T15 gedachte ZIP-Extraktionstest entfällt, weil ZIP-Unterstützung nicht mehr zum Funktionsumfang gehört.
 - T16: **am 2026-07-24 bestanden** – normale Zaun- und Stallzaun-Vorschauen folgen unebenem Terrain; XML- und Steuerpunktdaten bleiben von der Renderanpassung unberührt.
+- T17: Kernablauf am 2026-07-25 bestanden; Wiederöffnungspfad und Ablehnung ausserhalb des Extract-Ordners bleiben offen.
+- T18/T19: Kernabläufe am 2026-07-25 nach der Korrektur bestätigt – direkter XML-Save, getrennte Backups, unveränderte bestehende Einträge, Tree-Refresh, automatische Auswahl und `boughtWithFarmlandOverwrite=true` sind korrekt. Die Negativprüfung ohne genau einen ausgewählten Parent bleibt offen.
 
 ## Offene Punkte und Risiken
 
 ### Priorität A – vor Version 1
 
 1. **Release-Regression im GIANTS Editor abschliessen.** T11 und T13–T14 konkret ausführen und XML-/I3D-Diffs sichern. T15 folgt erst mit dem optionalen Debug-Rendering.
-2. **Import eines neuen Mod-Placeables klären und umsetzen.** README und Anwendungsszenario beschreiben „Import Mod Placeable XML“, die aktuelle Toolbar bietet aber nur das Laden bereits vorhandener XML-Einträge. Entweder fehlt dieser Button/Workflow oder die Dokumentation muss bewusst auf „extern in `placeables.xml` anlegen“ geändert werden.
-3. **Szenario-Dokumentation synchronisieren.** Die Planungsdokumente führen T01–T16; `Scenarios.md` soll beim nächsten vollständigen Lauf auf denselben Stand gebracht werden.
+2. **Neue Placeable-Workflows im GIANTS Editor abnehmen.** Die Toolbar und Datenlogik für Mod-Placeables sowie referenzierte und importierte Preplaced-Placeables sind implementiert; T17–T19 müssen den XML-, Dependency- und Scenegraph-Workflow noch bestätigen.
+3. **Szenario-Dokumentation synchronisieren.** Die Planungsdokumente führen T01–T19; `Scenarios.md` soll beim nächsten vollständigen Lauf auf denselben Stand gebracht werden.
 4. **Echten Map-Workflow als Abnahme fahren.** Mindestens ein Basegame-, Map-, Mod-, Parent- und echtes Preplaced-Placeable gemeinsam laden, verändern, synchronisieren, clearen, speichern und nach GE-Neustart prüfen.
 
 ### Priorität B – UX und Robustheit
@@ -135,8 +139,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 
 ### Sprint B – geschlossener Benutzerworkflow (1–2 Tage)
 
-- Entscheidung zum Import-Workflow treffen.
-- Empfohlen: Button „Import Placeable XML“, Datei relativ zum Mod-Root validieren, neuen XML-Eintrag mit eindeutiger ID anlegen, Dependency ergänzen und Preview laden.
+- T17–T19 für `Add Mod Placeable`, `Add Placeable (Reference)` und `Add Placeable (Import)` im GIANTS Editor durchführen.
 - Schreibvorschau/Bestätigung für Dependency-Änderungen ergänzen.
 - Sync-All- und Clear-Status korrekt in der UI darstellen.
 - Akzeptanz: neues Mod-Placeable lässt sich ohne manuelles XML-Editieren vom Extract-Ordner bis zum sicheren Sync bearbeiten.

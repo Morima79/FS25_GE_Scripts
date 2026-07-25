@@ -813,6 +813,44 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertTrue(preplacedLabel:find("preplaced_test_uniqueId", 1, true) == nil, "Preplaced tree label still contains the unique ID")
 end
 
+function MPTTest:testPlaceableCreatorPaths()
+    assertTrue(MPTPlaceableCreator ~= nil, "MPTPlaceableCreator is not loaded")
+
+    local selected, classifyError = MPTPlaceableCreator.classifyModXmlPath(
+        "D:/MPTMods/FS25_TestMod/placeables/test.xml",
+        "D:/MPTMods"
+    )
+    assertTrue(selected ~= nil, "Valid extracted-mod XML was rejected: " .. tostring(classifyError))
+    assertEqual(selected.modName, "FS25_TestMod", "Mod name was classified incorrectly")
+    assertEqual(selected.relativeFilename, "placeables/test.xml", "Mod-relative XML path was classified incorrectly")
+    assertEqual(selected.gameFilename, "$moddir$FS25_TestMod/placeables/test.xml", "Game XML path was built incorrectly")
+
+    local outsideSelection, outsideError = MPTPlaceableCreator.classifyModXmlPath(
+        "D:/OtherMods/FS25_TestMod/placeables/test.xml",
+        "D:/MPTMods"
+    )
+    assertTrue(outsideSelection == nil and not string.isNilOrWhitespace(outsideError), "XML outside extracted mods folder was accepted")
+
+    local fakeToolkit = {
+        settings = {
+            modDescFilename = "D:/MPTMap/modDesc.xml"
+        }
+    }
+    local mapFilename, mapSource = MPTPlaceableCreator.convertPreplacedPath(
+        fakeToolkit,
+        "D:/MPTMap/maps/mapEU/placeables/test.xml"
+    )
+    assertEqual(mapFilename, "maps/mapEU/placeables/test.xml", "Map placeable path was converted incorrectly")
+    assertEqual(mapSource, "map", "Map placeable source type was classified incorrectly")
+
+    local gameFilename, gameSource = MPTPlaceableCreator.convertPreplacedPath(
+        fakeToolkit,
+        M79Utils.joinPath(EditorUtils.getGameBasePath(), "data/placeables/test/test.xml")
+    )
+    assertEqual(gameFilename, "$data/placeables/test/test.xml", "Basegame placeable path was converted incorrectly")
+    assertEqual(gameSource, "basegame", "Basegame placeable source type was classified incorrectly")
+end
+
 function MPTTest:testFenceControlPointModel()
     assertTrue(MPTFencePreview ~= nil, "MPTFencePreview is not loaded")
     assertEqual(MPTFencePreview.resolveTerrainHeight(nil, 2, 3, 7), 7, "Missing terrain did not retain the XML height")
@@ -923,6 +961,9 @@ function MPTTest:start()
     end)
     self:run("Phase 4 UI model, filters and status", function()
         return self:testPhase4UIModel(toolkit)
+    end)
+    self:run("Placeable creator path classification", function()
+        return self:testPlaceableCreatorPaths()
     end)
     self:run("Fence control-point model and locks", function()
         return self:testFenceControlPointModel()

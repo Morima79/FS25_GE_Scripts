@@ -66,9 +66,10 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
    <modExtractFolder>/<ModName>/
    ```
 
-2. Im Toolkit: **Import Mod Placeable (XML auswählen)**  
+2. Im Toolkit: **Add Mod Placeable**
    → Sie wählen die gewünschte Placeable-XML aus dem entpackten Mod.
 3. Das Tool erzeugt:
+   - einen neuen Eintrag in der aktiven Map-`placeables.xml` mit vorherigem Backup,
    - temporären Root `ModPlaceableToolkit_Temporary`, falls noch nicht vorhanden
    - Wrapper-Node `mptPreview_<name>` mit I3D-Referenz
    - Benutzerattribute am Wrapper:
@@ -79,6 +80,17 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
 4. Im GIANTS Editor ausrichten (verschieben/rotieren).
 5. **Update Position/Rotation** ausführen  
    → schreibt die Werte in die Map-`placeables.xml`.
+
+---
+
+## Workflow: Preplaced-Placeable erstellen
+
+1. Im Scenegraph genau den Parent-Node auswählen, unter dem das neue Placeable erstellt werden soll.
+2. **Add Placeable (Reference)** oder **Add Placeable (Import)** anklicken.
+3. Den ausgewählten Scenegraph-Parent in der Sicherheitsabfrage bestätigen.
+4. Eine Placeable-XML aus der aktuellen Map oder dem Basegame auswählen.
+
+`Reference` lädt die I3D mit `createI3DReference`; `Import` übernimmt die Geometrie mit `loadSharedI3DFile` vollständig in die Map. Beide Aktionen erstellen ein echtes `preplaced_*`-Objekt mit `Placeable.onCreate`, einer eindeutigen ID und `boughtWithFarmlandOverwrite="true"`. Der zugehörige `isPreplaced`-Eintrag wird nach einem Backup sofort in `placeables.xml` ergänzt. Anschliessend werden Cache und Toolkit-Tree aktualisiert und das neue Placeable ausgewählt. Schlägt der XML-Schreibvorgang fehl, wird der neue Scenegraph-Node wieder entfernt.
 
 ---
 
@@ -100,7 +112,7 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
 
 ## Zentrale Übersicht
 
-Die Phase-4-Oberfläche zeigt Quellenfilter und Placeables nebeneinander. Die Toolbar ist als linke Seitenleiste angeordnet und trennt die farblich markierten Gruppen `Data`, `Selected Placeable` und `All Placeables`. `Add Missing Unique IDs` und `Reset Window Size` befinden sich am unteren Rand der Seitenleiste. Eine Auswahl springt über ihren Runtime-Schlüssel zum geladenen Preview-Node; nicht geladene Einträge bleiben mit Warn- oder Fehlerstatus sichtbar.
+Die Phase-4-Oberfläche zeigt Quellenfilter und Placeables nebeneinander. Die Toolbar ist als linke Seitenleiste angeordnet und trennt die farblich markierten Gruppen `Data`, `Add Placeable`, `Selected Placeable` und `All Placeables`. Die Gruppe `Add Placeable` enthält die getrennten Aktionen für Mod-Placeables sowie referenzierte und importierte Preplaced-Placeables. `Add Missing Unique IDs` und `Reset Window Size` befinden sich am unteren Rand der Seitenleiste. Eine Auswahl springt über ihren Runtime-Schlüssel zum geladenen Preview-Node; neu hinzugefügte Placeables werden nach dem Tree-Refresh automatisch ausgewählt. Nicht geladene Einträge bleiben mit Warn- oder Fehlerstatus sichtbar.
 
 Beim Start lädt das Toolkit alle auflösbaren Einträge aus der konfigurierten `placeables.xml`. Nicht-Preplaced-Einträge landen unter `ModPlaceableToolkit_Temporary`; echte Preplaced-Einträge werden im bestehenden Scenegraph gesucht und nicht dupliziert. Fehlende oder doppelte `uniqueId` verhindern das Laden nicht: Die UI verwendet dafür einen temporären Runtime-Schlüssel. Ein sicherer XML-Sync benötigt weiterhin eine eindeutige `uniqueId`.
 

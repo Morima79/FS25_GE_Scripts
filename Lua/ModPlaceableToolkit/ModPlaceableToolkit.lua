@@ -92,6 +92,9 @@ end
 if not sourceToolkitFile("Modules/MPTValidation.lua") then
     return
 end
+if not sourceToolkitFile("Modules/MPTPlaceableCreator.lua") then
+    return
+end
 
 ModPlaceableToolkit = {}
 ModPlaceableToolkit.WINDOW_WIDTH = 600
@@ -442,6 +445,18 @@ function ModPlaceableToolkit:setUIStatus(message)
         self.ui.statusLabel:setText(message)
     end
     print("ModPlaceableToolkit: " .. tostring(message))
+end
+
+function ModPlaceableToolkit:addModPlaceableFromUI()
+    return MPTPlaceableCreator.addModPlaceableFromUI(self)
+end
+
+function ModPlaceableToolkit:addReferencedPlaceableFromUI()
+    return MPTPlaceableCreator.promptAddPreplacedPlaceable(self, true)
+end
+
+function ModPlaceableToolkit:addImportedPlaceableFromUI()
+    return MPTPlaceableCreator.promptAddPreplacedPlaceable(self, false)
 end
 
 function ModPlaceableToolkit:printUIIssues()
@@ -1626,10 +1641,11 @@ function ModPlaceableToolkit:updateSelectedModPlaceableInXml()
     return false, "Could not update placeables.xml"
 end
 
-function ModPlaceableToolkit:CheckDependencies()
+function ModPlaceableToolkit:CheckDependencies(options)
+    options = options or {}
     if string.isNilOrWhitespace(self.settings.placeablesConfigFilename) then
         printError("CheckDependencies: placeablesConfigFilename ist nicht gesetzt.")
-        return
+        return nil
     end
 
     -- 1) Required Mods aus placeables.xml sammeln
@@ -1638,7 +1654,7 @@ function ModPlaceableToolkit:CheckDependencies()
     local cfg = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
     if cfg == nil then
         printError("CheckDependencies: Konnte placeables.xml nicht laden: " .. tostring(self.settings.placeablesConfigFilename))
-        return
+        return nil
     end
 
     for _, key in cfg:iterator("placeables.placeable") do
@@ -1679,7 +1695,7 @@ function ModPlaceableToolkit:CheckDependencies()
     local md = XMLFile.load("modDesc", modDescFilename)
     if md == nil then
         printError("CheckDependencies: Konnte modDesc.xml nicht laden: " .. tostring(modDescFilename))
-        return
+        return nil
     end
 
     -- Dependency-Basis-Pfad (für Robustheit)
@@ -1745,9 +1761,10 @@ function ModPlaceableToolkit:CheckDependencies()
         printWarning("CheckDependencies: Unused dependency retained: " .. tostring(modName))
     end
     print(string.format("CheckDependencies: modDesc.xml aktualisiert. Added=%d Unused=%d (%s)", added, #unused, modDescFilename))
-    if MessageBox ~= nil then
+    if not options.suppressMessage and MessageBox ~= nil then
         MessageBox.show("CheckDependencies", string.format("modDesc.xml Dependencies geprüft.\nHinzugefügt: %d\nUngenutzt (beibehalten): %d", added, #unused))
     end
+    return {added = added, unused = #unused, filename = modDescFilename}
 end
 
 ModPlaceableToolkit.new()

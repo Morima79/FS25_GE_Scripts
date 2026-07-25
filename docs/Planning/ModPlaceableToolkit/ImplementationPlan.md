@@ -350,6 +350,7 @@ Die aktuelle Hauptdatei enthält UI, Preplaced-Logik, Pfadauflösung, Preview-Li
 | `MPTPathResolver.lua` | Source-, Parent-, I3D- und Capability-Auflösung |
 | `MPTPreviewManager.lua` | Root/Gruppen, Nodes laden, Attribute, Traversierung, Clear |
 | `MPTFencePreview.lua` | `newFence`- und `husbandryFence`-Segmente lesen und temporäre Zaun-/Tor-Geometrie erzeugen |
+| `MPTPlaceableCreator.lua` | neue Mod-Placeables und echte referenzierte/importierte Preplaced-Placeables erstellen |
 | `MPTValidation.lua` | read-only Regeln und strukturierter Report |
 | `MPTUI.lua` | Widgets, Filter, Auswahlmapping, Toolbar-Aktionen |
 | `MPTDebugRenderer.lua` | optionaler Draw-Listener und Debug-Cache |
@@ -378,6 +379,9 @@ Die Tests müssen im GIANTS Editor mit einer versionierten Test-Map und einer Ko
 | T14 | ungenutzte Dependency | Warnung, keine automatische Löschung |
 | T15 | Debug Draw an, dann Clear/Close | Listener sicher entfernt |
 | T16 | Zaunvorschau auf unebenem Terrain | Pfosten, Panels und Gates terrainadaptiv; XML unverändert |
+| T17 | Mod-Placeable aus entpacktem Mod hinzufügen | Backup, neuer XML-Eintrag, Dependency und temporäre Vorschau korrekt |
+| T18 | referenziertes Preplaced unter bestätigtem Parent | I3D-Referenz, Attribute, direkt gesicherter `isPreplaced`-Eintrag, Tree-Refresh und Auswahl korrekt |
+| T19 | importiertes Preplaced unter bestätigtem Parent | importierte Geometrie, Attribute, direkt gesicherter `isPreplaced`-Eintrag, Tree-Refresh und Auswahl korrekt |
 
 Für T08/T09 wird vor und nach dem Lauf ein Text-Diff der XML geprüft. Neben `position` und `rotation` dürfen bei bestehenden Einträgen keine Attribute oder Sub-Tags verändert werden.
 

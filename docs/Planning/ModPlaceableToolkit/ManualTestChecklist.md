@@ -1,6 +1,6 @@
 # ModPlaceableToolkit – manuelle Testcheckliste
 
-Stand: 2026-07-24
+Stand: 2026-07-25
 
 Diese Checkliste enthält die Tests, die im GIANTS Editor manuell durchgeführt oder abschließend manuell bestätigt werden sollen. Automatisierte Smoke-Tests T01–T10 bleiben in `Lua/Testing/Test.lua` und `Lua/ModPlaceableToolkit/Scenarios.md` dokumentiert.
 
@@ -179,6 +179,119 @@ Erwartetes Ergebnis:
 - [x] Im GE-Log treten keine neuen Lua-Fehler auf.
 
 Bemerkungen:
+
+________________________________________________________________________________
+
+________________________________________________________________________________
+
+## T17 – Mod-Placeable hinzufügen
+
+Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Teilprüfung durchgeführt am: 2026-07-25
+
+Vorbereitung:
+
+- [x] Entpackten Test-Mod unterhalb des konfigurierten Extract-Ordners bereitstellen.
+- [x] Sicherung beziehungsweise Ausgangs-Diff von `placeables.xml` und `modDesc.xml` erstellen.
+
+Durchführung:
+
+- [x] `Add Mod Placeable` anklicken und eine gültige Placeable-XML aus dem Test-Mod auswählen.
+- [x] Sicherheitsabfrage bestätigen.
+- [x] Vorschau im Scenegraph und neuen Eintrag in `placeables.xml` kontrollieren.
+- [ ] Toolkit erneut öffnen und prüfen, ob der Dateidialog mit dem zuletzt gewählten Pfad startet.
+
+Erwartetes Ergebnis:
+
+- [x] Vor dem XML-Schreibzugriff wurde ein `placeables_bak_<Zeitstempel>.xml` erstellt.
+- [x] Der neue Eintrag enthält `modName`, `$moddir$`-Pfad, eindeutige `uniqueId`, Position und Rotation.
+- [x] Die temporäre Vorschau ist geladen und ausgewählt.
+- [x] Eine fehlende Mod-Dependency wurde genau einmal ergänzt.
+- [ ] Ein Pfad ausserhalb des Extract-Ordners wird ohne XML-Änderung abgelehnt.
+
+Bemerkungen:
+
+`FS25_openAirGarden/openAirGarden.xml` wurde als `placeable530bac62ad945036d8e184e1d015df68`
+hinzugefügt. Der Backup-Diff enthält ausschliesslich den neuen Placeable-Eintrag.
+Der anschliessende Transform-Sync war erfolgreich. `modDesc.xml` ergänzte die
+Dependency, serialisierte dabei aber das bestehende `<map>`-Element auf eine Zeile.
+
+________________________________________________________________________________
+
+## T18 – Referenziertes Preplaced-Placeable hinzufügen
+
+Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Teilprüfung durchgeführt am: 2026-07-25
+
+Vorbereitung:
+
+- [x] Geeigneten Scenegraph-Parent und eine Map- oder Basegame-Placeable-XML festlegen.
+- [x] Ausgangs-Diff von Map-I3D und `placeables.xml` sichern.
+
+Durchführung:
+
+- [x] Parent im Scenegraph auswählen und `Add Placeable (Reference)` anklicken.
+- [x] Name und Indexpfad in der Sicherheitsabfrage kontrollieren und bestätigen.
+- [x] Placeable-XML auswählen und das direkte Speichern kontrollieren.
+
+Erwartetes Ergebnis:
+
+- [ ] Ohne genau einen ausgewählten Parent wird kein Placeable erstellt.
+- [x] Das neue `preplaced_*`-Objekt liegt unter dem bestätigten Parent und enthält eine I3D-Referenz.
+- [x] `Placeable.onCreate`, `xmlFilename`, `uniqueId`, `aiSplines` und `boughtWithFarmlandOverwrite="true"` sind korrekt gesetzt.
+- [x] Vor dem direkten XML-Schreibzugriff wurde ein Backup erstellt.
+- [x] `placeables.xml` enthält sofort genau einen passenden `isPreplaced="true"`-Eintrag.
+- [x] Cache und Toolkit-Tree werden sofort aktualisiert; das neue Placeable ist ausgewählt.
+
+Bemerkungen:
+
+Die Referenz-Erstellung wurde erfolgreich ausgeführt. Beim ersten Test wurde der
+XML-Eintrag erst beim Schliessen gespeichert und der Toolkit-Tree nicht korrekt
+aktualisiert. Der Workflow wurde daraufhin auf direktes Speichern mit Backup,
+Tree-Refresh und automatische Auswahl umgestellt. Der Nachtest mit
+`preplaced_chessTable_0b8d1459443bd7ab8b96cb549e26c69fd` bestätigte den direkten
+Eintrag von 92 auf 93 Elemente. Alle 92 bestehenden Einträge blieben unverändert;
+der GE-Log bestätigt die automatische Auswahl als `placeable:92`.
+
+________________________________________________________________________________
+
+________________________________________________________________________________
+
+## T19 – Importiertes Preplaced-Placeable hinzufügen
+
+Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Teilprüfung durchgeführt am: 2026-07-25
+
+Vorbereitung:
+
+- [x] Geeigneten Scenegraph-Parent und dieselbe Test-XML wie in T18 festlegen.
+- [x] Ausgangs-Diff von Map-I3D und `placeables.xml` sichern.
+
+Durchführung:
+
+- [x] Parent im Scenegraph auswählen und `Add Placeable (Import)` anklicken.
+- [x] Sicherheitsabfrage bestätigen, XML auswählen und das direkte Speichern kontrollieren.
+
+Erwartetes Ergebnis:
+
+- [x] Das neue `preplaced_*`-Objekt liegt unter dem bestätigten Parent.
+- [x] Die I3D-Geometrie wurde importiert und nicht als I3D-Referenz angelegt.
+- [x] Benutzerattribute und eindeutige ID entsprechen T18.
+- [x] Vor dem direkten XML-Schreibzugriff wurde ein Backup erstellt.
+- [x] `placeables.xml` enthält sofort genau einen passenden `isPreplaced="true"`-Eintrag.
+- [x] Cache und Toolkit-Tree werden sofort aktualisiert; das neue Placeable ist ausgewählt.
+- [x] Referenz- und Import-Modus bleiben im Scenegraph eindeutig unterscheidbar.
+
+Bemerkungen:
+
+Die Import-Erstellung wurde erfolgreich ausgeführt. Der Nachtest mit
+`preplaced_gardenSwing_0e555ade7bc5a5b5c49fdc9ed561e215f` bestätigte den direkten
+Eintrag von 93 auf 94 Elemente. Alle 93 bestehenden Einträge blieben unverändert;
+der GE-Log bestätigt die automatische Auswahl als `placeable:93`. Im aktuellen
+Lauf traten keine neuen Lua-Fehler auf.
 
 ________________________________________________________________________________
 
