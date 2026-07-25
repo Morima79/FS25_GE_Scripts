@@ -86,10 +86,15 @@ Zaun
 ## Usability
 
 - Toolkit Tree und Scenengraph Tree sollten das ausgewählte Objekt synchronisieren in beiden Richtungen.
-- Es gibt zu viele Bestätigungsfenster, diese müssen reduziert werden.
+- Es gibt zu viele Bestätigungsfenster, diese müssen reduziert werden. Ausgabe ins Konsolenfenster reicht völlig.
 - Im Temporären Scenegraph Tree sollten die diselben Namen wie im Toolkit verwendet werden, ohne `[PREPLACED] READY`
 - Der Toolkit Baum sollte die gleiche Reihenfolge wie die XML Einträge haben.
 - Preplaced Objekte nach der übergeordneten Scenegraph Transformgroup gruppieren. Heisst für Preplaced Objekte zuerst den Parent aus dem Scenegraph node übernehmen und darunter die preplaced Objekte einfügen.
+- Seperates speichern der zuletzt verwendeten Pfaden:
+  - Für Mod Placeable hinzufügen
+  - Für Preplaceable hinzfügen
+  - Für Import Savegame placeables aus savegame placeable.xml
+- Zusätzliche Pfadangabe oben im Fenster hinzufügen um bestimmen zu können wo die Backups gespeichert werden sollen.
 
 ## Später
 
