@@ -16,20 +16,60 @@ local function startsWithPath(filename, directory)
     return string.sub(string.lower(normalizedFilename), 1, #normalizedDirectory) == string.lower(normalizedDirectory)
 end
 
-local function rememberPlaceableFilename(toolkit, filename)
-    toolkit.settings.lastPlaceableConfig = M79Utils.normalizeSlashes(filename)
+local function rememberPlaceableFilename(toolkit, settingKey, filename)
+    toolkit.settings[settingKey] = M79Utils.normalizeSlashes(filename)
     toolkit:saveSettings()
 end
 
-local function getDialogStartPath(toolkit, fallback)
-    local lastFilename = toolkit.settings.lastPlaceableConfig
+local function reportCreatorError(toolkit, title, message)
+    local errorMessage = tostring(message)
+    local statusMessage = tostring(title) .. ": " .. errorMessage
+    printError("ModPlaceableToolkit: " .. statusMessage)
+    if toolkit ~= nil then
+        toolkit.lastUIStatus = statusMessage
+        if toolkit.ui ~= nil and toolkit.ui.statusLabel ~= nil then
+            toolkit.ui.statusLabel:setText(statusMessage)
+        end
+    end
+    if MessageBox ~= nil then
+        MessageBox.show(title, errorMessage)
+    end
+end
+
+function MPTPlaceableCreator.getDialogStartPath(toolkit, settingKey, firstFallback, secondFallback)
+    local lastFilename = toolkit.settings[settingKey]
     if not isBlank(lastFilename) then
         return lastFilename
     end
-    return fallback or ""
+    if not isBlank(firstFallback) then
+        return firstFallback
+    end
+    return secondFallback or ""
 end
 
-local function getMapModRoot(toolkit)
+function MPTPlaceableCreator.getDialogDirectory(path)
+    if isBlank(path) then
+        return path
+    end
+    local normalizedPath = M79Utils.normalizeSlashes(path)
+    if string.lower(string.sub(normalizedPath, -4)) == ".xml" then
+        return M79Utils.dirname(normalizedPath)
+    end
+    return normalizedPath
+end
+
+function MPTPlaceableCreator.getDisplayedPath(toolkit, widgetKey, settingKey)
+    local widget = toolkit[widgetKey]
+    if widget ~= nil and widget.getValue ~= nil then
+        local displayedPath = widget:getValue()
+        if not isBlank(displayedPath) then
+            return displayedPath
+        end
+    end
+    return toolkit.settings[settingKey]
+end
+
+function MPTPlaceableCreator.getMapModRoot(toolkit)
     local modDescFilename = toolkit.settings.modDescFilename
     if isBlank(modDescFilename) and toolkit.findMapModDescFilename ~= nil then
         modDescFilename = toolkit:findMapModDescFilename()
@@ -71,7 +111,7 @@ end
 
 function MPTPlaceableCreator.convertPreplacedPath(toolkit, filename)
     local normalizedFilename = M79Utils.normalizeSlashes(filename)
-    local mapModRoot = getMapModRoot(toolkit)
+    local mapModRoot = MPTPlaceableCreator.getMapModRoot(toolkit)
     if not isBlank(mapModRoot) and startsWithPath(normalizedFilename, mapModRoot) then
         return string.sub(normalizedFilename, #M79Utils.ensureTrailingSlash(mapModRoot) + 1), "map"
     end
@@ -351,40 +391,36 @@ local function appendModPlaceable(toolkit, selected)
 end
 
 function MPTPlaceableCreator.addModPlaceableFromUI(toolkit)
-    local startPath = getDialogStartPath(toolkit, toolkit.settings.modExtractFolder)
+    local settingKey = "lastModPlaceableConfig"
+    local startPath = MPTPlaceableCreator.getDialogStartPath(
+        toolkit,
+        settingKey,
+        MPTPlaceableCreator.getDisplayedPath(toolkit, "modExtractFolderText", "modExtractFolder"),
+        MPTPlaceableCreator.getMapModRoot(toolkit)
+    )
     local filename = openFileDialog(startPath, "Placeable XML File|*.xml")
     if isBlank(filename) then
         return false
     end
-    rememberPlaceableFilename(toolkit, filename)
 
     local selected, classifyError = MPTPlaceableCreator.classifyModXmlPath(filename, toolkit.settings.modExtractFolder)
     if selected == nil then
-        toolkit:setUIStatus("Add Mod Placeable failed: " .. tostring(classifyError))
-        MessageBox.show("Add Mod Placeable failed", tostring(classifyError))
+        reportCreatorError(toolkit, "Add Mod Placeable failed", classifyError)
         return false
     end
+    rememberPlaceableFilename(toolkit, settingKey, filename)
 
-    local message = string.format(
-        "Add this mod placeable to the active placeables.xml?\n\nMod: %s\nXML: %s",
-        selected.modName,
-        selected.relativeFilename
-    )
-    YesNoDialog.show("Add Mod Placeable?", message, function(yes)
-        if not yes then return end
-        local ok, result = appendModPlaceable(toolkit, selected)
-        if not ok then
-            toolkit:setUIStatus("Add Mod Placeable failed: " .. tostring(result))
-            MessageBox.show("Add Mod Placeable failed", tostring(result))
-            return
-        end
-        toolkit:setUIStatus("Added mod placeable " .. result.uniqueId)
-        MessageBox.show("Mod placeable added", string.format(
-            "The placeable was added and loaded.\n\nUnique ID: %s\nBackup: %s",
-            result.uniqueId,
-            result.backupFilename
-        ))
-    end)
+    local ok, result = appendModPlaceable(toolkit, selected)
+    if not ok then
+        reportCreatorError(toolkit, "Add Mod Placeable failed", result)
+        return false
+    end
+    toolkit:setUIStatus("Added mod placeable " .. result.uniqueId)
+    print(string.format(
+        "ModPlaceableToolkit: added mod placeable '%s'; backup: %s",
+        result.uniqueId,
+        result.backupFilename
+    ))
     return true
 end
 
@@ -393,21 +429,28 @@ local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
         return false, "No terrain is loaded"
     end
 
-    local startPath = getDialogStartPath(toolkit, getMapModRoot(toolkit))
+    local settingKey = "lastPreplacedPlaceableConfig"
+    local mapModRoot = MPTPlaceableCreator.getMapModRoot(toolkit)
+    local startPath = MPTPlaceableCreator.getDialogStartPath(
+        toolkit,
+        settingKey,
+        mapModRoot,
+        M79Utils.joinPath(EditorUtils.getGameBasePath(), "data")
+    )
     local xmlFilename = openFileDialog(startPath, "Placeable XML File|*.xml")
     if isBlank(xmlFilename) then
         return false
     end
-    rememberPlaceableFilename(toolkit, xmlFilename)
 
     local gameXmlFilename, sourceType, convertError = MPTPlaceableCreator.convertPreplacedPath(toolkit, xmlFilename)
     if gameXmlFilename == nil then
         return false, convertError
     end
+    rememberPlaceableFilename(toolkit, settingKey, xmlFilename)
 
     local definition, definitionError = MPTPathResolver.resolvePlaceableDefinition(xmlFilename, {
         sourceType = sourceType,
-        mapRoot = getMapModRoot(toolkit),
+        mapRoot = mapModRoot,
         gamePath = EditorUtils.getGameBasePath()
     })
     if definition == nil then
@@ -484,12 +527,12 @@ end
 
 function MPTPlaceableCreator.promptAddPreplacedPlaceable(toolkit, isReferenced)
     if getNumSelected() ~= 1 then
-        MessageBox.show("Add Placeable failed", "Select exactly one Scenegraph node as the parent first.")
+        reportCreatorError(toolkit, "Add Placeable failed", "Select exactly one Scenegraph node as the parent first.")
         return false
     end
     local parentNode = getSelection(0)
     if parentNode == nil or parentNode == 0 or not entityExists(parentNode) then
-        MessageBox.show("Add Placeable failed", "The selected Scenegraph node is invalid.")
+        reportCreatorError(toolkit, "Add Placeable failed", "The selected Scenegraph node is invalid.")
         return false
     end
 
@@ -504,13 +547,12 @@ function MPTPlaceableCreator.promptAddPreplacedPlaceable(toolkit, isReferenced)
         if not yes then return end
         local ok, nodeOrError, uniqueId, backupFilename = createPreplacedPlaceable(toolkit, isReferenced, parentNode)
         if not ok then
-            toolkit:setUIStatus("Add Placeable failed: " .. tostring(nodeOrError))
-            MessageBox.show("Add Placeable failed", tostring(nodeOrError))
+            reportCreatorError(toolkit, "Add Placeable failed", nodeOrError)
             return
         end
         toolkit:setUIStatus(string.format("Added preplaced %s (%s)", modeLabel, uniqueId))
-        MessageBox.show("Placeable added", string.format(
-            "The preplaced %s was created and saved.\n\nUnique ID: %s\nBackup: %s",
+        print(string.format(
+            "ModPlaceableToolkit: added preplaced %s '%s'; backup: %s",
             modeLabel,
             uniqueId,
             backupFilename
