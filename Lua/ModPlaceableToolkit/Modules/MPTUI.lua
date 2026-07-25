@@ -7,9 +7,11 @@
 MPTUI = {}
 MPTUI.__index = MPTUI
 MPTUI.LIST_MINIMUM_HEIGHT = 780
-MPTUI.WINDOW_FIXED_HEIGHT = 279
+MPTUI.WINDOW_FIXED_HEIGHT = 161
+MPTUI.TOOLBAR_WIDTH = 190
+MPTUI.TOOLBAR_BUTTON_HEIGHT = 29
 MPTUI.PATH_FIELD_MINIMUM_WIDTH = 650
-MPTUI.WINDOW_PATH_FIELD_OFFSET = 166
+MPTUI.WINDOW_PATH_FIELD_OFFSET = 174
 MPTUI.PATH_LABEL_WIDTH = 145
 
 MPTUI.STATUS_COLORS = {
@@ -230,18 +232,20 @@ function MPTUI:buildWindow()
     owner.window = UIWindow.new(frame, "Mod-Placeable Toolkit", true, false, owner.settings.windowX, owner.settings.windowY, owner.settings.windowWidth, owner.settings.windowHeight)
     local border = UIRowLayoutSizer.new()
     UIPanel.new(frame, border, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
-    local rows = UIRowLayoutSizer.new()
-    UIPanel.new(border, rows, -1, -1, -1, -1, BorderDirection.ALL, 10, 1)
+    local layout = UIColumnLayoutSizer.new()
+    UIPanel.new(border, layout, -1, -1, -1, -1, BorderDirection.ALL, 10, 1)
 
-    local toolbar = UIColumnLayoutSizer.new()
-    UIPanel.new(rows, toolbar, -1, -1, -1, 110, BorderDirection.BOTTOM, 8)
+    local toolbar = UIRowLayoutSizer.new()
+    UIPanel.new(layout, toolbar, -1, -1, MPTUI.TOOLBAR_WIDTH, -1, BorderDirection.RIGHT, 8)
+    local rows = UIRowLayoutSizer.new()
+    UIPanel.new(layout, rows, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
 
     local function addButtonGroup(title, color, actions, borderDirection)
         local group = UIRowLayoutSizer.new()
-        UIPanel.new(toolbar, group, -1, -1, -1, -1, borderDirection, 8, 1)
+        UIPanel.new(toolbar, group, -1, -1, -1, -1, borderDirection, 8)
         UILabel.new(group, title, false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 22, BorderDirection.BOTTOM, 3)
         for _, action in ipairs(actions) do
-            local button = UIButton.new(group, action.label, action.callback, owner, -1, -1, -1, 24, BorderDirection.BOTTOM, 3)
+            local button = UIButton.new(group, action.label, action.callback, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT, BorderDirection.BOTTOM, 3)
             button:setBackgroundColor(color[1], color[2], color[3], 1)
         end
     end
@@ -250,21 +254,26 @@ function MPTUI:buildWindow()
         {label = "Reload XML Data", callback = function() owner:reloadFromUI() end},
         {label = "Select Map XML", callback = function() owner:openPlaceablesXmlFromUI() end},
         {label = "Validate Data", callback = function() owner:runReadOnlyValidation() end}
-    }, BorderDirection.RIGHT)
+    }, BorderDirection.BOTTOM)
     addButtonGroup("Selected Placeable", MPTUI.BUTTON_GROUP_COLORS.selected, {
         {label = "Load Selected Preview", callback = function() owner:loadSelectedPreviewFromUI() end},
         {label = "Update Fence Preview", callback = function() owner:updateSelectedFencePreviewFromUI() end},
         {label = "Save Selected Changes", callback = function() owner:saveSelectedChangesFromUI() end}
-    }, BorderDirection.RIGHT)
+    }, BorderDirection.BOTTOM)
     addButtonGroup("All Placeables", MPTUI.BUTTON_GROUP_COLORS.all, {
         {label = "Save All Transforms", callback = function() owner:syncAllFromUI() end},
         {label = "Clear All Previews", callback = function() owner:clearTemporaryPreviewNodes(true) end},
         {label = "Update Dependencies", callback = function() owner:CheckDependencies() end}
     }, BorderDirection.NONE)
 
+    local toolbarSpacer = UIRowLayoutSizer.new()
+    UIPanel.new(toolbar, toolbarSpacer, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
+    UIButton.new(toolbar, "Add Missing Unique IDs", function() owner:promptAddMissingUniqueIds() end, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT, BorderDirection.BOTTOM, 5)
+    UIButton.new(toolbar, "Reset Window Size", function() owner:resetWindowGeometry() end, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT)
+
     local settings = UIRowLayoutSizer.new()
     UIPanel.new(rows, settings, -1, -1, -1, 62, BorderDirection.BOTTOM, 8)
-    local pathFieldWidth = math.max(MPTUI.PATH_FIELD_MINIMUM_WIDTH - MPTUI.PATH_LABEL_WIDTH, (owner.settings.windowWidth or 1050) - MPTUI.WINDOW_PATH_FIELD_OFFSET - MPTUI.PATH_LABEL_WIDTH)
+    local pathFieldWidth = math.max(MPTUI.PATH_FIELD_MINIMUM_WIDTH - MPTUI.PATH_LABEL_WIDTH, (owner.settings.windowWidth or 1050) - MPTUI.TOOLBAR_WIDTH - MPTUI.WINDOW_PATH_FIELD_OFFSET - MPTUI.PATH_LABEL_WIDTH)
     local xmlSettings = UIColumnLayoutSizer.new()
     UIPanel.new(settings, xmlSettings, -1, -1, -1, 26, BorderDirection.BOTTOM, 3)
     UILabel.new(xmlSettings, "Map placeables XML", false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, MPTUI.PATH_LABEL_WIDTH, -1, BorderDirection.RIGHT, 5)
@@ -297,9 +306,7 @@ function MPTUI:buildWindow()
 
     local statusRow = UIColumnLayoutSizer.new()
     UIPanel.new(rows, statusRow, -1, -1, -1, 24, BorderDirection.NONE, 0)
-    self.statusLabel = UILabel.new(statusRow, self:getSummary(), false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.RIGHT, 8, 1)
-    UIButton.new(statusRow, "Add Missing Unique IDs", function() owner:promptAddMissingUniqueIds() end, owner, -1, -1, 180, -1, BorderDirection.RIGHT, 5)
-    UIButton.new(statusRow, "Reset Window Size", function() owner:resetWindowGeometry() end, owner, -1, -1, 150, -1)
+    self.statusLabel = UILabel.new(statusRow, self:getSummary(), false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
     self:refreshWidgets()
     owner.window:setOnCloseCallback(function() owner:onClose() end)
     owner.window:showWindow()

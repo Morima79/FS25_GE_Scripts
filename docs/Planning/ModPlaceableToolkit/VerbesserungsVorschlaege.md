@@ -11,7 +11,7 @@
   Diesen Button am unteren Rand einfügen.
 - Den Button «Open XML» durch «Import Savegame Placeables XML» ersetzen. Dabei sollen alle Placeables übernommen werden, die in der Map-`placeables.xml` noch fehlen.
 - Einen Button zum Hinzufügen von Mod-Placeables durch Auswahl einer XML-Datei aus den extrahierten Mods ergänzen.
-- Die Toolbar mit den Buttons eventuell vertikal am linken Rand statt oben anordnen.
+- **Fixed** Die Toolbar mit den Buttons vertikal am linken Rand statt oben anordnen.
 - **Fixed** Die Buttons eventuell durch Farben besser erkennbar machen oder farblich gruppieren.
 - **Fixed** Fence-Einträge im Tree kompakt mit `[FENCE]` und einer eigenen blauen Zeilenfarbe kennzeichnen.
 - **Fixed** Im Tree bei jedem Eintrag die Nummer aus der `placeable:N`-Kennung des Logs dreistellig mit führenden Nullen anzeigen, zum Beispiel `[003]`.

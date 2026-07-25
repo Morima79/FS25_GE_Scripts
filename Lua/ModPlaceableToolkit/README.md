@@ -100,7 +100,7 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
 
 ## Zentrale Übersicht
 
-Die Phase-4-Oberfläche zeigt Quellenfilter und Placeables nebeneinander. Die Toolbar trennt `Reload XML`, `Load Preview`, `Sync selected`, `Sync all`, `Clear Preview Nodes`, Validierung und Dependency-Prüfung. Eine Auswahl springt über ihren Runtime-Schlüssel zum geladenen Preview-Node; nicht geladene Einträge bleiben mit Warn- oder Fehlerstatus sichtbar.
+Die Phase-4-Oberfläche zeigt Quellenfilter und Placeables nebeneinander. Die Toolbar ist als linke Seitenleiste angeordnet und trennt die farblich markierten Gruppen `Data`, `Selected Placeable` und `All Placeables`. `Add Missing Unique IDs` und `Reset Window Size` befinden sich am unteren Rand der Seitenleiste. Eine Auswahl springt über ihren Runtime-Schlüssel zum geladenen Preview-Node; nicht geladene Einträge bleiben mit Warn- oder Fehlerstatus sichtbar.
 
 Beim Start lädt das Toolkit alle auflösbaren Einträge aus der konfigurierten `placeables.xml`. Nicht-Preplaced-Einträge landen unter `ModPlaceableToolkit_Temporary`; echte Preplaced-Einträge werden im bestehenden Scenegraph gesucht und nicht dupliziert. Fehlende oder doppelte `uniqueId` verhindern das Laden nicht: Die UI verwendet dafür einen temporären Runtime-Schlüssel. Ein sicherer XML-Sync benötigt weiterhin eine eindeutige `uniqueId`.
 
