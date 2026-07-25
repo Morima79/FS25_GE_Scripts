@@ -60,6 +60,7 @@ Zaun
 - Das Verschieben eines kompletten Zauns ermöglichen und die entsprechend verschobenen `start`-/`end`-Koordinaten aller Segmente sicher in die `placeables.xml` zurückschreiben.
 - Herausfinden, ob das `RiceField` korrekt positioniert werden kann.
 - Ermitteln, ob sich die Position eines Placeables geändert hat, damit beim Schliessen des Fensters eine Meldung angezeigt wird, die fragt, ob die Positionen jetzt in die XML übernommen werden sollen. Das Gleiche gilt für hinzugefügte Placeables, falls diese nicht sofort zur XML hinzugefügt werden.
+- da ständig backups der xml erstellt werden, ist ein automatisches löschen sinnvoll, z.B. werden nur 10 Dateien behalten. Oder wenn das Backup zur Validierung des speicherprozesses gehört, wird nach dem erfolgreichen speichern das Backup gleich wieder gelöscht.
 
 ## Zaunpunkte verschieben
 
