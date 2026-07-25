@@ -7,10 +7,9 @@
 - **Fixed** Die Statusfarben sind zu grell und sollten heller eingestellt werden.
 - **Fixed** Die Buttons besser gruppieren und benennen, zum Beispiel alle Buttons, die nur auf markierte Einträge angewendet werden, in einer Gruppe zusammenfassen.
 - Das Aktualisieren beziehungsweise Neuladen der XML und der Vorschau zusammenfassen.
-- Einen zusätzlichen Button zum Hinzufügen von Preplaceables ergänzen, wie es das originale GIANTS Toolkit macht. Zuvor soll eine Meldung bestätigen lassen, ob das Placeable wirklich unter der aktuell ausgewählten Transform Group erstellt werden soll.
-  Diesen Button am unteren Rand einfügen.
+- Zwei getrennte Buttons zum Hinzufügen referenzierter oder importierter Preplaceables ergänzen, wie es das originale GIANTS Toolkit macht. Zuvor soll eine Meldung bestätigen lassen, ob das Placeable wirklich unter dem aktuell ausgewählten Scenegraph-Node erstellt werden soll. Implementiert; direkte XML-Speicherung, Tree-Refresh und Auswahl werden erneut im GE geprüft.
 - Den Button «Open XML» durch «Import Savegame Placeables XML» ersetzen. Dabei sollen alle Placeables übernommen werden, die in der Map-`placeables.xml` noch fehlen.
-- Einen Button zum Hinzufügen von Mod-Placeables durch Auswahl einer XML-Datei aus den extrahierten Mods ergänzen.
+- Einen Button zum Hinzufügen von Mod-Placeables durch Auswahl einer XML-Datei aus den extrahierten Mods ergänzen. Implementiert; Pfad-Randfälle bleiben in T17 offen.
 - **Fixed** Die Toolbar mit den Buttons vertikal am linken Rand statt oben anordnen.
 - **Fixed** Die Buttons eventuell durch Farben besser erkennbar machen oder farblich gruppieren.
 - **Fixed** Fence-Einträge im Tree kompakt mit `[FENCE]` und einer eigenen blauen Zeilenfarbe kennzeichnen.
@@ -77,9 +76,20 @@ Zaun
 - **Fixed** Wenn das Toolfenster geöffnet und wieder geschlossen wird, wird es jedes Mal etwas grösser. Nach meinem Test genau um 59 Pixel.
   Getestet: Die Höhe in `C:\Users\MoriMa\AppData\Local\GIANTS Editor 64bit 10.0.13\modPlaceableToolkit.xml` wurde auf 1100 gesetzt. Danach wurde das Fenster geöffnet und wieder geschlossen; der Wert lag anschliessend bei 1159.
 
+- Es dürfen keine Position und Rotation gespeichert werden, wenn ein Preplaced Objekt ausgewählt ist. (Sava Selected Changes)
+- Beim Hinzufügen eines Placeables wird boughtWithFarmlandOverwrite nicht in die `placeable.xml` geschrieben
+
 ## Dateien
 
 - **Fixed** Alle Lua-Hilfsmodule für eine bessere Übersicht in einen Unterordner neben dem Hauptskript `ModPlaceableToolkit.lua` verschieben.
+
+## Usability
+
+- Toolkit Tree und Scenengraph Tree sollten das ausgewählte Objekt synchronisieren in beiden Richtungen.
+- Es gibt zu viele Bestätigungsfenster, diese müssen reduziert werden.
+- Im Temporären Scenegraph Tree sollten die diselben Namen wie im Toolkit verwendet werden, ohne `[PREPLACED] READY`
+- Der Toolkit Baum sollte die gleiche Reihenfolge wie die XML Einträge haben.
+- Preplaced Objekte nach der übergeordneten Scenegraph Transformgroup gruppieren. Heisst für Preplaced Objekte zuerst den Parent aus dem Scenegraph node übernehmen und darunter die preplaced Objekte einfügen.
 
 ## Später
 
