@@ -240,9 +240,9 @@ Erwartetes Ergebnis:
 
 - [ ] Ohne genau einen ausgewählten Parent wird kein Placeable erstellt.
 - [x] Das neue `preplaced_*`-Objekt liegt unter dem bestätigten Parent und enthält eine I3D-Referenz.
-- [x] `Placeable.onCreate`, `xmlFilename`, `uniqueId`, `aiSplines` und `boughtWithFarmlandOverwrite="true"` sind korrekt gesetzt.
+- [x] `Placeable.onCreate`, `xmlFilename`, `uniqueId`, `aiSplines` und das Scenegraph-Attribut `boughtWithFarmlandOverwrite="true"` sind korrekt gesetzt.
 - [x] Vor dem direkten XML-Schreibzugriff wurde ein Backup erstellt.
-- [x] `placeables.xml` enthält sofort genau einen passenden `isPreplaced="true"`-Eintrag.
+- [x] `placeables.xml` enthält sofort genau einen passenden Eintrag mit `isPreplaced="true"` und `boughtWithFarmlandOverwrite="true"`.
 - [x] Cache und Toolkit-Tree werden sofort aktualisiert; das neue Placeable ist ausgewählt.
 
 Bemerkungen:
@@ -253,7 +253,11 @@ aktualisiert. Der Workflow wurde daraufhin auf direktes Speichern mit Backup,
 Tree-Refresh und automatische Auswahl umgestellt. Der Nachtest mit
 `preplaced_chessTable_0b8d1459443bd7ab8b96cb549e26c69fd` bestätigte den direkten
 Eintrag von 92 auf 93 Elemente. Alle 92 bestehenden Einträge blieben unverändert;
-der GE-Log bestätigt die automatische Auswahl als `placeable:92`.
+der GE-Log bestätigt die automatische Auswahl als `placeable:92`. Beim ersten
+Test fehlte `boughtWithFarmlandOverwrite="true"` im XML-Eintrag. Der Nachtest mit
+`preplaced_oldTable_0e7b8062333bc3f7c8a3b750194b303d4` bestätigte beide XML-
+Attribute mit `true`, den Anstieg von 94 auf 95 Elemente und unveränderte 94
+bestehende Einträge.
 
 ________________________________________________________________________________
 
@@ -281,7 +285,7 @@ Erwartetes Ergebnis:
 - [x] Die I3D-Geometrie wurde importiert und nicht als I3D-Referenz angelegt.
 - [x] Benutzerattribute und eindeutige ID entsprechen T18.
 - [x] Vor dem direkten XML-Schreibzugriff wurde ein Backup erstellt.
-- [x] `placeables.xml` enthält sofort genau einen passenden `isPreplaced="true"`-Eintrag.
+- [ ] `placeables.xml` enthält sofort genau einen passenden Eintrag mit `isPreplaced="true"` und `boughtWithFarmlandOverwrite="true"`.
 - [x] Cache und Toolkit-Tree werden sofort aktualisiert; das neue Placeable ist ausgewählt.
 - [x] Referenz- und Import-Modus bleiben im Scenegraph eindeutig unterscheidbar.
 
@@ -291,7 +295,9 @@ Die Import-Erstellung wurde erfolgreich ausgeführt. Der Nachtest mit
 `preplaced_gardenSwing_0e555ade7bc5a5b5c49fdc9ed561e215f` bestätigte den direkten
 Eintrag von 93 auf 94 Elemente. Alle 93 bestehenden Einträge blieben unverändert;
 der GE-Log bestätigt die automatische Auswahl als `placeable:93`. Im aktuellen
-Lauf traten keine neuen Lua-Fehler auf.
+Lauf traten keine neuen Lua-Fehler auf. Die gemeinsame Referenz-/Import-
+Serialisierung von `boughtWithFarmlandOverwrite="true"` wurde im Referenzmodus
+bestätigt; der separate Import-Nachtest bleibt offen.
 
 ________________________________________________________________________________
 

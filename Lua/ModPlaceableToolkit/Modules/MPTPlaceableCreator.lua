@@ -116,7 +116,8 @@ local function snapshotPlaceablesXml(filename)
             uniqueId or "",
             xmlFile:getString(key .. "#position", ""),
             xmlFile:getString(key .. "#rotation", ""),
-            tostring(xmlFile:getBool(key .. "#isPreplaced", false))
+            tostring(xmlFile:getBool(key .. "#isPreplaced", false)),
+            tostring(xmlFile:getBool(key .. "#boughtWithFarmlandOverwrite", false))
         }, "|"))
     end
     xmlFile:delete()
@@ -146,7 +147,7 @@ local function restoreXmlBackup(backupFilename, targetFilename)
     return true, nil
 end
 
-local function appendPreplacedPlaceable(toolkit, uniqueId)
+local function appendPreplacedPlaceable(toolkit, uniqueId, boughtWithFarmlandOverwrite)
     local mapFilename = toolkit.settings.placeablesConfigFilename
     if isBlank(mapFilename) or not fileExists(mapFilename) then
         return false, "Map placeables XML is missing"
@@ -190,6 +191,9 @@ local function appendPreplacedPlaceable(toolkit, uniqueId)
         key = string.format("placeables.placeable(%d)", xmlFile:getNumOfElements("placeables.placeable"))
         xmlFile:setBool(key .. "#isPreplaced", true)
         xmlFile:setString(key .. "#uniqueId", uniqueId)
+        if boughtWithFarmlandOverwrite then
+            xmlFile:setBool(key .. "#boughtWithFarmlandOverwrite", true)
+        end
         xmlFile:save()
     end)
     xmlFile:delete()
@@ -203,6 +207,7 @@ local function appendPreplacedPlaceable(toolkit, uniqueId)
     end
     local verified = verifyFile:getBool(key .. "#isPreplaced", false)
         and verifyFile:getString(key .. "#uniqueId") == uniqueId
+        and (not boughtWithFarmlandOverwrite or verifyFile:getBool(key .. "#boughtWithFarmlandOverwrite", false))
     verifyFile:delete()
     if not verified then
         return rollback("New preplaced placeable entry could not be verified")
@@ -452,7 +457,7 @@ local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
     local x, y, z = getTerrainSpawnPosition()
     setWorldTranslation(rootNode, x, y, z)
 
-    local saved, backupOrError = appendPreplacedPlaceable(toolkit, uniqueId)
+    local saved, backupOrError = appendPreplacedPlaceable(toolkit, uniqueId, true)
     if not saved then
         delete(rootNode)
         return false, backupOrError

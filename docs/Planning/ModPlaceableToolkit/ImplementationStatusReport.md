@@ -100,7 +100,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T15: Debug-Listener bei Clear/Close entfernen; erst nach Implementierung von Phase 6 ausführbar. Der zuvor möglicherweise als T15 gedachte ZIP-Extraktionstest entfällt, weil ZIP-Unterstützung nicht mehr zum Funktionsumfang gehört.
 - T16: **am 2026-07-24 bestanden** – normale Zaun- und Stallzaun-Vorschauen folgen unebenem Terrain; XML- und Steuerpunktdaten bleiben von der Renderanpassung unberührt.
 - T17: Kernablauf am 2026-07-25 bestanden; Wiederöffnungspfad und Ablehnung ausserhalb des Extract-Ordners bleiben offen.
-- T18/T19: Kernabläufe am 2026-07-25 nach der Korrektur bestätigt – direkter XML-Save, getrennte Backups, unveränderte bestehende Einträge, Tree-Refresh, automatische Auswahl und `boughtWithFarmlandOverwrite=true` sind korrekt. Die Negativprüfung ohne genau einen ausgewählten Parent bleibt offen.
+- T18/T19: Kernabläufe am 2026-07-25 nach der Korrektur bestätigt – direkter XML-Save, getrennte Backups, unveränderte bestehende Einträge, Tree-Refresh und automatische Auswahl sind korrekt. Die gemeinsame Referenz-/Import-Serialisierung von `boughtWithFarmlandOverwrite=true` wurde im Referenzmodus bestätigt; der separate Import-Nachtest und die Negativprüfung ohne genau einen ausgewählten Parent bleiben offen.
 
 ## Offene Punkte und Risiken
 

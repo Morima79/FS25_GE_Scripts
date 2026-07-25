@@ -90,7 +90,7 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
 3. Den ausgewählten Scenegraph-Parent in der Sicherheitsabfrage bestätigen.
 4. Eine Placeable-XML aus der aktuellen Map oder dem Basegame auswählen.
 
-`Reference` lädt die I3D mit `createI3DReference`; `Import` übernimmt die Geometrie mit `loadSharedI3DFile` vollständig in die Map. Beide Aktionen erstellen ein echtes `preplaced_*`-Objekt mit `Placeable.onCreate`, einer eindeutigen ID und `boughtWithFarmlandOverwrite="true"`. Der zugehörige `isPreplaced`-Eintrag wird nach einem Backup sofort in `placeables.xml` ergänzt. Anschliessend werden Cache und Toolkit-Tree aktualisiert und das neue Placeable ausgewählt. Schlägt der XML-Schreibvorgang fehl, wird der neue Scenegraph-Node wieder entfernt.
+`Reference` lädt die I3D mit `createI3DReference`; `Import` übernimmt die Geometrie mit `loadSharedI3DFile` vollständig in die Map. Beide Aktionen erstellen ein echtes `preplaced_*`-Objekt mit `Placeable.onCreate`, einer eindeutigen ID und `boughtWithFarmlandOverwrite="true"`. Der zugehörige `isPreplaced`-Eintrag wird nach einem Backup sofort mit `boughtWithFarmlandOverwrite="true"` in `placeables.xml` ergänzt. Anschliessend werden Cache und Toolkit-Tree aktualisiert und das neue Placeable ausgewählt. Schlägt der XML-Schreibvorgang fehl, wird der neue Scenegraph-Node wieder entfernt.
 
 ---
 
