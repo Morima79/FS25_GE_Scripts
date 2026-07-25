@@ -139,11 +139,24 @@ function MPTUI:formatEntry(entry)
     return string.format("[%03d] [%s] %-10s | %s | %s", tonumber(entry.index) or 0, entryType, statusLabel, name, tostring(filename))
 end
 
+function MPTUI:matchesRestoreTarget(entry, uniqueId, runtimeKey)
+    if entry == nil then
+        return false
+    end
+    if not isBlank(uniqueId) then
+        return entry.uniqueId == uniqueId
+    end
+    return not isBlank(runtimeKey) and entry.runtimeKey == runtimeKey
+end
+
 function MPTUI:refreshWidgets(refreshSources)
     self.rebuildingWidgets = true
     self:rebuildModel()
     local itemToRestore = nil
     local placeableUniqueIdToRestore = self.placeableUniqueIdToRestore
+    local placeableRuntimeKeyToRestore = isBlank(placeableUniqueIdToRestore) and self.selectedRuntimeKey or nil
+    local fencePointRuntimeKeyToRestore = isBlank(placeableUniqueIdToRestore) and self.selectedFencePointRuntimeKey or nil
+    local fencePointIndexToRestore = isBlank(placeableUniqueIdToRestore) and self.selectedFencePointIndex or nil
     if refreshSources ~= false and self.sourceList ~= nil then
         self.sourceList:clear()
         for index, source in ipairs(self.sources) do
@@ -161,7 +174,8 @@ function MPTUI:refreshWidgets(refreshSources)
         for _, entry in ipairs(self.visibleEntries) do
             local itemId = self.placeableList:appendItem(self:formatEntry(entry), root)
             self.itemToEntry[tostring(itemId)] = entry
-            if not isBlank(placeableUniqueIdToRestore) and entry.uniqueId == placeableUniqueIdToRestore then
+            local restoreEntry = self:matchesRestoreTarget(entry, placeableUniqueIdToRestore, placeableRuntimeKeyToRestore)
+            if restoreEntry then
                 itemToRestore = itemId
             end
             local severity = self:getEntryStatus(entry)
@@ -179,9 +193,10 @@ function MPTUI:refreshWidgets(refreshSources)
                 local pointItem = self.placeableList:appendItem(label, pointParent)
                 self.itemToEntry[tostring(pointItem)] = entry
                 self.itemToFencePoint[tostring(pointItem)] = point
-                if isBlank(placeableUniqueIdToRestore)
-                    and point.runtimeKey == self.selectedFencePointRuntimeKey
-                    and point.index == self.selectedFencePointIndex then
+                if restoreEntry
+                    and not isBlank(fencePointRuntimeKeyToRestore)
+                    and point.runtimeKey == fencePointRuntimeKeyToRestore
+                    and point.index == fencePointIndexToRestore then
                     itemToRestore = pointItem
                 end
             end
@@ -197,7 +212,7 @@ function MPTUI:refreshWidgets(refreshSources)
     if self.placeableListLabel ~= nil then self.placeableListLabel:setText(self:getPlaceableListTitle()) end
     self.rebuildingWidgets = false
     self.placeableUniqueIdToRestore = nil
-    if itemToRestore ~= nil and not isBlank(placeableUniqueIdToRestore) then
+    if itemToRestore ~= nil then
         self:onPlaceableChanged()
     end
 end

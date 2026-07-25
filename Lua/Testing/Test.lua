@@ -909,6 +909,9 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertEqual(ui.visibleEntries[2].runtimeKey, "placeable:1", "Toolkit tree sorted entries instead of retaining XML order")
     assertEqual(ui:getSourceListTitle(), "Sources (6)", "Unexpected source list title")
     assertEqual(ui:getPlaceableListTitle(), "Placeables (4 / 4)", "Unexpected unfiltered placeable list title")
+    assertTrue(ui:matchesRestoreTarget(owner.placeablesCache[2], nil, "placeable:1"), "Runtime-key selection could not be restored")
+    assertTrue(not ui:matchesRestoreTarget(owner.placeablesCache[1], nil, "placeable:1"), "Runtime-key selection matched the wrong entry")
+    assertTrue(ui:matchesRestoreTarget(owner.placeablesCache[3], "modA", "placeable:0"), "Explicit uniqueId selection did not take precedence")
     ui:setFilter("FS25_ModA")
     assertEqual(#ui.visibleEntries, 1, "Mod filter returned wrong entry count")
     assertEqual(ui:getPlaceableListTitle(), "Placeables (1 / 4)", "Unexpected filtered placeable list title")
@@ -943,6 +946,66 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertTrue(preplacedLabel:find("(unnamed)", 1, true) == nil, "Tree label did not use the XML filename as name fallback")
     assertTrue(preplacedLabel:find("| preplaced |", 1, true) ~= nil, "Tree label did not use the XML basename as name fallback")
     assertTrue(preplacedLabel:find("preplaced_test_uniqueId", 1, true) == nil, "Preplaced tree label still contains the unique ID")
+
+    local tree = {
+        nextId = 1,
+        selectedItem = nil,
+        children = {root = {}}
+    }
+    function tree:getRootItem() return "root" end
+    function tree:getNumOfChildItems(parent) return #(self.children[tostring(parent)] or {}) end
+    function tree:getChildItemAt(parent, index) return (self.children[tostring(parent)] or {})[index + 1] end
+    function tree:removeItem(item)
+        for _, children in pairs(self.children) do
+            for index, child in ipairs(children) do
+                if child == item then
+                    table.remove(children, index)
+                    break
+                end
+            end
+        end
+        self.children[tostring(item)] = nil
+    end
+    function tree:appendItem(_, parent)
+        local item = self.nextId
+        self.nextId = self.nextId + 1
+        local parentKey = tostring(parent)
+        self.children[parentKey] = self.children[parentKey] or {}
+        table.insert(self.children[parentKey], item)
+        self.children[tostring(item)] = {}
+        return item
+    end
+    function tree:setItemBackgroundColor() end
+    function tree:setSelectedItem(item) self.selectedItem = item end
+    function tree:getSelectedItem() return self.selectedItem end
+    function tree:scrollToTop() end
+
+    owner.selectPlaceableFromUI = function(_, runtimeKey)
+        owner.restoredRuntimeKey = runtimeKey
+        return true
+    end
+    owner.setUIStatus = function() end
+    ui.placeableList = tree
+    ui.sourceFilter = "all"
+    ui.selectedRuntimeKey = "placeable:1"
+    ui:refreshWidgets(false)
+    local restoredEntry = ui.itemToEntry[tostring(tree.selectedItem)]
+    assertTrue(restoredEntry ~= nil, "Tree refresh restored no selected item")
+    assertEqual(restoredEntry.runtimeKey, "placeable:1", "Tree refresh restored the wrong placeable")
+    assertEqual(owner.restoredRuntimeKey, "placeable:1", "Restored tree selection was not applied to the Scenegraph")
+
+    local fencePointNode = createTransformGroup("MPT_UI_RestoreFencePoint")
+    owner.placeablesCache[4].fenceControlPoints = {
+        {runtimeKey = "placeable:3", index = 1, name = "fencePoint_001_start", editable = true, node = fencePointNode}
+    }
+    ui.selectedRuntimeKey = "placeable:3"
+    ui.selectedFencePointRuntimeKey = "placeable:3"
+    ui.selectedFencePointIndex = 1
+    ui:refreshWidgets(false)
+    local restoredPoint = ui.itemToFencePoint[tostring(tree.selectedItem)]
+    assertTrue(restoredPoint ~= nil, "Tree refresh restored no selected fence point")
+    assertEqual(restoredPoint.index, 1, "Tree refresh restored the wrong fence point")
+    delete(fencePointNode)
 end
 
 function MPTTest:testPlaceableCreatorPaths()

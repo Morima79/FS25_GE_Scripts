@@ -321,6 +321,7 @@ Durchführung:
 Erwartetes Ergebnis:
 
 - [ ] Der Toolkit-Tree entspricht auch bei aktiven Quellenfiltern der XML-Reihenfolge.
+- [x] Nach `Reload XML Data`, Preview-Updates und schreibenden Aktionen bleibt der zuvor ausgewählte Placeable- beziehungsweise Fencepoint-Node im Toolkit-Tree ausgewählt.
 - [ ] Mod-, Preplaced- und Browse-XML-Dialog öffnen erneut an ihrem jeweils eigenen letzten Pfad.
 - [ ] `Add Mod Placeable` fällt auf Extract-Ordner und danach Map-Verzeichnis zurück.
 - [ ] Referenz/Import fallen auf Map-Verzeichnis und danach den Game-`data`-Ordner zurück.
@@ -338,7 +339,8 @@ erschien im aktuellen GE-Log genau einmal als Fehler. Anschliessend wurden
 `preplaced_archwall_0a05b848fa18133f825b3c95bf7672548` und
 `placeablef133c0a2ae4d0e8c81b396fb7bd9282a` erfolgreich hinzugefügt. Tree-
 Reihenfolge, sämtliche Pfad-Randfälle und Dialogreduktion bleiben separat zu
-prüfen.
+prüfen. Die Wiederherstellung der zuletzt ausgewählten Placeable- und
+Fencepoint-Nodes nach einem Tree-Refresh wurde am 2026-07-25 im GE bestätigt.
 
 ________________________________________________________________________________
 
