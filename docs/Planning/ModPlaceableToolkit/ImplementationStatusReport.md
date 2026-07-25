@@ -54,7 +54,7 @@ Einordnung: Der implementierte Kernumfang M1–M5 liegt nach Codeumfang grob bei
 
 - Quellen-/Modfilter und Placeable-Liste sind vorhanden.
 - Auswahl springt zum geladenen Node im Scenegraph.
-- Toolbar-Aktionen: Reload/Open XML, Load Preview, Sync selected, Sync all, Clear, Validate und Dependencies.
+- Die Toolbar ist als linke Seitenleiste mit den Gruppen `Data`, `Selected Placeable` und `All Placeables` angeordnet; die Aktionen für fehlende Unique IDs und das Zurücksetzen der Fenstergrösse befinden sich am unteren Rand.
 - Fehlende Mods/Dateien und nicht geladene Vorschauen werden über Status und Validierung sichtbar.
 - XML- und Extract-Ordner lassen sich über die Oberfläche konfigurieren.
 
