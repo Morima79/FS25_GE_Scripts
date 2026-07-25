@@ -89,11 +89,11 @@ Zaun
 
 ## Usability
 
-- Teilweise umgesetzt: Eine Auswahl im Toolkit-Tree wird in den Scenegraph übernommen und nach jedem Tree-Refresh für Placeables und Fencepoints wiederhergestellt. Die Gegenrichtung Scenegraph → Toolkit-Tree bleibt offen.
+- **Fixed** Die Auswahl wird für Placeables, Fencepoints und Preplaced-Parent-Gruppen bidirektional zwischen Toolkit-Tree und Scenegraph synchronisiert und nach jedem Tree-Refresh wiederhergestellt.
 - Teilweise umgesetzt: Erfolgsfenster beim Hinzufügen von Mod- und Preplaced-Placeables, bei `Save Selected Changes` sowie die doppelte Bestätigung nach der Mod-XML-Auswahl wurden entfernt. Statuszeile und Konsole übernehmen die Ausgabe. Die Parent-Bestätigung für Preplaced-Placeables, Fehlerdialoge und Ergebnisfenster anderer Aktionen bleiben erhalten.
-- Im temporären Scenegraph-Tree dieselben Namen wie im Toolkit verwenden, ohne `[PREPLACED] READY` und Dateipfad.
+- **Fixed** Temporäre Scenegraph-Nodes verwenden den kompakten Placeable-Namen aus dem Toolkit, ohne Statusangabe und Dateipfad.
 - **Fixed** Der Toolkit-Baum behält die gleiche Reihenfolge wie die XML-Einträge bei.
-- Preplaced-Objekte nach der übergeordneten Scenegraph-Transformgroup gruppieren. Das heisst, für Preplaced-Objekte zuerst den Parent aus dem Scenegraph-Node übernehmen und darunter die Preplaced-Objekte einfügen.
+- **Fixed** Preplaced-Objekte werden im Toolkit-Tree unter ihrer übergeordneten Scenegraph-Transformgroup gruppiert.
 - Separates Speichern der zuletzt verwendeten Pfade:
   - **Fixed** Für `Add Mod Placeable`
   - **Fixed** Für `Add Placeable (Reference)` und `Add Placeable (Import)`

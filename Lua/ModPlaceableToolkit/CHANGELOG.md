@@ -4,6 +4,11 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-07-25
 
+- **Fixed:** Scenegraph → Toolkit behält für Fencepoints die originale UITree-Pointer-ID, statt einen ungültigen String an `setSelectedItem()` zu übergeben.
+- **Fixed:** Scenegraph-Auswahl wird über einen änderungsbasierten Selection-Monitor synchronisiert, da der native `ON_SELECTION_CHANGED`-Hook bei manueller GE-Auswahl nicht ausgelöst wird.
+- **Added:** Auswahl von Placeables, untergeordneter Geometrie, Fencepoints und Preplaced-Parent-Gruppen wird vom Scenegraph zurück in den Toolkit-Tree synchronisiert.
+- **Changed:** Echte Preplaced-Placeables werden im Toolkit-Tree nach ihrer direkten Scenegraph-Transformgroup gruppiert; die Parent-Zeile ist ebenfalls mit dem Scenegraph gekoppelt.
+- **Changed:** Temporäre `mptPreview_*`-Nodes verwenden den kompakten Placeable-Namen aus dem Toolkit statt I3D- oder Runtime-Namen.
 - **Fixed:** Der Toolkit-Tree stellt nach jedem Refresh den zuletzt ausgewählten Placeable- oder Fencepoint-Node über Runtime-Schlüssel und Punktindex wieder her.
 - **Fixed:** `Save Selected Changes` lässt Position und Rotation echter Preplaced-Placeables unverändert, synchronisiert aber weiterhin `boughtWithFarmlandOverwrite` aus dem Scenegraph in den bestehenden XML-Eintrag.
 - **Changed:** Erfolgsfenster von `Save Selected Changes` entfernt; Status und Konsole nennen stattdessen die tatsächlich gespeicherten Metadaten beziehungsweise Transformwerte.

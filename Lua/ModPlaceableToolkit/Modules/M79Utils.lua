@@ -85,6 +85,24 @@ function M79Utils.selectAndRefresh(node)
     refreshViewport(true)
 end
 
+function M79Utils.getPlaceableDisplayName(entry)
+    entry = entry or {}
+    local name = entry.displayName or entry.nameL10nKey or entry.fallbackDisplayName
+    if name ~= nil and not string.isNilOrWhitespace(tostring(name)) then
+        return tostring(name)
+    end
+
+    local filename = entry.filename
+    if (filename == nil or string.isNilOrWhitespace(filename)) and entry.sceneNode ~= nil and entityExists(entry.sceneNode) then
+        filename = getUserAttribute(entry.sceneNode, "xmlFilename")
+    end
+    if filename ~= nil and not string.isNilOrWhitespace(filename) then
+        local shortFilename = M79Utils.normalizeSlashes(filename):match("([^/]+)$") or filename
+        return shortFilename:gsub("%.[Xx][Mm][Ll]$", "")
+    end
+    return "(unnamed)"
+end
+
 function M79Utils.setOptString(xmlFile, baseKey, attrName, value)
     local path = baseKey .. "#" .. attrName
     if value == nil or string.isNilOrWhitespace(value) then

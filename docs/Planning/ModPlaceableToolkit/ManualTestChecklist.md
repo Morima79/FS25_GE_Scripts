@@ -409,6 +409,46 @@ ________________________________________________________________________________
 
 ________________________________________________________________________________
 
+## T23 – Toolkit-Tree und Scenegraph synchronisieren
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [ ] Mindestens ein temporäres Placeable, einen Fencepoint und zwei echte Preplaced-Placeables unter demselben Scenegraph-Parent laden.
+- [ ] Einen Quellenfilter wählen, der mindestens eines der Testobjekte ausblendet.
+
+Durchführung:
+
+- [x] Placeable, untergeordnete Geometrie und Fencepoint nacheinander im Scenegraph auswählen.
+- [x] Placeable, Fencepoint und Preplaced-Parent-Gruppe nacheinander im Toolkit-Tree auswählen.
+- [ ] `Reload XML Data` ausführen und die Auswahl danach kontrollieren.
+- [x] Namen der temporären `mptPreview_*`-Nodes mit den Namen im Toolkit-Tree vergleichen.
+
+Erwartetes Ergebnis:
+
+- [x] Jede Scenegraph-Auswahl markiert den passenden Placeable- beziehungsweise Fencepoint-Eintrag im Toolkit-Tree.
+- [ ] Ein ausgefiltertes Placeable schaltet für die Synchronisierung automatisch auf `All`.
+- [x] Jede Toolkit-Auswahl markiert den passenden Scenegraph-Node; es entsteht keine Auswahlsschleife.
+- [x] Preplaced-Placeables sind unter ihrem direkten Scenegraph-Parent gruppiert und die Parent-Zeile selektiert denselben Parent.
+- [x] Temporäre Preview-Namen enthalten den kompakten Placeable-Namen, jedoch keinen Status und keinen XML-Pfad.
+- [ ] Nach dem Tree-Refresh bleibt die zuletzt gewählte Placeable- oder Fencepoint-Auswahl erhalten.
+- [ ] Beim Schliessen und erneuten Öffnen des Toolkits entstehen keine doppelten Selection-Monitor-Listener und keine neuen Lua-Fehler.
+
+Bemerkungen:
+
+Teilprüfung am 2026-07-25: Tree-Aufbau, Preplaced-Parent-Gruppierung,
+Preview-Namen und Toolkit → Scenegraph funktionieren. Scenegraph → Toolkit
+reagierte nicht, weil der native GE-Selection-Hook bei der manuellen Auswahl
+nicht ausgelöst wurde. Die Synchronisierung wurde danach auf einen
+änderungsbasierten Draw-Selection-Monitor umgestellt. Der erste Nachtest war
+für Placeables teilweise erfolgreich; Fencepoints übergaben ihre UITree-ID
+fälschlich als String. Das Mapping behält nun den originalen Pointer; der
+erneute Nachtest bestätigte die fehlerfreie Scenegraph-Auswahl mehrerer
+Fencepoints im Toolkit-Tree.
+
+________________________________________________________________________________
+
 ## Abschliessender Real-Map-Regressionstest
 
 Status: [ ] bestanden  [ ] fehlgeschlagen

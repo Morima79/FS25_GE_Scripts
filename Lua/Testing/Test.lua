@@ -676,6 +676,7 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
     local ok, err = pcall(function()
         local preview = MPTPreviewManager.createPreviewNode({
             uniqueId = "mptLifecycleTest",
+            displayName = "Lifecycle Preview",
             sourceType = "mod",
             modName = "FS25_MPT_Test",
             modPlaceableXml = "placeable.xml",
@@ -684,7 +685,7 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         }, i3dNode)
 
         assertTrue(preview ~= nil, "Temporary preview was not created")
-        assertTrue(string.startsWith(getName(preview), MPTPreviewManager.PREVIEW_PREFIX), "Preview prefix is missing")
+        assertEqual(getName(preview), MPTPreviewManager.PREVIEW_PREFIX .. "Lifecycle Preview", "Preview does not use the compact toolkit name")
         assertTrue(M79Utils.toBool(getUserAttribute(preview, "mptTemporary")), "Preview is not marked temporary")
         assertTrue(M79Utils.toBool(getUserAttribute(preview, "mptPreviewOnly")), "Preview is not marked preview-only")
         assertEqual(getUserAttribute(preview, "mptSourceType"), "mod", "Preview source type differs")
@@ -967,7 +968,7 @@ function MPTTest:testPhase4UIModel(toolkit)
         self.children[tostring(item)] = nil
     end
     function tree:appendItem(_, parent)
-        local item = self.nextId
+        local item = {id = self.nextId}
         self.nextId = self.nextId + 1
         local parentKey = tostring(parent)
         self.children[parentKey] = self.children[parentKey] or {}
@@ -976,7 +977,10 @@ function MPTTest:testPhase4UIModel(toolkit)
         return item
     end
     function tree:setItemBackgroundColor() end
-    function tree:setSelectedItem(item) self.selectedItem = item end
+    function tree:setSelectedItem(item)
+        assertEqual(type(item), "table", "Tree selection did not preserve the opaque item pointer")
+        self.selectedItem = item
+    end
     function tree:getSelectedItem() return self.selectedItem end
     function tree:scrollToTop() end
 
@@ -984,7 +988,15 @@ function MPTTest:testPhase4UIModel(toolkit)
         owner.restoredRuntimeKey = runtimeKey
         return true
     end
+    owner.selectScenegraphNodeFromUI = function(_, node)
+        owner.restoredScenegraphNode = node
+        return true
+    end
     owner.setUIStatus = function() end
+    owner.placeablesByRuntimeKey = {}
+    for _, entry in ipairs(owner.placeablesCache) do
+        owner.placeablesByRuntimeKey[entry.runtimeKey] = entry
+    end
     ui.placeableList = tree
     ui.sourceFilter = "all"
     ui.selectedRuntimeKey = "placeable:1"
@@ -1006,6 +1018,80 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertTrue(restoredPoint ~= nil, "Tree refresh restored no selected fence point")
     assertEqual(restoredPoint.index, 1, "Tree refresh restored the wrong fence point")
     delete(fencePointNode)
+
+    local preplacedParent = createTransformGroup("MPT_UI_PreplacedParent")
+    local preplacedA = createTransformGroup("MPT_UI_PreplacedA")
+    local preplacedB = createTransformGroup("MPT_UI_PreplacedB")
+    link(preplacedParent, preplacedA)
+    link(preplacedParent, preplacedB)
+    local preplacedEntryA = {
+        index = 4,
+        runtimeKey = "placeable:4",
+        uniqueId = "preplacedA",
+        filename = "$mapdir$/preplacedA.xml",
+        displayName = "Preplaced A",
+        sourceType = "map",
+        isPreplaced = true,
+        sceneNode = preplacedA,
+        status = {previewLoaded = true}
+    }
+    local preplacedEntryB = {
+        index = 5,
+        runtimeKey = "placeable:5",
+        uniqueId = "preplacedB",
+        filename = "$mapdir$/preplacedB.xml",
+        displayName = "Preplaced B",
+        sourceType = "map",
+        isPreplaced = true,
+        sceneNode = preplacedB,
+        status = {previewLoaded = true}
+    }
+    table.insert(owner.placeablesCache, preplacedEntryA)
+    table.insert(owner.placeablesCache, preplacedEntryB)
+    owner.placeablesByRuntimeKey[preplacedEntryA.runtimeKey] = preplacedEntryA
+    owner.placeablesByRuntimeKey[preplacedEntryB.runtimeKey] = preplacedEntryB
+    ui.selectedRuntimeKey = nil
+    ui.selectedFencePointRuntimeKey = nil
+    ui.selectedFencePointIndex = nil
+    ui:refreshWidgets(false, true)
+
+    local parentItem = ui.parentNodeItems[tostring(preplacedParent)]
+    assertTrue(parentItem ~= nil, "Preplaced Scenegraph parent was not added to the toolkit tree")
+    assertEqual(#tree.children[tostring(parentItem)], 2, "Preplaced entries were not grouped below their Scenegraph parent")
+    assertTrue(ui:selectFromScenegraph("placeable:5"), "Scenegraph placeable could not be selected in the toolkit tree")
+    assertEqual(tree.selectedItem, ui.entryRootItems["placeable:5"], "Scenegraph selection marked the wrong toolkit entry")
+    assertTrue(ui:selectFromScenegraph("placeable:3", "placeable:3", 1), "Scenegraph fencepoint could not be selected in the toolkit tree")
+    assertEqual(tree.selectedItem, ui.fencePointItems["placeable:3#1"], "Scenegraph selection marked the wrong fencepoint item")
+    assertTrue(ui:selectFromScenegraph(nil, nil, nil, preplacedParent), "Scenegraph parent could not be selected in the toolkit tree")
+    assertEqual(tree.selectedItem, parentItem, "Scenegraph parent selection marked the wrong toolkit group")
+
+    setUserAttribute(preplacedA, "uniqueId", UserAttributeType.STRING, "preplacedA")
+    local preplacedGeometry = createTransformGroup("MPT_UI_PreplacedGeometry")
+    link(preplacedA, preplacedGeometry)
+    local previewWrapper = createTransformGroup("MPT_UI_PreviewWrapper")
+    local previewGeometry = createTransformGroup("MPT_UI_PreviewGeometry")
+    link(previewWrapper, previewGeometry)
+    setUserAttribute(previewWrapper, "mptRuntimeKey", UserAttributeType.STRING, "placeable:0")
+    local fencePoint = createTransformGroup("MPT_UI_FencePoint")
+    setUserAttribute(fencePoint, "mptFencePoint", UserAttributeType.BOOLEAN, true)
+    setUserAttribute(fencePoint, "mptFencePointIndex", UserAttributeType.INTEGER, 7)
+    setUserAttribute(fencePoint, "mptRuntimeKey", UserAttributeType.STRING, "placeable:3")
+    local selectionContext = {
+        placeablesByRuntimeKey = owner.placeablesByRuntimeKey,
+        placeablesByUniqueId = {preplacedA = preplacedEntryA}
+    }
+    local resolvedRuntimeKey = toolkit.getToolkitSelectionTarget(selectionContext, previewGeometry)
+    assertEqual(resolvedRuntimeKey, "placeable:0", "Preview child selection did not resolve to its toolkit entry")
+    resolvedRuntimeKey = toolkit.getToolkitSelectionTarget(selectionContext, preplacedGeometry)
+    assertEqual(resolvedRuntimeKey, "placeable:4", "Preplaced child selection did not resolve through the uniqueId")
+    local resolvedFenceRuntimeKey, resolvedPointRuntimeKey, resolvedPointIndex = toolkit.getToolkitSelectionTarget(selectionContext, fencePoint)
+    assertEqual(resolvedFenceRuntimeKey, "placeable:3", "Fencepoint selection resolved the wrong toolkit entry")
+    assertEqual(resolvedPointRuntimeKey, "placeable:3", "Fencepoint selection lost its runtime key")
+    assertEqual(resolvedPointIndex, 7, "Fencepoint selection lost its point index")
+
+    delete(previewWrapper)
+    delete(fencePoint)
+    delete(preplacedParent)
 end
 
 function MPTTest:testPlaceableCreatorPaths()

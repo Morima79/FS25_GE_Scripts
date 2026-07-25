@@ -138,7 +138,7 @@ function MPTPreviewManager.createPreviewNode(entry, i3dRef)
         return nil
     end
 
-    local wrapper = createTransformGroup(MPTPreviewManager.PREVIEW_PREFIX .. getName(i3dRef))
+    local wrapper = createTransformGroup(MPTPreviewManager.PREVIEW_PREFIX .. M79Utils.getPlaceableDisplayName(entry))
     link(sourceGroup, wrapper)
 
     local placeableNode = createTransformGroup("placeable")
@@ -151,6 +151,14 @@ function MPTPreviewManager.createPreviewNode(entry, i3dRef)
     setLockedGroup(wrapper, true)
     MPTPreviewManager.applyPreviewAttributes(wrapper, entry)
     return wrapper
+end
+
+function MPTPreviewManager.updatePreviewName(node, entry, suffix)
+    if not isValidNode(node) or entry == nil or not M79Utils.toBool(getUserAttribute(node, "mptPreviewOnly")) then
+        return false
+    end
+    setName(node, MPTPreviewManager.PREVIEW_PREFIX .. M79Utils.getPlaceableDisplayName(entry) .. (suffix or ""))
+    return true
 end
 
 local function visitMarkedPreviews(node, callback, isLegacy)

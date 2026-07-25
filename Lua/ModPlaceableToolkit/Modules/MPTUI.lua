@@ -33,6 +33,10 @@ local function isBlank(value)
     return value == nil or string.isNilOrWhitespace(value)
 end
 
+local function getFencePointItemKey(runtimeKey, pointIndex)
+    return tostring(runtimeKey) .. "#" .. tostring(pointIndex)
+end
+
 function MPTUI.new(toolkit)
     local self = setmetatable({}, MPTUI)
     self.toolkit = toolkit
@@ -126,15 +130,7 @@ end
 function MPTUI:formatEntry(entry)
     local _, statusLabel = self:getEntryStatus(entry)
     local filename = getDisplayFilename(entry)
-    local name = entry.displayName or entry.nameL10nKey or entry.fallbackDisplayName or ""
-    if isBlank(name) then
-        if filename ~= "-" then
-            local shortFilename = M79Utils.normalizeSlashes(filename):match("([^/]+)$") or filename
-            name = shortFilename:gsub("%.[Xx][Mm][Ll]$", "")
-        else
-            name = "(unnamed)"
-        end
-    end
+    local name = M79Utils.getPlaceableDisplayName(entry)
     local entryType = entry.isFence and "FENCE" or (entry.hasHusbandryFence and "STALL" or (entry.isPreplaced and "PREPLACED" or "PLACEABLE"))
     return string.format("[%03d] [%s] %-10s | %s | %s", tonumber(entry.index) or 0, entryType, statusLabel, name, tostring(filename))
 end
@@ -149,7 +145,7 @@ function MPTUI:matchesRestoreTarget(entry, uniqueId, runtimeKey)
     return not isBlank(runtimeKey) and entry.runtimeKey == runtimeKey
 end
 
-function MPTUI:refreshWidgets(refreshSources)
+function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
     self.rebuildingWidgets = true
     self:rebuildModel()
     local itemToRestore = nil
@@ -171,9 +167,30 @@ function MPTUI:refreshWidgets(refreshSources)
         end
         self.itemToEntry = {}
         self.itemToFencePoint = {}
+        self.fencePointItems = {}
+        self.itemToParentNode = {}
+        self.entryRootItems = {}
+        self.parentNodeItems = {}
         for _, entry in ipairs(self.visibleEntries) do
-            local itemId = self.placeableList:appendItem(self:formatEntry(entry), root)
+            local itemParent = root
+            if entry.isPreplaced and entry.sceneNode ~= nil and entityExists(entry.sceneNode) then
+                local parentNode = getParent(entry.sceneNode)
+                if parentNode ~= nil and parentNode ~= 0 and entityExists(parentNode) then
+                    local parentKey = tostring(parentNode)
+                    itemParent = self.parentNodeItems[parentKey]
+                    if itemParent == nil then
+                        local parentName = getName(parentNode)
+                        if isBlank(parentName) then parentName = "Scenegraph Parent " .. parentKey end
+                        itemParent = self.placeableList:appendItem(parentName, root)
+                        self.parentNodeItems[parentKey] = itemParent
+                        self.itemToParentNode[tostring(itemParent)] = parentNode
+                    end
+                end
+            end
+
+            local itemId = self.placeableList:appendItem(self:formatEntry(entry), itemParent)
             self.itemToEntry[tostring(itemId)] = entry
+            self.entryRootItems[entry.runtimeKey] = itemId
             local restoreEntry = self:matchesRestoreTarget(entry, placeableUniqueIdToRestore, placeableRuntimeKeyToRestore)
             if restoreEntry then
                 itemToRestore = itemId
@@ -193,6 +210,7 @@ function MPTUI:refreshWidgets(refreshSources)
                 local pointItem = self.placeableList:appendItem(label, pointParent)
                 self.itemToEntry[tostring(pointItem)] = entry
                 self.itemToFencePoint[tostring(pointItem)] = point
+                self.fencePointItems[getFencePointItemKey(point.runtimeKey, point.index)] = pointItem
                 if restoreEntry
                     and not isBlank(fencePointRuntimeKeyToRestore)
                     and point.runtimeKey == fencePointRuntimeKeyToRestore
@@ -212,9 +230,63 @@ function MPTUI:refreshWidgets(refreshSources)
     if self.placeableListLabel ~= nil then self.placeableListLabel:setText(self:getPlaceableListTitle()) end
     self.rebuildingWidgets = false
     self.placeableUniqueIdToRestore = nil
-    if itemToRestore ~= nil then
+    if itemToRestore ~= nil and not suppressSelectionChange then
         self:onPlaceableChanged()
     end
+end
+
+function MPTUI:selectFromScenegraph(runtimeKey, fencePointRuntimeKey, fencePointIndex, parentNode)
+    local itemToSelect = nil
+    local entry = not isBlank(runtimeKey) and self.toolkit.placeablesByRuntimeKey[runtimeKey] or nil
+
+    if parentNode ~= nil then
+        itemToSelect = self.parentNodeItems ~= nil and self.parentNodeItems[tostring(parentNode)] or nil
+        if itemToSelect == nil then
+            for _, candidate in ipairs(self.toolkit.placeablesCache or {}) do
+                if candidate.isPreplaced
+                    and candidate.sceneNode ~= nil
+                    and entityExists(candidate.sceneNode)
+                    and getParent(candidate.sceneNode) == parentNode then
+                    self.sourceFilter = "all"
+                    self:refreshWidgets(true, true)
+                    itemToSelect = self.parentNodeItems ~= nil and self.parentNodeItems[tostring(parentNode)] or nil
+                    break
+                end
+            end
+        end
+    elseif entry ~= nil then
+        if not self:matchesFilter(entry) then
+            self.sourceFilter = "all"
+            self.selectedRuntimeKey = runtimeKey
+            self.selectedFencePointRuntimeKey = fencePointRuntimeKey
+            self.selectedFencePointIndex = fencePointIndex
+            self:refreshWidgets(true, true)
+        end
+
+        if not isBlank(fencePointRuntimeKey) then
+            itemToSelect = self.fencePointItems ~= nil
+                and self.fencePointItems[getFencePointItemKey(fencePointRuntimeKey, fencePointIndex)]
+                or nil
+        else
+            itemToSelect = self.entryRootItems ~= nil and self.entryRootItems[runtimeKey] or nil
+        end
+    end
+
+    if itemToSelect == nil or self.placeableList == nil then
+        return false
+    end
+
+    self.rebuildingWidgets = true
+    self.placeableList:setSelectedItem(itemToSelect)
+    self.rebuildingWidgets = false
+
+    self.selectedUniqueId = entry ~= nil and entry.uniqueId or nil
+    self.selectedRuntimeKey = entry ~= nil and entry.runtimeKey or nil
+    self.selectedFencePointRuntimeKey = fencePointRuntimeKey
+    self.selectedFencePointIndex = fencePointIndex
+    self.toolkit.selectedPlaceableUniqueId = self.selectedUniqueId
+    self.toolkit.selectedPlaceableRuntimeKey = self.selectedRuntimeKey
+    return true
 end
 
 function MPTUI:selectPlaceableByUniqueId(uniqueId)
@@ -240,14 +312,19 @@ function MPTUI:onPlaceableChanged()
     local itemId = self.placeableList:getSelectedItem()
     local entry = itemId ~= nil and self.itemToEntry[tostring(itemId)] or nil
     local fencePoint = itemId ~= nil and self.itemToFencePoint[tostring(itemId)] or nil
+    local parentNode = itemId ~= nil and self.itemToParentNode[tostring(itemId)] or nil
     self.selectedUniqueId = entry ~= nil and entry.uniqueId or nil
     self.selectedRuntimeKey = entry ~= nil and entry.runtimeKey or nil
     self.toolkit.selectedPlaceableUniqueId = self.selectedUniqueId
     self.toolkit.selectedPlaceableRuntimeKey = self.selectedRuntimeKey
-    if fencePoint ~= nil and fencePoint.node ~= nil and entityExists(fencePoint.node) then
+    if parentNode ~= nil and entityExists(parentNode) then
+        self.selectedFencePointRuntimeKey = nil
+        self.selectedFencePointIndex = nil
+        self.toolkit:selectScenegraphNodeFromUI(parentNode)
+    elseif fencePoint ~= nil and fencePoint.node ~= nil and entityExists(fencePoint.node) then
         self.selectedFencePointRuntimeKey = fencePoint.runtimeKey
         self.selectedFencePointIndex = fencePoint.index
-        M79Utils.selectAndRefresh(fencePoint.node)
+        self.toolkit:selectScenegraphNodeFromUI(fencePoint.node)
         self.toolkit:setUIStatus(fencePoint.editable and ("Fence point selected: " .. fencePoint.name) or ("Locked fence point selected: " .. fencePoint.name))
     elseif not isBlank(self.selectedRuntimeKey) then
         self.selectedFencePointRuntimeKey = nil
