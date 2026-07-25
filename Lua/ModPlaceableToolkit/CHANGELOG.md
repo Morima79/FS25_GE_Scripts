@@ -4,9 +4,10 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-07-25
 
-- **Fixed:** `Clear All Previews` erkennt ungespeicherte Transforms und Fencepoints, bietet Speichern an und verlangt vor dem Verwerfen eine zweite Bestätigung; rohe Fencepoint-Bewegungen blockieren das Löschen.
-- **Fixed:** Beim Schliessen bietet das Toolkit erkannte Transform- und übernommene Fencepoint-Änderungen wieder zum Speichern an; der anschliessende Cache-Refresh greift nicht mehr auf das geschlossene Fenster zu und eine Warnung erscheint nur beim Ablehnen der Speicherabfrage.
-- **Fixed:** `Sync all` überspringt Fence-Preview-Geometrie ohne wiederholte Transformwarnungen; Zaunpunkte bleiben dem separaten Fencepoint-Workflow vorbehalten.
+- **Added:** `Save All Changes` speichert verschobene Fencepoints aus mehreren normalen Zäunen und Stallzäunen gemeinsam, unabhängig von der aktuellen Auswahl.
+- **Changed:** Verschobene Fencepoints werden beim Speichern automatisch in die Vorschau übernommen; `Update Fence Preview` bleibt als optionaler visueller Zwischenschritt erhalten.
+- **Fixed:** `Clear All Previews` erkennt ungespeicherte Transforms und Fencepoints, bietet alle Änderungen direkt zum Speichern an und verlangt vor dem Verwerfen eine zweite Bestätigung.
+- **Fixed:** Beim Schliessen bietet das Toolkit erkannte Transform- und Fencepoint-Änderungen zum direkten Speichern an; der anschliessende Cache-Refresh greift nicht auf das geschlossene Fenster zu und eine Warnung erscheint nur beim Ablehnen der Speicherabfrage.
 - **Fixed:** `Reload XML Data` läuft nach externen XML-Änderungen mit pausierter Auswahl, verwirft keine alten Node-Referenzen im Toolkit und stellt eine weiterhin gültige Auswahl erst nach dem vollständigen Preview-Aufbau wieder her.
 - **Changed:** Speichern vor `Clear All Previews` schreibt nur tatsächlich erkannte Transformänderungen statt pauschal alle geladenen Vorschauen.
 - **Changed:** Nach bewusstem Löschen des temporären Preview-Roots erzeugen dessen nicht geladene Einträge keine einzelnen `MISSING_PREVIEW`-Warnungen; echte Preplaced-Nodes werden neu indexiert.

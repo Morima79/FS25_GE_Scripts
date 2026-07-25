@@ -18,7 +18,15 @@ Die folgenden Szenarien beschreiben den vorgesehenen Arbeitsablauf. Die Smoke-Te
 4. Einzelne oder alle Positionen und Rotationen zurückschreiben.
 5. Mit einem XML-Diff prüfen, dass bestehende Sub-Tags unverändert geblieben sind.
 
-## Szenario 3: Map für Veröffentlichung bereinigen
+## Szenario 3: Zaunpunkte aus mehreren Zäunen speichern
+
+1. Mehrere bearbeitbare Fencepoints in verschiedenen normalen Zäunen oder Stallzäunen verschieben.
+2. Optional **Update Fence Preview** verwenden, um einzelne Zäune vorab visuell zu kontrollieren.
+3. Einen beliebigen Node auswählen oder die Scenegraph-Auswahl leeren.
+4. **Save All Changes** ausführen.
+5. Prüfen, dass alle betroffenen Segmentkoordinaten mit einem gemeinsamen Fencepoint-Backup gespeichert und nicht betroffene XML-Einträge unverändert geblieben sind.
+
+## Szenario 4: Map für Veröffentlichung bereinigen
 
 1. Placeables und Dependencies validieren.
 2. Alle temporären Mod-Placeable-Vorschauen aus dem Scenegraph entfernen.
@@ -27,7 +35,7 @@ Die folgenden Szenarien beschreiben den vorgesehenen Arbeitsablauf. Die Smoke-Te
 
 ## Sprint-1-Smoke-Tests
 
-Letzter Lauf: 2026-07-23 mit `FS25_BigFarmOnZielonka` – 15 bestanden, 0 fehlgeschlagen, 0 übersprungen. Geprüft wurden T01–T04, die automatische `modDesc.xml`-/`placeables.xml`-Erkennung, die Cache-Konsistenz, der temporäre Preview-Lifecycle, die Pfad-, Parent- und `i3dMappings`-Auflösung, das Phase-4-UI-Modell, das Zaun-Steuerpunktmodell samt Sperrlogik, Runtime-Schlüssel und Preplaced-Erkennung, die Phase-5-Validierung und XML-Sicherheit, das sichere Ergänzen fehlender `uniqueId`s sowie das Speichern von `newFence`- und `husbandryFence`-Punkten mit Backup und Konfliktprüfung.
+Letzter Lauf: 2026-07-25 mit `FS25_BigFarmOnZielonka` – 17 bestanden, 0 fehlgeschlagen, 1 übersprungen. Geprüft wurden T01–T04, die automatische `modDesc.xml`-/`placeables.xml`-Erkennung, die Cache-Konsistenz, die Pfad-, Parent- und `i3dMappings`-Auflösung, das Phase-4-UI-Modell, das Zaun-Steuerpunktmodell samt auswahlunabhängiger Bewegungserkennung, Runtime-Schlüssel und Preplaced-Erkennung, die Phase-5-Validierung und XML-Sicherheit, der Preplaced-Metadaten-Sync, der konfigurierte Backup-Ordner mit Aufbewahrung, das sichere Ergänzen fehlender `uniqueId`s sowie das Speichern einzelner und mehrerer `newFence`-/`husbandryFence`-Gruppen mit Backup und Konfliktprüfung. Der temporäre Preview-Lifecycle wurde wegen vorhandener Benutzer-Previews erwartungsgemäss übersprungen.
 
 Fence-Abnahme vom 2026-07-22: Die drei `newFence`-Einträge `placeable:3`, `placeable:59` und `placeable:74` wurden mit insgesamt zehn Segmenten erfolgreich als temporäre Vorschau geladen. Der Transform-Sync einer Fence-Vorschau wurde erwartungsgemäss blockiert; anschliessend liefen alle 13 Smoke-Tests ohne Fehler oder Übersprünge.
 
@@ -36,6 +44,8 @@ Stallzaun-Abnahme vom 2026-07-22: Die fünf `husbandryFence`-Einträge `placeabl
 Zaunpunkt-Abnahme vom 2026-07-23: Zuerst wurde `fencePoint_002_joint` eines Stallzauns einzeln verschoben und erfolgreich über `Update Fence Preview` übernommen. Im Folgetest wurden zwei innere Steuerpunkte vor dem Aktualisieren verschoben und anschliessend gemeinsam übernommen. Die Zaungeometrie wurde jeweils erfolgreich neu aufgebaut, während die `placeables.xml` unverändert blieb. Nach dem Schliessen und erneuten Öffnen des Toolkits waren die Zaun-Unterpunkte weiterhin im Tree vorhanden und `fencePoint_003_joint` konnte erneut ausgewählt werden. Das Toolkit-Fenster wurde mit `1270 × 1059` angefordert und exakt mit `1270 × 1059` initialisiert. Anschliessend liefen alle 14 Smoke-Tests ohne Fehler oder Übersprünge.
 
 Fencepoint-Speicherabnahme vom 2026-07-23: Zwei zuvor verschobene und in der Vorschau aktualisierte Zaunpunkte wurden gemeinsam über `Save Selected Changes` in die reale `placeables.xml` geschrieben. Anschliessend bestanden alle 15 Smoke-Tests ohne Fehler oder Übersprünge. Der neue Test bestätigte die Backup-Erstellung, das gemeinsame Schreiben beider Segmentseiten für `newFence` und `husbandryFence`, unveränderte Metadaten sowie den sicheren Abbruch bei extern veränderten Ausgangskoordinaten.
+
+Multi-Fence-Speicherabnahme vom 2026-07-25: Rohe Fencepoint-Bewegungen wurden ohne vorgängiges `Update Fence Preview` und unabhängig von der aktuellen Scenegraph-Auswahl direkt gespeichert. Zwei Läufe schrieben jeweils zwei Fencepoints aus zwei verschiedenen Zäunen mit einem gemeinsamen Fencepoint-Backup; Konsole und Status meldeten `0 placeable transform(s), 2 fence point(s)`. Der anschliessende Smoke-Test endete mit 17 bestandenen, 0 fehlgeschlagenen und 1 erwartungsgemäss übersprungenen Test. Im aktuellen GE-Log traten keine Lua-Fehler auf.
 
 ### T01: Save ohne Pending-IDs
 

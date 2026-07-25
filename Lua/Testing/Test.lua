@@ -622,11 +622,29 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         assertTrue(resultXml ~= nil, "Could not reload husbandry fence-point result XML")
         assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(0)#end"), "12.500 0.000 0.000", "Previous husbandry segment end was not saved")
         assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(1)#start"), "12.500 0.000 0.000", "Next husbandry segment start was not saved")
-        resultXml:setString(entryKey .. ".newFence.segment(0)#end", "2.750 0.000 0.000")
+        resultXml:delete()
+
+        entry.fenceControlPoints[2].position = "2.750 0.000 0.000"
+        husbandryEntry.husbandryFenceControlPoints[2].position = "12.750 0.000 0.000"
+        local batchSaved, batchResult = toolkit:saveFencePointGroupsToXml({
+            {entry = entry, auxiliary = false},
+            {entry = husbandryEntry, auxiliary = true}
+        })
+        assertTrue(batchSaved, "Multi-fence batch save failed: " .. tostring(batchResult))
+        assertEqual(batchResult.saved, 2, "Unexpected multi-fence batch point count")
+        assertEqual(batchResult.groups, 2, "Unexpected multi-fence batch group count")
+        assertTrue(not string.isNilOrWhitespace(batchResult.backupFilename) and fileExists(batchResult.backupFilename), "Multi-fence batch backup was not created")
+        table.insert(filesToDelete, batchResult.backupFilename)
+
+        resultXml = XMLFile.load("mptMultiFencePointResult", filename)
+        assertTrue(resultXml ~= nil, "Could not reload multi-fence result XML")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(0)#end"), "2.750 0.000 0.000", "Multi-fence save omitted normal fence point")
+        assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(0)#end"), "12.750 0.000 0.000", "Multi-fence save omitted husbandry fence point")
+        resultXml:setString(entryKey .. ".newFence.segment(0)#end", "3.000 0.000 0.000")
         resultXml:save()
         resultXml:delete()
 
-        entry.fenceControlPoints[2].position = "2.250 0.000 0.000"
+        entry.fenceControlPoints[2].position = "2.900 0.000 0.000"
         local conflictSaved, conflictError = toolkit:saveFencePointsToXml(entry, false)
         assertTrue(not conflictSaved, "Fence-point save ignored externally changed coordinates")
         assertTrue(tostring(conflictError):find("changed externally", 1, true) ~= nil, "Fence-point conflict diagnostic is missing")
@@ -1275,6 +1293,15 @@ function MPTTest:testFenceControlPointModel()
     assertTrue(points[4].editable, "Normal-fence gate end point is not editable")
     assertEqual(points[4].gateSegmentIndex, 3, "Gate end point has no gate-segment link")
     assertEqual(points[4].gatePartnerPointIndex, 3, "Gate end point has wrong partner")
+
+    local movedPointNode = createTransformGroup("MPT_FencePointSelectionIndependentTest")
+    setTranslation(movedPointNode, 2.5, 0, 0)
+    points[2].node = movedPointNode
+    local movedEntry = {fenceControlPoints = points}
+    assertEqual(#MPTFencePreview.getMovedScenePoints(movedEntry, false), 1, "Moved fence point detection unexpectedly depended on selection state")
+    assertEqual(#MPTFencePreview.getPendingXmlPoints(movedEntry, false), 0, "Raw Scenegraph movement unexpectedly required prior preview adoption")
+    delete(movedPointNode)
+    points[2].node = nil
 
     local husbandryPoints = MPTFencePreview.buildControlPoints({
         {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},

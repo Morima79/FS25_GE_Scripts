@@ -372,7 +372,7 @@ function MPTUI:buildWindow()
         {label = "Save Selected Changes", callback = function() owner:saveSelectedChangesFromUI() end}
     }, BorderDirection.BOTTOM)
     addButtonGroup("All Placeables", MPTUI.BUTTON_GROUP_COLORS.all, {
-        {label = "Save All Transforms", callback = function() owner:syncAllFromUI() end},
+        {label = "Save All Changes", callback = function() owner:syncAllFromUI() end},
         {label = "Clear All Previews", callback = function() owner:clearTemporaryPreviewNodes(true) end},
         {label = "Update Dependencies", callback = function() owner:CheckDependencies() end}
     }, BorderDirection.NONE)
