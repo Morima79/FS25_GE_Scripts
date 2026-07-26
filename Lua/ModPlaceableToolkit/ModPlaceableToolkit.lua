@@ -698,10 +698,8 @@ function ModPlaceableToolkit:selectPlaceableFromUI(runtimeKey)
     local node = self.previewNodesByRuntimeKey[runtimeKey]
     if node ~= nil and entityExists(node) then
         local entry = self.placeablesByRuntimeKey[runtimeKey]
-        local selectionNode = entry ~= nil and entry.isFence and getChild(node, "fenceSelection") or node
-        if selectionNode == nil or selectionNode == 0 then selectionNode = node end
-        self:selectScenegraphNodeFromUI(selectionNode)
-        self:setUIStatus(entry ~= nil and entry.isFence and ("Fence preview selected (read-only): " .. tostring(runtimeKey)) or ("Selected placeable " .. tostring(runtimeKey)))
+        self:selectScenegraphNodeFromUI(node)
+        self:setUIStatus(entry ~= nil and entry.isFence and ("Fence preview selected: " .. tostring(runtimeKey)) or ("Selected placeable " .. tostring(runtimeKey)))
         return true
     end
     self:setUIStatus("Placeable is not loaded: " .. tostring(runtimeKey))
@@ -942,7 +940,7 @@ end
 
 function ModPlaceableToolkit:syncAllFromUI()
     local changes = self:collectUnsavedPreviewChanges()
-    if #changes.transforms == 0 and changes.fencePointChangeCount == 0 then
+    if #changes.transforms == 0 and changes.fencePointChangeCount == 0 and #changes.fenceTransformErrors == 0 then
         self:setUIStatus("No changed placeable transforms or fence points found")
         return true
     end
@@ -1690,8 +1688,10 @@ end
 
 function ModPlaceableToolkit:promptSaveSelectedFencePoints()
     local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
-    if selectedNode == nil or selectedNode == 0 or not M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint")) then
-        self:setUIStatus("Select one fence control point first")
+    local selectedPoint = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint"))
+    local selectedFence = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePreview"))
+    if not selectedPoint and not selectedFence then
+        self:setUIStatus("Select one fence or fence control point first")
         return false
     end
     local runtimeKey = getUserAttribute(selectedNode, "mptRuntimeKey")
@@ -1707,11 +1707,25 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
         self:setUIStatus("Fence entry could not be found")
         return false
     end
+    local wrapper = self.previewNodesByRuntimeKey[runtimeKey]
+    local wholeFenceMove, wholeFenceMoveError = MPTFencePreview.getWholeFenceMove(
+        wrapper,
+        auxiliary,
+        auxiliary and entry.husbandryFenceSegmentChainValid or entry.fenceSegmentChainValid
+    )
+    if wholeFenceMoveError ~= nil then
+        self:setUIStatusSilent("Fence save failed; see console")
+        printError("ModPlaceableToolkit: Fence save failed: " .. tostring(wholeFenceMoveError))
+        return false
+    end
     local pendingPoints = MPTFencePreview.getPendingXmlPoints(entry, auxiliary)
     local movedPoints = MPTFencePreview.getMovedScenePoints(entry, auxiliary)
     local changedPoints = {}
     for _, point in ipairs(pendingPoints) do changedPoints[point] = true end
     for _, moved in ipairs(movedPoints) do changedPoints[moved.point] = true end
+    if wholeFenceMove ~= nil then
+        for _, point in ipairs(entry.fenceControlPoints or {}) do changedPoints[point] = true end
+    end
     local changedPointCount = 0
     for _ in pairs(changedPoints) do changedPointCount = changedPointCount + 1 end
     if changedPointCount == 0 then
@@ -1719,7 +1733,8 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
         return true
     end
 
-    YesNoDialog.show("Save fence points?", string.format("Save %d changed fence point(s) to placeables.xml?\n\nMoved points are adopted automatically. Original coordinates are verified and an XML backup is created first.", changedPointCount), function(yes)
+    local wholeFenceText = wholeFenceMove ~= nil and "\n\nThe complete normal fence translation will be applied to every segment." or ""
+    YesNoDialog.show("Save fence points?", string.format("Save %d changed fence point(s) to placeables.xml?%s\n\nMoved points are adopted automatically. Original coordinates are verified and an XML backup is created first.", changedPointCount, wholeFenceText), function(yes)
         if not yes then return end
         if #movedPoints > 0 then
             local adopted, adoptError = self:adoptMovedFencePoints({
@@ -1731,6 +1746,18 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
             if not adopted then
                 self:setUIStatusSilent("Fence point save failed; see console")
                 printError("ModPlaceableToolkit: Fence point adoption failed: " .. tostring(adoptError))
+                return
+            end
+        end
+        if wholeFenceMove ~= nil then
+            local adopted, adoptError = self:adoptMovedWholeFences({
+                movedWholeFenceGroups = {
+                    {entry = entry, auxiliary = false, wrapper = wrapper, move = wholeFenceMove}
+                }
+            })
+            if not adopted then
+                self:setUIStatusSilent("Fence save failed; see console")
+                printError("ModPlaceableToolkit: Complete fence movement failed: " .. tostring(adoptError))
                 return
             end
         end
@@ -1749,7 +1776,9 @@ end
 
 function ModPlaceableToolkit:saveSelectedChangesFromUI()
     local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
-    if selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint")) then
+    if selectedNode ~= nil and selectedNode ~= 0
+        and (M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint"))
+            or M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePreview"))) then
         return self:promptSaveSelectedFencePoints()
     end
     return self:syncSelectedFromUI()
@@ -2070,8 +2099,11 @@ function ModPlaceableToolkit:collectUnsavedPreviewChanges()
         transforms = {},
         pendingFenceGroups = {},
         movedFenceGroups = {},
+        movedWholeFenceGroups = {},
+        fenceTransformErrors = {},
         pendingFencePointCount = 0,
         movedScenePointCount = 0,
+        movedWholeFenceCount = 0,
         fencePointChangeCount = 0
     }
     local changedFencePoints = {}
@@ -2093,6 +2125,31 @@ function ModPlaceableToolkit:collectUnsavedPreviewChanges()
         }
         for _, variant in ipairs(variants) do
             if variant.enabled then
+                local variantRuntimeKey = variant.auxiliary and (entry.runtimeKey .. ":husbandryFence") or entry.runtimeKey
+                local wrapper = self.previewNodesByRuntimeKey[variantRuntimeKey]
+                local wholeFenceMove, transformError = MPTFencePreview.getWholeFenceMove(
+                    wrapper,
+                    variant.auxiliary,
+                    variant.auxiliary and entry.husbandryFenceSegmentChainValid or entry.fenceSegmentChainValid
+                )
+                if transformError ~= nil then
+                    table.insert(changes.fenceTransformErrors, {
+                        entry = entry,
+                        auxiliary = variant.auxiliary,
+                        message = transformError
+                    })
+                elseif wholeFenceMove ~= nil then
+                    changes.movedWholeFenceCount = changes.movedWholeFenceCount + 1
+                    table.insert(changes.movedWholeFenceGroups, {
+                        entry = entry,
+                        auxiliary = false,
+                        wrapper = wrapper,
+                        move = wholeFenceMove
+                    })
+                    for _, point in ipairs(entry.fenceControlPoints or {}) do
+                        changedFencePoints[point] = true
+                    end
+                end
                 local movedPoints = MPTFencePreview.getMovedScenePoints(entry, variant.auxiliary)
                 if #movedPoints > 0 then
                     changes.movedScenePointCount = changes.movedScenePointCount + #movedPoints
@@ -2152,8 +2209,43 @@ function ModPlaceableToolkit:adoptMovedFencePoints(changes)
     return true, adoptedPointCount
 end
 
+function ModPlaceableToolkit:adoptMovedWholeFences(changes)
+    local adoptedPointCount = 0
+    for _, group in ipairs(changes.movedWholeFenceGroups or {}) do
+        if group.auxiliary then
+            return false, "Whole-fence movement is only supported for normal newFence fences"
+        end
+        local wrapper, fenceXml, definition, options, resolveError = resolveFencePreviewEditContext(self, group.entry, false)
+        if wrapper == nil then
+            return false, string.format("%s: %s", tostring(group.entry.runtimeKey), tostring(resolveError))
+        end
+        options.selectionNode = group.wrapper
+        local adopted, warnings, changedPointCount = MPTFencePreview.adoptWholeFenceMove(
+            self,
+            group.entry,
+            wrapper,
+            fenceXml,
+            definition,
+            options,
+            group.move
+        )
+        if not adopted then
+            return false, string.format("%s: %s", tostring(group.entry.runtimeKey), tostring(warnings))
+        end
+        adoptedPointCount = adoptedPointCount + (changedPointCount or 0)
+        for _, warning in ipairs(warnings or {}) do
+            printWarning(string.format("ModPlaceableToolkit: %s (%s)", warning, tostring(fenceXml)))
+        end
+    end
+    return true, adoptedPointCount
+end
+
 function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     options = options or {}
+    if #(changes.fenceTransformErrors or {}) > 0 then
+        local firstError = changes.fenceTransformErrors[1]
+        return false, string.format("%s: %s", tostring(firstError.entry.runtimeKey), tostring(firstError.message))
+    end
     local adoptedFencePoints = 0
     if changes.movedScenePointCount > 0 then
         local adopted, adoptResult = self:adoptMovedFencePoints(changes)
@@ -2161,6 +2253,15 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
             return false, "Moved fence points could not be adopted: " .. tostring(adoptResult)
         end
         adoptedFencePoints = adoptResult or 0
+        changes = self:collectUnsavedPreviewChanges()
+    end
+    local adoptedWholeFencePoints = 0
+    if changes.movedWholeFenceCount > 0 then
+        local adopted, adoptResult = self:adoptMovedWholeFences(changes)
+        if not adopted then
+            return false, "Complete fence movement could not be adopted: " .. tostring(adoptResult)
+        end
+        adoptedWholeFencePoints = adoptResult or 0
         changes = self:collectUnsavedPreviewChanges()
     end
 
@@ -2212,6 +2313,7 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
         transforms = savedTransforms,
         fencePoints = savedFencePoints,
         adoptedFencePoints = adoptedFencePoints,
+        adoptedWholeFencePoints = adoptedWholeFencePoints,
         transformBackupFilename = transformBackupFilename,
         fenceBackupFilename = fenceBackupFilename
     }

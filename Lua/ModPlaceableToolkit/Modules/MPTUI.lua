@@ -50,7 +50,7 @@ end
 
 function MPTUI:getEntryStatus(entry)
     local status = entry.status or {}
-    if status.duplicateUniqueId or status.missingMod or status.missingXml then
+    if status.duplicateUniqueId or status.missingMod or status.missingXml or status.invalidFenceSegments then
         return "error", "ERROR"
     end
     if status.missingUniqueId then

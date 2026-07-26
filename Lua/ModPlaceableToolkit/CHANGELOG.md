@@ -4,6 +4,10 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-07-26
 
+- **Removed:** Den redundanten `fenceSelection`-Hilfsnode entfernt; der Toolkit-Tree wählt den am ersten Segmentstart liegenden Fence-Wrapper direkt aus.
+- **Changed:** Fence-Preview-Wrapper liegen am `start`-Punkt des ersten Segments; Geometrie und Fencepoints verwenden intern relative Koordinaten, während die absoluten XML-Koordinaten unverändert bleiben.
+- **Added:** Normale `newFence`-Zäune können über ihren Preview-Wrapper vollständig verschoben werden; alle Segmentpunkte werden über den bestehenden konfliktgeprüften Backup-Workflow in `placeables.xml` gespeichert. Stallzäune sowie Rotation und Skalierung des Wrappers bleiben ausgeschlossen.
+- **Added:** Zusammenhängende `newFence`- und Stallzaun-Segmente werden auf übereinstimmende innere `end`-/`start`-Koordinaten geprüft und bei Abweichungen als konkrete Validierungsfehler markiert.
 - **Added:** Der Wert aus `<customImage filename="..." />` wird als GIANTS-kompatibles String-Benutzerattribut `customImageFilename` an temporäre Vorschauen, Zaunvorschauen und bestehende Preplaced-Placeables übernommen.
 - **Added:** Statische I3D-Dateien aus `dynamicallyLoadedParts` werden als nicht speicherbare Visualisierungsgruppen am jeweiligen Placeable geladen; Effekt-I3Ds werden gefiltert und fehlerhafte Parts blockieren die übrigen Einträge nicht.
 - **Fixed:** Das Abbrechen des Dateidialogs für `Add Placeable (Reference)` und `Add Placeable (Import)` öffnet keine leere Fehlermeldung mehr.
