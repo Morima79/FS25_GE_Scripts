@@ -4,6 +4,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-07-26
 
+- **Changed:** XML-relevante Benutzerattribute temporärer Mod-Placeables werden zentral und typisiert angelegt sowie bei `Save Selected Changes`, `Save All Changes`, Clear und Close mit dem passenden `placeables.xml`-Eintrag abgeglichen; Identitäts- und Herkunftsattribute bleiben davon ausgeschlossen.
+- **Fixed:** Neue Mod-Placeables schreiben `boughtWithFarmlandOverwrite="true"` sofort in ihren XML-Eintrag. Boolean-Werte `false`, leere optionale Strings und `farmId=-1` werden beim Speichern aus der XML entfernt, während die editierbaren Benutzerattribute im Scenegraph erhalten bleiben.
 - **Fixed:** Temporäre Mod-Placeables erhalten das editierbare Scenegraph-Benutzerattribut `boughtWithFarmlandOverwrite` auch ohne vorhandenen XML-Wert mit dem Standardwert `true`; ein ausdrücklich gespeichertes `false` bleibt erhalten.
 - **Fixed:** Transformänderungen um genau einen gespeicherten Tausendstel-Schritt, beispielsweise `71.803` auf `71.802`, werden anhand des dreistelligen Speicherformats erkannt; Rotationen verwenden entsprechend eine halbe Tausendstelgrad-Schwelle.
 - **Changed:** Bei jedem Placeable-Transform-Sync werden die gültigen Positionen und Rotationen aller XML-Einträge in derselben gesicherten Speicheroperation auf ein einheitliches Format mit drei Dezimalstellen normalisiert; die fachliche Änderungszählung umfasst weiterhin nur tatsächlich geänderte Transforms und ein identischer Folgesync bleibt unverändert.

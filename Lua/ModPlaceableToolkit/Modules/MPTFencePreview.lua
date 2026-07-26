@@ -823,6 +823,7 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
         xmlFilename = entry.filename,
         placeablesXmlIndex = entry.index,
         sourceType = entry.sourceType,
+        metadataEditable = false,
         displayName = entry.displayName,
         nameL10nKey = entry.nameL10nKey,
         customImageFilename = entry.customImageFilename

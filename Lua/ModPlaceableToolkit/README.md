@@ -79,7 +79,8 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
      - `uniqueId` (Join-Key)
      - `modName`
      - `modPlaceableXml` (relativer Pfad im Mod, z. B. `xml/shelter.xml`)
-     - `boughtWithFarmlandOverwrite` (standardmässig `true`, wenn kein XML-Wert vorhanden ist)
+     - `boughtWithFarmlandOverwrite`, `canBeDeletedOverwrite` und `farmId`
+     - `displayName`, `nameL10nKey` und `customImageFilename`
      - `mptTemporary`, `mptPreviewOnly` und `mptSourceType`
 4. Im GIANTS Editor ausrichten (verschieben/rotieren).
 5. **Update Position/Rotation** ausführen  
@@ -103,14 +104,27 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
 - Das Tool verwendet `XMLFile.load(...):save()` (GIANTS-Standardmechanismus).
 - Kommentare bleiben in der Praxis erhalten; **Leerzeilen/Formatierung** können sich ändern.
 - **Attribut-Reihenfolge:** Damit die Ausgabe stabil bleibt, werden Attribute beim Erstellen **explizit in fester Reihenfolge gesetzt** (kein `pairs(attrs)`).
-- Bei bereits existierendem Eintrag (gleiche `uniqueId`) werden **nur `position` und `rotation`** überschrieben. Sub-Tags bleiben erhalten.
+- Bei bereits existierendem Eintrag (gleiche `uniqueId`) werden Transform und editierbare Metadaten abgeglichen. Nicht zugeordnete Attribute und Sub-Tags bleiben erhalten.
+- XML-relevante Scenegraph-Benutzerattribute werden zentral zugeordnet:
+
+  | Scenegraph-Benutzerattribut | `placeables.xml` |
+  | --------------------------- | ---------------- |
+  | `boughtWithFarmlandOverwrite` | `#boughtWithFarmlandOverwrite` |
+  | `canBeDeletedOverwrite` | `#canBeDeletedOverwrite` |
+  | `farmId` | `#farmId` |
+  | `displayName` | `#name` |
+  | `nameL10nKey` | `#nameL10nKey` |
+  | `customImageFilename` | `.customImage#filename` |
+
+- Boolean-Benutzerattribute bleiben im Scenegraph vorhanden. In `placeables.xml` werden sie nur bei `true` geschrieben und bei `false` entfernt. Leere optionale Strings und `farmId=-1` werden ebenfalls nicht in die XML geschrieben.
+- `uniqueId`, `modName`, `xmlFilename`, `modPlaceableXml`, `placeablesXmlIndex`, `mptRuntimeKey` und `mptSourceType` dienen Identität und Herkunft; sie werden nicht als frei editierbare Metadaten zurückgeschrieben.
 - Für echte Preplaced-Einträge lässt `Save Selected Changes` Position und Rotation vollständig unverändert. `boughtWithFarmlandOverwrite` wird dagegen weiterhin aus dem Scenegraph-Benutzerattribut in den bestehenden XML-Eintrag übernommen. Deren Scenegraph-Transform wird über die Map-I3D verwaltet.
 - `Save Selected Changes` verwendet keine Erfolgsfenster. Statuszeile und Konsole nennen die gespeicherten Werte oder melden, dass keine XML-Änderung erforderlich war.
 - Jeder schreibende Placeables-Workflow erstellt vor dem ersten XML-Zugriff ein Backup `placeables_bak_<timestamp>.xml`.
 - Das Backup-Verzeichnis ist in der dritten Pfadzeile der Oberfläche wählbar. Pro gewähltem Ordner bleiben höchstens die zehn neuesten Toolkit-Backups erhalten; Fehler beim Aufräumen werden als Warnung protokolliert und löschen das neue Backup nicht.
-- `Save All Changes` erkennt geänderte Placeable-Transforms und verschobene Fencepoints in allen geladenen Zäunen. Fencepoints werden unabhängig von der aktuellen Auswahl automatisch übernommen und gemeinsam mit einem XML-Backup gespeichert.
+- `Save All Changes` erkennt geänderte Placeable-Transforms, editierbare Metadaten und verschobene Fencepoints. Fencepoints werden unabhängig von der aktuellen Auswahl automatisch übernommen und gemeinsam mit einem XML-Backup gespeichert.
 - `Update Fence Preview` bleibt optional und dient dazu, die geänderte Zaungeometrie vor dem Speichern visuell zu kontrollieren. `Save Selected Changes`, `Save All Changes`, Close und `Clear All Previews` können rohe Fencepoint-Bewegungen direkt übernehmen.
-- Beim Schliessen des Toolkit-Fensters werden erkannte Placeable-Transform- und Fencepoint-Änderungen gemeinsam zum Speichern angeboten.
+- Beim Schliessen des Toolkit-Fensters werden erkannte Placeable-Transform-, Metadaten- und Fencepoint-Änderungen gemeinsam zum Speichern angeboten.
 - Der Validate-Button führt ausschließlich einen read-only Scan aus. Reparaturen benötigen eine separate Einzelbestätigung.
 
 ## Pfad- und Parent-Auflösung

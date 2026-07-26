@@ -448,6 +448,11 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         xmlFile:setString("placeables.placeable(0)#position", "0 0 0")
         xmlFile:setString("placeables.placeable(0)#rotation", "0 0 0")
         xmlFile:setString("placeables.placeable(0)#name", "Keep metadata")
+        xmlFile:setBool("placeables.placeable(0)#boughtWithFarmlandOverwrite", false)
+        xmlFile:setBool("placeables.placeable(0)#canBeDeletedOverwrite", true)
+        xmlFile:setInt("placeables.placeable(0)#farmId", 7)
+        xmlFile:setString("placeables.placeable(0)#nameL10nKey", "oldNameKey")
+        xmlFile:setString("placeables.placeable(0).customImage#filename", "$mapdir$/old.dds")
         xmlFile:setString("placeables.placeable(1)#modName", "FS25_Untouched")
         xmlFile:setString("placeables.placeable(1)#filename", "$moddir$FS25_Untouched/test.xml")
         xmlFile:setString("placeables.placeable(1)#uniqueId", "normalizationOnly")
@@ -491,6 +496,45 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         assertTrue(updated and not changed, "Repeated normalized transform sync reported another change")
         assertEqual(normalizedEntryCount, 0, "Repeated sync normalized XML transforms again")
         assertEqual(M79Utils.fmtRotDeg(0, M79Utils.degToRad(12.3456), 0), "0.000 12.346 0.000", "Scenegraph rotation was not formatted with three decimals")
+
+        local metadataChanged
+        updated, changed, normalizedEntryCount, metadataChanged = toolkit:upsertPlaceableByUniqueIdXML({
+            uniqueId = "phase5Test",
+            position = "1.235 2.000 0.000",
+            rotation = "4.568 5.000 6.000",
+            boughtWithFarmlandOverwrite = true,
+            canBeDeletedOverwrite = false,
+            farmId = -1,
+            displayName = "",
+            nameL10nKey = "newNameKey",
+            customImageFilename = ""
+        }, {skipReload = true, existingOnly = true, syncMetadata = true})
+        assertTrue(updated and not changed and metadataChanged, "Metadata-only sync did not report the XML change")
+        assertEqual(normalizedEntryCount, 0, "Metadata-only sync unexpectedly normalized transforms")
+
+        local metadataXml = XMLFile.load("mptPhase5MetadataResult", filename)
+        assertTrue(metadataXml ~= nil, "Could not reload metadata sync test XML")
+        assertTrue(metadataXml:getBool("placeables.placeable(0)#boughtWithFarmlandOverwrite", false), "True boolean metadata was not written")
+        assertTrue(not metadataXml:hasProperty("placeables.placeable(0)#canBeDeletedOverwrite"), "False boolean metadata remained in XML")
+        assertTrue(not metadataXml:hasProperty("placeables.placeable(0)#farmId"), "Default farmId remained in XML")
+        assertTrue(not metadataXml:hasProperty("placeables.placeable(0)#name"), "Empty display name remained in XML")
+        assertEqual(metadataXml:getString("placeables.placeable(0)#nameL10nKey"), "newNameKey", "nameL10nKey was not synchronized")
+        assertTrue(not metadataXml:hasProperty("placeables.placeable(0).customImage#filename"), "Empty custom image filename remained in XML")
+        metadataXml:delete()
+
+        updated, changed, normalizedEntryCount, metadataChanged = toolkit:upsertPlaceableByUniqueIdXML({
+            uniqueId = "phase5Test",
+            position = "1.235 2.000 0.000",
+            rotation = "4.568 5.000 6.000",
+            boughtWithFarmlandOverwrite = true,
+            canBeDeletedOverwrite = false,
+            farmId = -1,
+            displayName = "",
+            nameL10nKey = "newNameKey",
+            customImageFilename = ""
+        }, {skipReload = true, existingOnly = true, syncMetadata = true})
+        assertTrue(updated and not changed and not metadataChanged, "Repeated metadata sync reported another change")
+        assertEqual(normalizedEntryCount, 0, "Repeated metadata sync normalized transforms again")
     end)
     toolkit.settings.placeablesConfigFilename = originalFilename
     deleteTestFiles({filename, backupFilename})
@@ -566,6 +610,15 @@ function MPTTest:testPreplacedTransformSyncIsBlocked(toolkit)
         assertEqual(position, "1 2 3", "Preplaced position was modified")
         assertEqual(rotation, "4 5 6", "Preplaced rotation was modified")
         assertTrue(bought, "boughtWithFarmlandOverwrite was not updated")
+
+        setUserAttribute(node, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, false)
+        synchronized, syncError, changed, backupFilename = toolkit:syncSelectedPreplacedMetadata(entry, node)
+        assertTrue(synchronized and changed, "False preplaced metadata was not synchronized: " .. tostring(syncError))
+        assertTrue(not M79Utils.toBool(getUserAttribute(node, "boughtWithFarmlandOverwrite")), "False preplaced user attribute was removed or changed")
+        local falseResultXml = XMLFile.load("mptPreplacedMetadataFalseResult", filename)
+        assertTrue(falseResultXml ~= nil, "Could not reload false preplaced metadata result")
+        assertTrue(not falseResultXml:hasProperty("placeables.placeable(0)#boughtWithFarmlandOverwrite"), "False preplaced boolean remained in XML")
+        falseResultXml:delete()
     end)
 
     toolkit.selectedPlaceableRuntimeKey = original.selectedPlaceableRuntimeKey
@@ -912,6 +965,9 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
             modPlaceableXml = "placeable.xml",
             xmlFilename = "$moddir$FS25_MPT_Test/placeable.xml",
             customImageFilename = "$mapdir$/textures/mptPreviewTest.dds",
+            xmlMetadata = {
+                customImageFilename = "$mapdir$/textures/mptPreviewTest.dds"
+            },
             placeablesXmlIndex = 0
         }, i3dNode)
 
@@ -922,11 +978,18 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         assertEqual(getUserAttribute(preview, "mptSourceType"), "mod", "Preview source type differs")
         assertEqual(getUserAttribute(preview, "customImageFilename"), "$mapdir$/textures/mptPreviewTest.dds", "Preview customImage filename differs")
         assertTrue(M79Utils.toBool(getUserAttribute(preview, "boughtWithFarmlandOverwrite")), "Mod preview has no true boughtWithFarmlandOverwrite default")
+        assertTrue(getUserAttribute(preview, "canBeDeletedOverwrite") ~= nil, "Mod preview has no canBeDeletedOverwrite user attribute")
+        assertEqual(getUserAttribute(preview, "farmId"), -1, "Mod preview has no default farmId user attribute")
+        assertEqual(getUserAttribute(preview, "displayName"), "", "Mod preview has no empty displayName user attribute")
+        assertEqual(getUserAttribute(preview, "nameL10nKey"), "", "Mod preview has no empty nameL10nKey user attribute")
         MPTPreviewManager.applyPreviewAttributes(preview, {
             sourceType = "mod",
             boughtWithFarmlandOverwrite = false
         })
         assertTrue(not M79Utils.toBool(getUserAttribute(preview, "boughtWithFarmlandOverwrite")), "Explicit false boughtWithFarmlandOverwrite was overwritten")
+        assertTrue(not MPTPlaceableMetadata.differsFromEntry({sourceType = "mod", xmlMetadata = {}}, preview), "False/default metadata differs from an XML entry without optional attributes")
+        setUserAttribute(preview, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, true)
+        assertTrue(MPTPlaceableMetadata.differsFromEntry({sourceType = "mod", xmlMetadata = {}}, preview), "Changed metadata was not detected")
 
         local root = MPTPreviewManager.getTemporaryRoot()
         assertTrue(root ~= nil, "Temporary root was not created")
