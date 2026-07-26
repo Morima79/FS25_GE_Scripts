@@ -16,8 +16,8 @@ local function startsWithPath(filename, directory)
     return string.sub(string.lower(normalizedFilename), 1, #normalizedDirectory) == string.lower(normalizedDirectory)
 end
 
-local function rememberPlaceableFilename(toolkit, settingKey, filename)
-    toolkit.settings[settingKey] = M79Utils.normalizeSlashes(filename)
+local function rememberPlaceableDirectory(toolkit, settingKey, filename)
+    toolkit.settings[settingKey] = MPTPlaceableCreator.getDialogDirectory(filename)
     toolkit:saveSettings()
 end
 
@@ -39,7 +39,7 @@ end
 function MPTPlaceableCreator.getDialogStartPath(toolkit, settingKey, firstFallback, secondFallback)
     local lastFilename = toolkit.settings[settingKey]
     if not isBlank(lastFilename) then
-        return lastFilename
+        return MPTPlaceableCreator.getDialogDirectory(lastFilename)
     end
     if not isBlank(firstFallback) then
         return firstFallback
@@ -408,7 +408,7 @@ function MPTPlaceableCreator.addModPlaceableFromUI(toolkit)
         reportCreatorError(toolkit, "Add Mod Placeable failed", classifyError)
         return false
     end
-    rememberPlaceableFilename(toolkit, settingKey, filename)
+    rememberPlaceableDirectory(toolkit, settingKey, filename)
 
     local ok, result = appendModPlaceable(toolkit, selected)
     if not ok then
@@ -439,14 +439,14 @@ local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
     )
     local xmlFilename = openFileDialog(startPath, "Placeable XML File|*.xml")
     if isBlank(xmlFilename) then
-        return false
+        return nil
     end
 
     local gameXmlFilename, sourceType, convertError = MPTPlaceableCreator.convertPreplacedPath(toolkit, xmlFilename)
     if gameXmlFilename == nil then
         return false, convertError
     end
-    rememberPlaceableFilename(toolkit, settingKey, xmlFilename)
+    rememberPlaceableDirectory(toolkit, settingKey, xmlFilename)
 
     local definition, definitionError = MPTPathResolver.resolvePlaceableDefinition(xmlFilename, {
         sourceType = sourceType,
@@ -546,6 +546,9 @@ function MPTPlaceableCreator.promptAddPreplacedPlaceable(toolkit, isReferenced)
     ), function(yes)
         if not yes then return end
         local ok, nodeOrError, uniqueId, backupFilename = createPreplacedPlaceable(toolkit, isReferenced, parentNode)
+        if ok == nil then
+            return
+        end
         if not ok then
             reportCreatorError(toolkit, "Add Placeable failed", nodeOrError)
             return
