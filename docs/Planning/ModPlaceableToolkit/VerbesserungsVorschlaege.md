@@ -65,7 +65,7 @@ Zaun
 - kann man die position- und rotation-nummern konsequent auf drei stellen runden? damit bei alles speichern nicht immer wieder mehr gespeichert wird als wiklich geändert wurde. Wenn eine neue noch unbekannte placeable.xml das erste mal vom toolkit bearbeitet wird, werden dann beim ersten speichern die postions und ratationszahlen normalisiert.
 - Zaun segment Validierung einführen, prüfen on innere Segmente gleiche end und startpunkte haben.
 
-### i3d aus dynamicallyLoadedParts laden
+### **Fixed** i3d aus dynamicallyLoadedParts laden
 
 - im dem Objekt xml (fileName) prüfen ob `dynamicallyLoadedParts` vorhanden ist
 - wenn ja die enthaltenen `dynamicallyLoadedPart` lesen und die i3d pfade korrekt auflösen

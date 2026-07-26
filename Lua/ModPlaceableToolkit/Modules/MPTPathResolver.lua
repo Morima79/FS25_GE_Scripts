@@ -281,6 +281,47 @@ local function appendUnique(target, values)
     end
 end
 
+local function appendDynamicallyLoadedParts(target, values)
+    for _, value in ipairs(values or {}) do
+        value.index = #target
+        table.insert(target, value)
+    end
+end
+
+local function readDynamicallyLoadedParts(xmlId, xmlFilename, context)
+    local parts = {}
+    local index = 0
+    local key = string.format("placeable.dynamicallyLoadedParts.dynamicallyLoadedPart(%d)", index)
+    while hasXMLProperty(xmlId, key) do
+        local rawFilename = getXMLString(xmlId, key .. "#filename")
+        local partContext = {}
+        for contextKey, value in pairs(context or {}) do
+            partContext[contextKey] = value
+        end
+        partContext.relativeBaseDirectory = M79Utils.dirname(xmlFilename)
+
+        local resolvedFilename, _, resolveError = MPTPathResolver.resolveFile(rawFilename, partContext)
+        table.insert(parts, {
+            index = index,
+            key = key,
+            rawFilename = rawFilename,
+            filename = resolvedFilename,
+            resolveError = resolveError,
+            node = getXMLString(xmlId, key .. "#node") or "0",
+            linkNode = getXMLString(xmlId, key .. "#linkNode") or "0>",
+            position = getXMLString(xmlId, key .. "#position"),
+            rotationNode = getXMLString(xmlId, key .. "#rotationNode"),
+            rotation = getXMLString(xmlId, key .. "#rotation"),
+            shaderParameterName = getXMLString(xmlId, key .. "#shaderParameterName"),
+            shaderParameter = getXMLString(xmlId, key .. "#shaderParameter")
+        })
+
+        index = index + 1
+        key = string.format("placeable.dynamicallyLoadedParts.dynamicallyLoadedPart(%d)", index)
+    end
+    return parts
+end
+
 function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
     context = context or {}
     state = state or {visited = {}, depth = 0, chain = {}}
@@ -317,6 +358,7 @@ function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
     local parentFilename = getXMLString(xmlId, "placeable.parentFile#xmlFilename")
     local deletedNodes = readDeletedNodes(xmlId)
     local i3dMappings = readI3DMappings(xmlId)
+    local dynamicallyLoadedParts = readDynamicallyLoadedParts(xmlId, normalizedXml, context)
     local rawI3DFilename = getXMLString(xmlId, "placeable.base.filename")
     delete(xmlId)
 
@@ -339,6 +381,7 @@ function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
         end
         appendUnique(definition.deletedNodes, deletedNodes)
         mergeMappings(definition.i3dMappings, i3dMappings)
+        appendDynamicallyLoadedParts(definition.dynamicallyLoadedParts, dynamicallyLoadedParts)
         definition.childXmlFilename = normalizedXml
         if not isBlank(displayName) then
             definition.displayName = displayName
@@ -367,6 +410,7 @@ function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
         displayName = displayName,
         deletedNodes = deletedNodes,
         i3dMappings = i3dMappings,
+        dynamicallyLoadedParts = dynamicallyLoadedParts,
         inheritanceChain = state.chain
     }
     return definition, nil
@@ -374,6 +418,9 @@ end
 
 local function resolveNodePath(i3dRoot, nodePath)
     local relativeNodePath = tostring(nodePath):match("^%d+>(.*)$") or tostring(nodePath)
+    if relativeNodePath == "" and tostring(nodePath):find(">", 1, true) ~= nil then
+        return i3dRoot
+    end
     if relativeNodePath == ""
         or relativeNodePath:match("^%d") == nil
         or relativeNodePath:match("%d$") == nil
@@ -391,6 +438,14 @@ local function resolveNodePath(i3dRoot, nodePath)
         node = getChildAt(node, index)
     end
     return node
+end
+
+function MPTPathResolver.resolveI3DNode(i3dRoot, nodePath, i3dMappings)
+    if i3dRoot == nil or i3dRoot == 0 or isBlank(nodePath) then
+        return nil
+    end
+    local resolvedPath = i3dMappings ~= nil and i3dMappings[nodePath] or nil
+    return resolveNodePath(i3dRoot, resolvedPath or nodePath)
 end
 
 local function collectSkinnedMeshBones(i3dRoot)

@@ -1926,7 +1926,7 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
         return true, wrapper
     end
 
-    local i3dRef, dispName = loadXmlAndImportI3dNode(self, entry, nil, modRoot)
+    local i3dRef, dispName, definition = loadXmlAndImportI3dNode(self, entry, nil, modRoot)
     if i3dRef == nil then
         return false, "Placeable XML or I3D could not be loaded"
     end
@@ -1960,6 +1960,7 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
     if rxDeg ~= nil then
         setWorldRotation(wrapper, M79Utils.degToRad(rxDeg), M79Utils.degToRad(ryDeg), M79Utils.degToRad(rzDeg))
     end
+    MPTPreviewManager.loadDynamicallyLoadedParts(wrapper, definition, definition.xmlFilename)
 
     entry.status.previewLoaded = true
     entry.sceneNode = wrapper
@@ -1984,11 +1985,38 @@ function ModPlaceableToolkit:loadAllPlaceablePreviews()
             if ok then loaded = loaded + 1 else failed = failed + 1; printError(string.format("ModPlaceableToolkit: [%s] %s", entry.runtimeKey, tostring(err))) end
         end
     end
+    local dynamicallyLoadedParts = {loaded = 0, alreadyLoaded = 0, filtered = 0, failed = 0}
+    for _, entry in ipairs(self.placeablesCache or {}) do
+        if entry.sceneNode ~= nil and entityExists(entry.sceneNode) then
+            local definitionEntry = entry
+            if entry.isPreplaced then
+                local sceneXmlFilename = getUserAttribute(entry.sceneNode, "xmlFilename")
+                if not string.isNilOrWhitespace(sceneXmlFilename) then
+                    definitionEntry = {}
+                    for key, value in pairs(entry) do
+                        definitionEntry[key] = value
+                    end
+                    definitionEntry.filename = sceneXmlFilename
+                end
+            end
+            if not string.isNilOrWhitespace(definitionEntry.filename) then
+                local definition, resolvedXml = resolveEntryDefinition(self, definitionEntry, nil, nil)
+                if definition ~= nil then
+                    local partSummary = MPTPreviewManager.loadDynamicallyLoadedParts(entry.sceneNode, definition, resolvedXml)
+                    dynamicallyLoadedParts.loaded = dynamicallyLoadedParts.loaded + partSummary.loaded
+                    dynamicallyLoadedParts.alreadyLoaded = dynamicallyLoadedParts.alreadyLoaded + partSummary.alreadyLoaded
+                    dynamicallyLoadedParts.filtered = dynamicallyLoadedParts.filtered + partSummary.filtered
+                    dynamicallyLoadedParts.failed = dynamicallyLoadedParts.failed + partSummary.failed
+                end
+            end
+        end
+    end
     local husbandryFences = self:loadHusbandryFencePreviews()
     self:refreshPreviewNodeIndex()
     print(string.format("ModPlaceableToolkit: startup load finished: %d loaded, %d existing, %d failed", loaded, alreadyLoaded, failed))
     print(string.format("ModPlaceableToolkit: husbandry fences: %d loaded, %d existing, %d failed", husbandryFences.loaded, husbandryFences.alreadyLoaded, husbandryFences.failed))
-    return {loaded = loaded, alreadyLoaded = alreadyLoaded, failed = failed, husbandryFences = husbandryFences}
+    print(string.format("ModPlaceableToolkit: dynamically loaded parts: %d loaded, %d existing, %d filtered, %d failed", dynamicallyLoadedParts.loaded, dynamicallyLoadedParts.alreadyLoaded, dynamicallyLoadedParts.filtered, dynamicallyLoadedParts.failed))
+    return {loaded = loaded, alreadyLoaded = alreadyLoaded, failed = failed, husbandryFences = husbandryFences, dynamicallyLoadedParts = dynamicallyLoadedParts}
 end
 
 -- Position/Rotation für alle ModPlaceables aktualisieren
