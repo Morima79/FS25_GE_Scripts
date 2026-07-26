@@ -72,6 +72,7 @@ Zaun
 - i3d in den temporären Transformgroup laden, dazu eine neue hauptgruppe `dynamicallyLoadedPart` anlegen/verwenden.
 - Diese werden nur zum visualisieren verwendet und werden auch nicht benötigt um etwas zu bearbeiten.
 - Beispiel: `E:\Steam\steamapps\common\Farming Simulator 25\data\placeables\mapEU\brandless\buildings\farmBuildings\farmBuilding01\farmBuilding01Preplaced.xml`
+- Bei Fehler wird die i3d nicht geladen und nur eine Warnung in die Konsole geschrieben und mit dem nächsten Eintrag weitergefahren.
 
 ## Zaunpunkte verschieben
 
