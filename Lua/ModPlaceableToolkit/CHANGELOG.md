@@ -2,6 +2,11 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-07-26
+
+- **Fixed:** Das Abbrechen des Dateidialogs für `Add Placeable (Reference)` und `Add Placeable (Import)` öffnet keine leere Fehlermeldung mehr.
+- **Fixed:** Die drei `Add Placeable`-Dateidialoge speichern und verwenden ihr zuletzt gewähltes Verzeichnis statt des vollständigen XML-Dateinamens; bereits gespeicherte XML-Pfade werden beim Laden bereinigt.
+
 ## 2026-07-25
 
 - **Added:** `Save All Changes` speichert verschobene Fencepoints aus mehreren normalen Zäunen und Stallzäunen gemeinsam, unabhängig von der aktuellen Auswahl.

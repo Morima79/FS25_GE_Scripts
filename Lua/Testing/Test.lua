@@ -1173,18 +1173,18 @@ function MPTTest:testPlaceableCreatorPaths()
     )
     assertEqual(
         MPTPlaceableCreator.getDialogStartPath(dialogToolkit, "lastModPlaceableConfig", "D:/DisplayedMods", "D:/FallbackMap"),
-        "D:/MPTMods/FS25_ModA/mod.xml",
-        "Mod placeable dialog did not use its own remembered path"
+        "D:/MPTMods/FS25_ModA",
+        "Mod placeable dialog did not derive the directory from its own remembered XML path"
     )
     assertEqual(
         MPTPlaceableCreator.getDialogStartPath(dialogToolkit, "lastPreplacedPlaceableConfig", "D:/DisplayedMap/placeables.xml", "D:/FallbackMap"),
-        "D:/MPTMap/placeables/map.xml",
-        "Preplaced dialog did not use its own remembered path"
+        "D:/MPTMap/placeables",
+        "Preplaced dialog did not derive the directory from its own remembered XML path"
     )
     assertEqual(
         MPTPlaceableCreator.getDialogStartPath(dialogToolkit, "lastPlaceableConfig", "D:/DisplayedMap/placeables.xml", "D:/Map"),
-        "D:/MPTMap/config/placeables.xml",
-        "Browse XML dialog did not use its own remembered path"
+        "D:/MPTMap/config",
+        "Browse XML dialog did not derive the directory from its own remembered XML path"
     )
     assertEqual(
         MPTPlaceableCreator.getDialogStartPath({settings = {}}, "lastModPlaceableConfig", "D:/DisplayedMods", "D:/Map"),

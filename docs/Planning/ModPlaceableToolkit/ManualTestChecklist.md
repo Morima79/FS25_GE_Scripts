@@ -18,28 +18,28 @@ Ergebniskennzeichnung: `[x]` bestanden, `[ ]` offen, `[!]` fehlgeschlagen, `[-]`
 
 ## T11 – Temporäre Preview-Nodes sicher entfernen
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
-- [ ] Mindestens zwei temporäre Vorschauen unter `ModPlaceableToolkit_Temporary` laden.
-- [ ] Mindestens einen echten `preplaced_*`-Node als Sentinel im Scenegraph festhalten.
-- [ ] Hash oder Diff der `placeables.xml` sichern.
+- [x] Mindestens zwei temporäre Vorschauen unter `ModPlaceableToolkit_Temporary` laden.
+- [x] Mindestens einen echten `preplaced_*`-Node als Sentinel im Scenegraph festhalten.
+- [x] Hash oder Diff der `placeables.xml` sichern.
 
 Durchführung:
 
-- [ ] `Clear Preview Nodes` anklicken.
-- [ ] Sicherheitsabfrage bestätigen.
-- [ ] Scenegraph kontrollieren.
-- [ ] `placeables.xml` mit dem Ausgangsstand vergleichen.
+- [x] `Clear Preview Nodes` anklicken.
+- [x] Sicherheitsabfrage bestätigen.
+- [x] Scenegraph kontrollieren.
+- [x] `placeables.xml` mit dem Ausgangsstand vergleichen.
 
 Erwartetes Ergebnis:
 
-- [ ] `ModPlaceableToolkit_Temporary` wurde vollständig entfernt.
-- [ ] Alle darin enthaltenen temporären Vorschauen wurden entfernt.
-- [ ] Echte `preplaced_*`-Nodes sind unverändert vorhanden.
-- [ ] `placeables.xml` wurde nicht verändert.
-- [ ] Die Release-Validierung meldet keine temporären Vorschauen mehr.
+- [x] `ModPlaceableToolkit_Temporary` wurde vollständig entfernt.
+- [x] Alle darin enthaltenen temporären Vorschauen wurden entfernt.
+- [x] Echte `preplaced_*`-Nodes sind unverändert vorhanden.
+- [x] `placeables.xml` wurde nicht verändert.
+- [x] Die Release-Validierung meldet keine temporären Vorschauen mehr.
 
 Bemerkungen:
 
@@ -68,29 +68,29 @@ ________________________________________________________________________________
 
 ## T13 – Fehlende Dependency ergänzen
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
-- [ ] Test-Mod-Placeable in `placeables.xml` vorhanden.
-- [ ] Zugehöriger entpackter Mod ist im konfigurierten Extract-Ordner vorhanden.
-- [ ] Zugehörige Dependency fehlt kontrolliert in `modDesc.xml`.
-- [ ] Sicherung beziehungsweise Diff von `modDesc.xml` erstellt.
+- [x] Test-Mod-Placeable in `placeables.xml` vorhanden.
+- [x] Zugehöriger entpackter Mod ist im konfigurierten Extract-Ordner vorhanden.
+- [x] Zugehörige Dependency fehlt kontrolliert in `modDesc.xml`.
+- [x] Sicherung beziehungsweise Diff von `modDesc.xml` erstellt.
 
 Durchführung:
 
-- [ ] Toolkit neu laden.
-- [ ] `Validate` ausführen und die fehlende Dependency im Report bestätigen.
-- [ ] `Dependencies` ausführen.
-- [ ] `modDesc.xml` kontrollieren.
+- [x] Toolkit neu laden.
+- [x] `Validate` ausführen und die fehlende Dependency im Report bestätigen.
+- [x] `Dependencies` ausführen.
+- [x] `modDesc.xml` kontrollieren.
 
 Erwartetes Ergebnis:
 
-- [ ] Die fehlende Dependency wurde genau einmal ergänzt.
-- [ ] Die eigene Map-Mod-ID wurde nicht als Dependency ergänzt.
-- [ ] Bereits vorhandene Dependencies blieben unverändert.
-- [ ] Die XML bleibt gültig und lässt sich nach einem GE-Neustart laden.
-- [ ] Eine erneute Validierung meldet die Dependency nicht mehr als fehlend.
+- [x] Die fehlende Dependency wurde genau einmal ergänzt.
+- [x] Die eigene Map-Mod-ID wurde nicht als Dependency ergänzt.
+- [x] Bereits vorhandene Dependencies blieben unverändert.
+- [x] Die XML bleibt gültig und lässt sich nach einem GE-Neustart laden.
+- [x] Eine erneute Validierung meldet die Dependency nicht mehr als fehlend.
 
 Bemerkungen:
 
@@ -100,26 +100,26 @@ ________________________________________________________________________________
 
 ## T14 – Ungenutzte Dependency beibehalten
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
-- [ ] Eine kontrolliert ungenutzte Test-Dependency ist in `modDesc.xml` vorhanden.
-- [ ] Sicherung beziehungsweise Diff von `modDesc.xml` erstellt.
+- [x] Eine kontrolliert ungenutzte Test-Dependency ist in `modDesc.xml` vorhanden.
+- [x] Sicherung beziehungsweise Diff von `modDesc.xml` erstellt.
 
 Durchführung:
 
-- [ ] `Validate` ausführen.
-- [ ] Warnung `UNUSED_DEPENDENCY` kontrollieren.
-- [ ] `Dependencies` ausführen.
-- [ ] `modDesc.xml` vergleichen.
+- [x] `Validate` ausführen.
+- [x] Warnung `UNUSED_DEPENDENCY` kontrollieren.
+- [x] `Dependencies` ausführen.
+- [x] `modDesc.xml` vergleichen.
 
 Erwartetes Ergebnis:
 
-- [ ] Die ungenutzte Dependency wird als Warnung gemeldet.
-- [ ] Die ungenutzte Dependency wird nicht automatisch entfernt.
-- [ ] Andere Dependencies bleiben unverändert.
-- [ ] `modDesc.xml` bleibt gültig.
+- [x] Die ungenutzte Dependency wird als Warnung gemeldet.
+- [x] Die ungenutzte Dependency wird nicht automatisch entfernt.
+- [x] Andere Dependencies bleiben unverändert.
+- [x] `modDesc.xml` bleibt gültig.
 
 Bemerkungen:
 
@@ -186,9 +186,9 @@ ________________________________________________________________________________
 
 ## T17 – Mod-Placeable hinzufügen
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
-Teilprüfung durchgeführt am: 2026-07-25
+Durchgeführt am: 2026-07-26
 
 Vorbereitung:
 
@@ -198,9 +198,9 @@ Vorbereitung:
 Durchführung:
 
 - [x] `Add Mod Placeable` anklicken und eine gültige Placeable-XML aus dem Test-Mod auswählen.
-- [x] Sicherheitsabfrage bestätigen.
+- [x] Prüfen, dass das Hinzufügen nach der XML-Auswahl ohne zweite Sicherheitsabfrage startet.
 - [x] Vorschau im Scenegraph und neuen Eintrag in `placeables.xml` kontrollieren.
-- [ ] Toolkit erneut öffnen und prüfen, ob der Dateidialog mit dem zuletzt gewählten Pfad startet.
+- [x] Toolkit erneut öffnen und prüfen, ob der Dateidialog mit dem zuletzt gewählten Pfad startet.
 
 Erwartetes Ergebnis:
 
@@ -208,7 +208,7 @@ Erwartetes Ergebnis:
 - [x] Der neue Eintrag enthält `modName`, `$moddir$`-Pfad, eindeutige `uniqueId`, Position und Rotation.
 - [x] Die temporäre Vorschau ist geladen und ausgewählt.
 - [x] Eine fehlende Mod-Dependency wurde genau einmal ergänzt.
-- [ ] Ein Pfad ausserhalb des Extract-Ordners wird ohne XML-Änderung abgelehnt.
+- [x] Ein Pfad ausserhalb des Extract-Ordners wird ohne XML-Änderung abgelehnt.
 
 Bemerkungen:
 
@@ -216,14 +216,17 @@ Bemerkungen:
 hinzugefügt. Der Backup-Diff enthält ausschliesslich den neuen Placeable-Eintrag.
 Der anschliessende Transform-Sync war erfolgreich. `modDesc.xml` ergänzte die
 Dependency, serialisierte dabei aber das bestehende `<map>`-Element auf eine Zeile.
+Der Nachtest am 2026-07-26 bestätigte zusätzlich das zuletzt gewählte
+Dialogverzeichnis und die unveränderte XML bei einem Pfad ausserhalb des
+Extract-Ordners. Damit ist T17 vollständig bestanden.
 
 ________________________________________________________________________________
 
 ## T18 – Referenziertes Preplaced-Placeable hinzufügen
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
-Teilprüfung durchgeführt am: 2026-07-25
+Abgeschlossen am: 2026-07-26
 
 Vorbereitung:
 
@@ -238,7 +241,7 @@ Durchführung:
 
 Erwartetes Ergebnis:
 
-- [ ] Ohne genau einen ausgewählten Parent wird kein Placeable erstellt.
+- [x] Ohne genau einen ausgewählten Parent wird kein Placeable erstellt.
 - [x] Das neue `preplaced_*`-Objekt liegt unter dem bestätigten Parent und enthält eine I3D-Referenz.
 - [x] `Placeable.onCreate`, `xmlFilename`, `uniqueId`, `aiSplines` und das Scenegraph-Attribut `boughtWithFarmlandOverwrite="true"` sind korrekt gesetzt.
 - [x] Vor dem direkten XML-Schreibzugriff wurde ein Backup erstellt.
@@ -258,16 +261,14 @@ Test fehlte `boughtWithFarmlandOverwrite="true"` im XML-Eintrag. Der Nachtest mi
 `preplaced_oldTable_0e7b8062333bc3f7c8a3b750194b303d4` bestätigte beide XML-
 Attribute mit `true`, den Anstieg von 94 auf 95 Elemente und unveränderte 94
 bestehende Einträge.
-
-________________________________________________________________________________
-
-________________________________________________________________________________
+Der abschliessende Negativtest ohne genau einen ausgewählten Parent erstellte
+kein Placeable.
 
 ## T19 – Importiertes Preplaced-Placeable hinzufügen
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
-Teilprüfung durchgeführt am: 2026-07-25
+Abgeschlossen am: 2026-07-26
 
 Vorbereitung:
 
@@ -285,7 +286,7 @@ Erwartetes Ergebnis:
 - [x] Die I3D-Geometrie wurde importiert und nicht als I3D-Referenz angelegt.
 - [x] Benutzerattribute und eindeutige ID entsprechen T18.
 - [x] Vor dem direkten XML-Schreibzugriff wurde ein Backup erstellt.
-- [ ] `placeables.xml` enthält sofort genau einen passenden Eintrag mit `isPreplaced="true"` und `boughtWithFarmlandOverwrite="true"`.
+- [x] `placeables.xml` enthält sofort genau einen passenden Eintrag mit `isPreplaced="true"` und `boughtWithFarmlandOverwrite="true"`.
 - [x] Cache und Toolkit-Tree werden sofort aktualisiert; das neue Placeable ist ausgewählt.
 - [x] Referenz- und Import-Modus bleiben im Scenegraph eindeutig unterscheidbar.
 
@@ -297,11 +298,8 @@ Eintrag von 93 auf 94 Elemente. Alle 93 bestehenden Einträge blieben unverände
 der GE-Log bestätigt die automatische Auswahl als `placeable:93`. Im aktuellen
 Lauf traten keine neuen Lua-Fehler auf. Die gemeinsame Referenz-/Import-
 Serialisierung von `boughtWithFarmlandOverwrite="true"` wurde im Referenzmodus
-bestätigt; der separate Import-Nachtest bleibt offen.
-
-________________________________________________________________________________
-
-________________________________________________________________________________
+bestätigt. Der separate Import-Nachtest bestätigte diese Serialisierung auch im
+Import-Modus.
 
 ## T20 – Creator-Usability
 
