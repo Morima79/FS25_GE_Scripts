@@ -65,6 +65,14 @@ Zaun
 - kann man die position- und rotation-nummern konsequent auf drei stellen runden? damit bei alles speichern nicht immer wieder mehr gespeichert wird als wiklich geändert wurde. Wenn eine neue noch unbekannte placeable.xml das erste mal vom toolkit bearbeitet wird, werden dann beim ersten speichern die postions und ratationszahlen normalisiert.
 - Zaun segment Validierung einführen, prüfen on innere Segmente gleiche end und startpunkte haben.
 
+### i3d aus dynamicallyLoadedParts laden
+
+- im dem Objekt xml (fileName) prüfen ob `dynamicallyLoadedParts` vorhanden ist
+- wenn ja die enthaltenen `dynamicallyLoadedPart` lesen und die i3d pfade korrekt auflösen
+- i3d in den temporären Transformgroup laden, dazu eine neue hauptgruppe `dynamicallyLoadedPart` anlegen/verwenden.
+- Diese werden nur zum visualisieren verwendet und werden auch nicht benötigt um etwas zu bearbeiten.
+- Beispiel: `E:\Steam\steamapps\common\Farming Simulator 25\data\placeables\mapEU\brandless\buildings\farmBuildings\farmBuilding01\farmBuilding01Preplaced.xml`
+
 ## Zaunpunkte verschieben
 
 - **Fixed** Aus zusammenhängenden Segmenten logische Steuerpunkte erzeugen. Ein innerer Punkt entspricht gleichzeitig `end` des vorherigen und `start` des nächsten Segments.
