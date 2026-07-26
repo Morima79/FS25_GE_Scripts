@@ -320,6 +320,9 @@ local function appendModPlaceable(toolkit, selected)
         xmlFile:setString(key .. "#uniqueId", uniqueId)
         xmlFile:setString(key .. "#position", position)
         xmlFile:setString(key .. "#rotation", rotation)
+        MPTPlaceableMetadata.writeXml(xmlFile, key, {
+            boughtWithFarmlandOverwrite = true
+        })
         xmlFile:save()
     end)
     xmlFile:delete()
@@ -336,6 +339,7 @@ local function appendModPlaceable(toolkit, selected)
         and verifyFile:getString(key .. "#uniqueId") == uniqueId
         and verifyFile:getString(key .. "#position") == position
         and verifyFile:getString(key .. "#rotation") == rotation
+        and verifyFile:getBool(key .. "#boughtWithFarmlandOverwrite", false)
     verifyFile:delete()
     if not verified then
         return false, "New mod placeable entry could not be verified"

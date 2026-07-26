@@ -74,6 +74,9 @@ end
 if not sourceToolkitFile("Modules/M79Utils.lua") then
     return
 end
+if not sourceToolkitFile("Modules/MPTPlaceableMetadata.lua") then
+    return
+end
 if not sourceToolkitFile("Modules/MPTPlaceablesCache.lua") then
     return
 end
@@ -349,11 +352,12 @@ function ModPlaceableToolkit:onClose()
     end
     local previewChanges = self:collectUnsavedPreviewChanges()
     local promptPreviewSave = function()
-        local saveableCount = #previewChanges.transforms + previewChanges.fencePointChangeCount
+        local saveableCount = #previewChanges.transforms + #previewChanges.metadata + previewChanges.fencePointChangeCount
         if saveableCount > 0 then
             local prompt = string.format(
-                "Save %d changed placeable transform(s) and %d changed fence point(s) to placeables.xml?",
+                "Save %d changed placeable transform(s), %d changed metadata set(s) and %d changed fence point(s) to placeables.xml?",
                 #previewChanges.transforms,
+                #previewChanges.metadata,
                 previewChanges.fencePointChangeCount
             )
             YesNoDialog.show("Save changes before closing?", prompt, function(saveChanges)
@@ -367,8 +371,9 @@ function ModPlaceableToolkit:onClose()
                     return
                 end
                 print(string.format(
-                    "ModPlaceableToolkit: Close save completed: %d placeable transform(s), %d fence point(s)",
+                    "ModPlaceableToolkit: Close save completed: %d placeable transform(s), %d metadata set(s), %d fence point(s)",
                     saveResult.transforms or 0,
+                    saveResult.metadata or 0,
                     saveResult.fencePoints or 0
                 ))
             end)
@@ -893,7 +898,7 @@ function ModPlaceableToolkit:syncSelectedPreplacedMetadata(entry, node)
     if before == nil then
         return false, stateError
     end
-    if before.boughtWithFarmlandOverwrite == boughtWithFarmlandOverwrite then
+    if (before.boughtWithFarmlandOverwrite == true) == boughtWithFarmlandOverwrite then
         return true, nil, false, nil
     end
 
@@ -917,7 +922,7 @@ function ModPlaceableToolkit:syncSelectedPreplacedMetadata(entry, node)
     if xmlFile == nil then
         return false, "Could not reopen map placeables XML after backup"
     end
-    xmlFile:setBool(verified.key .. "#boughtWithFarmlandOverwrite", boughtWithFarmlandOverwrite)
+    M79Utils.setOptBool(xmlFile, verified.key, "boughtWithFarmlandOverwrite", boughtWithFarmlandOverwrite)
     local saveOk, saveResult = pcall(function()
         return xmlFile:save()
     end)
@@ -933,7 +938,7 @@ function ModPlaceableToolkit:syncSelectedPreplacedMetadata(entry, node)
     if after.position ~= before.position or after.rotation ~= before.rotation then
         return false, "Preplaced position or rotation changed unexpectedly"
     end
-    if after.boughtWithFarmlandOverwrite ~= boughtWithFarmlandOverwrite then
+    if (after.boughtWithFarmlandOverwrite == true) ~= boughtWithFarmlandOverwrite then
         return false, "boughtWithFarmlandOverwrite could not be verified"
     end
 
@@ -960,8 +965,8 @@ end
 
 function ModPlaceableToolkit:syncAllFromUI()
     local changes = self:collectUnsavedPreviewChanges()
-    if #changes.transforms == 0 and changes.fencePointChangeCount == 0 and #changes.fenceTransformErrors == 0 then
-        self:setUIStatus("No changed placeable transforms or fence points found")
+    if #changes.transforms == 0 and #changes.metadata == 0 and changes.fencePointChangeCount == 0 and #changes.fenceTransformErrors == 0 then
+        self:setUIStatus("No changed placeable transforms, metadata or fence points found")
         return true
     end
     local saved, saveResult = self:saveUnsavedPreviewChanges(changes)
@@ -970,8 +975,9 @@ function ModPlaceableToolkit:syncAllFromUI()
         return false
     end
     local message = string.format(
-        "Saved all changes: %d placeable transform(s), %d fence point(s), %d additional XML transform entry/entries normalized",
+        "Saved all changes: %d placeable transform(s), %d metadata set(s), %d fence point(s), %d additional XML transform entry/entries normalized",
         saveResult.transforms or 0,
+        saveResult.metadata or 0,
         saveResult.fencePoints or 0,
         saveResult.normalizedTransforms or 0
     )
@@ -1871,6 +1877,7 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs, options)
 
     local changed = false
     local isNewEntry = false
+    local metadataChanged = false
     local normalizedEntryCount = 0
     local ok, err = pcall(function()
         local foundKey = nil
@@ -1907,11 +1914,7 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs, options)
         end
 
         if isNewEntry or options.syncMetadata then
-            M79Utils.setOptBool(xmlFile, foundKey, "boughtWithFarmlandOverwrite", attrs.boughtWithFarmlandOverwrite)
-            M79Utils.setOptBool(xmlFile, foundKey, "canBeDeletedOverwrite", attrs.canBeDeletedOverwrite)
-            M79Utils.setOptInt(xmlFile, foundKey, "farmId", attrs.farmId)
-            M79Utils.setOptString(xmlFile, foundKey, "name", attrs.displayName)
-            M79Utils.setOptString(xmlFile, foundKey, "nameL10nKey", attrs.nameL10nKey)
+            metadataChanged = MPTPlaceableMetadata.writeXml(xmlFile, foundKey, attrs)
         end
 
         for _, key in xmlFile:iterator("placeables.placeable") do
@@ -1929,7 +1932,7 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs, options)
             end
         end
 
-        if changed or normalizedEntryCount > 0 or options.syncMetadata then xmlFile:save() end
+        if changed or metadataChanged or normalizedEntryCount > 0 then xmlFile:save() end
     end)
 
     -- Always release the file handle
@@ -1941,7 +1944,7 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs, options)
     end
 
     if not options.skipReload then self:loadPlaceablesCache() end
-    return true, changed, normalizedEntryCount
+    return true, changed, normalizedEntryCount, metadataChanged
 end
 
 local function buildTransformAttrsFromNode(node)
@@ -1955,11 +1958,11 @@ local function buildTransformAttrsFromNode(node)
     if string.isNilOrWhitespace(uniqueId) then return nil, "Missing uniqueId; transform sync skipped" end
     local x, y, z = getWorldTranslation(node)
     local rx, ry, rz = getWorldRotation(node)
-    return {
-        uniqueId = uniqueId,
-        position = M79Utils.fmtPos(x, y, z),
-        rotation = M79Utils.fmtRotDeg(rx, ry, rz)
-    }
+    local attrs = MPTPlaceableMetadata.readUserAttributes(node, getUserAttribute(node, "mptSourceType")) or {}
+    attrs.uniqueId = uniqueId
+    attrs.position = M79Utils.fmtPos(x, y, z)
+    attrs.rotation = M79Utils.fmtRotDeg(rx, ry, rz)
+    return attrs
 end
 
 -- Import alle Mod Placeables aus dem xml
@@ -2041,7 +2044,8 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
         farmId                      = entry.farmId,
         displayName                 = entry.displayName,
         nameL10nKey                 = entry.nameL10nKey,
-        customImageFilename         = entry.customImageFilename
+        customImageFilename         = entry.customImageFilename,
+        xmlMetadata                 = entry.xmlMetadata
     }
 
     local wrapper = createPreviewNode(i3dRef, attrs)
@@ -2152,9 +2156,13 @@ function ModPlaceableToolkit:updateModPlaceablesPosRot()
                 summary.skipped = summary.skipped + 1
                 printWarning("ModPlaceableToolkit: " .. tostring(attrError))
             else
-                local ok, changed, normalizedEntryCount = self:upsertPlaceableByUniqueIdXML(attrs, {skipReload = true, existingOnly = true})
+                local ok, changed, normalizedEntryCount, metadataChanged = self:upsertPlaceableByUniqueIdXML(attrs, {
+                    skipReload = true,
+                    existingOnly = true,
+                    syncMetadata = true
+                })
                 if not ok then summary.failed = summary.failed + 1
-                elseif changed then summary.updated = summary.updated + 1
+                elseif changed or metadataChanged then summary.updated = summary.updated + 1
                 else summary.unchanged = summary.unchanged + 1 end
                 summary.normalized = summary.normalized + (normalizedEntryCount or 0)
             end
@@ -2170,6 +2178,7 @@ end
 function ModPlaceableToolkit:collectUnsavedPreviewChanges()
     local changes = {
         transforms = {},
+        metadata = {},
         pendingFenceGroups = {},
         movedFenceGroups = {},
         movedWholeFenceGroups = {},
@@ -2188,6 +2197,9 @@ function ModPlaceableToolkit:collectUnsavedPreviewChanges()
             local difference = MPTValidation.getTransformDifference(entry, preview.node)
             if difference ~= nil and difference.changed then
                 table.insert(changes.transforms, {entry = entry, node = preview.node})
+            end
+            if MPTPlaceableMetadata.differsFromEntry(entry, preview.node) then
+                table.insert(changes.metadata, {entry = entry, node = preview.node})
             end
         end
     end
@@ -2338,25 +2350,56 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
         changes = self:collectUnsavedPreviewChanges()
     end
 
+    local placeableChanges = {}
+    local placeableChangesByRuntimeKey = {}
+    local function addPlaceableChange(change, transformChanged, metadataChanged)
+        local runtimeKey = change.entry.runtimeKey
+        local combined = placeableChangesByRuntimeKey[runtimeKey]
+        if combined == nil then
+            combined = {
+                entry = change.entry,
+                node = change.node,
+                transformChanged = false,
+                metadataChanged = false
+            }
+            placeableChangesByRuntimeKey[runtimeKey] = combined
+            table.insert(placeableChanges, combined)
+        end
+        combined.transformChanged = combined.transformChanged or transformChanged
+        combined.metadataChanged = combined.metadataChanged or metadataChanged
+    end
+    for _, transform in ipairs(changes.transforms or {}) do
+        addPlaceableChange(transform, true, false)
+    end
+    for _, metadata in ipairs(changes.metadata or {}) do
+        addPlaceableChange(metadata, false, true)
+    end
+
     local savedTransforms = 0
+    local savedMetadata = 0
     local normalizedTransformEntries = 0
     local transformBackupFilename = nil
-    if #changes.transforms > 0 then
+    if #placeableChanges > 0 then
         local backupFilename, backupError = self:createPlaceablesXmlBackup(self.settings.placeablesConfigFilename)
         if backupFilename == nil then
-            return false, "Transform backup failed: " .. tostring(backupError)
+            return false, "Placeable backup failed: " .. tostring(backupError)
         end
         transformBackupFilename = backupFilename
-        for _, transform in ipairs(changes.transforms) do
-            local attrs, attrError = buildTransformAttrsFromNode(transform.node)
+        for _, placeableChange in ipairs(placeableChanges) do
+            local attrs, attrError = buildTransformAttrsFromNode(placeableChange.node)
             if attrs == nil then
                 return false, tostring(attrError)
             end
-            local updated, changed, normalizedEntryCount = self:upsertPlaceableByUniqueIdXML(attrs, {skipReload = true, existingOnly = true})
+            local updated, changed, normalizedEntryCount, metadataChanged = self:upsertPlaceableByUniqueIdXML(attrs, {
+                skipReload = true,
+                existingOnly = true,
+                syncMetadata = true
+            })
             if not updated then
-                return false, "Transform could not be written: " .. tostring(transform.entry.runtimeKey)
+                return false, "Placeable could not be written: " .. tostring(placeableChange.entry.runtimeKey)
             end
             if changed then savedTransforms = savedTransforms + 1 end
+            if metadataChanged then savedMetadata = savedMetadata + 1 end
             normalizedTransformEntries = normalizedTransformEntries + (normalizedEntryCount or 0)
         end
     end
@@ -2370,13 +2413,14 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
         savedFencePoints = saveResult.saved or 0
         fenceBackupFilename = saveResult.backupFilename
     end
-    if #changes.transforms > 0 or #changes.pendingFenceGroups > 0 then
+    if #placeableChanges > 0 or #changes.pendingFenceGroups > 0 then
         self:loadPlaceablesCache({suppressUIRefresh = options.suppressUIRefresh})
     end
     if transformBackupFilename ~= nil then
         print(string.format(
-            "ModPlaceableToolkit: Saved %d changed preview transform(s), normalized %d additional XML transform entry/entries; backup: %s",
+            "ModPlaceableToolkit: Saved %d changed preview transform(s) and %d changed metadata set(s), normalized %d additional XML transform entry/entries; backup: %s",
             savedTransforms,
+            savedMetadata,
             normalizedTransformEntries,
             transformBackupFilename
         ))
@@ -2391,6 +2435,7 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     end
     return true, {
         transforms = savedTransforms,
+        metadata = savedMetadata,
         normalizedTransforms = normalizedTransformEntries,
         fencePoints = savedFencePoints,
         adoptedFencePoints = adoptedFencePoints,
@@ -2457,10 +2502,11 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation)
     end
 
     if requireConfirmation then
-        if #changes.transforms > 0 or changes.fencePointChangeCount > 0 then
+        if #changes.transforms > 0 or #changes.metadata > 0 or changes.fencePointChangeCount > 0 then
             local prompt = string.format(
-                "Save %d changed placeable transform(s) and %d changed fence point(s) before clearing %d temporary previews?",
+                "Save %d changed placeable transform(s), %d changed metadata set(s) and %d changed fence point(s) before clearing %d temporary previews?",
                 #changes.transforms,
+                #changes.metadata,
                 changes.fencePointChangeCount,
                 previewCount
             )
@@ -2524,15 +2570,18 @@ function ModPlaceableToolkit:updateSelectedModPlaceableInXml()
             printError("ModPlaceableToolkit: selected transform sync aborted; " .. message)
             return false, message
         end
-        local ok, changed, normalizedEntryCount = self:upsertPlaceableByUniqueIdXML(attrs, {existingOnly = true})
+        local ok, changed, normalizedEntryCount, metadataChanged = self:upsertPlaceableByUniqueIdXML(attrs, {
+            existingOnly = true,
+            syncMetadata = true
+        })
         if ok then
             print("ModPlaceableToolkit: XML backup created: " .. backupFilename)
-            local message = changed
-                and string.format("Saved placeable transform: position=%s rotation=%s (uniqueId=%s); normalized %d additional XML transform entry/entries", tostring(attrs.position), tostring(attrs.rotation), tostring(attrs.uniqueId), normalizedEntryCount or 0)
+            local message = (changed or metadataChanged)
+                and string.format("Saved placeable: transformChanged=%s metadataChanged=%s position=%s rotation=%s (uniqueId=%s); normalized %d additional XML transform entry/entries", tostring(changed), tostring(metadataChanged), tostring(attrs.position), tostring(attrs.rotation), tostring(attrs.uniqueId), normalizedEntryCount or 0)
                 or ((normalizedEntryCount or 0) > 0
                     and string.format("Selected transform unchanged; normalized %d XML transform entry/entries", normalizedEntryCount)
-                    or string.format("No XML changes: placeable transform is already unchanged (uniqueId=%s)", tostring(attrs.uniqueId)))
-            return true, nil, changed, message
+                    or string.format("No XML changes: placeable transform and metadata are already unchanged (uniqueId=%s)", tostring(attrs.uniqueId)))
+            return true, nil, changed or metadataChanged, message
         end
     end
     return false, "Could not update placeables.xml"

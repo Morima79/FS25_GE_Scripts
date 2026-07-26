@@ -113,10 +113,6 @@ function MPTPreviewManager.applyPreviewAttributes(node, attrs)
     end
 
     local sourceType = attrs.sourceType or "mod"
-    local boughtWithFarmlandOverwrite = attrs.boughtWithFarmlandOverwrite
-    if sourceType == "mod" and boughtWithFarmlandOverwrite == nil then
-        boughtWithFarmlandOverwrite = true
-    end
 
     markTemporaryNode(node)
     setUserAttribute(node, "mptPreviewOnly", UserAttributeType.BOOLEAN, true)
@@ -127,12 +123,9 @@ function MPTPreviewManager.applyPreviewAttributes(node, attrs)
     setOptionalUserAttribute(node, "modName", UserAttributeType.STRING, attrs.modName)
     setOptionalUserAttribute(node, "modPlaceableXml", UserAttributeType.STRING, attrs.modPlaceableXml)
     setOptionalUserAttribute(node, "placeablesXmlIndex", UserAttributeType.INTEGER, attrs.placeablesXmlIndex)
-    setOptionalUserAttribute(node, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, boughtWithFarmlandOverwrite)
-    setOptionalUserAttribute(node, "canBeDeletedOverwrite", UserAttributeType.BOOLEAN, attrs.canBeDeletedOverwrite)
-    setOptionalUserAttribute(node, "farmId", UserAttributeType.INTEGER, attrs.farmId)
-    setOptionalUserAttribute(node, "displayName", UserAttributeType.STRING, attrs.displayName)
-    setOptionalUserAttribute(node, "nameL10nKey", UserAttributeType.STRING, attrs.nameL10nKey)
-    setOptionalUserAttribute(node, "customImageFilename", UserAttributeType.STRING, attrs.customImageFilename)
+    if attrs.metadataEditable ~= false then
+        MPTPlaceableMetadata.applyUserAttributes(node, attrs)
+    end
     return true
 end
 
