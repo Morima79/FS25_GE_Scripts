@@ -94,7 +94,7 @@ Zaun
 - **Fixed** `Clear All Previews` erkennt ungespeicherte Transform- und Fencepoint-Änderungen, übernimmt rohe Fencepoint-Bewegungen beim Speichern automatisch und verlangt vor dem Verwerfen eine zweite Bestätigung.
 - **Fixed** `Reload XML Data` baut Previews nach externen XML-Änderungen mit pausierter Auswahl neu auf und stellt eine weiterhin gültige Auswahl erst nach dem vollständigen Laden wieder her.
 - **Fixed** `Save All Changes` speichert Placeable-Transforms und verschobene Punkte aus mehreren Zäunen gemeinsam, auch wenn kein Zaunpunkt ausgewählt ist.
-- Beim Hinzufügen eines Mod-Placeables wird das Benutzerattribut `boughtWithFarmlandOverwrite` nicht erstellt. Wenn es erstellt wird, hat es `true` als Standardwert.
+- **Fixed** Beim Hinzufügen eines Mod-Placeables wird das Benutzerattribut `boughtWithFarmlandOverwrite` erstellt. Ohne vorhandenen XML-Wert hat es den Standardwert `true`; ein ausdrücklich vorhandenes `false` bleibt erhalten.
 - Beim Speichern in die Map-`placeables.xml` sollen Boolean-Attribute entfernt werden, wenn sie `false` sind. Das Benutzerattribut im Scenegraph bleibt erhalten, damit der Wert weiterhin geändert werden kann.
 - Beim hinzufügen von einem preplaced Objekt prüfen, das der ausgewählte node nicht innerhalb des temporären tree ist. Und, dass der ausgewählte Node kein preplaced node ist.
 - Benutzerattribute werden nicht konsequent erstellt. Diese sollen immer erstellt werden auch wenn sie leer sind.

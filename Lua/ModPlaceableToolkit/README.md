@@ -79,6 +79,7 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
      - `uniqueId` (Join-Key)
      - `modName`
      - `modPlaceableXml` (relativer Pfad im Mod, z. B. `xml/garageWood4er.xml`)
+     - `boughtWithFarmlandOverwrite` (standardmässig `true`, wenn kein XML-Wert vorhanden ist)
      - `mptTemporary`, `mptPreviewOnly` und `mptSourceType`
 4. Im GIANTS Editor ausrichten (verschieben/rotieren).
 5. **Update Position/Rotation** ausführen  
