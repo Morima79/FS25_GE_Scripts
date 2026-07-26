@@ -167,6 +167,7 @@ function MPTTest:testSyntheticCacheClassification()
     end
 
     setEntry(0, {uniqueId = "mptBase", filename = "$data/placeables/base.xml"})
+    xmlFile:setString("placeables.placeable(0).customImage#filename", "$mapdir$/textures/mptTest.dds")
     setEntry(1, {uniqueId = "mptMap", filename = "$mapdir$/placeables/map.xml"})
     setEntry(2, {uniqueId = "mptMod", modName = "FS25_MPT_Test", filename = "$moddir$FS25_MPT_Test/placeable.xml"})
     setEntry(3, {uniqueId = "mptPreplaced", isPreplaced = true})
@@ -187,6 +188,7 @@ function MPTTest:testSyntheticCacheClassification()
         assertTrue(loaded, "Temporary placeables.xml was not loaded")
         assertEqual(#result.placeablesCache, 7, "Cache entry count differs from XML")
         assertEqual(result.placeablesCache[1].sourceType, "basegame", "Basegame source classification failed")
+        assertEqual(result.placeablesCache[1].customImageFilename, "$mapdir$/textures/mptTest.dds", "customImage filename was not read")
         assertEqual(result.placeablesCache[2].sourceType, "map", "Map source classification failed")
         assertEqual(result.placeablesCache[3].sourceType, "mod", "Mod source classification failed")
         assertTrue(result.placeablesCache[4].isPreplaced, "isPreplaced was not read")
@@ -233,6 +235,7 @@ function MPTTest:testPreplacedScenegraphIndex(toolkit)
             runtimeKey = "placeable:0",
             uniqueId = nil,
             filename = "$mapdir$/mptRuntimeTest.xml",
+            customImageFilename = "$mapdir$/textures/mptPreplacedTest.dds",
             isPreplaced = true,
             status = {previewLoaded = false}
         }
@@ -242,6 +245,7 @@ function MPTTest:testPreplacedScenegraphIndex(toolkit)
         toolkit:refreshPreviewNodeIndex()
         assertTrue(entry.status.previewLoaded, "Preplaced node without uniqueId was not detected")
         assertTrue(toolkit.previewNodesByRuntimeKey[entry.runtimeKey] == node, "Preplaced runtime key was not mapped to its Scenegraph node")
+        assertEqual(getUserAttribute(node, "customImageFilename"), entry.customImageFilename, "Preplaced customImage filename was not applied")
     end)
 
     toolkit.placeablesCache = oldCache
@@ -718,6 +722,7 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
             modName = "FS25_MPT_Test",
             modPlaceableXml = "placeable.xml",
             xmlFilename = "$moddir$FS25_MPT_Test/placeable.xml",
+            customImageFilename = "$mapdir$/textures/mptPreviewTest.dds",
             placeablesXmlIndex = 0
         }, i3dNode)
 
@@ -726,6 +731,7 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         assertTrue(M79Utils.toBool(getUserAttribute(preview, "mptTemporary")), "Preview is not marked temporary")
         assertTrue(M79Utils.toBool(getUserAttribute(preview, "mptPreviewOnly")), "Preview is not marked preview-only")
         assertEqual(getUserAttribute(preview, "mptSourceType"), "mod", "Preview source type differs")
+        assertEqual(getUserAttribute(preview, "customImageFilename"), "$mapdir$/textures/mptPreviewTest.dds", "Preview customImage filename differs")
 
         local root = MPTPreviewManager.getTemporaryRoot()
         assertTrue(root ~= nil, "Temporary root was not created")

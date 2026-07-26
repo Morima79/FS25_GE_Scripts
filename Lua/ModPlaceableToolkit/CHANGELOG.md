@@ -4,6 +4,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-07-26
 
+- **Added:** Der Wert aus `<customImage filename="..." />` wird als GIANTS-kompatibles String-Benutzerattribut `customImageFilename` an temporäre Vorschauen, Zaunvorschauen und bestehende Preplaced-Placeables übernommen.
 - **Added:** Statische I3D-Dateien aus `dynamicallyLoadedParts` werden als nicht speicherbare Visualisierungsgruppen am jeweiligen Placeable geladen; Effekt-I3Ds werden gefiltert und fehlerhafte Parts blockieren die übrigen Einträge nicht.
 - **Fixed:** Das Abbrechen des Dateidialogs für `Add Placeable (Reference)` und `Add Placeable (Import)` öffnet keine leere Fehlermeldung mehr.
 - **Fixed:** Die drei `Add Placeable`-Dateidialoge speichern und verwenden ihr zuletzt gewähltes Verzeichnis statt des vollständigen XML-Dateinamens; bereits gespeicherte XML-Pfade werden beim Laden bereinigt.

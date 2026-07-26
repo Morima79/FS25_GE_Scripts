@@ -71,6 +71,7 @@ local function readEntry(xmlFile, key, index)
         farmId = xmlFile:getInt(key .. "#farmId"),
         displayName = xmlFile:getString(key .. "#name"),
         nameL10nKey = xmlFile:getString(key .. "#nameL10nKey"),
+        customImageFilename = xmlFile:getString(key .. ".customImage#filename"),
         isFence = #fenceSegments > 0,
         fenceSegments = fenceSegments,
         hasHusbandryFence = #husbandryFenceSegments > 0,

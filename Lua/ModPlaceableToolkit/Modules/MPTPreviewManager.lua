@@ -126,6 +126,7 @@ function MPTPreviewManager.applyPreviewAttributes(node, attrs)
     setOptionalUserAttribute(node, "farmId", UserAttributeType.INTEGER, attrs.farmId)
     setOptionalUserAttribute(node, "displayName", UserAttributeType.STRING, attrs.displayName)
     setOptionalUserAttribute(node, "nameL10nKey", UserAttributeType.STRING, attrs.nameL10nKey)
+    setOptionalUserAttribute(node, "customImageFilename", UserAttributeType.STRING, attrs.customImageFilename)
     return true
 end
 

@@ -604,7 +604,8 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
         placeablesXmlIndex = entry.index,
         sourceType = entry.sourceType,
         displayName = entry.displayName,
-        nameL10nKey = entry.nameL10nKey
+        nameL10nKey = entry.nameL10nKey,
+        customImageFilename = entry.customImageFilename
     })
     setUserAttribute(wrapper, "mptFencePreview", UserAttributeType.BOOLEAN, true)
     setUserAttribute(wrapper, "mptFencePointEditing", UserAttributeType.BOOLEAN, true)
