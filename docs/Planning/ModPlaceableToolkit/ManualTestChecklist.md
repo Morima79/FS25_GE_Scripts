@@ -381,7 +381,7 @@ ________________________________________________________________________________
 
 ## T22 – Backup-Ordner und Aufbewahrung
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
@@ -402,6 +402,8 @@ Erwartetes Ergebnis:
 - [x] Die gespeicherte Fensterhöhe bleibt nach Schliessen und erneutem Öffnen unverändert.
 
 Bemerkungen:
+
+Am 2026-07-26 vollständig bestanden.
 
 ________________________________________________________________________________
 
