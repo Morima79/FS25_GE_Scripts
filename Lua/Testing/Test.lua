@@ -108,6 +108,43 @@ function MPTTest:testPendingIdDeduplication(toolkit)
     end
 end
 
+function MPTTest:testUIErrorReporting(toolkit)
+    local originalUI = toolkit.ui
+    local originalStatus = toolkit.lastUIStatus
+    local originalErrorPrinter = toolkit.uiErrorPrinter
+    local printedMessage = nil
+    local displayedMessage = nil
+
+    toolkit.uiErrorPrinter = function(message)
+        printedMessage = message
+    end
+    toolkit.ui = {
+        statusLabel = {
+            setText = function(_, message)
+                displayedMessage = message
+            end
+        }
+    }
+
+    local ok, err = pcall(function()
+        toolkit:setUIError("Synthetic action failure")
+        assertEqual(toolkit.lastUIStatus, "Synthetic action failure", "UI error did not update lastUIStatus")
+        assertEqual(displayedMessage, "Synthetic action failure", "UI error did not update the status label")
+        assertEqual(printedMessage, "ModPlaceableToolkit: Synthetic action failure", "UI error did not use printError")
+
+        printedMessage = nil
+        displayedMessage = nil
+        assertTrue(not toolkit:selectScenegraphNodeFromUI(nil), "Invalid Scenegraph selection was accepted")
+        assertEqual(displayedMessage, "Scenegraph selection failed: node is not available", "Scenegraph selection error did not update the status label")
+        assertEqual(printedMessage, "ModPlaceableToolkit: Scenegraph selection failed: node is not available", "Scenegraph selection error did not use printError")
+    end)
+
+    toolkit.uiErrorPrinter = originalErrorPrinter
+    toolkit.ui = originalUI
+    toolkit.lastUIStatus = originalStatus
+    if not ok then error(err, 0) end
+end
+
 function MPTTest:testUniqueIdUsesOccupiedSceneIds(toolkit)
     local originalPending = toolkit.pendingUniqueIds
     local originalFillPreplacedNodes = toolkit.fillPreplacedNodes
@@ -384,6 +421,11 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         setWorldRotation(transformNode, 0, M79Utils.degToRad(-90), 0)
         local transformEntry = {position = "10 20 30", rotation = "0 270 0"}
         assertTrue(not MPTValidation.transformsDiffer(transformEntry, transformNode), "Equivalent Euler rotations produced TRANSFORM_CHANGED")
+        setWorldTranslation(transformNode, 71.802, 20, 30)
+        local thousandthPositionEntry = {position = "71.803 20.000 30.000", rotation = "0 270 0"}
+        local thousandthDifference = MPTValidation.getTransformDifference(thousandthPositionEntry, transformNode)
+        assertTrue(thousandthDifference ~= nil and thousandthDifference.positionChanged, "Position change of exactly one thousandth was not detected")
+        setWorldTranslation(transformNode, 10, 20, 30)
         setWorldRotation(transformNode, 0, M79Utils.degToRad(-89.75), 0)
         assertTrue(MPTValidation.transformsDiffer(transformEntry, transformNode), "Meaningful rotation change was not detected")
         local difference = MPTValidation.getTransformDifference(transformEntry, transformNode)
@@ -406,6 +448,12 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         xmlFile:setString("placeables.placeable(0)#position", "0 0 0")
         xmlFile:setString("placeables.placeable(0)#rotation", "0 0 0")
         xmlFile:setString("placeables.placeable(0)#name", "Keep metadata")
+        xmlFile:setString("placeables.placeable(1)#modName", "FS25_Untouched")
+        xmlFile:setString("placeables.placeable(1)#filename", "$moddir$FS25_Untouched/test.xml")
+        xmlFile:setString("placeables.placeable(1)#uniqueId", "normalizationOnly")
+        xmlFile:setString("placeables.placeable(1)#position", "7.00000 8.5000 -0.0004")
+        xmlFile:setString("placeables.placeable(1)#rotation", "10.12349 11.000 12.50")
+        xmlFile:setString("placeables.placeable(1)#name", "Untouched metadata")
         xmlFile:save()
         xmlFile:delete()
 
@@ -414,22 +462,35 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         assertTrue(backupFilename ~= nil and fileExists(backupFilename), "XML backup failed: " .. tostring(backupError))
 
         toolkit.settings.placeablesConfigFilename = filename
-        local updated, changed = toolkit:upsertPlaceableByUniqueIdXML({
+        local updated, changed, normalizedEntryCount = toolkit:upsertPlaceableByUniqueIdXML({
             uniqueId = "phase5Test",
-            position = "1 2 3",
-            rotation = "4 5 6",
+            position = "1.23456 2 -0.0004",
+            rotation = "4.56789 5 6",
             displayName = "Must not overwrite"
         }, {skipReload = true, existingOnly = true})
         assertTrue(updated and changed, "Transform-only upsert did not report a change")
+        assertEqual(normalizedEntryCount, 1, "Unchanged XML transforms were not normalized in the same save")
         local resultXml = XMLFile.load("mptPhase5Result", filename)
         assertTrue(resultXml ~= nil, "Could not reload Phase 5 test XML")
         local position = resultXml:getString("placeables.placeable(0)#position")
         local rotation = resultXml:getString("placeables.placeable(0)#rotation")
         local name = resultXml:getString("placeables.placeable(0)#name")
-        resultXml:delete()
-        assertEqual(position, "1 2 3", "Position was not synchronized")
-        assertEqual(rotation, "4 5 6", "Rotation was not synchronized")
+        assertEqual(position, "1.235 2.000 0.000", "Position was not normalized to three decimals")
+        assertEqual(rotation, "4.568 5.000 6.000", "Rotation was not normalized to three decimals")
         assertEqual(name, "Keep metadata", "Normal sync modified metadata")
+        assertEqual(resultXml:getString("placeables.placeable(1)#position"), "7.000 8.500 0.000", "Unchanged placeable position was not normalized")
+        assertEqual(resultXml:getString("placeables.placeable(1)#rotation"), "10.123 11.000 12.500", "Unchanged placeable rotation was not normalized")
+        assertEqual(resultXml:getString("placeables.placeable(1)#name"), "Untouched metadata", "Normalization changed unrelated metadata")
+        resultXml:delete()
+
+        updated, changed, normalizedEntryCount = toolkit:upsertPlaceableByUniqueIdXML({
+            uniqueId = "phase5Test",
+            position = "1.23456 2 -0.0004",
+            rotation = "4.56789 5 6"
+        }, {skipReload = true, existingOnly = true})
+        assertTrue(updated and not changed, "Repeated normalized transform sync reported another change")
+        assertEqual(normalizedEntryCount, 0, "Repeated sync normalized XML transforms again")
+        assertEqual(M79Utils.fmtRotDeg(0, M79Utils.degToRad(12.3456), 0), "0.000 12.346 0.000", "Scenegraph rotation was not formatted with three decimals")
     end)
     toolkit.settings.placeablesConfigFilename = originalFilename
     deleteTestFiles({filename, backupFilename})
@@ -1634,6 +1695,9 @@ function MPTTest:start()
     end)
     self:run("T04 synthetic cache classification and validation", function()
         return self:testSyntheticCacheClassification()
+    end)
+    self:run("UI action errors update status and printError", function()
+        return self:testUIErrorReporting(toolkit)
     end)
     self:run("Automatic modDesc/placeables.xml detection", function()
         return self:testAutomaticPlaceablesDetection(toolkit)

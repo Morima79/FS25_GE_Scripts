@@ -4,6 +4,9 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-07-26
 
+- **Fixed:** Transformänderungen um genau einen gespeicherten Tausendstel-Schritt, beispielsweise `71.803` auf `71.802`, werden anhand des dreistelligen Speicherformats erkannt; Rotationen verwenden entsprechend eine halbe Tausendstelgrad-Schwelle.
+- **Changed:** Bei jedem Placeable-Transform-Sync werden die gültigen Positionen und Rotationen aller XML-Einträge in derselben gesicherten Speicheroperation auf ein einheitliches Format mit drei Dezimalstellen normalisiert; die fachliche Änderungszählung umfasst weiterhin nur tatsächlich geänderte Transforms und ein identischer Folgesync bleibt unverändert.
+- **Changed:** Echte UI-Aktionsfehler verwenden eine zentrale Ausgabe, die Statuszeile und `printError` gemeinsam und ohne zusätzliche normale Konsolenzeile aktualisiert; Creator-, Unique-ID-, Reload-, Auswahl-, Preview-, Sync-, Clear- und Fence-Fehlerpfade wurden darauf vereinheitlicht.
 - **Added:** `RiceField`-Einträge werden aus ihren Weltkoordinaten gelesen und als schreibgeschützte Vorschau mit sichtbarer Pumpen-I3D am Mittelpunkt und in Ausrichtung der ersten Feldkante positioniert; die ausgewählte Feldkontur wird auf `worldHeight` dargestellt.
 - **Changed:** `RiceField`-Vorschauen sind von Transformvalidierung und generischer Scenegraph-zu-XML-Synchronisation ausgeschlossen, da ihre Feldpunkte nicht relativ zum Placeable-Transform gespeichert sind.
 - **Removed:** Den redundanten `fenceSelection`-Hilfsnode entfernt; der Toolkit-Tree wählt den am ersten Segmentstart liegenden Fence-Wrapper direkt aus.

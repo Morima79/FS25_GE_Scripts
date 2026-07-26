@@ -40,9 +40,10 @@ local function getTransformDifference(entry, node)
     local quaternionDot = math.abs((qx1 * qx2 + qy1 * qy2 + qz1 * qz2 + qw1 * qw2) / (quaternionLength1 * quaternionLength2))
     local rotationDifference = M79Utils.radToDeg(2 * math.acos(math.min(1, math.max(0, quaternionDot))))
     local positionDifference = math.max(math.abs(px - nx), math.abs(py - ny), math.abs(pz - nz))
-    local epsilonPosition = 0.001
-    local epsilonRotation = 0.1
-    local positionChanged = positionDifference > epsilonPosition
+    local storedPosition = M79Utils.normalizeVec3(entry.position)
+    local scenePosition = M79Utils.fmtVec3(nx, ny, nz)
+    local epsilonRotation = 0.0005
+    local positionChanged = storedPosition ~= scenePosition
     local rotationChanged = rotationDifference > epsilonRotation
     return {
         changed = positionChanged or rotationChanged,

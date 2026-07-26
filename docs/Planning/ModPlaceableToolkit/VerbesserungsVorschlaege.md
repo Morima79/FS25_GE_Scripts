@@ -61,8 +61,8 @@ Zaun
 - **Fixed** `RiceField`-Vorschauen anhand ihrer Weltkoordinaten korrekt positionieren, die Feldkontur auf `worldHeight` darstellen und die Pumpen-I3D am Mittelpunkt der ersten Feldkante laden.
 - **Fixed** Nachträglich geänderte Placeable-Transforms und Fencepoints werden beim Schliessen erkannt und gemeinsam zum direkten Speichern in die `placeables.xml` angeboten.
 - **Fixed** Da ständig Backups der XML erstellt werden, werden pro gewähltem Backup-Ordner automatisch nur die zehn neuesten Toolkit-Backups behalten.
-- Teilweise umgesetzt: Creator- und ausgewählte Sync-Fehler werden in die Konsole geschrieben. Noch prüfen und vereinheitlichen, dass wirklich alle übrigen Fehlerpfade `printError` verwenden und nicht ausschliesslich Statuszeile oder Dialog.
-- kann man die position- und rotation-nummern konsequent auf drei stellen runden? damit bei alles speichern nicht immer wieder mehr gespeichert wird als wiklich geändert wurde. Wenn eine neue noch unbekannte placeable.xml das erste mal vom toolkit bearbeitet wird, werden dann beim ersten speichern die postions und ratationszahlen normalisiert.
+- **Fixed** Echte Aktionsfehler verwenden eine zentrale Ausgabe für Statuszeile und `printError`; erwartete Benutzerzustände bleiben normale Statusmeldungen und bereits geloggte Unterfunktionen erzeugen keine zusätzliche normale Konsolenzeile.
+- **Fixed** Beim ersten bewussten Transform-Speichern werden Position und Rotation aller gültigen XML-Einträge auf ein einheitliches Format mit drei Dezimalstellen normalisiert; die Änderungszählung enthält nur fachlich geänderte Transforms und identische Folgesynchronisationen schreiben nichts erneut.
 - **Fixed** Zaun segment Validierung einführen, prüfen ob innere Segmente gleiche end und startpunkte haben.
 
 ### **Fixed** i3d aus dynamicallyLoadedParts laden
