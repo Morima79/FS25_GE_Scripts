@@ -131,7 +131,10 @@ function MPTUI:formatEntry(entry)
     local _, statusLabel = self:getEntryStatus(entry)
     local filename = getDisplayFilename(entry)
     local name = M79Utils.getPlaceableDisplayName(entry)
-    local entryType = entry.isFence and "FENCE" or (entry.hasHusbandryFence and "STALL" or (entry.isPreplaced and "PREPLACED" or "PLACEABLE"))
+    local entryType = entry.isFence and "FENCE"
+        or (entry.hasHusbandryFence and "STALL"
+        or (entry.isRiceField and "RICE FIELD"
+        or (entry.isPreplaced and "PREPLACED" or "PLACEABLE")))
     return string.format("[%03d] [%s] %-10s | %s | %s", tonumber(entry.index) or 0, entryType, statusLabel, name, tostring(filename))
 end
 

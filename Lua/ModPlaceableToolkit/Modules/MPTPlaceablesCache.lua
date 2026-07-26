@@ -91,6 +91,23 @@ local function readEntry(xmlFile, key, index)
         })
     end
 
+    local riceFields = {}
+    for _, fieldKey in xmlFile:iterator(key .. ".riceField.fields.field") do
+        local vertices = {}
+        for _, vertexKey in xmlFile:iterator(fieldKey .. ".v") do
+            local x, z = M79Utils.parseVec2(xmlFile:getString(vertexKey))
+            if x ~= nil then
+                table.insert(vertices, {x = x, z = z})
+            end
+        end
+        table.insert(riceFields, {
+            worldHeight = xmlFile:getFloat(fieldKey .. "#worldHeight"),
+            waterHeight = xmlFile:getFloat(fieldKey .. "#waterHeight"),
+            initialFruit = xmlFile:getString(fieldKey .. "#initialFruit"),
+            vertices = vertices
+        })
+    end
+
     return {
         index = index,
         key = key,
@@ -114,6 +131,8 @@ local function readEntry(xmlFile, key, index)
         husbandryFenceSegments = husbandryFenceSegments,
         fenceSegmentChainValid = true,
         husbandryFenceSegmentChainValid = true,
+        isRiceField = #riceFields > 0,
+        riceFields = riceFields,
         resolvedXmlFilename = nil,
         status = {
             duplicateUniqueId = false,
