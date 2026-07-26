@@ -4,6 +4,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-07-26
 
+- **Added:** `RiceField`-Einträge werden aus ihren Weltkoordinaten gelesen und als schreibgeschützte Vorschau mit sichtbarer Pumpen-I3D am Mittelpunkt und in Ausrichtung der ersten Feldkante positioniert; die ausgewählte Feldkontur wird auf `worldHeight` dargestellt.
+- **Changed:** `RiceField`-Vorschauen sind von Transformvalidierung und generischer Scenegraph-zu-XML-Synchronisation ausgeschlossen, da ihre Feldpunkte nicht relativ zum Placeable-Transform gespeichert sind.
 - **Removed:** Den redundanten `fenceSelection`-Hilfsnode entfernt; der Toolkit-Tree wählt den am ersten Segmentstart liegenden Fence-Wrapper direkt aus.
 - **Changed:** Fence-Preview-Wrapper liegen am `start`-Punkt des ersten Segments; Geometrie und Fencepoints verwenden intern relative Koordinaten, während die absoluten XML-Koordinaten unverändert bleiben.
 - **Added:** Normale `newFence`-Zäune können über ihren Preview-Wrapper vollständig verschoben werden; alle Segmentpunkte werden über den bestehenden konfliktgeprüften Backup-Workflow in `placeables.xml` gespeichert. Stallzäune sowie Rotation und Skalierung des Wrappers bleiben ausgeschlossen.

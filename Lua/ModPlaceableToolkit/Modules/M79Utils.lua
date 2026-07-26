@@ -79,6 +79,13 @@ function M79Utils.parseVec3(str)
     return tonumber(a), tonumber(b), tonumber(c)
 end
 
+function M79Utils.parseVec2(str)
+    if str == nil then return nil end
+    local a, b = str:match("^%s*([%-%d%.]+)%s+([%-%d%.]+)%s*$")
+    if a == nil then return nil end
+    return tonumber(a), tonumber(b)
+end
+
 function M79Utils.selectAndRefresh(node)
     clearSelection()
     addSelection(node)

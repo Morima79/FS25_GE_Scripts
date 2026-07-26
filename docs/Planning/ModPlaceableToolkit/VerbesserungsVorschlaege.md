@@ -58,7 +58,7 @@ Zaun
 - **Fixed** `newFence`-Zäune laden und als temporäre Vorschau anzeigen.
 - **Fixed** Die Zäune der preplaced Basegame-Ställe laden und als getrennte temporäre Vorschau anzeigen.
 - **Fixed** Das Verschieben eines kompletten Zauns ermöglichen und die entsprechend verschobenen `start`-/`end`-Koordinaten aller Segmente sicher in die `placeables.xml` zurückschreiben.
-- Herausfinden, ob das `RiceField` korrekt positioniert werden kann.
+- **Fixed** `RiceField`-Vorschauen anhand ihrer Weltkoordinaten korrekt positionieren, die Feldkontur auf `worldHeight` darstellen und die Pumpen-I3D am Mittelpunkt der ersten Feldkante laden.
 - **Fixed** Nachträglich geänderte Placeable-Transforms und Fencepoints werden beim Schliessen erkannt und gemeinsam zum direkten Speichern in die `placeables.xml` angeboten.
 - **Fixed** Da ständig Backups der XML erstellt werden, werden pro gewähltem Backup-Ordner automatisch nur die zehn neuesten Toolkit-Backups behalten.
 - Teilweise umgesetzt: Creator- und ausgewählte Sync-Fehler werden in die Konsole geschrieben. Noch prüfen und vereinheitlichen, dass wirklich alle übrigen Fehlerpfade `printError` verwenden und nicht ausschliesslich Statuszeile oder Dialog.

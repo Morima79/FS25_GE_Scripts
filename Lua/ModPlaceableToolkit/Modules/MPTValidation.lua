@@ -113,7 +113,7 @@ function MPTValidation.scan(toolkit)
         if not status.previewLoaded and MPTValidation.shouldWarnMissingPreview(entry, temporaryRootPresent) then
             addIssue(result, "warning", "MISSING_PREVIEW", "Placeable is not loaded in the Scenegraph", entry)
         end
-        if not entry.isFence and status.previewLoaded and entry.sceneNode ~= nil and entityExists(entry.sceneNode) then
+        if not entry.isFence and not entry.isRiceField and status.previewLoaded and entry.sceneNode ~= nil and entityExists(entry.sceneNode) then
             local difference = getTransformDifference(entry, entry.sceneNode)
             if difference ~= nil and difference.changed then
                 local trigger = difference.positionChanged and difference.rotationChanged and "position+rotation"

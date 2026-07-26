@@ -86,6 +86,9 @@ end
 if not sourceToolkitFile("Modules/MPTFencePreview.lua") then
     return
 end
+if not sourceToolkitFile("Modules/MPTRiceFieldPreview.lua") then
+    return
+end
 if not sourceToolkitFile("Modules/MPTUI.lua") then
     return
 end
@@ -393,6 +396,7 @@ function ModPlaceableToolkit:onClose()
     end
 
     MPTFencePreview.removeDrawListener(self)
+    MPTRiceFieldPreview.removeDrawListener(self)
 
     g_currentPlaceableToolkitDialog = nil
 end
@@ -585,6 +589,7 @@ end
 
 local function removePreviewDrawListeners(toolkit)
     MPTFencePreview.removeDrawListener(toolkit)
+    MPTRiceFieldPreview.removeDrawListener(toolkit)
     if toolkit.drawCallback ~= nil then
         removeDrawListener(toolkit.drawCallback)
         toolkit.drawCallback = nil
@@ -699,7 +704,13 @@ function ModPlaceableToolkit:selectPlaceableFromUI(runtimeKey)
     if node ~= nil and entityExists(node) then
         local entry = self.placeablesByRuntimeKey[runtimeKey]
         self:selectScenegraphNodeFromUI(node)
-        self:setUIStatus(entry ~= nil and entry.isFence and ("Fence preview selected: " .. tostring(runtimeKey)) or ("Selected placeable " .. tostring(runtimeKey)))
+        local status = "Selected placeable " .. tostring(runtimeKey)
+        if entry ~= nil and entry.isFence then
+            status = "Fence preview selected: " .. tostring(runtimeKey)
+        elseif entry ~= nil and entry.isRiceField then
+            status = "RiceField preview selected (read-only): " .. tostring(runtimeKey)
+        end
+        self:setUIStatus(status)
         return true
     end
     self:setUIStatus("Placeable is not loaded: " .. tostring(runtimeKey))
@@ -1145,6 +1156,12 @@ function ModPlaceableToolkit:refreshPreviewNodeIndex()
             local cacheEntry = self.placeablesByRuntimeKey[entryRuntimeKey]
             MPTPreviewManager.updatePreviewName(node, cacheEntry, isAuxiliary and " Fence" or "")
             if cacheEntry ~= nil and not isAuxiliary then cacheEntry.status.previewLoaded = true; cacheEntry.sceneNode = node end
+            if cacheEntry ~= nil and cacheEntry.isRiceField and not isAuxiliary then
+                local positioned, positionError = MPTRiceFieldPreview.apply(self, cacheEntry, node)
+                if not positioned then
+                    printWarning("ModPlaceableToolkit: RiceField preview could not be positioned: " .. tostring(positionError))
+                end
+            end
             if M79Utils.toBool(getUserAttribute(node, "mptFencePreview")) then
                 if not self.isHeadless then MPTFencePreview.ensureDrawListener(self) end
                 local fenceEntry = self.placeablesByRuntimeKey[entryRuntimeKey]
@@ -1897,6 +1914,9 @@ local function buildTransformAttrsFromNode(node)
     if M79Utils.toBool(getUserAttribute(node, "mptFencePreview")) then
         return nil, "Fence preview geometry cannot be synchronized as a placeable transform"
     end
+    if M79Utils.toBool(getUserAttribute(node, "mptRiceFieldPreview")) then
+        return nil, "RiceField preview uses world-space field coordinates and cannot be synchronized as a placeable transform"
+    end
     local uniqueId = getUserAttribute(node, "uniqueId")
     if string.isNilOrWhitespace(uniqueId) then return nil, "Missing uniqueId; transform sync skipped" end
     local x, y, z = getWorldTranslation(node)
@@ -1923,6 +1943,12 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
 
     local existing = self.previewNodesByRuntimeKey[entry.runtimeKey]
     if existing ~= nil and entityExists(existing) then
+        if entry.isRiceField then
+            local positioned, positionError = MPTRiceFieldPreview.apply(self, entry, existing)
+            if not positioned then
+                return false, positionError
+            end
+        end
         entry.status.previewLoaded = true
         entry.sceneNode = existing
         return true, existing
@@ -1987,11 +2013,23 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
     local wrapper = createPreviewNode(i3dRef, attrs)
     if wrapper == nil then return false, "Preview wrapper could not be created" end
 
-    local px, py, pz = M79Utils.parseVec3(entry.position)
-    if px ~= nil then setWorldTranslation(wrapper, px, py, pz) end
-    local rxDeg, ryDeg, rzDeg = M79Utils.parseVec3(entry.rotation)
-    if rxDeg ~= nil then
-        setWorldRotation(wrapper, M79Utils.degToRad(rxDeg), M79Utils.degToRad(ryDeg), M79Utils.degToRad(rzDeg))
+    if entry.isRiceField then
+        local positioned, positionError = MPTRiceFieldPreview.apply(self, entry, wrapper)
+        if not positioned then
+            delete(wrapper)
+            return false, positionError
+        end
+        local pumpLoaded, pumpError = MPTRiceFieldPreview.ensurePumpPreview(wrapper, definition)
+        if not pumpLoaded then
+            printWarning("ModPlaceableToolkit: RiceField pump preview could not be loaded: " .. tostring(pumpError))
+        end
+    else
+        local px, py, pz = M79Utils.parseVec3(entry.position)
+        if px ~= nil then setWorldTranslation(wrapper, px, py, pz) end
+        local rxDeg, ryDeg, rzDeg = M79Utils.parseVec3(entry.rotation)
+        if rxDeg ~= nil then
+            setWorldRotation(wrapper, M79Utils.degToRad(rxDeg), M79Utils.degToRad(ryDeg), M79Utils.degToRad(rzDeg))
+        end
     end
     MPTPreviewManager.loadDynamicallyLoadedParts(wrapper, definition, definition.xmlFilename)
 
@@ -2111,7 +2149,7 @@ function ModPlaceableToolkit:collectUnsavedPreviewChanges()
         local runtimeKey = getUserAttribute(preview.node, "mptRuntimeKey")
         local auxiliary = M79Utils.toBool(getUserAttribute(preview.node, "mptAuxiliaryPreview"))
         local entry = not auxiliary and not string.isNilOrWhitespace(runtimeKey) and self.placeablesByRuntimeKey[runtimeKey] or nil
-        if entry ~= nil and not entry.isFence then
+        if entry ~= nil and not entry.isFence and not entry.isRiceField then
             local difference = MPTValidation.getTransformDifference(entry, preview.node)
             if difference ~= nil and difference.changed then
                 table.insert(changes.transforms, {entry = entry, node = preview.node})

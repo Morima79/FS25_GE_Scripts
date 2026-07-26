@@ -322,6 +322,25 @@ local function readDynamicallyLoadedParts(xmlId, xmlFilename, context)
     return parts
 end
 
+local function readRiceFieldPump(xmlId, xmlFilename, context)
+    local rawFilename = getXMLString(xmlId, "placeable.riceField.pump#filename")
+    if isBlank(rawFilename) then
+        return nil
+    end
+
+    local pumpContext = {}
+    for contextKey, value in pairs(context or {}) do
+        pumpContext[contextKey] = value
+    end
+    pumpContext.relativeBaseDirectory = M79Utils.dirname(xmlFilename)
+    local resolvedFilename, _, resolveError = MPTPathResolver.resolveFile(rawFilename, pumpContext)
+    return {
+        rawFilename = rawFilename,
+        filename = resolvedFilename,
+        resolveError = resolveError
+    }
+end
+
 function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
     context = context or {}
     state = state or {visited = {}, depth = 0, chain = {}}
@@ -359,6 +378,7 @@ function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
     local deletedNodes = readDeletedNodes(xmlId)
     local i3dMappings = readI3DMappings(xmlId)
     local dynamicallyLoadedParts = readDynamicallyLoadedParts(xmlId, normalizedXml, context)
+    local riceFieldPump = readRiceFieldPump(xmlId, normalizedXml, context)
     local rawI3DFilename = getXMLString(xmlId, "placeable.base.filename")
     delete(xmlId)
 
@@ -382,6 +402,9 @@ function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
         appendUnique(definition.deletedNodes, deletedNodes)
         mergeMappings(definition.i3dMappings, i3dMappings)
         appendDynamicallyLoadedParts(definition.dynamicallyLoadedParts, dynamicallyLoadedParts)
+        if riceFieldPump ~= nil then
+            definition.riceFieldPump = riceFieldPump
+        end
         definition.childXmlFilename = normalizedXml
         if not isBlank(displayName) then
             definition.displayName = displayName
@@ -411,6 +434,7 @@ function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
         deletedNodes = deletedNodes,
         i3dMappings = i3dMappings,
         dynamicallyLoadedParts = dynamicallyLoadedParts,
+        riceFieldPump = riceFieldPump,
         inheritanceChain = state.chain
     }
     return definition, nil

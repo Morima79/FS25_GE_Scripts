@@ -186,13 +186,20 @@ function MPTTest:testSyntheticCacheClassification()
     xmlFile:setString("placeables.placeable(6).newFence.segment(1)#start", "4 5 7")
     xmlFile:setString("placeables.placeable(6).newFence.segment(1)#end", "8 9 10")
     xmlFile:setString("placeables.placeable(6).newFence.segment(1)#id", "SEGMENT")
+    setEntry(7, {uniqueId = "mptRiceField", filename = "$data/placeables/brandless/riceField/riceField.xml"})
+    xmlFile:setFloat("placeables.placeable(7).riceField.fields.field(0)#worldHeight", 56.5)
+    xmlFile:setFloat("placeables.placeable(7).riceField.fields.field(0)#waterHeight", 0.25)
+    xmlFile:setString("placeables.placeable(7).riceField.fields.field(0)#initialFruit", "RICE")
+    xmlFile:setString("placeables.placeable(7).riceField.fields.field(0).v(0)", "-10 -20")
+    xmlFile:setString("placeables.placeable(7).riceField.fields.field(0).v(1)", "10 -20")
+    xmlFile:setString("placeables.placeable(7).riceField.fields.field(0).v(2)", "10 0")
     xmlFile:save()
     xmlFile:delete()
 
     local ok, err = pcall(function()
         local result, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
         assertTrue(loaded, "Temporary placeables.xml was not loaded")
-        assertEqual(#result.placeablesCache, 7, "Cache entry count differs from XML")
+        assertEqual(#result.placeablesCache, 8, "Cache entry count differs from XML")
         assertEqual(result.placeablesCache[1].sourceType, "basegame", "Basegame source classification failed")
         assertEqual(result.placeablesCache[1].customImageFilename, "$mapdir$/textures/mptTest.dds", "customImage filename was not read")
         assertEqual(result.placeablesCache[2].sourceType, "map", "Map source classification failed")
@@ -224,6 +231,15 @@ function MPTTest:testSyntheticCacheClassification()
         assertTrue(not result.placeablesCache[7].fenceSegmentChainValid, "Broken newFence segment chain was accepted")
         assertTrue(fenceChainIssue ~= nil, "Broken newFence segment chain produced no validation issue")
         assertTrue(husbandryFenceChainIssue ~= nil, "Broken husbandry-fence segment chain produced no validation issue")
+        local riceFieldEntry = result.placeablesCache[8]
+        assertTrue(riceFieldEntry.isRiceField, "RiceField entry was not classified")
+        assertEqual(#riceFieldEntry.riceFields, 1, "RiceField field count differs from XML")
+        assertEqual(riceFieldEntry.riceFields[1].worldHeight, 56.5, "RiceField worldHeight was not read")
+        assertEqual(riceFieldEntry.riceFields[1].waterHeight, 0.25, "RiceField waterHeight was not read")
+        assertEqual(riceFieldEntry.riceFields[1].initialFruit, "RICE", "RiceField initialFruit was not read")
+        assertEqual(#riceFieldEntry.riceFields[1].vertices, 3, "RiceField vertex count differs from XML")
+        assertEqual(riceFieldEntry.riceFields[1].vertices[1].x, -10, "RiceField vertex X was not read")
+        assertEqual(riceFieldEntry.riceFields[1].vertices[1].z, -20, "RiceField vertex Z was not read")
     end)
 
     if fileExists(filename) then
@@ -233,6 +249,68 @@ function MPTTest:testSyntheticCacheClassification()
     if not ok then
         error(err, 0)
     end
+end
+
+function MPTTest:testRiceFieldPreviewModel()
+    assertTrue(MPTRiceFieldPreview ~= nil, "MPTRiceFieldPreview is not loaded")
+    local riceFieldXml = M79Utils.normalizeSlashes(gamePath .. "data/placeables/brandless/riceField/riceField.xml")
+    local riceFieldDefinition, riceFieldError = MPTPathResolver.resolvePlaceableDefinition(riceFieldXml, {
+        gamePath = gamePath,
+        sourceType = "basegame"
+    })
+    assertTrue(riceFieldDefinition ~= nil, "RiceField definition could not be resolved: " .. tostring(riceFieldError))
+    local entry = {
+        runtimeKey = "placeable:riceFieldTest",
+        isRiceField = true,
+        riceFields = {{
+            worldHeight = 56.5,
+            vertices = {
+                {x = -10, z = -20},
+                {x = 10, z = -20},
+                {x = 10, z = 0}
+            }
+        }}
+    }
+    local anchor = MPTRiceFieldPreview.getAnchor(entry)
+    assertTrue(anchor ~= nil, "RiceField anchor was not calculated")
+    assertEqual(anchor.x, 0, "RiceField anchor X is not at the first-edge midpoint")
+    assertEqual(anchor.y, 56.5, "RiceField anchor Y does not use worldHeight")
+    assertEqual(anchor.z, -20, "RiceField anchor Z is not at the first-edge midpoint")
+    assertTrue(math.abs(anchor.rotationY) < 0.000001, "RiceField anchor does not follow the first-edge orientation")
+
+    local wrapper = createTransformGroup("mptRiceFieldPreviewTest")
+    local propsNode = createTransformGroup("props")
+    local fakeToolkit = {
+        placeablesByRuntimeKey = {[entry.runtimeKey] = entry},
+        selectedPlaceableRuntimeKey = entry.runtimeKey
+    }
+    link(getRootNode(), wrapper)
+    link(wrapper, propsNode)
+    local ok, err = pcall(function()
+        local positioned, positionedAnchor = MPTRiceFieldPreview.apply(fakeToolkit, entry, wrapper)
+        assertTrue(positioned, "RiceField preview could not be positioned")
+        assertTrue(positionedAnchor ~= nil, "RiceField preview returned no anchor")
+        local x, y, z = getWorldTranslation(wrapper)
+        local _, rotationY = getWorldRotation(wrapper)
+        assertEqual(x, 0, "RiceField wrapper X differs from anchor")
+        assertEqual(y, 56.5, "RiceField wrapper Y differs from anchor")
+        assertEqual(z, -20, "RiceField wrapper Z differs from anchor")
+        assertTrue(math.abs(rotationY) < 0.000001, "RiceField wrapper rotation differs from first-edge orientation")
+        assertTrue(M79Utils.toBool(getUserAttribute(wrapper, "mptRiceFieldPreview")), "RiceField preview attribute is missing")
+        assertTrue(M79Utils.toBool(getUserAttribute(wrapper, "mptPreviewReadOnly")), "RiceField read-only attribute is missing")
+        assertEqual(getUserAttribute(wrapper, "mptRiceFieldAnchor"), "0.000 56.500 -20.000", "RiceField anchor attribute differs")
+        assertTrue(math.abs(getUserAttribute(wrapper, "mptRiceFieldRotationY")) < 0.000001, "RiceField rotation attribute differs")
+        local pumpLoaded, pumpNode = MPTRiceFieldPreview.ensurePumpPreview(wrapper, riceFieldDefinition)
+        assertTrue(pumpLoaded, "RiceField pump preview could not be loaded: " .. tostring(pumpNode))
+        assertTrue(pumpNode == MPTRiceFieldPreview.getPumpPreview(wrapper), "RiceField pump preview was not linked below props")
+        assertTrue(M79Utils.toBool(getUserAttribute(pumpNode, "mptRiceFieldPumpPreview")), "RiceField pump preview attribute is missing")
+        local loadedAgain, existingPumpNode = MPTRiceFieldPreview.ensurePumpPreview(wrapper, riceFieldDefinition)
+        assertTrue(loadedAgain and existingPumpNode == pumpNode, "RiceField pump preview was loaded more than once")
+        assertTrue(MPTRiceFieldPreview.getAnchor({isRiceField = true, riceFields = {{worldHeight = 1, vertices = {}}}}) == nil, "Invalid RiceField produced an anchor")
+    end)
+    MPTRiceFieldPreview.removeDrawListener(fakeToolkit)
+    if entityExists(wrapper) then delete(wrapper) end
+    if not ok then error(err, 0) end
 end
 
 function MPTTest:testPreplacedScenegraphIndex(toolkit)
@@ -898,6 +976,16 @@ function MPTTest:testPathResolutionStrategies()
         })
         assertTrue(manureDefinition ~= nil, "manureHeapExtension definition failed: " .. tostring(manureError))
         assertTrue(not string.isNilOrWhitespace(manureDefinition.i3dFilename), "manureHeapExtension I3D path is empty")
+
+        local riceFieldXml = M79Utils.normalizeSlashes(gamePath .. "data/placeables/brandless/riceField/riceField.xml")
+        local riceFieldDefinition, riceFieldError = MPTPathResolver.resolvePlaceableDefinition(riceFieldXml, {
+            gamePath = gamePath,
+            sourceType = "basegame"
+        })
+        assertTrue(riceFieldDefinition ~= nil, "RiceField definition failed: " .. tostring(riceFieldError))
+        assertTrue(riceFieldDefinition.riceFieldPump ~= nil, "RiceField pump definition is missing")
+        assertTrue(not string.isNilOrWhitespace(riceFieldDefinition.riceFieldPump.filename), "RiceField pump path is empty")
+        assertTrue(fileExists(riceFieldDefinition.riceFieldPump.filename), "RiceField pump I3D was not resolved")
 
         local resolvedRelative = MPTPathResolver.resolveFile("relative.xml", context)
         assertEqual(resolvedRelative, M79Utils.normalizeSlashes(relativeFile), "Relative path resolution failed")
@@ -1591,6 +1679,9 @@ function MPTTest:start()
     end)
     self:run("Save fence points with backup and XML conflict checks", function()
         return self:testFencePointXmlSafety(toolkit)
+    end)
+    self:run("RiceField world-space preview model", function()
+        return self:testRiceFieldPreviewModel()
     end)
 
     print(string.format("[MPT TEST] Finished: %d passed, %d failed, %d skipped\n", self.passed, self.failed, self.skipped))
