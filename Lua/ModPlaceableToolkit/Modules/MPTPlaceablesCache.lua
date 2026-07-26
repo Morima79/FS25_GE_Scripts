@@ -15,6 +15,7 @@ local function addIssue(result, severity, code, entry, message)
         severity = severity,
         code = code,
         uniqueId = entry ~= nil and entry.uniqueId or nil,
+        runtimeKey = entry ~= nil and entry.runtimeKey or nil,
         index = entry ~= nil and entry.index or nil,
         message = message
     })
@@ -31,6 +32,41 @@ local function classifySource(filename, modName)
     end
 
     return "map"
+end
+
+local function positionsMatch(left, right)
+    local leftX, leftY, leftZ = M79Utils.parseVec3(left)
+    local rightX, rightY, rightZ = M79Utils.parseVec3(right)
+    return leftX ~= nil and rightX ~= nil
+        and math.abs(leftX - rightX) < 0.001
+        and math.abs(leftY - rightY) < 0.001
+        and math.abs(leftZ - rightZ) < 0.001
+end
+
+local function validateFenceSegmentChain(result, entry, segments, label, code)
+    local valid = true
+    for segmentIndex = 1, #segments - 1 do
+        local currentEnd = segments[segmentIndex]["end"]
+        local nextStart = segments[segmentIndex + 1].start
+        if not positionsMatch(currentEnd, nextStart) then
+            valid = false
+            addIssue(
+                result,
+                "error",
+                code,
+                entry,
+                string.format(
+                    "%s segment(%d)#end '%s' does not match segment(%d)#start '%s'",
+                    label,
+                    segmentIndex - 1,
+                    tostring(currentEnd),
+                    segmentIndex,
+                    tostring(nextStart)
+                )
+            )
+        end
+    end
+    return valid
 end
 
 local function readEntry(xmlFile, key, index)
@@ -76,12 +112,15 @@ local function readEntry(xmlFile, key, index)
         fenceSegments = fenceSegments,
         hasHusbandryFence = #husbandryFenceSegments > 0,
         husbandryFenceSegments = husbandryFenceSegments,
+        fenceSegmentChainValid = true,
+        husbandryFenceSegmentChainValid = true,
         resolvedXmlFilename = nil,
         status = {
             duplicateUniqueId = false,
             missingUniqueId = false,
             missingMod = false,
             missingXml = false,
+            invalidFenceSegments = false,
             previewLoaded = false,
             transformChanged = false
         }
@@ -116,6 +155,22 @@ function MPTPlaceablesCache.load(filename, options)
         local entry = readEntry(xmlFile, key, index)
         table.insert(result.placeablesCache, entry)
         result.placeablesByRuntimeKey[entry.runtimeKey] = entry
+        entry.fenceSegmentChainValid = validateFenceSegmentChain(
+            result,
+            entry,
+            entry.fenceSegments,
+            "newFence",
+            "FENCE_SEGMENT_CHAIN_BROKEN"
+        )
+        entry.husbandryFenceSegmentChainValid = validateFenceSegmentChain(
+            result,
+            entry,
+            entry.husbandryFenceSegments,
+            "husbandryFence",
+            "HUSBANDRY_FENCE_SEGMENT_CHAIN_BROKEN"
+        )
+        entry.status.invalidFenceSegments = not entry.fenceSegmentChainValid
+            or not entry.husbandryFenceSegmentChainValid
 
         if isBlank(entry.uniqueId) then
             entry.status.missingUniqueId = true

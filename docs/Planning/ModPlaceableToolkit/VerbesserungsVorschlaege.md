@@ -57,13 +57,13 @@ Zaun
 - **Fixed** Eine fehlende `uniqueId` ist eigentlich kein Fehler. Wenn die Karte im Spiel zum ersten Mal gespeichert wird, werden fehlende `uniqueId`s automatisch ergänzt. Bei der Validierung sollte gefragt werden, ob fehlende `uniqueId`s ergänzt werden sollen. Optional könnte dies bereits beim Laden geschehen oder über einen neuen Button zum Ergänzen fehlender `uniqueId`s.
 - **Fixed** `newFence`-Zäune laden und als temporäre Vorschau anzeigen.
 - **Fixed** Die Zäune der preplaced Basegame-Ställe laden und als getrennte temporäre Vorschau anzeigen.
-- Das Verschieben eines kompletten Zauns ermöglichen und die entsprechend verschobenen `start`-/`end`-Koordinaten aller Segmente sicher in die `placeables.xml` zurückschreiben.
+- **Fixed** Das Verschieben eines kompletten Zauns ermöglichen und die entsprechend verschobenen `start`-/`end`-Koordinaten aller Segmente sicher in die `placeables.xml` zurückschreiben.
 - Herausfinden, ob das `RiceField` korrekt positioniert werden kann.
 - **Fixed** Nachträglich geänderte Placeable-Transforms und Fencepoints werden beim Schliessen erkannt und gemeinsam zum direkten Speichern in die `placeables.xml` angeboten.
 - **Fixed** Da ständig Backups der XML erstellt werden, werden pro gewähltem Backup-Ordner automatisch nur die zehn neuesten Toolkit-Backups behalten.
 - Teilweise umgesetzt: Creator- und ausgewählte Sync-Fehler werden in die Konsole geschrieben. Noch prüfen und vereinheitlichen, dass wirklich alle übrigen Fehlerpfade `printError` verwenden und nicht ausschliesslich Statuszeile oder Dialog.
 - kann man die position- und rotation-nummern konsequent auf drei stellen runden? damit bei alles speichern nicht immer wieder mehr gespeichert wird als wiklich geändert wurde. Wenn eine neue noch unbekannte placeable.xml das erste mal vom toolkit bearbeitet wird, werden dann beim ersten speichern die postions und ratationszahlen normalisiert.
-- Zaun segment Validierung einführen, prüfen ob innere Segmente gleiche end und startpunkte haben.
+- **Fixed** Zaun segment Validierung einführen, prüfen ob innere Segmente gleiche end und startpunkte haben.
 
 ### **Fixed** i3d aus dynamicallyLoadedParts laden
 

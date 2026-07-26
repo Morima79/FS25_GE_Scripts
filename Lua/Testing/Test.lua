@@ -174,12 +174,18 @@ function MPTTest:testSyntheticCacheClassification()
     xmlFile:setString("placeables.placeable(3).husbandryFence.fence.segment(0)#start", "7 8 9")
     xmlFile:setString("placeables.placeable(3).husbandryFence.fence.segment(0)#end", "10 11 12")
     xmlFile:setString("placeables.placeable(3).husbandryFence.fence.segment(0)#id", "HUSBANDRY_SEGMENT")
+    xmlFile:setString("placeables.placeable(3).husbandryFence.fence.segment(1)#start", "10 11 13")
+    xmlFile:setString("placeables.placeable(3).husbandryFence.fence.segment(1)#end", "14 15 16")
+    xmlFile:setString("placeables.placeable(3).husbandryFence.fence.segment(1)#id", "HUSBANDRY_SEGMENT")
     setEntry(4, {uniqueId = "mptMod", filename = "duplicate.xml"})
     setEntry(5, {filename = "missingUniqueId.xml"})
     setEntry(6, {uniqueId = "mptFence", filename = "$data/placeables/fence.xml"})
     xmlFile:setString("placeables.placeable(6).newFence.segment(0)#start", "1 2 3")
     xmlFile:setString("placeables.placeable(6).newFence.segment(0)#end", "4 5 6")
     xmlFile:setString("placeables.placeable(6).newFence.segment(0)#id", "SEGMENT")
+    xmlFile:setString("placeables.placeable(6).newFence.segment(1)#start", "4 5 7")
+    xmlFile:setString("placeables.placeable(6).newFence.segment(1)#end", "8 9 10")
+    xmlFile:setString("placeables.placeable(6).newFence.segment(1)#id", "SEGMENT")
     xmlFile:save()
     xmlFile:delete()
 
@@ -193,22 +199,31 @@ function MPTTest:testSyntheticCacheClassification()
         assertEqual(result.placeablesCache[3].sourceType, "mod", "Mod source classification failed")
         assertTrue(result.placeablesCache[4].isPreplaced, "isPreplaced was not read")
         assertTrue(result.placeablesCache[4].hasHusbandryFence, "husbandryFence entry was not classified")
-        assertEqual(#result.placeablesCache[4].husbandryFenceSegments, 1, "Husbandry fence segment count differs from XML")
+        assertEqual(#result.placeablesCache[4].husbandryFenceSegments, 2, "Husbandry fence segment count differs from XML")
         assertEqual(result.placeablesCache[4].husbandryFenceSegments[1].id, "HUSBANDRY_SEGMENT", "Husbandry fence segment ID was not read")
+        assertTrue(not result.placeablesCache[4].husbandryFenceSegmentChainValid, "Broken husbandry-fence segment chain was accepted")
         assertTrue(result.placeablesCache[3].status.duplicateUniqueId, "First duplicate entry was not marked")
         assertTrue(result.placeablesCache[5].status.duplicateUniqueId, "Second duplicate entry was not marked")
         assertTrue(result.placeablesCache[6].status.missingUniqueId, "Missing unique ID was not marked")
         local missingIdIssue = nil
+        local fenceChainIssue = nil
+        local husbandryFenceChainIssue = nil
         for _, issue in ipairs(result.validationIssues) do
-            if issue.code == "MISSING_UNIQUE_ID" then missingIdIssue = issue; break end
+            if issue.code == "MISSING_UNIQUE_ID" then missingIdIssue = issue
+            elseif issue.code == "FENCE_SEGMENT_CHAIN_BROKEN" then fenceChainIssue = issue
+            elseif issue.code == "HUSBANDRY_FENCE_SEGMENT_CHAIN_BROKEN" then husbandryFenceChainIssue = issue
+            end
         end
         assertTrue(missingIdIssue ~= nil, "Missing unique ID issue was not created")
         assertEqual(missingIdIssue.severity, "warning", "Missing unique ID is not a warning")
         assertEqual(result.placeablesCache[6].runtimeKey, "placeable:5", "Missing-ID entry has no runtime key")
         assertTrue(result.placeablesByRuntimeKey["placeable:5"] == result.placeablesCache[6], "Runtime-key index is inconsistent")
         assertTrue(result.placeablesCache[7].isFence, "newFence entry was not classified as a fence")
-        assertEqual(#result.placeablesCache[7].fenceSegments, 1, "Fence segment count differs from XML")
+        assertEqual(#result.placeablesCache[7].fenceSegments, 2, "Fence segment count differs from XML")
         assertEqual(result.placeablesCache[7].fenceSegments[1].id, "SEGMENT", "Fence segment ID was not read")
+        assertTrue(not result.placeablesCache[7].fenceSegmentChainValid, "Broken newFence segment chain was accepted")
+        assertTrue(fenceChainIssue ~= nil, "Broken newFence segment chain produced no validation issue")
+        assertTrue(husbandryFenceChainIssue ~= nil, "Broken husbandry-fence segment chain produced no validation issue")
     end)
 
     if fileExists(filename) then
@@ -569,6 +584,15 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(1)#start", "12 0 0")
         xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(1)#end", "14 0 0")
         xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(1)#id", "panel")
+        local wholeFenceKey = "placeables.placeable(2)"
+        xmlFile:setString(wholeFenceKey .. "#filename", "$data/placeables/wholeFence.xml")
+        xmlFile:setString(wholeFenceKey .. "#uniqueId", "wholeFenceSafety")
+        xmlFile:setString(wholeFenceKey .. ".newFence.segment(0)#start", "20 0 30")
+        xmlFile:setString(wholeFenceKey .. ".newFence.segment(0)#end", "22 0 30")
+        xmlFile:setString(wholeFenceKey .. ".newFence.segment(0)#id", "panel")
+        xmlFile:setString(wholeFenceKey .. ".newFence.segment(1)#start", "22 0 30")
+        xmlFile:setString(wholeFenceKey .. ".newFence.segment(1)#end", "24 0 30")
+        xmlFile:setString(wholeFenceKey .. ".newFence.segment(1)#id", "panel")
         xmlFile:save()
         xmlFile:delete()
 
@@ -626,6 +650,32 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         assertTrue(resultXml ~= nil, "Could not reload husbandry fence-point result XML")
         assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(0)#end"), "12.500 0.000 0.000", "Previous husbandry segment end was not saved")
         assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(1)#start"), "12.500 0.000 0.000", "Next husbandry segment start was not saved")
+        resultXml:delete()
+
+        local wholeFenceEntry = cache.placeablesCache[3]
+        wholeFenceEntry.fenceControlPoints = MPTFencePreview.buildControlPoints(wholeFenceEntry.fenceSegments, {
+            panel = {class = "FenceSegment"}
+        }, wholeFenceEntry.runtimeKey, {
+            allowOpenEnds = true,
+            allowGatePoints = true
+        })
+        local stagedWholeFence, stageError = MPTFencePreview.stageWholeFenceTranslation(wholeFenceEntry, false, {x = 1, y = 2, z = 3})
+        assertTrue(stagedWholeFence ~= nil, "Whole-fence translation staging failed: " .. tostring(stageError))
+        assertTrue(MPTFencePreview.applyWholeFenceTranslationModel(wholeFenceEntry, stagedWholeFence), "Whole-fence translation model was not applied")
+        assertEqual(#MPTFencePreview.getPendingXmlPoints(wholeFenceEntry, false), 3, "Whole-fence translation did not queue every logical point")
+        local wholeFenceSaved, wholeFenceResult = toolkit:saveFencePointsToXml(wholeFenceEntry, false)
+        assertTrue(wholeFenceSaved, "Whole-fence save failed: " .. tostring(wholeFenceResult))
+        assertEqual(wholeFenceResult.saved, 3, "Unexpected whole-fence saved-point count")
+        assertTrue(not string.isNilOrWhitespace(wholeFenceResult.backupFilename) and fileExists(wholeFenceResult.backupFilename), "Whole-fence backup was not created")
+        table.insert(filesToDelete, wholeFenceResult.backupFilename)
+
+        resultXml = XMLFile.load("mptWholeFenceResult", filename)
+        assertTrue(resultXml ~= nil, "Could not reload whole-fence result XML")
+        assertEqual(resultXml:getString(wholeFenceKey .. ".newFence.segment(0)#start"), "21.000 2.000 33.000", "Whole-fence first start was not saved")
+        assertEqual(resultXml:getString(wholeFenceKey .. ".newFence.segment(0)#end"), "23.000 2.000 33.000", "Whole-fence first end was not saved")
+        assertEqual(resultXml:getString(wholeFenceKey .. ".newFence.segment(1)#start"), "23.000 2.000 33.000", "Whole-fence second start was not saved")
+        assertEqual(resultXml:getString(wholeFenceKey .. ".newFence.segment(1)#end"), "25.000 2.000 33.000", "Whole-fence second end was not saved")
+        assertEqual(resultXml:getString(wholeFenceKey .. "#uniqueId"), "wholeFenceSafety", "Whole-fence save changed placeable metadata")
         resultXml:delete()
 
         entry.fenceControlPoints[2].position = "2.750 0.000 0.000"
@@ -1420,6 +1470,51 @@ function MPTTest:testFenceControlPointModel()
     })
     assertEqual(#interrupted, 4, "Interrupted fence must expose both locked boundary points")
     assertTrue(not interrupted[2].editable and not interrupted[3].editable, "Interrupted fence boundaries must remain locked")
+
+    local anchor = MPTFencePreview.getFenceAnchor({
+        {id = "panel", start = "20 1 30", ["end"] = "22 1 30"}
+    })
+    assertEqual(M79Utils.fmtPos(anchor.x, anchor.y, anchor.z), "20.000 1.000 30.000", "Fence wrapper anchor differs from the first segment start")
+    local localX, localY, localZ = MPTFencePreview.toWrapperLocalPosition("22 3 35", anchor.x, anchor.y, anchor.z)
+    assertEqual(M79Utils.fmtPos(localX, localY, localZ), "2.000 2.000 5.000", "Fence point was not converted relative to the wrapper anchor")
+
+    local wrapper = createTransformGroup("MPT_WholeFenceMoveTest")
+    setTranslation(wrapper, 20, 0, 30)
+    local noMove, noMoveError = MPTFencePreview.getWholeFenceMove(wrapper, false, true)
+    assertTrue(noMove == nil and noMoveError == nil, "Unchanged normal fence reported a complete movement")
+    setTranslation(wrapper, 30, 2, 27)
+    local wholeMove, wholeMoveError = MPTFencePreview.getWholeFenceMove(wrapper, false, true)
+    assertTrue(wholeMove ~= nil and wholeMoveError == nil, "Normal-fence translation was not detected")
+    assertEqual(M79Utils.fmtPos(wholeMove.x, wholeMove.y, wholeMove.z), "10.000 2.000 -3.000", "Normal-fence translation offset differs")
+    local husbandryMove, husbandryMoveError = MPTFencePreview.getWholeFenceMove(wrapper, true, true)
+    assertTrue(husbandryMove == nil and tostring(husbandryMoveError):find("only supported for normal newFence", 1, true) ~= nil, "Husbandry whole-fence movement was not rejected")
+    setTranslation(wrapper, 20, 0, 30)
+    setRotation(wrapper, 0, 0.1, 0)
+    local rotatedMove, rotatedMoveError = MPTFencePreview.getWholeFenceMove(wrapper, false, true)
+    assertTrue(rotatedMove == nil and tostring(rotatedMoveError):find("only be translated", 1, true) ~= nil, "Whole-fence rotation was not rejected")
+    delete(wrapper)
+
+    points[2].editable = false
+    local wholeFenceEntry = {
+        fenceSegmentChainValid = true,
+        fenceSegments = {
+            {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+            {id = "panel", start = "2 0 0", ["end"] = "4 0 0"},
+            {id = "gate", start = "4 0 0", ["end"] = "6 0 0"}
+        },
+        fenceControlPoints = points
+    }
+    local staged, stageError = MPTFencePreview.stageWholeFenceTranslation(wholeFenceEntry, false, {x = 1, y = 2, z = 3})
+    assertTrue(staged ~= nil and stageError == nil, "Normal whole-fence translation could not be staged")
+    assertTrue(MPTFencePreview.applyWholeFenceTranslationModel(wholeFenceEntry, staged), "Staged whole-fence translation could not be applied")
+    assertEqual(wholeFenceEntry.fenceSegments[1].start, "1.000 2.000 3.000", "Whole-fence start was not translated")
+    assertEqual(wholeFenceEntry.fenceSegments[3]["end"], "7.000 2.000 3.000", "Whole-fence end was not translated")
+    assertEqual(#MPTFencePreview.getPendingXmlPoints(wholeFenceEntry, false), 4, "Whole-fence translation omitted locked control points")
+    local rejectedStage, rejectedStageError = MPTFencePreview.stageWholeFenceTranslation(wholeFenceEntry, true, {x = 1, y = 0, z = 0})
+    assertTrue(rejectedStage == nil and tostring(rejectedStageError):find("only supported for normal newFence", 1, true) ~= nil, "Husbandry whole-fence translation was staged")
+    wholeFenceEntry.fenceSegmentChainValid = false
+    rejectedStage, rejectedStageError = MPTFencePreview.stageWholeFenceTranslation(wholeFenceEntry, false, {x = 1, y = 0, z = 0})
+    assertTrue(rejectedStage == nil and tostring(rejectedStageError):find("segment chain is invalid", 1, true) ~= nil, "Invalid normal-fence chain was translated")
 end
 
 function MPTTest:start()
