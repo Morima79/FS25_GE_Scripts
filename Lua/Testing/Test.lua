@@ -921,6 +921,12 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         assertTrue(M79Utils.toBool(getUserAttribute(preview, "mptPreviewOnly")), "Preview is not marked preview-only")
         assertEqual(getUserAttribute(preview, "mptSourceType"), "mod", "Preview source type differs")
         assertEqual(getUserAttribute(preview, "customImageFilename"), "$mapdir$/textures/mptPreviewTest.dds", "Preview customImage filename differs")
+        assertTrue(M79Utils.toBool(getUserAttribute(preview, "boughtWithFarmlandOverwrite")), "Mod preview has no true boughtWithFarmlandOverwrite default")
+        MPTPreviewManager.applyPreviewAttributes(preview, {
+            sourceType = "mod",
+            boughtWithFarmlandOverwrite = false
+        })
+        assertTrue(not M79Utils.toBool(getUserAttribute(preview, "boughtWithFarmlandOverwrite")), "Explicit false boughtWithFarmlandOverwrite was overwritten")
 
         local root = MPTPreviewManager.getTemporaryRoot()
         assertTrue(root ~= nil, "Temporary root was not created")

@@ -112,16 +112,22 @@ function MPTPreviewManager.applyPreviewAttributes(node, attrs)
         return false
     end
 
+    local sourceType = attrs.sourceType or "mod"
+    local boughtWithFarmlandOverwrite = attrs.boughtWithFarmlandOverwrite
+    if sourceType == "mod" and boughtWithFarmlandOverwrite == nil then
+        boughtWithFarmlandOverwrite = true
+    end
+
     markTemporaryNode(node)
     setUserAttribute(node, "mptPreviewOnly", UserAttributeType.BOOLEAN, true)
-    setUserAttribute(node, "mptSourceType", UserAttributeType.STRING, attrs.sourceType or "mod")
+    setUserAttribute(node, "mptSourceType", UserAttributeType.STRING, sourceType)
     setOptionalUserAttribute(node, "uniqueId", UserAttributeType.STRING, attrs.uniqueId)
     setOptionalUserAttribute(node, "mptRuntimeKey", UserAttributeType.STRING, attrs.runtimeKey)
     setOptionalUserAttribute(node, "xmlFilename", UserAttributeType.STRING, attrs.xmlFilename)
     setOptionalUserAttribute(node, "modName", UserAttributeType.STRING, attrs.modName)
     setOptionalUserAttribute(node, "modPlaceableXml", UserAttributeType.STRING, attrs.modPlaceableXml)
     setOptionalUserAttribute(node, "placeablesXmlIndex", UserAttributeType.INTEGER, attrs.placeablesXmlIndex)
-    setOptionalUserAttribute(node, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, attrs.boughtWithFarmlandOverwrite)
+    setOptionalUserAttribute(node, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, boughtWithFarmlandOverwrite)
     setOptionalUserAttribute(node, "canBeDeletedOverwrite", UserAttributeType.BOOLEAN, attrs.canBeDeletedOverwrite)
     setOptionalUserAttribute(node, "farmId", UserAttributeType.INTEGER, attrs.farmId)
     setOptionalUserAttribute(node, "displayName", UserAttributeType.STRING, attrs.displayName)

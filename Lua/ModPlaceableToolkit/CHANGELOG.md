@@ -4,6 +4,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-07-26
 
+- **Fixed:** Temporäre Mod-Placeables erhalten das editierbare Scenegraph-Benutzerattribut `boughtWithFarmlandOverwrite` auch ohne vorhandenen XML-Wert mit dem Standardwert `true`; ein ausdrücklich gespeichertes `false` bleibt erhalten.
 - **Fixed:** Transformänderungen um genau einen gespeicherten Tausendstel-Schritt, beispielsweise `71.803` auf `71.802`, werden anhand des dreistelligen Speicherformats erkannt; Rotationen verwenden entsprechend eine halbe Tausendstelgrad-Schwelle.
 - **Changed:** Bei jedem Placeable-Transform-Sync werden die gültigen Positionen und Rotationen aller XML-Einträge in derselben gesicherten Speicheroperation auf ein einheitliches Format mit drei Dezimalstellen normalisiert; die fachliche Änderungszählung umfasst weiterhin nur tatsächlich geänderte Transforms und ein identischer Folgesync bleibt unverändert.
 - **Changed:** Echte UI-Aktionsfehler verwenden eine zentrale Ausgabe, die Statuszeile und `printError` gemeinsam und ohne zusätzliche normale Konsolenzeile aktualisiert; Creator-, Unique-ID-, Reload-, Auswahl-, Preview-, Sync-, Clear- und Fence-Fehlerpfade wurden darauf vereinheitlicht.
