@@ -1111,6 +1111,9 @@ function ModPlaceableToolkit:indexPreplacedSceneNodes()
                 entry.status.previewLoaded = true
                 entry.sceneNode = match.node
                 self.previewNodesByRuntimeKey[entry.runtimeKey] = match.node
+                if not string.isNilOrWhitespace(entry.customImageFilename) then
+                    setUserAttribute(match.node, "customImageFilename", UserAttributeType.STRING, entry.customImageFilename)
+                end
                 if not string.isNilOrWhitespace(entry.uniqueId) and self.previewNodesByUniqueId[entry.uniqueId] == nil then
                     self.previewNodesByUniqueId[entry.uniqueId] = match.node
                 end
@@ -1948,7 +1951,8 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
         canBeDeletedOverwrite       = entry.canBeDeletedOverwrite,
         farmId                      = entry.farmId,
         displayName                 = entry.displayName,
-        nameL10nKey                 = entry.nameL10nKey
+        nameL10nKey                 = entry.nameL10nKey,
+        customImageFilename         = entry.customImageFilename
     }
 
     local wrapper = createPreviewNode(i3dRef, attrs)
