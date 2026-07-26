@@ -344,14 +344,14 @@ ________________________________________________________________________________
 
 ________________________________________________________________________________
 
-## T21 – Preplaced-Transform nicht in XML speichern
+## T21 – Keine Preplaced-Transformattribute in XML anlegen
 
 Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
 - [ ] Echtes Preplaced-Placeable im Toolkit-Tree auswählen.
-- [ ] Position und Rotation seines XML-Eintrags sowie den XML-Diff sichern.
+- [ ] Bestätigen, dass der zugehörige `isPreplaced="true"`-Eintrag weder `position` noch `rotation` enthält, und den XML-Diff sichern.
 
 Durchführung:
 
@@ -361,18 +361,18 @@ Durchführung:
 
 Erwartetes Ergebnis:
 
-- [ ] Position und Rotation in `placeables.xml` bleiben unverändert.
+- [ ] Im `isPreplaced="true"`-Eintrag wurden weder `position` noch `rotation` angelegt.
 - [ ] `boughtWithFarmlandOverwrite` entspricht danach dem Scenegraph-Benutzerattribut.
 - [ ] Vor der Metadatenänderung wird ein Backup erzeugt; bei unverändertem Wert entsteht kein unnötiges Backup.
-- [ ] Statuszeile meldet, dass die Preplaced-Metadaten synchronisiert, Position und Rotation aber nicht gespeichert wurden.
+- [ ] Statuszeile meldet, dass die Preplaced-Metadaten synchronisiert, aber keine Transformattribute in XML angelegt wurden.
 - [ ] Es erscheint kein Erfolgsfenster; die Konsole nennt den gespeicherten Wert von `boughtWithFarmlandOverwrite`.
 - [ ] Fencepoint-Speichern bleibt von der Transform-Sperre unberührt.
 
 Bemerkungen:
 
 Teilprüfung am 2026-07-25: Das selektive Speichern von
-`boughtWithFarmlandOverwrite` bei unveränderten Preplaced-Transforms wurde
-bestätigt. Die Erfolgs-MessageBox und die ungenaue Konsolenmeldung wurden
+`boughtWithFarmlandOverwrite` ohne Erzeugung von `position` oder `rotation`
+wurde bestätigt. Die Erfolgs-MessageBox und die ungenaue Konsolenmeldung wurden
 anschliessend entfernt; dieser UI-Nachtest ist noch offen.
 
 ________________________________________________________________________________

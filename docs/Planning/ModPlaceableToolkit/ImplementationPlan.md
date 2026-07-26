@@ -383,7 +383,7 @@ Die Tests müssen im GIANTS Editor mit einer versionierten Test-Map und einer Ko
 | T18 | referenziertes Preplaced unter bestätigtem Parent | I3D-Referenz, Attribute, direkt gesicherter `isPreplaced`-Eintrag, Tree-Refresh und Auswahl korrekt |
 | T19 | importiertes Preplaced unter bestätigtem Parent | importierte Geometrie, Attribute, direkt gesicherter `isPreplaced`-Eintrag, Tree-Refresh und Auswahl korrekt |
 | T20 | Creator-Usability | XML-Reihenfolge, getrennte letzte Pfade und reduzierte Erfolgsdialoge korrekt |
-| T21 | `Save Selected Changes` mit echtem Preplaced | Position/Rotation bleiben unverändert; `boughtWithFarmlandOverwrite` wird mit Backup synchronisiert |
+| T21 | `Save Selected Changes` mit echtem Preplaced | `position`/`rotation` werden im `isPreplaced="true"`-Eintrag nicht angelegt; `boughtWithFarmlandOverwrite` wird mit Backup synchronisiert |
 | T22 | eigener Backup-Ordner und Aufbewahrung | Backup entsteht im gewählten Ordner; höchstens zehn Toolkit-Backups bleiben erhalten |
 
 Für T08/T09 wird vor und nach dem Lauf ein Text-Diff der XML geprüft. Neben `position` und `rotation` dürfen bei bestehenden Einträgen keine Attribute oder Sub-Tags verändert werden.
