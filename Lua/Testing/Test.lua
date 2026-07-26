@@ -872,15 +872,20 @@ function MPTTest:testParentPlaceableResolution()
     local base = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_parent_resolver_test")
     createFolder(base)
     local i3dFilename = base .. "parent.i3d"
+    local parentPartFilename = base .. "parentPart.i3d"
+    local childPartFilename = base .. "childPart.i3d"
     local parentFilename = base .. "parent.xml"
     local childFilename = base .. "child.xml"
     local cycleAFilename = base .. "cycleA.xml"
     local cycleBFilename = base .. "cycleB.xml"
-    local files = {i3dFilename, parentFilename, childFilename, cycleAFilename, cycleBFilename}
+    local files = {i3dFilename, parentPartFilename, childPartFilename, parentFilename, childFilename, cycleAFilename, cycleBFilename}
 
     createTestXml(i3dFilename, "i3D")
+    createTestXml(parentPartFilename, "i3D")
+    createTestXml(childPartFilename, "i3D")
     createTestXml(parentFilename, "placeable", function(xmlFile)
         xmlFile:setString("placeable.base.filename", "parent.i3d")
+        xmlFile:setString("placeable.dynamicallyLoadedParts.dynamicallyLoadedPart(0)#filename", "parentPart.i3d")
     end)
     createTestXml(childFilename, "placeable", function(xmlFile)
         xmlFile:setString("placeable.parentFile#xmlFilename", "parent.xml")
@@ -888,6 +893,7 @@ function MPTTest:testParentPlaceableResolution()
         xmlFile:setString("placeable.parentFile.attributes.set(0)#value", "nodeToDelete")
         xmlFile:setString("placeable.i3dMappings.i3dMapping(0)#id", "nodeToDelete")
         xmlFile:setString("placeable.i3dMappings.i3dMapping(0)#node", "0>0")
+        xmlFile:setString("placeable.dynamicallyLoadedParts.dynamicallyLoadedPart(0)#filename", "childPart.i3d")
     end)
     createTestXml(cycleAFilename, "placeable", function(xmlFile)
         xmlFile:setString("placeable.parentFile#xmlFilename", "cycleB.xml")
@@ -906,6 +912,11 @@ function MPTTest:testParentPlaceableResolution()
         assertEqual(definition.deletedNodes[1], "nodeToDelete", "Unexpected deletedNodes reference")
         assertEqual(definition.i3dMappings.nodeToDelete, "0>0", "Child i3dMapping was not resolved")
         assertEqual(#definition.inheritanceChain, 2, "Unexpected parent inheritance depth")
+        assertEqual(#definition.dynamicallyLoadedParts, 2, "Dynamically loaded parts were not inherited")
+        assertEqual(definition.dynamicallyLoadedParts[1].filename, M79Utils.normalizeSlashes(parentPartFilename), "Parent dynamically loaded part was not resolved")
+        assertEqual(definition.dynamicallyLoadedParts[2].filename, M79Utils.normalizeSlashes(childPartFilename), "Child dynamically loaded part was not resolved")
+        assertEqual(definition.dynamicallyLoadedParts[1].index, 0, "Parent dynamically loaded part index differs")
+        assertEqual(definition.dynamicallyLoadedParts[2].index, 1, "Child dynamically loaded part index was not normalized")
 
         local cycleDefinition, cycleError = MPTPathResolver.resolvePlaceableDefinition(cycleAFilename, context)
         assertTrue(cycleDefinition == nil, "Parent cycle unexpectedly resolved")
@@ -924,6 +935,87 @@ function MPTTest:testParentPlaceableResolution()
     end
     deleteTestFiles(files)
 
+    if not ok then
+        error(err, 0)
+    end
+end
+
+function MPTTest:testDynamicallyLoadedPartPreview()
+    if MPTPathResolver == nil or MPTPreviewManager == nil then
+        return skip("Dynamically loaded part support is not loaded")
+    end
+
+    local xmlFilename = M79Utils.normalizeSlashes(gamePath .. "data/placeables/mapEU/brandless/buildings/farmBuildings/farmBuilding01/farmBuilding01Preplaced.xml")
+    if not fileExists(xmlFilename) then
+        return skip("Basegame dynamicallyLoadedParts fixture is unavailable")
+    end
+
+    local definition, resolveError = MPTPathResolver.resolvePlaceableDefinition(xmlFilename, {
+        gamePath = gamePath,
+        sourceType = "basegame"
+    })
+    assertTrue(definition ~= nil, "Dynamically loaded part fixture could not be resolved: " .. tostring(resolveError))
+    assertEqual(#definition.dynamicallyLoadedParts, 4, "Unexpected dynamically loaded part count")
+    for index, part in ipairs(definition.dynamicallyLoadedParts) do
+        assertEqual(part.index, index - 1, "Dynamically loaded part index differs")
+        assertTrue(not string.isNilOrWhitespace(part.filename), "Dynamically loaded part path was not resolved")
+    end
+
+    local i3dRef, failedReason = createI3DReference(definition.i3dFilename, true)
+    assertTrue(i3dRef ~= nil and i3dRef ~= 0 and failedReason == LoadI3DFailedReason.NONE, "Base I3D for dynamically loaded part test could not be loaded")
+
+    local root = createTransformGroup("MPT_DynamicallyLoadedPartTest")
+    local placeableGroup = createTransformGroup("placeable")
+    link(root, placeableGroup)
+    link(placeableGroup, i3dRef)
+
+    local ok, err = pcall(function()
+        local summary = MPTPreviewManager.loadDynamicallyLoadedParts(root, definition, xmlFilename)
+        assertEqual(summary.loaded, 2, "Static dynamically loaded parts were not loaded")
+        assertEqual(summary.filtered, 2, "Effect I3Ds were not filtered")
+        assertEqual(summary.failed, 0, "A dynamically loaded part failed")
+
+        local group = getChild(root, MPTPreviewManager.DYNAMIC_PARTS_GROUP_NAME)
+        assertTrue(group ~= nil and group ~= 0, "dynamicallyLoadedPart group is missing")
+        assertTrue(M79Utils.toBool(getUserAttribute(group, "mptTemporary")), "dynamicallyLoadedPart group is not temporary")
+        assertTrue(M79Utils.toBool(getUserAttribute(group, "mptDynamicallyLoadedParts")), "dynamicallyLoadedPart group marker is missing")
+        assertEqual(getNumOfChildren(group), 2, "dynamicallyLoadedPart group child count differs")
+
+        local repeated = MPTPreviewManager.loadDynamicallyLoadedParts(root, definition, xmlFilename)
+        assertEqual(repeated.loaded, 0, "Repeated dynamically loaded part load created duplicates")
+        assertEqual(repeated.alreadyLoaded, 2, "Repeated dynamically loaded parts were not recognized")
+        assertEqual(repeated.filtered, 2, "Repeated effect filtering differs")
+        assertEqual(getNumOfChildren(group), 2, "Repeated load changed dynamicallyLoadedPart group")
+
+        local validPart = {}
+        for key, value in pairs(definition.dynamicallyLoadedParts[1]) do
+            validPart[key] = value
+        end
+        validPart.index = 5
+        local continuation = MPTPreviewManager.loadDynamicallyLoadedParts(root, {
+            xmlFilename = xmlFilename,
+            i3dMappings = definition.i3dMappings,
+            dynamicallyLoadedParts = {
+                {
+                    index = 4,
+                    rawFilename = "missingDynamicPart.i3d",
+                    resolveError = "Expected test resolution failure"
+                },
+                validPart
+            }
+        }, xmlFilename)
+        assertEqual(continuation.loaded, 1, "A failed dynamically loaded part blocked the next entry")
+        assertEqual(continuation.failed, 1, "Failed dynamically loaded part was not reported")
+        assertEqual(getNumOfChildren(group), 3, "Continuation test produced an unexpected group child count")
+    end)
+
+    local group = getChild(root, MPTPreviewManager.DYNAMIC_PARTS_GROUP_NAME)
+    if group ~= nil and group ~= 0 and type(excludeFromSave) == "function" then
+        excludeFromSave(group, false)
+    end
+    if entityExists(root) then
+        delete(root)
+    end
     if not ok then
         error(err, 0)
     end
@@ -1368,6 +1460,9 @@ function MPTTest:start()
     end)
     self:run("Phase 3 parent placeable resolution", function()
         return self:testParentPlaceableResolution()
+    end)
+    self:run("Dynamically loaded part resolution and preview", function()
+        return self:testDynamicallyLoadedPartPreview()
     end)
     self:run("Phase 4 UI model, filters and status", function()
         return self:testPhase4UIModel(toolkit)

@@ -489,6 +489,7 @@ local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
     link(rootNode, propsNode)
     local aiSplinesNode = createTransformGroup("aiSplines")
     link(rootNode, aiSplinesNode)
+    MPTPreviewManager.loadDynamicallyLoadedParts(rootNode, definition, gameXmlFilename)
 
     local uniqueId = toolkit:createNewUniqueId(i3d)
     setUserAttribute(rootNode, "onCreate", UserAttributeType.CALLBACK, "Placeable.onCreate")

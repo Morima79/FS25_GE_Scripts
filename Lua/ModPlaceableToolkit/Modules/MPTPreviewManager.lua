@@ -9,6 +9,7 @@ MPTPreviewManager = {}
 MPTPreviewManager.TEMP_ROOT_NAME = "ModPlaceableToolkit_Temporary"
 MPTPreviewManager.LEGACY_ROOT_NAME = "ModPlaceables"
 MPTPreviewManager.PREVIEW_PREFIX = "mptPreview_"
+MPTPreviewManager.DYNAMIC_PARTS_GROUP_NAME = "dynamicallyLoadedPart"
 
 local function isValidNode(node)
     return node ~= nil and node ~= 0 and entityExists(node)
@@ -153,6 +154,172 @@ function MPTPreviewManager.createPreviewNode(entry, i3dRef)
     return wrapper
 end
 
+local function getPlaceableI3DRoot(placeableRoot)
+    local placeableGroup = getChild(placeableRoot, "placeable")
+    if isValidNode(placeableGroup) and getNumOfChildren(placeableGroup) > 0 then
+        return getChildAt(placeableGroup, 0)
+    end
+    return placeableRoot
+end
+
+local function findDynamicPartHolder(group, partIndex)
+    for childIndex = 0, getNumOfChildren(group) - 1 do
+        local child = getChildAt(group, childIndex)
+        if getUserAttribute(child, "mptDynamicPartIndex") == partIndex then
+            return child
+        end
+    end
+    return nil
+end
+
+local function getOrCreateDynamicPartsGroup(placeableRoot)
+    local group = getChild(placeableRoot, MPTPreviewManager.DYNAMIC_PARTS_GROUP_NAME)
+    if isValidNode(group) then
+        if not M79Utils.toBool(getUserAttribute(group, "mptDynamicallyLoadedParts"))
+            or not M79Utils.toBool(getUserAttribute(group, "mptTemporary")) then
+            printWarning(string.format(
+                "ModPlaceableToolkit: Scenegraph node '%s/%s' already exists and is not a toolkit visualization; dynamically loaded parts skipped",
+                getName(placeableRoot),
+                MPTPreviewManager.DYNAMIC_PARTS_GROUP_NAME
+            ))
+            return nil
+        end
+        return group
+    end
+
+    group = createTransformGroup(MPTPreviewManager.DYNAMIC_PARTS_GROUP_NAME)
+    link(placeableRoot, group)
+    markTemporaryNode(group)
+    setUserAttribute(group, "mptDynamicallyLoadedParts", UserAttributeType.BOOLEAN, true)
+    setLockedGroup(group, true)
+    if type(excludeFromSave) == "function" then
+        excludeFromSave(group, true)
+    else
+        printWarning("ModPlaceableToolkit: excludeFromSave is unavailable; dynamically loaded part visualizations must be cleared before saving")
+    end
+    return group
+end
+
+local function parseVec4(value)
+    if value == nil then
+        return nil
+    end
+    local values = {}
+    for numberText in tostring(value):gmatch("[^%s,]+") do
+        table.insert(values, tonumber(numberText))
+    end
+    if #values ~= 4 or values[1] == nil or values[2] == nil or values[3] == nil or values[4] == nil then
+        return nil
+    end
+    return values[1], values[2], values[3], values[4]
+end
+
+local function shouldLoadDynamicallyLoadedPart(part)
+    local filename = string.lower(M79Utils.normalizeSlashes(part.rawFilename or part.filename or ""))
+    if filename:find("/effects/", 1, true) ~= nil
+        or string.startsWith(filename, "$data/effects/")
+        or string.startsWith(filename, "data/effects/") then
+        return false, "effect I3D"
+    end
+    return true, nil
+end
+
+function MPTPreviewManager.loadDynamicallyLoadedParts(placeableRoot, definition, sourceXmlFilename)
+    local summary = {loaded = 0, alreadyLoaded = 0, filtered = 0, failed = 0}
+    local parts = definition ~= nil and definition.dynamicallyLoadedParts or nil
+    if not isValidNode(placeableRoot) or parts == nil or #parts == 0 then
+        return summary
+    end
+
+    local loadableParts = {}
+    for _, part in ipairs(parts) do
+        local shouldLoad = shouldLoadDynamicallyLoadedPart(part)
+        if shouldLoad then
+            table.insert(loadableParts, part)
+        else
+            summary.filtered = summary.filtered + 1
+        end
+    end
+    if #loadableParts == 0 then
+        return summary
+    end
+
+    local group = getOrCreateDynamicPartsGroup(placeableRoot)
+    if group == nil then
+        summary.failed = #loadableParts
+        return summary
+    end
+
+    local baseI3DRoot = getPlaceableI3DRoot(placeableRoot)
+    local function warn(part, message)
+        summary.failed = summary.failed + 1
+        printWarning(string.format(
+            "ModPlaceableToolkit: dynamicallyLoadedPart(%d) skipped: %s (%s)",
+            part.index or -1,
+            tostring(message),
+            tostring(sourceXmlFilename or definition.xmlFilename)
+        ))
+    end
+
+    for _, part in ipairs(loadableParts) do
+        if findDynamicPartHolder(group, part.index) ~= nil then
+            summary.alreadyLoaded = summary.alreadyLoaded + 1
+        elseif string.isNilOrWhitespace(part.filename) then
+            warn(part, part.resolveError or ("Could not resolve " .. tostring(part.rawFilename)))
+        else
+            local loadedRoot, _, failedReason = loadSharedI3DFile(part.filename, false, false)
+            if not isValidNode(loadedRoot) or failedReason ~= LoadI3DFailedReason.NONE then
+                if isValidNode(loadedRoot) then
+                    delete(loadedRoot)
+                end
+                warn(part, "I3D could not be loaded: " .. tostring(part.filename))
+            else
+                local partNode = MPTPathResolver.resolveI3DNode(loadedRoot, part.node or "0")
+                local linkNode = MPTPathResolver.resolveI3DNode(baseI3DRoot, part.linkNode or "0>", definition.i3dMappings)
+                if not isValidNode(partNode) then
+                    delete(loadedRoot)
+                    warn(part, "node not found: " .. tostring(part.node))
+                elseif not isValidNode(linkNode) then
+                    delete(loadedRoot)
+                    warn(part, "linkNode not found: " .. tostring(part.linkNode))
+                else
+                    local rotationNode = MPTPathResolver.resolveI3DNode(loadedRoot, part.rotationNode or part.node or "0") or partNode
+                    local px, py, pz = M79Utils.parseVec3(part.position)
+                    if px ~= nil then
+                        setTranslation(partNode, px, py, pz)
+                    end
+                    local rx, ry, rz = M79Utils.parseVec3(part.rotation)
+                    if rx ~= nil then
+                        setRotation(rotationNode, rx, ry, rz)
+                    end
+                    local sx, sy, sz, sw = parseVec4(part.shaderParameter)
+                    if not string.isNilOrWhitespace(part.shaderParameterName) and sx ~= nil then
+                        setShaderParameter(partNode, part.shaderParameterName, sx, sy, sz, sw, false)
+                    end
+
+                    removeFromPhysics(partNode)
+                    local holder = createTransformGroup(string.format("part_%03d", (part.index or 0) + 1))
+                    link(group, holder)
+                    local lx, ly, lz = getWorldTranslation(linkNode)
+                    local lrx, lry, lrz = getWorldRotation(linkNode)
+                    setWorldTranslation(holder, lx, ly, lz)
+                    setWorldRotation(holder, lrx, lry, lrz)
+                    link(holder, partNode)
+                    setUserAttribute(holder, "mptDynamicPartIndex", UserAttributeType.INTEGER, part.index or 0)
+                    setUserAttribute(holder, "mptDynamicPartFilename", UserAttributeType.STRING, part.filename)
+                    setLockedGroup(holder, true)
+                    if partNode ~= loadedRoot then
+                        delete(loadedRoot)
+                    end
+                    summary.loaded = summary.loaded + 1
+                end
+            end
+        end
+    end
+
+    return summary
+end
+
 function MPTPreviewManager.updatePreviewName(node, entry, suffix)
     if not isValidNode(node) or entry == nil or not M79Utils.toBool(getUserAttribute(node, "mptPreviewOnly")) then
         return false
@@ -222,6 +389,30 @@ function MPTPreviewManager.findByUniqueId(uniqueId, includeLegacy)
 end
 
 function MPTPreviewManager.clearTemporaryRoot()
+    local dynamicGroups = {}
+    local function collectDynamicGroups(node)
+        if not isValidNode(node) then
+            return
+        end
+        if M79Utils.toBool(getUserAttribute(node, "mptDynamicallyLoadedParts"))
+            and M79Utils.toBool(getUserAttribute(node, "mptTemporary")) then
+            table.insert(dynamicGroups, node)
+            return
+        end
+        for childIndex = 0, getNumOfChildren(node) - 1 do
+            collectDynamicGroups(getChildAt(node, childIndex))
+        end
+    end
+    collectDynamicGroups(getRootNode())
+    for _, group in ipairs(dynamicGroups) do
+        if isValidNode(group) then
+            if type(excludeFromSave) == "function" then
+                excludeFromSave(group, false)
+            end
+            delete(group)
+        end
+    end
+
     local root = MPTPreviewManager.getTemporaryRoot()
     if root == nil then
         return true, 0
