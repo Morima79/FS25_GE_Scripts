@@ -546,6 +546,13 @@ function ModPlaceableToolkit:setUIStatusSilent(message)
     end
 end
 
+function ModPlaceableToolkit:setUIError(message)
+    local errorMessage = tostring(message)
+    self:setUIStatusSilent(errorMessage)
+    local errorPrinter = self.uiErrorPrinter or printError
+    errorPrinter("ModPlaceableToolkit: " .. errorMessage)
+end
+
 function ModPlaceableToolkit:addModPlaceableFromUI()
     return MPTPlaceableCreator.addModPlaceableFromUI(self)
 end
@@ -627,7 +634,7 @@ function ModPlaceableToolkit:reloadFromUI()
     local cleared, removedCount = MPTPreviewManager.clearTemporaryRoot()
     if not cleared then
         self.rebuildingPreviews = false
-        self:setUIStatus(string.format("Reload failed; refusing to delete unmarked node '%s'", ModPlaceableToolkit.TEMP_ROOT_NAME))
+        self:setUIError(string.format("Reload failed; refusing to delete unmarked node '%s'", ModPlaceableToolkit.TEMP_ROOT_NAME))
         return false
     end
 
@@ -643,7 +650,7 @@ function ModPlaceableToolkit:reloadFromUI()
         self:refreshPreviewNodeIndex()
         if self.ui ~= nil then self.ui:refreshWidgets(nil, true) end
         self.rebuildingPreviews = false
-        self:setUIStatus("Reload failed; see console")
+        self:setUIStatusSilent("Reload failed; see console")
         refreshViewport(true)
         return false
     end
@@ -726,12 +733,17 @@ function ModPlaceableToolkit:loadSelectedPreviewFromUI()
     local ok, result = self:recreateModPlaceableNodeFromConfig(entry)
     self:refreshPreviewNodeIndex()
     if self.ui ~= nil then self.ui:refreshWidgets() end
-    self:setUIStatus(ok and ("Preview loaded: " .. tostring(entry.uniqueId)) or ("Preview failed: " .. tostring(result)))
+    if ok then
+        self:setUIStatus("Preview loaded: " .. tostring(entry.uniqueId))
+    else
+        self:setUIError("Preview failed: " .. tostring(result))
+    end
     return ok
 end
 
 function ModPlaceableToolkit:selectScenegraphNodeFromUI(node)
     if node == nil or node == 0 or not entityExists(node) then
+        self:setUIError("Scenegraph selection failed: node is not available")
         return false
     end
 
@@ -739,7 +751,7 @@ function ModPlaceableToolkit:selectScenegraphNodeFromUI(node)
     local ok, selectionError = pcall(M79Utils.selectAndRefresh, node)
     self.syncingSelectionFromToolkit = false
     if not ok then
-        printError("ModPlaceableToolkit: Scenegraph selection failed: " .. tostring(selectionError))
+        self:setUIError("Scenegraph selection failed: " .. tostring(selectionError))
         return false
     end
     self.lastScenegraphSelectionCount = 1
@@ -941,10 +953,7 @@ function ModPlaceableToolkit:syncSelectedFromUI()
     if err == nil then
         self:setUIStatus(savedMessage or "Selected preview synchronized")
     else
-        self.lastUIStatus = tostring(err)
-        if self.ui ~= nil and self.ui.statusLabel ~= nil then
-            self.ui.statusLabel:setText(self.lastUIStatus)
-        end
+        self:setUIStatusSilent(tostring(err))
     end
     return err == nil
 end
@@ -957,14 +966,14 @@ function ModPlaceableToolkit:syncAllFromUI()
     end
     local saved, saveResult = self:saveUnsavedPreviewChanges(changes)
     if not saved then
-        self:setUIStatusSilent("Save all changes failed; see console")
-        printError("ModPlaceableToolkit: Save all changes failed: " .. tostring(saveResult))
+        self:setUIError("Save all changes failed: " .. tostring(saveResult))
         return false
     end
     local message = string.format(
-        "Saved all changes: %d placeable transform(s), %d fence point(s)",
+        "Saved all changes: %d placeable transform(s), %d fence point(s), %d additional XML transform entry/entries normalized",
         saveResult.transforms or 0,
-        saveResult.fencePoints or 0
+        saveResult.fencePoints or 0,
+        saveResult.normalizedTransforms or 0
     )
     self:setUIStatus(message)
     return true
@@ -1072,7 +1081,7 @@ function ModPlaceableToolkit:promptAddMissingUniqueIds(messagePrefix)
             self:setUIStatus(string.format("Added %d missing unique IDs", result.added))
             if MessageBox ~= nil then MessageBox.show("Unique IDs added", message) end
         else
-            self:setUIStatus("Adding unique IDs failed: " .. tostring(result))
+            self:setUIError("Adding unique IDs failed: " .. tostring(result))
             if MessageBox ~= nil then MessageBox.show("Unique IDs not changed", tostring(result)) end
         end
     end)
@@ -1472,19 +1481,24 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     local entryRuntimeKey = isAuxiliary and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix) or runtimeKey
     local entry = self.placeablesByRuntimeKey[entryRuntimeKey]
     if entry == nil then
-        self:setUIStatus("Fence entry could not be found")
+        self:setUIError("Fence entry could not be found")
         return false
     end
 
     local wrapper, fenceXml, definition, options, resolveError = resolveFencePreviewEditContext(self, entry, isAuxiliary)
     if wrapper == nil then
-        self:setUIStatus("Fence preview update failed: " .. tostring(resolveError))
+        local message = "Fence preview update failed: " .. tostring(resolveError)
+        if isAuxiliary or resolveError == "Fence preview is not loaded" then
+            self:setUIError(message)
+        else
+            self:setUIStatusSilent(message)
+        end
         return false
     end
 
     local ok, result, changedPointCount = MPTFencePreview.updateSelectedPoint(self, entry, wrapper, fenceXml, definition, options)
     if not ok then
-        self:setUIStatus(tostring(result))
+        self:setUIError("Fence preview update failed: " .. tostring(result))
         return false
     end
     for _, warning in ipairs(result or {}) do
@@ -1713,7 +1727,7 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
     end
     local runtimeKey = getUserAttribute(selectedNode, "mptRuntimeKey")
     if string.isNilOrWhitespace(runtimeKey) then
-        self:setUIStatus("Selected fence point has no runtime key")
+        self:setUIError("Selected fence point has no runtime key")
         return false
     end
     local auxiliarySuffix = ":husbandryFence"
@@ -1721,7 +1735,7 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
     local entryRuntimeKey = auxiliary and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix) or runtimeKey
     local entry = self.placeablesByRuntimeKey[entryRuntimeKey]
     if entry == nil then
-        self:setUIStatus("Fence entry could not be found")
+        self:setUIError("Fence entry could not be found")
         return false
     end
     local wrapper = self.previewNodesByRuntimeKey[runtimeKey]
@@ -1731,8 +1745,7 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
         auxiliary and entry.husbandryFenceSegmentChainValid or entry.fenceSegmentChainValid
     )
     if wholeFenceMoveError ~= nil then
-        self:setUIStatusSilent("Fence save failed; see console")
-        printError("ModPlaceableToolkit: Fence save failed: " .. tostring(wholeFenceMoveError))
+        self:setUIError("Fence save failed: " .. tostring(wholeFenceMoveError))
         return false
     end
     local pendingPoints = MPTFencePreview.getPendingXmlPoints(entry, auxiliary)
@@ -1761,8 +1774,7 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
                 }
             })
             if not adopted then
-                self:setUIStatusSilent("Fence point save failed; see console")
-                printError("ModPlaceableToolkit: Fence point adoption failed: " .. tostring(adoptError))
+                self:setUIError("Fence point adoption failed: " .. tostring(adoptError))
                 return
             end
         end
@@ -1773,15 +1785,13 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
                 }
             })
             if not adopted then
-                self:setUIStatusSilent("Fence save failed; see console")
-                printError("ModPlaceableToolkit: Complete fence movement failed: " .. tostring(adoptError))
+                self:setUIError("Complete fence movement failed: " .. tostring(adoptError))
                 return
             end
         end
         local ok, result = self:saveFencePointsToXml(entry, auxiliary)
         if not ok then
-            self:setUIStatusSilent("Fence point save failed; see console")
-            printError("ModPlaceableToolkit: Fence point save failed: " .. tostring(result))
+            self:setUIError("Fence point save failed: " .. tostring(result))
             return
         end
         self:loadPlaceablesCache()
@@ -1846,6 +1856,12 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs, options)
         printError("Error: Missing attrs.uniqueId, can't empty")
         return false
     end
+    local normalizedPosition = M79Utils.normalizeVec3(attrs.position)
+    local normalizedRotation = M79Utils.normalizeVec3(attrs.rotation)
+    if normalizedPosition == nil or normalizedRotation == nil then
+        printError("Error: Position or rotation is not a valid three-component vector")
+        return false
+    end
 
     local xmlFile = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
     if xmlFile == nil then
@@ -1855,6 +1871,7 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs, options)
 
     local changed = false
     local isNewEntry = false
+    local normalizedEntryCount = 0
     local ok, err = pcall(function()
         local foundKey = nil
         for _, key in xmlFile:iterator("placeables.placeable") do
@@ -1867,10 +1884,12 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs, options)
 
         if foundKey ~= nil then
             -- Eintrag existiert: nur Position/Rotation überschreiben (wie gewünscht)
-            changed = xmlFile:getString(foundKey .. "#position") ~= attrs.position or xmlFile:getString(foundKey .. "#rotation") ~= attrs.rotation
+            local currentPosition = M79Utils.normalizeVec3(xmlFile:getString(foundKey .. "#position"))
+            local currentRotation = M79Utils.normalizeVec3(xmlFile:getString(foundKey .. "#rotation"))
+            changed = currentPosition ~= normalizedPosition or currentRotation ~= normalizedRotation
             if changed then
-                xmlFile:setString(foundKey .. "#position", attrs.position)
-                xmlFile:setString(foundKey .. "#rotation", attrs.rotation)
+                xmlFile:setString(foundKey .. "#position", normalizedPosition)
+                xmlFile:setString(foundKey .. "#rotation", normalizedRotation)
             end
         else
             if options.existingOnly then error("No XML entry found for uniqueId " .. tostring(attrs.uniqueId)) end
@@ -1881,8 +1900,8 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs, options)
             xmlFile:setString(foundKey .. "#modName", attrs.modName)
             xmlFile:setString(foundKey .. "#filename", attrs.filename)
             xmlFile:setString(foundKey .. "#uniqueId", attrs.uniqueId)
-            xmlFile:setString(foundKey .. "#position", attrs.position)
-            xmlFile:setString(foundKey .. "#rotation", attrs.rotation)
+            xmlFile:setString(foundKey .. "#position", normalizedPosition)
+            xmlFile:setString(foundKey .. "#rotation", normalizedRotation)
             changed = true
             isNewEntry = true
         end
@@ -1895,7 +1914,22 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs, options)
             M79Utils.setOptString(xmlFile, foundKey, "nameL10nKey", attrs.nameL10nKey)
         end
 
-        if changed or options.syncMetadata then xmlFile:save() end
+        for _, key in xmlFile:iterator("placeables.placeable") do
+            local positionPath = key .. "#position"
+            local rotationPath = key .. "#rotation"
+            local currentPosition = xmlFile:getString(positionPath)
+            local currentRotation = xmlFile:getString(rotationPath)
+            local formattedPosition = M79Utils.normalizeVec3(currentPosition)
+            local formattedRotation = M79Utils.normalizeVec3(currentRotation)
+            if formattedPosition ~= nil and formattedRotation ~= nil
+                and (currentPosition ~= formattedPosition or currentRotation ~= formattedRotation) then
+                xmlFile:setString(positionPath, formattedPosition)
+                xmlFile:setString(rotationPath, formattedRotation)
+                normalizedEntryCount = normalizedEntryCount + 1
+            end
+        end
+
+        if changed or normalizedEntryCount > 0 or options.syncMetadata then xmlFile:save() end
     end)
 
     -- Always release the file handle
@@ -1907,7 +1941,7 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs, options)
     end
 
     if not options.skipReload then self:loadPlaceablesCache() end
-    return true, changed
+    return true, changed, normalizedEntryCount
 end
 
 local function buildTransformAttrsFromNode(node)
@@ -2093,7 +2127,7 @@ end
 -- Position/Rotation für alle ModPlaceables aktualisieren
 function ModPlaceableToolkit:updateModPlaceablesPosRot()
     local previewEntries = MPTPreviewManager.collectPreviewNodes(true)
-    local summary = {updated = 0, unchanged = 0, skipped = 0, failed = 0}
+    local summary = {updated = 0, unchanged = 0, normalized = 0, skipped = 0, failed = 0}
     if #previewEntries == 0 then
         printError("Error: No temporary or legacy ModPlaceable previews found")
         return summary
@@ -2118,16 +2152,17 @@ function ModPlaceableToolkit:updateModPlaceablesPosRot()
                 summary.skipped = summary.skipped + 1
                 printWarning("ModPlaceableToolkit: " .. tostring(attrError))
             else
-                local ok, changed = self:upsertPlaceableByUniqueIdXML(attrs, {skipReload = true, existingOnly = true})
+                local ok, changed, normalizedEntryCount = self:upsertPlaceableByUniqueIdXML(attrs, {skipReload = true, existingOnly = true})
                 if not ok then summary.failed = summary.failed + 1
                 elseif changed then summary.updated = summary.updated + 1
                 else summary.unchanged = summary.unchanged + 1 end
+                summary.normalized = summary.normalized + (normalizedEntryCount or 0)
             end
         end
     end
 
     self:loadPlaceablesCache()
-    local message = string.format("Sync all: updated=%d unchanged=%d skipped=%d failed=%d", summary.updated, summary.unchanged, summary.skipped, summary.failed)
+    local message = string.format("Sync all: updated=%d unchanged=%d additionallyNormalized=%d skipped=%d failed=%d", summary.updated, summary.unchanged, summary.normalized, summary.skipped, summary.failed)
     print("ModPlaceableToolkit: " .. message)
     return summary
 end
@@ -2304,6 +2339,7 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     end
 
     local savedTransforms = 0
+    local normalizedTransformEntries = 0
     local transformBackupFilename = nil
     if #changes.transforms > 0 then
         local backupFilename, backupError = self:createPlaceablesXmlBackup(self.settings.placeablesConfigFilename)
@@ -2316,11 +2352,12 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
             if attrs == nil then
                 return false, tostring(attrError)
             end
-            local updated, changed = self:upsertPlaceableByUniqueIdXML(attrs, {skipReload = true, existingOnly = true})
+            local updated, changed, normalizedEntryCount = self:upsertPlaceableByUniqueIdXML(attrs, {skipReload = true, existingOnly = true})
             if not updated then
                 return false, "Transform could not be written: " .. tostring(transform.entry.runtimeKey)
             end
             if changed then savedTransforms = savedTransforms + 1 end
+            normalizedTransformEntries = normalizedTransformEntries + (normalizedEntryCount or 0)
         end
     end
     local savedFencePoints = 0
@@ -2337,7 +2374,12 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
         self:loadPlaceablesCache({suppressUIRefresh = options.suppressUIRefresh})
     end
     if transformBackupFilename ~= nil then
-        print(string.format("ModPlaceableToolkit: Saved %d changed preview transform(s); backup: %s", savedTransforms, transformBackupFilename))
+        print(string.format(
+            "ModPlaceableToolkit: Saved %d changed preview transform(s), normalized %d additional XML transform entry/entries; backup: %s",
+            savedTransforms,
+            normalizedTransformEntries,
+            transformBackupFilename
+        ))
     end
     if fenceBackupFilename ~= nil then
         print(string.format(
@@ -2349,6 +2391,7 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     end
     return true, {
         transforms = savedTransforms,
+        normalizedTransforms = normalizedTransformEntries,
         fencePoints = savedFencePoints,
         adoptedFencePoints = adoptedFencePoints,
         adoptedWholeFencePoints = adoptedWholeFencePoints,
@@ -2373,7 +2416,7 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation)
         local ok, removedCount = MPTPreviewManager.clearTemporaryRoot()
         if not ok then
             self.rebuildingPreviews = false
-            printError(string.format("ModPlaceableToolkit: Refusing to delete unmarked node '%s'", ModPlaceableToolkit.TEMP_ROOT_NAME))
+            self:setUIError(string.format("Refusing to delete unmarked node '%s'", ModPlaceableToolkit.TEMP_ROOT_NAME))
             return
         end
 
@@ -2407,8 +2450,7 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation)
         local saved, saveError = self:saveUnsavedPreviewChanges(changes)
         if not saved then
             local message = "Clear cancelled: " .. tostring(saveError)
-            printError("ModPlaceableToolkit: " .. message)
-            self:setUIStatusSilent(message)
+            self:setUIError(message)
             return
         end
         clearNodes()
@@ -2482,12 +2524,14 @@ function ModPlaceableToolkit:updateSelectedModPlaceableInXml()
             printError("ModPlaceableToolkit: selected transform sync aborted; " .. message)
             return false, message
         end
-        local ok, changed = self:upsertPlaceableByUniqueIdXML(attrs, {existingOnly = true})
+        local ok, changed, normalizedEntryCount = self:upsertPlaceableByUniqueIdXML(attrs, {existingOnly = true})
         if ok then
             print("ModPlaceableToolkit: XML backup created: " .. backupFilename)
             local message = changed
-                and string.format("Saved placeable transform: position=%s rotation=%s (uniqueId=%s)", tostring(attrs.position), tostring(attrs.rotation), tostring(attrs.uniqueId))
-                or string.format("No XML changes: placeable transform is already unchanged (uniqueId=%s)", tostring(attrs.uniqueId))
+                and string.format("Saved placeable transform: position=%s rotation=%s (uniqueId=%s); normalized %d additional XML transform entry/entries", tostring(attrs.position), tostring(attrs.rotation), tostring(attrs.uniqueId), normalizedEntryCount or 0)
+                or ((normalizedEntryCount or 0) > 0
+                    and string.format("Selected transform unchanged; normalized %d XML transform entry/entries", normalizedEntryCount)
+                    or string.format("No XML changes: placeable transform is already unchanged (uniqueId=%s)", tostring(attrs.uniqueId)))
             return true, nil, changed, message
         end
     end

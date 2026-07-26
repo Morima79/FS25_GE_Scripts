@@ -24,12 +24,10 @@ end
 local function reportCreatorError(toolkit, title, message)
     local errorMessage = tostring(message)
     local statusMessage = tostring(title) .. ": " .. errorMessage
-    printError("ModPlaceableToolkit: " .. statusMessage)
-    if toolkit ~= nil then
-        toolkit.lastUIStatus = statusMessage
-        if toolkit.ui ~= nil and toolkit.ui.statusLabel ~= nil then
-            toolkit.ui.statusLabel:setText(statusMessage)
-        end
+    if toolkit ~= nil and type(toolkit.setUIError) == "function" then
+        toolkit:setUIError(statusMessage)
+    else
+        printError("ModPlaceableToolkit: " .. statusMessage)
     end
     if MessageBox ~= nil then
         MessageBox.show(title, errorMessage)

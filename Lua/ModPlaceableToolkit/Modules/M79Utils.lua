@@ -64,9 +64,25 @@ end
 
 function M79Utils.radToDeg(r) return (r or 0) * 180 / math.pi end
 
-function M79Utils.fmtPos(x, y, z) return string.format("%.3f %.3f %.3f", x or 0, y or 0, z or 0) end
+local function normalizeRoundedZero(value)
+    value = value or 0
+    return math.abs(value) < 0.0005 and 0 or value
+end
 
-function M79Utils.fmtRotDeg(rx, ry, rz) return string.format("%.2f %.2f %.2f", M79Utils.radToDeg(rx), M79Utils.radToDeg(ry), M79Utils.radToDeg(rz)) end
+function M79Utils.fmtVec3(x, y, z)
+    return string.format(
+        "%.3f %.3f %.3f",
+        normalizeRoundedZero(x),
+        normalizeRoundedZero(y),
+        normalizeRoundedZero(z)
+    )
+end
+
+function M79Utils.fmtPos(x, y, z) return M79Utils.fmtVec3(x, y, z) end
+
+function M79Utils.fmtRotDeg(rx, ry, rz)
+    return M79Utils.fmtVec3(M79Utils.radToDeg(rx), M79Utils.radToDeg(ry), M79Utils.radToDeg(rz))
+end
 
 function M79Utils.degToRad(d)
     return (d or 0) * math.pi / 180
@@ -77,6 +93,14 @@ function M79Utils.parseVec3(str)
     local a, b, c = str:match("^%s*([%-%d%.]+)%s+([%-%d%.]+)%s+([%-%d%.]+)%s*$")
     if a == nil then return nil end
     return tonumber(a), tonumber(b), tonumber(c)
+end
+
+function M79Utils.normalizeVec3(str)
+    local x, y, z = M79Utils.parseVec3(str)
+    if x == nil then
+        return nil
+    end
+    return M79Utils.fmtVec3(x, y, z)
 end
 
 function M79Utils.parseVec2(str)
