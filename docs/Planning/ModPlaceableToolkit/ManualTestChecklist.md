@@ -303,30 +303,30 @@ Import-Modus.
 
 ## T20 – Creator-Usability
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
-- [ ] Toolkit mit mindestens drei unterschiedlich benannten XML-Einträgen öffnen.
+- [x] Toolkit mit mindestens drei unterschiedlich benannten XML-Einträgen öffnen.
 - [x] Je eine XML für ein Mod- und ein Preplaced-Placeable bereithalten.
 
 Durchführung:
 
-- [ ] Reihenfolge der Toolkit-Einträge mit `placeables.xml` vergleichen.
-- [ ] Nacheinander Mod- und Preplaced-Dateidialog verwenden und Toolkit neu öffnen.
+- [x] Reihenfolge der Toolkit-Einträge mit `placeables.xml` vergleichen.
+- [x] Nacheinander Mod- und Preplaced-Dateidialog verwenden und Toolkit neu öffnen.
 - [x] Je ein Placeable erfolgreich hinzufügen.
 
 Erwartetes Ergebnis:
 
-- [ ] Der Toolkit-Tree entspricht auch bei aktiven Quellenfiltern der XML-Reihenfolge.
+- [x] Der Toolkit-Tree entspricht auch bei aktiven Quellenfiltern der XML-Reihenfolge.
 - [x] Nach `Reload XML Data`, Preview-Updates und schreibenden Aktionen bleibt der zuvor ausgewählte Placeable- beziehungsweise Fencepoint-Node im Toolkit-Tree ausgewählt.
-- [ ] Mod-, Preplaced- und Browse-XML-Dialog öffnen erneut an ihrem jeweils eigenen letzten Pfad.
-- [ ] `Add Mod Placeable` fällt auf Extract-Ordner und danach Map-Verzeichnis zurück.
-- [ ] Referenz/Import fallen auf Map-Verzeichnis und danach den Game-`data`-Ordner zurück.
+- [x] Mod-, Preplaced- und Browse-XML-Dialog öffnen erneut an ihrem jeweils eigenen letzten Pfad.
+- [x] `Add Mod Placeable` fällt auf Extract-Ordner und danach Map-Verzeichnis zurück.
+- [x] Referenz/Import fallen auf Map-Verzeichnis und danach den Game-`data`-Ordner zurück.
 - [x] `Browse XML` fällt auf das Verzeichnis des tatsächlich sichtbaren `placeables.xml`-Feldwerts und danach das Map-Verzeichnis zurück.
-- [ ] Nach erfolgreichem Hinzufügen erscheint kein zusätzliches Erfolgsfenster.
-- [ ] Nach Auswahl einer gültigen Mod-XML startet das Hinzufügen ohne zweite Bestätigung; Referenz/Import bestätigen weiterhin den Scenegraph-Parent.
-- [ ] Die Statuszeile meldet Ergebnis und `uniqueId`; die Konsole zusätzlich den Backup-Pfad.
+- [x] Nach erfolgreichem Hinzufügen erscheint kein zusätzliches Erfolgsfenster.
+- [x] Nach Auswahl einer gültigen Mod-XML startet das Hinzufügen ohne zweite Bestätigung; Referenz/Import bestätigen weiterhin den Scenegraph-Parent.
+- [x] Die Statuszeile meldet Ergebnis und `uniqueId`; die Konsole zusätzlich den Backup-Pfad.
 - [x] Ein absichtlich ausgelöster Creator-Fehler erscheint genau einmal rot als `printError` in der Konsole sowie zusätzlich im Status und Fehlerdialog; keine zweite schwarze Konsolenzeile entsteht.
 
 Bemerkungen:
@@ -346,27 +346,27 @@ ________________________________________________________________________________
 
 ## T21 – Keine Preplaced-Transformattribute in XML anlegen
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
-- [ ] Echtes Preplaced-Placeable im Toolkit-Tree auswählen.
-- [ ] Bestätigen, dass der zugehörige `isPreplaced="true"`-Eintrag weder `position` noch `rotation` enthält, und den XML-Diff sichern.
+- [x] Echtes Preplaced-Placeable im Toolkit-Tree auswählen.
+- [x] Bestätigen, dass der zugehörige `isPreplaced="true"`-Eintrag weder `position` noch `rotation` enthält, und den XML-Diff sichern.
 
 Durchführung:
 
-- [ ] Preplaced-Node im Scenegraph verschieben oder drehen.
-- [ ] `boughtWithFarmlandOverwrite` gegenüber dem aktuellen XML-Wert ändern.
-- [ ] `Save Selected Changes` anklicken.
+- [x] Preplaced-Node im Scenegraph verschieben oder drehen.
+- [x] `boughtWithFarmlandOverwrite` gegenüber dem aktuellen XML-Wert ändern.
+- [x] `Save Selected Changes` anklicken.
 
 Erwartetes Ergebnis:
 
-- [ ] Im `isPreplaced="true"`-Eintrag wurden weder `position` noch `rotation` angelegt.
-- [ ] `boughtWithFarmlandOverwrite` entspricht danach dem Scenegraph-Benutzerattribut.
-- [ ] Vor der Metadatenänderung wird ein Backup erzeugt; bei unverändertem Wert entsteht kein unnötiges Backup.
-- [ ] Statuszeile meldet, dass die Preplaced-Metadaten synchronisiert, aber keine Transformattribute in XML angelegt wurden.
-- [ ] Es erscheint kein Erfolgsfenster; die Konsole nennt den gespeicherten Wert von `boughtWithFarmlandOverwrite`.
-- [ ] Fencepoint-Speichern bleibt von der Transform-Sperre unberührt.
+- [x] Im `isPreplaced="true"`-Eintrag wurden weder `position` noch `rotation` angelegt.
+- [x] `boughtWithFarmlandOverwrite` entspricht danach dem Scenegraph-Benutzerattribut.
+- [x] Vor der Metadatenänderung wird ein Backup erzeugt; bei unverändertem Wert entsteht kein unnötiges Backup.
+- [x] Statuszeile meldet, dass die Preplaced-Metadaten synchronisiert, aber keine Transformattribute in XML angelegt wurden.
+- [x] Es erscheint kein Erfolgsfenster; die Konsole nennt den gespeicherten Wert von `boughtWithFarmlandOverwrite`.
+- [x] Fencepoint-Speichern bleibt von der Transform-Sperre unberührt.
 
 Bemerkungen:
 
@@ -385,21 +385,21 @@ Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
-- [ ] Eigenen leeren Testordner über `Backup Folder` auswählen.
-- [ ] Elf ältere `placeables_bak_*.xml` im Testordner vorbereiten.
+- [x] Eigenen leeren Testordner über `Backup Folder` auswählen.
+- [x] Elf ältere `placeables_bak_*.xml` im Testordner vorbereiten.
 
 Durchführung:
 
-- [ ] Einen schreibenden Mod-Placeable-Workflow ausführen.
-- [ ] Toolkit neu öffnen und den gespeicherten Backup-Pfad kontrollieren.
+- [x] Einen schreibenden Mod-Placeable-Workflow ausführen.
+- [x] Toolkit neu öffnen und den gespeicherten Backup-Pfad kontrollieren.
 
 Erwartetes Ergebnis:
 
-- [ ] Das neue Backup liegt im gewählten Ordner und ist eine vollständige Kopie der Ausgangs-XML.
-- [ ] Nach dem Speichern bleiben genau die zehn neuesten Toolkit-Backups erhalten.
-- [ ] Andere Dateinamen und Unterordner werden nicht gelöscht.
-- [ ] Ohne gespeicherten Backup-Ordner wird das Verzeichnis der aktiven Map-`placeables.xml` angezeigt und verwendet.
-- [ ] Die gespeicherte Fensterhöhe bleibt nach Schliessen und erneutem Öffnen unverändert.
+- [x] Das neue Backup liegt im gewählten Ordner und ist eine vollständige Kopie der Ausgangs-XML.
+- [x] Nach dem Speichern bleiben genau die zehn neuesten Toolkit-Backups erhalten.
+- [x] Andere Dateinamen und Unterordner werden nicht gelöscht.
+- [x] Ohne gespeicherten Backup-Ordner wird das Verzeichnis der aktiven Map-`placeables.xml` angezeigt und verwendet.
+- [x] Die gespeicherte Fensterhöhe bleibt nach Schliessen und erneutem Öffnen unverändert.
 
 Bemerkungen:
 
@@ -413,14 +413,14 @@ Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
-- [ ] Mindestens ein temporäres Placeable, einen Fencepoint und zwei echte Preplaced-Placeables unter demselben Scenegraph-Parent laden.
-- [ ] Einen Quellenfilter wählen, der mindestens eines der Testobjekte ausblendet.
+- [x] Mindestens ein temporäres Placeable, einen Fencepoint und zwei echte Preplaced-Placeables unter demselben Scenegraph-Parent laden.
+- [x] Einen Quellenfilter wählen, der mindestens eines der Testobjekte ausblendet.
 
 Durchführung:
 
 - [x] Placeable, untergeordnete Geometrie und Fencepoint nacheinander im Scenegraph auswählen.
 - [x] Placeable, Fencepoint und Preplaced-Parent-Gruppe nacheinander im Toolkit-Tree auswählen.
-- [ ] `Reload XML Data` ausführen und die Auswahl danach kontrollieren.
+- [x] `Reload XML Data` ausführen und die Auswahl danach kontrollieren.
 - [x] Namen der temporären `mptPreview_*`-Nodes mit den Namen im Toolkit-Tree vergleichen.
 
 Erwartetes Ergebnis:
@@ -430,8 +430,8 @@ Erwartetes Ergebnis:
 - [x] Jede Toolkit-Auswahl markiert den passenden Scenegraph-Node; es entsteht keine Auswahlsschleife.
 - [x] Preplaced-Placeables sind unter ihrem direkten Scenegraph-Parent gruppiert und die Parent-Zeile selektiert denselben Parent.
 - [x] Temporäre Preview-Namen enthalten den kompakten Placeable-Namen, jedoch keinen Status und keinen XML-Pfad.
-- [ ] Nach dem Tree-Refresh bleibt die zuletzt gewählte Placeable- oder Fencepoint-Auswahl erhalten.
-- [ ] Beim Schliessen und erneuten Öffnen des Toolkits entstehen keine doppelten Selection-Monitor-Listener und keine neuen Lua-Fehler.
+- [x] Nach dem Tree-Refresh bleibt die zuletzt gewählte Placeable- oder Fencepoint-Auswahl erhalten.
+- [x] Beim Schliessen und erneuten Öffnen des Toolkits entstehen keine doppelten Selection-Monitor-Listener und keine neuen Lua-Fehler.
 
 Bemerkungen:
 
@@ -453,8 +453,8 @@ Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
-- [ ] Temporäre Fence-Previews laden, Toolkit schliessen und mit bestehenden Previews erneut öffnen.
-- [ ] Sicherstellen, dass seit dem Laden keine Placeable-Transforms verändert wurden.
+- [x] Temporäre Fence-Previews laden, Toolkit schliessen und mit bestehenden Previews erneut öffnen.
+- [x] Sicherstellen, dass seit dem Laden keine Placeable-Transforms verändert wurden.
 
 Durchführung:
 
@@ -468,7 +468,7 @@ Erwartetes Ergebnis:
 - [x] Unveränderte Placeables erzeugen keine `TRANSFORM_CHANGED`-Warnung.
 - [x] Äquivalente Euler-Rotationen wie `270°` und `-90°` werden als gleiche Ausrichtung erkannt.
 - [x] Die sichtbare Teständerung erzeugt weiterhin genau eine passende `TRANSFORM_CHANGED`-Warnung mit Auslöser, XML-/Scenegraph-Werten und Differenz.
-- [ ] Im GE-Log treten keine neuen Lua-Fehler auf.
+- [x] Im GE-Log treten keine neuen Lua-Fehler auf.
 
 Bemerkungen:
 
@@ -484,28 +484,28 @@ ________________________________________________________________________________
 
 ## T25 – Ungespeicherte Preview-Änderungen vor Clear und Close schützen
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
-- [ ] Ein normales Placeable verschieben und einen Fencepoint bewegen.
-- [ ] Für einen zweiten Fencepoint `Update Fence Preview` ausführen, aber noch nicht speichern.
+- [x] Ein normales Placeable verschieben und einen Fencepoint bewegen.
+- [x] Für einen zweiten Fencepoint `Update Fence Preview` ausführen, aber noch nicht speichern.
 
 Durchführung:
 
-- [ ] `Clear All Previews` ausführen und zuerst Speichern, danach Verwerfen testen.
-- [ ] Toolkit mit einer weiteren ungespeicherten Placeable-Änderung schliessen.
-- [ ] Nach dem Clear ohne temporären Preview-Root erneut validieren.
+- [x] `Clear All Previews` ausführen und zuerst Speichern, danach Verwerfen testen.
+- [x] Toolkit mit einer weiteren ungespeicherten Placeable-Änderung schliessen.
+- [x] Nach dem Clear ohne temporären Preview-Root erneut validieren.
 - [x] Bei ausgewähltem Placeable die `placeables.xml` extern zurücksetzen und `Reload XML Data` ausführen.
 
 Erwartetes Ergebnis:
 
-- [ ] Ein noch nicht übernommener Fencepoint wird beim bestätigten Speichern automatisch übernommen und blockiert Clear nicht.
-- [ ] Speicherbare Transform- und Fencepoint-Änderungen werden vor Clear und beim Schliessen zum Speichern angeboten.
-- [ ] Speichern erfolgt vor dem Löschen mit Backup; bei einem Fehler bleiben die Preview-Nodes erhalten.
-- [ ] Verwerfen benötigt nach der abgelehnten Speicherabfrage eine zweite Bestätigung.
-- [ ] Nach bewusstem Clear entstehen keine einzelnen `MISSING_PREVIEW`-Warnungen für temporäre Placeables.
-- [ ] Echte Preplaced-Nodes bleiben indexiert und werden weiterhin validiert.
+- [x] Ein noch nicht übernommener Fencepoint wird beim bestätigten Speichern automatisch übernommen und blockiert Clear nicht.
+- [x] Speicherbare Transform- und Fencepoint-Änderungen werden vor Clear und beim Schliessen zum Speichern angeboten.
+- [x] Speichern erfolgt vor dem Löschen mit Backup; bei einem Fehler bleiben die Preview-Nodes erhalten.
+- [x] Verwerfen benötigt nach der abgelehnten Speicherabfrage eine zweite Bestätigung.
+- [x] Nach bewusstem Clear entstehen keine einzelnen `MISSING_PREVIEW`-Warnungen für temporäre Placeables.
+- [x] Echte Preplaced-Nodes bleiben indexiert und werden weiterhin validiert.
 - [x] Der Reload entfernt alte Preview-Nodes sicher, baut alle Vorschauen neu auf und stellt die weiterhin gültige Auswahl ohne Absturz wieder her.
 
 Bemerkungen:
