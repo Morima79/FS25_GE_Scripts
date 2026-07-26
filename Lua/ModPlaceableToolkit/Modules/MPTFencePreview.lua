@@ -481,7 +481,7 @@ local function createControlPointNodes(wrapper, points, segments, fenceData, def
         setUserAttribute(pointNode, "mptFencePoint", UserAttributeType.BOOLEAN, true)
         setUserAttribute(pointNode, "mptFencePointEditable", UserAttributeType.BOOLEAN, point.editable)
         setUserAttribute(pointNode, "mptFencePointIndex", UserAttributeType.INTEGER, point.index)
-        setUserAttribute(pointNode, "mptRuntimeKey", UserAttributeType.STRING, point.runtimeKey)
+        MPTPreviewManager.setPreviewAttribute(pointNode, "runtimeKey", point.runtimeKey)
         setUserAttribute(pointNode, "mptFenceOriginalPosition", UserAttributeType.STRING, point.position)
         setUserAttribute(pointNode, "mptFenceXmlPosition", UserAttributeType.STRING, point.xmlPosition)
         if point.beforeSegmentIndex ~= nil then
@@ -1027,7 +1027,7 @@ function MPTFencePreview.updateSelectedPoint(toolkit, entry, wrapper, resolvedXm
     if not M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePointEditable")) then
         return false, "The selected fence point is locked"
     end
-    if getUserAttribute(selectedNode, "mptRuntimeKey") ~= (options.runtimeKey or entry.runtimeKey) then
+    if MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey") ~= (options.runtimeKey or entry.runtimeKey) then
         return false, "The selected fence point belongs to a different fence"
     end
     options.selectionNode = selectedNode
@@ -1065,7 +1065,7 @@ function MPTFencePreview.restoreControlPoints(entry, wrapper, auxiliary)
                 gatePartnerPointIndex = getUserAttribute(node, "mptFenceGatePartnerPoint"),
                 editable = M79Utils.toBool(getUserAttribute(node, "mptFencePointEditable")),
                 wholeFenceMovePending = M79Utils.toBool(getUserAttribute(node, "mptFenceWholeMovePending")),
-                runtimeKey = getUserAttribute(node, "mptRuntimeKey"),
+                runtimeKey = MPTPreviewManager.getPreviewAttribute(node, "runtimeKey"),
                 node = node
             }
             if points[pointIndex].isGatePoint and points[pointIndex].gateSegmentIndex == nil then

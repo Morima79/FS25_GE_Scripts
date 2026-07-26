@@ -3,7 +3,7 @@ MPTPlaceableMetadata = {}
 MPTPlaceableMetadata.DEFINITIONS = {
     {
         field = "boughtWithFarmlandOverwrite",
-        userAttribute = "boughtWithFarmlandOverwrite",
+        userAttribute = "mpt01_boughtWithFarmlandOverwrite",
         userAttributeType = UserAttributeType.BOOLEAN,
         xmlPath = "#boughtWithFarmlandOverwrite",
         valueType = "boolean",
@@ -12,7 +12,7 @@ MPTPlaceableMetadata.DEFINITIONS = {
     },
     {
         field = "canBeDeletedOverwrite",
-        userAttribute = "canBeDeletedOverwrite",
+        userAttribute = "mpt01_canBeDeletedOverwrite",
         userAttributeType = UserAttributeType.BOOLEAN,
         xmlPath = "#canBeDeletedOverwrite",
         valueType = "boolean",
@@ -20,7 +20,7 @@ MPTPlaceableMetadata.DEFINITIONS = {
     },
     {
         field = "farmId",
-        userAttribute = "farmId",
+        userAttribute = "mpt01_farmId",
         userAttributeType = UserAttributeType.INTEGER,
         xmlPath = "#farmId",
         valueType = "integer",
@@ -28,7 +28,7 @@ MPTPlaceableMetadata.DEFINITIONS = {
     },
     {
         field = "displayName",
-        userAttribute = "displayName",
+        userAttribute = "mpt01_displayName",
         userAttributeType = UserAttributeType.STRING,
         xmlPath = "#name",
         valueType = "string",
@@ -36,7 +36,7 @@ MPTPlaceableMetadata.DEFINITIONS = {
     },
     {
         field = "nameL10nKey",
-        userAttribute = "nameL10nKey",
+        userAttribute = "mpt01_nameL10nKey",
         userAttributeType = UserAttributeType.STRING,
         xmlPath = "#nameL10nKey",
         valueType = "string",
@@ -44,13 +44,22 @@ MPTPlaceableMetadata.DEFINITIONS = {
     },
     {
         field = "customImageFilename",
-        userAttribute = "customImageFilename",
+        userAttribute = "mpt01_customImageFilename",
         userAttributeType = UserAttributeType.STRING,
         xmlPath = ".customImage#filename",
         valueType = "string",
         defaultValue = ""
     }
 }
+
+function MPTPlaceableMetadata.getUserAttributeName(field)
+    for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
+        if definition.field == field then
+            return definition.userAttribute
+        end
+    end
+    return nil
+end
 
 local function getDefaultValue(definition, sourceType)
     if sourceType == "mod" and definition.defaultForMod ~= nil then
@@ -146,9 +155,10 @@ function MPTPlaceableMetadata.readUserAttributes(node, sourceType)
     end
     local values = {}
     for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
+        local value = getUserAttribute(node, definition.userAttribute)
         values[definition.field] = normalizeUserValue(
             definition,
-            getUserAttribute(node, definition.userAttribute),
+            value,
             sourceType
         )
     end

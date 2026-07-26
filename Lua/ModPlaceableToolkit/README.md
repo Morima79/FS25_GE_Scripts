@@ -76,12 +76,10 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
    - temporären Root `ModPlaceableToolkit_Temporary`, falls noch nicht vorhanden
    - Wrapper-Node `mptPreview_<name>` mit I3D-Referenz
    - Benutzerattribute am Wrapper:
-     - `uniqueId` (Join-Key)
-     - `modName`
-     - `modPlaceableXml` (relativer Pfad im Mod, z. B. `xml/shelter.xml`)
-     - `boughtWithFarmlandOverwrite`, `canBeDeletedOverwrite` und `farmId`
-     - `displayName`, `nameL10nKey` und `customImageFilename`
-     - `mptTemporary`, `mptPreviewOnly` und `mptSourceType`
+     - `mpt01_*`: editierbare XML-Metadaten
+     - `mpt02_*`: Identität und XML-Zuordnung
+     - `mpt99_*`: Herkunft und Quelldateien
+     - zusätzliche interne Zustandsattribute wie `mptTemporary` und `mptPreviewOnly`
 4. Im GIANTS Editor ausrichten (verschieben/rotieren).
 5. **Update Position/Rotation** ausführen  
    → schreibt die Werte in die Map-`placeables.xml`.
@@ -109,15 +107,16 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
 
   | Scenegraph-Benutzerattribut | `placeables.xml` |
   | --------------------------- | ---------------- |
-  | `boughtWithFarmlandOverwrite` | `#boughtWithFarmlandOverwrite` |
-  | `canBeDeletedOverwrite` | `#canBeDeletedOverwrite` |
-  | `farmId` | `#farmId` |
-  | `displayName` | `#name` |
-  | `nameL10nKey` | `#nameL10nKey` |
-  | `customImageFilename` | `.customImage#filename` |
+  | `mpt01_boughtWithFarmlandOverwrite` | `#boughtWithFarmlandOverwrite` |
+  | `mpt01_canBeDeletedOverwrite` | `#canBeDeletedOverwrite` |
+  | `mpt01_farmId` | `#farmId` |
+  | `mpt01_displayName` | `#name` |
+  | `mpt01_nameL10nKey` | `#nameL10nKey` |
+  | `mpt01_customImageFilename` | `.customImage#filename` |
 
 - Boolean-Benutzerattribute bleiben im Scenegraph vorhanden. In `placeables.xml` werden sie nur bei `true` geschrieben und bei `false` entfernt. Leere optionale Strings und `farmId=-1` werden ebenfalls nicht in die XML geschrieben.
-- `uniqueId`, `modName`, `xmlFilename`, `modPlaceableXml`, `placeablesXmlIndex`, `mptRuntimeKey` und `mptSourceType` dienen Identität und Herkunft; sie werden nicht als frei editierbare Metadaten zurückgeschrieben.
+- `mpt02_uniqueId`, `mpt02_runtimeKey` und `mpt02_placeablesXmlIndex` dienen Identität und Zuordnung. `mpt99_modName`, `mpt99_xmlFilename`, `mpt99_modPlaceableXml` und `mpt99_sourceType` beschreiben die Herkunft. Diese Attribute werden nicht als frei editierbare Metadaten zurückgeschrieben.
+- Echte `preplaced_*`-Nodes behalten die von GIANTS verwendeten Namen `onCreate`, `xmlFilename`, `uniqueId`, `boughtWithFarmlandOverwrite`, `customImageFilename` und `aiSplines` ohne Toolkit-Präfix.
 - Für echte Preplaced-Einträge lässt `Save Selected Changes` Position und Rotation vollständig unverändert. `boughtWithFarmlandOverwrite` wird dagegen weiterhin aus dem Scenegraph-Benutzerattribut in den bestehenden XML-Eintrag übernommen. Deren Scenegraph-Transform wird über die Map-I3D verwaltet.
 - `Save Selected Changes` verwendet keine Erfolgsfenster. Statuszeile und Konsole nennen die gespeicherten Werte oder melden, dass keine XML-Änderung erforderlich war.
 - Jeder schreibende Placeables-Workflow erstellt vor dem ersten XML-Zugriff ein Backup `placeables_bak_<timestamp>.xml`.

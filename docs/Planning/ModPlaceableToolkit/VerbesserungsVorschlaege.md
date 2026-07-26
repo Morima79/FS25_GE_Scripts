@@ -105,6 +105,7 @@ Zaun
 
 ## Usability
 
+- **Fixed** Neu aufgebaute temporäre Vorschauen gruppieren ihre Benutzerattribute für die alphabetische GE-Anzeige mit `mpt01_*` für editierbare Metadaten, `mpt02_*` für Identität und Zuordnung sowie `mpt99_*` für Herkunft. Bei echten Preplaced-Nodes bleiben GIANTS-Attribute ohne Präfix.
 - **Fixed** Die Auswahl wird für Placeables, Fencepoints und Preplaced-Parent-Gruppen bidirektional zwischen Toolkit-Tree und Scenegraph synchronisiert und nach jedem Tree-Refresh wiederhergestellt.
 - Teilweise umgesetzt: Erfolgsfenster beim Hinzufügen von Mod- und Preplaced-Placeables, bei `Save Selected Changes` sowie die doppelte Bestätigung nach der Mod-XML-Auswahl wurden entfernt. Statuszeile und Konsole übernehmen die Ausgabe. Die Parent-Bestätigung für Preplaced-Placeables, Fehlerdialoge und Ergebnisfenster anderer Aktionen bleiben erhalten.
 - **Fixed** Temporäre Scenegraph-Nodes verwenden den kompakten Placeable-Namen aus dem Toolkit, ohne Statusangabe und Dateipfad.

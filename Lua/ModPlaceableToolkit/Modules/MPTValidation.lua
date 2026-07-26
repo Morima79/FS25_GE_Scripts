@@ -135,8 +135,10 @@ function MPTValidation.scan(toolkit)
     end
 
     for _, preview in ipairs(MPTPreviewManager.collectPreviewNodes(true)) do
-        local runtimeKey = getUserAttribute(preview.node, "mptRuntimeKey")
-        local uniqueId = getUserAttribute(preview.node, "uniqueId")
+        local runtimeKey = preview.isLegacy and getUserAttribute(preview.node, "mptRuntimeKey")
+            or MPTPreviewManager.getPreviewAttribute(preview.node, "runtimeKey")
+        local uniqueId = preview.isLegacy and getUserAttribute(preview.node, "uniqueId")
+            or MPTPreviewManager.getPreviewAttribute(preview.node, "uniqueId")
         local isAuxiliary = M79Utils.toBool(getUserAttribute(preview.node, "mptAuxiliaryPreview"))
         if not isAuxiliary and (isBlank(runtimeKey) or toolkit.placeablesByRuntimeKey[runtimeKey] == nil) and (isBlank(uniqueId) or toolkit.placeablesByUniqueId[uniqueId] == nil) then
             addIssue(result, "warning", "ORPHAN_PREVIEW", "Preview has no matching XML entry", nil, preview.node)
