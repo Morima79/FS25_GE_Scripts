@@ -4,6 +4,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-07-26
 
+- **Fixed:** Die Ausrichtung statischer `dynamicallyLoadedParts` wird relativ zum Ziel-`linkNode` übernommen. XML-Rotationen werden wie GIANTS-`VECTOR_ROT` von Grad nach Radiant umgerechnet, sodass beispielsweise `rotation="0 90 0"` nicht mehr als `5156.62` Grad im Scenegraph erscheint.
 - **Changed:** Neu aufgebaute temporäre Preview-Attribute werden für eine lesbare alphabetische GE-Anzeige in `mpt01_*` für editierbare XML-Metadaten, `mpt02_*` für Identität und Zuordnung sowie `mpt99_*` für Herkunft gruppiert.
 - **Changed:** Echte Preplaced-Nodes behalten alle von GIANTS verwendeten Benutzerattributnamen ohne Toolkit-Präfix.
 - **Changed:** XML-relevante Benutzerattribute temporärer Mod-Placeables werden zentral und typisiert angelegt sowie bei `Save Selected Changes`, `Save All Changes`, Clear und Close mit dem passenden `placeables.xml`-Eintrag abgeglichen; Identitäts- und Herkunftsattribute bleiben davon ausgeschlossen.

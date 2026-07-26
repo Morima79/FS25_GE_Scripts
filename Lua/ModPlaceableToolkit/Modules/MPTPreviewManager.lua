@@ -331,7 +331,7 @@ function MPTPreviewManager.loadDynamicallyLoadedParts(placeableRoot, definition,
                     end
                     local rx, ry, rz = M79Utils.parseVec3(part.rotation)
                     if rx ~= nil then
-                        setRotation(rotationNode, rx, ry, rz)
+                        setRotation(rotationNode, M79Utils.degToRad(rx), M79Utils.degToRad(ry), M79Utils.degToRad(rz))
                     end
                     local sx, sy, sz, sw = parseVec4(part.shaderParameter)
                     if not string.isNilOrWhitespace(part.shaderParameterName) and sx ~= nil then
@@ -341,10 +341,11 @@ function MPTPreviewManager.loadDynamicallyLoadedParts(placeableRoot, definition,
                     removeFromPhysics(partNode)
                     local holder = createTransformGroup(string.format("part_%03d", (part.index or 0) + 1))
                     link(group, holder)
-                    local lx, ly, lz = getWorldTranslation(linkNode)
-                    local lrx, lry, lrz = getWorldRotation(linkNode)
-                    setWorldTranslation(holder, lx, ly, lz)
-                    setWorldRotation(holder, lrx, lry, lrz)
+                    local lx, ly, lz = localToLocal(linkNode, group, 0, 0, 0)
+                    local dx, dy, dz = localDirectionToLocal(linkNode, group, 0, 0, 1)
+                    local ux, uy, uz = localDirectionToLocal(linkNode, group, 0, 1, 0)
+                    setTranslation(holder, lx, ly, lz)
+                    setDirection(holder, dx, dy, dz, ux, uy, uz)
                     link(holder, partNode)
                     setUserAttribute(holder, "mptDynamicPartIndex", UserAttributeType.INTEGER, part.index or 0)
                     setUserAttribute(holder, "mptDynamicPartFilename", UserAttributeType.STRING, part.filename)

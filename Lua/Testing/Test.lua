@@ -1252,6 +1252,7 @@ function MPTTest:testDynamicallyLoadedPartPreview()
     link(root, placeableGroup)
     link(placeableGroup, i3dRef)
 
+    local additionalRoots = {}
     local ok, err = pcall(function()
         local summary = MPTPreviewManager.loadDynamicallyLoadedParts(root, definition, xmlFilename)
         assertEqual(summary.loaded, 2, "Static dynamically loaded parts were not loaded")
@@ -1290,8 +1291,108 @@ function MPTTest:testDynamicallyLoadedPartPreview()
         assertEqual(continuation.loaded, 1, "A failed dynamically loaded part blocked the next entry")
         assertEqual(continuation.failed, 1, "Failed dynamically loaded part was not reported")
         assertEqual(getNumOfChildren(group), 3, "Continuation test produced an unexpected group child count")
+
+        local grainGateXml = M79Utils.normalizeSlashes(gamePath .. "data/placeables/mapEU/sellingPoints/farmersMarket/farmersMarket.xml")
+        assertTrue(fileExists(grainGateXml), "Grain gate dynamicallyLoadedParts fixture is unavailable")
+        local grainGateDefinition, grainGateResolveError = MPTPathResolver.resolvePlaceableDefinition(grainGateXml, {
+            gamePath = gamePath,
+            sourceType = "basegame"
+        })
+        assertTrue(grainGateDefinition ~= nil, "Grain gate fixture could not be resolved: " .. tostring(grainGateResolveError))
+
+        local grainGateI3D, grainGateFailedReason = createI3DReference(grainGateDefinition.i3dFilename, true)
+        assertTrue(grainGateI3D ~= nil and grainGateI3D ~= 0 and grainGateFailedReason == LoadI3DFailedReason.NONE, "Grain gate base I3D could not be loaded")
+        local grainGateRoot = createTransformGroup("MPT_GrainGateDynamicPartTest")
+        table.insert(additionalRoots, grainGateRoot)
+        local grainGatePlaceable = createTransformGroup("placeable")
+        link(grainGateRoot, grainGatePlaceable)
+        link(grainGatePlaceable, grainGateI3D)
+
+        local grainGateSummary = MPTPreviewManager.loadDynamicallyLoadedParts(grainGateRoot, grainGateDefinition, grainGateXml)
+        assertEqual(grainGateSummary.loaded, 2, "Grain gate dynamically loaded parts were not loaded")
+        assertEqual(grainGateSummary.failed, 0, "A grain gate dynamically loaded part failed")
+
+        local grainGateGroup = getChild(grainGateRoot, MPTPreviewManager.DYNAMIC_PARTS_GROUP_NAME)
+        assertTrue(grainGateGroup ~= nil and grainGateGroup ~= 0, "Grain gate dynamicallyLoadedPart group is missing")
+        local grainGateHolder
+        for childIndex = 0, getNumOfChildren(grainGateGroup) - 1 do
+            local candidate = getChildAt(grainGateGroup, childIndex)
+            if getUserAttribute(candidate, "mptDynamicPartIndex") == 1 then
+                grainGateHolder = candidate
+                break
+            end
+        end
+        assertTrue(grainGateHolder ~= nil, "Grain gate dynamically loaded part holder is missing")
+        local grainGateNode = getChildAt(grainGateHolder, 0)
+        assertEqual(getName(grainGateNode), "grainGate", "Grain gate root node was not linked")
+
+        local grainGateLinkNode = MPTPathResolver.resolveI3DNode(grainGateI3D, "sellingStationLinkNode", grainGateDefinition.i3dMappings)
+        local directionX, directionY, directionZ = localDirectionToLocal(grainGateNode, grainGateLinkNode, 0, 0, 1)
+        assertTrue(math.abs(directionX) < 0.000001 and math.abs(directionY) < 0.000001 and math.abs(directionZ - 1) < 0.000001, "Grain gate rotation differs from sellingStationLinkNode")
+
+        local function assertRootLinkedFactory(relativeXmlFilename, wrapperRotationX, wrapperRotationY, wrapperRotationZ, expectedPropsX, expectedPropsZ)
+            local factoryXml = M79Utils.normalizeSlashes(gamePath .. relativeXmlFilename)
+            assertTrue(fileExists(factoryXml), "Root-linked factory fixture is unavailable: " .. relativeXmlFilename)
+            local factoryDefinition, factoryResolveError = MPTPathResolver.resolvePlaceableDefinition(factoryXml, {
+                gamePath = gamePath,
+                sourceType = "basegame"
+            })
+            assertTrue(factoryDefinition ~= nil, "Root-linked factory fixture could not be resolved: " .. tostring(factoryResolveError))
+
+            local factoryI3D, factoryFailedReason = createI3DReference(factoryDefinition.i3dFilename, true)
+            assertTrue(factoryI3D ~= nil and factoryI3D ~= 0 and factoryFailedReason == LoadI3DFailedReason.NONE, "Root-linked factory I3D could not be loaded")
+            local factoryRoot = createTransformGroup("MPT_RootLinkedDynamicPartTest")
+            table.insert(additionalRoots, factoryRoot)
+            setRotation(factoryRoot, math.rad(wrapperRotationX), math.rad(wrapperRotationY), math.rad(wrapperRotationZ))
+            local factoryPlaceable = createTransformGroup("placeable")
+            link(factoryRoot, factoryPlaceable)
+            link(factoryPlaceable, factoryI3D)
+
+            local factorySummary = MPTPreviewManager.loadDynamicallyLoadedParts(factoryRoot, factoryDefinition, factoryXml)
+            assertEqual(factorySummary.loaded, 2, "Root-linked factory dynamically loaded parts were not loaded")
+            assertEqual(factorySummary.filtered, #factoryDefinition.dynamicallyLoadedParts - 2, "Root-linked factory effect I3Ds were not filtered")
+            assertEqual(factorySummary.failed, 0, "Root-linked factory dynamically loaded part failed")
+
+            local factoryGroup = getChild(factoryRoot, MPTPreviewManager.DYNAMIC_PARTS_GROUP_NAME)
+            assertTrue(factoryGroup ~= nil and factoryGroup ~= 0, "Root-linked factory dynamicallyLoadedPart group is missing")
+
+            local function findFactoryPart(partIndex)
+                for childIndex = 0, getNumOfChildren(factoryGroup) - 1 do
+                    local candidate = getChildAt(factoryGroup, childIndex)
+                    if getUserAttribute(candidate, "mptDynamicPartIndex") == partIndex then
+                        return getChildAt(candidate, 0)
+                    end
+                end
+                return nil
+            end
+
+            local grainGateNode = findFactoryPart(0)
+            assertTrue(grainGateNode ~= nil, "Root-linked factory grainGate is missing")
+            local grainRotationX, grainRotationY, grainRotationZ = getRotation(grainGateNode)
+            assertTrue(math.abs(grainRotationX) < 0.000001 and math.abs(grainRotationY - math.pi * 0.5) < 0.000001 and math.abs(grainRotationZ) < 0.000001, "Root-linked factory grainGate XML rotation was not converted from degrees")
+
+            local propsNode = findFactoryPart(1)
+            assertTrue(propsNode ~= nil, "Root-linked factory props are missing")
+            local propsLinkNode = MPTPathResolver.resolveI3DNode(factoryI3D, factoryDefinition.dynamicallyLoadedParts[2].linkNode, factoryDefinition.i3dMappings)
+            local propsDirectionX, propsDirectionY, propsDirectionZ = localDirectionToLocal(propsNode, propsLinkNode, 0, 0, 1)
+            assertTrue(math.abs(propsDirectionX) < 0.000001 and math.abs(propsDirectionY) < 0.000001 and math.abs(propsDirectionZ - 1) < 0.000001, "Root-linked factory props rotation differs from its linkNode")
+            local propsX, propsY, propsZ = localToLocal(propsNode, propsLinkNode, 0, 0, 0)
+            assertTrue(math.abs(propsX - expectedPropsX) < 0.0001 and math.abs(propsY) < 0.0001 and math.abs(propsZ - expectedPropsZ) < 0.0001, "Root-linked factory props position differs from its linkNode")
+        end
+
+        assertRootLinkedFactory("data/placeables/mapEU/preservedFoodFactory/preservedFoodFactory.xml", -180, 0, -180, 17.865437, -38.260948)
+        assertRootLinkedFactory("data/placeables/mapEU/potatoProcessingPlant/potatoProcessingPlant.xml", 0, 45, 0, 0, 0)
     end)
 
+    for _, additionalRoot in ipairs(additionalRoots) do
+        if entityExists(additionalRoot) then
+            local additionalGroup = getChild(additionalRoot, MPTPreviewManager.DYNAMIC_PARTS_GROUP_NAME)
+            if additionalGroup ~= nil and additionalGroup ~= 0 and type(excludeFromSave) == "function" then
+                excludeFromSave(additionalGroup, false)
+            end
+            delete(additionalRoot)
+        end
+    end
     local group = getChild(root, MPTPreviewManager.DYNAMIC_PARTS_GROUP_NAME)
     if group ~= nil and group ~= 0 and type(excludeFromSave) == "function" then
         excludeFromSave(group, false)
