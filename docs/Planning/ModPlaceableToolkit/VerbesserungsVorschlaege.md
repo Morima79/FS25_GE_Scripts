@@ -63,6 +63,7 @@ Zaun
 - **Fixed** Da ständig Backups der XML erstellt werden, werden pro gewähltem Backup-Ordner automatisch nur die zehn neuesten Toolkit-Backups behalten.
 - Teilweise umgesetzt: Creator- und ausgewählte Sync-Fehler werden in die Konsole geschrieben. Noch prüfen und vereinheitlichen, dass wirklich alle übrigen Fehlerpfade `printError` verwenden und nicht ausschliesslich Statuszeile oder Dialog.
 - kann man die position- und rotation-nummern konsequent auf drei stellen runden? damit bei alles speichern nicht immer wieder mehr gespeichert wird als wiklich geändert wurde. Wenn eine neue noch unbekannte placeable.xml das erste mal vom toolkit bearbeitet wird, werden dann beim ersten speichern die postions und ratationszahlen normalisiert.
+- Zaun segment Validierung einführen, prüfen on innere Segmente gleiche end und startpunkte haben.
 
 ## Zaunpunkte verschieben
 
@@ -86,6 +87,7 @@ Zaun
 - **Fixed** `Save All Changes` speichert Placeable-Transforms und verschobene Punkte aus mehreren Zäunen gemeinsam, auch wenn kein Zaunpunkt ausgewählt ist.
 - Beim Hinzufügen eines Mod-Placeables wird das Benutzerattribut `boughtWithFarmlandOverwrite` nicht erstellt. Wenn es erstellt wird, hat es `true` als Standardwert.
 - Beim Speichern in die Map-`placeables.xml` sollen Boolean-Attribute entfernt werden, wenn sie `false` sind. Das Benutzerattribut im Scenegraph bleibt erhalten, damit der Wert weiterhin geändert werden kann.
+- Beim hinzufügen von einem preplaced Objekt prüfen, das der ausgewählte node nicht innerhalb des temporären tree ist. Und, dass der ausgewählte Node kein preplaced node ist.
 
 ## Dateien
 
@@ -108,3 +110,4 @@ Zaun
 ## Später
 
 - Wenn im Tree ein Placeable ausgewählt wird, links die Details zu den Benutzerattributen anzeigen. Damit könnte zum Beispiel das `customImage` über einen Öffnen-Dialog hinzugefügt werden.
+- Neuer Zaunpunkt einfügen indem ein Segment eingefügt wird.
