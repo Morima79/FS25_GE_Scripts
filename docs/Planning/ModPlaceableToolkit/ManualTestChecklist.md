@@ -580,17 +580,17 @@ ________________________________________________________________________________
 
 Status: [ ] bestanden  [ ] fehlgeschlagen
 
-- [ ] Ein Basegame-Placeable wird korrekt geladen.
-- [ ] Ein Map-Placeable wird korrekt geladen.
-- [ ] Ein Mod-Placeable wird korrekt geladen.
+- [x] Ein Basegame-Placeable wird korrekt geladen.
+- [x] Ein Map-Placeable wird korrekt geladen.
+- [x] Ein Mod-Placeable wird korrekt geladen.
 - [ ] Ein Parent-Placeable mit `deletedNodes` wird optisch korrekt geladen.
-- [ ] Ein echtes Preplaced-Placeable wird erkannt und nicht dupliziert.
-- [ ] Normale Zäune und Stallzäune folgen auf unebenem Gelände sichtbar dem Terrain.
+- [x] Ein echtes Preplaced-Placeable wird erkannt und nicht dupliziert.
+- [x] Normale Zäune und Stallzäune folgen auf unebenem Gelände sichtbar dem Terrain.
 - [ ] `Sync selected` ändert nur Position und Rotation des gewählten Eintrags.
 - [ ] `Save All Changes` erstellt vor mehreren Änderungen die erforderlichen Backups.
 - [ ] Ein absichtlich fehlerhafter Eintrag verhindert die Verarbeitung gültiger Einträge nicht.
 - [ ] `Clear Preview Nodes` entfernt keine echten Map-Inhalte.
-- [ ] Map-Save und GE-Neustart funktionieren ohne temporären Preview-Root.
+- [x] Map-Save und GE-Neustart funktionieren ohne temporären Preview-Root.
 - [ ] Abschließende Validierung enthält keine ungeklärten Fehler.
 - [ ] XML-Diff enthält keine unerwarteten Attribut- oder Sub-Tag-Änderungen.
 
