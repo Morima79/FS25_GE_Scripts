@@ -10,15 +10,56 @@ MPTPreviewManager.TEMP_ROOT_NAME = "ModPlaceableToolkit_Temporary"
 MPTPreviewManager.LEGACY_ROOT_NAME = "ModPlaceables"
 MPTPreviewManager.PREVIEW_PREFIX = "mptPreview_"
 MPTPreviewManager.DYNAMIC_PARTS_GROUP_NAME = "dynamicallyLoadedPart"
+MPTPreviewManager.ATTRIBUTE_DEFINITIONS = {
+    uniqueId = {
+        name = "mpt02_uniqueId",
+        attributeType = UserAttributeType.STRING
+    },
+    runtimeKey = {
+        name = "mpt02_runtimeKey",
+        attributeType = UserAttributeType.STRING
+    },
+    modName = {
+        name = "mpt99_modName",
+        attributeType = UserAttributeType.STRING
+    },
+    modPlaceableXml = {
+        name = "mpt99_modPlaceableXml",
+        attributeType = UserAttributeType.STRING
+    },
+    placeablesXmlIndex = {
+        name = "mpt02_placeablesXmlIndex",
+        attributeType = UserAttributeType.INTEGER
+    },
+    sourceType = {
+        name = "mpt99_sourceType",
+        attributeType = UserAttributeType.STRING
+    },
+    xmlFilename = {
+        name = "mpt99_xmlFilename",
+        attributeType = UserAttributeType.STRING
+    }
+}
 
 local function isValidNode(node)
     return node ~= nil and node ~= 0 and entityExists(node)
 end
 
-local function setOptionalUserAttribute(node, name, attributeType, value)
-    if value ~= nil then
-        setUserAttribute(node, name, attributeType, value)
+function MPTPreviewManager.getPreviewAttribute(node, key)
+    local definition = MPTPreviewManager.ATTRIBUTE_DEFINITIONS[key]
+    if definition == nil or not isValidNode(node) then
+        return nil
     end
+    return getUserAttribute(node, definition.name)
+end
+
+function MPTPreviewManager.setPreviewAttribute(node, key, value)
+    local definition = MPTPreviewManager.ATTRIBUTE_DEFINITIONS[key]
+    if definition == nil or not isValidNode(node) or value == nil then
+        return false
+    end
+    setUserAttribute(node, definition.name, definition.attributeType, value)
+    return true
 end
 
 local function markTemporaryNode(node)
@@ -116,13 +157,13 @@ function MPTPreviewManager.applyPreviewAttributes(node, attrs)
 
     markTemporaryNode(node)
     setUserAttribute(node, "mptPreviewOnly", UserAttributeType.BOOLEAN, true)
-    setUserAttribute(node, "mptSourceType", UserAttributeType.STRING, sourceType)
-    setOptionalUserAttribute(node, "uniqueId", UserAttributeType.STRING, attrs.uniqueId)
-    setOptionalUserAttribute(node, "mptRuntimeKey", UserAttributeType.STRING, attrs.runtimeKey)
-    setOptionalUserAttribute(node, "xmlFilename", UserAttributeType.STRING, attrs.xmlFilename)
-    setOptionalUserAttribute(node, "modName", UserAttributeType.STRING, attrs.modName)
-    setOptionalUserAttribute(node, "modPlaceableXml", UserAttributeType.STRING, attrs.modPlaceableXml)
-    setOptionalUserAttribute(node, "placeablesXmlIndex", UserAttributeType.INTEGER, attrs.placeablesXmlIndex)
+    MPTPreviewManager.setPreviewAttribute(node, "sourceType", sourceType)
+    MPTPreviewManager.setPreviewAttribute(node, "uniqueId", attrs.uniqueId)
+    MPTPreviewManager.setPreviewAttribute(node, "runtimeKey", attrs.runtimeKey)
+    MPTPreviewManager.setPreviewAttribute(node, "xmlFilename", attrs.xmlFilename)
+    MPTPreviewManager.setPreviewAttribute(node, "modName", attrs.modName)
+    MPTPreviewManager.setPreviewAttribute(node, "modPlaceableXml", attrs.modPlaceableXml)
+    MPTPreviewManager.setPreviewAttribute(node, "placeablesXmlIndex", attrs.placeablesXmlIndex)
     if attrs.metadataEditable ~= false then
         MPTPlaceableMetadata.applyUserAttributes(node, attrs)
     end
@@ -380,7 +421,8 @@ function MPTPreviewManager.findByUniqueId(uniqueId, includeLegacy)
     local foundNode = nil
     local foundLegacy = false
     MPTPreviewManager.iteratePreviewNodes(function(node, isLegacy)
-        if foundNode == nil and getUserAttribute(node, "uniqueId") == uniqueId then
+        local previewUniqueId = isLegacy and getUserAttribute(node, "uniqueId") or MPTPreviewManager.getPreviewAttribute(node, "uniqueId")
+        if foundNode == nil and previewUniqueId == uniqueId then
             foundNode = node
             foundLegacy = isLegacy
         end

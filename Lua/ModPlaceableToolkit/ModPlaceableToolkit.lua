@@ -770,8 +770,9 @@ function ModPlaceableToolkit:getToolkitSelectionTarget(node)
     local auxiliarySuffix = ":husbandryFence"
 
     while currentNode ~= nil and currentNode ~= 0 and entityExists(currentNode) and depth < 256 do
-        local runtimeKey = getUserAttribute(currentNode, "mptRuntimeKey")
-        local uniqueId = getUserAttribute(currentNode, "uniqueId")
+        local runtimeKey = MPTPreviewManager.getPreviewAttribute(currentNode, "runtimeKey")
+        local uniqueId = MPTPreviewManager.getPreviewAttribute(currentNode, "uniqueId")
+            or getUserAttribute(currentNode, "uniqueId")
         if M79Utils.toBool(getUserAttribute(currentNode, "mptFencePoint")) and not string.isNilOrWhitespace(runtimeKey) then
             local entryRuntimeKey = string.endsWith(runtimeKey, auxiliarySuffix)
                 and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix)
@@ -1153,9 +1154,11 @@ function ModPlaceableToolkit:refreshPreviewNodeIndex()
         entry.status.previewLoaded = false
         entry.sceneNode = nil
     end
-    MPTPreviewManager.iteratePreviewNodes(function(node)
-        local uniqueId = getUserAttribute(node, "uniqueId")
-        local runtimeKey = getUserAttribute(node, "mptRuntimeKey")
+    MPTPreviewManager.iteratePreviewNodes(function(node, isLegacy)
+        local uniqueId = isLegacy and getUserAttribute(node, "uniqueId")
+            or MPTPreviewManager.getPreviewAttribute(node, "uniqueId")
+        local runtimeKey = isLegacy and getUserAttribute(node, "mptRuntimeKey")
+            or MPTPreviewManager.getPreviewAttribute(node, "runtimeKey")
         if not string.isNilOrWhitespace(uniqueId) and self.previewNodesByUniqueId[uniqueId] == nil then
             self.previewNodesByUniqueId[uniqueId] = node
         end
@@ -1377,7 +1380,7 @@ end
 local function findAuxiliaryPreview(runtimeKey)
     local found = nil
     MPTPreviewManager.iteratePreviewNodes(function(node)
-        if found == nil and M79Utils.toBool(getUserAttribute(node, "mptAuxiliaryPreview")) and getUserAttribute(node, "mptRuntimeKey") == runtimeKey then
+        if found == nil and M79Utils.toBool(getUserAttribute(node, "mptAuxiliaryPreview")) and MPTPreviewManager.getPreviewAttribute(node, "runtimeKey") == runtimeKey then
             found = node
         end
     end, false)
@@ -1481,7 +1484,7 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
         return false
     end
 
-    local runtimeKey = getUserAttribute(selectedNode, "mptRuntimeKey")
+    local runtimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
     local auxiliarySuffix = ":husbandryFence"
     local isAuxiliary = not string.isNilOrWhitespace(runtimeKey) and string.endsWith(runtimeKey, auxiliarySuffix)
     local entryRuntimeKey = isAuxiliary and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix) or runtimeKey
@@ -1731,7 +1734,7 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
         self:setUIStatus("Select one fence or fence control point first")
         return false
     end
-    local runtimeKey = getUserAttribute(selectedNode, "mptRuntimeKey")
+    local runtimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
     if string.isNilOrWhitespace(runtimeKey) then
         self:setUIError("Selected fence point has no runtime key")
         return false
@@ -1954,11 +1957,11 @@ local function buildTransformAttrsFromNode(node)
     if M79Utils.toBool(getUserAttribute(node, "mptRiceFieldPreview")) then
         return nil, "RiceField preview uses world-space field coordinates and cannot be synchronized as a placeable transform"
     end
-    local uniqueId = getUserAttribute(node, "uniqueId")
+    local uniqueId = MPTPreviewManager.getPreviewAttribute(node, "uniqueId")
     if string.isNilOrWhitespace(uniqueId) then return nil, "Missing uniqueId; transform sync skipped" end
     local x, y, z = getWorldTranslation(node)
     local rx, ry, rz = getWorldRotation(node)
-    local attrs = MPTPlaceableMetadata.readUserAttributes(node, getUserAttribute(node, "mptSourceType")) or {}
+    local attrs = MPTPlaceableMetadata.readUserAttributes(node, MPTPreviewManager.getPreviewAttribute(node, "sourceType")) or {}
     attrs.uniqueId = uniqueId
     attrs.position = M79Utils.fmtPos(x, y, z)
     attrs.rotation = M79Utils.fmtRotDeg(rx, ry, rz)
@@ -2190,7 +2193,7 @@ function ModPlaceableToolkit:collectUnsavedPreviewChanges()
     }
     local changedFencePoints = {}
     for _, preview in ipairs(MPTPreviewManager.collectPreviewNodes(false)) do
-        local runtimeKey = getUserAttribute(preview.node, "mptRuntimeKey")
+        local runtimeKey = MPTPreviewManager.getPreviewAttribute(preview.node, "runtimeKey")
         local auxiliary = M79Utils.toBool(getUserAttribute(preview.node, "mptAuxiliaryPreview"))
         local entry = not auxiliary and not string.isNilOrWhitespace(runtimeKey) and self.placeablesByRuntimeKey[runtimeKey] or nil
         if entry ~= nil and not entry.isFence and not entry.isRiceField then

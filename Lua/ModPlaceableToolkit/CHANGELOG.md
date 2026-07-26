@@ -4,6 +4,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-07-26
 
+- **Changed:** Neu aufgebaute temporäre Preview-Attribute werden für eine lesbare alphabetische GE-Anzeige in `mpt01_*` für editierbare XML-Metadaten, `mpt02_*` für Identität und Zuordnung sowie `mpt99_*` für Herkunft gruppiert.
+- **Changed:** Echte Preplaced-Nodes behalten alle von GIANTS verwendeten Benutzerattributnamen ohne Toolkit-Präfix.
 - **Changed:** XML-relevante Benutzerattribute temporärer Mod-Placeables werden zentral und typisiert angelegt sowie bei `Save Selected Changes`, `Save All Changes`, Clear und Close mit dem passenden `placeables.xml`-Eintrag abgeglichen; Identitäts- und Herkunftsattribute bleiben davon ausgeschlossen.
 - **Fixed:** Neue Mod-Placeables schreiben `boughtWithFarmlandOverwrite="true"` sofort in ihren XML-Eintrag. Boolean-Werte `false`, leere optionale Strings und `farmId=-1` werden beim Speichern aus der XML entfernt, während die editierbaren Benutzerattribute im Scenegraph erhalten bleiben.
 - **Fixed:** Temporäre Mod-Placeables erhalten das editierbare Scenegraph-Benutzerattribut `boughtWithFarmlandOverwrite` auch ohne vorhandenen XML-Wert mit dem Standardwert `true`; ein ausdrücklich gespeichertes `false` bleibt erhalten.

@@ -376,6 +376,8 @@ function MPTTest:testPreplacedScenegraphIndex(toolkit)
         assertTrue(entry.status.previewLoaded, "Preplaced node without uniqueId was not detected")
         assertTrue(toolkit.previewNodesByRuntimeKey[entry.runtimeKey] == node, "Preplaced runtime key was not mapped to its Scenegraph node")
         assertEqual(getUserAttribute(node, "customImageFilename"), entry.customImageFilename, "Preplaced customImage filename was not applied")
+        assertEqual(getUserAttribute(node, "xmlFilename"), "$mapdir$/mptRuntimeTest.xml", "GIANTS preplaced xmlFilename was renamed")
+        assertTrue(getUserAttribute(node, MPTPlaceableMetadata.getUserAttributeName("customImageFilename")) == nil, "GIANTS preplaced customImageFilename received a toolkit prefix")
     end)
 
     toolkit.placeablesCache = oldCache
@@ -589,6 +591,8 @@ function MPTTest:testPreplacedTransformSyncIsBlocked(toolkit)
 
         setUserAttribute(node, "uniqueId", UserAttributeType.STRING, entry.uniqueId)
         setUserAttribute(node, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, true)
+        assertEqual(getUserAttribute(node, "uniqueId"), entry.uniqueId, "GIANTS preplaced uniqueId was renamed")
+        assertTrue(getUserAttribute(node, "mpt02_uniqueId") == nil, "GIANTS preplaced uniqueId received a toolkit prefix")
         toolkit.selectedPlaceableRuntimeKey = entry.runtimeKey
         toolkit.placeablesByRuntimeKey = {[entry.runtimeKey] = entry}
         toolkit.placeablesByUniqueId = {[entry.uniqueId] = entry}
@@ -975,20 +979,25 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         assertEqual(getName(preview), MPTPreviewManager.PREVIEW_PREFIX .. "Lifecycle Preview", "Preview does not use the compact toolkit name")
         assertTrue(M79Utils.toBool(getUserAttribute(preview, "mptTemporary")), "Preview is not marked temporary")
         assertTrue(M79Utils.toBool(getUserAttribute(preview, "mptPreviewOnly")), "Preview is not marked preview-only")
-        assertEqual(getUserAttribute(preview, "mptSourceType"), "mod", "Preview source type differs")
-        assertEqual(getUserAttribute(preview, "customImageFilename"), "$mapdir$/textures/mptPreviewTest.dds", "Preview customImage filename differs")
-        assertTrue(M79Utils.toBool(getUserAttribute(preview, "boughtWithFarmlandOverwrite")), "Mod preview has no true boughtWithFarmlandOverwrite default")
-        assertTrue(getUserAttribute(preview, "canBeDeletedOverwrite") ~= nil, "Mod preview has no canBeDeletedOverwrite user attribute")
-        assertEqual(getUserAttribute(preview, "farmId"), -1, "Mod preview has no default farmId user attribute")
-        assertEqual(getUserAttribute(preview, "displayName"), "", "Mod preview has no empty displayName user attribute")
-        assertEqual(getUserAttribute(preview, "nameL10nKey"), "", "Mod preview has no empty nameL10nKey user attribute")
+        assertEqual(MPTPreviewManager.getPreviewAttribute(preview, "sourceType"), "mod", "Preview source type differs")
+        assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("customImageFilename")), "$mapdir$/textures/mptPreviewTest.dds", "Preview customImage filename differs")
+        assertTrue(M79Utils.toBool(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("boughtWithFarmlandOverwrite"))), "Mod preview has no true boughtWithFarmlandOverwrite default")
+        assertTrue(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("canBeDeletedOverwrite")) ~= nil, "Mod preview has no canBeDeletedOverwrite user attribute")
+        assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("farmId")), -1, "Mod preview has no default farmId user attribute")
+        assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("displayName")), "", "Mod preview has no empty displayName user attribute")
+        assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("nameL10nKey")), "", "Mod preview has no empty nameL10nKey user attribute")
+        assertTrue(getUserAttribute(preview, "uniqueId") == nil, "Legacy preview identity attribute was retained")
+        assertTrue(getUserAttribute(preview, "customImageFilename") == nil, "Legacy preview metadata attribute was retained")
+        assertEqual(getUserAttribute(preview, "mpt02_uniqueId"), "mptLifecycleTest", "Prefixed preview identity attribute is missing")
+        assertEqual(getUserAttribute(preview, "mpt99_modName"), "FS25_MPT_Test", "Prefixed preview source attribute is missing")
+        assertEqual(getUserAttribute(preview, "mpt01_customImageFilename"), "$mapdir$/textures/mptPreviewTest.dds", "Prefixed editable metadata attribute is missing")
         MPTPreviewManager.applyPreviewAttributes(preview, {
             sourceType = "mod",
             boughtWithFarmlandOverwrite = false
         })
-        assertTrue(not M79Utils.toBool(getUserAttribute(preview, "boughtWithFarmlandOverwrite")), "Explicit false boughtWithFarmlandOverwrite was overwritten")
+        assertTrue(not M79Utils.toBool(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("boughtWithFarmlandOverwrite"))), "Explicit false boughtWithFarmlandOverwrite was overwritten")
         assertTrue(not MPTPlaceableMetadata.differsFromEntry({sourceType = "mod", xmlMetadata = {}}, preview), "False/default metadata differs from an XML entry without optional attributes")
-        setUserAttribute(preview, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, true)
+        setUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("boughtWithFarmlandOverwrite"), UserAttributeType.BOOLEAN, true)
         assertTrue(MPTPlaceableMetadata.differsFromEntry({sourceType = "mod", xmlMetadata = {}}, preview), "Changed metadata was not detected")
 
         local root = MPTPreviewManager.getTemporaryRoot()
@@ -1474,11 +1483,11 @@ function MPTTest:testPhase4UIModel(toolkit)
     local previewWrapper = createTransformGroup("MPT_UI_PreviewWrapper")
     local previewGeometry = createTransformGroup("MPT_UI_PreviewGeometry")
     link(previewWrapper, previewGeometry)
-    setUserAttribute(previewWrapper, "mptRuntimeKey", UserAttributeType.STRING, "placeable:0")
+    MPTPreviewManager.setPreviewAttribute(previewWrapper, "runtimeKey", "placeable:0")
     local fencePoint = createTransformGroup("MPT_UI_FencePoint")
     setUserAttribute(fencePoint, "mptFencePoint", UserAttributeType.BOOLEAN, true)
     setUserAttribute(fencePoint, "mptFencePointIndex", UserAttributeType.INTEGER, 7)
-    setUserAttribute(fencePoint, "mptRuntimeKey", UserAttributeType.STRING, "placeable:3")
+    MPTPreviewManager.setPreviewAttribute(fencePoint, "runtimeKey", "placeable:3")
     local selectionContext = {
         placeablesByRuntimeKey = owner.placeablesByRuntimeKey,
         placeablesByUniqueId = {preplacedA = preplacedEntryA}
