@@ -315,6 +315,7 @@ Durchführung:
 - [x] Reihenfolge der Toolkit-Einträge mit `placeables.xml` vergleichen.
 - [x] Nacheinander Mod- und Preplaced-Dateidialog verwenden und Toolkit neu öffnen.
 - [x] Je ein Placeable erfolgreich hinzufügen.
+- [x] Temporären Toolkit-Root, einen untergeordneten temporären Node, einen Preplaced-Node und einen seiner untergeordneten Nodes als Parent für Referenz/Import auswählen.
 
 Erwartetes Ergebnis:
 
@@ -328,6 +329,7 @@ Erwartetes Ergebnis:
 - [x] Nach Auswahl einer gültigen Mod-XML startet das Hinzufügen ohne zweite Bestätigung; Referenz/Import bestätigen weiterhin den Scenegraph-Parent.
 - [x] Die Statuszeile meldet Ergebnis und `uniqueId`; die Konsole zusätzlich den Backup-Pfad.
 - [x] Ein absichtlich ausgelöster Creator-Fehler erscheint genau einmal rot als `printError` in der Konsole sowie zusätzlich im Status und Fehlerdialog; keine zweite schwarze Konsolenzeile entsteht.
+- [x] Temporäre Toolkit-Nodes sowie Preplaced-Nodes und deren Kinder werden vor Datei- und Bestätigungsdialog als Parent abgelehnt.
 
 Bemerkungen:
 
@@ -339,6 +341,10 @@ erschien im aktuellen GE-Log genau einmal als Fehler. Anschliessend wurden
 Reihenfolge, sämtliche Pfad-Randfälle und Dialogreduktion bleiben separat zu
 prüfen. Die Wiederherstellung der zuletzt ausgewählten Placeable- und
 Fencepoint-Nodes nach einem Tree-Refresh wurde am 2026-07-25 im GE bestätigt.
+
+Der Parent-Schutz wurde am 2026-07-27 im GE für den temporären Toolkit-Tree
+und bestehende Preplaced-Hierarchien erfolgreich geprüft. Der abschliessende
+Smoke-Test endete mit `22 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 
 ________________________________________________________________________________
 

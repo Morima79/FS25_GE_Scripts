@@ -1728,6 +1728,43 @@ function MPTTest:testPlaceableCreatorPaths()
     assertEqual(gameSource, "basegame", "Basegame placeable source type was classified incorrectly")
 end
 
+function MPTTest:testPreplacedParentValidation()
+    local safeParent = createTransformGroup("MPT_PreplacedParent_Safe")
+    local temporaryRoot = createTransformGroup("MPT_PreplacedParent_Temporary")
+    local temporaryChild = createTransformGroup("MPT_PreplacedParent_TemporaryChild")
+    local preplacedRoot = createTransformGroup("preplaced_MPT_ParentValidation")
+    local preplacedChild = createTransformGroup("MPT_PreplacedParent_PreplacedChild")
+    link(getRootNode(), safeParent)
+    link(getRootNode(), temporaryRoot)
+    link(temporaryRoot, temporaryChild)
+    link(getRootNode(), preplacedRoot)
+    link(preplacedRoot, preplacedChild)
+    setUserAttribute(temporaryRoot, "mptTemporary", UserAttributeType.BOOLEAN, true)
+    setUserAttribute(preplacedRoot, "onCreate", UserAttributeType.CALLBACK, "Placeable.onCreate")
+
+    local ok, err = pcall(function()
+        local valid, validationError = MPTPlaceableCreator.validatePreplacedParent(safeParent)
+        assertTrue(valid, "A normal Scenegraph parent was rejected: " .. tostring(validationError))
+
+        valid, validationError = MPTPlaceableCreator.validatePreplacedParent(temporaryRoot)
+        assertTrue(not valid and validationError:find("temporary", 1, true) ~= nil, "The temporary root was accepted as a preplaced parent")
+
+        valid, validationError = MPTPlaceableCreator.validatePreplacedParent(temporaryChild)
+        assertTrue(not valid and validationError:find("temporary", 1, true) ~= nil, "A child inside the temporary tree was accepted as a preplaced parent")
+
+        valid, validationError = MPTPlaceableCreator.validatePreplacedParent(preplacedRoot)
+        assertTrue(not valid and validationError:find("preplaced", 1, true) ~= nil, "A preplaced node was accepted as a preplaced parent")
+
+        valid, validationError = MPTPlaceableCreator.validatePreplacedParent(preplacedChild)
+        assertTrue(not valid and validationError:find("preplaced", 1, true) ~= nil, "A child inside a preplaced node was accepted as a preplaced parent")
+    end)
+
+    if entityExists(safeParent) then delete(safeParent) end
+    if entityExists(temporaryRoot) then delete(temporaryRoot) end
+    if entityExists(preplacedRoot) then delete(preplacedRoot) end
+    if not ok then error(err, 0) end
+end
+
 function MPTTest:testFenceControlPointModel()
     assertTrue(MPTFencePreview ~= nil, "MPTFencePreview is not loaded")
     assertEqual(MPTFencePreview.resolveTerrainHeight(nil, 2, 3, 7), 7, "Missing terrain did not retain the XML height")
@@ -1901,6 +1938,9 @@ function MPTTest:start()
     end)
     self:run("Placeable creator path classification", function()
         return self:testPlaceableCreatorPaths()
+    end)
+    self:run("Preplaced parent rejects temporary and preplaced nodes", function()
+        return self:testPreplacedParentValidation()
     end)
     self:run("Fence control-point model and locks", function()
         return self:testFenceControlPointModel()

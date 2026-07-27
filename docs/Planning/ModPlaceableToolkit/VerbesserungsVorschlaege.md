@@ -96,7 +96,7 @@ Zaun
 - **Fixed** `Save All Changes` speichert Placeable-Transforms und verschobene Punkte aus mehreren Zäunen gemeinsam, auch wenn kein Zaunpunkt ausgewählt ist.
 - **Fixed** Beim Hinzufügen eines Mod-Placeables wird das Benutzerattribut `boughtWithFarmlandOverwrite` erstellt. Ohne vorhandenen XML-Wert hat es den Standardwert `true`; ein ausdrücklich vorhandenes `false` bleibt erhalten.
 - **Fixed** Beim Speichern in die Map-`placeables.xml` werden Boolean-Attribute entfernt, wenn sie `false` sind. Das Benutzerattribut im Scenegraph bleibt erhalten, damit der Wert weiterhin geändert werden kann.
-- Beim hinzufügen von einem preplaced Objekt prüfen, das der ausgewählte node nicht innerhalb des temporären tree ist. Und, dass der ausgewählte Node kein preplaced node ist.
+- **Fixed** Beim Hinzufügen eines Preplaced-Objekts wird geprüft, dass der ausgewählte Node weder innerhalb des temporären Toolkit-Trees noch innerhalb eines bestehenden Preplaced-Nodes liegt.
 - **Fixed** Die XML-relevanten Benutzerattribute von temporären Mod-Placeables werden konsequent mit typisierten Standardwerten erstellt, auch wenn das optionale XML-Attribut fehlt.
 
 ## Dateien
