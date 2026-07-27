@@ -1613,6 +1613,7 @@ function MPTTest:testPlaceableCreatorPaths()
     local dialogToolkit = {
         settings = {
             lastPlaceableConfig = "D:/MPTMap/config/placeables.xml",
+            lastSavegamePlaceablesConfig = "D:/MPTSavegames/savegame15/placeables.xml",
             lastModPlaceableConfig = "D:/MPTMods/FS25_ModA/mod.xml",
             lastPreplacedPlaceableConfig = "D:/MPTMap/placeables/map.xml"
         }
@@ -1630,7 +1631,7 @@ function MPTTest:testPlaceableCreatorPaths()
     assertEqual(
         MPTPlaceableCreator.getDisplayedPath(displayedToolkit, "placeablesConfigFilenameText", "placeablesConfigFilename"),
         "D:/Displayed/placeables.xml",
-        "Browse XML did not read the currently displayed path"
+        "Savegame import did not read the currently displayed map XML path"
     )
     assertEqual(
         MPTPlaceableCreator.getDisplayedPath(displayedToolkit, "missingWidget", "placeablesConfigFilename"),
@@ -1663,6 +1664,11 @@ function MPTTest:testPlaceableCreatorPaths()
         "Browse XML dialog did not derive the directory from its own remembered XML path"
     )
     assertEqual(
+        MPTPlaceableCreator.getDialogStartPath(dialogToolkit, "lastSavegamePlaceablesConfig", "", "D:/Map"),
+        "D:/MPTSavegames/savegame15",
+        "Savegame import dialog did not use its own remembered directory"
+    )
+    assertEqual(
         MPTPlaceableCreator.getDialogStartPath({settings = {}}, "lastModPlaceableConfig", "D:/DisplayedMods", "D:/Map"),
         "D:/DisplayedMods",
         "Mod placeable dialog did not use the extracted mods folder"
@@ -1691,6 +1697,16 @@ function MPTTest:testPlaceableCreatorPaths()
         MPTPlaceableCreator.getDialogStartPath({settings = {}}, "lastPlaceableConfig", "", "D:/Map"),
         "D:/Map",
         "Browse XML dialog did not fall back to the map path"
+    )
+    assertEqual(
+        MPTPlaceableCreator.getDialogStartPath({settings = {}}, "lastSavegamePlaceablesConfig", "D:/Savegames", "D:/Map"),
+        "D:/Savegames",
+        "Savegame import dialog did not use the savegame fallback"
+    )
+    assertEqual(
+        MPTPlaceableCreator.getDialogStartPath({settings = {}}, "lastSavegamePlaceablesConfig", "", "D:/Map"),
+        "D:/Map",
+        "Savegame import dialog did not fall back to the map path"
     )
 
     local selected, classifyError = MPTPlaceableCreator.classifyModXmlPath(
@@ -1726,6 +1742,93 @@ function MPTTest:testPlaceableCreatorPaths()
     )
     assertEqual(gameFilename, "$data/placeables/test/test.xml", "Basegame placeable path was converted incorrectly")
     assertEqual(gameSource, "basegame", "Basegame placeable source type was classified incorrectly")
+end
+
+function MPTTest:testSavegamePlaceableImport(toolkit)
+    assertTrue(MPTSavegameImporter ~= nil, "MPTSavegameImporter is not loaded")
+    local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    local sourceFilename = getAppDataPath() .. "mpt_savegame_import_source_" .. suffix .. ".xml"
+    local targetFilename = getAppDataPath() .. "mpt_savegame_import_target_" .. suffix .. ".xml"
+    local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_savegame_import_backups_" .. suffix)
+    local backupFilename = nil
+    local originalBackupFolder = toolkit.settings.backupFolder
+    createFolder(backupFolder)
+
+    local ok, err = pcall(function()
+        local target = XMLFile.create("mptSavegameImportTargetTest", targetFilename, "placeables")
+        assertTrue(target ~= nil, "Could not create map target XML")
+        target:setInt("placeables#version", 2)
+        target:setString("placeables.placeable(0)#uniqueId", "mptExistingPlaceable")
+        target:setString("placeables.placeable(0)#filename", "$mapdir$/targetExisting.xml")
+        target:setString("placeables.placeable(0).customImage#filename", "$mapdir$/targetExisting.dds")
+        target:save()
+        target:delete()
+
+        local source = XMLFile.create("mptSavegameImportSourceTest", sourceFilename, "placeables")
+        assertTrue(source ~= nil, "Could not create savegame source XML")
+        source:setInt("placeables#version", 1)
+        source:setString("placeables.placeable(0)#uniqueId", "mptExistingPlaceable")
+        source:setString("placeables.placeable(0)#filename", "$mapdir$/mustNotOverwrite.xml")
+        source:setString("placeables.placeable(1)#uniqueId", "mptImportedFence")
+        source:setString("placeables.placeable(1)#filename", "$data/placeables/test/fence.xml")
+        source:setString("placeables.placeable(1)#position", "1.000 2.000 3.000")
+        source:setFloat("placeables.placeable(1)#age", 0)
+        source:setFloat("placeables.placeable(1)#price", 106000)
+        source:setInt("placeables.placeable(1)#farmId", 1)
+        source:setBool("placeables.placeable(1)#boughtWithFarmlandOverwrite", false)
+        source:setString("placeables.placeable(1).newFence.segment(0)#start", "1 2 3")
+        source:setString("placeables.placeable(1).newFence.segment(0)#end", "4 5 6")
+        source:setString("placeables.placeable(1).newFence.segment(0)#id", "SEGMENT")
+        source:setString("placeables.placeable(1).newFence.segment(0).animatedObject(0)#id", "door01")
+        source:setFloat("placeables.placeable(1).newFence.segment(0).animatedObject(0)#time", 0.5)
+        source:setString("placeables.placeable(2)#uniqueId", "mptImportedProduction")
+        source:setString("placeables.placeable(2)#modName", "FS25_MPT_ImportTest")
+        source:setString("placeables.placeable(2)#filename", "$moddir$FS25_MPT_ImportTest/placeable.xml")
+        source:setFloat("placeables.placeable(2).productionPoint.production(0)#productionFactor", 0.75)
+        source:save()
+        source:delete()
+
+        local plan, planError = MPTSavegameImporter.analyze(sourceFilename, targetFilename)
+        assertTrue(plan ~= nil, "Savegame import analysis failed: " .. tostring(planError))
+        assertEqual(plan.sourceCount, 3, "Savegame import source count differs")
+        assertEqual(plan.targetCount, 1, "Savegame import target count differs")
+        assertEqual(plan.existingCount, 1, "Existing savegame placeable was not detected")
+        assertEqual(plan.missingCount, 2, "Missing savegame placeable count differs")
+
+        toolkit.settings.backupFolder = backupFolder
+        local imported, result = MPTSavegameImporter.execute(toolkit, plan)
+        assertTrue(imported, "Savegame import failed: " .. tostring(result))
+        assertEqual(result.imported, 2, "Unexpected number of imported savegame placeables")
+        assertEqual(result.existing, 1, "Unexpected number of existing savegame placeables")
+        backupFilename = result.backupFilename
+        assertTrue(not string.isNilOrWhitespace(backupFilename) and fileExists(backupFilename), "Savegame import backup is missing")
+
+        local verify = XMLFile.load("mptVerifySavegameImportTest", targetFilename)
+        assertTrue(verify ~= nil, "Could not verify imported map XML")
+        assertEqual(verify:getNumOfElements("placeables.placeable"), 3, "Imported map XML placeable count differs")
+        assertEqual(verify:getString("placeables.placeable(0)#filename"), "$mapdir$/targetExisting.xml", "Existing map placeable was overwritten")
+        assertEqual(verify:getString("placeables.placeable(1).newFence.segment(0)#id"), "SEGMENT", "Nested fence data was not imported")
+        assertEqual(verify:getString("placeables.placeable(1).newFence.segment(0).animatedObject(0)#id"), "door01", "Nested animated-object data was not imported")
+        assertTrue(not verify:hasProperty("placeables.placeable(1)#age"), "Savegame age was imported")
+        assertTrue(not verify:hasProperty("placeables.placeable(1)#price"), "Savegame price was imported")
+        assertTrue(not verify:hasProperty("placeables.placeable(1)#farmId"), "Savegame farmId was imported")
+        assertTrue(verify:getBool("placeables.placeable(1)#boughtWithFarmlandOverwrite"), "boughtWithFarmlandOverwrite was not set")
+        assertEqual(verify:getString("placeables.placeable(2)#modName"), "FS25_MPT_ImportTest", "Imported modName is missing")
+        assertTrue(math.abs(verify:getFloat("placeables.placeable(2).productionPoint.production(0)#productionFactor") - 0.75) < 0.000001, "Unknown nested production data was not imported")
+        verify:delete()
+
+        local repeatedPlan, repeatedError = MPTSavegameImporter.analyze(sourceFilename, targetFilename)
+        assertTrue(repeatedPlan ~= nil, "Repeated savegame analysis failed: " .. tostring(repeatedError))
+        assertEqual(repeatedPlan.missingCount, 0, "Repeated savegame import still reports missing entries")
+        local repeated, repeatedResult = MPTSavegameImporter.execute(toolkit, repeatedPlan)
+        assertTrue(repeated, "Repeated no-op savegame import failed: " .. tostring(repeatedResult))
+        assertEqual(repeatedResult.imported, 0, "Repeated savegame import created duplicates")
+        assertTrue(repeatedResult.backupFilename == nil, "Repeated no-op savegame import created a backup")
+    end)
+
+    toolkit.settings.backupFolder = originalBackupFolder
+    deleteTestFiles({sourceFilename, targetFilename, backupFilename})
+    if not ok then error(err, 0) end
 end
 
 function MPTTest:testPreplacedParentValidation()
@@ -1938,6 +2041,9 @@ function MPTTest:start()
     end)
     self:run("Placeable creator path classification", function()
         return self:testPlaceableCreatorPaths()
+    end)
+    self:run("Savegame import normalizes attributes and preserves XML subtrees", function()
+        return self:testSavegamePlaceableImport(toolkit)
     end)
     self:run("Preplaced parent rejects temporary and preplaced nodes", function()
         return self:testPreplacedParentValidation()

@@ -367,7 +367,8 @@ function MPTUI:buildWindow()
     addButtonGroup("Add Placeable", MPTUI.BUTTON_GROUP_COLORS.data, {
         {label = "Add Mod Placeable", callback = function() owner:addModPlaceableFromUI() end},
         {label = "Add Placeable (Reference)", callback = function() owner:addReferencedPlaceableFromUI() end},
-        {label = "Add Placeable (Import)", callback = function() owner:addImportedPlaceableFromUI() end}
+        {label = "Add Placeable (Import)", callback = function() owner:addImportedPlaceableFromUI() end},
+        {label = "Import Savegame", callback = function() owner:importSavegamePlaceablesFromUI() end}
     }, BorderDirection.BOTTOM)
     addButtonGroup("Selected Placeable", MPTUI.BUTTON_GROUP_COLORS.selected, {
         {label = "Load Selected Preview", callback = function() owner:loadSelectedPreviewFromUI() end},
