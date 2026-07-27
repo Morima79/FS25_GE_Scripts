@@ -101,6 +101,9 @@ end
 if not sourceToolkitFile("Modules/MPTPlaceableCreator.lua") then
     return
 end
+if not sourceToolkitFile("Modules/MPTSavegameImporter.lua") then
+    return
+end
 
 ModPlaceableToolkit = {}
 ModPlaceableToolkit.WINDOW_WIDTH = 600
@@ -133,6 +136,7 @@ function ModPlaceableToolkit.new()
         placeablesConfigFilename = "",
         backupFolder = "",
         lastPlaceableConfig = "",
+        lastSavegamePlaceablesConfig = "",
         lastModPlaceableConfig = "",
         lastPreplacedPlaceableConfig = "",
         windowX = ModPlaceableToolkit.DEFAULT_WINDOW_X,
@@ -176,6 +180,7 @@ function ModPlaceableToolkit.newHeadless()
         placeablesConfigFilename = "",
         backupFolder = "",
         lastPlaceableConfig = "",
+        lastSavegamePlaceablesConfig = "",
         lastModPlaceableConfig = "",
         lastPreplacedPlaceableConfig = "",
         windowX = ModPlaceableToolkit.DEFAULT_WINDOW_X,
@@ -210,6 +215,8 @@ function ModPlaceableToolkit:loadSettings()
     self.settings.backupFolder = xmlFile:getString("settings.backupFolder", self.settings.backupFolder)
     self.settings.lastPlaceableConfig = xmlFile:getString("settings.lastPlaceableConfig", self.settings.lastPlaceableConfig)
     self.settings.lastPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastPlaceableConfig)
+    self.settings.lastSavegamePlaceablesConfig = xmlFile:getString("settings.lastSavegamePlaceablesConfig", self.settings.lastSavegamePlaceablesConfig)
+    self.settings.lastSavegamePlaceablesConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastSavegamePlaceablesConfig)
     self.settings.lastModPlaceableConfig = xmlFile:getString("settings.lastModPlaceableConfig", self.settings.lastModPlaceableConfig)
     self.settings.lastModPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastModPlaceableConfig)
     self.settings.lastPreplacedPlaceableConfig = xmlFile:getString("settings.lastPreplacedPlaceableConfig", self.settings.lastPreplacedPlaceableConfig)
@@ -325,6 +332,7 @@ function ModPlaceableToolkit:saveSettings()
     xmlFile:setString("settings.placeablesConfig", self.settings.placeablesConfigFilename)
     xmlFile:setString("settings.backupFolder", self.settings.backupFolder)
     xmlFile:setString("settings.lastPlaceableConfig", self.settings.lastPlaceableConfig)
+    xmlFile:setString("settings.lastSavegamePlaceablesConfig", self.settings.lastSavegamePlaceablesConfig)
     xmlFile:setString("settings.lastModPlaceableConfig", self.settings.lastModPlaceableConfig)
     xmlFile:setString("settings.lastPreplacedPlaceableConfig", self.settings.lastPreplacedPlaceableConfig)
     xmlFile:setInt("settings.window#x", self.settings.windowX)
@@ -708,6 +716,69 @@ function ModPlaceableToolkit:openPlaceablesXmlFromUI()
     self:setPlaceableConfigFile(filepath)
     self:saveSettings()
     self:setUIStatus(self.ui:getSummary())
+    return true
+end
+
+function ModPlaceableToolkit:importSavegamePlaceablesFromUI()
+    local targetFilename = MPTPlaceableCreator.getDisplayedPath(self, "placeablesConfigFilenameText", "placeablesConfigFilename")
+    if string.isNilOrWhitespace(targetFilename) or not fileExists(targetFilename) then
+        self:setUIError("Import Savegame failed: Map placeables XML is missing")
+        if MessageBox ~= nil then MessageBox.show("Import Savegame failed", "Map placeables XML is missing") end
+        return false
+    end
+    if targetFilename ~= self.settings.placeablesConfigFilename then
+        self:setPlaceableConfigFile(targetFilename)
+    end
+
+    local startPath = MPTPlaceableCreator.getDialogStartPath(
+        self,
+        "lastSavegamePlaceablesConfig",
+        MPTPlaceableCreator.getDialogDirectory(self.settings.lastSavegamePlaceablesConfig),
+        MPTPlaceableCreator.getDialogDirectory(targetFilename)
+    )
+    local sourceFilename = openFileDialog(startPath, "Savegame Placeables XML|*.xml")
+    if string.isNilOrWhitespace(sourceFilename) then return false end
+    self.settings.lastSavegamePlaceablesConfig = MPTPlaceableCreator.getDialogDirectory(sourceFilename)
+    self:saveSettings()
+
+    local plan, planError = MPTSavegameImporter.analyze(sourceFilename, targetFilename)
+    if plan == nil then
+        self:setUIError("Import Savegame failed: " .. tostring(planError))
+        if MessageBox ~= nil then MessageBox.show("Import Savegame failed", tostring(planError)) end
+        return false
+    end
+    if plan.missingCount == 0 then
+        self:setUIStatus(string.format("Savegame import: all %d placeables already exist", plan.sourceCount))
+        return true
+    end
+
+    local overlapWarning = plan.existingCount == 0
+        and "\n\nWarning: No savegame uniqueId currently exists in the map XML. Verify that the savegame belongs to this map."
+        or ""
+    YesNoDialog.show("Import Savegame placeables?", string.format(
+        "Import %d missing placeable(s) into the map XML?\n\nSavegame entries: %d\nAlready present: %d\nTarget entries: %d%s\n\nA backup is created before writing.",
+        plan.missingCount,
+        plan.sourceCount,
+        plan.existingCount,
+        plan.targetCount,
+        overlapWarning
+    ), function(yes)
+        if not yes then return end
+        local ok, result = MPTSavegameImporter.execute(self, plan)
+        if not ok then
+            self:setUIError("Import Savegame failed: " .. tostring(result))
+            if MessageBox ~= nil then MessageBox.show("Import Savegame failed", tostring(result)) end
+            return
+        end
+        self:reloadFromUI()
+        self:setUIStatus(string.format("Imported %d savegame placeable(s); %d already existed", result.imported, result.existing))
+        print(string.format(
+            "ModPlaceableToolkit: imported %d savegame placeable(s); %d existing; backup: %s",
+            result.imported,
+            result.existing,
+            tostring(result.backupFilename)
+        ))
+    end)
     return true
 end
 

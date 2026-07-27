@@ -8,7 +8,7 @@
 - **Fixed** Die Buttons besser gruppieren und benennen, zum Beispiel alle Buttons, die nur auf markierte Einträge angewendet werden, in einer Gruppe zusammenfassen.
 - **Fixed** Das Aktualisieren beziehungsweise Neuladen der XML und der Vorschau zusammenfassen.
 - **Fixed** Zwei getrennte Buttons zum Hinzufügen referenzierter oder importierter Preplaceables ergänzen, wie es das originale GIANTS Toolkit macht. Zuvor soll eine Meldung bestätigen lassen, ob das Placeable wirklich unter dem aktuell ausgewählten Scenegraph-Node erstellt werden soll.
-- Den Button «Open XML» durch «Import Savegame Placeables XML» ersetzen. Dabei sollen alle Placeables übernommen werden, die in der Map-`placeables.xml` noch fehlen.
+- Umgesetzt, GE-Nachtest offen: In der Toolbar einen Button «Import Savegame» ergänzen. Dabei werden alle Placeables übernommen, deren `uniqueId` in der Map-`placeables.xml` noch fehlt. `Browse XML` bleibt als separate Aktion erhalten.
 - **Fixed** Einen Button zum Hinzufügen von Mod-Placeables durch Auswahl einer XML-Datei aus den extrahierten Mods ergänzen.
 - **Fixed** Die Toolbar mit den Buttons vertikal am linken Rand statt oben anordnen.
 - **Fixed** Die Buttons eventuell durch Farben besser erkennbar machen oder farblich gruppieren.
@@ -115,7 +115,7 @@ Zaun
   - **Fixed** Für `Add Mod Placeable`
   - **Fixed** Für `Add Placeable (Reference)` und `Add Placeable (Import)`
   - **Fixed** Für `Browse XML`
-  - Für Import Savegame placeables aus savegame placeable.xml
+  - Umgesetzt, GE-Nachtest offen: Für Import Savegame Placeables aus der Savegame-`placeables.xml`
 - **Fixed** Zusätzliche Pfadangabe oben im Fenster hinzufügen, um bestimmen zu können, wo die Backups gespeichert werden sollen.
 
 ## Später

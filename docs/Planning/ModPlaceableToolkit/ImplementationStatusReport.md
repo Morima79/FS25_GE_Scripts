@@ -17,8 +17,8 @@ Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit geziel
 | M1 – stabile Basis | abgeschlossen | Pending-Deduplizierung, Save-Early-Return, robuste IDs und portable Includes vorhanden |
 | M2 – Daten und Lifecycle | abgeschlossen | vollständiger Cache, Runtime-Keys, Preview-Gruppen, Markierung und sicheres Clear vorhanden |
 | M3 – robustes Laden | abgeschlossen | absolute, Map-, Mod-, relative und Basegame-Pfade sowie Parent/deletedNodes umgesetzt |
-| M4 – bedienbarer Workflow | weitgehend abgeschlossen | Listen, Filter, Auswahl, Preview, Einzel-/Batch-Sync, Clear, Validate und Dependencies vorhanden |
-| M5 – release-tauglich | teilweise abgeschlossen | Read-only-Scan, Backup und sicherer Transform-Sync vorhanden; komplette Abnahme und Reparatur-UX fehlen |
+| M4 – bedienbarer Workflow | weitgehend abgeschlossen | Listen, Filter, Auswahl, Preview, Savegame-Import, Einzel-/Batch-Sync, Clear, Validate und Dependencies vorhanden |
+| M5 – release-tauglich | teilweise abgeschlossen | Read-only-Scan, Backup, verifizierter Savegame-Import und sicherer Transform-Sync vorhanden; komplette Abnahme und Reparatur-UX fehlen |
 | M6 – Komfort | nicht begonnen | kein `MPTDebugRenderer.lua`, kein Debug-Draw-Button |
 
 Einordnung: Der implementierte Kernumfang M1–M5 liegt nach Codeumfang grob bei 85 %. Die nachgewiesene Version-1-Definition-of-Done liegt darunter, weil mehrere geplante GE-Regressionstests noch nicht dokumentiert sind.
@@ -56,8 +56,8 @@ Einordnung: Der implementierte Kernumfang M1–M5 liegt nach Codeumfang grob bei
 - Der Toolkit-Tree behält innerhalb aller Filter die Reihenfolge aus `placeables.xml` bei.
 - Auswahl springt zum geladenen Node im Scenegraph.
 - Neu hinzugefügte Mod- und Preplaced-Placeables werden nach dem Cache-/Tree-Refresh automatisch ausgewählt.
-- Die drei Dateidialoge führen getrennte zuletzt verwendete Pfade. Die Fallbacks sind Mod: Extract-Ordner/Map, Preplaced: Map/Game-`data`, Browse XML: letztes Verzeichnis/Verzeichnis der tatsächlich sichtbaren `placeables.xml`/Map. Erfolgreiche Creator-Aktionen verwenden Statuszeile und Konsole statt eines zusätzlichen Erfolgsdialogs. Creator-Fehler werden genau einmal mit `printError` protokolliert und danach ohne zweite Konsolenzeile im Status und Dialog angezeigt. Nach der Mod-XML-Auswahl entfällt die doppelte Bestätigung, während Referenz/Import weiterhin den Scenegraph-Parent bestätigen.
-- Die Toolbar ist als linke Seitenleiste mit den Gruppen `Data`, `Selected Placeable` und `All Placeables` angeordnet; die Aktionen für fehlende Unique IDs und das Zurücksetzen der Fenstergrösse befinden sich am unteren Rand.
+- Die drei Creator-Dateidialoge, `Browse XML` und der Savegame-Import führen getrennte zuletzt verwendete Pfade. Die Fallbacks sind Mod: Extract-Ordner/Map, Preplaced: Map/Game-`data`, Browse XML: letztes Verzeichnis/sichtbare Map-XML/Map, Savegame: letzter Savegame-Ordner/Verzeichnis der Map-`placeables.xml`. Erfolgreiche Creator-Aktionen verwenden Statuszeile und Konsole statt eines zusätzlichen Erfolgsdialogs. Creator-Fehler werden genau einmal mit `printError` protokolliert und danach ohne zweite Konsolenzeile im Status und Dialog angezeigt. Nach der Mod-XML-Auswahl entfällt die doppelte Bestätigung, während Referenz/Import weiterhin den Scenegraph-Parent bestätigen.
+- Die Toolbar ist als linke Seitenleiste mit den Gruppen `Data`, `Add Placeable`, `Selected Placeable` und `All Placeables` angeordnet. `Import Savegame` befindet sich unter `Add Placeable`; die Aktionen für fehlende Unique IDs und das Zurücksetzen der Fenstergrösse befinden sich am unteren Rand.
 - Fehlende Mods/Dateien und nicht geladene Vorschauen werden über Status und Validierung sichtbar.
 - XML- und Extract-Ordner lassen sich über die Oberfläche konfigurieren.
 - Der Backup-Ordner lässt sich über eine dritte Pfadzeile konfigurieren; ohne eigenen Wert wird das Verzeichnis der aktiven Map-`placeables.xml` verwendet.
@@ -70,37 +70,21 @@ Einordnung: Der implementierte Kernumfang M1–M5 liegt nach Codeumfang grob bei
 - Alle schreibenden Placeables-Aktionen verwenden das zentrale timestamp-basierte Backup und brechen bei fehlgeschlagenem Backup ab.
 - Pro konfiguriertem Backup-Ordner bleiben höchstens zehn Toolkit-Backups erhalten; Aufräumfehler werden als Warnung protokolliert.
 - Neue Mod- und Preplaced-Placeables werden jeweils sofort nach einem Backup als einzelner Eintrag angefügt; bestehende Einträge werden anschliessend gegen den vorherigen Zustand geprüft.
+- Der Savegame-Import ergänzt nur in der Map-XML fehlende `uniqueId`s, kopiert die Sub-Tags vollständig und verifiziert bestehende sowie normalisierte importierte Einträge nach dem Schreiben. Die Savegame-Attribute `age`, `price` und `farmId` entfallen; dafür wird `boughtWithFarmlandOverwrite="true"` gesetzt. Fehlende oder doppelte IDs blockieren den Import.
 - Batch-Sync zählt `updated`, `unchanged`, `skipped` und `failed`.
 - Die Validierung ist read-only und meldet unter anderem fehlende/doppelte IDs, fehlende Mods, fehlende Previews, Transformabweichungen, verwaiste Vorschauen, temporäre Release-Nodes und Dependency-Probleme.
 - Fehlende Dependencies können ergänzt werden; ungenutzte Dependencies werden nur gemeldet und beibehalten. Die eigene Map-Mod-ID wird ausgeschlossen.
 
 ## Test- und Nachweisstand
 
-`Lua/Testing/Test.lua` enthält aktuell achtzehn Smoke-Test-Aufrufe:
-
-1. Save ohne Pending-IDs.
-2. Deduplizierung von Pending-IDs.
-3. Unique-ID-Belegung im Scenegraph.
-4. Cache-Klassifikation und Validierung.
-5. automatische Erkennung von `modDesc.xml`/`placeables.xml`.
-6. Cache-Konsistenz zur aktuellen XML.
-7. temporärer Preview-Lifecycle.
-8. Pfadauflösungsstrategien.
-9. Parent-Placeable-Auflösung.
-10. UI-Modell, Filter und Status.
-11. Creator-Pfadklassifikation.
-12. Fence-Steuerpunktmodell, Gate-Kopplung und Terrain-Fallback.
-13. Runtime-Key und Preplaced-Erkennung.
-14. Read-only-Validierung und XML-Sicherheit.
-15. Sperre des Preplaced-Transform-Syncs.
-16. konfigurierter Backup-Ordner und Aufbewahrung von zehn Dateien.
-17. sichere Ergänzung fehlender `uniqueId`s.
-18. Fencepoint-Speichern für einzelne und mehrere Zäune mit Backup und Konfliktprüfung.
-
-Die beiden neuen Prüfungen für Preplaced-Sperre und Backup-Aufbewahrung sind
-implementiert, aber noch nicht im GIANTS Editor ausgeführt.
-
-Der GE-Lauf vom 2026-07-24 bestand inklusive Terrain-Fallback-Assertions mit `15 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Der manuelle Geländetest T16 wurde ebenfalls erfolgreich bestätigt.
+`Lua/Testing/Test.lua` enthält aktuell 23 Smoke-Test-Aufrufe. Der neue
+Savegame-Test prüft Erkennung vorhandener IDs, rekursive Übernahme unbekannter
+Sub-Tags, das Entfernen von `age`, `price` und `farmId`, das Setzen von
+`boughtWithFarmlandOverwrite`, unveränderte bestehende Einträge, Backup und
+einen wiederholten Import ohne Duplikate oder unnötiges Backup. Der letzte bestätigte vollständige
+GE-Lauf vor diesem Sprint endete am 2026-07-27 mit `22 bestanden, 0
+fehlgeschlagen, 0 übersprungen`; der neue Savegame-Test und T27 sind noch
+offen.
 
 Stand der im Implementationsplan geforderten Release-/Regressionstests:
 
@@ -146,7 +130,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 
 ### Sprint A – Release-Sicherheit und Wahrheit in der Doku (0,5–1,5 Tage)
 
-- Testnummerierung T01–T26 beibehalten; der Debug-Listener-Test ist T15, die terrainadaptive Zaunvorschau T16, die Creator-Usability T20, Preplaced-Sperre und Backup-Aufbewahrung T21/T22, Tree-/Scenegraph-Synchronisierung T23, Fence-Draw-/Transformvalidierung T24, Schutz ungespeicherter Preview-Änderungen T25 sowie direktes Multi-Fence-Speichern T26.
+- Testnummerierung T01–T27 beibehalten; der Debug-Listener-Test ist T15, die terrainadaptive Zaunvorschau T16, die Creator-Usability T20, Preplaced-Sperre und Backup-Aufbewahrung T21/T22, Tree-/Scenegraph-Synchronisierung T23, Fence-Draw-/Transformvalidierung T24, Schutz ungespeicherter Preview-Änderungen T25, direktes Multi-Fence-Speichern T26 und der Savegame-Import T27.
 - Die bestandenen T11 und T13–T14 im GE-Testskript ergänzen, soweit automatisierbar.
 - Den bestandenen manuellen I3D-Persistenztest T12 im Testprotokoll führen.
 - Szenarien, README und tatsächliche Resultate synchronisieren.

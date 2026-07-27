@@ -582,6 +582,44 @@ Bemerkungen:
 
 ________________________________________________________________________________
 
+## T27 – Fehlende Savegame-Placeables importieren
+
+Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [ ] Map- und Savegame-`placeables.xml` sichern.
+- [ ] Fehlende oder doppelte `uniqueId`s in beiden Dateien ausschliessen.
+- [ ] Mindestens einen bereits vorhandenen und zwei nur im Savegame vorhandene Einträge bestimmen; einer davon enthält Sub-Tags.
+
+Durchführung:
+
+- [ ] In der Toolbar unter `Add Placeable` auf `Import Savegame` klicken und die Savegame-`placeables.xml` auswählen.
+- [ ] Vorschau mit Savegame-, vorhandener und fehlender Anzahl kontrollieren und bestätigen.
+- [ ] Map-XML, Backup, Toolkit-Tree, Vorschauen und Konsole prüfen.
+- [ ] Dieselbe Savegame-Datei ein zweites Mal importieren.
+- [ ] Toolkit neu öffnen und prüfen, dass der Savegame-Dialog im zuletzt verwendeten Verzeichnis startet.
+
+Erwartetes Ergebnis:
+
+- [ ] Vor dem ersten Schreibzugriff wird genau ein zentrales Backup erstellt.
+- [ ] Nur fehlende `uniqueId`s werden in ursprünglicher Savegame-Reihenfolge angehängt.
+- [ ] Sub-Tags und alle übrigen Attribute der importierten Einträge entsprechen der Savegame-Datei.
+- [ ] `age`, `price` und `farmId` wurden nicht übernommen; `boughtWithFarmlandOverwrite="true"` ist gesetzt.
+- [ ] Bereits vorhandene Map-Einträge bleiben strukturell unverändert.
+- [ ] Cache, Tree und Vorschauen werden nach dem Import neu aufgebaut.
+- [ ] Der zweite Import meldet keine fehlenden Einträge, erzeugt keine Duplikate und kein Backup.
+- [ ] Fehlende oder doppelte IDs sowie identische Quell-/Zieldateien brechen ohne XML-Änderung ab.
+- [ ] Im GE-Log treten keine neuen Lua-Fehler auf.
+
+Bemerkungen:
+
+________________________________________________________________________________
+
+________________________________________________________________________________
+
+________________________________________________________________________________
+
 ## Abschliessender Real-Map-Regressionstest
 
 Status: [ ] bestanden  [ ] fehlgeschlagen

@@ -4,6 +4,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-07-27
 
+- **Added:** Die Toolbar-Aktion `Import Savegame` ergänzt nach Bestätigung und Backup alle anhand ihrer `uniqueId` fehlenden Placeables aus einer Savegame-`placeables.xml`. XML-Teilbäume werden rekursiv kopiert und bestehende sowie importierte Einträge danach verifiziert.
+- **Changed:** Der Savegame-Dateidialog führt einen eigenen zuletzt verwendeten Pfad; `Browse XML` bleibt separat erhalten. Fehlende oder doppelte `uniqueId`s blockieren den Import vor jedem Schreibzugriff. `age`, `price` und `farmId` werden nicht übernommen; importierte Einträge erhalten `boughtWithFarmlandOverwrite="true"`.
 - **Fixed:** Referenzierte und importierte Preplaced-Placeables können nicht mehr unter temporären Toolkit-Nodes, bestehenden Preplaced-Nodes oder deren untergeordneten Nodes erstellt werden.
 
 ## 2026-07-26
