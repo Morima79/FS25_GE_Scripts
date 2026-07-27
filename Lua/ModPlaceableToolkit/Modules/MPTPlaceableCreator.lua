@@ -122,6 +122,28 @@ function MPTPlaceableCreator.convertPreplacedPath(toolkit, filename)
     return nil, nil, "Select a placeable XML from the current map or the base game"
 end
 
+function MPTPlaceableCreator.validatePreplacedParent(parentNode)
+    if parentNode == nil or parentNode == 0 or not entityExists(parentNode) then
+        return false, "The selected Scenegraph node is invalid."
+    end
+
+    local currentNode = parentNode
+    local rootNode = getRootNode()
+    while currentNode ~= nil and currentNode ~= 0 and entityExists(currentNode) do
+        if M79Utils.toBool(getUserAttribute(currentNode, "mptTemporary")) then
+            return false, "The selected Scenegraph node is inside the temporary ModPlaceableToolkit tree."
+        end
+        if getUserAttribute(currentNode, "onCreate") == "Placeable.onCreate" then
+            return false, "The selected Scenegraph node is a preplaced placeable or is inside one."
+        end
+        if currentNode == rootNode then
+            break
+        end
+        currentNode = getParent(currentNode)
+    end
+    return true, nil
+end
+
 local function getTerrainSpawnPosition()
     local x, y, z = localToWorld(getCamera(), 0, 0, -75)
     local dirX, dirY, dirZ = localDirectionToWorld(getCamera(), 0, 0, -1)
@@ -427,6 +449,10 @@ function MPTPlaceableCreator.addModPlaceableFromUI(toolkit)
 end
 
 local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
+    local parentValid, parentError = MPTPlaceableCreator.validatePreplacedParent(parentNode)
+    if not parentValid then
+        return false, parentError
+    end
     if g_terrainNode == nil or g_terrainNode == 0 then
         return false, "No terrain is loaded"
     end
@@ -534,8 +560,9 @@ function MPTPlaceableCreator.promptAddPreplacedPlaceable(toolkit, isReferenced)
         return false
     end
     local parentNode = getSelection(0)
-    if parentNode == nil or parentNode == 0 or not entityExists(parentNode) then
-        reportCreatorError(toolkit, "Add Placeable failed", "The selected Scenegraph node is invalid.")
+    local parentValid, parentError = MPTPlaceableCreator.validatePreplacedParent(parentNode)
+    if not parentValid then
+        reportCreatorError(toolkit, "Add Placeable failed", parentError)
         return false
     end
 

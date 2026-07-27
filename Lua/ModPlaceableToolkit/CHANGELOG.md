@@ -2,6 +2,10 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-07-27
+
+- **Fixed:** Referenzierte und importierte Preplaced-Placeables können nicht mehr unter temporären Toolkit-Nodes, bestehenden Preplaced-Nodes oder deren untergeordneten Nodes erstellt werden.
+
 ## 2026-07-26
 
 - **Fixed:** Die Ausrichtung statischer `dynamicallyLoadedParts` wird relativ zum Ziel-`linkNode` übernommen. XML-Rotationen werden wie GIANTS-`VECTOR_ROT` von Grad nach Radiant umgerechnet, sodass beispielsweise `rotation="0 90 0"` nicht mehr als `5156.62` Grad im Scenegraph erscheint.
