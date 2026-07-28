@@ -4,6 +4,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-07-28
 
+- **Added:** `Delete Selected Object` entfernt das ausgewählte Placeable nach Bestätigung, Backup, Konfliktprüfung und vollständiger Nachverifikation aus der Map-XML. Bei Preplaced-Placeables wird zusätzlich der reale Scenegraph-Node gelöscht.
 - **Fixed:** Die Backup-Aufbewahrung dedupliziert Dateipfade, sortiert Zeitstempel und numerische Suffixe und löscht exakt nur die über zehn hinausgehenden ältesten Backups; das neue Backup bleibt immer geschützt.
 - **Changed:** Nach einem erfolgreichen Savegame-Import werden fehlende Mod-Abhängigkeiten in der `modDesc.xml` aktualisiert. Der Bestätigungsdialog unterscheidet aktuelle Map-, Map-only-, Savegame- und Import-Einträge.
 - **Fixed:** `age`, `price` und `farmId` werden beim Savegame-Import auch aus verschachtelten Sub-Tags wie `productionPoint.storage` entfernt.

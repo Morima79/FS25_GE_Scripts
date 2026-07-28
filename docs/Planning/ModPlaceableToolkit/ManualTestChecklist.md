@@ -630,6 +630,41 @@ ________________________________________________________________________________
 
 ________________________________________________________________________________
 
+## T28 – Ausgewähltes Placeable sicher löschen
+
+Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [ ] Ein temporär geladenes Mod-Placeable und ein entbehrliches echtes Preplaced-Placeable bestimmen.
+- [ ] Map-I3D und `placeables.xml` zusätzlich manuell sichern.
+
+Durchführung:
+
+- [ ] Temporäres Placeable im Toolkit auswählen und `Delete Selected Object` anklicken.
+- [ ] Name, `uniqueId` und XML-Index kontrollieren, zuerst abbrechen und danach erneut bestätigen.
+- [ ] Backup, XML, Tree, Vorschau und Konsole prüfen.
+- [ ] Den Vorgang mit dem entbehrlichen Preplaced-Placeable wiederholen und die Map speichern.
+
+Erwartetes Ergebnis:
+
+- [ ] Abbruch verändert weder XML noch Scenegraph.
+- [ ] Vor jeder bestätigten XML-Löschung wird genau ein zentrales Backup erstellt.
+- [ ] Genau der ausgewählte XML-Teilbaum wird entfernt; alle übrigen Einträge bleiben strukturell unverändert und rücken lückenlos nach.
+- [ ] Die temporäre Vorschau verschwindet nach dem Reload.
+- [ ] Beim Preplaced-Placeable werden XML-Eintrag und realer Scenegraph-Node samt Kindern entfernt.
+- [ ] Fehlende oder doppelte `uniqueId`s sowie ein nicht verfügbarer Preplaced-Node blockieren die Aktion vor dem Schreiben.
+- [ ] Nach Map-Save und GE-Neustart bleibt das gelöschte Preplaced-Placeable entfernt.
+- [ ] Im GE-Log treten keine neuen Lua-Fehler auf.
+
+Bemerkungen:
+
+________________________________________________________________________________
+
+________________________________________________________________________________
+
+________________________________________________________________________________
+
 ## Abschliessender Real-Map-Regressionstest
 
 Status: [ ] bestanden  [ ] fehlgeschlagen
