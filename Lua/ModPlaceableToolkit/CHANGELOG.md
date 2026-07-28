@@ -2,6 +2,12 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-07-28
+
+- **Fixed:** Die Backup-Aufbewahrung dedupliziert Dateipfade, sortiert Zeitstempel und numerische Suffixe und löscht exakt nur die über zehn hinausgehenden ältesten Backups; das neue Backup bleibt immer geschützt.
+- **Changed:** Nach einem erfolgreichen Savegame-Import werden fehlende Mod-Abhängigkeiten in der `modDesc.xml` aktualisiert. Der Bestätigungsdialog unterscheidet aktuelle Map-, Map-only-, Savegame- und Import-Einträge.
+- **Fixed:** `age`, `price` und `farmId` werden beim Savegame-Import auch aus verschachtelten Sub-Tags wie `productionPoint.storage` entfernt.
+
 ## 2026-07-27
 
 - **Added:** Die Toolbar-Aktion `Import Savegame` ergänzt nach Bestätigung und Backup alle anhand ihrer `uniqueId` fehlenden Placeables aus einer Savegame-`placeables.xml`. XML-Teilbäume werden rekursiv kopiert und bestehende sowie importierte Einträge danach verifiziert.

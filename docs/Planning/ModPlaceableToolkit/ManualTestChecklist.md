@@ -387,7 +387,7 @@ ________________________________________________________________________________
 
 ## T22 – Backup-Ordner und Aufbewahrung
 
-Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [ ] bestanden  [x] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
@@ -402,14 +402,18 @@ Durchführung:
 Erwartetes Ergebnis:
 
 - [x] Das neue Backup liegt im gewählten Ordner und ist eine vollständige Kopie der Ausgangs-XML.
-- [x] Nach dem Speichern bleiben genau die zehn neuesten Toolkit-Backups erhalten.
+- [!] Nach dem Speichern bleiben genau die zehn neuesten Toolkit-Backups erhalten.
 - [x] Andere Dateinamen und Unterordner werden nicht gelöscht.
 - [x] Ohne gespeicherten Backup-Ordner wird das Verzeichnis der aktiven Map-`placeables.xml` angezeigt und verwendet.
 - [x] Die gespeicherte Fensterhöhe bleibt nach Schliessen und erneutem Öffnen unverändert.
 
 Bemerkungen:
 
-Am 2026-07-26 vollständig bestanden.
+- Am 2026-07-26 vollständig bestanden.
+- Am 2026-07-28 wurde eine zu umfangreiche Löschung gemeldet. Die Bereinigung
+  wurde auf eindeutige Pfade, korrekte Zeitstempel-/Suffixsortierung und exakt
+  die über zehn hinausgehenden ältesten Dateien gehärtet. Der GE-Nachtest ist
+  offen.
 
 ________________________________________________________________________________
 
@@ -584,37 +588,43 @@ ________________________________________________________________________________
 
 ## T27 – Fehlende Savegame-Placeables importieren
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
-- [ ] Map- und Savegame-`placeables.xml` sichern.
-- [ ] Fehlende oder doppelte `uniqueId`s in beiden Dateien ausschliessen.
-- [ ] Mindestens einen bereits vorhandenen und zwei nur im Savegame vorhandene Einträge bestimmen; einer davon enthält Sub-Tags.
+- [x] Map- und Savegame-`placeables.xml` sichern.
+- [x] Fehlende oder doppelte `uniqueId`s in beiden Dateien ausschliessen.
+- [x] Mindestens einen bereits vorhandenen und zwei nur im Savegame vorhandene Einträge bestimmen; einer davon enthält Sub-Tags.
 
 Durchführung:
 
-- [ ] In der Toolbar unter `Add Placeable` auf `Import Savegame` klicken und die Savegame-`placeables.xml` auswählen.
-- [ ] Vorschau mit Savegame-, vorhandener und fehlender Anzahl kontrollieren und bestätigen.
-- [ ] Map-XML, Backup, Toolkit-Tree, Vorschauen und Konsole prüfen.
-- [ ] Dieselbe Savegame-Datei ein zweites Mal importieren.
-- [ ] Toolkit neu öffnen und prüfen, dass der Savegame-Dialog im zuletzt verwendeten Verzeichnis startet.
+- [x] In der Toolbar unter `Add Placeable` auf `Import Savegame` klicken und die Savegame-`placeables.xml` auswählen.
+- [x] Vorschau mit aktuellen Map-, Map-only-, Savegame- und Import-Einträgen kontrollieren und bestätigen.
+- [x] Map-XML, Backup, Toolkit-Tree, Vorschauen und Konsole prüfen.
+- [x] Dieselbe Savegame-Datei ein zweites Mal importieren.
+- [x] Toolkit neu öffnen und prüfen, dass der Savegame-Dialog im zuletzt verwendeten Verzeichnis startet.
 
 Erwartetes Ergebnis:
 
-- [ ] Vor dem ersten Schreibzugriff wird genau ein zentrales Backup erstellt.
-- [ ] Nur fehlende `uniqueId`s werden in ursprünglicher Savegame-Reihenfolge angehängt.
-- [ ] Sub-Tags und alle übrigen Attribute der importierten Einträge entsprechen der Savegame-Datei.
-- [ ] `age`, `price` und `farmId` wurden nicht übernommen; `boughtWithFarmlandOverwrite="true"` ist gesetzt.
-- [ ] Bereits vorhandene Map-Einträge bleiben strukturell unverändert.
-- [ ] Cache, Tree und Vorschauen werden nach dem Import neu aufgebaut.
-- [ ] Der zweite Import meldet keine fehlenden Einträge, erzeugt keine Duplikate und kein Backup.
-- [ ] Fehlende oder doppelte IDs sowie identische Quell-/Zieldateien brechen ohne XML-Änderung ab.
-- [ ] Im GE-Log treten keine neuen Lua-Fehler auf.
+- [x] Vor dem ersten Schreibzugriff wird genau ein zentrales Backup erstellt.
+- [x] Nur fehlende `uniqueId`s werden in ursprünglicher Savegame-Reihenfolge angehängt.
+- [x] Sub-Tags und alle übrigen Attribute der importierten Einträge entsprechen der Savegame-Datei.
+- [x] `age`, `price` und `farmId` wurden im gesamten importierten Teilbaum nicht übernommen; am Placeable-Wurzelknoten ist `boughtWithFarmlandOverwrite="true"` gesetzt.
+- [x] Bereits vorhandene Map-Einträge bleiben strukturell unverändert.
+- [x] Cache, Tree und Vorschauen werden nach dem Import neu aufgebaut.
+- [x] Fehlende Mod-Abhängigkeiten werden nach dem Import in der `modDesc.xml` ergänzt.
+- [x] Der zweite Import meldet keine fehlenden Einträge, erzeugt keine Duplikate und kein Backup.
+- [x] Fehlende oder doppelte IDs sowie identische Quell-/Zieldateien brechen ohne XML-Änderung ab.
+- [x] Im GE-Log treten keine neuen Lua-Fehler auf.
 
 Bemerkungen:
 
-________________________________________________________________________________
+- Nachtest vom 2026-07-28: Alle übrigen T27-Punkte waren erfolgreich. Bei einem
+  importierten Placeable blieb jedoch `productionPoint.storage#farmId="1"`
+  erhalten.
+- Der anschliessende Nachtest bestätigte die rekursive Filterkorrektur ohne
+  `farmId` sowie die Ergänzung der fehlenden Mod-Abhängigkeiten. T27 ist damit
+  vollständig bestanden.
 
 ________________________________________________________________________________
 
@@ -633,7 +643,7 @@ Status: [ ] bestanden  [ ] fehlgeschlagen
 - [ ] `Sync selected` ändert nur Position und Rotation des gewählten Eintrags.
 - [ ] `Save All Changes` erstellt vor mehreren Änderungen die erforderlichen Backups.
 - [ ] Ein absichtlich fehlerhafter Eintrag verhindert die Verarbeitung gültiger Einträge nicht.
-- [ ] `Clear Preview Nodes` entfernt keine echten Map-Inhalte.
+- [x] `Clear Preview Nodes` entfernt keine echten Map-Inhalte.
 - [x] Map-Save und GE-Neustart funktionieren ohne temporären Preview-Root.
 - [ ] Abschließende Validierung enthält keine ungeklärten Fehler.
 - [ ] XML-Diff enthält keine unerwarteten Attribut- oder Sub-Tag-Änderungen.
