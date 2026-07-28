@@ -756,11 +756,12 @@ function ModPlaceableToolkit:importSavegamePlaceablesFromUI()
         and "\n\nWarning: No savegame uniqueId currently exists in the map XML. Verify that the savegame belongs to this map."
         or ""
     YesNoDialog.show("Import Savegame placeables?", string.format(
-        "Import %d missing placeable(s) into the map XML?\n\nSavegame entries: %d\nAlready present: %d\nTarget entries: %d%s\n\nA backup is created before writing.",
+        "Import %d missing placeable(s) into the map XML?\n\nCurrent map entries: %d\nMap-only entries: %d\nSavegame entries: %d\nImport entries: %d%s\n\nA map XML backup is created before writing. Missing mod dependencies are updated after the import.",
         plan.missingCount,
-        plan.sourceCount,
-        plan.existingCount,
         plan.targetCount,
+        plan.mapOnlyCount,
+        plan.sourceCount,
+        plan.missingCount,
         overlapWarning
     ), function(yes)
         if not yes then return end
@@ -771,12 +772,23 @@ function ModPlaceableToolkit:importSavegamePlaceablesFromUI()
             return
         end
         self:reloadFromUI()
-        self:setUIStatus(string.format("Imported %d savegame placeable(s); %d already existed", result.imported, result.existing))
-        print(string.format(
-            "ModPlaceableToolkit: imported %d savegame placeable(s); %d existing; backup: %s",
+        local dependencyStatus = result.dependencySummary ~= nil
+            and string.format("; dependencies added: %d", result.dependencySummary.added)
+            or "; dependency update failed"
+        self:setUIStatus(string.format(
+            "Imported %d savegame placeable(s); %d already existed%s",
             result.imported,
             result.existing,
-            tostring(result.backupFilename)
+            dependencyStatus
+        ))
+        print(string.format(
+            "ModPlaceableToolkit: imported %d savegame placeable(s); %d existing; backup: %s; dependencies added: %s",
+            result.imported,
+            result.existing,
+            tostring(result.backupFilename),
+            result.dependencySummary ~= nil
+                and tostring(result.dependencySummary.added)
+                or ("failed (" .. tostring(result.dependencyError) .. ")")
         ))
     end)
     return true

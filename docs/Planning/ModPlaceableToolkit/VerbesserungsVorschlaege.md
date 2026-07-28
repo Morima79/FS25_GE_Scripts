@@ -8,7 +8,8 @@
 - **Fixed** Die Buttons besser gruppieren und benennen, zum Beispiel alle Buttons, die nur auf markierte Einträge angewendet werden, in einer Gruppe zusammenfassen.
 - **Fixed** Das Aktualisieren beziehungsweise Neuladen der XML und der Vorschau zusammenfassen.
 - **Fixed** Zwei getrennte Buttons zum Hinzufügen referenzierter oder importierter Preplaceables ergänzen, wie es das originale GIANTS Toolkit macht. Zuvor soll eine Meldung bestätigen lassen, ob das Placeable wirklich unter dem aktuell ausgewählten Scenegraph-Node erstellt werden soll.
-- Umgesetzt, GE-Nachtest offen: In der Toolbar einen Button «Import Savegame» ergänzen. Dabei werden alle Placeables übernommen, deren `uniqueId` in der Map-`placeables.xml` noch fehlt. `Browse XML` bleibt als separate Aktion erhalten.
+- **Fixed** In der Toolbar einen Button `Import Savegame` ergänzen. Dabei werden alle Placeables übernommen, deren `uniqueId` in der Map-`placeables.xml` noch fehlt. `Browse XML` bleibt als separate Aktion erhalten. Savegame-Attribute werden rekursiv gefiltert, fehlende Dependencies ergänzt und der Bestätigungsdialog unterscheidet Map-, Map-only-, Savegame- und Import-Einträge.
+- Einen Button zum sicheren Löschen des ausgewählten Placeables ergänzen. Vor dem Entfernen aus XML und Vorschau müssen eine Bestätigung und ein Backup erfolgen.
 - **Fixed** Einen Button zum Hinzufügen von Mod-Placeables durch Auswahl einer XML-Datei aus den extrahierten Mods ergänzen.
 - **Fixed** Die Toolbar mit den Buttons vertikal am linken Rand statt oben anordnen.
 - **Fixed** Die Buttons eventuell durch Farben besser erkennbar machen oder farblich gruppieren.
@@ -60,7 +61,7 @@ Zaun
 - **Fixed** Das Verschieben eines kompletten Zauns ermöglichen und die entsprechend verschobenen `start`-/`end`-Koordinaten aller Segmente sicher in die `placeables.xml` zurückschreiben.
 - **Fixed** `RiceField`-Vorschauen anhand ihrer Weltkoordinaten korrekt positionieren, die Feldkontur auf `worldHeight` darstellen und die Pumpen-I3D am Mittelpunkt der ersten Feldkante laden.
 - **Fixed** Nachträglich geänderte Placeable-Transforms und Fencepoints werden beim Schliessen erkannt und gemeinsam zum direkten Speichern in die `placeables.xml` angeboten.
-- **Fixed** Da ständig Backups der XML erstellt werden, werden pro gewähltem Backup-Ordner automatisch nur die zehn neuesten Toolkit-Backups behalten.
+- **Fixed** Da ständig Backups der XML erstellt werden, werden pro gewähltem Backup-Ordner automatisch genau die zehn neuesten eindeutigen Toolkit-Backups behalten. Nur die darüber hinausgehenden ältesten Dateien werden gelöscht; das neue Backup bleibt geschützt.
 - **Fixed** Echte Aktionsfehler verwenden eine zentrale Ausgabe für Statuszeile und `printError`; erwartete Benutzerzustände bleiben normale Statusmeldungen und bereits geloggte Unterfunktionen erzeugen keine zusätzliche normale Konsolenzeile.
 - **Fixed** Beim ersten bewussten Transform-Speichern werden Position und Rotation aller gültigen XML-Einträge auf ein einheitliches Format mit drei Dezimalstellen normalisiert; die Änderungszählung enthält nur fachlich geänderte Transforms und identische Folgesynchronisationen schreiben nichts erneut.
 - **Fixed** Zaun segment Validierung einführen, prüfen ob innere Segmente gleiche end und startpunkte haben.
@@ -115,7 +116,7 @@ Zaun
   - **Fixed** Für `Add Mod Placeable`
   - **Fixed** Für `Add Placeable (Reference)` und `Add Placeable (Import)`
   - **Fixed** Für `Browse XML`
-  - Umgesetzt, GE-Nachtest offen: Für Import Savegame Placeables aus der Savegame-`placeables.xml`
+  - **Fixed** Für Import Savegame Placeables aus der Savegame-`placeables.xml`
 - **Fixed** Zusätzliche Pfadangabe oben im Fenster hinzufügen, um bestimmen zu können, wo die Backups gespeichert werden sollen.
 
 ## Später

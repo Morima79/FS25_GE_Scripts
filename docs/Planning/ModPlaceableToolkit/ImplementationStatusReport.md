@@ -6,7 +6,7 @@ Stand: 2026-07-27
 
 Das ModPlaceableToolkit ist als Arbeitswerkzeug für bestehende `placeables.xml`-Einträge bereits weitgehend implementiert. Cache, temporärer Preview-Lifecycle, Pfad- und Parent-Auflösung, zentrale GUI, Transform-Sync, Backup, Validierung und Dependency-Abgleich sind im aktuellen Code vorhanden.
 
-Für einen belastbaren Version-1-Abschluss fehlt weniger Kernentwicklung als vielmehr der Feinschliff: die Abnahme der noch offenen Release-Fälle, konsistente Dokumentation und einige UX-/Fehlerbehandlungsdetails. T11–T14 und T16–T26 sind manuell bestanden; T15 bleibt bis zur optionalen Phase 6 nicht ausführbar. Der erweiterte Smoke-Test lief am 2026-07-27 mit `22 bestanden, 0 fehlgeschlagen, 0 übersprungen`. T17 wurde am 2026-07-26 mit `FS25_ExampleGarden` vollständig bestanden: Backup, neuer XML-Eintrag, Vorschau, Dependency, Transform-Sync, Wiederöffnungspfad und Ablehnung ausserhalb des Extract-Ordners waren korrekt. Die abgeschlossenen Nachtests von Referenz und Import bestätigten direktes XML-Speichern mit getrennten Backups, unveränderte bestehende Einträge, Cache-/Tree-Refresh, automatische Auswahl und `boughtWithFarmlandOverwrite=true` in beiden Modi. T20 bestätigte die vollständige Creator-Usability sowie die Ablehnung temporärer Toolkit- und bestehender Preplaced-Hierarchien als Parent. T21 bestätigte die Preplaced-Metadatensynchronisierung ohne Erzeugung von `position` oder `rotation`, T22 Backup-Ordner und Aufbewahrung und T25 den Schutz ungespeicherter Preview-Änderungen. Im aktuellen GE-Lauf traten keine neuen Lua-Fehler auf.
+Für einen belastbaren Version-1-Abschluss fehlt weniger Kernentwicklung als vielmehr der Feinschliff: die Abnahme der noch offenen Release-Fälle, konsistente Dokumentation und einige UX-/Fehlerbehandlungsdetails. T11–T14, T16–T21 und T23–T27 sind manuell bestanden; T15 bleibt bis zur optionalen Phase 6 nicht ausführbar. T22 muss nach einer Korrektur der Backup-Bereinigung erneut geprüft werden. T27 bestätigte am 2026-07-28 nach der rekursiven Filterkorrektur den Import ohne verschachtelte `farmId` sowie die Ergänzung fehlender Mod-Abhängigkeiten. Der erweiterte Smoke-Test lief am 2026-07-27 mit `22 bestanden, 0 fehlgeschlagen, 0 übersprungen`. T17 wurde am 2026-07-26 mit `FS25_ExampleGarden` vollständig bestanden: Backup, neuer XML-Eintrag, Vorschau, Dependency, Transform-Sync, Wiederöffnungspfad und Ablehnung ausserhalb des Extract-Ordners waren korrekt. Die abgeschlossenen Nachtests von Referenz und Import bestätigten direktes XML-Speichern mit getrennten Backups, unveränderte bestehende Einträge, Cache-/Tree-Refresh, automatische Auswahl und `boughtWithFarmlandOverwrite=true` in beiden Modi. T20 bestätigte die vollständige Creator-Usability sowie die Ablehnung temporärer Toolkit- und bestehender Preplaced-Hierarchien als Parent. T21 bestätigte die Preplaced-Metadatensynchronisierung ohne Erzeugung von `position` oder `rotation`, T22 Backup-Ordner und Aufbewahrung und T25 den Schutz ungespeicherter Preview-Änderungen. Im aktuellen GE-Lauf traten keine neuen Lua-Fehler auf.
 
 Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der letzte bestätigte Smoke-Test stammt vom 2026-07-27; T17–T26 sind vollständig bestanden.
 
@@ -68,9 +68,9 @@ Einordnung: Der implementierte Kernumfang M1–M5 liegt nach Codeumfang grob bei
 - Beim normalen Sync werden nur `position` und `rotation` geändert; bestehende Metadaten und Sub-Tags bleiben erhalten.
 - Bei echten Preplaced-Einträgen synchronisiert `Save Selected Changes` ausschliesslich `boughtWithFarmlandOverwrite`; Position und Rotation bleiben unverändert.
 - Alle schreibenden Placeables-Aktionen verwenden das zentrale timestamp-basierte Backup und brechen bei fehlgeschlagenem Backup ab.
-- Pro konfiguriertem Backup-Ordner bleiben höchstens zehn Toolkit-Backups erhalten; Aufräumfehler werden als Warnung protokolliert.
+- Pro konfiguriertem Backup-Ordner bleiben die zehn neuesten eindeutigen Toolkit-Backups erhalten. Nur der Bestand über zehn wird vom ältesten Eintrag aus gelöscht; das neue Backup ist geschützt und Aufräumfehler werden als Warnung protokolliert.
 - Neue Mod- und Preplaced-Placeables werden jeweils sofort nach einem Backup als einzelner Eintrag angefügt; bestehende Einträge werden anschliessend gegen den vorherigen Zustand geprüft.
-- Der Savegame-Import ergänzt nur in der Map-XML fehlende `uniqueId`s, kopiert die Sub-Tags vollständig und verifiziert bestehende sowie normalisierte importierte Einträge nach dem Schreiben. Die Savegame-Attribute `age`, `price` und `farmId` entfallen; dafür wird `boughtWithFarmlandOverwrite="true"` gesetzt. Fehlende oder doppelte IDs blockieren den Import.
+- Der Savegame-Import ergänzt nur in der Map-XML fehlende `uniqueId`s, kopiert die Sub-Tags vollständig und verifiziert bestehende sowie normalisierte importierte Einträge nach dem Schreiben. Die Savegame-Attribute `age`, `price` und `farmId` entfallen im gesamten importierten Teilbaum; dafür wird am Placeable-Wurzelknoten `boughtWithFarmlandOverwrite="true"` gesetzt. Nach erfolgreichem Import werden fehlende Mod-Abhängigkeiten in der `modDesc.xml` ergänzt. Fehlende oder doppelte IDs blockieren den Import.
 - Batch-Sync zählt `updated`, `unchanged`, `skipped` und `failed`.
 - Die Validierung ist read-only und meldet unter anderem fehlende/doppelte IDs, fehlende Mods, fehlende Previews, Transformabweichungen, verwaiste Vorschauen, temporäre Release-Nodes und Dependency-Probleme.
 - Fehlende Dependencies können ergänzt werden; ungenutzte Dependencies werden nur gemeldet und beibehalten. Die eigene Map-Mod-ID wird ausgeschlossen.
@@ -79,12 +79,14 @@ Einordnung: Der implementierte Kernumfang M1–M5 liegt nach Codeumfang grob bei
 
 `Lua/Testing/Test.lua` enthält aktuell 23 Smoke-Test-Aufrufe. Der neue
 Savegame-Test prüft Erkennung vorhandener IDs, rekursive Übernahme unbekannter
-Sub-Tags, das Entfernen von `age`, `price` und `farmId`, das Setzen von
+Sub-Tags, das rekursive Entfernen von `age`, `price` und `farmId`, das Setzen von
 `boughtWithFarmlandOverwrite`, unveränderte bestehende Einträge, Backup und
-einen wiederholten Import ohne Duplikate oder unnötiges Backup. Der letzte bestätigte vollständige
-GE-Lauf vor diesem Sprint endete am 2026-07-27 mit `22 bestanden, 0
-fehlgeschlagen, 0 übersprungen`; der neue Savegame-Test und T27 sind noch
-offen.
+die einmalige Dependency-Aktualisierung sowie einen wiederholten Import ohne
+Duplikate, Dependency-Aktualisierung oder unnötiges Backup. Der letzte
+bestätigte vollständige GE-Lauf vor diesem Sprint endete am 2026-07-27 mit `22
+bestanden, 0 fehlgeschlagen, 0 übersprungen`. T27 bestätigte am 2026-07-28 den
+korrigierten Import ohne verschachtelte `storage#farmId` und mit ergänzten
+Mod-Abhängigkeiten.
 
 Stand der im Implementationsplan geforderten Release-/Regressionstests:
 
@@ -98,11 +100,12 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T18/T19: **am 2026-07-26 vollständig bestanden** – direkter XML-Save, getrennte Backups, unveränderte bestehende Einträge, Tree-Refresh, automatische Auswahl und `boughtWithFarmlandOverwrite=true` sind in beiden Modi korrekt; ohne genau einen ausgewählten Parent wird kein Placeable erstellt.
 - T20: **vollständig bestanden** – XML-Reihenfolge, getrennte Creator-Pfade samt Fallbacks, reduzierte Erfolgs- und Bestätigungsdialoge, Statusmeldungen, einmalige rote Creator-Fehlerausgabe sowie die Parent-Sperre für temporäre Toolkit- und bestehende Preplaced-Hierarchien sind bestätigt.
 - T21: **vollständig bestanden** – `boughtWithFarmlandOverwrite` wird mit Backup synchronisiert; im `isPreplaced="true"`-Eintrag werden weder `position` noch `rotation` angelegt.
-- T22: **am 2026-07-26 vollständig bestanden** – Backup-Ordner, Aufbewahrung der zehn neuesten Toolkit-Backups, Fallback und gespeicherte Fensterhöhe sind bestätigt.
+- T22: **Nachtest offen** – der ursprüngliche Test bestand am 2026-07-26. Nach der Meldung einer zu umfangreichen Löschung wurde die Bereinigung auf eindeutige Pfade, korrekte Zeitstempel-/Suffixsortierung und exakt `Anzahl − 10` älteste Dateien gehärtet.
 - T23: **am 2026-07-25 bestanden** – Tree-Aufbau, kompakte Preview-Namen, Preplaced-Parent-Gruppierung und Toolkit → Scenegraph wurden im GE bestätigt. Scenegraph → Toolkit verwendet einen änderungsbasierten Selection-Monitor; der Nachtest bestätigte Placeables und Fencepoints ohne String-/Pointer-Fehler.
 - T24: **am 2026-07-25 bestanden** – Fence-Umrandung, Validierung ohne False Positives und die detaillierte `TRANSFORM_CHANGED`-Warnung nach einer echten Placeable-Änderung wurden im GE bestätigt.
 - T25: **vollständig bestanden** – rohe und bereits übernommene Fencepoint-Änderungen sowie Placeable-Transforms werden vor Clear und Close geschützt; Speichern und Verwerfen, Backup, Validierung nach Clear, Preplaced-Indexierung und sicherer Reload mit Auswahlwiederherstellung sind bestätigt.
 - T26: **am 2026-07-25 bestanden** – `Save All Changes` erkannte rohe Scenegraph-Bewegungen aus mehreren Zäunen auswahlunabhängig und speicherte zweimal je zwei Fencepoints aus zwei Zäunen mit einem gemeinsamen Fencepoint-Backup. Konsole und Status meldeten die gespeicherten Änderungen ohne Erfolgsfenster. Der anschliessende Smoke-Test lief mit `17 bestanden, 0 fehlgeschlagen, 1 übersprungen`; im aktuellen GE-Log traten keine Lua-Fehler auf.
+- T27: **am 2026-07-28 bestanden** – der reale Import übernahm keine verschachtelte `productionPoint.storage#farmId`, ergänzte fehlende Mod-Abhängigkeiten und bestand alle übrigen Prüfpunkte.
 
 ## Offene Punkte und Risiken
 

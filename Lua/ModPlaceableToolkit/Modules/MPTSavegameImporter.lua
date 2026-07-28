@@ -19,26 +19,28 @@ local function encode(value)
     return tostring(#value) .. ":" .. value
 end
 
-local IMPORTED_PLACEABLE_ATTRIBUTES = {
-    age = false,
-    price = false,
-    farmId = false,
-    boughtWithFarmlandOverwrite = "true"
+local EXCLUDED_SAVEGAME_ATTRIBUTES = {
+    age = true,
+    price = true,
+    farmId = true
 }
 
-local function readElementSnapshot(xmlId, path, attributeOverrides)
+local function readElementSnapshot(xmlId, path, normalizeImportedPlaceable, isPlaceableRoot)
     local parts = {"element"}
     local numAttributes = getXMLNumOfAttributes(xmlId, path) or 0
     local attributes = {}
     for index = 0, numAttributes - 1 do
         local attributeName = getXMLAttributeName(xmlId, path, index)
-        if attributeOverrides == nil or attributeOverrides[attributeName] ~= false then
-            attributes[attributeName] = attributeOverrides ~= nil and attributeOverrides[attributeName]
+        if not normalizeImportedPlaceable or not EXCLUDED_SAVEGAME_ATTRIBUTES[attributeName] then
+            attributes[attributeName] = normalizeImportedPlaceable
+                and isPlaceableRoot
+                and attributeName == "boughtWithFarmlandOverwrite"
+                and "true"
                 or getXMLString(xmlId, path .. "#" .. attributeName)
         end
     end
-    for attributeName, value in pairs(attributeOverrides or {}) do
-        if value ~= false then attributes[attributeName] = value end
+    if normalizeImportedPlaceable and isPlaceableRoot then
+        attributes.boughtWithFarmlandOverwrite = "true"
     end
     local attributeNames = {}
     for attributeName in pairs(attributes) do table.insert(attributeNames, attributeName) end
@@ -54,7 +56,7 @@ local function readElementSnapshot(xmlId, path, attributeOverrides)
     for index = 0, numChildren - 1 do
         local childPath = path .. ".*(" .. index .. ")"
         table.insert(parts, encode(getXMLElementName(xmlId, childPath)))
-        table.insert(parts, readElementSnapshot(xmlId, childPath))
+        table.insert(parts, readElementSnapshot(xmlId, childPath, normalizeImportedPlaceable, false))
     end
     return table.concat(parts, "|")
 end
@@ -85,7 +87,7 @@ local function readPlaceables(filename, handleName)
             entriesByUniqueId = {},
             missingUniqueIds = {},
             duplicateUniqueIds = {},
-            snapshot = readElementSnapshot(xmlId, "placeables")
+            snapshot = readElementSnapshot(xmlId, "placeables", false, false)
         }
         local count = getXMLNumOfElements(xmlId, "placeables.placeable") or 0
         for index = 0, count - 1 do
@@ -95,8 +97,8 @@ local function readPlaceables(filename, handleName)
                 index = index,
                 key = key,
                 uniqueId = uniqueId,
-                snapshot = readElementSnapshot(xmlId, key),
-                importedSnapshot = readElementSnapshot(xmlId, key, IMPORTED_PLACEABLE_ATTRIBUTES)
+                snapshot = readElementSnapshot(xmlId, key, false, false),
+                importedSnapshot = readElementSnapshot(xmlId, key, true, true)
             }
             table.insert(data.entries, entry)
             if isBlank(uniqueId) then
@@ -170,12 +172,13 @@ function MPTSavegameImporter.analyze(sourceFilename, targetFilename)
         sourceCount = #source.entries,
         targetCount = #target.entries,
         existingCount = existingCount,
+        mapOnlyCount = #target.entries - existingCount,
         missingEntries = missingEntries,
         missingCount = #missingEntries
     }, nil
 end
 
-local function copyElement(sourceId, sourcePath, targetId, targetPath, attributeOverrides)
+local function copyElement(sourceId, sourcePath, targetId, targetPath, normalizeImportedPlaceable, isPlaceableRoot)
     local numAttributes = getXMLNumOfAttributes(sourceId, sourcePath) or 0
     local numChildren = getXMLNumOfChildren(sourceId, sourcePath) or 0
     if numAttributes == 0 and numChildren == 0 then
@@ -183,22 +186,29 @@ local function copyElement(sourceId, sourcePath, targetId, targetPath, attribute
         return
     end
 
+    local copiedAttributeCount = 0
     for index = 0, numAttributes - 1 do
         local attributeName = getXMLAttributeName(sourceId, sourcePath, index)
-        if attributeOverrides == nil or attributeOverrides[attributeName] ~= false then
+        if not normalizeImportedPlaceable or not EXCLUDED_SAVEGAME_ATTRIBUTES[attributeName] then
             setXMLString(
                 targetId,
                 targetPath .. "#" .. attributeName,
-                attributeOverrides ~= nil and attributeOverrides[attributeName]
+                normalizeImportedPlaceable
+                    and isPlaceableRoot
+                    and attributeName == "boughtWithFarmlandOverwrite"
+                    and "true"
                     or getXMLString(sourceId, sourcePath .. "#" .. attributeName)
                     or ""
             )
+            copiedAttributeCount = copiedAttributeCount + 1
         end
     end
-    for attributeName, value in pairs(attributeOverrides or {}) do
-        if value ~= false then
-            setXMLString(targetId, targetPath .. "#" .. attributeName, value)
-        end
+    if normalizeImportedPlaceable and isPlaceableRoot then
+        setXMLString(targetId, targetPath .. "#boughtWithFarmlandOverwrite", "true")
+        copiedAttributeCount = copiedAttributeCount + 1
+    end
+    if copiedAttributeCount == 0 and numChildren == 0 then
+        setXMLString(targetId, targetPath, getXMLString(sourceId, sourcePath) or "")
     end
 
     local childCounts = {}
@@ -207,7 +217,14 @@ local function copyElement(sourceId, sourcePath, targetId, targetPath, attribute
         local childName = getXMLElementName(sourceId, sourceChild)
         local childIndex = childCounts[childName] or 0
         childCounts[childName] = childIndex + 1
-        copyElement(sourceId, sourceChild, targetId, string.format("%s.%s(%d)", targetPath, childName, childIndex), nil)
+        copyElement(
+            sourceId,
+            sourceChild,
+            targetId,
+            string.format("%s.%s(%d)", targetPath, childName, childIndex),
+            normalizeImportedPlaceable,
+            false
+        )
     end
 end
 
@@ -257,7 +274,7 @@ function MPTSavegameImporter.execute(toolkit, plan)
         if targetId == nil or targetId == 0 then error("Could not reopen map placeables XML") end
         for offset, entry in ipairs(plan.missingEntries) do
             local targetKey = string.format("placeables.placeable(%d)", plan.targetCount + offset - 1)
-            copyElement(sourceId, entry.key, targetId, targetKey, IMPORTED_PLACEABLE_ATTRIBUTES)
+            copyElement(sourceId, entry.key, targetId, targetKey, true, true)
         end
         local saveResult = saveXMLFile(targetId)
         if saveResult == false then error("Could not save map placeables XML") end
@@ -294,9 +311,32 @@ function MPTSavegameImporter.execute(toolkit, plan)
         end
     end
 
+    local dependencySummary = nil
+    local dependencyError = nil
+    if toolkit.CheckDependencies ~= nil then
+        local dependencyOk, dependencyResult = pcall(
+            toolkit.CheckDependencies,
+            toolkit,
+            {suppressMessage = true}
+        )
+        if dependencyOk then
+            dependencySummary = dependencyResult
+            if dependencySummary == nil then
+                dependencyError = "Dependency update returned no result"
+            end
+        else
+            dependencyError = tostring(dependencyResult)
+            printError("ModPlaceableToolkit: Savegame dependency update failed: " .. dependencyError)
+        end
+    else
+        dependencyError = "Dependency update is not available"
+    end
+
     return true, {
         imported = plan.missingCount,
         existing = plan.existingCount,
-        backupFilename = backupFilename
+        backupFilename = backupFilename,
+        dependencySummary = dependencySummary,
+        dependencyError = dependencyError
     }
 end

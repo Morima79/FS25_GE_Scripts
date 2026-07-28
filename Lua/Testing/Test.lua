@@ -669,6 +669,10 @@ function MPTTest:testConfiguredBackupFolderAndRetention()
         assertEqual(M79Utils.dirname(backupFilename):gsub("/+$", ""), backupFolder:gsub("/+$", ""), "Backup used the wrong folder")
         assertEqual(cleanup.deleted, 2, "Backup retention did not remove the expected old files")
         assertTrue(cleanup.cleanupError == nil, "Backup retention reported an error: " .. tostring(cleanup.cleanupError))
+        assertTrue(fileExists(backupFilename), "Backup retention removed the newly created backup")
+        assertTrue(not fileExists(backupFolder .. "placeables_bak_20000101_000000.xml"), "Backup retention kept the oldest backup")
+        assertTrue(not fileExists(backupFolder .. "placeables_bak_20000101_000001.xml"), "Backup retention kept the second-oldest backup")
+        assertTrue(fileExists(backupFolder .. "placeables_bak_20000101_000002.xml"), "Backup retention removed more than the two oldest backups")
 
         local remaining = 0
         for _, file in ipairs(Files.getFilesRecursive(backupFolder)) do
@@ -1752,6 +1756,13 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
     local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_savegame_import_backups_" .. suffix)
     local backupFilename = nil
     local originalBackupFolder = toolkit.settings.backupFolder
+    local originalCheckDependencies = toolkit.CheckDependencies
+    local dependencyUpdateCount = 0
+    toolkit.CheckDependencies = function(_, options)
+        assertTrue(options ~= nil and options.suppressMessage, "Savegame import dependency update was not silent")
+        dependencyUpdateCount = dependencyUpdateCount + 1
+        return {added = 1, unused = 0, filename = "D:/MPTMap/modDesc.xml"}
+    end
     createFolder(backupFolder)
 
     local ok, err = pcall(function()
@@ -1761,6 +1772,8 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
         target:setString("placeables.placeable(0)#uniqueId", "mptExistingPlaceable")
         target:setString("placeables.placeable(0)#filename", "$mapdir$/targetExisting.xml")
         target:setString("placeables.placeable(0).customImage#filename", "$mapdir$/targetExisting.dds")
+        target:setString("placeables.placeable(1)#uniqueId", "mptMapOnlyPlaceable")
+        target:setString("placeables.placeable(1)#filename", "$mapdir$/mapOnly.xml")
         target:save()
         target:delete()
 
@@ -1785,14 +1798,16 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
         source:setString("placeables.placeable(2)#modName", "FS25_MPT_ImportTest")
         source:setString("placeables.placeable(2)#filename", "$moddir$FS25_MPT_ImportTest/placeable.xml")
         source:setFloat("placeables.placeable(2).productionPoint.production(0)#productionFactor", 0.75)
+        source:setInt("placeables.placeable(2).productionPoint.storage#farmId", 1)
         source:save()
         source:delete()
 
         local plan, planError = MPTSavegameImporter.analyze(sourceFilename, targetFilename)
         assertTrue(plan ~= nil, "Savegame import analysis failed: " .. tostring(planError))
         assertEqual(plan.sourceCount, 3, "Savegame import source count differs")
-        assertEqual(plan.targetCount, 1, "Savegame import target count differs")
+        assertEqual(plan.targetCount, 2, "Savegame import target count differs")
         assertEqual(plan.existingCount, 1, "Existing savegame placeable was not detected")
+        assertEqual(plan.mapOnlyCount, 1, "Map-only placeable count differs")
         assertEqual(plan.missingCount, 2, "Missing savegame placeable count differs")
 
         toolkit.settings.backupFolder = backupFolder
@@ -1800,21 +1815,27 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
         assertTrue(imported, "Savegame import failed: " .. tostring(result))
         assertEqual(result.imported, 2, "Unexpected number of imported savegame placeables")
         assertEqual(result.existing, 1, "Unexpected number of existing savegame placeables")
+        assertEqual(dependencyUpdateCount, 1, "Savegame import did not update dependencies exactly once")
+        assertTrue(result.dependencySummary ~= nil and result.dependencySummary.added == 1, "Dependency update result is missing")
+        assertTrue(result.dependencyError == nil, "Successful dependency update reported an error")
         backupFilename = result.backupFilename
         assertTrue(not string.isNilOrWhitespace(backupFilename) and fileExists(backupFilename), "Savegame import backup is missing")
 
         local verify = XMLFile.load("mptVerifySavegameImportTest", targetFilename)
         assertTrue(verify ~= nil, "Could not verify imported map XML")
-        assertEqual(verify:getNumOfElements("placeables.placeable"), 3, "Imported map XML placeable count differs")
+        assertEqual(verify:getNumOfElements("placeables.placeable"), 4, "Imported map XML placeable count differs")
         assertEqual(verify:getString("placeables.placeable(0)#filename"), "$mapdir$/targetExisting.xml", "Existing map placeable was overwritten")
-        assertEqual(verify:getString("placeables.placeable(1).newFence.segment(0)#id"), "SEGMENT", "Nested fence data was not imported")
-        assertEqual(verify:getString("placeables.placeable(1).newFence.segment(0).animatedObject(0)#id"), "door01", "Nested animated-object data was not imported")
-        assertTrue(not verify:hasProperty("placeables.placeable(1)#age"), "Savegame age was imported")
-        assertTrue(not verify:hasProperty("placeables.placeable(1)#price"), "Savegame price was imported")
-        assertTrue(not verify:hasProperty("placeables.placeable(1)#farmId"), "Savegame farmId was imported")
-        assertTrue(verify:getBool("placeables.placeable(1)#boughtWithFarmlandOverwrite"), "boughtWithFarmlandOverwrite was not set")
-        assertEqual(verify:getString("placeables.placeable(2)#modName"), "FS25_MPT_ImportTest", "Imported modName is missing")
-        assertTrue(math.abs(verify:getFloat("placeables.placeable(2).productionPoint.production(0)#productionFactor") - 0.75) < 0.000001, "Unknown nested production data was not imported")
+        assertEqual(verify:getString("placeables.placeable(1)#filename"), "$mapdir$/mapOnly.xml", "Map-only placeable was overwritten")
+        assertEqual(verify:getString("placeables.placeable(2).newFence.segment(0)#id"), "SEGMENT", "Nested fence data was not imported")
+        assertEqual(verify:getString("placeables.placeable(2).newFence.segment(0).animatedObject(0)#id"), "door01", "Nested animated-object data was not imported")
+        assertTrue(not verify:hasProperty("placeables.placeable(2)#age"), "Savegame age was imported")
+        assertTrue(not verify:hasProperty("placeables.placeable(2)#price"), "Savegame price was imported")
+        assertTrue(not verify:hasProperty("placeables.placeable(2)#farmId"), "Savegame farmId was imported")
+        assertTrue(verify:getBool("placeables.placeable(2)#boughtWithFarmlandOverwrite"), "boughtWithFarmlandOverwrite was not set")
+        assertEqual(verify:getString("placeables.placeable(3)#modName"), "FS25_MPT_ImportTest", "Imported modName is missing")
+        assertTrue(math.abs(verify:getFloat("placeables.placeable(3).productionPoint.production(0)#productionFactor") - 0.75) < 0.000001, "Unknown nested production data was not imported")
+        assertTrue(verify:hasProperty("placeables.placeable(3).productionPoint.storage"), "Nested storage element was removed with farmId")
+        assertTrue(not verify:hasProperty("placeables.placeable(3).productionPoint.storage#farmId"), "Nested savegame farmId was imported")
         verify:delete()
 
         local repeatedPlan, repeatedError = MPTSavegameImporter.analyze(sourceFilename, targetFilename)
@@ -1824,9 +1845,11 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
         assertTrue(repeated, "Repeated no-op savegame import failed: " .. tostring(repeatedResult))
         assertEqual(repeatedResult.imported, 0, "Repeated savegame import created duplicates")
         assertTrue(repeatedResult.backupFilename == nil, "Repeated no-op savegame import created a backup")
+        assertEqual(dependencyUpdateCount, 1, "Repeated no-op savegame import updated dependencies")
     end)
 
     toolkit.settings.backupFolder = originalBackupFolder
+    toolkit.CheckDependencies = originalCheckDependencies
     deleteTestFiles({sourceFilename, targetFilename, backupFilename})
     if not ok then error(err, 0) end
 end
