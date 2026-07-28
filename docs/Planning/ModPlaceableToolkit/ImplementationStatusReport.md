@@ -17,7 +17,7 @@ Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit geziel
 | M1 – stabile Basis | abgeschlossen | Pending-Deduplizierung, Save-Early-Return, robuste IDs und portable Includes vorhanden |
 | M2 – Daten und Lifecycle | abgeschlossen | vollständiger Cache, Runtime-Keys, Preview-Gruppen, Markierung und sicheres Clear vorhanden |
 | M3 – robustes Laden | abgeschlossen | absolute, Map-, Mod-, relative und Basegame-Pfade sowie Parent/deletedNodes umgesetzt |
-| M4 – bedienbarer Workflow | weitgehend abgeschlossen | Listen, Filter, Auswahl, Preview, Savegame-Import, Einzel-/Batch-Sync, Clear, Validate und Dependencies vorhanden |
+| M4 – bedienbarer Workflow | weitgehend abgeschlossen | Listen, Filter, Auswahl, Preview, Savegame-Import, sicheres Löschen, Einzel-/Batch-Sync, Clear, Validate und Dependencies vorhanden |
 | M5 – release-tauglich | teilweise abgeschlossen | Read-only-Scan, Backup, verifizierter Savegame-Import und sicherer Transform-Sync vorhanden; komplette Abnahme und Reparatur-UX fehlen |
 | M6 – Komfort | nicht begonnen | kein `MPTDebugRenderer.lua`, kein Debug-Draw-Button |
 
@@ -71,13 +71,14 @@ Einordnung: Der implementierte Kernumfang M1–M5 liegt nach Codeumfang grob bei
 - Pro konfiguriertem Backup-Ordner bleiben die zehn neuesten eindeutigen Toolkit-Backups erhalten. Nur der Bestand über zehn wird vom ältesten Eintrag aus gelöscht; das neue Backup ist geschützt und Aufräumfehler werden als Warnung protokolliert.
 - Neue Mod- und Preplaced-Placeables werden jeweils sofort nach einem Backup als einzelner Eintrag angefügt; bestehende Einträge werden anschliessend gegen den vorherigen Zustand geprüft.
 - Der Savegame-Import ergänzt nur in der Map-XML fehlende `uniqueId`s, kopiert die Sub-Tags vollständig und verifiziert bestehende sowie normalisierte importierte Einträge nach dem Schreiben. Die Savegame-Attribute `age`, `price` und `farmId` entfallen im gesamten importierten Teilbaum; dafür wird am Placeable-Wurzelknoten `boughtWithFarmlandOverwrite="true"` gesetzt. Nach erfolgreichem Import werden fehlende Mod-Abhängigkeiten in der `modDesc.xml` ergänzt. Fehlende oder doppelte IDs blockieren den Import.
+- Das ausgewählte Placeable kann nach Bestätigung und Backup anhand seiner eindeutigen `uniqueId` aus der Map-XML entfernt werden. Alle verbleibenden XML-Teilbäume werden nach dem Schreiben verifiziert; bei Preplaced-Placeables wird zusätzlich der echte Scenegraph-Node gelöscht.
 - Batch-Sync zählt `updated`, `unchanged`, `skipped` und `failed`.
 - Die Validierung ist read-only und meldet unter anderem fehlende/doppelte IDs, fehlende Mods, fehlende Previews, Transformabweichungen, verwaiste Vorschauen, temporäre Release-Nodes und Dependency-Probleme.
 - Fehlende Dependencies können ergänzt werden; ungenutzte Dependencies werden nur gemeldet und beibehalten. Die eigene Map-Mod-ID wird ausgeschlossen.
 
 ## Test- und Nachweisstand
 
-`Lua/Testing/Test.lua` enthält aktuell 23 Smoke-Test-Aufrufe. Der neue
+`Lua/Testing/Test.lua` enthält aktuell 24 Smoke-Test-Aufrufe. Der
 Savegame-Test prüft Erkennung vorhandener IDs, rekursive Übernahme unbekannter
 Sub-Tags, das rekursive Entfernen von `age`, `price` und `farmId`, das Setzen von
 `boughtWithFarmlandOverwrite`, unveränderte bestehende Einträge, Backup und
@@ -87,6 +88,9 @@ bestätigte vollständige GE-Lauf vor diesem Sprint endete am 2026-07-27 mit `22
 bestanden, 0 fehlgeschlagen, 0 übersprungen`. T27 bestätigte am 2026-07-28 den
 korrigierten Import ohne verschachtelte `storage#farmId` und mit ergänzten
 Mod-Abhängigkeiten.
+Der neue Löschtest entfernt einen mittleren XML-Eintrag, verifiziert die
+unveränderten Teilbäume davor und danach, prüft das Backup und löscht einen
+synthetischen Preplaced-Scenegraph-Node.
 
 Stand der im Implementationsplan geforderten Release-/Regressionstests:
 
@@ -106,6 +110,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T25: **vollständig bestanden** – rohe und bereits übernommene Fencepoint-Änderungen sowie Placeable-Transforms werden vor Clear und Close geschützt; Speichern und Verwerfen, Backup, Validierung nach Clear, Preplaced-Indexierung und sicherer Reload mit Auswahlwiederherstellung sind bestätigt.
 - T26: **am 2026-07-25 bestanden** – `Save All Changes` erkannte rohe Scenegraph-Bewegungen aus mehreren Zäunen auswahlunabhängig und speicherte zweimal je zwei Fencepoints aus zwei Zäunen mit einem gemeinsamen Fencepoint-Backup. Konsole und Status meldeten die gespeicherten Änderungen ohne Erfolgsfenster. Der anschliessende Smoke-Test lief mit `17 bestanden, 0 fehlgeschlagen, 1 übersprungen`; im aktuellen GE-Log traten keine Lua-Fehler auf.
 - T27: **am 2026-07-28 bestanden** – der reale Import übernahm keine verschachtelte `productionPoint.storage#farmId`, ergänzte fehlende Mod-Abhängigkeiten und bestand alle übrigen Prüfpunkte.
+- T28: **GE-Nachtest offen** – der sichere Löschworkflow mit Backup, XML-Konfliktprüfung, Nachverifikation und zusätzlicher Preplaced-Scenegraph-Löschung ist implementiert.
 
 ## Offene Punkte und Risiken
 
@@ -133,7 +138,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 
 ### Sprint A – Release-Sicherheit und Wahrheit in der Doku (0,5–1,5 Tage)
 
-- Testnummerierung T01–T27 beibehalten; der Debug-Listener-Test ist T15, die terrainadaptive Zaunvorschau T16, die Creator-Usability T20, Preplaced-Sperre und Backup-Aufbewahrung T21/T22, Tree-/Scenegraph-Synchronisierung T23, Fence-Draw-/Transformvalidierung T24, Schutz ungespeicherter Preview-Änderungen T25, direktes Multi-Fence-Speichern T26 und der Savegame-Import T27.
+- Testnummerierung T01–T28 beibehalten; der Debug-Listener-Test ist T15, die terrainadaptive Zaunvorschau T16, die Creator-Usability T20, Preplaced-Sperre und Backup-Aufbewahrung T21/T22, Tree-/Scenegraph-Synchronisierung T23, Fence-Draw-/Transformvalidierung T24, Schutz ungespeicherter Preview-Änderungen T25, direktes Multi-Fence-Speichern T26, der Savegame-Import T27 und das Löschen eines ausgewählten Placeables T28.
 - Die bestandenen T11 und T13–T14 im GE-Testskript ergänzen, soweit automatisierbar.
 - Den bestandenen manuellen I3D-Persistenztest T12 im Testprotokoll führen.
 - Szenarien, README und tatsächliche Resultate synchronisieren.

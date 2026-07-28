@@ -104,6 +104,9 @@ end
 if not sourceToolkitFile("Modules/MPTSavegameImporter.lua") then
     return
 end
+if not sourceToolkitFile("Modules/MPTPlaceableDeleter.lua") then
+    return
+end
 
 ModPlaceableToolkit = {}
 ModPlaceableToolkit.WINDOW_WIDTH = 600
@@ -810,6 +813,78 @@ function ModPlaceableToolkit:selectPlaceableFromUI(runtimeKey)
     end
     self:setUIStatus("Placeable is not loaded: " .. tostring(runtimeKey))
     return false
+end
+
+function ModPlaceableToolkit:deleteSelectedPlaceableFromUI()
+    local entry = self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
+    if entry == nil then
+        self:setUIStatus("No placeable selected")
+        return false
+    end
+    if entry.isPreplaced and (entry.sceneNode == nil or not entityExists(entry.sceneNode)) then
+        self:setUIError("Delete failed: selected preplaced Scenegraph node is not available")
+        return false
+    end
+
+    local plan, planError = MPTPlaceableDeleter.analyze(
+        self.settings.placeablesConfigFilename,
+        entry.uniqueId
+    )
+    if plan == nil then
+        self:setUIError("Delete failed: " .. tostring(planError))
+        if MessageBox ~= nil then MessageBox.show("Delete selected object failed", tostring(planError)) end
+        return false
+    end
+
+    local name = M79Utils.getPlaceableDisplayName(entry)
+    local preplacedWarning = entry.isPreplaced
+        and "\n\nThe real preplaced Scenegraph node and all its children will also be deleted. Save the map to persist this Scenegraph change."
+        or "\n\nThe temporary preview will be removed."
+    YesNoDialog.show("Delete selected object?", string.format(
+        "Delete the complete selected placeable?\n\nName: %s\nUniqueId: %s\nXML entry: placeable(%d)%s\n\nA map XML backup is created before deletion.",
+        tostring(name),
+        tostring(entry.uniqueId),
+        plan.targetEntry.index,
+        preplacedWarning
+    ), function(yes)
+        if not yes then return end
+        resetPreviewSelection(self)
+        local deleted, result = MPTPlaceableDeleter.execute(self, plan)
+        if not deleted then
+            self:setUIError("Delete failed: " .. tostring(result))
+            if MessageBox ~= nil then MessageBox.show("Delete selected object failed", tostring(result)) end
+            return
+        end
+
+        local nodeDeleted, nodeError = MPTPlaceableDeleter.deletePreplacedSceneNode(entry)
+        if not nodeDeleted then
+            local restored, restoreError = MPTPlaceableDeleter.restoreBackup(
+                result.backupFilename,
+                plan.filename
+            )
+            self:reloadFromUI()
+            local message = restored
+                and ("Preplaced Scenegraph deletion failed; map XML was restored: " .. tostring(nodeError))
+                or string.format(
+                    "Preplaced Scenegraph deletion failed and XML rollback failed: %s; rollback: %s",
+                    tostring(nodeError),
+                    tostring(restoreError)
+                )
+            self:setUIError(message)
+            if MessageBox ~= nil then MessageBox.show("Delete selected object failed", message) end
+            return
+        end
+
+        self:reloadFromUI()
+        self:setUIStatus(string.format("Deleted placeable '%s'", tostring(name)))
+        print(string.format(
+            "ModPlaceableToolkit: deleted placeable '%s' (uniqueId=%s); backup: %s",
+            tostring(name),
+            tostring(entry.uniqueId),
+            tostring(result.backupFilename)
+        ))
+    end)
+    return true
 end
 
 function ModPlaceableToolkit:loadSelectedPreviewFromUI()

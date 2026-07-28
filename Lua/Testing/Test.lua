@@ -1854,6 +1854,68 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
     if not ok then error(err, 0) end
 end
 
+function MPTTest:testSelectedPlaceableDeletion(toolkit)
+    assertTrue(MPTPlaceableDeleter ~= nil, "MPTPlaceableDeleter is not loaded")
+    local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    local filename = getAppDataPath() .. "mpt_placeable_delete_" .. suffix .. ".xml"
+    local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_placeable_delete_backups_" .. suffix)
+    local backupFilename = nil
+    local originalBackupFolder = toolkit.settings.backupFolder
+    createFolder(backupFolder)
+
+    local ok, err = pcall(function()
+        local xmlFile = XMLFile.create("mptPlaceableDeleteTest", filename, "placeables")
+        assertTrue(xmlFile ~= nil, "Could not create placeable deletion test XML")
+        xmlFile:setInt("placeables#version", 3)
+        xmlFile:setString("placeables.placeable(0)#uniqueId", "mptDeleteKeepBefore")
+        xmlFile:setString("placeables.placeable(0)#filename", "$mapdir$/keepBefore.xml")
+        xmlFile:setString("placeables.placeable(1)#uniqueId", "mptDeleteTarget")
+        xmlFile:setString("placeables.placeable(1)#filename", "$moddir$FS25_DeleteTarget/placeable.xml")
+        xmlFile:setString("placeables.placeable(1).productionPoint.storage#capacity", "12345")
+        xmlFile:setString("placeables.placeable(2)#uniqueId", "mptDeleteKeepAfter")
+        xmlFile:setString("placeables.placeable(2)#filename", "$mapdir$/keepAfter.xml")
+        xmlFile:setString("placeables.placeable(2).newFence.segment(0)#id", "KEEP_SEGMENT")
+        xmlFile:save()
+        xmlFile:delete()
+
+        local plan, planError = MPTPlaceableDeleter.analyze(filename, "mptDeleteTarget")
+        assertTrue(plan ~= nil, "Placeable deletion analysis failed: " .. tostring(planError))
+        assertEqual(plan.sourceCount, 3, "Placeable deletion source count differs")
+        assertEqual(plan.targetEntry.index, 1, "Placeable deletion selected the wrong XML entry")
+
+        toolkit.settings.backupFolder = backupFolder
+        local deleted, result = MPTPlaceableDeleter.execute(toolkit, plan)
+        assertTrue(deleted, "Placeable deletion failed: " .. tostring(result))
+        backupFilename = result.backupFilename
+        assertTrue(not string.isNilOrWhitespace(backupFilename) and fileExists(backupFilename), "Placeable deletion backup is missing")
+
+        local verify = XMLFile.load("mptVerifyPlaceableDeleteTest", filename)
+        assertTrue(verify ~= nil, "Could not verify placeable deletion")
+        assertEqual(verify:getNumOfElements("placeables.placeable"), 2, "Placeable deletion count differs")
+        assertEqual(verify:getString("placeables.placeable(0)#uniqueId"), "mptDeleteKeepBefore", "Entry before deleted placeable changed")
+        assertEqual(verify:getString("placeables.placeable(1)#uniqueId"), "mptDeleteKeepAfter", "Entry after deleted placeable changed")
+        assertEqual(verify:getString("placeables.placeable(1).newFence.segment(0)#id"), "KEEP_SEGMENT", "Nested data after deleted placeable changed")
+        verify:delete()
+
+        local missingPlan, missingError = MPTPlaceableDeleter.analyze(filename, "mptDeleteTarget")
+        assertTrue(missingPlan == nil and not string.isNilOrWhitespace(missingError), "Deleted uniqueId still passed deletion analysis")
+
+        local preplacedNode = createTransformGroup("MPT_DeletePreplacedNode")
+        local nodeDeleted, nodeError = MPTPlaceableDeleter.deletePreplacedSceneNode({
+            isPreplaced = true,
+            sceneNode = preplacedNode
+        })
+        assertTrue(nodeDeleted, "Preplaced Scenegraph deletion failed: " .. tostring(nodeError))
+        assertTrue(not entityExists(preplacedNode), "Preplaced Scenegraph node still exists after deletion")
+        assertTrue(MPTPlaceableDeleter.deletePreplacedSceneNode({isPreplaced = false}), "Temporary preview deletion was not delegated to reload")
+    end)
+
+    toolkit.settings.backupFolder = originalBackupFolder
+    deleteTestFiles({filename, backupFilename})
+    deleteTestFolderFiles(backupFolder)
+    if not ok then error(err, 0) end
+end
+
 function MPTTest:testPreplacedParentValidation()
     local safeParent = createTransformGroup("MPT_PreplacedParent_Safe")
     local temporaryRoot = createTransformGroup("MPT_PreplacedParent_Temporary")
@@ -2067,6 +2129,9 @@ function MPTTest:start()
     end)
     self:run("Savegame import normalizes attributes and preserves XML subtrees", function()
         return self:testSavegamePlaceableImport(toolkit)
+    end)
+    self:run("Selected placeable deletion preserves unrelated XML entries", function()
+        return self:testSelectedPlaceableDeletion(toolkit)
     end)
     self:run("Preplaced parent rejects temporary and preplaced nodes", function()
         return self:testPreplacedParentValidation()
