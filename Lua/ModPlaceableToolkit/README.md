@@ -58,6 +58,10 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
 - `backupFolder`
   Zielordner für die automatisch erstellten `placeables_bak_*.xml`. Bleibt der
   Wert leer, wird das Verzeichnis der aktiven Map-`placeables.xml` verwendet.
+- `autoJump`
+  Ist die Checkbox `Jump to` aktiv, rahmt die Kamera den im Toolkit gewählten
+  Scenegraph-Node automatisch ein. Die Scenegraph-Auswahl selbst ist davon
+  unabhängig.
 - `lastPlaceableConfig`
   Eigenes zuletzt verwendetes Verzeichnis für `Browse XML`.
 - `lastSavegamePlaceablesConfig`
@@ -148,6 +152,27 @@ Die Phase-4-Oberfläche zeigt Quellenfilter und Placeables nebeneinander. Die To
 Beim Start lädt das Toolkit alle auflösbaren Einträge aus der konfigurierten `placeables.xml`. Nicht-Preplaced-Einträge landen unter `ModPlaceableToolkit_Temporary`; ihre `mptPreview_*`-Nodes verwenden denselben kompakten Placeable-Namen wie der Toolkit-Tree, jedoch ohne Status und XML-Pfad. Echte Preplaced-Einträge werden im bestehenden Scenegraph gesucht und nicht dupliziert. Fehlende oder doppelte `uniqueId` verhindern das Laden nicht: Die UI verwendet dafür einen temporären Runtime-Schlüssel. Ein sicherer XML-Sync benötigt weiterhin eine eindeutige `uniqueId`.
 
 Die Dependency-Prüfung gleicht die Mod-Abhängigkeiten mit den in `placeables.xml` verwendeten Mods ab. Fehlende Dependencies werden ergänzt, ungenutzte und doppelte Einträge sowie die eigene Map-Mod-ID werden entfernt.
+
+## Debug Draw und Jump to
+
+`Debug Draw` ist standardmässig ausgeschaltet. Die Aktion zeigt für geladene
+normale Vorschauen und echte Preplaced-Gebäude eine orientierte Bounding-Box,
+den sichtbaren Placeable-Namen, eine grüne Hervorhebung des ausgewählten
+Eintrags und – sofern der XML-Eintrag einen normalen Transform besitzt – eine
+Linie von der gespeicherten XML-Position zur aktuellen Scenegraph-Position.
+Die Bounding-Box berücksichtigt nur die eigentliche Placeable-Geometrie und
+schliesst die separate `dynamicallyLoadedPart`-Dekoration aus. Namenslabels
+werden kontrastreich in Weiss auf einem dunklen, halbtransparenten Hintergrund
+angezeigt.
+Normale Zäune und Stallzäune verwenden statt einer Gesamt-OBB dieselbe
+terrainadaptive cyan-blaue Segmentumrandung wie die Fence-Auswahl. RiceFields
+erzeugen keine XML-Positionslinie. Bei `Clear All Previews`, XML-Wechsel,
+Reload und beim Schliessen des Toolkits wird der Draw-Listener entfernt.
+
+Die Checkbox `Jump to` steuert ausschliesslich die Kamera. Ist sie aktiv, wird
+das im Toolkit gewählte Placeable, der Fencepoint oder eine Preplaced-Parent-
+Gruppe automatisch eingerahmt. Auswahl und bidirektionale Tree-/Scenegraph-
+Synchronisierung funktionieren bei ausgeschalteter Checkbox unverändert.
 
 Beispiel (neu erstellt):
 

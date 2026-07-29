@@ -320,19 +320,30 @@ function MPTUI:onPlaceableChanged()
     self.selectedRuntimeKey = entry ~= nil and entry.runtimeKey or nil
     self.toolkit.selectedPlaceableUniqueId = self.selectedUniqueId
     self.toolkit.selectedPlaceableRuntimeKey = self.selectedRuntimeKey
+    local selectedNode = nil
     if parentNode ~= nil and entityExists(parentNode) then
         self.selectedFencePointRuntimeKey = nil
         self.selectedFencePointIndex = nil
         self.toolkit:selectScenegraphNodeFromUI(parentNode)
+        selectedNode = parentNode
     elseif fencePoint ~= nil and fencePoint.node ~= nil and entityExists(fencePoint.node) then
         self.selectedFencePointRuntimeKey = fencePoint.runtimeKey
         self.selectedFencePointIndex = fencePoint.index
         self.toolkit:selectScenegraphNodeFromUI(fencePoint.node)
+        selectedNode = fencePoint.node
         self.toolkit:setUIStatus(fencePoint.editable and ("Fence point selected: " .. fencePoint.name) or ("Locked fence point selected: " .. fencePoint.name))
     elseif not isBlank(self.selectedRuntimeKey) then
         self.selectedFencePointRuntimeKey = nil
         self.selectedFencePointIndex = nil
         self.toolkit:selectPlaceableFromUI(self.selectedRuntimeKey)
+        selectedNode = self.toolkit.previewNodesByRuntimeKey ~= nil
+            and self.toolkit.previewNodesByRuntimeKey[self.selectedRuntimeKey]
+            or nil
+    end
+    if selectedNode ~= nil
+        and self.jumpToCheckbox ~= nil
+        and self.jumpToCheckbox:getValue() then
+        self.toolkit:jumpCameraToNode(selectedNode)
     end
 end
 
@@ -384,6 +395,8 @@ function MPTUI:buildWindow()
 
     local toolbarSpacer = UIRowLayoutSizer.new()
     UIPanel.new(toolbar, toolbarSpacer, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
+    owner.debugDrawButton = UIButton.new(toolbar, "Debug Draw: Off", function() owner:toggleDebugDraw() end, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT, BorderDirection.BOTTOM, 5)
+    owner.debugDrawButton:setBackgroundColor(0.9, 0.5, 0.5, 1)
     UIButton.new(toolbar, "Add Missing Unique IDs", function() owner:promptAddMissingUniqueIds() end, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT, BorderDirection.BOTTOM, 5)
     UIButton.new(toolbar, "Reset Window Size", function() owner:resetWindowGeometry() end, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT)
 
@@ -423,7 +436,17 @@ function MPTUI:buildWindow()
     self.sourceList = UIList.new(sourceColumn, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
     local placeableColumn = UIRowLayoutSizer.new()
     UIPanel.new(lists, placeableColumn, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
-    self.placeableListLabel = UILabel.new(placeableColumn, self:getPlaceableListTitle(), false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 24, BorderDirection.BOTTOM, 3)
+    local placeableHeader = UIColumnLayoutSizer.new()
+    UIPanel.new(placeableColumn, placeableHeader, -1, -1, -1, 24, BorderDirection.BOTTOM, 3)
+    self.placeableListLabel = UILabel.new(placeableHeader, self:getPlaceableListTitle(), false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.RIGHT, 5, 1)
+    local jumpToSizer = UIRowLayoutSizer.new()
+    local jumpToPanel = UIPanel.new(placeableHeader, jumpToSizer, -1, -1, 115, -1, BorderDirection.ALL, 3)
+    jumpToPanel:setBackgroundColor(0.82, 0.9, 1, 1)
+    self.jumpToCheckbox = UICheckBox.new(jumpToSizer, "Jump to", -1, -1, -1, -1)
+    self.jumpToCheckbox:setValue(owner.settings.autoJump == true)
+    self.jumpToCheckbox:setOnChangeCallback(function()
+        owner:setAutoJump(self.jumpToCheckbox:getValue())
+    end)
     self.placeableList = UITree.new(placeableColumn, "Placeables", -1, -1, -1, -1, BorderDirection.NONE, 1, 1)
     self.sourceList:setOnChangeCallback(function() self:onSourceChanged() end, self)
     self.placeableList:setOnItemSelectCallback(function() self:onPlaceableChanged() end)

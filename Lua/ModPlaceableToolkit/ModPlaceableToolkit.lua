@@ -83,6 +83,9 @@ end
 if not sourceToolkitFile("Modules/MPTPreviewManager.lua") then
     return
 end
+if not sourceToolkitFile("Modules/MPTDebugRenderer.lua") then
+    return
+end
 if not sourceToolkitFile("Modules/MPTPathResolver.lua") then
     return
 end
@@ -142,6 +145,7 @@ function ModPlaceableToolkit.new()
         lastSavegamePlaceablesConfig = "",
         lastModPlaceableConfig = "",
         lastPreplacedPlaceableConfig = "",
+        autoJump = false,
         windowX = ModPlaceableToolkit.DEFAULT_WINDOW_X,
         windowY = ModPlaceableToolkit.DEFAULT_WINDOW_Y,
         windowWidth = ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH,
@@ -186,6 +190,7 @@ function ModPlaceableToolkit.newHeadless()
         lastSavegamePlaceablesConfig = "",
         lastModPlaceableConfig = "",
         lastPreplacedPlaceableConfig = "",
+        autoJump = false,
         windowX = ModPlaceableToolkit.DEFAULT_WINDOW_X,
         windowY = ModPlaceableToolkit.DEFAULT_WINDOW_Y,
         windowWidth = ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH,
@@ -224,6 +229,7 @@ function ModPlaceableToolkit:loadSettings()
     self.settings.lastModPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastModPlaceableConfig)
     self.settings.lastPreplacedPlaceableConfig = xmlFile:getString("settings.lastPreplacedPlaceableConfig", self.settings.lastPreplacedPlaceableConfig)
     self.settings.lastPreplacedPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastPreplacedPlaceableConfig)
+    self.settings.autoJump = xmlFile:getBool("settings.autoJump", self.settings.autoJump)
     self.settings.windowX = xmlFile:getInt("settings.window#x", self.settings.windowX)
     self.settings.windowY = xmlFile:getInt("settings.window#y", self.settings.windowY)
     self.settings.windowWidth = xmlFile:getInt("settings.window#width", self.settings.windowWidth)
@@ -338,6 +344,7 @@ function ModPlaceableToolkit:saveSettings()
     xmlFile:setString("settings.lastSavegamePlaceablesConfig", self.settings.lastSavegamePlaceablesConfig)
     xmlFile:setString("settings.lastModPlaceableConfig", self.settings.lastModPlaceableConfig)
     xmlFile:setString("settings.lastPreplacedPlaceableConfig", self.settings.lastPreplacedPlaceableConfig)
+    xmlFile:setBool("settings.autoJump", self.settings.autoJump == true)
     xmlFile:setInt("settings.window#x", self.settings.windowX)
     xmlFile:setInt("settings.window#y", self.settings.windowY)
     xmlFile:setInt("settings.window#width", self.settings.windowWidth)
@@ -411,6 +418,7 @@ function ModPlaceableToolkit:onClose()
         self.selectionSyncDrawListener = nil
     end
 
+    MPTDebugRenderer.disable(self)
     MPTFencePreview.removeDrawListener(self)
     MPTRiceFieldPreview.removeDrawListener(self)
 
@@ -496,6 +504,7 @@ function ModPlaceableToolkit:createPlaceablesXmlBackup(filename)
 end
 
 function ModPlaceableToolkit:setPlaceableConfigFile(filepath)
+    MPTDebugRenderer.disable(self)
     self.settings.placeablesConfigFilename = filepath
 
     if self.placeablesConfigFilenameText ~= nil then
@@ -611,6 +620,7 @@ function ModPlaceableToolkit:runReadOnlyValidation()
 end
 
 local function removePreviewDrawListeners(toolkit)
+    MPTDebugRenderer.disable(toolkit)
     MPTFencePreview.removeDrawListener(toolkit)
     MPTRiceFieldPreview.removeDrawListener(toolkit)
     if toolkit.drawCallback ~= nil then
@@ -820,6 +830,55 @@ function ModPlaceableToolkit:selectPlaceableFromUI(runtimeKey)
     end
     self:setUIStatus("Placeable is not loaded: " .. tostring(runtimeKey))
     return false
+end
+
+function ModPlaceableToolkit:jumpCameraToNode(node)
+    if node == nil or node == 0 or not entityExists(node) then
+        return false
+    end
+
+    local ok, err = pcall(function()
+        local minX, minY, minZ, maxX, maxY, maxZ = recursiveBBox(EditorUtils.getBBoxWorld, node)
+        if minX == math.huge then
+            minX, minY, minZ = getWorldTranslation(node)
+            maxX, maxY, maxZ = minX, minY, minZ
+        end
+
+        local centerX = (minX + maxX) * 0.5
+        local centerY = (minY + maxY) * 0.5
+        local centerZ = (minZ + maxZ) * 0.5
+        local sizeX, sizeY, sizeZ = maxX - minX, maxY - minY, maxZ - minZ
+        local radius = math.max(math.sqrt(sizeX * sizeX + sizeY * sizeY + sizeZ * sizeZ) * 0.5, 1)
+        local camera = getCamera()
+        local distance = (radius / math.tan(getFovY(camera) * 0.5)) * 1.3
+        local forwardX, forwardY, forwardZ = localDirectionToWorld(camera, 0, 0, -1)
+        local wasPlaying = getIsUpdateLoopPlaying()
+        if not wasPlaying then startUpdateLoop() end
+        local moved, moveError = pcall(
+            setWorldTranslation,
+            camera,
+            centerX - forwardX * distance,
+            centerY - forwardY * distance,
+            centerZ - forwardZ * distance
+        )
+        if not wasPlaying then stopUpdateLoop() end
+        if not moved then error(moveError, 0) end
+        refreshViewport(true)
+    end)
+    if not ok then
+        printWarning("ModPlaceableToolkit: Jump to object failed: " .. tostring(err))
+        return false
+    end
+    return true
+end
+
+function ModPlaceableToolkit:setAutoJump(enabled)
+    self.settings.autoJump = enabled == true
+    self:saveSettings()
+end
+
+function ModPlaceableToolkit:toggleDebugDraw()
+    return MPTDebugRenderer.toggle(self)
 end
 
 function ModPlaceableToolkit:deleteSelectedPlaceableFromUI()
@@ -1358,6 +1417,7 @@ function ModPlaceableToolkit:refreshPreviewNodeIndex()
         end
     end, true)
     self:indexPreplacedSceneNodes()
+    MPTDebugRenderer.invalidate(self)
 end
 
 function ModPlaceableToolkit:fillPreplacedNodes(node, preplacedNodes, duplicateUniqueIdNodes, missingUniqueIdsNodes)

@@ -760,8 +760,7 @@ local function drawFenceSegment(segment, terrainNode, offsetX, offsetY, offsetZ)
     drawDebugLine(b4x,b4y,b4z, r,g,b, t4x,t4y,t4z, r,g,b, false)
 end
 
-function MPTFencePreview.draw(toolkit)
-    local entry = toolkit.placeablesByRuntimeKey ~= nil and toolkit.placeablesByRuntimeKey[toolkit.selectedPlaceableRuntimeKey] or nil
+function MPTFencePreview.drawEntry(toolkit, entry)
     if entry ~= nil and (entry.isFence or entry.hasHusbandryFence) and entry.status ~= nil and entry.status.previewLoaded then
         local segments = entry.isFence and entry.fenceSegments or entry.husbandryFenceSegments
         local terrainNode = getTerrainNode()
@@ -777,6 +776,11 @@ function MPTFencePreview.draw(toolkit)
             drawFenceSegment(segment, terrainNode, offsetX, offsetY, offsetZ)
         end
     end
+end
+
+function MPTFencePreview.draw(toolkit)
+    local entry = toolkit.placeablesByRuntimeKey ~= nil and toolkit.placeablesByRuntimeKey[toolkit.selectedPlaceableRuntimeKey] or nil
+    MPTFencePreview.drawEntry(toolkit, entry)
 end
 
 function MPTFencePreview.ensureDrawListener(toolkit)
