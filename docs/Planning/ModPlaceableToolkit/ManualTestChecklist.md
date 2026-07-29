@@ -632,32 +632,37 @@ ________________________________________________________________________________
 
 ## T28 – Ausgewähltes Placeable sicher löschen
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
-- [ ] Ein temporär geladenes Mod-Placeable und ein entbehrliches echtes Preplaced-Placeable bestimmen.
-- [ ] Map-I3D und `placeables.xml` zusätzlich manuell sichern.
+- [x] Ein temporär geladenes Mod-Placeable und ein entbehrliches echtes Preplaced-Placeable bestimmen.
+- [x] Map-I3D und `placeables.xml` zusätzlich manuell sichern.
 
 Durchführung:
 
-- [ ] Temporäres Placeable im Toolkit auswählen und `Delete Selected Object` anklicken.
-- [ ] Name, `uniqueId` und XML-Index kontrollieren, zuerst abbrechen und danach erneut bestätigen.
-- [ ] Backup, XML, Tree, Vorschau und Konsole prüfen.
-- [ ] Den Vorgang mit dem entbehrlichen Preplaced-Placeable wiederholen und die Map speichern.
+- [x] Temporäres Placeable im Toolkit auswählen und `Delete Selected Object` anklicken.
+- [x] Name, `uniqueId` und XML-Index kontrollieren, zuerst abbrechen und danach erneut bestätigen.
+- [x] Backup, XML, Tree, Vorschau und Konsole prüfen.
+- [x] Den Vorgang mit dem entbehrlichen Preplaced-Placeable wiederholen und die Map speichern.
 
 Erwartetes Ergebnis:
 
-- [ ] Abbruch verändert weder XML noch Scenegraph.
-- [ ] Vor jeder bestätigten XML-Löschung wird genau ein zentrales Backup erstellt.
-- [ ] Genau der ausgewählte XML-Teilbaum wird entfernt; alle übrigen Einträge bleiben strukturell unverändert und rücken lückenlos nach.
-- [ ] Die temporäre Vorschau verschwindet nach dem Reload.
-- [ ] Beim Preplaced-Placeable werden XML-Eintrag und realer Scenegraph-Node samt Kindern entfernt.
-- [ ] Fehlende oder doppelte `uniqueId`s sowie ein nicht verfügbarer Preplaced-Node blockieren die Aktion vor dem Schreiben.
-- [ ] Nach Map-Save und GE-Neustart bleibt das gelöschte Preplaced-Placeable entfernt.
-- [ ] Im GE-Log treten keine neuen Lua-Fehler auf.
+- [x] Abbruch verändert weder XML noch Scenegraph.
+- [x] Vor jeder bestätigten XML-Löschung wird genau ein zentrales Backup erstellt.
+- [x] Genau der ausgewählte XML-Teilbaum wird entfernt; alle übrigen Einträge bleiben strukturell unverändert und rücken lückenlos nach.
+- [x] Die temporäre Vorschau verschwindet nach dem Reload.
+- [x] Beim Preplaced-Placeable werden XML-Eintrag und realer Scenegraph-Node samt Kindern entfernt.
+- [x] Fehlende oder doppelte `uniqueId`s sowie ein nicht verfügbarer Preplaced-Node blockieren die Aktion vor dem Schreiben.
+- [x] Nach Map-Save und GE-Neustart bleibt das gelöschte Preplaced-Placeable entfernt.
+- [x] Im GE-Log treten keine neuen Lua-Fehler auf.
 
 Bemerkungen:
+
+- Am 2026-07-29 vollständig bestanden. Abbruch, Backups, XML-Löschung,
+  lückenlos unveränderte Resteinträge, Preview-Reload und das Löschen eines
+  echten Preplaced-Nodes wurden bestätigt. Nach Map-Save und GE-Neustart blieb
+  das Preplaced-Placeable entfernt; es traten keine neuen Lua-Fehler auf.
 
 ________________________________________________________________________________
 
