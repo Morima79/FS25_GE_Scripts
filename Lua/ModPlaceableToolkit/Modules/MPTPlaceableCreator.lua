@@ -439,7 +439,7 @@ function MPTPlaceableCreator.addModPlaceableFromUI(toolkit)
         reportCreatorError(toolkit, "Add Mod Placeable failed", result)
         return false
     end
-    toolkit:setUIStatus("Added mod placeable " .. result.uniqueId)
+    toolkit:setUIStatusSilent("Added mod placeable " .. result.uniqueId)
     print(string.format(
         "ModPlaceableToolkit: added mod placeable '%s'; backup: %s",
         result.uniqueId,
@@ -583,7 +583,7 @@ function MPTPlaceableCreator.promptAddPreplacedPlaceable(toolkit, isReferenced)
             reportCreatorError(toolkit, "Add Placeable failed", nodeOrError)
             return
         end
-        toolkit:setUIStatus(string.format("Added preplaced %s (%s)", modeLabel, uniqueId))
+        toolkit:setUIStatusSilent(string.format("Added preplaced %s (%s)", modeLabel, uniqueId))
         print(string.format(
             "ModPlaceableToolkit: added preplaced %s '%s'; backup: %s",
             modeLabel,

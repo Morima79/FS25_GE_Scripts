@@ -1,14 +1,14 @@
 # ModPlaceableToolkit – Implementations-Statusbericht
 
-Stand: 2026-07-27
+Stand: 2026-07-29
 
 ## Kurzfazit
 
 Das ModPlaceableToolkit ist als Arbeitswerkzeug für bestehende `placeables.xml`-Einträge bereits weitgehend implementiert. Cache, temporärer Preview-Lifecycle, Pfad- und Parent-Auflösung, zentrale GUI, Transform-Sync, Backup, Validierung und Dependency-Abgleich sind im aktuellen Code vorhanden.
 
-Für einen belastbaren Version-1-Abschluss fehlt weniger Kernentwicklung als vielmehr der Feinschliff: die Abnahme der noch offenen Release-Fälle, konsistente Dokumentation und einige UX-/Fehlerbehandlungsdetails. T11–T14, T16–T21 und T23–T28 sind manuell bestanden; T15 bleibt bis zur optionalen Phase 6 nicht ausführbar. T22 muss nach einer Korrektur der Backup-Bereinigung erneut geprüft werden. T27 bestätigte am 2026-07-28 nach der rekursiven Filterkorrektur den Import ohne verschachtelte `farmId` sowie die Ergänzung fehlender Mod-Abhängigkeiten. T28 bestätigte am 2026-07-29 die sichere Löschung temporärer und echter Preplaced-Placeables inklusive Abbruch, Backup, XML-Nachverifikation und Persistenz nach GE-Neustart. Der erweiterte Smoke-Test lief am 2026-07-27 mit `22 bestanden, 0 fehlgeschlagen, 0 übersprungen`. T17 wurde am 2026-07-26 mit `FS25_openAirGarden` vollständig bestanden: Backup, neuer XML-Eintrag, Vorschau, Dependency, Transform-Sync, Wiederöffnungspfad und Ablehnung ausserhalb des Extract-Ordners waren korrekt. Die abgeschlossenen Nachtests von Referenz und Import bestätigten direktes XML-Speichern mit getrennten Backups, unveränderte bestehende Einträge, Cache-/Tree-Refresh, automatische Auswahl und `boughtWithFarmlandOverwrite=true` in beiden Modi. T20 bestätigte die vollständige Creator-Usability sowie die Ablehnung temporärer Toolkit- und bestehender Preplaced-Hierarchien als Parent. T21 bestätigte die Preplaced-Metadatensynchronisierung ohne Erzeugung von `position` oder `rotation`, T22 Backup-Ordner und Aufbewahrung und T25 den Schutz ungespeicherter Preview-Änderungen. Im aktuellen GE-Lauf traten keine neuen Lua-Fehler auf.
+Für einen belastbaren Version-1-Abschluss fehlt weniger Kernentwicklung als vielmehr der Feinschliff: die Abnahme der noch offenen Release-Fälle, konsistente Dokumentation und einige UX-/Fehlerbehandlungsdetails. T11–T14 und T16–T28 sind manuell bestanden; T15 bleibt bis zur optionalen Phase 6 nicht ausführbar. Der abschliessende Testlauf vom 2026-07-29 bestätigte alle 25 registrierten Tests einschliesslich Dependency-Abgleich, isolierter Test-Backups und Dependency-Aktualisierung beim Löschen. T27 bestätigte am 2026-07-28 nach der rekursiven Filterkorrektur den Import ohne verschachtelte `farmId` sowie die Ergänzung fehlender Mod-Abhängigkeiten. T28 bestätigte am 2026-07-29 die sichere Löschung temporärer und echter Preplaced-Placeables inklusive Abbruch, Backup, XML-Nachverifikation und Persistenz nach GE-Neustart. T17 wurde am 2026-07-26 mit `FS25_openAirGarden` vollständig bestanden: Backup, neuer XML-Eintrag, Vorschau, Dependency, Transform-Sync, Wiederöffnungspfad und Ablehnung ausserhalb des Extract-Ordners waren korrekt. Die abgeschlossenen Nachtests von Referenz und Import bestätigten direktes XML-Speichern mit getrennten Backups, unveränderte bestehende Einträge, Cache-/Tree-Refresh, automatische Auswahl und `boughtWithFarmlandOverwrite=true` in beiden Modi. T20 bestätigte die vollständige Creator-Usability sowie die Ablehnung temporärer Toolkit- und bestehender Preplaced-Hierarchien als Parent. T21 bestätigte die Preplaced-Metadatensynchronisierung ohne Erzeugung von `position` oder `rotation`, T22 Backup-Ordner und Aufbewahrung und T25 den Schutz ungespeicherter Preview-Änderungen. Im bestätigten GE-Lauf traten keine neuen Lua-Fehler auf.
 
-Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der letzte bestätigte Smoke-Test stammt vom 2026-07-27; T17–T26 sind vollständig bestanden.
+Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der letzte bestätigte Smoke-Test stammt vom 2026-07-29 und bestand alle 25 Tests einschliesslich des erweiterten Löschtests.
 
 ## Gesamtstatus
 
@@ -71,10 +71,10 @@ Einordnung: Der implementierte Kernumfang M1–M5 liegt nach Codeumfang grob bei
 - Pro konfiguriertem Backup-Ordner bleiben die zehn neuesten eindeutigen Toolkit-Backups erhalten. Nur der Bestand über zehn wird vom ältesten Eintrag aus gelöscht; das neue Backup ist geschützt und Aufräumfehler werden als Warnung protokolliert.
 - Neue Mod- und Preplaced-Placeables werden jeweils sofort nach einem Backup als einzelner Eintrag angefügt; bestehende Einträge werden anschliessend gegen den vorherigen Zustand geprüft.
 - Der Savegame-Import ergänzt nur in der Map-XML fehlende `uniqueId`s, kopiert die Sub-Tags vollständig und verifiziert bestehende sowie normalisierte importierte Einträge nach dem Schreiben. Die Savegame-Attribute `age`, `price` und `farmId` entfallen im gesamten importierten Teilbaum; dafür wird am Placeable-Wurzelknoten `boughtWithFarmlandOverwrite="true"` gesetzt. Nach erfolgreichem Import werden fehlende Mod-Abhängigkeiten in der `modDesc.xml` ergänzt. Fehlende oder doppelte IDs blockieren den Import.
-- Das ausgewählte Placeable kann nach Bestätigung und Backup anhand seiner eindeutigen `uniqueId` aus der Map-XML entfernt werden. Alle verbleibenden XML-Teilbäume werden nach dem Schreiben verifiziert; bei Preplaced-Placeables wird zusätzlich der echte Scenegraph-Node gelöscht.
+- Das ausgewählte Placeable kann nach Bestätigung und Backup anhand seiner eindeutigen `uniqueId` aus der Map-XML entfernt werden. Alle verbleibenden XML-Teilbäume werden nach dem Schreiben verifiziert; bei Mod-Placeables folgt ein Dependency-Abgleich, bei Preplaced-Placeables wird zusätzlich der echte Scenegraph-Node gelöscht.
 - Batch-Sync zählt `updated`, `unchanged`, `skipped` und `failed`.
 - Die Validierung ist read-only und meldet unter anderem fehlende/doppelte IDs, fehlende Mods, fehlende Previews, Transformabweichungen, verwaiste Vorschauen, temporäre Release-Nodes und Dependency-Probleme.
-- Fehlende Dependencies können ergänzt werden; ungenutzte Dependencies werden nur gemeldet und beibehalten. Die eigene Map-Mod-ID wird ausgeschlossen.
+- Fehlende Dependencies werden ergänzt; ungenutzte, doppelte und die eigene Map-Mod-Dependency werden beim expliziten Abgleich entfernt.
 
 ## Test- und Nachweisstand
 
@@ -97,14 +97,14 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T11: **manuell bestanden** – temporäre Vorschauen wurden vollständig entfernt; echte `preplaced_*`-Nodes und `placeables.xml` blieben unverändert.
 - T12: **am 2026-07-20 manuell bestanden** – der temporäre Preview-Root wurde nicht in der Map-I3D gespeichert.
 - T13: **manuell bestanden** – die fehlende Dependency wurde genau einmal ergänzt, die eigene Map ausgeschlossen und die XML blieb gültig.
-- T14: **manuell bestanden** – die ungenutzte Dependency wurde nur gewarnt und unverändert beibehalten.
+- T14: **am 2026-07-29 bestanden** – die Validierung warnt weiterhin vor ungenutzten Dependencies; `Update Dependencies` entfernt sie und behält benötigte Einträge eindeutig bei.
 - T15: Debug-Listener bei Clear/Close entfernen; erst nach Implementierung von Phase 6 ausführbar. Der zuvor möglicherweise als T15 gedachte ZIP-Extraktionstest entfällt, weil ZIP-Unterstützung nicht mehr zum Funktionsumfang gehört.
 - T16: **am 2026-07-24 bestanden** – normale Zaun- und Stallzaun-Vorschauen folgen unebenem Terrain; XML- und Steuerpunktdaten bleiben von der Renderanpassung unberührt.
 - T17: **am 2026-07-26 vollständig bestanden** – Backup, neuer XML-Eintrag, Vorschau, Dependency, Transform-Sync, Wiederöffnungspfad und Ablehnung ausserhalb des Extract-Ordners waren korrekt.
 - T18/T19: **am 2026-07-26 vollständig bestanden** – direkter XML-Save, getrennte Backups, unveränderte bestehende Einträge, Tree-Refresh, automatische Auswahl und `boughtWithFarmlandOverwrite=true` sind in beiden Modi korrekt; ohne genau einen ausgewählten Parent wird kein Placeable erstellt.
 - T20: **vollständig bestanden** – XML-Reihenfolge, getrennte Creator-Pfade samt Fallbacks, reduzierte Erfolgs- und Bestätigungsdialoge, Statusmeldungen, einmalige rote Creator-Fehlerausgabe sowie die Parent-Sperre für temporäre Toolkit- und bestehende Preplaced-Hierarchien sind bestätigt.
 - T21: **vollständig bestanden** – `boughtWithFarmlandOverwrite` wird mit Backup synchronisiert; im `isPreplaced="true"`-Eintrag werden weder `position` noch `rotation` angelegt.
-- T22: **Nachtest offen** – der ursprüngliche Test bestand am 2026-07-26. Nach der Meldung einer zu umfangreichen Löschung wurde die Bereinigung auf eindeutige Pfade, korrekte Zeitstempel-/Suffixsortierung und exakt `Anzahl − 10` älteste Dateien gehärtet.
+- T22: **am 2026-07-29 bestanden** – der Backup-Prozess behält genau zehn Dateien. Schreibende Smoke-Tests verwenden nun eigene temporäre Backup-Ordner; der erfolgreiche Nachtest veränderte die Benutzer-Backups nicht.
 - T23: **am 2026-07-25 bestanden** – Tree-Aufbau, kompakte Preview-Namen, Preplaced-Parent-Gruppierung und Toolkit → Scenegraph wurden im GE bestätigt. Scenegraph → Toolkit verwendet einen änderungsbasierten Selection-Monitor; der Nachtest bestätigte Placeables und Fencepoints ohne String-/Pointer-Fehler.
 - T24: **am 2026-07-25 bestanden** – Fence-Umrandung, Validierung ohne False Positives und die detaillierte `TRANSFORM_CHANGED`-Warnung nach einer echten Placeable-Änderung wurden im GE bestätigt.
 - T25: **vollständig bestanden** – rohe und bereits übernommene Fencepoint-Änderungen sowie Placeable-Transforms werden vor Clear und Close geschützt; Speichern und Verwerfen, Backup, Validierung nach Clear, Preplaced-Indexierung und sicherer Reload mit Auswahlwiederherstellung sind bestätigt.
@@ -139,7 +139,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 ### Sprint A – Release-Sicherheit und Wahrheit in der Doku (0,5–1,5 Tage)
 
 - Testnummerierung T01–T28 beibehalten; der Debug-Listener-Test ist T15, die terrainadaptive Zaunvorschau T16, die Creator-Usability T20, Preplaced-Sperre und Backup-Aufbewahrung T21/T22, Tree-/Scenegraph-Synchronisierung T23, Fence-Draw-/Transformvalidierung T24, Schutz ungespeicherter Preview-Änderungen T25, direktes Multi-Fence-Speichern T26, der Savegame-Import T27 und das Löschen eines ausgewählten Placeables T28.
-- Die bestandenen T11 und T13–T14 im GE-Testskript ergänzen, soweit automatisierbar.
+- Die bestandenen T11 und T13–T14 im GE-Testskript beibehalten.
 - Den bestandenen manuellen I3D-Persistenztest T12 im Testprotokoll führen.
 - Szenarien, README und tatsächliche Resultate synchronisieren.
 - Akzeptanz: reproduzierbarer Lauf mit 0 Fehlern und dokumentierten XML-/I3D-Diffs.

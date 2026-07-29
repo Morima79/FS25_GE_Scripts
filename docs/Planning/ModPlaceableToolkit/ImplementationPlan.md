@@ -376,7 +376,7 @@ Die Tests müssen im GIANTS Editor mit einer versionierten Test-Map und einer Ko
 | T11 | Clear Preview Nodes | Preview-Root weg, XML und `preplaced_*` unverändert |
 | T12 | I3D speichern bei Preview-Root | temporärer Root nicht gespeichert |
 | T13 | fehlende Dependency beim Import | Dependency ergänzt, eigene Map ausgeschlossen |
-| T14 | ungenutzte Dependency | Warnung, keine automatische Löschung |
+| T14 | ungenutzte Dependency | Warnung in der Validierung; `Update Dependencies` entfernt den Eintrag |
 | T15 | Debug Draw an, dann Clear/Close | Listener sicher entfernt |
 | T16 | Zaunvorschau auf unebenem Terrain | Pfosten, Panels und Gates terrainadaptiv; XML unverändert |
 | T17 | Mod-Placeable aus entpacktem Mod hinzufügen | Backup, neuer XML-Eintrag, Dependency und temporäre Vorschau korrekt |

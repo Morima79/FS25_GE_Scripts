@@ -776,22 +776,29 @@ function ModPlaceableToolkit:importSavegamePlaceablesFromUI()
         end
         self:reloadFromUI()
         local dependencyStatus = result.dependencySummary ~= nil
-            and string.format("; dependencies added: %d", result.dependencySummary.added)
+            and string.format(
+                "; dependencies added: %d, removed: %d",
+                result.dependencySummary.added,
+                result.dependencySummary.removed or 0
+            )
             or "; dependency update failed"
-        self:setUIStatus(string.format(
+        self:setUIStatusSilent(string.format(
             "Imported %d savegame placeable(s); %d already existed%s",
             result.imported,
             result.existing,
             dependencyStatus
         ))
         print(string.format(
-            "ModPlaceableToolkit: imported %d savegame placeable(s); %d existing; backup: %s; dependencies added: %s",
+            "ModPlaceableToolkit: imported %d savegame placeable(s); %d existing; backup: %s; dependencies added: %s; removed: %s",
             result.imported,
             result.existing,
             tostring(result.backupFilename),
             result.dependencySummary ~= nil
                 and tostring(result.dependencySummary.added)
-                or ("failed (" .. tostring(result.dependencyError) .. ")")
+                or ("failed (" .. tostring(result.dependencyError) .. ")"),
+            result.dependencySummary ~= nil
+                and tostring(result.dependencySummary.removed or 0)
+                or "n/a"
         ))
     end)
     return true
@@ -876,12 +883,15 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI()
         end
 
         self:reloadFromUI()
-        self:setUIStatus(string.format("Deleted placeable '%s'", tostring(name)))
+        self:setUIStatusSilent(string.format("Deleted placeable '%s'", tostring(name)))
         print(string.format(
-            "ModPlaceableToolkit: deleted placeable '%s' (uniqueId=%s); backup: %s",
+            "ModPlaceableToolkit: deleted placeable '%s' (uniqueId=%s); backup: %s; dependencies removed: %s",
             tostring(name),
             tostring(entry.uniqueId),
-            tostring(result.backupFilename)
+            tostring(result.backupFilename),
+            result.dependencySummary ~= nil
+                and tostring(result.dependencySummary.removed or 0)
+                or (result.dependencyError ~= nil and ("failed (" .. tostring(result.dependencyError) .. ")") or "n/a")
         ))
     end)
     return true
@@ -2811,67 +2821,64 @@ function ModPlaceableToolkit:CheckDependencies(options)
         depRoot = "dependencies"
     end
 
-    -- 4) Existierende Dependencies lesen (inkl. Key + Index)
-    local existing = {}
+    -- 4) Existierende Dependencies in ihrer bisherigen Reihenfolge lesen
     local depEntries = {}
 
     if md:hasProperty(depRoot) then
         for _, dkey in md:iterator(depRoot .. ".dependency") do
             local name = md:getString(dkey)
-            if not string.isNilOrWhitespace(name) then
-                existing[name] = (existing[name] or 0) + 1
-                table.insert(depEntries, {
-                    key = dkey,
-                    name = name,
-                    idx = tonumber(dkey:match("%((%d+)%)"))
-                })
-            end
+            table.insert(depEntries, {
+                key = dkey,
+                name = name
+            })
         end
     end
 
-    -- 5) Ungenutzte Dependencies nur melden und unverändert behalten
-    local unused = {}
+    -- 5) Benötigte bestehende Dependencies behalten; ungenutzte und doppelte entfernen
+    local desiredDependencies = {}
+    local desiredSet = {}
+    local removedNames = {}
     for _, e in ipairs(depEntries) do
-        if not requiredMods[e.name] then
-            table.insert(unused, e.name)
+        if not string.isNilOrWhitespace(e.name) and requiredMods[e.name] and not desiredSet[e.name] then
+            desiredSet[e.name] = true
+            table.insert(desiredDependencies, e.name)
+        else
+            table.insert(removedNames, tostring(e.name or ""))
         end
     end
 
-    -- 6) Aktuellen Stand nach dem Löschen neu einlesen (für korrekten Append-Index)
-    local currentSet = {}
-    local count = 0
-
-    if md:hasProperty(depRoot) then
-        for _, dkey in md:iterator(depRoot .. ".dependency") do
-            local name = md:getString(dkey)
-            if not string.isNilOrWhitespace(name) then
-                currentSet[name] = true
-                count = count + 1
-            end
-        end
-    end
-
-    -- 7) Hinzufügen: fehlende requiredMods ans Ende hängen
-    local added = 0
+    -- 6) Fehlende Dependencies deterministisch am Ende ergänzen
+    local missing = {}
     for modName, _ in pairs(requiredMods) do
-        if not currentSet[modName] then
-            md:setString(string.format("%s.dependency(%d)", depRoot, count), modName)
-            count = count + 1
-            added = added + 1
+        if not desiredSet[modName] then
+            table.insert(missing, modName)
         end
     end
+    table.sort(missing)
 
-    md:save()
+    for _, modName in ipairs(missing) do
+        desiredSet[modName] = true
+        table.insert(desiredDependencies, modName)
+    end
+
+    local added = #missing
+    local removed = #removedNames
+    if added > 0 or removed > 0 then
+        for index = #depEntries, 1, -1 do
+            md:removeProperty(depEntries[index].key)
+        end
+        for index, modName in ipairs(desiredDependencies) do
+            md:setString(string.format("%s.dependency(%d)", depRoot, index - 1), modName)
+        end
+        md:save()
+    end
     md:delete()
 
-    for _, modName in ipairs(unused) do
-        printWarning("CheckDependencies: Unused dependency retained: " .. tostring(modName))
-    end
-    print(string.format("CheckDependencies: modDesc.xml aktualisiert. Added=%d Unused=%d (%s)", added, #unused, modDescFilename))
+    print(string.format("CheckDependencies: modDesc.xml abgeglichen. Added=%d Removed=%d (%s)", added, removed, modDescFilename))
     if not options.suppressMessage and MessageBox ~= nil then
-        MessageBox.show("CheckDependencies", string.format("modDesc.xml Dependencies geprüft.\nHinzugefügt: %d\nUngenutzt (beibehalten): %d", added, #unused))
+        MessageBox.show("CheckDependencies", string.format("modDesc.xml Dependencies abgeglichen.\nHinzugefügt: %d\nEntfernt: %d", added, removed))
     end
-    return {added = added, unused = #unused, filename = modDescFilename}
+    return {added = added, removed = removed, unused = removed, filename = modDescFilename}
 end
 
 ModPlaceableToolkit.new()

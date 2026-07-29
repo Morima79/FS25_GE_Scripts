@@ -93,7 +93,7 @@ local function scanDependencies(toolkit, result)
         if not existing[modName] then addIssue(result, "error", "MISSING_DEPENDENCY", "Missing dependency: " .. modName) end
     end
     for modName, _ in pairs(existing) do
-        if not required[modName] then addIssue(result, "warning", "UNUSED_DEPENDENCY", "Unused dependency retained: " .. modName) end
+        if not required[modName] then addIssue(result, "warning", "UNUSED_DEPENDENCY", "Unused dependency: " .. modName) end
     end
 end
 

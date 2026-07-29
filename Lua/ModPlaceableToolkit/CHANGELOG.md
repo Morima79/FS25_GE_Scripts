@@ -2,6 +2,13 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-07-29
+
+- **Fixed:** Erfolgreiches Hinzufügen, Importieren und Löschen erzeugt neben der Statuszeile nur noch eine detaillierte Konsolenausgabe.
+- **Fixed:** Schreibende Smoke-Tests verwenden eigene temporäre Backup-Ordner und lösen keine Aufbewahrungsbereinigung im konfigurierten Benutzerordner mehr aus.
+- **Changed:** `Update Dependencies` ergänzt fehlende und entfernt ungenutzte, doppelte sowie die eigene Map-Mod-Dependency.
+- **Changed:** Nach dem Löschen eines Mod-Placeables werden die Dependencies abgeglichen und nicht mehr benötigte Mod-Einträge entfernt.
+
 ## 2026-07-28
 
 - **Added:** `Delete Selected Object` entfernt das ausgewählte Placeable nach Bestätigung, Backup, Konfliktprüfung und vollständiger Nachverifikation aus der Map-XML. Bei Preplaced-Placeables wird zusätzlich der reale Scenegraph-Node gelöscht.

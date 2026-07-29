@@ -252,7 +252,7 @@ Behalten: eigener vollständiger Check, der auch überflüssige Dependencies ent
 Ergänzen:
 
 - Beim Import eines Mod-Placeables sofort Dependency adden.
-- Warnen statt automatisch löschen, wenn nicht sicher ist, ob Dependency für etwas anderes gebraucht wird.
+- Ungenutzte und doppelte Dependencies beim expliziten Abgleich entfernen.
 - Eigene Map-Mod-Dependency niemals hinzufügen.
 
 Priorität: mittel  
