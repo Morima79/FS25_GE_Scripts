@@ -688,12 +688,68 @@ function MPTTest:testConfiguredBackupFolderAndRetention()
     if not ok then error(err, 0) end
 end
 
+function MPTTest:testDependencySynchronization(toolkit)
+    local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    local testFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_dependency_sync_" .. suffix)
+    local placeablesFilename = testFolder .. "placeables.xml"
+    local modDescFilename = testFolder .. "modDesc.xml"
+    local ownModName = testFolder:gsub("/+$", ""):match("([^/]+)$")
+    local originalPlaceablesFilename = toolkit.settings.placeablesConfigFilename
+    local originalModDescFilename = toolkit.settings.modDescFilename
+    createFolder(testFolder)
+
+    local ok, err = pcall(function()
+        local placeables = XMLFile.create("mptDependencyPlaceables", placeablesFilename, "placeables")
+        assertTrue(placeables ~= nil, "Could not create dependency placeables fixture")
+        placeables:setString("placeables.placeable(0)#modName", "FS25_RequiredExisting")
+        placeables:setString("placeables.placeable(1)#modName", "FS25_RequiredNew")
+        placeables:save()
+        placeables:delete()
+
+        local modDesc = XMLFile.create("mptDependencyModDesc", modDescFilename, "modDesc")
+        assertTrue(modDesc ~= nil, "Could not create dependency modDesc fixture")
+        modDesc:setString("modDesc.dependencies.dependency(0)", "FS25_RequiredExisting")
+        modDesc:setString("modDesc.dependencies.dependency(1)", "FS25_Unused")
+        modDesc:setString("modDesc.dependencies.dependency(2)", "FS25_RequiredExisting")
+        modDesc:setString("modDesc.dependencies.dependency(3)", ownModName)
+        modDesc:save()
+        modDesc:delete()
+
+        toolkit.settings.placeablesConfigFilename = placeablesFilename
+        toolkit.settings.modDescFilename = modDescFilename
+
+        local result = toolkit:CheckDependencies({suppressMessage = true})
+        assertTrue(result ~= nil, "Dependency synchronization returned no result")
+        assertEqual(result.added, 1, "Dependency synchronization added the wrong number of dependencies")
+        assertEqual(result.removed, 3, "Dependency synchronization removed the wrong number of dependencies")
+
+        local verify = XMLFile.load("mptDependencyVerify", modDescFilename)
+        assertTrue(verify ~= nil, "Could not verify synchronized dependencies")
+        assertEqual(verify:getNumOfElements("modDesc.dependencies.dependency"), 2, "Dependency synchronization kept an unexpected number of entries")
+        assertEqual(verify:getString("modDesc.dependencies.dependency(0)"), "FS25_RequiredExisting", "Existing required dependency changed position")
+        assertEqual(verify:getString("modDesc.dependencies.dependency(1)"), "FS25_RequiredNew", "Missing dependency was not appended")
+        verify:delete()
+
+        local repeated = toolkit:CheckDependencies({suppressMessage = true})
+        assertEqual(repeated.added, 0, "Repeated dependency synchronization added another entry")
+        assertEqual(repeated.removed, 0, "Repeated dependency synchronization removed another entry")
+    end)
+
+    toolkit.settings.placeablesConfigFilename = originalPlaceablesFilename
+    toolkit.settings.modDescFilename = originalModDescFilename
+    deleteTestFolderFiles(testFolder)
+    if not ok then error(err, 0) end
+end
+
 function MPTTest:testAddMissingUniqueIds(toolkit)
     local testSuffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
     local filename = getAppDataPath() .. "mpt_missing_unique_ids_test_" .. testSuffix .. ".xml"
+    local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_missing_unique_ids_backups_" .. testSuffix)
     local backupFilename = nil
+    createFolder(backupFolder)
     local original = {
         filename = toolkit.settings.placeablesConfigFilename,
+        backupFolder = toolkit.settings.backupFolder,
         placeablesCache = toolkit.placeablesCache,
         placeablesByUniqueId = toolkit.placeablesByUniqueId,
         placeablesByRuntimeKey = toolkit.placeablesByRuntimeKey,
@@ -719,6 +775,7 @@ function MPTTest:testAddMissingUniqueIds(toolkit)
         local cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
         assertTrue(loaded, "Could not load missing-ID test cache")
         toolkit.settings.placeablesConfigFilename = filename
+        toolkit.settings.backupFolder = backupFolder
         toolkit.placeablesCache = cache.placeablesCache
         toolkit.placeablesByUniqueId = cache.placeablesByUniqueId
         toolkit.placeablesByRuntimeKey = cache.placeablesByRuntimeKey
@@ -744,6 +801,7 @@ function MPTTest:testAddMissingUniqueIds(toolkit)
     end)
 
     toolkit.settings.placeablesConfigFilename = original.filename
+    toolkit.settings.backupFolder = original.backupFolder
     toolkit.placeablesCache = original.placeablesCache
     toolkit.placeablesByUniqueId = original.placeablesByUniqueId
     toolkit.placeablesByRuntimeKey = original.placeablesByRuntimeKey
@@ -752,14 +810,18 @@ function MPTTest:testAddMissingUniqueIds(toolkit)
     toolkit.previewNodesByUniqueId = original.previewNodesByUniqueId
     toolkit.previewNodesByRuntimeKey = original.previewNodesByRuntimeKey
     deleteTestFiles({filename, backupFilename})
+    deleteTestFolderFiles(backupFolder)
     if not ok then error(err, 0) end
 end
 
 function MPTTest:testFencePointXmlSafety(toolkit)
     local testSuffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
     local filename = getAppDataPath() .. "mpt_fence_points_test_" .. testSuffix .. ".xml"
+    local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_fence_points_backups_" .. testSuffix)
     local filesToDelete = {filename}
     local originalFilename = toolkit.settings.placeablesConfigFilename
+    local originalBackupFolder = toolkit.settings.backupFolder
+    createFolder(backupFolder)
     local ok, err = pcall(function()
         local xmlFile = XMLFile.create("mptFencePointSafety", filename, "placeables")
         assertTrue(xmlFile ~= nil, "Could not create fence-point test XML")
@@ -811,6 +873,7 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         entry.fenceControlPoints[3].position = "5.000 0.000 0.000"
         entry.fenceControlPoints[4].position = "7.000 0.000 0.000"
         toolkit.settings.placeablesConfigFilename = filename
+        toolkit.settings.backupFolder = backupFolder
 
         local saved, result = toolkit:saveFencePointsToXml(entry, false)
         assertTrue(saved, "Fence-point save failed: " .. tostring(result))
@@ -905,7 +968,9 @@ function MPTTest:testFencePointXmlSafety(toolkit)
     end)
 
     toolkit.settings.placeablesConfigFilename = originalFilename
+    toolkit.settings.backupFolder = originalBackupFolder
     deleteTestFiles(filesToDelete)
+    deleteTestFolderFiles(backupFolder)
     if not ok then error(err, 0) end
 end
 
@@ -1861,6 +1926,8 @@ function MPTTest:testSelectedPlaceableDeletion(toolkit)
     local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_placeable_delete_backups_" .. suffix)
     local backupFilename = nil
     local originalBackupFolder = toolkit.settings.backupFolder
+    local originalCheckDependencies = toolkit.CheckDependencies
+    local dependencyUpdateCount = 0
     createFolder(backupFolder)
 
     local ok, err = pcall(function()
@@ -1870,6 +1937,7 @@ function MPTTest:testSelectedPlaceableDeletion(toolkit)
         xmlFile:setString("placeables.placeable(0)#uniqueId", "mptDeleteKeepBefore")
         xmlFile:setString("placeables.placeable(0)#filename", "$mapdir$/keepBefore.xml")
         xmlFile:setString("placeables.placeable(1)#uniqueId", "mptDeleteTarget")
+        xmlFile:setString("placeables.placeable(1)#modName", "FS25_DeleteTarget")
         xmlFile:setString("placeables.placeable(1)#filename", "$moddir$FS25_DeleteTarget/placeable.xml")
         xmlFile:setString("placeables.placeable(1).productionPoint.storage#capacity", "12345")
         xmlFile:setString("placeables.placeable(2)#uniqueId", "mptDeleteKeepAfter")
@@ -1882,10 +1950,19 @@ function MPTTest:testSelectedPlaceableDeletion(toolkit)
         assertTrue(plan ~= nil, "Placeable deletion analysis failed: " .. tostring(planError))
         assertEqual(plan.sourceCount, 3, "Placeable deletion source count differs")
         assertEqual(plan.targetEntry.index, 1, "Placeable deletion selected the wrong XML entry")
+        assertEqual(plan.targetEntry.modName, "FS25_DeleteTarget", "Placeable deletion did not retain the target modName")
 
         toolkit.settings.backupFolder = backupFolder
+        toolkit.CheckDependencies = function(_, options)
+            assertTrue(options ~= nil and options.suppressMessage, "Placeable deletion dependency update was not silent")
+            dependencyUpdateCount = dependencyUpdateCount + 1
+            return {added = 0, removed = 1, filename = "D:/MPTMap/modDesc.xml"}
+        end
         local deleted, result = MPTPlaceableDeleter.execute(toolkit, plan)
         assertTrue(deleted, "Placeable deletion failed: " .. tostring(result))
+        assertEqual(dependencyUpdateCount, 1, "Placeable deletion did not update dependencies exactly once")
+        assertTrue(result.dependencySummary ~= nil and result.dependencySummary.removed == 1, "Placeable deletion dependency result is missing")
+        assertTrue(result.dependencyError == nil, "Successful placeable deletion dependency update reported an error")
         backupFilename = result.backupFilename
         assertTrue(not string.isNilOrWhitespace(backupFilename) and fileExists(backupFilename), "Placeable deletion backup is missing")
 
@@ -1911,6 +1988,7 @@ function MPTTest:testSelectedPlaceableDeletion(toolkit)
     end)
 
     toolkit.settings.backupFolder = originalBackupFolder
+    toolkit.CheckDependencies = originalCheckDependencies
     deleteTestFiles({filename, backupFilename})
     deleteTestFolderFiles(backupFolder)
     if not ok then error(err, 0) end
@@ -2150,6 +2228,9 @@ function MPTTest:start()
     end)
     self:run("Configured backup folder and retention", function()
         return self:testConfiguredBackupFolderAndRetention()
+    end)
+    self:run("Dependency synchronization adds missing and removes unused entries", function()
+        return self:testDependencySynchronization(toolkit)
     end)
     self:run("Add missing unique IDs with XML safety checks", function()
         return self:testAddMissingUniqueIds(toolkit)

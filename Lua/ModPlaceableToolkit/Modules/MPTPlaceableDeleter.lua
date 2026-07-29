@@ -72,6 +72,7 @@ local function readState(filename, handleName)
                 index = index,
                 key = key,
                 uniqueId = uniqueId,
+                modName = getXMLString(xmlId, key .. "#modName"),
                 snapshot = readElementSnapshot(xmlId, key)
             }
             table.insert(state.entries, entry)
@@ -185,10 +186,33 @@ function MPTPlaceableDeleter.execute(toolkit, plan)
         return rollback("Selected uniqueId still exists after deletion")
     end
 
+    local dependencySummary = nil
+    local dependencyError = nil
+    if not isBlank(plan.targetEntry.modName) then
+        if toolkit.CheckDependencies == nil then
+            dependencyError = "Dependency update is not available"
+        else
+            local dependencyOk, dependencyResult = pcall(
+                toolkit.CheckDependencies,
+                toolkit,
+                {suppressMessage = true}
+            )
+            if dependencyOk and dependencyResult ~= nil then
+                dependencySummary = dependencyResult
+            elseif dependencyOk then
+                dependencyError = "Dependency update returned no result"
+            else
+                dependencyError = tostring(dependencyResult)
+            end
+        end
+    end
+
     return true, {
         removed = 1,
         backupFilename = backupFilename,
-        removedIndex = plan.targetEntry.index
+        removedIndex = plan.targetEntry.index,
+        dependencySummary = dependencySummary,
+        dependencyError = dependencyError
     }
 end
 

@@ -35,7 +35,7 @@ Die folgenden Szenarien beschreiben den vorgesehenen Arbeitsablauf. Die Smoke-Te
 
 ## Sprint-1-Smoke-Tests
 
-Letzter Lauf: 2026-07-25 mit `FS25_TestMapA` – 17 bestanden, 0 fehlgeschlagen, 1 übersprungen. Geprüft wurden T01–T04, die automatische `modDesc.xml`-/`placeables.xml`-Erkennung, die Cache-Konsistenz, die Pfad-, Parent- und `i3dMappings`-Auflösung, das Phase-4-UI-Modell, das Zaun-Steuerpunktmodell samt auswahlunabhängiger Bewegungserkennung, Runtime-Schlüssel und Preplaced-Erkennung, die Phase-5-Validierung und XML-Sicherheit, der Preplaced-Metadaten-Sync, der konfigurierte Backup-Ordner mit Aufbewahrung, das sichere Ergänzen fehlender `uniqueId`s sowie das Speichern einzelner und mehrerer `newFence`-/`husbandryFence`-Gruppen mit Backup und Konfliktprüfung. Der temporäre Preview-Lifecycle wurde wegen vorhandener Benutzer-Previews erwartungsgemäss übersprungen.
+Letzter Lauf: 2026-07-29 – alle 25 Tests bestanden. Geprüft wurden der vollständige Dependency-Abgleich, isolierte Backup-Ordner für schreibende Tests ohne Veränderung der konfigurierten Benutzer-Backups sowie die Dependency-Aktualisierung nach dem Löschen eines Mod-Placeables.
 
 Fence-Abnahme vom 2026-07-22: Die drei `newFence`-Einträge `placeable:3`, `placeable:59` und `placeable:74` wurden mit insgesamt zehn Segmenten erfolgreich als temporäre Vorschau geladen. Der Transform-Sync einer Fence-Vorschau wurde erwartungsgemäss blockiert; anschliessend liefen alle 13 Smoke-Tests ohne Fehler oder Übersprünge.
 

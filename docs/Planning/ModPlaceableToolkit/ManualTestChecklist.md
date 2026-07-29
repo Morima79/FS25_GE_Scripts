@@ -1,6 +1,6 @@
 # ModPlaceableToolkit – manuelle Testcheckliste
 
-Stand: 2026-07-25
+Stand: 2026-07-29
 
 Diese Checkliste enthält die Tests, die im GIANTS Editor manuell durchgeführt oder abschließend manuell bestätigt werden sollen. Automatisierte Smoke-Tests T01–T10 bleiben in `Lua/Testing/Test.lua` und `Lua/ModPlaceableToolkit/Scenarios.md` dokumentiert.
 
@@ -81,7 +81,7 @@ Durchführung:
 
 - [x] Toolkit neu laden.
 - [x] `Validate` ausführen und die fehlende Dependency im Report bestätigen.
-- [x] `Dependencies` ausführen.
+- [x] `Update Dependencies` ausführen.
 - [x] `modDesc.xml` kontrollieren.
 
 Erwartetes Ergebnis:
@@ -98,7 +98,7 @@ ________________________________________________________________________________
 
 ________________________________________________________________________________
 
-## T14 – Ungenutzte Dependency beibehalten
+## T14 – Ungenutzte Dependency entfernen
 
 Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
@@ -111,17 +111,22 @@ Durchführung:
 
 - [x] `Validate` ausführen.
 - [x] Warnung `UNUSED_DEPENDENCY` kontrollieren.
-- [x] `Dependencies` ausführen.
+- [x] `Update Dependencies` ausführen.
 - [x] `modDesc.xml` vergleichen.
 
 Erwartetes Ergebnis:
 
 - [x] Die ungenutzte Dependency wird als Warnung gemeldet.
-- [x] Die ungenutzte Dependency wird nicht automatisch entfernt.
-- [x] Andere Dependencies bleiben unverändert.
+- [x] `Update Dependencies` entfernt genau die ungenutzte Dependency.
+- [x] Benötigte Dependencies bleiben eindeutig und unverändert erhalten.
 - [x] `modDesc.xml` bleibt gültig.
 
 Bemerkungen:
+
+- Der frühere Test bestand mit der damaligen Vorgabe, ungenutzte Dependencies
+  beizubehalten. Am 2026-07-29 wurde gemeldet, dass der nun erwartete Abgleich
+  diese Einträge nicht entfernt. Die Implementierung wurde angepasst; der
+  anschliessende Testlauf mit allen 25 registrierten Tests war erfolgreich.
 
 ________________________________________________________________________________
 
@@ -387,7 +392,7 @@ ________________________________________________________________________________
 
 ## T22 – Backup-Ordner und Aufbewahrung
 
-Status: [ ] bestanden  [x] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
@@ -402,7 +407,7 @@ Durchführung:
 Erwartetes Ergebnis:
 
 - [x] Das neue Backup liegt im gewählten Ordner und ist eine vollständige Kopie der Ausgangs-XML.
-- [!] Nach dem Speichern bleiben genau die zehn neuesten Toolkit-Backups erhalten.
+- [x] Nach dem Speichern bleiben genau die zehn neuesten Toolkit-Backups erhalten.
 - [x] Andere Dateinamen und Unterordner werden nicht gelöscht.
 - [x] Ohne gespeicherten Backup-Ordner wird das Verzeichnis der aktiven Map-`placeables.xml` angezeigt und verwendet.
 - [x] Die gespeicherte Fensterhöhe bleibt nach Schliessen und erneutem Öffnen unverändert.
@@ -412,8 +417,12 @@ Bemerkungen:
 - Am 2026-07-26 vollständig bestanden.
 - Am 2026-07-28 wurde eine zu umfangreiche Löschung gemeldet. Die Bereinigung
   wurde auf eindeutige Pfade, korrekte Zeitstempel-/Suffixsortierung und exakt
-  die über zehn hinausgehenden ältesten Dateien gehärtet. Der GE-Nachtest ist
-  offen.
+  die über zehn hinausgehenden ältesten Dateien gehärtet. Der GE-Nachtest war
+  danach offen.
+- Am 2026-07-29 wurde der eigentliche Backup-Prozess mit zehn verbleibenden
+  Backups bestätigt. Das Smoke-Testskript erzeugte jedoch vier Fence-Backups im
+  konfigurierten Benutzerordner und löste dadurch dessen Aufbewahrung aus. Die
+  Test-Backups wurden isoliert; der anschliessende Testlauf war erfolgreich.
 
 ________________________________________________________________________________
 
@@ -663,6 +672,9 @@ Bemerkungen:
   lückenlos unveränderte Resteinträge, Preview-Reload und das Löschen eines
   echten Preplaced-Nodes wurden bestätigt. Nach Map-Save und GE-Neustart blieb
   das Preplaced-Placeable entfernt; es traten keine neuen Lua-Fehler auf.
+- Danach wurde der Löschworkflow um den Dependency-Abgleich für Mod-Placeables
+  erweitert. Der automatisierte Löschtest prüft diesen Aufruf nun mit; der
+  erneute Testlauf war erfolgreich.
 
 ________________________________________________________________________________
 
