@@ -134,21 +134,45 @@ ________________________________________________________________________________
 
 ## T15 – Debug-Listener bei Clear und Close entfernen
 
-Status: [-] nicht ausführbar – Phase 6 noch nicht implementiert
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Der Debug-Listener-Test bleibt T15. Der frühere ZIP-Extraktionstest entfällt, weil ZIP-Unterstützung nicht mehr zum Funktionsumfang gehört; T16 deckt neu die terrainadaptive Zaunvorschau ab.
 
-Nach Implementierung von Phase 6 prüfen:
+Phase 6 ist implementiert; im GIANTS Editor prüfen:
 
-- [ ] Debug Draw aktivieren.
-- [ ] `Clear Preview Nodes` ausführen.
-- [ ] Prüfen, dass keine Boxen, Labels oder Linien weiter gezeichnet werden.
-- [ ] Neue Vorschau laden und Debug Draw erneut aktivieren.
-- [ ] Toolkit-Fenster schließen.
-- [ ] Prüfen, dass der Draw-Listener entfernt wurde und keine GE-Fehler auftreten.
-- [ ] Toolkit erneut öffnen und prüfen, dass genau ein Listener aktiv ist.
+- [x] Debug Draw aktivieren.
+- [x] Prüfen, dass normale und echte Preplaced-Gebäude eine passende rote OBB mit Placeable-Namen erhalten.
+- [x] Prüfen, dass der ausgewählte Gebäude-Eintrag grün hervorgehoben wird.
+- [x] Prüfen, dass normale Zäune und Stallzäune die terrainadaptive cyan-blaue Segmentumrandung statt einer Gesamt-OBB verwenden.
+- [x] Prüfen, dass Zäune und RiceFields keine gelbe Linie vom Kartenursprung erhalten.
+- [x] `Clear Preview Nodes` ausführen.
+- [x] Prüfen, dass keine Boxen, Labels oder Linien weiter gezeichnet werden.
+- [x] Neue Vorschau laden und Debug Draw erneut aktivieren.
+- [x] Toolkit-Fenster schließen.
+- [x] Prüfen, dass der Draw-Listener entfernt wurde und keine GE-Fehler auftreten.
+- [x] Toolkit erneut öffnen und prüfen, dass genau ein Listener aktiv ist.
 
 Bemerkungen:
+
+- Am 2026-07-29 bestanden. Debug-Darstellung, Auswahlhervorhebung,
+  Fence-Umrandung sowie Listener-Lifecycle bei Clear, Close und erneutem Öffnen
+  wurden bestätigt.
+- Im anschliessenden Sichttest war die OBB wegen der einbezogenen
+  `dynamicallyLoadedPart`-Dekorationen zu gross und das Namenslabel zu schlecht
+  lesbar. Die OBB schliesst diesen Teilbaum nun aus; das Label verwendet weisse
+  Schrift auf dunklem, halbtransparentem Hintergrund. Die OBB-Korrektur wurde
+  bestätigt; beim ersten Label-Nachtest blieb der Hintergrund unsichtbar und
+  auch der Versuch über `drawFilledRect`/`new2DLayer` funktionierte nicht, weil
+  diese Funktionen im GE 10.0.13 nicht gebunden sind. Der letzte
+  Korrekturversuch verwendet deshalb einen nativen Overlay-Handle. Der
+  Hintergrund erschien, zeigte wegen der aufgespannten Pixelprobe aber einen
+  ungewollten Alpha-Verlauf; alle Overlay-Ecken verwenden nun denselben
+  deckenden Texel. Der bestätigte Hintergrund wurde danach dunkler gesetzt und
+  erhielt unten mehr Innenabstand. Die dabei neu aufgetretenen PNG-Raw- und
+  Mip-Warnungen werden durch eine mip-kompilierte GE-DDS vermieden; der
+  Nachtest bestätigte ein warnungsfreies Log. Die zuerst mit 92 Prozent beinahe
+  zu dunkle Fläche verwendet nun 80 Prozent Deckkraft. Die abschliessende
+  Sichtkontrolle bestätigte Darstellung, Deckkraft und Innenabstand.
 
 ________________________________________________________________________________
 
@@ -447,7 +471,7 @@ Durchführung:
 Erwartetes Ergebnis:
 
 - [x] Jede Scenegraph-Auswahl markiert den passenden Placeable- beziehungsweise Fencepoint-Eintrag im Toolkit-Tree.
-- [ ] Ein ausgefiltertes Placeable schaltet für die Synchronisierung automatisch auf `All`.
+- [x] Ein ausgefiltertes Placeable schaltet für die Synchronisierung automatisch auf `All`.
 - [x] Jede Toolkit-Auswahl markiert den passenden Scenegraph-Node; es entsteht keine Auswahlsschleife.
 - [x] Preplaced-Placeables sind unter ihrem direkten Scenegraph-Parent gruppiert und die Parent-Zeile selektiert denselben Parent.
 - [x] Temporäre Preview-Namen enthalten den kompakten Placeable-Namen, jedoch keinen Status und keinen XML-Pfad.
@@ -675,6 +699,50 @@ Bemerkungen:
 - Danach wurde der Löschworkflow um den Dependency-Abgleich für Mod-Placeables
   erweitert. Der automatisierte Löschtest prüft diesen Aufruf nun mit; der
   erneute Testlauf war erfolgreich.
+
+________________________________________________________________________________
+
+________________________________________________________________________________
+
+________________________________________________________________________________
+
+## T29 – Jump to bewegt nur die Kamera
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [x] Toolkit mit mindestens einem geladenen normalen Placeable, Fencepoint und echten Preplaced-Placeable öffnen.
+- [x] `Jump to` zunächst deaktivieren.
+
+Durchführung:
+
+- [x] Nacheinander Einträge im Toolkit-Tree auswählen und die Kamera beobachten.
+- [x] `Jump to` aktivieren und dieselben Einträge erneut auswählen.
+- [x] Toolkit schliessen, erneut öffnen und den gespeicherten Checkbox-Zustand prüfen.
+- [x] `Jump to` wieder deaktivieren und die Tree-/Scenegraph-Auswahl in beide Richtungen prüfen.
+
+Erwartetes Ergebnis:
+
+- [x] Bei deaktiviertem `Jump to` bewegt sich die Kamera nicht.
+- [x] Bei aktiviertem `Jump to` rahmt die Kamera das gewählte Placeable, den Fencepoint oder die Preplaced-Parent-Gruppe ein.
+- [x] Die Checkbox verändert weder die Scenegraph-Auswahl noch die bidirektionale Auswahlsynchronisierung.
+- [x] Der Checkbox-Zustand bleibt nach dem erneuten Öffnen erhalten.
+- [x] Im GE-Log treten keine neuen Lua-Fehler auf.
+
+Bemerkungen:
+
+- Am 2026-07-29 vollständig bestanden. Der Kamera-Sprung, der deaktivierte
+  Zustand, Placeables, Fencepoints, Preplaced-Parent-Gruppen, die unabhängige
+  Auswahlsynchronisierung, die persistierte Einstellung und das GE-Log wurden
+  bestätigt.
+- Die Checkbox war optisch zu unauffällig und erhielt danach eine hellblaue
+  Hintergrundfläche.
+- Der gleichzeitig ausgeführte Smoke-Test endete mit
+  `24 bestanden, 1 fehlgeschlagen, 0 übersprungen`; Ursache war der im
+  synthetischen UI-Modell absichtlich fehlende Preview-Index. Der Nil-Fall wurde
+  korrigiert; der erneute Lauf bestand mit
+  `25 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 
 ________________________________________________________________________________
 

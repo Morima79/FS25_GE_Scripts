@@ -131,3 +131,15 @@ Die ausführliche, abharkbare Fassung mit Platz für Bemerkungen befindet sich i
 - Ergebnis: bestanden am 2026-07-20.
 
 Hinweis zur Nummerierung: Ein früher möglicherweise vorgesehener ZIP-Extraktionstest entfällt, da ZIP-Unterstützung nicht mehr zum Funktionsumfang gehört. Der Debug-Listener-Test wird deshalb als T15 geführt.
+
+### T15: Debug-Listener bei Clear und Close entfernen
+
+- Aktion: Debug Draw aktivieren, alle Vorschauen clearen, neue Vorschauen laden, Debug Draw erneut aktivieren und das Toolkit schliessen.
+- Erwartung: Normale und echte Preplaced-Gebäude besitzen passende OBBs mit Placeable-Namen, Zäune verwenden die terrainadaptive cyan-blaue Segmentumrandung und Zäune/RiceFields erzeugen keine Linie vom Kartenursprung. Nach Clear und Close bleiben keine Debug-Elemente sichtbar und beim erneuten Öffnen ist höchstens der bewusst aktivierte Listener vorhanden.
+- Ergebnis: am 2026-07-29 vollständig bestanden; OBB-Abgrenzung, Label-Hintergrund mit 80 Prozent Deckkraft und warnungsfreier Overlay-Lifecycle wurden im Nachtest bestätigt.
+
+### T29: Jump to bewegt nur die Kamera
+
+- Aktion: Toolkit-Einträge mit deaktivierter und aktivierter Checkbox `Jump to` auswählen.
+- Erwartung: Nur die aktive Checkbox bewegt die Kamera zum Objekt; Scenegraph-Auswahl und bidirektionale Auswahlsynchronisierung bleiben in beiden Zuständen unverändert.
+- Ergebnis: am 2026-07-29 vollständig bestanden.

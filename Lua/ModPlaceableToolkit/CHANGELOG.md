@@ -4,6 +4,12 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-07-29
 
+- **Fixed:** Debug-OBBs ignorieren `dynamicallyLoadedPart`-Dekorationen und umfassen nur die eigentliche Placeable-Geometrie; Namenslabels verwenden kontrastreiche weisse Schrift und einen gleichmässig schwarzen Overlay-Hintergrund mit 80 Prozent Deckkraft sowie zusätzlichem unteren Innenabstand. Eine mip-kompilierte DDS verhindert die PNG-Raw-/Mip-Warnungen im GE-Log.
+- **Fixed:** `Jump to` besitzt eine klar sichtbare hellblaue Hintergrundfläche; die UI-Auswahllogik behandelt einen im synthetischen Smoke-Test nicht vorhandenen Preview-Index sicher.
+- **Fixed:** Debug Draw verwendet bei Zäunen die bestehende terrainadaptive cyan-blaue Segmentumrandung, unterdrückt ungeeignete Positionslinien für Zäune und RiceFields, zeichnet echte Preplaced-Stallgebäude mit OBB und beschriftet Boxen mit dem sichtbaren Placeable-Namen.
+- **Fixed:** Debug Draw übernimmt alle drei XML-Positionswerte explizit und übergibt den nativen GE-Zeichenfunktionen keine unvollständigen Koordinaten mehr.
+- **Added:** Optionales Debug-Rendering zeigt OBB, Placeable-Namen, Auswahlhervorhebung und die Abweichung zwischen XML- und aktueller Position für geladene Toolkit-Gebäude.
+- **Added:** Die persistierte Checkbox `Jump to` rahmt bei einer Toolkit-Auswahl optional das gewählte Objekt mit der GE-Kamera ein, ohne die Auswahlsteuerung zu verändern.
 - **Fixed:** Erfolgreiches Hinzufügen, Importieren und Löschen erzeugt neben der Statuszeile nur noch eine detaillierte Konsolenausgabe.
 - **Fixed:** Schreibende Smoke-Tests verwenden eigene temporäre Backup-Ordner und lösen keine Aufbewahrungsbereinigung im konfigurierten Benutzerordner mehr aus.
 - **Changed:** `Update Dependencies` ergänzt fehlende und entfernt ungenutzte, doppelte sowie die eigene Map-Mod-Dependency.

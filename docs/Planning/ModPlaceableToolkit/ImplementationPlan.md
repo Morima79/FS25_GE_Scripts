@@ -318,22 +318,26 @@ Abnahme:
 
 Ziel: räumliche Abweichungen werden sichtbar, ohne den Kernworkflow zu beeinflussen.
 
+Status: implementiert und am 2026-07-29 mit T15 im GE abgenommen.
+
 Betroffene Dateien:
 
 - neue Datei `Lua/ModPlaceableToolkit/Modules/MPTDebugRenderer.lua`
 - `Lua/ModPlaceableToolkit/Modules/MPTUI.lua`
+- `Lua/ModPlaceableToolkit/ModPlaceableToolkit.lua`
 
 Aufgaben:
 
-- Debug-Cache ausschließlich aus `previewNodesByUniqueId` aufbauen.
-- OBB, `uniqueId`-Label, Auswahlhervorhebung und Linie zwischen XML- und aktueller Position implementieren.
+- Debug-Cache aus den geladenen Toolkit-Einträgen und ihren temporären beziehungsweise echten Preplaced-Nodes aufbauen.
+- OBB ohne `dynamicallyLoadedPart`-Dekorationen, kontrastreich hinterlegtes Placeable-Namenslabel, Auswahlhervorhebung und Linie zwischen XML- und aktueller Position implementieren.
+- Normale Zäune und Stallzäune mit der bestehenden terrainadaptiven cyan-blauen Segmentumrandung statt einer Gesamt-OBB zeichnen; RiceFields erhalten keine XML-Positionslinie.
 - Listener bei Clear, Dialog-Close, Dateiwechsel und Script-Reload sicher entfernen.
 - Cache nach Laden, Sync, Transform-/Auswahlwechsel gezielt invalidieren.
 - Debug-Fehler dürfen Laden und XML-Sync nicht blockieren.
 
 Abnahme:
 
-- Debug Draw zeigt nur temporäre Vorschau-Nodes.
+- Debug Draw zeigt geladene normale Vorschauen und echte Preplaced-Gebäude ohne `dynamicallyLoadedPart`-Dekorationen in der OBB; Fence-Umrandungen bleiben segmentbasiert.
 - Ausgewählter Eintrag ist eindeutig hervorgehoben.
 - Nach Clear oder Dialog-Close bleibt kein Draw-Listener aktiv.
 - Deaktiviertes Debug Draw hat keinen Einfluss auf Preview- und Sync-Funktionen.
@@ -401,7 +405,7 @@ Grobe Größenordnung in fokussierten Entwicklungstagen inklusive manueller GE-T
 | M5 Release-tauglich | 5 | 1,5–3 Tage | Sammelvalidierung, sichere XML-Regeln, Doku/Regression |
 | M6 Komfort | 6 | 1–2 Tage | optionales Debug-Rendering |
 
-Gesamt für den Kernumfang M1–M5: etwa 8–16 Entwicklungstage. M6 folgt erst, wenn M1–M5 im realen Map-Workflow stabil sind.
+Gesamt für den Kernumfang M1–M5: etwa 8–16 Entwicklungstage. M6 ist implementiert und mit T15 sowie T29 im GE abgenommen.
 
 ## 7. Definition of Done für Version 1
 

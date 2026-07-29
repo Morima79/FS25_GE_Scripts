@@ -6,9 +6,9 @@ Stand: 2026-07-29
 
 Das ModPlaceableToolkit ist als Arbeitswerkzeug für bestehende `placeables.xml`-Einträge bereits weitgehend implementiert. Cache, temporärer Preview-Lifecycle, Pfad- und Parent-Auflösung, zentrale GUI, Transform-Sync, Backup, Validierung und Dependency-Abgleich sind im aktuellen Code vorhanden.
 
-Für einen belastbaren Version-1-Abschluss fehlt weniger Kernentwicklung als vielmehr der Feinschliff: die Abnahme der noch offenen Release-Fälle, konsistente Dokumentation und einige UX-/Fehlerbehandlungsdetails. T11–T14 und T16–T28 sind manuell bestanden; T15 bleibt bis zur optionalen Phase 6 nicht ausführbar. Der abschliessende Testlauf vom 2026-07-29 bestätigte alle 25 registrierten Tests einschliesslich Dependency-Abgleich, isolierter Test-Backups und Dependency-Aktualisierung beim Löschen. T27 bestätigte am 2026-07-28 nach der rekursiven Filterkorrektur den Import ohne verschachtelte `farmId` sowie die Ergänzung fehlender Mod-Abhängigkeiten. T28 bestätigte am 2026-07-29 die sichere Löschung temporärer und echter Preplaced-Placeables inklusive Abbruch, Backup, XML-Nachverifikation und Persistenz nach GE-Neustart. T17 wurde am 2026-07-26 mit `FS25_ExampleGarden` vollständig bestanden: Backup, neuer XML-Eintrag, Vorschau, Dependency, Transform-Sync, Wiederöffnungspfad und Ablehnung ausserhalb des Extract-Ordners waren korrekt. Die abgeschlossenen Nachtests von Referenz und Import bestätigten direktes XML-Speichern mit getrennten Backups, unveränderte bestehende Einträge, Cache-/Tree-Refresh, automatische Auswahl und `boughtWithFarmlandOverwrite=true` in beiden Modi. T20 bestätigte die vollständige Creator-Usability sowie die Ablehnung temporärer Toolkit- und bestehender Preplaced-Hierarchien als Parent. T21 bestätigte die Preplaced-Metadatensynchronisierung ohne Erzeugung von `position` oder `rotation`, T22 Backup-Ordner und Aufbewahrung und T25 den Schutz ungespeicherter Preview-Änderungen. Im bestätigten GE-Lauf traten keine neuen Lua-Fehler auf.
+Für einen belastbaren Version-1-Abschluss fehlt weniger Kernentwicklung als vielmehr der Feinschliff: die Abnahme der noch offenen Release-Fälle, konsistente Dokumentation und einige UX-/Fehlerbehandlungsdetails. T11–T29 sind manuell bestanden. T29 bestätigte am 2026-07-29 den Kamera-Sprung bei aktiver Checkbox, den unveränderten Zustand bei deaktivierter Checkbox, Placeables, Fencepoints und Preplaced-Parent-Gruppen, die unabhängige Auswahlsynchronisierung, die persistierte Einstellung und ein fehlerfreies GE-Log. Der erneute Testlauf vom 2026-07-29 bestätigte nach der Nil-Korrektur alle 25 registrierten Tests. T15 bestätigte das Debug-Rendering und den Listener-Lifecycle vollständig; die OBB schliesst `dynamicallyLoadedPart`-Dekorationen aus. Die weisse Label-Schrift und der gleichmässig schwarze Overlay-Hintergrund mit 80 Prozent Deckkraft und zusätzlichem unteren Innenabstand wurden im Sichttest bestätigt. Die mip-kompilierte GE-DDS erzeugt keine neuen Raw-Format- oder CPU-Mip-Warnungen. T27 bestätigte am 2026-07-28 nach der rekursiven Filterkorrektur den Import ohne verschachtelte `farmId` sowie die Ergänzung fehlender Mod-Abhängigkeiten. T28 bestätigte am 2026-07-29 die sichere Löschung temporärer und echter Preplaced-Placeables inklusive Abbruch, Backup, XML-Nachverifikation und Persistenz nach GE-Neustart. T17 wurde am 2026-07-26 mit `FS25_ExampleGarden` vollständig bestanden: Backup, neuer XML-Eintrag, Vorschau, Dependency, Transform-Sync, Wiederöffnungspfad und Ablehnung ausserhalb des Extract-Ordners waren korrekt. Die abgeschlossenen Nachtests von Referenz und Import bestätigten direktes XML-Speichern mit getrennten Backups, unveränderte bestehende Einträge, Cache-/Tree-Refresh, automatische Auswahl und `boughtWithFarmlandOverwrite=true` in beiden Modi. T20 bestätigte die vollständige Creator-Usability sowie die Ablehnung temporärer Toolkit- und bestehender Preplaced-Hierarchien als Parent. T21 bestätigte die Preplaced-Metadatensynchronisierung ohne Erzeugung von `position` oder `rotation`, T22 Backup-Ordner und Aufbewahrung und T25 den Schutz ungespeicherter Preview-Änderungen. Im bestätigten GE-Lauf traten keine neuen Lua-Fehler auf.
 
-Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der letzte bestätigte Smoke-Test stammt vom 2026-07-29 und bestand alle 25 Tests einschliesslich des erweiterten Löschtests.
+Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der neueste Smoke-Test vom 2026-07-29 bestand nach der Nil-Korrektur mit `25 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 
 ## Gesamtstatus
 
@@ -19,7 +19,7 @@ Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit geziel
 | M3 – robustes Laden | abgeschlossen | absolute, Map-, Mod-, relative und Basegame-Pfade sowie Parent/deletedNodes umgesetzt |
 | M4 – bedienbarer Workflow | weitgehend abgeschlossen | Listen, Filter, Auswahl, Preview, Savegame-Import, sicheres Löschen, Einzel-/Batch-Sync, Clear, Validate und Dependencies vorhanden |
 | M5 – release-tauglich | teilweise abgeschlossen | Read-only-Scan, Backup, verifizierter Savegame-Import und sicherer Transform-Sync vorhanden; komplette Abnahme und Reparatur-UX fehlen |
-| M6 – Komfort | nicht begonnen | kein `MPTDebugRenderer.lua`, kein Debug-Draw-Button |
+| M6 – Komfort | abgeschlossen | OBBs für normale und echte Preplaced-Gebäude, kontrastreich hinterlegte Placeable-Namenslabels, segmentbasierte Fence-Umrandung, Debug-Draw-Aktion und Kamera-`Jump to` mit T15/T29 bestanden |
 
 Einordnung: Der implementierte Kernumfang M1–M5 liegt nach Codeumfang grob bei 85 %. Die nachgewiesene Version-1-Definition-of-Done liegt darunter, weil mehrere geplante GE-Regressionstests noch nicht dokumentiert sind.
 
@@ -98,7 +98,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T12: **am 2026-07-20 manuell bestanden** – der temporäre Preview-Root wurde nicht in der Map-I3D gespeichert.
 - T13: **manuell bestanden** – die fehlende Dependency wurde genau einmal ergänzt, die eigene Map ausgeschlossen und die XML blieb gültig.
 - T14: **am 2026-07-29 bestanden** – die Validierung warnt weiterhin vor ungenutzten Dependencies; `Update Dependencies` entfernt sie und behält benötigte Einträge eindeutig bei.
-- T15: Debug-Listener bei Clear/Close entfernen; erst nach Implementierung von Phase 6 ausführbar. Der zuvor möglicherweise als T15 gedachte ZIP-Extraktionstest entfällt, weil ZIP-Unterstützung nicht mehr zum Funktionsumfang gehört.
+- T15: **am 2026-07-29 vollständig bestanden** – Debug-Rendering, OBB-Abgrenzung, Label-Darstellung und Listener-Lifecycle bei Clear/Close wurden bestätigt; im finalen Nachtest traten keine neuen Overlay-Warnungen auf. Der zuvor möglicherweise als T15 gedachte ZIP-Extraktionstest entfällt, weil ZIP-Unterstützung nicht mehr zum Funktionsumfang gehört.
 - T16: **am 2026-07-24 bestanden** – normale Zaun- und Stallzaun-Vorschauen folgen unebenem Terrain; XML- und Steuerpunktdaten bleiben von der Renderanpassung unberührt.
 - T17: **am 2026-07-26 vollständig bestanden** – Backup, neuer XML-Eintrag, Vorschau, Dependency, Transform-Sync, Wiederöffnungspfad und Ablehnung ausserhalb des Extract-Ordners waren korrekt.
 - T18/T19: **am 2026-07-26 vollständig bestanden** – direkter XML-Save, getrennte Backups, unveränderte bestehende Einträge, Tree-Refresh, automatische Auswahl und `boughtWithFarmlandOverwrite=true` sind in beiden Modi korrekt; ohne genau einen ausgewählten Parent wird kein Placeable erstellt.
@@ -111,13 +111,13 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T26: **am 2026-07-25 bestanden** – `Save All Changes` erkannte rohe Scenegraph-Bewegungen aus mehreren Zäunen auswahlunabhängig und speicherte zweimal je zwei Fencepoints aus zwei Zäunen mit einem gemeinsamen Fencepoint-Backup. Konsole und Status meldeten die gespeicherten Änderungen ohne Erfolgsfenster. Der anschliessende Smoke-Test lief mit `17 bestanden, 0 fehlgeschlagen, 1 übersprungen`; im aktuellen GE-Log traten keine Lua-Fehler auf.
 - T27: **am 2026-07-28 bestanden** – der reale Import übernahm keine verschachtelte `productionPoint.storage#farmId`, ergänzte fehlende Mod-Abhängigkeiten und bestand alle übrigen Prüfpunkte.
 - T28: **am 2026-07-29 vollständig bestanden** – Abbruch, zentrale Backups, exakte XML-Löschung, unveränderte Resteinträge, Preview-Reload und das Löschen eines echten Preplaced-Nodes wurden bestätigt. Nach Map-Save und GE-Neustart blieb das Preplaced-Placeable entfernt; es traten keine neuen Lua-Fehler auf.
+- T29: **am 2026-07-29 vollständig bestanden** – `Jump to` bewegt ausschliesslich bei aktiver Checkbox die Kamera zum gewählten Placeable, Fencepoint oder Preplaced-Parent; Auswahl, Persistenz und GE-Log bleiben korrekt.
 
 ## Offene Punkte und Risiken
 
 ### Priorität A – vor Version 1
 
-1. **Release-Regression im GIANTS Editor abschliessen.** T11 und T13–T14 sind bestanden; T15 folgt erst mit dem optionalen Debug-Rendering.
-2. **Echten Map-Workflow als Abnahme fahren.** Mindestens ein Basegame-, Map-, Mod-, Parent- und echtes Preplaced-Placeable gemeinsam laden, verändern, synchronisieren, clearen, speichern und nach GE-Neustart prüfen.
+1. **Echten Map-Workflow als Abnahme fahren.** Mindestens ein Basegame-, Map-, Mod-, Parent- und echtes Preplaced-Placeable gemeinsam laden, verändern, synchronisieren, clearen, speichern und nach GE-Neustart prüfen.
 
 ### Priorität B – UX und Robustheit
 
@@ -129,16 +129,15 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 
 ### Priorität C – optionaler Komfort
 
-1. Phase 6 mit OBB, Label und Auswahlhervorhebung implementieren.
-2. Längere Lade-/Validierungsvorgänge mit Fortschrittsanzeige versehen.
-3. Optionales AutoLoad erst nach stabiler Version 1 bewerten.
-4. Plugin-Architektur weiterhin ausserhalb des Version-1-Scopes lassen.
+1. Längere Lade-/Validierungsvorgänge mit Fortschrittsanzeige versehen.
+2. Optionales AutoLoad erst nach stabiler Version 1 bewerten.
+3. Plugin-Architektur weiterhin ausserhalb des Version-1-Scopes lassen.
 
 ## Empfohlener Feinschliff-Plan
 
 ### Sprint A – Release-Sicherheit und Wahrheit in der Doku (0,5–1,5 Tage)
 
-- Testnummerierung T01–T28 beibehalten; der Debug-Listener-Test ist T15, die terrainadaptive Zaunvorschau T16, die Creator-Usability T20, Preplaced-Sperre und Backup-Aufbewahrung T21/T22, Tree-/Scenegraph-Synchronisierung T23, Fence-Draw-/Transformvalidierung T24, Schutz ungespeicherter Preview-Änderungen T25, direktes Multi-Fence-Speichern T26, der Savegame-Import T27 und das Löschen eines ausgewählten Placeables T28.
+- Testnummerierung T01–T29 beibehalten; der Debug-Listener-Test ist T15, die terrainadaptive Zaunvorschau T16, die Creator-Usability T20, Preplaced-Sperre und Backup-Aufbewahrung T21/T22, Tree-/Scenegraph-Synchronisierung T23, Fence-Draw-/Transformvalidierung T24, Schutz ungespeicherter Preview-Änderungen T25, direktes Multi-Fence-Speichern T26, der Savegame-Import T27, das Löschen eines ausgewählten Placeables T28 und der Kamera-Sprung T29.
 - Die bestandenen T11 und T13–T14 im GE-Testskript beibehalten.
 - Den bestandenen manuellen I3D-Persistenztest T12 im Testprotokoll führen.
 - Szenarien, README und tatsächliche Resultate synchronisieren.
@@ -160,9 +159,9 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 
 ### Optionaler Sprint D – Debug Draw (1–2 Tage)
 
-- `MPTDebugRenderer.lua` ergänzen.
-- Listener-Lifecycle und T15 implementieren.
-- Nur starten, wenn der reale Map-Workflow ohne Debug-Rendering stabil ist.
+- **Implementiert am 2026-07-29:** `MPTDebugRenderer.lua`, Gebäude-OBB, Placeable-Namenslabel, Auswahlhervorhebung, XML-/Ist-Positionslinie und segmentbasierte Fence-Umrandung.
+- **Implementiert:** Listener-Lifecycle für Clear, Close, Reload und XML-Wechsel.
+- **Vollständig bestanden am 2026-07-29:** T15 bestätigte Debug Draw, OBB-Abgrenzung, Label-Darstellung und Listener-Lifecycle ohne neue Overlay-Warnungen.
 
 ## Empfohlene Version-1-Abnahmekriterien
 
