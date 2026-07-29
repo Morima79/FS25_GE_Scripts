@@ -9,7 +9,7 @@
 - **Fixed** Das Aktualisieren beziehungsweise Neuladen der XML und der Vorschau zusammenfassen.
 - **Fixed** Zwei getrennte Buttons zum Hinzufügen referenzierter oder importierter Preplaceables ergänzen, wie es das originale GIANTS Toolkit macht. Zuvor soll eine Meldung bestätigen lassen, ob das Placeable wirklich unter dem aktuell ausgewählten Scenegraph-Node erstellt werden soll.
 - **Fixed** In der Toolbar einen Button `Import Savegame` ergänzen. Dabei werden alle Placeables übernommen, deren `uniqueId` in der Map-`placeables.xml` noch fehlt. `Browse XML` bleibt als separate Aktion erhalten. Savegame-Attribute werden rekursiv gefiltert, fehlende Dependencies ergänzt und der Bestätigungsdialog unterscheidet Map-, Map-only-, Savegame- und Import-Einträge.
-- Umgesetzt, GE-Nachtest offen: Einen Button zum sicheren Löschen des ausgewählten Placeables ergänzen. Vor dem Entfernen aus XML und Vorschau erfolgen eine Bestätigung, ein Backup, eine Konfliktprüfung und eine vollständige Nachverifikation. Bei Preplaced-Placeables wird zusätzlich der reale Scenegraph-Node gelöscht.
+- **Fixed** Einen Button zum sicheren Löschen des ausgewählten Placeables ergänzen. Vor dem Entfernen aus XML und Vorschau erfolgen eine Bestätigung, ein Backup, eine Konfliktprüfung und eine vollständige Nachverifikation. Bei Preplaced-Placeables wird zusätzlich der reale Scenegraph-Node gelöscht.
 - **Fixed** Einen Button zum Hinzufügen von Mod-Placeables durch Auswahl einer XML-Datei aus den extrahierten Mods ergänzen.
 - **Fixed** Die Toolbar mit den Buttons vertikal am linken Rand statt oben anordnen.
 - **Fixed** Die Buttons eventuell durch Farben besser erkennbar machen oder farblich gruppieren.
