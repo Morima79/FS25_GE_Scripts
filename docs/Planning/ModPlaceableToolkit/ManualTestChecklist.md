@@ -758,30 +758,33 @@ ________________________________________________________________________________
 
 ## Abschliessender Real-Map-Regressionstest
 
-Status: [ ] bestanden  [ ] fehlgeschlagen
+Status: [x] bestanden  [ ] fehlgeschlagen
 
 - [x] Ein Basegame-Placeable wird korrekt geladen.
 - [x] Ein Map-Placeable wird korrekt geladen.
 - [x] Ein Mod-Placeable wird korrekt geladen.
-- [ ] Ein Parent-Placeable mit `deletedNodes` wird optisch korrekt geladen.
+- [x] Ein Parent-Placeable mit `deletedNodes` wird optisch korrekt geladen.
 - [x] Ein echtes Preplaced-Placeable wird erkannt und nicht dupliziert.
 - [x] Normale Zäune und Stallzäune folgen auf unebenem Gelände sichtbar dem Terrain.
-- [ ] `Save All Changes` erstellt vor mehreren Änderungen die erforderlichen Backups.
-- [ ] Ein absichtlich fehlerhafter Eintrag verhindert die Verarbeitung gültiger Einträge nicht.
+- [x] `Save All Changes` erstellt vor mehreren Änderungen die erforderlichen Backups.
+- [x] Ein absichtlich fehlerhafter Eintrag verhindert die Verarbeitung gültiger Einträge nicht.
 - [x] `Clear Preview Nodes` entfernt keine echten Map-Inhalte.
 - [x] Map-Save und GE-Neustart funktionieren ohne temporären Preview-Root.
-- [ ] Abschließende Validierung enthält keine ungeklärten Fehler.
-- [ ] XML-Diff enthält keine unerwarteten Attribut- oder Sub-Tag-Änderungen.
+- [x] Abschliessende Validierung enthält keine ungeklärten Fehler.
+- [x] XML-Diff enthält keine unerwarteten Attribut- oder Sub-Tag-Änderungen.
 
 Gesamtbemerkungen:
 
-________________________________________________________________________________
+- Am 2026-07-30 vollständig bestanden. Basegame-, Map-, Mod-, Parent- und
+  Preplaced-Placeables, terrainadaptive Zäune, Mehrfachspeicherung mit Backups,
+  Fehlerisolation, Clear, Map-Save, GE-Neustart, Abschlussvalidierung und
+  XML-Diff wurden erfolgreich geprüft.
 
 ________________________________________________________________________________
 
 ## Abschluss
 
-- Gesamtergebnis: [ ] freigegeben  [ ] Nacharbeit erforderlich
-- Offene Fehler/Tickets: _______________________________________________________
-- Nächster Schritt: ____________________________________________________________
+- Gesamtergebnis: [x] freigegeben  [ ] Nacharbeit erforderlich
+- Offene Fehler/Tickets: Keine aus dem abschliessenden Real-Map-Regressionstest.
+- Nächster Schritt: Versionskontrolle beziehungsweise Release-Vorbereitung.
 - Unterschrift/Datum: __________________________________________________________

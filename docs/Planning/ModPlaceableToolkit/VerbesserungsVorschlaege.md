@@ -134,7 +134,6 @@ Zaun
 
 - `Save All Changes` als eine XML-Transaktion ausführen: XML einmal laden, alle Placeable-Änderungen anwenden, einmal speichern und danach vollständig verifizieren. Der aktuelle Pfad öffnet, durchsucht, normalisiert und speichert dieselbe Datei pro geändertem Placeable erneut.
 - Für fehlgeschlagene Mehrfachänderungen einen automatischen Rollback aus dem bereits erzeugten Backup vorsehen. Dadurch bleibt die XML auch dann atomar, wenn eine spätere Einzeländerung fehlschlägt.
-- Den abschliessenden Real-Map-Regressionstest aus `ManualTestChecklist.md` vollständig abnehmen; besonders `deletedNodes`, Mehrfach-Backup, Fehlerisolation und finalen XML-Diff.
 
 ### Priorität B
 

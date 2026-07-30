@@ -4,6 +4,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-07-30
 
+- **Docs:** Den vollständig bestandenen Real-Map-Regressionstest mit `deletedNodes`, Backups, Fehlerisolation, Clear, Map-Save, GE-Neustart, Abschlussvalidierung und sauberem XML-Diff dokumentiert.
 - **Removed:** Vier nachweislich unreferenzierte Altmethoden aus Transform-Sync, Preview-Suche und optionalen XML-Helfern entfernt.
 - **Docs:** README an aktuelle Installation, Settings-Datei, Speicherschaltflächen und Validierungsbezeichnung angepasst; veraltete offene Nachtest-Hinweise korrigiert und Optimierungsvorschläge dokumentiert.
 - **Changed:** Die Codebereinigung mit erfolgreichem `Save All Changes` und dem GE-Smoke-Testresultat `26 bestanden, 0 fehlgeschlagen, 0 übersprungen` abgenommen.

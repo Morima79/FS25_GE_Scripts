@@ -6,7 +6,7 @@ Stand: 2026-07-30
 
 Das ModPlaceableToolkit ist als Arbeitswerkzeug für bestehende `placeables.xml`-Einträge bereits weitgehend implementiert. Cache, temporärer Preview-Lifecycle, Pfad- und Parent-Auflösung, zentrale GUI, Transform-Sync, Backup, Validierung und Dependency-Abgleich sind im aktuellen Code vorhanden.
 
-Für einen belastbaren Version-1-Abschluss fehlt weniger Kernentwicklung als vielmehr der Feinschliff: die Abnahme der noch offenen Release-Fälle, konsistente Dokumentation und einige UX-/Fehlerbehandlungsdetails. T11–T29 sind manuell bestanden. T29 bestätigte am 2026-07-29 den Kamera-Sprung bei aktiver Checkbox, den unveränderten Zustand bei deaktivierter Checkbox, Placeables, Fencepoints und Preplaced-Parent-Gruppen, die unabhängige Auswahlsynchronisierung, die persistierte Einstellung und ein fehlerfreies GE-Log. Der erneute Testlauf vom 2026-07-29 bestätigte nach der Nil-Korrektur alle 25 registrierten Tests. T15 bestätigte das Debug-Rendering und den Listener-Lifecycle vollständig; die OBB schliesst `dynamicallyLoadedPart`-Dekorationen aus. Die weisse Label-Schrift und der gleichmässig schwarze Overlay-Hintergrund mit 80 Prozent Deckkraft und zusätzlichem unteren Innenabstand wurden im Sichttest bestätigt. Die mip-kompilierte GE-DDS erzeugt keine neuen Raw-Format- oder CPU-Mip-Warnungen. T27 bestätigte am 2026-07-28 nach der rekursiven Filterkorrektur den Import ohne verschachtelte `farmId` sowie die Ergänzung fehlender Mod-Abhängigkeiten. T28 bestätigte am 2026-07-29 die sichere Löschung temporärer und echter Preplaced-Placeables inklusive Abbruch, Backup, XML-Nachverifikation und Persistenz nach GE-Neustart. T17 wurde am 2026-07-26 mit `FS25_openAirGarden` vollständig bestanden: Backup, neuer XML-Eintrag, Vorschau, Dependency, Transform-Sync, Wiederöffnungspfad und Ablehnung ausserhalb des Extract-Ordners waren korrekt. Die abgeschlossenen Nachtests von Referenz und Import bestätigten direktes XML-Speichern mit getrennten Backups, unveränderte bestehende Einträge, Cache-/Tree-Refresh, automatische Auswahl und `boughtWithFarmlandOverwrite=true` in beiden Modi. T20 bestätigte die vollständige Creator-Usability sowie die Ablehnung temporärer Toolkit- und bestehender Preplaced-Hierarchien als Parent. T21 bestätigte die Preplaced-Metadatensynchronisierung ohne Erzeugung von `position` oder `rotation`, T22 Backup-Ordner und Aufbewahrung und T25 den Schutz ungespeicherter Preview-Änderungen. Im bestätigten GE-Lauf traten keine neuen Lua-Fehler auf.
+Die geplanten manuellen Tests T11–T29 und der abschliessende Real-Map-Regressionstest sind bestanden. Der Real-Map-Lauf vom 2026-07-30 bestätigte Basegame-, Map-, Mod-, Parent- und echte Preplaced-Placeables, `deletedNodes`, terrainadaptive Zäune, Mehrfachspeicherung mit Backups, Fehlerisolation, Clear, Map-Save, GE-Neustart, Abschlussvalidierung und einen sauberen XML-Diff. Verbleibende Punkte betreffen optionale UX-, Legacy- und Komfortverbesserungen, nicht die bestätigten Real-Map-Prüffälle.
 
 Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der aktuelle GE-Nachtest vom 2026-07-30 bestätigte `Save All Changes` und bestand mit `26 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 
@@ -20,10 +20,10 @@ Die statische Codekontrolle vom 2026-07-30 entfernte vier nachweislich unreferen
 | M2 – Daten und Lifecycle | abgeschlossen | vollständiger Cache, Runtime-Keys, Preview-Gruppen, Markierung und sicheres Clear vorhanden |
 | M3 – robustes Laden | abgeschlossen | absolute, Map-, Mod-, relative und Basegame-Pfade sowie Parent/deletedNodes umgesetzt |
 | M4 – bedienbarer Workflow | weitgehend abgeschlossen | Listen, Filter, Auswahl, Preview, Savegame-Import, sicheres Löschen, Einzel-/Batch-Sync, Clear, Validate und Dependencies vorhanden |
-| M5 – release-tauglich | teilweise abgeschlossen | Read-only-Scan, Backup, verifizierter Savegame-Import und sicherer Transform-Sync vorhanden; komplette Abnahme und Reparatur-UX fehlen |
+| M5 – release-tauglich | weitgehend abgeschlossen | Read-only-Scan, Backup, verifizierter Savegame-Import, sicherer Transform-Sync und abschliessender Real-Map-Regressionstest bestanden; zusätzliche Reparatur-UX und Legacy-Strategie bleiben offen |
 | M6 – Komfort | abgeschlossen | OBBs für normale und echte Preplaced-Gebäude, kontrastreich hinterlegte Placeable-Namenslabels, segmentbasierte Fence-Umrandung, Debug-Draw-Aktion und Kamera-`Jump to` mit T15/T29 bestanden |
 
-Einordnung: Der implementierte Kernumfang M1–M5 liegt nach Codeumfang grob bei 85 %. Die nachgewiesene Version-1-Definition-of-Done liegt darunter, weil mehrere geplante GE-Regressionstests noch nicht dokumentiert sind.
+Einordnung: Der implementierte Kernumfang M1–M5 und die geplanten GE-Regressionstests sind nachgewiesen. Noch offene M5-Punkte betreffen zusätzliche Reparatur-UX und die explizite Legacy-Root-Strategie.
 
 ## Implementierter Funktionsumfang
 
@@ -114,12 +114,13 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T27: **am 2026-07-28 bestanden** – der reale Import übernahm keine verschachtelte `productionPoint.storage#farmId`, ergänzte fehlende Mod-Abhängigkeiten und bestand alle übrigen Prüfpunkte.
 - T28: **am 2026-07-29 vollständig bestanden** – Abbruch, zentrale Backups, exakte XML-Löschung, unveränderte Resteinträge, Preview-Reload und das Löschen eines echten Preplaced-Nodes wurden bestätigt. Nach Map-Save und GE-Neustart blieb das Preplaced-Placeable entfernt; es traten keine neuen Lua-Fehler auf.
 - T29: **am 2026-07-29 vollständig bestanden** – `Jump to` bewegt ausschliesslich bei aktiver Checkbox die Kamera zum gewählten Placeable, Fencepoint oder Preplaced-Parent; Auswahl, Persistenz und GE-Log bleiben korrekt.
+- Abschliessender Real-Map-Regressionstest: **am 2026-07-30 vollständig bestanden** – alle dokumentierten Lade-, `deletedNodes`-, Terrain-, Backup-, Fehlerisolations-, Clear-, Save-/Neustart-, Validierungs- und XML-Diff-Prüfungen waren erfolgreich.
 
 ## Offene Punkte und Risiken
 
 ### Priorität A – vor Version 1
 
-1. **Echten Map-Workflow als Abnahme fahren.** Mindestens ein Basegame-, Map-, Mod-, Parent- und echtes Preplaced-Placeable gemeinsam laden, verändern, synchronisieren, clearen, speichern und nach GE-Neustart prüfen.
+- Keine offenen Punkte aus dem abschliessenden Real-Map-Regressionstest.
 
 ### Priorität B – UX und Robustheit
 
@@ -153,9 +154,9 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 
 ### Sprint C – Release Candidate (0,5–1 Tag)
 
-- Gemischten Real-Map-Test vollständig fahren.
+- **Bestanden am 2026-07-30:** Gemischten Real-Map-Test vollständig fahren.
 - Legacy-Root-Cleanup prüfen.
-- GE-Neustart und Map-Save kontrollieren.
+- **Bestanden am 2026-07-30:** GE-Neustart und Map-Save kontrollieren.
 - README-Release-Checkliste finalisieren.
 - Akzeptanz: M1–M5 und die bereinigte Definition of Done sind nachweislich erfüllt.
 
