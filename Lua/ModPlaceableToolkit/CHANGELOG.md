@@ -4,6 +4,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-07-30
 
+- **Fixed:** Das GE-Smoke-Testskript entfernt seine Dateien, Unterordner und direkt im GE-AppData-Verzeichnis angelegten `mpt*`-Testordner nach dem Lauf vollständig.
 - **Changed:** Den spezifischeren Modulordner `MPTModules` anstelle von `Modules` eingeführt und alle Loader- sowie Dokumentationspfade angepasst.
 
 ## 2026-07-29
