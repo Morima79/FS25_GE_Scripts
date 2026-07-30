@@ -71,43 +71,43 @@ local function sourceToolkitFile(filename)
     return false
 end
 
-if not sourceToolkitFile("Modules/M79Utils.lua") then
+if not sourceToolkitFile("MPTModules/M79Utils.lua") then
     return
 end
-if not sourceToolkitFile("Modules/MPTPlaceableMetadata.lua") then
+if not sourceToolkitFile("MPTModules/MPTPlaceableMetadata.lua") then
     return
 end
-if not sourceToolkitFile("Modules/MPTPlaceablesCache.lua") then
+if not sourceToolkitFile("MPTModules/MPTPlaceablesCache.lua") then
     return
 end
-if not sourceToolkitFile("Modules/MPTPreviewManager.lua") then
+if not sourceToolkitFile("MPTModules/MPTPreviewManager.lua") then
     return
 end
-if not sourceToolkitFile("Modules/MPTDebugRenderer.lua") then
+if not sourceToolkitFile("MPTModules/MPTDebugRenderer.lua") then
     return
 end
-if not sourceToolkitFile("Modules/MPTPathResolver.lua") then
+if not sourceToolkitFile("MPTModules/MPTPathResolver.lua") then
     return
 end
-if not sourceToolkitFile("Modules/MPTFencePreview.lua") then
+if not sourceToolkitFile("MPTModules/MPTFencePreview.lua") then
     return
 end
-if not sourceToolkitFile("Modules/MPTRiceFieldPreview.lua") then
+if not sourceToolkitFile("MPTModules/MPTRiceFieldPreview.lua") then
     return
 end
-if not sourceToolkitFile("Modules/MPTUI.lua") then
+if not sourceToolkitFile("MPTModules/MPTUI.lua") then
     return
 end
-if not sourceToolkitFile("Modules/MPTValidation.lua") then
+if not sourceToolkitFile("MPTModules/MPTValidation.lua") then
     return
 end
-if not sourceToolkitFile("Modules/MPTPlaceableCreator.lua") then
+if not sourceToolkitFile("MPTModules/MPTPlaceableCreator.lua") then
     return
 end
-if not sourceToolkitFile("Modules/MPTSavegameImporter.lua") then
+if not sourceToolkitFile("MPTModules/MPTSavegameImporter.lua") then
     return
 end
-if not sourceToolkitFile("Modules/MPTPlaceableDeleter.lua") then
+if not sourceToolkitFile("MPTModules/MPTPlaceableDeleter.lua") then
     return
 end
 

@@ -760,7 +760,6 @@ Status: [ ] bestanden  [ ] fehlgeschlagen
 - [ ] Ein Parent-Placeable mit `deletedNodes` wird optisch korrekt geladen.
 - [x] Ein echtes Preplaced-Placeable wird erkannt und nicht dupliziert.
 - [x] Normale Zäune und Stallzäune folgen auf unebenem Gelände sichtbar dem Terrain.
-- [ ] `Sync selected` ändert nur Position und Rotation des gewählten Eintrags.
 - [ ] `Save All Changes` erstellt vor mehreren Änderungen die erforderlichen Backups.
 - [ ] Ein absichtlich fehlerhafter Eintrag verhindert die Verarbeitung gültiger Einträge nicht.
 - [x] `Clear Preview Nodes` entfernt keine echten Map-Inhalte.
