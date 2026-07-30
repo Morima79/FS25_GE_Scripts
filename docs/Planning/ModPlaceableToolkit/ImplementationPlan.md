@@ -129,9 +129,9 @@ Ziel: Lesen, Anzeigen, Validieren und Laden greifen auf dasselbe vollständige M
 
 Betroffene Dateien:
 
-- neue Datei `Lua/ModPlaceableToolkit/Modules/MPTPlaceablesCache.lua`
+- neue Datei `Lua/ModPlaceableToolkit/MPTModules/MPTPlaceablesCache.lua`
 - `Lua/ModPlaceableToolkit/ModPlaceableToolkit.lua`
-- `Lua/ModPlaceableToolkit/Modules/M79Utils.lua`
+- `Lua/ModPlaceableToolkit/MPTModules/M79Utils.lua`
 
 Aufgaben:
 
@@ -160,9 +160,9 @@ Ziel: temporäre Nodes sind eindeutig, gruppiert, nicht speicherbar und mit eine
 
 Betroffene Dateien:
 
-- neue Datei `Lua/ModPlaceableToolkit/Modules/MPTPreviewManager.lua`
+- neue Datei `Lua/ModPlaceableToolkit/MPTModules/MPTPreviewManager.lua`
 - `Lua/ModPlaceableToolkit/ModPlaceableToolkit.lua`
-- `Lua/ModPlaceableToolkit/Modules/M79Utils.lua`
+- `Lua/ModPlaceableToolkit/MPTModules/M79Utils.lua`
 
 Aufgaben:
 
@@ -193,9 +193,9 @@ Ziel: Vorschau-Laden funktioniert für die in der Analyse genannten Pfadvariante
 
 Betroffene Dateien:
 
-- neue Datei `Lua/ModPlaceableToolkit/Modules/MPTPathResolver.lua`
-- `Lua/ModPlaceableToolkit/Modules/M79Utils.lua`
-- `Lua/ModPlaceableToolkit/Modules/MPTPreviewManager.lua`
+- neue Datei `Lua/ModPlaceableToolkit/MPTModules/MPTPathResolver.lua`
+- `Lua/ModPlaceableToolkit/MPTModules/M79Utils.lua`
+- `Lua/ModPlaceableToolkit/MPTModules/MPTPreviewManager.lua`
 
 Aufgaben:
 
@@ -230,7 +230,7 @@ Ziel: der bisherige Button-Dialog wird zur zentralen Übersicht für XML, Mods, 
 
 Betroffene Dateien:
 
-- neue Datei `Lua/ModPlaceableToolkit/Modules/MPTUI.lua`
+- neue Datei `Lua/ModPlaceableToolkit/MPTModules/MPTUI.lua`
 - `Lua/ModPlaceableToolkit/ModPlaceableToolkit.lua`
 
 Geplantes Layout:
@@ -284,7 +284,7 @@ Ziel: Änderungen sind nachvollziehbar und ein Release mit verbliebenen Vorschau
 
 Betroffene Dateien:
 
-- neue Datei `Lua/ModPlaceableToolkit/Modules/MPTValidation.lua`
+- neue Datei `Lua/ModPlaceableToolkit/MPTModules/MPTValidation.lua`
 - `Lua/ModPlaceableToolkit/ModPlaceableToolkit.lua`
 - `Lua/ModPlaceableToolkit/README.md`
 - `Lua/ModPlaceableToolkit/Scenarios.md`
@@ -322,8 +322,8 @@ Status: implementiert und am 2026-07-29 mit T15 im GE abgenommen.
 
 Betroffene Dateien:
 
-- neue Datei `Lua/ModPlaceableToolkit/Modules/MPTDebugRenderer.lua`
-- `Lua/ModPlaceableToolkit/Modules/MPTUI.lua`
+- neue Datei `Lua/ModPlaceableToolkit/MPTModules/MPTDebugRenderer.lua`
+- `Lua/ModPlaceableToolkit/MPTModules/MPTUI.lua`
 - `Lua/ModPlaceableToolkit/ModPlaceableToolkit.lua`
 
 Aufgaben:

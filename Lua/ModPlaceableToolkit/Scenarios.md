@@ -37,6 +37,8 @@ Die folgenden Szenarien beschreiben den vorgesehenen Arbeitsablauf. Die Smoke-Te
 
 Letzter Lauf: 2026-07-29 – alle 25 Tests bestanden. Geprüft wurden der vollständige Dependency-Abgleich, isolierte Backup-Ordner für schreibende Tests ohne Veränderung der konfigurierten Benutzer-Backups sowie die Dependency-Aktualisierung nach dem Löschen eines Mod-Placeables.
 
+Modulordner-Abnahme vom 2026-07-30: Das Toolkit wurde nach der Umbenennung in `MPTModules` vollständig geladen, ohne eine fehlende Moduldatei zu melden; die Smoke-Tests liefen erfolgreich.
+
 Fence-Abnahme vom 2026-07-22: Die drei `newFence`-Einträge `placeable:3`, `placeable:59` und `placeable:74` wurden mit insgesamt zehn Segmenten erfolgreich als temporäre Vorschau geladen. Der Transform-Sync einer Fence-Vorschau wurde erwartungsgemäss blockiert; anschliessend liefen alle 13 Smoke-Tests ohne Fehler oder Übersprünge.
 
 Stallzaun-Abnahme vom 2026-07-22: Die fünf `husbandryFence`-Einträge `placeable:13`, `placeable:55`, `placeable:80`, `placeable:81` und `placeable:84` wurden mit insgesamt 39 Segmenten als getrennte temporäre Vorschauen geladen. Der Ladebericht enthielt 0 Fehler, beim Bereinigen wurden alle fünf zusätzlichen Vorschauen entfernt und anschliessend liefen alle 13 Smoke-Tests ohne Fehler oder Übersprünge.

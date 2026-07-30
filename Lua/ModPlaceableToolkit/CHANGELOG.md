@@ -2,6 +2,10 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-07-30
+
+- **Changed:** Den spezifischeren Modulordner `MPTModules` anstelle von `Modules` eingeführt und alle Loader- sowie Dokumentationspfade angepasst.
+
 ## 2026-07-29
 
 - **Fixed:** Debug-OBBs ignorieren `dynamicallyLoadedPart`-Dekorationen und umfassen nur die eigentliche Placeable-Geometrie; Namenslabels verwenden kontrastreiche weisse Schrift und einen gleichmässig schwarzen Overlay-Hintergrund mit 80 Prozent Deckkraft sowie zusätzlichem unteren Innenabstand. Eine mip-kompilierte DDS verhindert die PNG-Raw-/Mip-Warnungen im GE-Log.
