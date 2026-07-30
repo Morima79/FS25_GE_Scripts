@@ -35,9 +35,11 @@ Die folgenden Szenarien beschreiben den vorgesehenen Arbeitsablauf. Die Smoke-Te
 
 ## Sprint-1-Smoke-Tests
 
-Letzter Lauf: 2026-07-29 – alle 25 Tests bestanden. Geprüft wurden der vollständige Dependency-Abgleich, isolierte Backup-Ordner für schreibende Tests ohne Veränderung der konfigurierten Benutzer-Backups sowie die Dependency-Aktualisierung nach dem Löschen eines Mod-Placeables.
+Letzter Lauf: 2026-07-30 – alle 26 Tests bestanden. Geprüft wurden der vollständige Dependency-Abgleich, isolierte Backup-Ordner für schreibende Tests ohne Veränderung der konfigurierten Benutzer-Backups, die Dependency-Aktualisierung nach dem Löschen eines Mod-Placeables sowie die vollständige Bereinigung der `mpt*`-Testordner.
 
 Modulordner-Abnahme vom 2026-07-30: Das Toolkit wurde nach der Umbenennung in `MPTModules` vollständig geladen, ohne eine fehlende Moduldatei zu melden; die Smoke-Tests liefen erfolgreich.
+
+Cleanup-Abnahme vom 2026-07-30: Der abschliessende Cleanup-Test entfernte 186 direkt unter dem GE-AppData-Verzeichnis liegende `mpt*`-Testordner samt Dateien und Unterordnern. Auch der eigens angelegte leere Prüfordner blieb nach dem erfolgreichen Lauf nicht zurück; die anschliessende Dateisystemprüfung ergab 0 verbleibende `mpt*`-Ordner.
 
 Fence-Abnahme vom 2026-07-22: Die drei `newFence`-Einträge `placeable:3`, `placeable:59` und `placeable:74` wurden mit insgesamt zehn Segmenten erfolgreich als temporäre Vorschau geladen. Der Transform-Sync einer Fence-Vorschau wurde erwartungsgemäss blockiert; anschliessend liefen alle 13 Smoke-Tests ohne Fehler oder Übersprünge.
 

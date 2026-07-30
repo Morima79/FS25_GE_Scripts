@@ -543,19 +543,130 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
     if not ok then error(err, 0) end
 end
 
-local function deleteTestFolderFiles(folder)
-    if string.isNilOrWhitespace(folder) or Files == nil or type(Files.getFilesRecursive) ~= "function" then
-        return
+local function normalizeTestPath(path)
+    return tostring(path or ""):gsub("\\", "/"):gsub("//+", "/")
+end
+
+local function getOwnedTestFolder(folder)
+    local appDataRoot = normalizeTestPath(getAppDataPath()):gsub("/+$", "")
+    local normalizedFolder = normalizeTestPath(folder):gsub("/+$", "")
+    local relativeFolder = normalizedFolder:sub(#appDataRoot + 2)
+    local folderName = relativeFolder:match("^([^/]+)$")
+    if normalizedFolder:sub(1, #appDataRoot + 1):lower() ~= (appDataRoot .. "/"):lower()
+        or folderName == nil
+        or folderName:lower():sub(1, 3) ~= "mpt" then
+        return nil, "Refusing to delete a folder outside the GE AppData mpt* test scope: " .. tostring(folder)
     end
-    local ok, files = pcall(Files.getFilesRecursive, folder)
+    return normalizedFolder
+end
+
+local function deleteTestFolder(folder)
+    local testFolder, scopeError = getOwnedTestFolder(folder)
+    if testFolder == nil then
+        return false, scopeError
+    end
+    if type(folderExists) ~= "function" then
+        return false, "GIANTS folderExists API is not available"
+    end
+    if not folderExists(testFolder) then
+        return true
+    end
+    if Files == nil or type(Files.getFilesRecursive) ~= "function" then
+        return false, "GIANTS Files.getFilesRecursive API is not available"
+    end
+    if type(deleteFolder) ~= "function" then
+        return false, "GIANTS deleteFolder API is not available"
+    end
+
+    local ok, files = pcall(Files.getFilesRecursive, testFolder)
     if not ok or type(files) ~= "table" then
-        return
+        return false, "Could not enumerate test folder: " .. tostring(files)
     end
-    for _, file in ipairs(files) do
-        if type(file) == "table" and not file.isDirectory and file.path ~= nil and fileExists(file.path) then
-            deleteFile(file.path)
+
+    local directories = {[testFolder:lower()] = testFolder}
+    local function addDirectory(path)
+        local normalizedPath = normalizeTestPath(path):gsub("/+$", "")
+        local normalizedLower = normalizedPath:lower()
+        local testFolderLower = testFolder:lower()
+        if normalizedLower == testFolderLower
+            or normalizedLower:sub(1, #testFolderLower + 1) == testFolderLower .. "/" then
+            directories[normalizedLower] = normalizedPath
         end
     end
+
+    for _, file in ipairs(files) do
+        if type(file) == "table" and file.path ~= nil then
+            if file.isDirectory then
+                addDirectory(file.path)
+            else
+                local filename = normalizeTestPath(file.path)
+                local parent = filename:match("^(.*)/[^/]+$")
+                while parent ~= nil and #parent >= #testFolder do
+                    addDirectory(parent)
+                    if parent:lower() == testFolder:lower() then break end
+                    parent = parent:match("^(.*)/[^/]+$")
+                end
+                if fileExists(filename) then
+                    local deleteOk = pcall(deleteFile, filename)
+                    if not deleteOk or fileExists(filename) then
+                        return false, "Could not delete test file: " .. tostring(filename)
+                    end
+                end
+            end
+        end
+    end
+
+    local sortedDirectories = {}
+    for _, directory in pairs(directories) do
+        table.insert(sortedDirectories, directory)
+    end
+    table.sort(sortedDirectories, function(left, right)
+        return #left > #right
+    end)
+
+    for _, directory in ipairs(sortedDirectories) do
+        if folderExists(directory) then
+            local deleteOk = pcall(deleteFolder, directory)
+            if not deleteOk or folderExists(directory) then
+                return false, "Could not delete test folder: " .. tostring(directory)
+            end
+        end
+    end
+    return true
+end
+
+local function deleteAllAppDataTestFolders()
+    local appDataRoot = normalizeTestPath(getAppDataPath()):gsub("/+$", "")
+    if Files == nil or type(Files.getFilesRecursive) ~= "function" then
+        return false, "GIANTS Files.getFilesRecursive API is not available"
+    end
+
+    local ok, files = pcall(Files.getFilesRecursive, appDataRoot)
+    if not ok or type(files) ~= "table" then
+        return false, "Could not enumerate GE AppData: " .. tostring(files)
+    end
+
+    local testFolders = {}
+    for _, file in ipairs(files) do
+        if type(file) == "table" and file.isDirectory and file.path ~= nil then
+            local normalizedPath = normalizeTestPath(file.path):gsub("/+$", "")
+            local relativePath = normalizedPath:sub(#appDataRoot + 2)
+            local folderName = relativePath:match("^([^/]+)$")
+            if folderName ~= nil and folderName:lower():sub(1, 3) == "mpt" then
+                testFolders[normalizedPath:lower()] = normalizedPath
+            end
+        end
+    end
+
+    local deleted = 0
+    for _, folder in pairs(testFolders) do
+        local removed, removeError = deleteTestFolder(folder)
+        if not removed then
+            return false, removeError
+        end
+        deleted = deleted + 1
+    end
+    return true, deleted
 end
 
 function MPTTest:testPreplacedTransformSyncIsBlocked(toolkit)
@@ -632,7 +743,7 @@ function MPTTest:testPreplacedTransformSyncIsBlocked(toolkit)
     toolkit.settings.backupFolder = original.backupFolder
     if entityExists(node) then delete(node) end
     deleteTestFiles({filename, backupFilename})
-    deleteTestFolderFiles(backupFolder)
+    deleteTestFolder(backupFolder)
     toolkit:loadPlaceablesCache()
     if not ok then error(err, 0) end
 end
@@ -684,7 +795,7 @@ function MPTTest:testConfiguredBackupFolderAndRetention()
     end)
 
     deleteTestFiles(createdFiles)
-    deleteTestFolderFiles(backupFolder)
+    deleteTestFolder(backupFolder)
     if not ok then error(err, 0) end
 end
 
@@ -737,7 +848,7 @@ function MPTTest:testDependencySynchronization(toolkit)
 
     toolkit.settings.placeablesConfigFilename = originalPlaceablesFilename
     toolkit.settings.modDescFilename = originalModDescFilename
-    deleteTestFolderFiles(testFolder)
+    deleteTestFolder(testFolder)
     if not ok then error(err, 0) end
 end
 
@@ -810,7 +921,7 @@ function MPTTest:testAddMissingUniqueIds(toolkit)
     toolkit.previewNodesByUniqueId = original.previewNodesByUniqueId
     toolkit.previewNodesByRuntimeKey = original.previewNodesByRuntimeKey
     deleteTestFiles({filename, backupFilename})
-    deleteTestFolderFiles(backupFolder)
+    deleteTestFolder(backupFolder)
     if not ok then error(err, 0) end
 end
 
@@ -970,7 +1081,7 @@ function MPTTest:testFencePointXmlSafety(toolkit)
     toolkit.settings.placeablesConfigFilename = originalFilename
     toolkit.settings.backupFolder = originalBackupFolder
     deleteTestFiles(filesToDelete)
-    deleteTestFolderFiles(backupFolder)
+    deleteTestFolder(backupFolder)
     if not ok then error(err, 0) end
 end
 
@@ -1210,6 +1321,7 @@ function MPTTest:testPathResolutionStrategies()
         g_modNameToDirectory[modName] = originalModDirectory
     end
     deleteTestFiles(files)
+    deleteTestFolder(base)
 
     if not ok then
         error(err, 0)
@@ -1286,6 +1398,7 @@ function MPTTest:testParentPlaceableResolution()
         delete(deleteRoot)
     end
     deleteTestFiles(files)
+    deleteTestFolder(base)
 
     if not ok then
         error(err, 0)
@@ -1916,6 +2029,7 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
     toolkit.settings.backupFolder = originalBackupFolder
     toolkit.CheckDependencies = originalCheckDependencies
     deleteTestFiles({sourceFilename, targetFilename, backupFilename})
+    deleteTestFolder(backupFolder)
     if not ok then error(err, 0) end
 end
 
@@ -1990,7 +2104,7 @@ function MPTTest:testSelectedPlaceableDeletion(toolkit)
     toolkit.settings.backupFolder = originalBackupFolder
     toolkit.CheckDependencies = originalCheckDependencies
     deleteTestFiles({filename, backupFilename})
-    deleteTestFolderFiles(backupFolder)
+    deleteTestFolder(backupFolder)
     if not ok then error(err, 0) end
 end
 
@@ -2148,6 +2262,19 @@ function MPTTest:testFenceControlPointModel()
     assertTrue(rejectedStage == nil and tostring(rejectedStageError):find("segment chain is invalid", 1, true) ~= nil, "Invalid normal-fence chain was translated")
 end
 
+function MPTTest:testAppDataFolderCleanup()
+    local verificationFolder = normalizeTestPath(
+        getAppDataPath() .. "mpt_cleanup_test_" .. getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    )
+    createFolder(verificationFolder)
+    assertTrue(folderExists(verificationFolder), "Could not create the GE AppData cleanup fixture")
+
+    local cleaned, result = deleteAllAppDataTestFolders()
+    assertTrue(cleaned, "GE AppData mpt* test folders could not be removed: " .. tostring(result))
+    assertTrue(not folderExists(verificationFolder), "GE AppData cleanup fixture still exists")
+    print(string.format("[MPT TEST] Removed %d GE AppData mpt* test folder(s)", result))
+end
+
 function MPTTest:start()
     print("\n[MPT TEST] Starting ModPlaceableToolkit smoke tests")
 
@@ -2240,6 +2367,9 @@ function MPTTest:start()
     end)
     self:run("RiceField world-space preview model", function()
         return self:testRiceFieldPreviewModel()
+    end)
+    self:run("GE AppData mpt* test folders are removed", function()
+        return self:testAppDataFolderCleanup()
     end)
 
     print(string.format("[MPT TEST] Finished: %d passed, %d failed, %d skipped\n", self.passed, self.failed, self.skipped))
