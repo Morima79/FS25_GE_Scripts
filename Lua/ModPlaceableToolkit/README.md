@@ -1,12 +1,12 @@
 # Erweiterung des Standard Placeable Toolkit
 
-Dieses Skript erweitert das **GIANTS Placeable Toolkit** im **GIANTS Editor (FS25)**, damit Sie **Mod-Placeables** als Referenz importieren und anschließend die **Position/Rotation** komfortabel in die **Map-`placeables.xml`** übernehmen können.
+Dieses Skript erweitert das **GIANTS Placeable Toolkit** im **GIANTS Editor (FS25)**. Es lädt Mod-Placeables, Zäune, RiceFields und echte Preplaced-Placeables in eine zentrale Arbeitsansicht und synchronisiert freigegebene Änderungen sicher mit der **Map-`placeables.xml`**.
 
 Der Fokus liegt auf einem stabilen, "mapperfreundlichen" Workflow:
 
 - Referenz-Objekte landen unter `ModPlaceableToolkit_Temporary/Mods/<ModName>`
 - Einträge in `placeables.xml` werden über `uniqueId` wiedergefunden
-- Bei bestehenden Einträgen werden **nur `position` und `rotation`** überschrieben, damit **Sub-Tags** (z. B. `customImage`, spätere Erweiterungen) unangetastet bleiben
+- Bei bestehenden Einträgen werden nur zugeordnete Transforms und editierbare Metadaten geändert; unbekannte Attribute und Sub-Tags bleiben unangetastet
 
 ---
 
@@ -16,9 +16,9 @@ Der Fokus liegt auf einem stabilen, "mapperfreundlichen" Workflow:
   - Wrapper-Node erstellen und die korrekte I3D **als Referenz** laden
   - Benutzerattribute setzen (für spätere Updates)
   - Eintrag in der Map-`placeables.xml` anlegen
-- **Position/Rotation** aus dem Editor in `placeables.xml` aktualisieren
+- Position, Rotation, editierbare Metadaten und Zaunpunkte kontrolliert in `placeables.xml` aktualisieren
 - Einstellung für das Verzeichnis mit entpackten Mods (`modExtractFolder`)
-- Prüft in der `modDesc.xml` ob alle erforderlichen Dependencies eingetragen sind.
+- Erforderliche Dependencies in der `modDesc.xml` prüfen und abgleichen
 
 ---
 
@@ -31,15 +31,16 @@ Der Fokus liegt auf einem stabilen, "mapperfreundlichen" Workflow:
 
 ## Installation
 
-1. Skriptdatei (z. B. `ModPlaceableToolkit.lua`) in Ihren Editor-Scripts-Ordner legen (entsprechend Ihrer Tool-Struktur).
-2. Settings-Datei (z. B. `placeableToolkit.xml`) neben/unterhalb der anderen Toolkit-Settings ablegen.
-3. Im GIANTS Editor das Toolkit öffnen und die Pfade in den Settings einmalig setzen.
+1. Den vollständigen Ordner `ModPlaceableToolkit` in den Editor-Scripts-Ordner übernehmen. `ModPlaceableToolkit.lua` und der Unterordner `MPTModules` müssen ihre relative Struktur behalten.
+2. Im GIANTS Editor das Toolkit öffnen und die Pfade in der Oberfläche einmalig setzen.
+
+Die Einstellungen werden automatisch als `modPlaceableToolkit.xml` im AppData-Verzeichnis der verwendeten GIANTS-Editor-Version gespeichert.
 
 ---
 
 ## Einstellungen (Settings XML)
 
-Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweichen):
+Typische relevante Keys:
 
 - `placeablesConfigFilename`  
   Pfad zur **Map/Config `placeables.xml`** (nicht Savegame).
@@ -78,7 +79,7 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
    ```
 
 2. Im Toolkit: **Add Mod Placeable**
-   → Sie wählen die gewünschte Placeable-XML aus dem entpackten Mod.
+   → Du wählst die gewünschte Placeable-XML aus dem entpackten Mod.
 3. Das Tool erzeugt:
    - einen neuen Eintrag in der aktiven Map-`placeables.xml` mit vorherigem Backup,
    - temporären Root `ModPlaceableToolkit_Temporary`, falls noch nicht vorhanden
@@ -89,8 +90,8 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
      - `mpt99_*`: Herkunft und Quelldateien
      - zusätzliche interne Zustandsattribute wie `mptTemporary` und `mptPreviewOnly`
 4. Im GIANTS Editor ausrichten (verschieben/rotieren).
-5. **Update Position/Rotation** ausführen  
-   → schreibt die Werte in die Map-`placeables.xml`.
+5. **Save Selected Changes** für den gewählten Eintrag oder **Save All Changes** für alle erkannten Änderungen ausführen.
+   → schreibt freigegebene Transform-, Metadaten- und Fencepoint-Änderungen nach einem Backup in die Map-`placeables.xml`.
 
 ---
 
@@ -127,12 +128,12 @@ Typische relevante Keys (Bezeichner können je nach Ihrer Script-Version abweich
 - Echte `preplaced_*`-Nodes behalten die von GIANTS verwendeten Namen `onCreate`, `xmlFilename`, `uniqueId`, `boughtWithFarmlandOverwrite`, `customImageFilename` und `aiSplines` ohne Toolkit-Präfix.
 - Für echte Preplaced-Einträge lässt `Save Selected Changes` Position und Rotation vollständig unverändert. `boughtWithFarmlandOverwrite` wird dagegen weiterhin aus dem Scenegraph-Benutzerattribut in den bestehenden XML-Eintrag übernommen. Deren Scenegraph-Transform wird über die Map-I3D verwaltet.
 - `Save Selected Changes` verwendet keine Erfolgsfenster. Statuszeile und Konsole nennen die gespeicherten Werte oder melden, dass keine XML-Änderung erforderlich war.
-- Jeder schreibende Placeables-Workflow erstellt vor dem ersten XML-Zugriff ein Backup `placeables_bak_<timestamp>.xml`.
+- Jeder schreibende Placeables-Workflow erstellt vor dem ersten XML-Schreibzugriff ein Backup `placeables_bak_<timestamp>.xml`.
 - Das Backup-Verzeichnis ist in der dritten Pfadzeile der Oberfläche wählbar. Pro gewähltem Ordner bleiben genau die zehn neuesten Toolkit-Backups erhalten, sobald mindestens zehn vorhanden sind. Nur die darüber hinausgehenden ältesten eindeutigen Dateien werden gelöscht; das neu erstellte Backup bleibt immer geschützt. Fehler beim Aufräumen werden als Warnung protokolliert.
 - `Save All Changes` erkennt geänderte Placeable-Transforms, editierbare Metadaten und verschobene Fencepoints. Fencepoints werden unabhängig von der aktuellen Auswahl automatisch übernommen und gemeinsam mit einem XML-Backup gespeichert.
 - `Update Fence Preview` bleibt optional und dient dazu, die geänderte Zaungeometrie vor dem Speichern visuell zu kontrollieren. `Save Selected Changes`, `Save All Changes`, Close und `Clear All Previews` können rohe Fencepoint-Bewegungen direkt übernehmen.
 - Beim Schliessen des Toolkit-Fensters werden erkannte Placeable-Transform-, Metadaten- und Fencepoint-Änderungen gemeinsam zum Speichern angeboten.
-- Der Validate-Button führt ausschließlich einen read-only Scan aus. Reparaturen benötigen eine separate Einzelbestätigung.
+- Der Validate-Button führt ausschliesslich einen read-only Scan aus. Reparaturen benötigen eine separate Einzelbestätigung.
 
 ## Pfad- und Parent-Auflösung
 
@@ -191,19 +192,19 @@ Beispiel (neu erstellt):
 
 - `ModPlaceableToolkit_Temporary` dient nur als Editor-Vorschau und wird mit `excludeFromSave` geschützt.
 - Vor Release **Clear All Previews** ausführen. Erkannte Transform- und Fencepoint-Änderungen können zuvor direkt gespeichert werden; Verwerfen benötigt eine zweite Bestätigung.
-- **Validate Release State** muss anschließend melden, dass weder temporäre noch alte `ModPlaceables`-Vorschauen vorhanden sind.
+- **Validate Data** muss anschliessend melden, dass weder temporäre noch alte `ModPlaceables`-Vorschauen vorhanden sind.
 - Echte GIANTS-Preplaced-Nodes mit Präfix `preplaced_` werden nicht entfernt.
 
 ---
 
 ## Troubleshooting
 
-- **`placeables.xml` ist gesperrt / lässt sich nicht speichern:**  
-  Editor schließen, Datei im Editor/Explorer prüfen, ggf. aus Backup wiederherstellen.
-- **Rotation "stimmt nicht":**  
+- **`placeables.xml` ist gesperrt / lässt sich nicht speichern:**
+  Editor schliessen, Datei im Editor/Explorer prüfen und gegebenenfalls aus dem Backup wiederherstellen.
+- **Rotation "stimmt nicht":**
   Intern liefert `getWorldRotation()` Radiant; in der XML wird in Grad geschrieben → sicherstellen, dass umgerechnet wird.
 ---
 
 ## Lizenz / Nutzung
 
-Interne Projekt-/Modding-Nutzung. Bitte beachten Sie die GIANTS EULA und die Lizenzbedingungen der verwendeten Mods.
+Interne Projekt-/Modding-Nutzung. Beachte die GIANTS EULA und die Lizenzbedingungen der verwendeten Mods.

@@ -414,23 +414,6 @@ function MPTPreviewManager.collectPreviewNodes(includeLegacy)
     return nodes
 end
 
-function MPTPreviewManager.findByUniqueId(uniqueId, includeLegacy)
-    if string.isNilOrWhitespace(uniqueId) then
-        return nil, false
-    end
-
-    local foundNode = nil
-    local foundLegacy = false
-    MPTPreviewManager.iteratePreviewNodes(function(node, isLegacy)
-        local previewUniqueId = isLegacy and getUserAttribute(node, "uniqueId") or MPTPreviewManager.getPreviewAttribute(node, "uniqueId")
-        if foundNode == nil and previewUniqueId == uniqueId then
-            foundNode = node
-            foundLegacy = isLegacy
-        end
-    end, includeLegacy)
-    return foundNode, foundLegacy
-end
-
 function MPTPreviewManager.clearTemporaryRoot()
     local dynamicGroups = {}
     local function collectDynamicGroups(node)

@@ -2359,53 +2359,6 @@ function ModPlaceableToolkit:loadAllPlaceablePreviews()
     return {loaded = loaded, alreadyLoaded = alreadyLoaded, failed = failed, husbandryFences = husbandryFences, dynamicallyLoadedParts = dynamicallyLoadedParts}
 end
 
--- Position/Rotation für alle ModPlaceables aktualisieren
-function ModPlaceableToolkit:updateModPlaceablesPosRot()
-    local previewEntries = MPTPreviewManager.collectPreviewNodes(true)
-    local summary = {updated = 0, unchanged = 0, normalized = 0, skipped = 0, failed = 0}
-    if #previewEntries == 0 then
-        printError("Error: No temporary or legacy ModPlaceable previews found")
-        return summary
-    end
-
-    if #previewEntries > 0 then
-        local backupFilename, backupError = self:createPlaceablesXmlBackup(self.settings.placeablesConfigFilename)
-        if backupFilename == nil then
-            printError("ModPlaceableToolkit: Sync all aborted; backup failed: " .. tostring(backupError))
-            summary.failed = #previewEntries
-            return summary
-        end
-        print("ModPlaceableToolkit: XML backup created: " .. backupFilename)
-    end
-
-    for _, previewEntry in ipairs(previewEntries) do
-        if M79Utils.toBool(getUserAttribute(previewEntry.node, "mptFencePreview")) then
-            summary.skipped = summary.skipped + 1
-        else
-            local attrs, attrError = buildTransformAttrsFromNode(previewEntry.node)
-            if attrs == nil then
-                summary.skipped = summary.skipped + 1
-                printWarning("ModPlaceableToolkit: " .. tostring(attrError))
-            else
-                local ok, changed, normalizedEntryCount, metadataChanged = self:upsertPlaceableByUniqueIdXML(attrs, {
-                    skipReload = true,
-                    existingOnly = true,
-                    syncMetadata = true
-                })
-                if not ok then summary.failed = summary.failed + 1
-                elseif changed or metadataChanged then summary.updated = summary.updated + 1
-                else summary.unchanged = summary.unchanged + 1 end
-                summary.normalized = summary.normalized + (normalizedEntryCount or 0)
-            end
-        end
-    end
-
-    self:loadPlaceablesCache()
-    local message = string.format("Sync all: updated=%d unchanged=%d additionallyNormalized=%d skipped=%d failed=%d", summary.updated, summary.unchanged, summary.normalized, summary.skipped, summary.failed)
-    print("ModPlaceableToolkit: " .. message)
-    return summary
-end
-
 function ModPlaceableToolkit:collectUnsavedPreviewChanges()
     local changes = {
         transforms = {},

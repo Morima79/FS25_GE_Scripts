@@ -1,6 +1,6 @@
 # ModPlaceableToolkit – manuelle Testcheckliste
 
-Stand: 2026-07-29
+Stand: 2026-07-30
 
 Diese Checkliste enthält die Tests, die im GIANTS Editor manuell durchgeführt oder abschließend manuell bestätigt werden sollen. Automatisierte Smoke-Tests T01–T10 bleiben in `Lua/Testing/Test.lua` und `Lua/ModPlaceableToolkit/Scenarios.md` dokumentiert.
 
@@ -15,6 +15,11 @@ Diese Checkliste enthält die Tests, die im GIANTS Editor manuell durchgeführt 
 - Arbeitsbaum beziehungsweise Ausgangs-Diff gesichert: [ ]
 
 Ergebniskennzeichnung: `[x]` bestanden, `[ ]` offen, `[!]` fehlgeschlagen, `[-]` nicht anwendbar.
+
+Letzter GE-Nachtest am 2026-07-30 nach der statischen Codebereinigung:
+
+- [x] `Save All Changes` erfolgreich.
+- [x] Smoke-Test: `26 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 
 ## T11 – Temporäre Preview-Nodes sicher entfernen
 
@@ -408,7 +413,8 @@ Bemerkungen:
 Teilprüfung am 2026-07-25: Das selektive Speichern von
 `boughtWithFarmlandOverwrite` ohne Erzeugung von `position` oder `rotation`
 wurde bestätigt. Die Erfolgs-MessageBox und die ungenaue Konsolenmeldung wurden
-anschliessend entfernt; dieser UI-Nachtest ist noch offen.
+anschliessend entfernt. Der UI-Nachtest wurde am 2026-07-26 vollständig
+bestanden.
 
 ________________________________________________________________________________
 
@@ -581,8 +587,8 @@ gespeichert werden könne. Close fragt speicherbare Transform- und übernommene
 Fencepoint-Änderungen nun wieder ab, ohne beim Cache-Refresh auf das geschlossene
 Fenster zuzugreifen. Der globale Speicherworkflow wurde danach erweitert:
 Rohe Fencepoint-Bewegungen werden beim Speichern automatisch übernommen und
-können gemeinsam aus mehreren Zäunen gespeichert werden. Der Nachtest ist
-offen.
+können gemeinsam aus mehreren Zäunen gespeichert werden. Der vollständige
+Nachtest wurde am 2026-07-26 bestanden.
 
 ________________________________________________________________________________
 

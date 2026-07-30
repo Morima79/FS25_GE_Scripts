@@ -125,5 +125,24 @@ Zaun
 
 ## Später
 
-- Wenn im Tree ein Placeable ausgewählt wird, links die Details zu den Benutzerattributen anzeigen. Damit könnte zum Beispiel das `customImage` über einen Öffnen-Dialog hinzugefügt werden.
+- Wenn im Tree ein Placeable ausgewählt wird, rechts die Details zu den Benutzerattributen anzeigen. Damit könnte zum Beispiel das `customImage` über einen Öffnen-Dialog hinzugefügt werden.
 - Neuer Zaunpunkt einfügen indem ein Segment eingefügt wird.
+
+## Optimierungen aus der Codekontrolle vom 2026-07-30
+
+### Priorität A
+
+- `Save All Changes` als eine XML-Transaktion ausführen: XML einmal laden, alle Placeable-Änderungen anwenden, einmal speichern und danach vollständig verifizieren. Der aktuelle Pfad öffnet, durchsucht, normalisiert und speichert dieselbe Datei pro geändertem Placeable erneut.
+- Für fehlgeschlagene Mehrfachänderungen einen automatischen Rollback aus dem bereits erzeugten Backup vorsehen. Dadurch bleibt die XML auch dann atomar, wenn eine spätere Einzeländerung fehlschlägt.
+- Den abschliessenden Real-Map-Regressionstest aus `ManualTestChecklist.md` vollständig abnehmen; besonders `deletedNodes`, Mehrfach-Backup, Fehlerisolation und finalen XML-Diff.
+
+### Priorität B
+
+- Die Schreiblogik aus `ModPlaceableToolkit.lua` in ein eigenes XML-Transaktionsmodul auslagern. Das Hauptskript koordiniert derzeit UI, Preview-Lifecycle, Fence-Speicherung, XML-Schreiben und Dependencies.
+- Gemeinsame Snapshot-, Backup-, Restore- und Nachverifikationslogik der Creator-, Savegame-Import- und Delete-Module zentralisieren. Die fachlichen Prüfregeln der einzelnen Aktionen bleiben getrennt.
+- Die wiederholten lokalen `isBlank`-Helfer und identischen Zustandsinitialisierungen von `new()` und `newHeadless()` zentral zusammenfassen.
+
+### Priorität C
+
+- `FeatureTransferAnalysis.md` und `ImplementationPlan.md` ausdrücklich als historische Entscheidungs- beziehungsweise Planungsgrundlage kennzeichnen. Aktueller Funktions- und Teststatus bleibt ausschliesslich im Statusbericht und in der manuellen Checkliste.
+- Einen automatisierten statischen Referenzcheck für öffentliche Toolkit-Funktionen ergänzen. Dynamische UI-Callbacks und GE-Hooks müssen dabei über eine explizite Allowlist geschützt bleiben.
