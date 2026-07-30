@@ -1,6 +1,6 @@
 # ModPlaceableToolkit – Implementations-Statusbericht
 
-Stand: 2026-07-29
+Stand: 2026-07-30
 
 ## Kurzfazit
 
@@ -8,7 +8,9 @@ Das ModPlaceableToolkit ist als Arbeitswerkzeug für bestehende `placeables.xml`
 
 Für einen belastbaren Version-1-Abschluss fehlt weniger Kernentwicklung als vielmehr der Feinschliff: die Abnahme der noch offenen Release-Fälle, konsistente Dokumentation und einige UX-/Fehlerbehandlungsdetails. T11–T29 sind manuell bestanden. T29 bestätigte am 2026-07-29 den Kamera-Sprung bei aktiver Checkbox, den unveränderten Zustand bei deaktivierter Checkbox, Placeables, Fencepoints und Preplaced-Parent-Gruppen, die unabhängige Auswahlsynchronisierung, die persistierte Einstellung und ein fehlerfreies GE-Log. Der erneute Testlauf vom 2026-07-29 bestätigte nach der Nil-Korrektur alle 25 registrierten Tests. T15 bestätigte das Debug-Rendering und den Listener-Lifecycle vollständig; die OBB schliesst `dynamicallyLoadedPart`-Dekorationen aus. Die weisse Label-Schrift und der gleichmässig schwarze Overlay-Hintergrund mit 80 Prozent Deckkraft und zusätzlichem unteren Innenabstand wurden im Sichttest bestätigt. Die mip-kompilierte GE-DDS erzeugt keine neuen Raw-Format- oder CPU-Mip-Warnungen. T27 bestätigte am 2026-07-28 nach der rekursiven Filterkorrektur den Import ohne verschachtelte `farmId` sowie die Ergänzung fehlender Mod-Abhängigkeiten. T28 bestätigte am 2026-07-29 die sichere Löschung temporärer und echter Preplaced-Placeables inklusive Abbruch, Backup, XML-Nachverifikation und Persistenz nach GE-Neustart. T17 wurde am 2026-07-26 mit `FS25_openAirGarden` vollständig bestanden: Backup, neuer XML-Eintrag, Vorschau, Dependency, Transform-Sync, Wiederöffnungspfad und Ablehnung ausserhalb des Extract-Ordners waren korrekt. Die abgeschlossenen Nachtests von Referenz und Import bestätigten direktes XML-Speichern mit getrennten Backups, unveränderte bestehende Einträge, Cache-/Tree-Refresh, automatische Auswahl und `boughtWithFarmlandOverwrite=true` in beiden Modi. T20 bestätigte die vollständige Creator-Usability sowie die Ablehnung temporärer Toolkit- und bestehender Preplaced-Hierarchien als Parent. T21 bestätigte die Preplaced-Metadatensynchronisierung ohne Erzeugung von `position` oder `rotation`, T22 Backup-Ordner und Aufbewahrung und T25 den Schutz ungespeicherter Preview-Änderungen. Im bestätigten GE-Lauf traten keine neuen Lua-Fehler auf.
 
-Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der neueste Smoke-Test vom 2026-07-29 bestand nach der Nil-Korrektur mit `25 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der aktuelle GE-Nachtest vom 2026-07-30 bestätigte `Save All Changes` und bestand mit `26 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+
+Die statische Codekontrolle vom 2026-07-30 entfernte vier nachweislich unreferenzierte Altmethoden und korrigierte veraltete README- sowie Checklistenangaben. Diese Bereinigung verändert keinen registrierten UI-, Hook- oder Testpfad; der anschliessende GE-Nachtest war vollständig erfolgreich.
 
 ## Gesamtstatus
 
