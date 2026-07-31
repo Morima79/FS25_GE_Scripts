@@ -69,6 +69,7 @@ Zaun
 - **Fixed** Echte Aktionsfehler verwenden eine zentrale Ausgabe für Statuszeile und `printError`; erwartete Benutzerzustände bleiben normale Statusmeldungen und bereits geloggte Unterfunktionen erzeugen keine zusätzliche normale Konsolenzeile.
 - **Fixed** Beim ersten bewussten Transform-Speichern werden Position und Rotation aller gültigen XML-Einträge auf ein einheitliches Format mit drei Dezimalstellen normalisiert; die Änderungszählung enthält nur fachlich geänderte Transforms und identische Folgesynchronisationen schreiben nichts erneut.
 - **Fixed** Zaun segment Validierung einführen, prüfen ob innere Segmente gleiche end und startpunkte haben.
+- Nach dem Laden eine Objekts aiSpline, pipeEffect und pipeEffectSmoke, falls vorhanden auf unsichtbar setzen
 
 ### **Fixed** i3d aus dynamicallyLoadedParts laden
 
@@ -122,6 +123,7 @@ Zaun
   - **Fixed** Für `Browse XML`
   - **Fixed** Für Import Savegame Placeables aus der Savegame-`placeables.xml`
 - **Fixed** Zusätzliche Pfadangabe oben im Fenster hinzufügen, um bestimmen zu können, wo die Backups gespeichert werden sollen.
+- Anstatt beim hinzufügen eines Preplaced-Placeable einen Fehler auszugeben, dass man ein Preplaced-Placeable selektiert hat, automatisch das Parent selektieren und dieses zur bestätigung melden.
 
 ## Später
 
