@@ -2,6 +2,14 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-07-31
+
+- **Changed:** `Save All Changes` schreibt Placeable-Transforms, Metadaten und Fencepoints in einer einzigen XML-Transaktion mit genau einem Backup, einem Schreib-Handle, einem Save und vollständiger Nachverifikation.
+- **Added:** Das neue Modul `MPTXmlTransaction.lua` zentralisiert Snapshots, Backups, Konfliktprüfungen, XML-Schreibvorgänge, Restore und Nachverifikation für Creator, Savegame-Import, Delete sowie die übrigen Placeables-Schreibpfade.
+- **Fixed:** Fehlgeschlagene Schreib- oder Nachverifikationsschritte stellen die ursprüngliche `placeables.xml` automatisch aus dem Transaktionsbackup wieder her; Fencepoints gelten erst nach erfolgreicher Abschlussprüfung als gespeichert.
+- **Changed:** Gemeinsame Leerwertprüfung und Toolkit-Zustandsinitialisierung zusammengeführt; der Smoke-Test prüft zusätzlich atomare Mehrfachänderungen, einen einzelnen Save und den automatischen Rollback.
+- **Changed:** Der GE-Nachtest bestätigte eine atomare Real-Map-Transaktion mit zwei Placeable-Transforms, einem Fencepoint und genau einem Backup. Der vollständige Smoke-Test bestand mit `27 bestanden, 0 fehlgeschlagen, 0 übersprungen`; ein unveränderter Folgesave schrieb nichts erneut.
+
 ## 2026-07-30
 
 - **Docs:** Den vollständig bestandenen Real-Map-Regressionstest mit `deletedNodes`, Backups, Fehlerisolation, Clear, Map-Save, GE-Neustart, Abschlussvalidierung und sauberem XML-Diff dokumentiert.

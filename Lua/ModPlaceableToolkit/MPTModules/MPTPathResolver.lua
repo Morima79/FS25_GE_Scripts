@@ -8,9 +8,7 @@ MPTPathResolver = {
     MAX_PARENT_DEPTH = 16
 }
 
-local function isBlank(value)
-    return value == nil or string.isNilOrWhitespace(value)
-end
+local isBlank = M79Utils.isBlank
 
 local function addCandidate(candidates, seen, path, strategy)
     if isBlank(path) then

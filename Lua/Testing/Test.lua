@@ -1085,6 +1085,129 @@ function MPTTest:testFencePointXmlSafety(toolkit)
     if not ok then error(err, 0) end
 end
 
+function MPTTest:testAtomicXmlTransaction(toolkit)
+    assertTrue(MPTXmlTransaction ~= nil, "MPTXmlTransaction is not loaded")
+    local testSuffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    local filename = getAppDataPath() .. "mpt_atomic_transaction_" .. testSuffix .. ".xml"
+    local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_atomic_transaction_backups_" .. testSuffix)
+    local originalFilename = toolkit.settings.placeablesConfigFilename
+    local originalBackupFolder = toolkit.settings.backupFolder
+    createFolder(backupFolder)
+
+    local ok, err = pcall(function()
+        local xmlFile = XMLFile.create("mptAtomicTransactionFixture", filename, "placeables")
+        assertTrue(xmlFile ~= nil, "Could not create atomic transaction fixture")
+        for index = 0, 1 do
+            local key = string.format("placeables.placeable(%d)", index)
+            xmlFile:setString(key .. "#uniqueId", "atomicPlaceable" .. tostring(index + 1))
+            xmlFile:setString(key .. "#position", tostring(index) .. " 0 0")
+            xmlFile:setString(key .. "#rotation", "0 0 0")
+        end
+        local fenceKey = "placeables.placeable(2)"
+        xmlFile:setString(fenceKey .. "#uniqueId", "atomicFence")
+        xmlFile:setString(fenceKey .. "#position", "20 0 0")
+        xmlFile:setString(fenceKey .. "#rotation", "0 0 0")
+        xmlFile:setString(fenceKey .. ".newFence.segment(0)#id", "atomicSegment")
+        xmlFile:setString(fenceKey .. ".newFence.segment(0)#start", "20.000 0.000 0.000")
+        xmlFile:setString(fenceKey .. ".newFence.segment(0)#end", "22.000 0.000 0.000")
+        xmlFile:save()
+        xmlFile:delete()
+
+        toolkit.settings.placeablesConfigFilename = filename
+        toolkit.settings.backupFolder = backupFolder
+        local placeableChanges = {
+            {
+                entry = {key = "placeables.placeable(0)", uniqueId = "atomicPlaceable1", runtimeKey = "placeable:0", position = "0 0 0", rotation = "0 0 0"},
+                attrs = {uniqueId = "atomicPlaceable1", position = "1 2 3", rotation = "4 5 6", boughtWithFarmlandOverwrite = false, canBeDeletedOverwrite = false, farmId = -1, displayName = "", nameL10nKey = "", customImageFilename = ""},
+                existingOnly = true,
+                syncMetadata = true
+            },
+            {
+                entry = {key = "placeables.placeable(1)", uniqueId = "atomicPlaceable2", runtimeKey = "placeable:1", position = "1 0 0", rotation = "0 0 0"},
+                attrs = {uniqueId = "atomicPlaceable2", position = "7 8 9", rotation = "10 11 12", boughtWithFarmlandOverwrite = false, canBeDeletedOverwrite = false, farmId = -1, displayName = "", nameL10nKey = "", customImageFilename = ""},
+                existingOnly = true,
+                syncMetadata = true
+            }
+        }
+        local fenceEntry = {
+            key = fenceKey,
+            uniqueId = "atomicFence",
+            runtimeKey = "placeable:2",
+            fenceSegments = {{id = "atomicSegment"}}
+        }
+        local fenceGroups = {{
+            entry = fenceEntry,
+            auxiliary = false,
+            points = {{
+                beforeSegmentIndex = 1,
+                afterSegmentIndex = nil,
+                xmlPosition = "22.000 0.000 0.000",
+                position = "23.000 0.000 0.000"
+            }}
+        }}
+
+        local originalLoad = XMLFile.load
+        local originalSave = XMLFile.save
+        local writeLoadCount = 0
+        local saveCount = 0
+        XMLFile.load = function(handleName, ...)
+            if handleName == "mptWriteXmlTransaction" then writeLoadCount = writeLoadCount + 1 end
+            return originalLoad(handleName, ...)
+        end
+        XMLFile.save = function(self, ...)
+            saveCount = saveCount + 1
+            return originalSave(self, ...)
+        end
+        local callOk, saved, transaction = pcall(
+            MPTXmlTransaction.saveChanges,
+            toolkit,
+            filename,
+            placeableChanges,
+            fenceGroups
+        )
+        XMLFile.load = originalLoad
+        XMLFile.save = originalSave
+        if not callOk then error(saved) end
+        assertTrue(saved, "Atomic multi-change transaction failed: " .. tostring(transaction))
+        assertEqual(writeLoadCount, 1, "Atomic transaction opened more than one write handle")
+        assertEqual(saveCount, 1, "Atomic transaction saved placeables.xml more than once")
+        assertTrue(fileExists(transaction.backupFilename), "Atomic transaction backup is missing")
+        assertEqual(transaction.writeResult.transforms, 2, "Atomic transaction transform count is wrong")
+        assertEqual(transaction.writeResult.fencePoints, 1, "Atomic transaction fence-point count is wrong")
+
+        local verify = XMLFile.load("mptAtomicTransactionResult", filename)
+        assertEqual(verify:getString("placeables.placeable(0)#position"), "1.000 2.000 3.000", "First atomic transform was not saved")
+        assertEqual(verify:getString("placeables.placeable(1)#position"), "7.000 8.000 9.000", "Second atomic transform was not saved")
+        assertEqual(verify:getString(fenceKey .. ".newFence.segment(0)#end"), "23.000 0.000 0.000", "Atomic fence point was not saved")
+        verify:delete()
+
+        local rollbackOk, rollbackError = MPTXmlTransaction.execute(toolkit, {
+            filename = filename,
+            write = function()
+                local broken = XMLFile.load("mptAtomicRollbackWrite", filename)
+                broken:setString("placeables.placeable(0)#position", "999 999 999")
+                broken:save()
+                broken:delete()
+                return true, true
+            end,
+            verify = function()
+                return false, "Synthetic verification failure"
+            end
+        })
+        assertTrue(not rollbackOk, "Failed transaction did not report its verification error")
+        assertTrue(tostring(rollbackError):find("restored", 1, true) ~= nil, "Failed transaction did not report rollback")
+        verify = XMLFile.load("mptAtomicRollbackResult", filename)
+        assertEqual(verify:getString("placeables.placeable(0)#position"), "1.000 2.000 3.000", "Rollback did not restore the atomic transaction result")
+        verify:delete()
+    end)
+
+    toolkit.settings.placeablesConfigFilename = originalFilename
+    toolkit.settings.backupFolder = originalBackupFolder
+    deleteTestFiles({filename})
+    deleteTestFolder(backupFolder)
+    if not ok then error(err, 0) end
+end
+
 function MPTTest:testAutomaticPlaceablesDetection(toolkit)
     local modDescFilename = toolkit:findMapModDescFilename()
     if string.isNilOrWhitespace(modDescFilename) then
@@ -2364,6 +2487,9 @@ function MPTTest:start()
     end)
     self:run("Save fence points with backup and XML conflict checks", function()
         return self:testFencePointXmlSafety(toolkit)
+    end)
+    self:run("Atomic XML transaction saves once and rolls back verification failures", function()
+        return self:testAtomicXmlTransaction(toolkit)
     end)
     self:run("RiceField world-space preview model", function()
         return self:testRiceFieldPreviewModel()

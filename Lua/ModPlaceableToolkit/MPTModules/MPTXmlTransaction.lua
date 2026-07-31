@@ -1,0 +1,765 @@
+-- Author: Morima79
+-- Name: MPTXmlTransaction
+-- Description: Shared snapshot, backup, rollback and verification workflow for placeables XML writes
+-- Hide: yes
+-- Version: 1.0.0
+
+MPTXmlTransaction = {}
+
+local isBlank = M79Utils.isBlank
+
+local function encode(value)
+    value = tostring(value or "")
+    return tostring(#value) .. ":" .. value
+end
+
+function MPTXmlTransaction.closeXml(xmlId)
+    if xmlId ~= nil and xmlId ~= 0 then
+        delete(xmlId)
+    end
+end
+
+function MPTXmlTransaction.readElementSnapshot(xmlId, path, options, isRoot)
+    options = options or {}
+    local parts = {"element"}
+    local attributes = {}
+    local numAttributes = getXMLNumOfAttributes(xmlId, path) or 0
+    for index = 0, numAttributes - 1 do
+        local attributeName = getXMLAttributeName(xmlId, path, index)
+        local include = options.includeAttribute == nil
+            or options.includeAttribute(attributeName, path, isRoot == true)
+        if include then
+            local value = getXMLString(xmlId, path .. "#" .. attributeName)
+            if options.transformAttribute ~= nil then
+                value = options.transformAttribute(attributeName, value, path, isRoot == true)
+            end
+            attributes[attributeName] = value
+        end
+    end
+    if options.addRootAttributes ~= nil and isRoot then
+        for attributeName, value in pairs(options.addRootAttributes) do
+            attributes[attributeName] = value
+        end
+    end
+
+    local attributeNames = {}
+    for attributeName in pairs(attributes) do
+        table.insert(attributeNames, attributeName)
+    end
+    table.sort(attributeNames)
+    table.insert(parts, tostring(#attributeNames))
+    for _, attributeName in ipairs(attributeNames) do
+        table.insert(parts, encode(attributeName))
+        table.insert(parts, encode(attributes[attributeName]))
+    end
+
+    local numChildren = getXMLNumOfChildren(xmlId, path) or 0
+    table.insert(parts, tostring(numChildren))
+    for index = 0, numChildren - 1 do
+        local childPath = path .. ".*(" .. index .. ")"
+        table.insert(parts, encode(getXMLElementName(xmlId, childPath)))
+        table.insert(parts, MPTXmlTransaction.readElementSnapshot(xmlId, childPath, options, false))
+    end
+    return table.concat(parts, "|")
+end
+
+function MPTXmlTransaction.readPlaceablesState(filename, handleName, options)
+    options = options or {}
+    if isBlank(filename) or not fileExists(filename) then
+        return nil, "Placeables XML does not exist: " .. tostring(filename)
+    end
+
+    local xmlId = loadXMLFile(handleName, filename)
+    if xmlId == nil or xmlId == 0 then
+        return nil, "Could not load placeables XML: " .. tostring(filename)
+    end
+
+    local ok, state = pcall(function()
+        if not hasXMLProperty(xmlId, "placeables") then
+            error("XML root 'placeables' is missing")
+        end
+        local result = {
+            filename = filename,
+            snapshot = MPTXmlTransaction.readElementSnapshot(xmlId, "placeables"),
+            entries = {},
+            entriesByUniqueId = {},
+            missingUniqueIds = {},
+            duplicateUniqueIds = {}
+        }
+        local count = getXMLNumOfElements(xmlId, "placeables.placeable") or 0
+        for index = 0, count - 1 do
+            local key = string.format("placeables.placeable(%d)", index)
+            local uniqueId = getXMLString(xmlId, key .. "#uniqueId")
+            local entry = {
+                index = index,
+                key = key,
+                uniqueId = uniqueId,
+                modName = getXMLString(xmlId, key .. "#modName"),
+                filename = getXMLString(xmlId, key .. "#filename"),
+                position = getXMLString(xmlId, key .. "#position"),
+                rotation = getXMLString(xmlId, key .. "#rotation"),
+                isPreplaced = getXMLBool(xmlId, key .. "#isPreplaced") == true,
+                boughtWithFarmlandOverwrite = getXMLBool(xmlId, key .. "#boughtWithFarmlandOverwrite"),
+                snapshot = MPTXmlTransaction.readElementSnapshot(xmlId, key)
+            }
+            if options.entrySnapshotOptions ~= nil then
+                entry.alternateSnapshot = MPTXmlTransaction.readElementSnapshot(
+                    xmlId,
+                    key,
+                    options.entrySnapshotOptions,
+                    true
+                )
+            end
+            table.insert(result.entries, entry)
+            if isBlank(uniqueId) then
+                table.insert(result.missingUniqueIds, entry)
+            else
+                result.entriesByUniqueId[uniqueId] = result.entriesByUniqueId[uniqueId] or {}
+                table.insert(result.entriesByUniqueId[uniqueId], entry)
+                if #result.entriesByUniqueId[uniqueId] > 1 then
+                    result.duplicateUniqueIds[uniqueId] = true
+                end
+            end
+        end
+        return result
+    end)
+    MPTXmlTransaction.closeXml(xmlId)
+    if not ok then
+        return nil, string.format("Could not inspect placeables XML '%s': %s", tostring(filename), tostring(state))
+    end
+    return state, nil
+end
+
+function MPTXmlTransaction.snapshotsMatch(expected, actual)
+    if expected == nil or actual == nil or #expected ~= #actual then
+        return false
+    end
+    for index, value in ipairs(expected) do
+        if actual[index] ~= value then
+            return false
+        end
+    end
+    return true
+end
+
+function MPTXmlTransaction.restoreBackup(backupFilename, targetFilename)
+    if isBlank(backupFilename) or not fileExists(backupFilename) then
+        return false, "XML backup does not exist: " .. tostring(backupFilename)
+    end
+    if type(copyFile) ~= "function" then
+        return false, "GIANTS copyFile API is not available"
+    end
+    local ok, result = pcall(copyFile, backupFilename, targetFilename, true)
+    if not ok then
+        return false, tostring(result)
+    end
+    if result == false or not fileExists(targetFilename) then
+        return false, "copyFile returned false"
+    end
+    return true, nil
+end
+
+function MPTXmlTransaction.rollback(backupFilename, targetFilename, message, restoredSuffix)
+    local restored, restoreError = MPTXmlTransaction.restoreBackup(backupFilename, targetFilename)
+    if not restored then
+        return false, string.format("%s; rollback failed: %s", tostring(message), tostring(restoreError))
+    end
+    return false, tostring(message) .. (restoredSuffix or "; the original map XML was restored")
+end
+
+local function callStage(callback, ...)
+    local callOk, stageOk, result = pcall(callback, ...)
+    if not callOk then
+        return false, tostring(stageOk)
+    end
+    if stageOk == false or stageOk == nil then
+        return false, tostring(result or "transaction stage returned no result")
+    end
+    return true, result
+end
+
+function MPTXmlTransaction.execute(toolkit, spec)
+    if toolkit == nil or spec == nil or isBlank(spec.filename) then
+        return false, "XML transaction configuration is incomplete"
+    end
+
+    local beforeState = nil
+    if spec.preflight ~= nil then
+        local preflightOk, preflightResult = callStage(spec.preflight)
+        if not preflightOk then
+            return false, preflightResult
+        end
+        beforeState = preflightResult
+    end
+
+    local backupFilename, backupError = toolkit:createPlaceablesXmlBackup(spec.filename)
+    if backupFilename == nil then
+        return false, (spec.backupErrorPrefix or "Could not create XML backup: ") .. tostring(backupError)
+    end
+
+    local currentState = beforeState
+    if spec.revalidate ~= nil then
+        local revalidateOk, revalidateResult = callStage(spec.revalidate, beforeState)
+        if not revalidateOk then
+            return false, revalidateResult
+        end
+        currentState = revalidateResult
+    end
+
+    local writeOk, writeResult = callStage(spec.write, currentState)
+    if not writeOk then
+        return MPTXmlTransaction.rollback(
+            backupFilename,
+            spec.filename,
+            (spec.writeErrorPrefix or "XML write failed: ") .. tostring(writeResult),
+            spec.restoredSuffix
+        )
+    end
+
+    local verificationResult = nil
+    if spec.verify ~= nil then
+        local verifyOk
+        verifyOk, verificationResult = callStage(spec.verify, beforeState, currentState, writeResult)
+        if not verifyOk then
+            return MPTXmlTransaction.rollback(
+                backupFilename,
+                spec.filename,
+                tostring(verificationResult),
+                spec.restoredSuffix
+            )
+        end
+    end
+
+    return true, {
+        backupFilename = backupFilename,
+        beforeState = beforeState,
+        currentState = currentState,
+        writeResult = writeResult,
+        verificationResult = verificationResult
+    }
+end
+
+local function findPlaceableKey(xmlFile, entry, existingOnly)
+    if entry ~= nil and not isBlank(entry.key) and xmlFile:hasProperty(entry.key) then
+        local keyUniqueId = xmlFile:getString(entry.key .. "#uniqueId")
+        if isBlank(entry.uniqueId) or keyUniqueId == entry.uniqueId then
+            return entry.key, false
+        end
+    end
+
+    local foundKey = nil
+    local matches = 0
+    for _, key in xmlFile:iterator("placeables.placeable") do
+        if xmlFile:getString(key .. "#uniqueId") == (entry ~= nil and entry.uniqueId or nil) then
+            foundKey = key
+            matches = matches + 1
+        end
+    end
+    if matches > 1 then
+        return nil, false, "uniqueId is not unique in placeables.xml: " .. tostring(entry.uniqueId)
+    end
+    if foundKey == nil and existingOnly then
+        return nil, false, "No XML entry found for uniqueId " .. tostring(entry ~= nil and entry.uniqueId or nil)
+    end
+    return foundKey, foundKey == nil, nil
+end
+
+function MPTXmlTransaction.verifyPlaceableChanges(xmlFile, changes)
+    for _, change in ipairs(changes or {}) do
+        local entry = change.entry
+        local key, _, keyError = findPlaceableKey(xmlFile, entry, true)
+        if key == nil then return false, keyError end
+        if entry.position ~= nil and xmlFile:getString(key .. "#position") ~= entry.position then
+            return false, tostring(entry.runtimeKey) .. ": position changed externally; reload before saving"
+        end
+        if entry.rotation ~= nil and xmlFile:getString(key .. "#rotation") ~= entry.rotation then
+            return false, tostring(entry.runtimeKey) .. ": rotation changed externally; reload before saving"
+        end
+        local metadataMatches, metadataField = MPTPlaceableMetadata.matchesXmlEntry(xmlFile, key, entry)
+        if not metadataMatches then
+            return false, string.format("%s: metadata '%s' changed externally; reload before saving", tostring(entry.runtimeKey), tostring(metadataField))
+        end
+    end
+    return true, nil
+end
+
+function MPTXmlTransaction.applyPlaceableChanges(xmlFile, changes)
+    local savedTransforms = 0
+    local savedMetadata = 0
+    for _, change in ipairs(changes or {}) do
+        local key, isNew, keyError = findPlaceableKey(xmlFile, change.entry or change.attrs, change.existingOnly ~= false)
+        if key == nil and not isNew then return false, keyError end
+        if isNew then
+            local attrs = change.attrs
+            key = string.format("placeables.placeable(%d)", xmlFile:getNumOfElements("placeables.placeable"))
+            xmlFile:setString(key .. "#modName", attrs.modName)
+            xmlFile:setString(key .. "#filename", attrs.filename)
+            xmlFile:setString(key .. "#uniqueId", attrs.uniqueId)
+        end
+
+        local attrs = change.attrs
+        local normalizedPosition = M79Utils.normalizeVec3(attrs.position)
+        local normalizedRotation = M79Utils.normalizeVec3(attrs.rotation)
+        if normalizedPosition == nil or normalizedRotation == nil then
+            return false, "Position or rotation is not a valid three-component vector"
+        end
+        local currentPosition = M79Utils.normalizeVec3(xmlFile:getString(key .. "#position"))
+        local currentRotation = M79Utils.normalizeVec3(xmlFile:getString(key .. "#rotation"))
+        local transformChanged = isNew or currentPosition ~= normalizedPosition or currentRotation ~= normalizedRotation
+        if transformChanged then
+            xmlFile:setString(key .. "#position", normalizedPosition)
+            xmlFile:setString(key .. "#rotation", normalizedRotation)
+            savedTransforms = savedTransforms + 1
+        end
+        local metadataChanged = false
+        if isNew or change.syncMetadata then
+            metadataChanged = MPTPlaceableMetadata.writeXml(xmlFile, key, attrs)
+        end
+        if metadataChanged then savedMetadata = savedMetadata + 1 end
+        change.xmlKey = key
+        change.persistedPosition = normalizedPosition
+        change.persistedRotation = normalizedRotation
+        change.persistedTransformChanged = transformChanged
+        change.persistedMetadataChanged = metadataChanged
+    end
+    return true, {transforms = savedTransforms, metadata = savedMetadata}
+end
+
+function MPTXmlTransaction.normalizeTransforms(xmlFile)
+    local normalizedEntryCount = 0
+    for _, key in xmlFile:iterator("placeables.placeable") do
+        local positionPath = key .. "#position"
+        local rotationPath = key .. "#rotation"
+        local currentPosition = xmlFile:getString(positionPath)
+        local currentRotation = xmlFile:getString(rotationPath)
+        local formattedPosition = M79Utils.normalizeVec3(currentPosition)
+        local formattedRotation = M79Utils.normalizeVec3(currentRotation)
+        if formattedPosition ~= nil and formattedRotation ~= nil
+            and (currentPosition ~= formattedPosition or currentRotation ~= formattedRotation) then
+            xmlFile:setString(positionPath, formattedPosition)
+            xmlFile:setString(rotationPath, formattedRotation)
+            normalizedEntryCount = normalizedEntryCount + 1
+        end
+    end
+    return normalizedEntryCount
+end
+
+function MPTXmlTransaction.upsertPlaceable(filename, attrs, options)
+    options = options or {}
+    if attrs == nil or isBlank(attrs.uniqueId) then
+        return false, "Missing attrs.uniqueId"
+    end
+    local change = {
+        entry = {
+            key = options.key,
+            uniqueId = attrs.uniqueId,
+            runtimeKey = attrs.runtimeKey or attrs.uniqueId
+        },
+        attrs = attrs,
+        existingOnly = options.existingOnly == true,
+        syncMetadata = options.syncMetadata == true
+    }
+    local xmlFile = XMLFile.load("mptUpsertPlaceable", filename)
+    if xmlFile == nil then return false, "Could not load map placeables config file" end
+    local ok, result = pcall(function()
+        local applied, applyResult = MPTXmlTransaction.applyPlaceableChanges(xmlFile, {change})
+        if not applied then error(applyResult) end
+        local normalizedEntryCount = MPTXmlTransaction.normalizeTransforms(xmlFile)
+        if applyResult.transforms > 0 or applyResult.metadata > 0 or normalizedEntryCount > 0 then
+            local saveResult = xmlFile:save()
+            if saveResult == false then error("XMLFile.save returned false") end
+        end
+        return {
+            changed = change.persistedTransformChanged == true,
+            metadataChanged = change.persistedMetadataChanged == true,
+            normalizedTransforms = normalizedEntryCount
+        }
+    end)
+    xmlFile:delete()
+    if not ok then return false, tostring(result) end
+    return true, result
+end
+
+local function getUniqueStateEntry(state, uniqueId)
+    local matches = state ~= nil and state.entriesByUniqueId[uniqueId] or nil
+    if matches == nil or #matches == 0 then
+        return nil, "No XML entry found for uniqueId " .. tostring(uniqueId)
+    end
+    if #matches ~= 1 then
+        return nil, "uniqueId is not unique in placeables.xml: " .. tostring(uniqueId)
+    end
+    return matches[1], nil
+end
+
+function MPTXmlTransaction.savePreplacedMetadata(toolkit, filename, entry, boughtWithFarmlandOverwrite)
+    local function readAndValidate(handleName)
+        local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, handleName)
+        if state == nil then return false, stateError end
+        local current, currentError = getUniqueStateEntry(state, entry.uniqueId)
+        if current == nil then return false, currentError end
+        if not current.isPreplaced then return false, "Selected XML entry is not marked as preplaced" end
+        return true, {state = state, entry = current}
+    end
+
+    local currentOk, current = readAndValidate("mptPreplacedMetadataBefore")
+    if not currentOk then return false, current end
+    if (current.entry.boughtWithFarmlandOverwrite == true) == boughtWithFarmlandOverwrite then
+        return true, {changed = false, backupFilename = nil}
+    end
+
+    local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
+        filename = filename,
+        preflight = function()
+            return true, current
+        end,
+        revalidate = function(beforeState)
+            local valid, verified = readAndValidate("mptPreplacedMetadataAfterBackup")
+            if not valid then return false, verified end
+            if verified.state.snapshot ~= beforeState.state.snapshot then
+                return false, "Preplaced XML state changed while the backup was created"
+            end
+            return true, verified
+        end,
+        write = function(currentState)
+            local xmlFile = XMLFile.load("mptPreplacedMetadataWrite", filename)
+            if xmlFile == nil then return false, "Could not reopen map placeables XML after backup" end
+            local ok, writeError = pcall(function()
+                M79Utils.setOptBool(xmlFile, currentState.entry.key, "boughtWithFarmlandOverwrite", boughtWithFarmlandOverwrite)
+                local saveResult = xmlFile:save()
+                if saveResult == false then error("XMLFile.save returned false") end
+            end)
+            xmlFile:delete()
+            if not ok then return false, writeError end
+            return true, currentState.entry.key
+        end,
+        writeErrorPrefix = "Could not save boughtWithFarmlandOverwrite: ",
+        verify = function(beforeState)
+            local valid, final = readAndValidate("mptPreplacedMetadataAfter")
+            if not valid then return false, final end
+            if final.entry.position ~= beforeState.entry.position or final.entry.rotation ~= beforeState.entry.rotation then
+                return false, "Preplaced position or rotation changed unexpectedly"
+            end
+            if (final.entry.boughtWithFarmlandOverwrite == true) ~= boughtWithFarmlandOverwrite then
+                return false, "boughtWithFarmlandOverwrite could not be verified"
+            end
+            if #final.state.entries ~= #beforeState.state.entries then
+                return false, "Preplaced metadata update changed the placeable count"
+            end
+            for index, beforeEntry in ipairs(beforeState.state.entries) do
+                if beforeEntry.uniqueId ~= entry.uniqueId and final.state.entries[index].snapshot ~= beforeEntry.snapshot then
+                    return false, string.format("Preplaced metadata update changed placeable %d", index - 1)
+                end
+            end
+            return true, final
+        end
+    })
+    if not transactionOk then return false, transaction end
+    return true, {changed = true, backupFilename = transaction.backupFilename}
+end
+
+local function cachedEntryStillMatches(xmlFile, entry)
+    if entry == nil or isBlank(entry.key) or not xmlFile:hasProperty(entry.key) then
+        return false, "XML entry no longer exists: " .. tostring(entry ~= nil and entry.key or nil)
+    end
+    if not isBlank(xmlFile:getString(entry.key .. "#uniqueId")) then
+        return false, "XML entry already has a uniqueId: " .. tostring(entry.key)
+    end
+    for _, attribute in ipairs({"filename", "position", "rotation"}) do
+        if xmlFile:getString(entry.key .. "#" .. attribute) ~= entry[attribute] then
+            return false, string.format("XML entry changed at %s#%s", entry.key, attribute)
+        end
+    end
+    return true, nil
+end
+
+function MPTXmlTransaction.addMissingUniqueIds(toolkit, filename, entries)
+    entries = entries or {}
+    if #entries == 0 then return true, {added = 0, backupFilename = nil} end
+    local assignedIds = {}
+    local function verifyEntries(handleName, expectAssigned)
+        local xmlFile = XMLFile.load(handleName, filename)
+        if xmlFile == nil then return false, "Could not load map placeables XML" end
+        for index, entry in ipairs(entries) do
+            local matches, matchError
+            if expectAssigned then
+                matches = xmlFile:getString(entry.key .. "#uniqueId") == assignedIds[index]
+                matchError = "Generated uniqueId could not be verified at " .. tostring(entry.key)
+            else
+                matches, matchError = cachedEntryStillMatches(xmlFile, entry)
+            end
+            if not matches then
+                xmlFile:delete()
+                return false, matchError
+            end
+        end
+        xmlFile:delete()
+        return true, true
+    end
+
+    local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
+        filename = filename,
+        preflight = function() return verifyEntries("mptVerifyMissingUniqueIdsBefore", false) end,
+        revalidate = function() return verifyEntries("mptVerifyMissingUniqueIdsAfterBackup", false) end,
+        write = function()
+            local xmlFile = XMLFile.load("mptAddMissingUniqueIds", filename)
+            if xmlFile == nil then return false, "Could not reload map placeables XML" end
+            local ok, writeError = pcall(function()
+                local existingUniqueIds = {}
+                for _, key in xmlFile:iterator("placeables.placeable") do
+                    local uniqueId = xmlFile:getString(key .. "#uniqueId")
+                    if not isBlank(uniqueId) then existingUniqueIds[uniqueId] = true end
+                end
+                for index, entry in ipairs(entries) do
+                    local matches, matchError = cachedEntryStillMatches(xmlFile, entry)
+                    if not matches then error(matchError) end
+                    local identity = table.concat({entry.filename or "", entry.position or "", entry.rotation or "", entry.key}, "|")
+                    local uniqueId = Utils.getUniqueId(identity, existingUniqueIds, "placeable")
+                    xmlFile:setString(entry.key .. "#uniqueId", uniqueId)
+                    existingUniqueIds[uniqueId] = true
+                    assignedIds[index] = uniqueId
+                end
+                local saveResult = xmlFile:save()
+                if saveResult == false then error("XMLFile.save returned false") end
+            end)
+            xmlFile:delete()
+            if not ok then return false, writeError end
+            return true, assignedIds
+        end,
+        verify = function()
+            return verifyEntries("mptVerifyMissingUniqueIdsResult", true)
+        end
+    })
+    if not transactionOk then return false, transaction end
+    return true, {added = #entries, backupFilename = transaction.backupFilename, uniqueIds = assignedIds}
+end
+
+function MPTXmlTransaction.appendPendingPreplaced(toolkit, filename, uniqueIds)
+    uniqueIds = uniqueIds or {}
+    if #uniqueIds == 0 then return true, {added = 0, backupFilename = nil} end
+    local beforeCount = 0
+    local function inspect(handleName)
+        local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, handleName)
+        if state == nil then return false, stateError end
+        for _, uniqueId in ipairs(uniqueIds) do
+            if state.entriesByUniqueId[uniqueId] ~= nil then
+                return false, "Pending uniqueId already exists in placeables.xml: " .. tostring(uniqueId)
+            end
+        end
+        return true, state
+    end
+    local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
+        filename = filename,
+        preflight = function()
+            local valid, state = inspect("mptPendingPreplacedBefore")
+            if valid then beforeCount = #state.entries end
+            return valid, state
+        end,
+        revalidate = function(beforeState)
+            local valid, state = inspect("mptPendingPreplacedAfterBackup")
+            if not valid then return false, state end
+            if state.snapshot ~= beforeState.snapshot then return false, "Map placeables XML changed while the backup was created" end
+            return true, state
+        end,
+        write = function(currentState)
+            local xmlFile = XMLFile.load("mptAppendPendingPreplaced", filename)
+            if xmlFile == nil then return false, "Could not load map placeables XML" end
+            local ok, writeError = pcall(function()
+                for offset, uniqueId in ipairs(uniqueIds) do
+                    local key = string.format("placeables.placeable(%d)", #currentState.entries + offset - 1)
+                    xmlFile:setBool(key .. "#isPreplaced", true)
+                    xmlFile:setString(key .. "#uniqueId", uniqueId)
+                end
+                local saveResult = xmlFile:save()
+                if saveResult == false then error("XMLFile.save returned false") end
+            end)
+            xmlFile:delete()
+            if not ok then return false, writeError end
+            return true, #uniqueIds
+        end,
+        verify = function(beforeState)
+            local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, "mptPendingPreplacedResult")
+            if state == nil then return false, stateError end
+            if #state.entries ~= beforeCount + #uniqueIds then return false, "Pending preplaced append changed the placeable count unexpectedly" end
+            for index, beforeEntry in ipairs(beforeState.entries) do
+                if state.entries[index] == nil or state.entries[index].snapshot ~= beforeEntry.snapshot then
+                    return false, string.format("Pending preplaced append changed placeable %d", index - 1)
+                end
+            end
+            for _, uniqueId in ipairs(uniqueIds) do
+                local entryValue, entryError = getUniqueStateEntry(state, uniqueId)
+                if entryValue == nil then return false, entryError end
+                if not entryValue.isPreplaced or entryValue.position ~= nil or entryValue.rotation ~= nil then
+                    return false, "Pending preplaced entry could not be verified: " .. tostring(uniqueId)
+                end
+            end
+            return true, state
+        end
+    })
+    if not transactionOk then return false, transaction end
+    return true, {added = #uniqueIds, backupFilename = transaction.backupFilename}
+end
+
+local function verifyFenceEntryIdentity(xmlFile, entry)
+    if entry == nil or isBlank(entry.key) or not xmlFile:hasProperty(entry.key) then
+        return false, "The cached placeable XML entry no longer exists"
+    end
+    if not isBlank(entry.uniqueId) then
+        if xmlFile:getString(entry.key .. "#uniqueId") ~= entry.uniqueId then
+            return false, "The placeable uniqueId no longer matches the cached XML entry"
+        end
+        return true, nil
+    end
+    for _, attribute in ipairs({"filename", "position", "rotation"}) do
+        local expected = entry[attribute]
+        if not isBlank(expected) and xmlFile:getString(entry.key .. "#" .. attribute) ~= expected then
+            return false, "The placeable " .. attribute .. " no longer matches the cached XML entry"
+        end
+    end
+    return true, nil
+end
+
+function MPTXmlTransaction.verifyFenceGroups(xmlFile, groups, persisted)
+    for _, group in ipairs(groups or {}) do
+        local identityOk, identityError = verifyFenceEntryIdentity(xmlFile, group.entry)
+        if not identityOk then return false, tostring(group.entry.runtimeKey) .. ": " .. tostring(identityError) end
+        local segments = group.auxiliary and group.entry.husbandryFenceSegments or group.entry.fenceSegments
+        local segmentRoot = group.auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment"
+        for _, point in ipairs(group.points or {}) do
+            local beforeSegment = point.beforeSegmentIndex ~= nil and segments[point.beforeSegmentIndex] or nil
+            local afterSegment = point.afterSegmentIndex ~= nil and segments[point.afterSegmentIndex] or nil
+            if beforeSegment == nil and afterSegment == nil then
+                return false, tostring(group.entry.runtimeKey) .. ": A changed fence point no longer has an adjacent segment"
+            end
+            if point.beforeSegmentIndex ~= nil and beforeSegment == nil then
+                return false, tostring(group.entry.runtimeKey) .. ": The previous fence segment no longer exists in the cache"
+            end
+            if point.afterSegmentIndex ~= nil and afterSegment == nil then
+                return false, tostring(group.entry.runtimeKey) .. ": The next fence segment no longer exists in the cache"
+            end
+            if beforeSegment ~= nil then
+                local key = string.format("%s%s(%d)", group.entry.key, segmentRoot, point.beforeSegmentIndex - 1)
+                if not xmlFile:hasProperty(key) or xmlFile:getString(key .. "#id") ~= beforeSegment.id then
+                    return false, tostring(group.entry.runtimeKey) .. ": The previous fence segment changed"
+                end
+                local expected = persisted and point.position or point.xmlPosition
+                if xmlFile:getString(key .. "#end") ~= expected then
+                    return false, tostring(group.entry.runtimeKey) .. (persisted and ": Saved fence point verification failed" or ": Fence point coordinates changed externally; reload before saving")
+                end
+            end
+            if afterSegment ~= nil then
+                local key = string.format("%s%s(%d)", group.entry.key, segmentRoot, point.afterSegmentIndex - 1)
+                if not xmlFile:hasProperty(key) or xmlFile:getString(key .. "#id") ~= afterSegment.id then
+                    return false, tostring(group.entry.runtimeKey) .. ": The next fence segment changed"
+                end
+                local expected = persisted and point.position or point.xmlPosition
+                if xmlFile:getString(key .. "#start") ~= expected then
+                    return false, tostring(group.entry.runtimeKey) .. (persisted and ": Saved fence point verification failed" or ": Fence point coordinates changed externally; reload before saving")
+                end
+            end
+        end
+    end
+    return true, nil
+end
+
+function MPTXmlTransaction.applyFenceGroups(xmlFile, groups)
+    local saved = 0
+    for _, group in ipairs(groups or {}) do
+        local segmentRoot = group.auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment"
+        for _, point in ipairs(group.points or {}) do
+            if point.beforeSegmentIndex ~= nil then
+                local key = string.format("%s%s(%d)#end", group.entry.key, segmentRoot, point.beforeSegmentIndex - 1)
+                xmlFile:setString(key, point.position)
+            end
+            if point.afterSegmentIndex ~= nil then
+                local key = string.format("%s%s(%d)#start", group.entry.key, segmentRoot, point.afterSegmentIndex - 1)
+                xmlFile:setString(key, point.position)
+            end
+            saved = saved + 1
+        end
+    end
+    return saved
+end
+
+function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenceGroups)
+    placeableChanges = placeableChanges or {}
+    fenceGroups = fenceGroups or {}
+    local function verifyCurrentXml(handleName)
+        local xmlFile = XMLFile.load(handleName, filename)
+        if xmlFile == nil then return false, "Could not load placeables.xml for transaction verification" end
+        local placeablesOk, placeablesError = MPTXmlTransaction.verifyPlaceableChanges(xmlFile, placeableChanges)
+        local fencesOk, fencesError = MPTXmlTransaction.verifyFenceGroups(xmlFile, fenceGroups, false)
+        xmlFile:delete()
+        if not placeablesOk then return false, placeablesError end
+        if not fencesOk then return false, fencesError end
+        return true, true
+    end
+
+    return MPTXmlTransaction.execute(toolkit, {
+        filename = filename,
+        preflight = function()
+            return verifyCurrentXml("mptVerifyXmlTransactionBefore")
+        end,
+        revalidate = function()
+            return verifyCurrentXml("mptVerifyXmlTransactionAfterBackup")
+        end,
+        write = function()
+            local xmlFile = XMLFile.load("mptWriteXmlTransaction", filename)
+            if xmlFile == nil then return false, "Could not reopen placeables.xml after backup" end
+            local ok, writeResult = pcall(function()
+                local placeablesOk, placeableResult = MPTXmlTransaction.applyPlaceableChanges(xmlFile, placeableChanges)
+                if not placeablesOk then error(placeableResult) end
+                local fencePointCount = MPTXmlTransaction.applyFenceGroups(xmlFile, fenceGroups)
+                local normalizedEntryCount = #placeableChanges > 0
+                    and MPTXmlTransaction.normalizeTransforms(xmlFile)
+                    or 0
+                local saveResult = xmlFile:save()
+                if saveResult == false then error("XMLFile.save returned false") end
+                return {
+                    transforms = placeableResult.transforms,
+                    metadata = placeableResult.metadata,
+                    fencePoints = fencePointCount,
+                    normalizedTransforms = normalizedEntryCount
+                }
+            end)
+            xmlFile:delete()
+            if not ok then return false, writeResult end
+            return true, writeResult
+        end,
+        verify = function(beforeState, currentState, writeResult)
+            local xmlFile = XMLFile.load("mptVerifyXmlTransactionResult", filename)
+            if xmlFile == nil then return false, "Could not verify saved placeables.xml" end
+            for _, change in ipairs(placeableChanges) do
+                local key = change.xmlKey
+                if xmlFile:getString(key .. "#position") ~= change.persistedPosition
+                    or xmlFile:getString(key .. "#rotation") ~= change.persistedRotation then
+                    xmlFile:delete()
+                    return false, tostring(change.entry.runtimeKey) .. ": Saved transform verification failed"
+                end
+                if change.syncMetadata then
+                    local metadataOk, metadataField = MPTPlaceableMetadata.matchesXmlValues(xmlFile, key, change.attrs)
+                    if not metadataOk then
+                        xmlFile:delete()
+                        return false, string.format("%s: Saved metadata '%s' verification failed", tostring(change.entry.runtimeKey), tostring(metadataField))
+                    end
+                end
+            end
+            local fencesOk, fencesError = MPTXmlTransaction.verifyFenceGroups(xmlFile, fenceGroups, true)
+            if #placeableChanges > 0 then
+                for _, key in xmlFile:iterator("placeables.placeable") do
+                    local position = xmlFile:getString(key .. "#position")
+                    local rotation = xmlFile:getString(key .. "#rotation")
+                    local normalizedPosition = M79Utils.normalizeVec3(position)
+                    local normalizedRotation = M79Utils.normalizeVec3(rotation)
+                    if normalizedPosition ~= nil and normalizedRotation ~= nil
+                        and (position ~= normalizedPosition or rotation ~= normalizedRotation) then
+                        xmlFile:delete()
+                        return false, "Saved transform normalization verification failed at " .. tostring(key)
+                    end
+                end
+            end
+            xmlFile:delete()
+            if not fencesOk then return false, fencesError end
+            return true, writeResult
+        end
+    })
+end

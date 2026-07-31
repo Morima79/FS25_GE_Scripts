@@ -29,9 +29,7 @@ MPTUI.BUTTON_GROUP_COLORS = {
 
 MPTUI.FENCE_ROW_COLOR = {0.78, 0.88, 1}
 
-local function isBlank(value)
-    return value == nil or string.isNilOrWhitespace(value)
-end
+local isBlank = M79Utils.isBlank
 
 local function getFencePointItemKey(runtimeKey, pointIndex)
     return tostring(runtimeKey) .. "#" .. tostring(pointIndex)

@@ -1,16 +1,18 @@
 # ModPlaceableToolkit – Implementations-Statusbericht
 
-Stand: 2026-07-30
+Stand: 2026-07-31
 
 ## Kurzfazit
 
 Das ModPlaceableToolkit ist als Arbeitswerkzeug für bestehende `placeables.xml`-Einträge bereits weitgehend implementiert. Cache, temporärer Preview-Lifecycle, Pfad- und Parent-Auflösung, zentrale GUI, Transform-Sync, Backup, Validierung und Dependency-Abgleich sind im aktuellen Code vorhanden.
 
-Die geplanten manuellen Tests T11–T29 und der abschliessende Real-Map-Regressionstest sind bestanden. Der Real-Map-Lauf vom 2026-07-30 bestätigte Basegame-, Map-, Mod-, Parent- und echte Preplaced-Placeables, `deletedNodes`, terrainadaptive Zäune, Mehrfachspeicherung mit Backups, Fehlerisolation, Clear, Map-Save, GE-Neustart, Abschlussvalidierung und einen sauberen XML-Diff. Verbleibende Punkte betreffen optionale UX-, Legacy- und Komfortverbesserungen, nicht die bestätigten Real-Map-Prüffälle.
+Die geplanten manuellen Tests T11–T30 und der abschliessende Real-Map-Regressionstest sind bestanden. Der Real-Map-Lauf vom 2026-07-30 bestätigte Basegame-, Map-, Mod-, Parent- und echte Preplaced-Placeables, `deletedNodes`, terrainadaptive Zäune, Mehrfachspeicherung mit Backups, Fehlerisolation, Clear, Map-Save, GE-Neustart, Abschlussvalidierung und einen sauberen XML-Diff. Der GE-Nachtest vom 2026-07-31 bestätigte zusätzlich die atomare XML-Transaktion aus den Optimierungen A und B. Verbleibende Punkte betreffen optionale UX-, Legacy- und Komfortverbesserungen, nicht die bestätigten Real-Map-Prüffälle.
 
-Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der aktuelle GE-Nachtest vom 2026-07-30 bestätigte `Save All Changes` und bestand mit `26 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der aktuelle GE-Nachtest vom 2026-07-31 bestätigte die atomare `Save All Changes`-Transaktion und bestand mit `27 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 
 Die statische Codekontrolle vom 2026-07-30 entfernte vier nachweislich unreferenzierte Altmethoden und korrigierte veraltete README- sowie Checklistenangaben. Diese Bereinigung verändert keinen registrierten UI-, Hook- oder Testpfad; der anschliessende GE-Nachtest war vollständig erfolgreich.
+
+Die Optimierungen A und B aus der Codekontrolle sind am 2026-07-31 implementiert und im GE bestätigt: `Save All Changes` verwendet nun eine einzige atomare XML-Transaktion für Transforms, Metadaten und Fencepoints. `MPTXmlTransaction.lua` zentralisiert Snapshot, Backup, Konfliktprüfung, Schreiben, Restore und Nachverifikation auch für Creator, Savegame-Import, Delete und die übrigen Placeables-Schreibpfade. Der Real-Map-Nachtest speicherte zwei Placeable-Transforms und einen Fencepoint mit genau einem Backup; ein unveränderter Folgesave schrieb nichts erneut. Der vollständige Smoke-Test bestand mit `27 bestanden, 0 fehlgeschlagen, 0 übersprungen` und bestätigte zusätzlich genau einen Schreib-Handle, genau einen Save und den Rollback nach einer synthetisch fehlgeschlagenen Nachverifikation.
 
 ## Gesamtstatus
 
@@ -69,18 +71,23 @@ Einordnung: Der implementierte Kernumfang M1–M5 und die geplanten GE-Regressio
 - Bestehende XML-Einträge werden über `uniqueId` gefunden.
 - Beim normalen Sync werden nur `position` und `rotation` geändert; bestehende Metadaten und Sub-Tags bleiben erhalten.
 - Bei echten Preplaced-Einträgen synchronisiert `Save Selected Changes` ausschliesslich `boughtWithFarmlandOverwrite`; Position und Rotation bleiben unverändert.
-- Alle schreibenden Placeables-Aktionen verwenden das zentrale timestamp-basierte Backup und brechen bei fehlgeschlagenem Backup ab.
+- Alle schreibenden Placeables-Aktionen verwenden die zentrale XML-Transaktion mit timestamp-basiertem Backup und brechen bei fehlgeschlagenem Backup ab. Schreib- und Nachverifikationsfehler lösen automatisch einen Restore aus.
 - Pro konfiguriertem Backup-Ordner bleiben die zehn neuesten eindeutigen Toolkit-Backups erhalten. Nur der Bestand über zehn wird vom ältesten Eintrag aus gelöscht; das neue Backup ist geschützt und Aufräumfehler werden als Warnung protokolliert.
 - Neue Mod- und Preplaced-Placeables werden jeweils sofort nach einem Backup als einzelner Eintrag angefügt; bestehende Einträge werden anschliessend gegen den vorherigen Zustand geprüft.
 - Der Savegame-Import ergänzt nur in der Map-XML fehlende `uniqueId`s, kopiert die Sub-Tags vollständig und verifiziert bestehende sowie normalisierte importierte Einträge nach dem Schreiben. Die Savegame-Attribute `age`, `price` und `farmId` entfallen im gesamten importierten Teilbaum; dafür wird am Placeable-Wurzelknoten `boughtWithFarmlandOverwrite="true"` gesetzt. Nach erfolgreichem Import werden fehlende Mod-Abhängigkeiten in der `modDesc.xml` ergänzt. Fehlende oder doppelte IDs blockieren den Import.
 - Das ausgewählte Placeable kann nach Bestätigung und Backup anhand seiner eindeutigen `uniqueId` aus der Map-XML entfernt werden. Alle verbleibenden XML-Teilbäume werden nach dem Schreiben verifiziert; bei Mod-Placeables folgt ein Dependency-Abgleich, bei Preplaced-Placeables wird zusätzlich der echte Scenegraph-Node gelöscht.
+- `Save All Changes` schreibt alle erkannten Placeable- und Fencepoint-Änderungen über genau einen Schreib-Handle und einen Save, verifiziert das Gesamtergebnis und markiert Fencepoints erst danach als gespeichert.
 - Batch-Sync zählt `updated`, `unchanged`, `skipped` und `failed`.
 - Die Validierung ist read-only und meldet unter anderem fehlende/doppelte IDs, fehlende Mods, fehlende Previews, Transformabweichungen, verwaiste Vorschauen, temporäre Release-Nodes und Dependency-Probleme.
 - Fehlende Dependencies werden ergänzt; ungenutzte, doppelte und die eigene Map-Mod-Dependency werden beim expliziten Abgleich entfernt.
 
 ## Test- und Nachweisstand
 
-`Lua/Testing/Test.lua` enthält aktuell 24 Smoke-Test-Aufrufe. Der
+`Lua/Testing/Test.lua` enthält aktuell 27 Smoke-Test-Aufrufe. Der neue
+Transaktionstest kombiniert zwei Placeable-Transforms und einen Fencepoint,
+zählt Schreib-Handle und Save und erzwingt danach einen Verifikationsfehler,
+dessen Backup-Restore geprüft wird. Der vollständige GE-Lauf vom 2026-07-31
+bestand mit `27 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Der
 Savegame-Test prüft Erkennung vorhandener IDs, rekursive Übernahme unbekannter
 Sub-Tags, das rekursive Entfernen von `age`, `price` und `farmId`, das Setzen von
 `boughtWithFarmlandOverwrite`, unveränderte bestehende Einträge, Backup und
@@ -114,6 +121,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T27: **am 2026-07-28 bestanden** – der reale Import übernahm keine verschachtelte `productionPoint.storage#farmId`, ergänzte fehlende Mod-Abhängigkeiten und bestand alle übrigen Prüfpunkte.
 - T28: **am 2026-07-29 vollständig bestanden** – Abbruch, zentrale Backups, exakte XML-Löschung, unveränderte Resteinträge, Preview-Reload und das Löschen eines echten Preplaced-Nodes wurden bestätigt. Nach Map-Save und GE-Neustart blieb das Preplaced-Placeable entfernt; es traten keine neuen Lua-Fehler auf.
 - T29: **am 2026-07-29 vollständig bestanden** – `Jump to` bewegt ausschliesslich bei aktiver Checkbox die Kamera zum gewählten Placeable, Fencepoint oder Preplaced-Parent; Auswahl, Persistenz und GE-Log bleiben korrekt.
+- T30: **am 2026-07-31 vollständig bestanden** – atomare gemischte `Save All Changes`-Transaktion mit zwei Placeable-Transforms, einem Fencepoint und genau einem Backup; unveränderter Folgesave ohne erneuten Schreibvorgang sowie Smoke-Test mit `27 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 - Abschliessender Real-Map-Regressionstest: **am 2026-07-30 vollständig bestanden** – alle dokumentierten Lade-, `deletedNodes`-, Terrain-, Backup-, Fehlerisolations-, Clear-, Save-/Neustart-, Validierungs- und XML-Diff-Prüfungen waren erfolgreich.
 
 ## Offene Punkte und Risiken

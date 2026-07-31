@@ -1,6 +1,6 @@
 # ModPlaceableToolkit – manuelle Testcheckliste
 
-Stand: 2026-07-30
+Stand: 2026-07-31
 
 Diese Checkliste enthält die Tests, die im GIANTS Editor manuell durchgeführt oder abschließend manuell bestätigt werden sollen. Automatisierte Smoke-Tests T01–T10 bleiben in `Lua/Testing/Test.lua` und `Lua/ModPlaceableToolkit/Scenarios.md` dokumentiert.
 
@@ -16,10 +16,11 @@ Diese Checkliste enthält die Tests, die im GIANTS Editor manuell durchgeführt 
 
 Ergebniskennzeichnung: `[x]` bestanden, `[ ]` offen, `[!]` fehlgeschlagen, `[-]` nicht anwendbar.
 
-Letzter GE-Nachtest am 2026-07-30 nach der statischen Codebereinigung:
+Letzter GE-Nachtest am 2026-07-31 nach den Optimierungen A und B:
 
-- [x] `Save All Changes` erfolgreich.
-- [x] Smoke-Test: `26 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- [x] `Save All Changes` speicherte zwei Placeable-Transforms und einen Fencepoint atomar mit genau einem Backup.
+- [x] Ein unveränderter Folgesave schrieb nichts erneut.
+- [x] Smoke-Test: `27 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 
 ## T11 – Temporäre Preview-Nodes sicher entfernen
 
@@ -753,6 +754,45 @@ Bemerkungen:
 ________________________________________________________________________________
 
 ________________________________________________________________________________
+
+________________________________________________________________________________
+
+## T30 – Atomare XML-Transaktion für Save All
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [x] Aktuelle Map-I3D und `placeables.xml` manuell sichern.
+- [x] Toolkit mit mindestens zwei normalen Placeable-Previews und einem bearbeitbaren Zaun öffnen.
+- [x] Anzahl und Zeitstempel der vorhandenen Toolkit-Backups notieren.
+
+Durchführung:
+
+- [x] Zwei Placeable-Transforms und mindestens einen Fencepoint verändern.
+- [x] `Save All Changes` einmal ausführen und Statuszeile, Konsole, Backup-Ordner sowie XML-Diff prüfen.
+- [x] `Lua/Testing/Test.lua` ausführen.
+- [x] GE-Log ab dem Start des Nachtests auf neue Lua-Fehler prüfen.
+
+Erwartetes Ergebnis:
+
+- [x] Für die gemischte Mehrfachänderung entsteht genau ein neues Toolkit-Backup.
+- [x] Die Konsole meldet eine atomare XML-Transaktion mit den korrekten Transform-, Metadaten- und Fencepoint-Zahlen.
+- [x] Alle Änderungen stehen gemeinsam in der `placeables.xml`; nicht betroffene XML-Teilbäume bleiben unverändert.
+- [x] Ein weiterer `Save All Changes` ohne neue Änderung schreibt nichts erneut.
+- [x] Der Smoke-Test endet mit `27 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- [x] Der synthetische Transaktionstest bestätigt genau einen Schreib-Handle, genau einen Save und den automatischen Restore nach fehlgeschlagener Nachverifikation.
+- [x] Im GE-Log treten keine neuen Lua-Fehler auf.
+
+Bemerkungen:
+
+- Am 2026-07-31 vollständig bestanden. `Save All Changes` schrieb zwei
+  Placeable-Transforms und einen Fencepoint gemeinsam mit genau einem Backup.
+  Der unveränderte Folgesave meldete keine Änderungen. Nach einem ersten
+  erwarteten Skip wegen vorhandener Benutzer-Previews wurden diese bewusst
+  entfernt; der vollständige Wiederholungslauf bestand mit
+  `27 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Der atomare Smoke-Test und
+  das GE-Log zeigten keine neuen Lua-Fehler.
 
 ________________________________________________________________________________
 

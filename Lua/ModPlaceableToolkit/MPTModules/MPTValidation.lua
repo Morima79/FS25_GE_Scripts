@@ -6,9 +6,7 @@
 
 MPTValidation = {}
 
-local function isBlank(value)
-    return value == nil or string.isNilOrWhitespace(value)
-end
+local isBlank = M79Utils.isBlank
 
 local function addIssue(result, severity, code, message, entry, node)
     table.insert(result.issues, {
