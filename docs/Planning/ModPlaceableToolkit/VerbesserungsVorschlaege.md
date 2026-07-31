@@ -69,7 +69,7 @@ Zaun
 - **Fixed** Echte Aktionsfehler verwenden eine zentrale Ausgabe für Statuszeile und `printError`; erwartete Benutzerzustände bleiben normale Statusmeldungen und bereits geloggte Unterfunktionen erzeugen keine zusätzliche normale Konsolenzeile.
 - **Fixed** Beim ersten bewussten Transform-Speichern werden Position und Rotation aller gültigen XML-Einträge auf ein einheitliches Format mit drei Dezimalstellen normalisiert; die Änderungszählung enthält nur fachlich geänderte Transforms und identische Folgesynchronisationen schreiben nichts erneut.
 - **Fixed** Zaun segment Validierung einführen, prüfen ob innere Segmente gleiche end und startpunkte haben.
-- Nach dem Laden eine Objekts aiSpline, pipeEffect und pipeEffectSmoke, falls vorhanden auf unsichtbar setzen
+- Nach dem Laden eines Objekts aiSpline, pipeEffect und pipeEffectSmoke, falls vorhanden auf unsichtbar setzen, auch bei Preplaced-Placeables.
 
 ### **Fixed** i3d aus dynamicallyLoadedParts laden
 
