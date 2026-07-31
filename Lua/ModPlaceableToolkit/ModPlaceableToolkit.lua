@@ -101,6 +101,9 @@ end
 if not sourceToolkitFile("MPTModules/MPTValidation.lua") then
     return
 end
+if not sourceToolkitFile("MPTModules/MPTXmlTransaction.lua") then
+    return
+end
 if not sourceToolkitFile("MPTModules/MPTPlaceableCreator.lua") then
     return
 end
@@ -124,19 +127,9 @@ ModPlaceableToolkit.MOD_GRP_NAME = "ModPlaceables"
 ModPlaceableToolkit.TEMP_ROOT_NAME = MPTPreviewManager.TEMP_ROOT_NAME
 ModPlaceableToolkit.PREVIEW_PREFIX = MPTPreviewManager.PREVIEW_PREFIX
 
--- GE closes the toolkit window before another user script starts. Keep only
--- the class globally accessible so Test.lua can create a windowless context.
-_G["g_modPlaceableToolkitClass"] = ModPlaceableToolkit
-
-function ModPlaceableToolkit.new()
-    local self = setmetatable({}, { __index = ModPlaceableToolkit })
-
+local function initializeToolkitState(self, isHeadless)
     self.window = nil
-
-    if g_currentPlaceableToolkitDialog ~= nil then
-        g_currentPlaceableToolkitDialog:close()
-    end
-
+    self.isHeadless = isHeadless == true
     self.settings = {
         modExtractFolder = getAppDataPath() .. "GE_ModCache/",
         placeablesConfigFilename = "",
@@ -151,7 +144,6 @@ function ModPlaceableToolkit.new()
         windowWidth = ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH,
         windowHeight = ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT
     }
-
     self.pendingUniqueIds = {}
     self.placeablesCache = {}
     self.placeablesByUniqueId = {}
@@ -160,6 +152,20 @@ function ModPlaceableToolkit.new()
     self.previewNodesByRuntimeKey = {}
     self.modNames = {}
     self.validationIssues = {}
+end
+
+-- GE closes the toolkit window before another user script starts. Keep only
+-- the class globally accessible so Test.lua can create a windowless context.
+_G["g_modPlaceableToolkitClass"] = ModPlaceableToolkit
+
+function ModPlaceableToolkit.new()
+    local self = setmetatable({}, { __index = ModPlaceableToolkit })
+
+    initializeToolkitState(self, false)
+
+    if g_currentPlaceableToolkitDialog ~= nil then
+        g_currentPlaceableToolkitDialog:close()
+    end
 
     self:loadSettings()
     self:autoDetectPlaceablesConfigFilename()
@@ -180,30 +186,7 @@ end
 function ModPlaceableToolkit.newHeadless()
     local self = setmetatable({}, { __index = ModPlaceableToolkit })
 
-    self.window = nil
-    self.isHeadless = true
-    self.settings = {
-        modExtractFolder = getAppDataPath() .. "GE_ModCache/",
-        placeablesConfigFilename = "",
-        backupFolder = "",
-        lastPlaceableConfig = "",
-        lastSavegamePlaceablesConfig = "",
-        lastModPlaceableConfig = "",
-        lastPreplacedPlaceableConfig = "",
-        autoJump = false,
-        windowX = ModPlaceableToolkit.DEFAULT_WINDOW_X,
-        windowY = ModPlaceableToolkit.DEFAULT_WINDOW_Y,
-        windowWidth = ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH,
-        windowHeight = ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT
-    }
-    self.pendingUniqueIds = {}
-    self.placeablesCache = {}
-    self.placeablesByUniqueId = {}
-    self.placeablesByRuntimeKey = {}
-    self.previewNodesByUniqueId = {}
-    self.previewNodesByRuntimeKey = {}
-    self.modNames = {}
-    self.validationIssues = {}
+    initializeToolkitState(self, true)
 
     self:loadSettings()
     self:autoDetectPlaceablesConfigFilename()
@@ -1088,90 +1071,15 @@ function ModPlaceableToolkit:syncSelectedPreplacedMetadata(entry, node)
         return false, "Selected preplaced placeable has no boughtWithFarmlandOverwrite user attribute"
     end
     boughtWithFarmlandOverwrite = M79Utils.toBool(boughtWithFarmlandOverwrite)
-
-    local filename = self.settings.placeablesConfigFilename
-    local function readState(xmlName)
-        local xmlFile = XMLFile.load(xmlName, filename)
-        if xmlFile == nil then
-            return nil, "Could not load map placeables XML"
-        end
-        local state = nil
-        local matches = 0
-        for _, key in xmlFile:iterator("placeables.placeable") do
-            if xmlFile:getString(key .. "#uniqueId") == entry.uniqueId then
-                matches = matches + 1
-                state = {
-                    key = key,
-                    isPreplaced = xmlFile:getBool(key .. "#isPreplaced", false),
-                    position = xmlFile:getString(key .. "#position"),
-                    rotation = xmlFile:getString(key .. "#rotation"),
-                    boughtWithFarmlandOverwrite = xmlFile:getBool(key .. "#boughtWithFarmlandOverwrite")
-                }
-            end
-        end
-        xmlFile:delete()
-        if state == nil then
-            return nil, "No XML entry found for uniqueId " .. tostring(entry.uniqueId)
-        end
-        if matches ~= 1 then
-            return nil, "uniqueId is not unique in placeables.xml: " .. tostring(entry.uniqueId)
-        end
-        if not state.isPreplaced then
-            return nil, "Selected XML entry is not marked as preplaced"
-        end
-        return state, nil
-    end
-
-    local before, stateError = readState("mptPreplacedMetadataBefore")
-    if before == nil then
-        return false, stateError
-    end
-    if (before.boughtWithFarmlandOverwrite == true) == boughtWithFarmlandOverwrite then
-        return true, nil, false, nil
-    end
-
-    local backupFilename, backupError = self:createPlaceablesXmlBackup(filename)
-    if backupFilename == nil then
-        return false, "Backup failed: " .. tostring(backupError)
-    end
-
-    local verified, verifyError = readState("mptPreplacedMetadataVerified")
-    if verified == nil then
-        return false, verifyError
-    end
-    if verified.key ~= before.key
-        or verified.position ~= before.position
-        or verified.rotation ~= before.rotation
-        or verified.boughtWithFarmlandOverwrite ~= before.boughtWithFarmlandOverwrite then
-        return false, "Preplaced XML state changed while the backup was created"
-    end
-
-    local xmlFile = XMLFile.load("mptPreplacedMetadataWrite", filename)
-    if xmlFile == nil then
-        return false, "Could not reopen map placeables XML after backup"
-    end
-    M79Utils.setOptBool(xmlFile, verified.key, "boughtWithFarmlandOverwrite", boughtWithFarmlandOverwrite)
-    local saveOk, saveResult = pcall(function()
-        return xmlFile:save()
-    end)
-    xmlFile:delete()
-    if not saveOk or saveResult == false then
-        return false, "Could not save boughtWithFarmlandOverwrite: " .. tostring(saveResult)
-    end
-
-    local after, afterError = readState("mptPreplacedMetadataAfter")
-    if after == nil then
-        return false, afterError
-    end
-    if after.position ~= before.position or after.rotation ~= before.rotation then
-        return false, "Preplaced position or rotation changed unexpectedly"
-    end
-    if (after.boughtWithFarmlandOverwrite == true) ~= boughtWithFarmlandOverwrite then
-        return false, "boughtWithFarmlandOverwrite could not be verified"
-    end
-
-    self:loadPlaceablesCache()
-    return true, nil, true, backupFilename
+    local saved, result = MPTXmlTransaction.savePreplacedMetadata(
+        self,
+        self.settings.placeablesConfigFilename,
+        entry,
+        boughtWithFarmlandOverwrite
+    )
+    if not saved then return false, result end
+    if result.changed then self:loadPlaceablesCache() end
+    return true, nil, result.changed, result.backupFilename
 end
 
 function ModPlaceableToolkit:syncSelectedFromUI()
@@ -1223,24 +1131,6 @@ function ModPlaceableToolkit:getMissingUniqueIdCount()
     return count
 end
 
-local function cachedEntryStillMatches(xmlFile, entry)
-    if entry == nil or string.isNilOrWhitespace(entry.key) or not xmlFile:hasProperty(entry.key) then
-        return false, "XML entry no longer exists: " .. tostring(entry ~= nil and entry.key or nil)
-    end
-    if not string.isNilOrWhitespace(xmlFile:getString(entry.key .. "#uniqueId")) then
-        return false, "XML entry already has a uniqueId: " .. tostring(entry.key)
-    end
-
-    local attributes = {"filename", "position", "rotation"}
-    for _, attribute in ipairs(attributes) do
-        local currentValue = xmlFile:getString(entry.key .. "#" .. attribute)
-        if currentValue ~= entry[attribute] then
-            return false, string.format("XML entry changed at %s#%s", entry.key, attribute)
-        end
-    end
-    return true, nil
-end
-
 function ModPlaceableToolkit:addMissingUniqueIds()
     local missingEntries = {}
     for _, entry in ipairs(self.placeablesCache or {}) do
@@ -1251,53 +1141,14 @@ function ModPlaceableToolkit:addMissingUniqueIds()
     if #missingEntries == 0 then
         return true, {added = 0, backupFilename = nil}
     end
-
-    local function verifyEntries()
-        local xmlFile = XMLFile.load("mptVerifyMissingUniqueIds", self.settings.placeablesConfigFilename)
-        if xmlFile == nil then return false, "Could not load map placeables XML" end
-        for _, entry in ipairs(missingEntries) do
-            local matches, matchError = cachedEntryStillMatches(xmlFile, entry)
-            if not matches then
-                xmlFile:delete()
-                return false, matchError
-            end
-        end
-        xmlFile:delete()
-        return true, nil
-    end
-
-    local verified, verifyError = verifyEntries()
-    if not verified then return false, verifyError end
-
-    local backupFilename, backupError = self:createPlaceablesXmlBackup(self.settings.placeablesConfigFilename)
-    if backupFilename == nil then return false, "Backup failed: " .. tostring(backupError) end
-
-    verified, verifyError = verifyEntries()
-    if not verified then return false, verifyError end
-
-    local xmlFile = XMLFile.load("mptAddMissingUniqueIds", self.settings.placeablesConfigFilename)
-    if xmlFile == nil then return false, "Could not reload map placeables XML" end
-    local existingUniqueIds = {}
-    for _, key in xmlFile:iterator("placeables.placeable") do
-        local uniqueId = xmlFile:getString(key .. "#uniqueId")
-        if not string.isNilOrWhitespace(uniqueId) then existingUniqueIds[uniqueId] = true end
-    end
-
-    for _, entry in ipairs(missingEntries) do
-        local matches, matchError = cachedEntryStillMatches(xmlFile, entry)
-        if not matches then
-            xmlFile:delete()
-            return false, matchError
-        end
-        local identity = table.concat({entry.filename or "", entry.position or "", entry.rotation or "", entry.key}, "|")
-        local uniqueId = Utils.getUniqueId(identity, existingUniqueIds, "placeable")
-        xmlFile:setString(entry.key .. "#uniqueId", uniqueId)
-        existingUniqueIds[uniqueId] = true
-    end
-    xmlFile:save()
-    xmlFile:delete()
+    local saved, result = MPTXmlTransaction.addMissingUniqueIds(
+        self,
+        self.settings.placeablesConfigFilename,
+        missingEntries
+    )
+    if not saved then return false, result end
     self:loadPlaceablesCache()
-    return true, {added = #missingEntries, backupFilename = backupFilename}
+    return true, result
 end
 
 function ModPlaceableToolkit:promptAddMissingUniqueIds(messagePrefix)
@@ -1493,33 +1344,21 @@ function ModPlaceableToolkit:saveToXML()
     if #self.pendingUniqueIds == 0 then
         return
     end
-
-    local backupFilename, backupError = self:createPlaceablesXmlBackup(self.settings.placeablesConfigFilename)
-    if backupFilename == nil then
-        printError("ModPlaceableToolkit: pending preplaced save aborted; backup failed: " .. tostring(backupError))
+    local pendingUniqueIds = {}
+    for _, uniqueId in ipairs(self.pendingUniqueIds) do table.insert(pendingUniqueIds, uniqueId) end
+    local saved, result = MPTXmlTransaction.appendPendingPreplaced(
+        self,
+        self.settings.placeablesConfigFilename,
+        pendingUniqueIds
+    )
+    if not saved then
+        printError("ModPlaceableToolkit: pending preplaced save aborted: " .. tostring(result))
         return
     end
-
-    local xmlFile = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
-    if xmlFile == nil then
-        printError("Error: Could not load map placable config file")
-        return
-    end
-
-    for _, pendingUniqueId in ipairs(self.pendingUniqueIds) do
-        local numElements = xmlFile:getNumOfElements("placeables.placeable")
-        local key = string.format("placeables.placeable(%d)", numElements)
-
-        xmlFile:setBool(key .. "#isPreplaced", true)
-        xmlFile:setString(key .. "#uniqueId", pendingUniqueId)
-
+    for _, pendingUniqueId in ipairs(pendingUniqueIds) do
         print(string.format("    ModPlaceableToolkit: saved preplaced placeable '%s' to map config file", pendingUniqueId))
     end
-
     table.clear(self.pendingUniqueIds)
-
-    xmlFile:save()
-    xmlFile:delete()
     self:loadPlaceablesCache()
 end
 
@@ -1748,77 +1587,7 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     return true
 end
 
-local function verifyFenceEntryIdentity(xmlFile, entry)
-    if entry == nil or string.isNilOrWhitespace(entry.key) or not xmlFile:hasProperty(entry.key) then
-        return false, "The cached placeable XML entry no longer exists"
-    end
-    if not string.isNilOrWhitespace(entry.uniqueId) then
-        if xmlFile:getString(entry.key .. "#uniqueId") ~= entry.uniqueId then
-            return false, "The placeable uniqueId no longer matches the cached XML entry"
-        end
-        return true
-    end
-    for _, attribute in ipairs({"filename", "position", "rotation"}) do
-        local expected = entry[attribute]
-        if not string.isNilOrWhitespace(expected) and xmlFile:getString(entry.key .. "#" .. attribute) ~= expected then
-            return false, "The placeable " .. attribute .. " no longer matches the cached XML entry"
-        end
-    end
-    return true
-end
-
-local function verifyFencePointXmlState(xmlFile, entry, auxiliary, pendingPoints)
-    local identityOk, identityError = verifyFenceEntryIdentity(xmlFile, entry)
-    if not identityOk then
-        return false, identityError
-    end
-
-    local segments = auxiliary and entry.husbandryFenceSegments or entry.fenceSegments
-    local segmentRoot = auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment"
-    for _, point in ipairs(pendingPoints) do
-        local beforeIndex = point.beforeSegmentIndex
-        local afterIndex = point.afterSegmentIndex
-        local beforeSegment = beforeIndex ~= nil and segments[beforeIndex] or nil
-        local afterSegment = afterIndex ~= nil and segments[afterIndex] or nil
-        if beforeSegment == nil and afterSegment == nil then
-            return false, "A changed fence point no longer has an adjacent segment"
-        end
-
-        if beforeIndex ~= nil and beforeSegment == nil then
-            return false, "The previous fence segment no longer exists in the cache"
-        end
-        if afterIndex ~= nil and afterSegment == nil then
-            return false, "The next fence segment no longer exists in the cache"
-        end
-        if beforeSegment ~= nil then
-            local beforeKey = string.format("%s%s(%d)", entry.key, segmentRoot, beforeIndex - 1)
-            if not xmlFile:hasProperty(beforeKey) then
-                return false, "The previous fence segment no longer exists in placeables.xml"
-            end
-            if xmlFile:getString(beforeKey .. "#id") ~= beforeSegment.id then
-                return false, "The previous fence segment ID changed in placeables.xml"
-            end
-            if xmlFile:getString(beforeKey .. "#end") ~= point.xmlPosition then
-                return false, "Fence point coordinates changed externally; reload before saving"
-            end
-        end
-        if afterSegment ~= nil then
-            local afterKey = string.format("%s%s(%d)", entry.key, segmentRoot, afterIndex - 1)
-            if not xmlFile:hasProperty(afterKey) then
-                return false, "The next fence segment no longer exists in placeables.xml"
-            end
-            if xmlFile:getString(afterKey .. "#id") ~= afterSegment.id then
-                return false, "The next fence segment ID changed in placeables.xml"
-            end
-            if xmlFile:getString(afterKey .. "#start") ~= point.xmlPosition then
-                return false, "Fence point coordinates changed externally; reload before saving"
-            end
-        end
-    end
-    return true
-end
-
-function ModPlaceableToolkit:saveFencePointGroupsToXml(groups)
+local function prepareFencePointGroups(groups)
     local preparedGroups = {}
     local totalPoints = 0
     for _, group in ipairs(groups or {}) do
@@ -1826,7 +1595,7 @@ function ModPlaceableToolkit:saveFencePointGroupsToXml(groups)
         if #pendingPoints > 0 then
             local gateTranslationsValid, gateTranslationError = MPTFencePreview.validatePendingGateTranslations(group.entry, group.auxiliary, pendingPoints)
             if not gateTranslationsValid then
-                return false, string.format("%s: %s", tostring(group.entry.runtimeKey), tostring(gateTranslationError))
+                return nil, nil, string.format("%s: %s", tostring(group.entry.runtimeKey), tostring(gateTranslationError))
             end
             table.insert(preparedGroups, {
                 entry = group.entry,
@@ -1836,6 +1605,12 @@ function ModPlaceableToolkit:saveFencePointGroupsToXml(groups)
             totalPoints = totalPoints + #pendingPoints
         end
     end
+    return preparedGroups, totalPoints, nil
+end
+
+function ModPlaceableToolkit:saveFencePointGroupsToXml(groups)
+    local preparedGroups, totalPoints, prepareError = prepareFencePointGroups(groups)
+    if preparedGroups == nil then return false, prepareError end
     if totalPoints == 0 then
         return true, {saved = 0, groups = 0, backupFilename = nil}
     end
@@ -1845,98 +1620,8 @@ function ModPlaceableToolkit:saveFencePointGroupsToXml(groups)
         return false, "Configured placeables.xml does not exist"
     end
 
-    local function verifyAllGroups(xmlFile)
-        for _, group in ipairs(preparedGroups) do
-            local verified, verifyError = verifyFencePointXmlState(xmlFile, group.entry, group.auxiliary, group.points)
-            if not verified then
-                return false, string.format("%s: %s", tostring(group.entry.runtimeKey), tostring(verifyError))
-            end
-        end
-        return true, nil
-    end
-
-    local verifyXml = XMLFile.load("mptVerifyFencePointGroups", filename)
-    if verifyXml == nil then
-        return false, "Could not load placeables.xml for fence-point verification"
-    end
-    local verified, verifyError = verifyAllGroups(verifyXml)
-    verifyXml:delete()
-    if not verified then
-        return false, verifyError
-    end
-
-    local backupFilename, backupError = self:createPlaceablesXmlBackup(filename)
-    if backupFilename == nil then
-        return false, "Backup failed: " .. tostring(backupError)
-    end
-
-    local xmlFile = XMLFile.load("mptSaveFencePointGroups", filename)
-    if xmlFile == nil then
-        return false, "Could not reopen placeables.xml after backup: " .. backupFilename
-    end
-    local reverified, reverifyError = verifyAllGroups(xmlFile)
-    if not reverified then
-        xmlFile:delete()
-        return false, tostring(reverifyError) .. "\nBackup: " .. backupFilename
-    end
-
-    local ok, saveError = pcall(function()
-        for _, group in ipairs(preparedGroups) do
-            local segmentRoot = group.auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment"
-            for _, point in ipairs(group.points) do
-                if point.beforeSegmentIndex ~= nil then
-                    local beforeKey = string.format("%s%s(%d)", group.entry.key, segmentRoot, point.beforeSegmentIndex - 1)
-                    xmlFile:setString(beforeKey .. "#end", point.position)
-                end
-                if point.afterSegmentIndex ~= nil then
-                    local afterKey = string.format("%s%s(%d)", group.entry.key, segmentRoot, point.afterSegmentIndex - 1)
-                    xmlFile:setString(afterKey .. "#start", point.position)
-                end
-            end
-        end
-        local saveResult = xmlFile:save()
-        if saveResult == false then
-            error("XMLFile.save returned false")
-        end
-    end)
-    xmlFile:delete()
-    if not ok then
-        return false, "Could not save fence points: " .. tostring(saveError) .. "\nBackup: " .. backupFilename
-    end
-
-    local resultXml = XMLFile.load("mptVerifySavedFencePointGroups", filename)
-    if resultXml == nil then
-        return false, "Could not verify saved fence points\nBackup: " .. backupFilename
-    end
-    local persisted = true
-    for _, group in ipairs(preparedGroups) do
-        local segmentRoot = group.auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment"
-        for _, point in ipairs(group.points) do
-            if point.beforeSegmentIndex ~= nil then
-                local beforeKey = string.format("%s%s(%d)", group.entry.key, segmentRoot, point.beforeSegmentIndex - 1)
-                if resultXml:getString(beforeKey .. "#end") ~= point.position then
-                    persisted = false
-                    break
-                end
-            end
-            if point.afterSegmentIndex ~= nil then
-                local afterKey = string.format("%s%s(%d)", group.entry.key, segmentRoot, point.afterSegmentIndex - 1)
-                if resultXml:getString(afterKey .. "#start") ~= point.position then
-                    persisted = false
-                    break
-                end
-            end
-            if point.beforeSegmentIndex == nil and point.afterSegmentIndex == nil then
-                persisted = false
-                break
-            end
-        end
-        if not persisted then break end
-    end
-    resultXml:delete()
-    if not persisted then
-        return false, "Saved fence point verification failed\nBackup: " .. backupFilename
-    end
+    local saved, transaction = MPTXmlTransaction.saveChanges(self, filename, {}, preparedGroups)
+    if not saved then return false, "Could not save fence points: " .. tostring(transaction) end
 
     for _, group in ipairs(preparedGroups) do
         MPTFencePreview.markPointsSaved(group.points)
@@ -1944,7 +1629,7 @@ function ModPlaceableToolkit:saveFencePointGroupsToXml(groups)
     return true, {
         saved = totalPoints,
         groups = #preparedGroups,
-        backupFilename = backupFilename
+        backupFilename = transaction.backupFilename
     }
 end
 
@@ -2093,89 +1778,18 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs, options)
         printError("Error: Missing attrs.uniqueId, can't empty")
         return false
     end
-    local normalizedPosition = M79Utils.normalizeVec3(attrs.position)
-    local normalizedRotation = M79Utils.normalizeVec3(attrs.rotation)
-    if normalizedPosition == nil or normalizedRotation == nil then
+    if M79Utils.normalizeVec3(attrs.position) == nil or M79Utils.normalizeVec3(attrs.rotation) == nil then
         printError("Error: Position or rotation is not a valid three-component vector")
         return false
     end
-
-    local xmlFile = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
-    if xmlFile == nil then
-        printError("Error: Could not load map placeables config file")
-        return false
-    end
-
-    local changed = false
-    local isNewEntry = false
-    local metadataChanged = false
-    local normalizedEntryCount = 0
-    local ok, err = pcall(function()
-        local foundKey = nil
-        for _, key in xmlFile:iterator("placeables.placeable") do
-            local configUniqueId = xmlFile:getString(key .. "#uniqueId")
-            if configUniqueId ~= nil and configUniqueId == attrs.uniqueId then
-                foundKey = key
-                break
-            end
-        end
-
-        if foundKey ~= nil then
-            -- Eintrag existiert: nur Position/Rotation überschreiben (wie gewünscht)
-            local currentPosition = M79Utils.normalizeVec3(xmlFile:getString(foundKey .. "#position"))
-            local currentRotation = M79Utils.normalizeVec3(xmlFile:getString(foundKey .. "#rotation"))
-            changed = currentPosition ~= normalizedPosition or currentRotation ~= normalizedRotation
-            if changed then
-                xmlFile:setString(foundKey .. "#position", normalizedPosition)
-                xmlFile:setString(foundKey .. "#rotation", normalizedRotation)
-            end
-        else
-            if options.existingOnly then error("No XML entry found for uniqueId " .. tostring(attrs.uniqueId)) end
-            -- Eintrag existiert nicht: komplett neu anlegen (Attribute in fixer Reihenfolge)
-            local n = xmlFile:getNumOfElements("placeables.placeable")
-            foundKey = string.format("placeables.placeable(%d)", n)
-
-            xmlFile:setString(foundKey .. "#modName", attrs.modName)
-            xmlFile:setString(foundKey .. "#filename", attrs.filename)
-            xmlFile:setString(foundKey .. "#uniqueId", attrs.uniqueId)
-            xmlFile:setString(foundKey .. "#position", normalizedPosition)
-            xmlFile:setString(foundKey .. "#rotation", normalizedRotation)
-            changed = true
-            isNewEntry = true
-        end
-
-        if isNewEntry or options.syncMetadata then
-            metadataChanged = MPTPlaceableMetadata.writeXml(xmlFile, foundKey, attrs)
-        end
-
-        for _, key in xmlFile:iterator("placeables.placeable") do
-            local positionPath = key .. "#position"
-            local rotationPath = key .. "#rotation"
-            local currentPosition = xmlFile:getString(positionPath)
-            local currentRotation = xmlFile:getString(rotationPath)
-            local formattedPosition = M79Utils.normalizeVec3(currentPosition)
-            local formattedRotation = M79Utils.normalizeVec3(currentRotation)
-            if formattedPosition ~= nil and formattedRotation ~= nil
-                and (currentPosition ~= formattedPosition or currentRotation ~= formattedRotation) then
-                xmlFile:setString(positionPath, formattedPosition)
-                xmlFile:setString(rotationPath, formattedRotation)
-                normalizedEntryCount = normalizedEntryCount + 1
-            end
-        end
-
-        if changed or metadataChanged or normalizedEntryCount > 0 then xmlFile:save() end
-    end)
-
-    -- Always release the file handle
-    xmlFile:delete()
-
+    local ok, result = MPTXmlTransaction.upsertPlaceable(self.settings.placeablesConfigFilename, attrs, options)
     if not ok then
-        printError("Error: Could not update placeables.xml: " .. tostring(err))
+        printError("Error: Could not update placeables.xml: " .. tostring(result))
         return false
     end
 
     if not options.skipReload then self:loadPlaceablesCache() end
-    return true, changed, normalizedEntryCount, metadataChanged
+    return true, result.changed, result.normalizedTransforms, result.metadataChanged
 end
 
 local function buildTransformAttrsFromNode(node)
@@ -2559,64 +2173,57 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
         addPlaceableChange(metadata, false, true)
     end
 
-    local savedTransforms = 0
-    local savedMetadata = 0
-    local normalizedTransformEntries = 0
-    local transformBackupFilename = nil
-    if #placeableChanges > 0 then
-        local backupFilename, backupError = self:createPlaceablesXmlBackup(self.settings.placeablesConfigFilename)
-        if backupFilename == nil then
-            return false, "Placeable backup failed: " .. tostring(backupError)
-        end
-        transformBackupFilename = backupFilename
-        for _, placeableChange in ipairs(placeableChanges) do
-            local attrs, attrError = buildTransformAttrsFromNode(placeableChange.node)
-            if attrs == nil then
-                return false, tostring(attrError)
-            end
-            local updated, changed, normalizedEntryCount, metadataChanged = self:upsertPlaceableByUniqueIdXML(attrs, {
-                skipReload = true,
-                existingOnly = true,
-                syncMetadata = true
-            })
-            if not updated then
-                return false, "Placeable could not be written: " .. tostring(placeableChange.entry.runtimeKey)
-            end
-            if changed then savedTransforms = savedTransforms + 1 end
-            if metadataChanged then savedMetadata = savedMetadata + 1 end
-            normalizedTransformEntries = normalizedTransformEntries + (normalizedEntryCount or 0)
-        end
+    for _, placeableChange in ipairs(placeableChanges) do
+        local attrs, attrError = buildTransformAttrsFromNode(placeableChange.node)
+        if attrs == nil then return false, tostring(attrError) end
+        placeableChange.attrs = attrs
+        placeableChange.existingOnly = true
+        placeableChange.syncMetadata = true
     end
-    local savedFencePoints = 0
-    local fenceBackupFilename = nil
-    if #changes.pendingFenceGroups > 0 then
-        local saved, saveResult = self:saveFencePointGroupsToXml(changes.pendingFenceGroups)
-        if not saved then
-            return false, "Fence points could not be saved: " .. tostring(saveResult)
-        end
-        savedFencePoints = saveResult.saved or 0
-        fenceBackupFilename = saveResult.backupFilename
+
+    local preparedFenceGroups, preparedFencePointCount, prepareError = prepareFencePointGroups(changes.pendingFenceGroups)
+    if preparedFenceGroups == nil then
+        return false, "Fence points could not be prepared: " .. tostring(prepareError)
     end
-    if #placeableChanges > 0 or #changes.pendingFenceGroups > 0 then
-        self:loadPlaceablesCache({suppressUIRefresh = options.suppressUIRefresh})
+    if #placeableChanges == 0 and preparedFencePointCount == 0 then
+        return true, {
+            transforms = 0,
+            metadata = 0,
+            normalizedTransforms = 0,
+            fencePoints = 0,
+            adoptedFencePoints = adoptedFencePoints,
+            adoptedWholeFencePoints = adoptedWholeFencePoints
+        }
     end
-    if transformBackupFilename ~= nil then
-        print(string.format(
-            "ModPlaceableToolkit: Saved %d changed preview transform(s) and %d changed metadata set(s), normalized %d additional XML transform entry/entries; backup: %s",
-            savedTransforms,
-            savedMetadata,
-            normalizedTransformEntries,
-            transformBackupFilename
-        ))
+
+    local saved, transaction = MPTXmlTransaction.saveChanges(
+        self,
+        self.settings.placeablesConfigFilename,
+        placeableChanges,
+        preparedFenceGroups
+    )
+    if not saved then return false, transaction end
+
+    for _, group in ipairs(preparedFenceGroups) do
+        MPTFencePreview.markPointsSaved(group.points)
     end
-    if fenceBackupFilename ~= nil then
-        print(string.format(
-            "ModPlaceableToolkit: Saved %d fence point(s) from %d fence(s); backup: %s",
-            savedFencePoints,
-            #changes.pendingFenceGroups,
-            fenceBackupFilename
-        ))
-    end
+    self:loadPlaceablesCache({suppressUIRefresh = options.suppressUIRefresh})
+
+    local writeResult = transaction.writeResult or {}
+    local savedTransforms = writeResult.transforms or 0
+    local savedMetadata = writeResult.metadata or 0
+    local normalizedTransformEntries = writeResult.normalizedTransforms or 0
+    local savedFencePoints = writeResult.fencePoints or 0
+    local backupFilename = transaction.backupFilename
+    print(string.format(
+        "ModPlaceableToolkit: Saved one atomic XML transaction with %d changed preview transform(s), %d changed metadata set(s), %d fence point(s) from %d fence(s), and %d additional normalized transform entry/entries; backup: %s",
+        savedTransforms,
+        savedMetadata,
+        savedFencePoints,
+        #preparedFenceGroups,
+        normalizedTransformEntries,
+        tostring(backupFilename)
+    ))
     return true, {
         transforms = savedTransforms,
         metadata = savedMetadata,
@@ -2624,8 +2231,9 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
         fencePoints = savedFencePoints,
         adoptedFencePoints = adoptedFencePoints,
         adoptedWholeFencePoints = adoptedWholeFencePoints,
-        transformBackupFilename = transformBackupFilename,
-        fenceBackupFilename = fenceBackupFilename
+        backupFilename = backupFilename,
+        transformBackupFilename = #placeableChanges > 0 and backupFilename or nil,
+        fenceBackupFilename = #preparedFenceGroups > 0 and backupFilename or nil
     }
 end
 

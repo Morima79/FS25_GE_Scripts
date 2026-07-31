@@ -132,14 +132,14 @@ Zaun
 
 ### Priorität A
 
-- `Save All Changes` als eine XML-Transaktion ausführen: XML einmal laden, alle Placeable-Änderungen anwenden, einmal speichern und danach vollständig verifizieren. Der aktuelle Pfad öffnet, durchsucht, normalisiert und speichert dieselbe Datei pro geändertem Placeable erneut.
-- Für fehlgeschlagene Mehrfachänderungen einen automatischen Rollback aus dem bereits erzeugten Backup vorsehen. Dadurch bleibt die XML auch dann atomar, wenn eine spätere Einzeländerung fehlschlägt.
+- **Fixed** `Save All Changes` als eine XML-Transaktion ausführen: XML einmal laden, alle Placeable-Änderungen anwenden, einmal speichern und danach vollständig verifizieren. Der frühere Pfad öffnete, durchsuchte, normalisierte und speicherte dieselbe Datei pro geändertem Placeable erneut.
+- **Fixed** Für fehlgeschlagene Mehrfachänderungen einen automatischen Rollback aus dem bereits erzeugten Backup vorsehen. Dadurch bleibt die XML auch dann atomar, wenn eine spätere Einzeländerung fehlschlägt.
 
 ### Priorität B
 
-- Die Schreiblogik aus `ModPlaceableToolkit.lua` in ein eigenes XML-Transaktionsmodul auslagern. Das Hauptskript koordiniert derzeit UI, Preview-Lifecycle, Fence-Speicherung, XML-Schreiben und Dependencies.
-- Gemeinsame Snapshot-, Backup-, Restore- und Nachverifikationslogik der Creator-, Savegame-Import- und Delete-Module zentralisieren. Die fachlichen Prüfregeln der einzelnen Aktionen bleiben getrennt.
-- Die wiederholten lokalen `isBlank`-Helfer und identischen Zustandsinitialisierungen von `new()` und `newHeadless()` zentral zusammenfassen.
+- **Fixed** Die Placeables-Schreiblogik aus `ModPlaceableToolkit.lua` in das eigene Modul `MPTXmlTransaction.lua` ausgelagert. Das Hauptskript koordiniert UI, Preview-Lifecycle und die fachlichen Speicheraktionen.
+- **Fixed** Gemeinsame Snapshot-, Backup-, Restore- und Nachverifikationslogik der Creator-, Savegame-Import- und Delete-Module zentralisiert. Die fachlichen Prüfregeln der einzelnen Aktionen bleiben getrennt.
+- **Fixed** Die wiederholten lokalen `isBlank`-Helfer und identischen Zustandsinitialisierungen von `new()` und `newHeadless()` zentral zusammengefasst.
 
 ### Priorität C
 

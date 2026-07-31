@@ -16,6 +16,10 @@ source(gamePath .. "dataS/scripts/xml/XMLManager.lua")
 
 M79Utils = {}
 
+function M79Utils.isBlank(value)
+    return value == nil or string.isNilOrWhitespace(value)
+end
+
 function M79Utils.toBool(v)
     if type(v) == "boolean" then return v end
     if type(v) == "string" then return (v == "true" or v == "1") end

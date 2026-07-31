@@ -197,3 +197,21 @@ function MPTPlaceableMetadata.writeXml(xmlFile, key, values)
     end
     return changed
 end
+
+function MPTPlaceableMetadata.matchesXmlEntry(xmlFile, key, entry)
+    for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
+        if xmlValueDiffers(definition, readXmlValue(xmlFile, key, definition), getEntryRawValue(entry, definition)) then
+            return false, definition.field
+        end
+    end
+    return true, nil
+end
+
+function MPTPlaceableMetadata.matchesXmlValues(xmlFile, key, values)
+    for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
+        if xmlValueDiffers(definition, readXmlValue(xmlFile, key, definition), values ~= nil and values[definition.field] or nil) then
+            return false, definition.field
+        end
+    end
+    return true, nil
+end

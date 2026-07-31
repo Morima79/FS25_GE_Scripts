@@ -6,9 +6,7 @@
 
 MPTPlaceableCreator = {}
 
-local function isBlank(value)
-    return value == nil or string.isNilOrWhitespace(value)
-end
+local isBlank = M79Utils.isBlank
 
 local function startsWithPath(filename, directory)
     local normalizedFilename = M79Utils.normalizeSlashes(filename)
@@ -157,54 +155,18 @@ local function getTerrainSpawnPosition()
 end
 
 local function snapshotPlaceablesXml(filename)
-    local xmlFile = XMLFile.load("mptAddPlaceableSnapshot", filename)
-    if xmlFile == nil then
-        return nil, nil, "Could not load map placeables XML"
-    end
-
+    local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, "mptAddPlaceableSnapshot")
+    if state == nil then return nil, nil, stateError end
     local snapshot = {}
     local existingUniqueIds = {}
-    for _, key in xmlFile:iterator("placeables.placeable") do
-        local uniqueId = xmlFile:getString(key .. "#uniqueId")
+    for _, entry in ipairs(state.entries) do
+        local uniqueId = entry.uniqueId
         if not isBlank(uniqueId) then
             existingUniqueIds[uniqueId] = true
         end
-        table.insert(snapshot, table.concat({
-            key,
-            xmlFile:getString(key .. "#modName", ""),
-            xmlFile:getString(key .. "#filename", ""),
-            uniqueId or "",
-            xmlFile:getString(key .. "#position", ""),
-            xmlFile:getString(key .. "#rotation", ""),
-            tostring(xmlFile:getBool(key .. "#isPreplaced", false)),
-            tostring(xmlFile:getBool(key .. "#boughtWithFarmlandOverwrite", false))
-        }, "|"))
+        table.insert(snapshot, entry.snapshot)
     end
-    xmlFile:delete()
     return snapshot, existingUniqueIds, nil
-end
-
-local function snapshotsMatch(expected, actual)
-    if expected == nil or actual == nil or #expected ~= #actual then
-        return false
-    end
-    for index, value in ipairs(expected) do
-        if actual[index] ~= value then
-            return false
-        end
-    end
-    return true
-end
-
-local function restoreXmlBackup(backupFilename, targetFilename)
-    if type(copyFile) ~= "function" then
-        return false, "GIANTS copyFile API is not available"
-    end
-    local ok, result = pcall(copyFile, backupFilename, targetFilename, true)
-    if not ok or result == false then
-        return false, tostring(result)
-    end
-    return true, nil
 end
 
 local function appendPreplacedPlaceable(toolkit, uniqueId, boughtWithFarmlandOverwrite)
@@ -213,81 +175,68 @@ local function appendPreplacedPlaceable(toolkit, uniqueId, boughtWithFarmlandOve
         return false, "Map placeables XML is missing"
     end
 
-    local beforeSnapshot = snapshotPlaceablesXml(mapFilename)
-    if beforeSnapshot == nil then
-        return false, "Could not capture map placeables XML state"
-    end
-
-    local backupFilename, backupError = toolkit:createPlaceablesXmlBackup(mapFilename)
-    if backupFilename == nil then
-        return false, "Could not create XML backup: " .. tostring(backupError)
-    end
-
-    local afterBackupSnapshot, existingUniqueIds, snapshotError = snapshotPlaceablesXml(mapFilename)
-    if afterBackupSnapshot == nil then
-        return false, snapshotError
-    end
-    if not snapshotsMatch(beforeSnapshot, afterBackupSnapshot) then
-        return false, "Map placeables XML changed while the backup was created"
-    end
-    if existingUniqueIds[uniqueId] then
-        return false, "The generated unique ID already exists in placeables.xml"
-    end
-
-    local function rollback(message)
-        local restored, restoreError = restoreXmlBackup(backupFilename, mapFilename)
-        if not restored then
-            return false, string.format("%s; rollback failed: %s", message, tostring(restoreError))
-        end
-        return false, message .. "; the original file was restored from backup"
-    end
-
-    local xmlFile = XMLFile.load("mptAddPreplacedPlaceable", mapFilename)
-    if xmlFile == nil then
-        return false, "Could not reopen map placeables XML"
-    end
-    local key
-    local writeOk, writeError = pcall(function()
-        key = string.format("placeables.placeable(%d)", xmlFile:getNumOfElements("placeables.placeable"))
-        xmlFile:setBool(key .. "#isPreplaced", true)
-        xmlFile:setString(key .. "#uniqueId", uniqueId)
-        if boughtWithFarmlandOverwrite then
-            xmlFile:setBool(key .. "#boughtWithFarmlandOverwrite", true)
-        end
-        xmlFile:save()
-    end)
-    xmlFile:delete()
-    if not writeOk then
-        return rollback("Could not append the preplaced placeable: " .. tostring(writeError))
-    end
-
-    local verifyFile = XMLFile.load("mptVerifyAddedPreplacedPlaceable", mapFilename)
-    if verifyFile == nil then
-        return rollback("Could not verify the new map placeables XML entry")
-    end
-    local verified = verifyFile:getBool(key .. "#isPreplaced", false)
-        and verifyFile:getString(key .. "#uniqueId") == uniqueId
-        and (not boughtWithFarmlandOverwrite or verifyFile:getBool(key .. "#boughtWithFarmlandOverwrite", false))
-    verifyFile:delete()
-    if not verified then
-        return rollback("New preplaced placeable entry could not be verified")
-    end
-
-    local finalSnapshot = snapshotPlaceablesXml(mapFilename)
-    local previousEntriesUnchanged = finalSnapshot ~= nil and #finalSnapshot == #beforeSnapshot + 1
-    if previousEntriesUnchanged then
-        for index, value in ipairs(beforeSnapshot) do
-            if finalSnapshot[index] ~= value then
-                previousEntriesUnchanged = false
-                break
+    local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
+        filename = mapFilename,
+        preflight = function()
+            local snapshot, existingUniqueIds, snapshotError = snapshotPlaceablesXml(mapFilename)
+            if snapshot == nil then return false, snapshotError end
+            return true, {snapshot = snapshot, existingUniqueIds = existingUniqueIds}
+        end,
+        revalidate = function(beforeState)
+            local snapshot, existingUniqueIds, snapshotError = snapshotPlaceablesXml(mapFilename)
+            if snapshot == nil then return false, snapshotError end
+            if not MPTXmlTransaction.snapshotsMatch(beforeState.snapshot, snapshot) then
+                return false, "Map placeables XML changed while the backup was created"
             end
+            if existingUniqueIds[uniqueId] then
+                return false, "The generated unique ID already exists in placeables.xml"
+            end
+            return true, {snapshot = snapshot, existingUniqueIds = existingUniqueIds}
+        end,
+        write = function(currentState)
+            local xmlFile = XMLFile.load("mptAddPreplacedPlaceable", mapFilename)
+            if xmlFile == nil then return false, "Could not reopen map placeables XML" end
+            local key
+            local ok, writeError = pcall(function()
+                key = string.format("placeables.placeable(%d)", #currentState.snapshot)
+                xmlFile:setBool(key .. "#isPreplaced", true)
+                xmlFile:setString(key .. "#uniqueId", uniqueId)
+                if boughtWithFarmlandOverwrite then
+                    xmlFile:setBool(key .. "#boughtWithFarmlandOverwrite", true)
+                end
+                local saveResult = xmlFile:save()
+                if saveResult == false then error("XMLFile.save returned false") end
+            end)
+            xmlFile:delete()
+            if not ok then return false, writeError end
+            return true, {key = key}
+        end,
+        writeErrorPrefix = "Could not append the preplaced placeable: ",
+        restoredSuffix = "; the original file was restored from backup",
+        verify = function(beforeState, currentState, writeResult)
+            local verifyFile = XMLFile.load("mptVerifyAddedPreplacedPlaceable", mapFilename)
+            if verifyFile == nil then return false, "Could not verify the new map placeables XML entry" end
+            local key = writeResult.key
+            local verified = verifyFile:getBool(key .. "#isPreplaced", false)
+                and verifyFile:getString(key .. "#uniqueId") == uniqueId
+                and (not boughtWithFarmlandOverwrite or verifyFile:getBool(key .. "#boughtWithFarmlandOverwrite", false))
+            verifyFile:delete()
+            if not verified then return false, "New preplaced placeable entry could not be verified" end
+            local finalSnapshot, _, snapshotError = snapshotPlaceablesXml(mapFilename)
+            if finalSnapshot == nil then return false, snapshotError end
+            if #finalSnapshot ~= #beforeState.snapshot + 1 then
+                return false, "XML append changed the placeable count unexpectedly"
+            end
+            for index, value in ipairs(beforeState.snapshot) do
+                if finalSnapshot[index] ~= value then
+                    return false, "XML append changed existing entries"
+                end
+            end
+            return true, finalSnapshot
         end
-    end
-    if not previousEntriesUnchanged then
-        return rollback("XML append changed existing entries")
-    end
-
-    return true, backupFilename
+    })
+    if not transactionOk then return false, transaction end
+    return true, transaction.backupFilename
 end
 
 local function appendModPlaceable(toolkit, selected)
@@ -306,88 +255,75 @@ local function appendModPlaceable(toolkit, selected)
         return false, definitionError
     end
 
-    local beforeSnapshot = snapshotPlaceablesXml(mapFilename)
-    if beforeSnapshot == nil then
-        return false, "Could not capture map placeables XML state"
-    end
-
-    local backupFilename, backupError = toolkit:createPlaceablesXmlBackup(mapFilename)
-    if backupFilename == nil then
-        return false, "Could not create XML backup: " .. tostring(backupError)
-    end
-
-    local afterBackupSnapshot, existingUniqueIds, snapshotError = snapshotPlaceablesXml(mapFilename)
-    if afterBackupSnapshot == nil then
-        return false, snapshotError
-    end
-    if not snapshotsMatch(beforeSnapshot, afterBackupSnapshot) then
-        return false, "Map placeables XML changed while the backup was created"
-    end
-
     local x, y, z = getTerrainSpawnPosition()
     local position = M79Utils.fmtPos(x, y, z)
     local rotation = M79Utils.fmtRotDeg(0, 0, 0)
-    local identity = table.concat({selected.gameFilename, position, rotation, tostring(#afterBackupSnapshot)}, "|")
-    local uniqueId = Utils.getUniqueId(identity, existingUniqueIds, "placeable")
-
-    local xmlFile = XMLFile.load("mptAddModPlaceable", mapFilename)
-    if xmlFile == nil then
-        return false, "Could not reopen map placeables XML"
-    end
-    local key
-    local writeOk, writeError = pcall(function()
-        key = string.format("placeables.placeable(%d)", xmlFile:getNumOfElements("placeables.placeable"))
-        xmlFile:setString(key .. "#modName", selected.modName)
-        xmlFile:setString(key .. "#filename", selected.gameFilename)
-        xmlFile:setString(key .. "#uniqueId", uniqueId)
-        xmlFile:setString(key .. "#position", position)
-        xmlFile:setString(key .. "#rotation", rotation)
-        MPTPlaceableMetadata.writeXml(xmlFile, key, {
-            boughtWithFarmlandOverwrite = true
-        })
-        xmlFile:save()
-    end)
-    xmlFile:delete()
-    if not writeOk then
-        return false, "Could not append the mod placeable: " .. tostring(writeError)
-    end
-
-    local verifyFile = XMLFile.load("mptVerifyAddedModPlaceable", mapFilename)
-    if verifyFile == nil then
-        return false, "Could not verify the new map placeables XML entry"
-    end
-    local verified = verifyFile:getString(key .. "#modName") == selected.modName
-        and verifyFile:getString(key .. "#filename") == selected.gameFilename
-        and verifyFile:getString(key .. "#uniqueId") == uniqueId
-        and verifyFile:getString(key .. "#position") == position
-        and verifyFile:getString(key .. "#rotation") == rotation
-        and verifyFile:getBool(key .. "#boughtWithFarmlandOverwrite", false)
-    verifyFile:delete()
-    if not verified then
-        return false, "New mod placeable entry could not be verified"
-    end
-
-    local finalSnapshot, _, finalSnapshotError = snapshotPlaceablesXml(mapFilename)
-    local previousEntriesUnchanged = finalSnapshot ~= nil and #finalSnapshot == #beforeSnapshot + 1
-    if previousEntriesUnchanged then
-        for index, value in ipairs(beforeSnapshot) do
-            if finalSnapshot[index] ~= value then
-                previousEntriesUnchanged = false
-                break
+    local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
+        filename = mapFilename,
+        preflight = function()
+            local snapshot, existingUniqueIds, snapshotError = snapshotPlaceablesXml(mapFilename)
+            if snapshot == nil then return false, snapshotError end
+            return true, {snapshot = snapshot, existingUniqueIds = existingUniqueIds}
+        end,
+        revalidate = function(beforeState)
+            local snapshot, existingUniqueIds, snapshotError = snapshotPlaceablesXml(mapFilename)
+            if snapshot == nil then return false, snapshotError end
+            if not MPTXmlTransaction.snapshotsMatch(beforeState.snapshot, snapshot) then
+                return false, "Map placeables XML changed while the backup was created"
             end
+            return true, {snapshot = snapshot, existingUniqueIds = existingUniqueIds}
+        end,
+        write = function(currentState)
+            local identity = table.concat({selected.gameFilename, position, rotation, tostring(#currentState.snapshot)}, "|")
+            local uniqueId = Utils.getUniqueId(identity, currentState.existingUniqueIds, "placeable")
+            local key = string.format("placeables.placeable(%d)", #currentState.snapshot)
+            local xmlFile = XMLFile.load("mptAddModPlaceable", mapFilename)
+            if xmlFile == nil then return false, "Could not reopen map placeables XML" end
+            local ok, writeError = pcall(function()
+                xmlFile:setString(key .. "#modName", selected.modName)
+                xmlFile:setString(key .. "#filename", selected.gameFilename)
+                xmlFile:setString(key .. "#uniqueId", uniqueId)
+                xmlFile:setString(key .. "#position", position)
+                xmlFile:setString(key .. "#rotation", rotation)
+                MPTPlaceableMetadata.writeXml(xmlFile, key, {
+                    boughtWithFarmlandOverwrite = true
+                })
+                local saveResult = xmlFile:save()
+                if saveResult == false then error("XMLFile.save returned false") end
+            end)
+            xmlFile:delete()
+            if not ok then return false, writeError end
+            return true, {key = key, uniqueId = uniqueId}
+        end,
+        writeErrorPrefix = "Could not append the mod placeable: ",
+        verify = function(beforeState, currentState, writeResult)
+            local verifyFile = XMLFile.load("mptVerifyAddedModPlaceable", mapFilename)
+            if verifyFile == nil then return false, "Could not verify the new map placeables XML entry" end
+            local key = writeResult.key
+            local verified = verifyFile:getString(key .. "#modName") == selected.modName
+                and verifyFile:getString(key .. "#filename") == selected.gameFilename
+                and verifyFile:getString(key .. "#uniqueId") == writeResult.uniqueId
+                and verifyFile:getString(key .. "#position") == position
+                and verifyFile:getString(key .. "#rotation") == rotation
+                and verifyFile:getBool(key .. "#boughtWithFarmlandOverwrite", false)
+            verifyFile:delete()
+            if not verified then return false, "New mod placeable entry could not be verified" end
+            local finalSnapshot, _, snapshotError = snapshotPlaceablesXml(mapFilename)
+            if finalSnapshot == nil then return false, snapshotError end
+            if #finalSnapshot ~= #beforeState.snapshot + 1 then
+                return false, "XML append changed the placeable count unexpectedly"
+            end
+            for index, value in ipairs(beforeState.snapshot) do
+                if finalSnapshot[index] ~= value then
+                    return false, "XML append changed existing entries"
+                end
+            end
+            return true, finalSnapshot
         end
-    end
-    if not previousEntriesUnchanged then
-        local restored, restoreError = restoreXmlBackup(backupFilename, mapFilename)
-        if not restored then
-            return false, string.format(
-                "XML append changed existing entries and rollback failed: %s; verification: %s",
-                tostring(restoreError),
-                tostring(finalSnapshotError)
-            )
-        end
-        return false, "XML append changed existing entries; the original file was restored from backup"
-    end
+    })
+    if not transactionOk then return false, transaction end
+    local backupFilename = transaction.backupFilename
+    local uniqueId = transaction.writeResult.uniqueId
 
     toolkit:loadPlaceablesCache()
     local entry = toolkit.placeablesByUniqueId[uniqueId]
@@ -537,7 +473,7 @@ local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
 
     toolkit:loadPlaceablesCache()
     if toolkit.placeablesByUniqueId[uniqueId] == nil then
-        local restored, restoreError = restoreXmlBackup(backupOrError, toolkit.settings.placeablesConfigFilename)
+        local restored, restoreError = MPTXmlTransaction.restoreBackup(backupOrError, toolkit.settings.placeablesConfigFilename)
         delete(rootNode)
         toolkit:loadPlaceablesCache()
         if not restored then

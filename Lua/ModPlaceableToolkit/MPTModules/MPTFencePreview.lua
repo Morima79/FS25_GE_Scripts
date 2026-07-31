@@ -6,9 +6,7 @@
 
 MPTFencePreview = {}
 
-local function isBlank(value)
-    return value == nil or string.isNilOrWhitespace(value)
-end
+local isBlank = M79Utils.isBlank
 
 local function addWarning(warnings, message)
     table.insert(warnings, message)
