@@ -16,11 +16,11 @@ Diese Checkliste enthält die Tests, die im GIANTS Editor manuell durchgeführt 
 
 Ergebniskennzeichnung: `[x]` bestanden, `[ ]` offen, `[!]` fehlgeschlagen, `[-]` nicht anwendbar.
 
-Letzter GE-Nachtest am 2026-07-31 nach den Optimierungen A und B:
+Letzter GE-Nachtest am 2026-07-31 nach den kleinen Lade- und UX-Anpassungen:
 
-- [x] `Save All Changes` speicherte zwei Placeable-Transforms und einen Fencepoint atomar mit genau einem Backup.
-- [x] Ein unveränderter Folgesave schrieb nichts erneut.
-- [x] Smoke-Test: `27 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- [x] `aiSpline`, `pipeEffect` und `pipeEffectSmoke` wurden bei normalen und echten Preplaced-Objekten ausgeblendet.
+- [x] Preplaced-Auswahl, Parent-Bestätigung, Dialogverhalten und temporäre Parent-Sperre waren korrekt.
+- [x] Zwei Smoke-Testläufe: jeweils `28 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 
 ## T11 – Temporäre Preview-Nodes sicher entfernen
 
@@ -796,6 +796,47 @@ Bemerkungen:
 
 ________________________________________________________________________________
 
+## T31 – Hilfs-Nodes, Preplaced-Parent und Ergebnisdialoge
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [x] Toolkit mit einem normalen Placeable öffnen, das mindestens einen der Nodes `aiSpline`, `pipeEffect` oder `pipeEffectSmoke` enthält.
+- [x] Ein bestehendes Preplaced-Placeable mit bekanntem Scenegraph-Parent und mindestens einem dieser Hilfs-Nodes bereitstellen.
+- [x] GE-Log ab Testbeginn abgrenzen.
+
+Durchführung:
+
+- [x] Toolkit öffnen beziehungsweise `Reload XML Data` ausführen und die Sichtbarkeit der vorhandenen Hilfs-Nodes bei normalen sowie echten Preplaced-Objekten prüfen.
+- [x] Einen untergeordneten Node des bestehenden Preplaced-Placeables auswählen und `Add Placeable (Reference)` oder `Add Placeable (Import)` starten.
+- [x] Die Parent-Bestätigung abbrechen, ohne ein neues Placeable zu erstellen.
+- [x] `Validate`, `Add Missing Unique IDs` ohne fehlende IDs, `Update Dependencies` und `Reset Window Size` einzeln prüfen.
+- [x] `Lua/Testing/Test.lua` ausführen.
+
+Erwartetes Ergebnis:
+
+- [x] Nodes mit den exakten Namen `aiSpline`, `pipeEffect` und `pipeEffectSmoke` sind rekursiv unsichtbar; ähnlich benannte reguläre Nodes bleiben unverändert.
+- [x] Das Toolkit selektiert automatisch den direkten Parent des bestehenden Preplaced-Placeables und nennt ihn im Bestätigungsdialog.
+- [x] Temporäre Toolkit-Nodes bleiben weiterhin als Parent gesperrt.
+- [x] Reine Erfolgs- und Ergebnisaktionen zeigen kein Meldungsfenster; Statuszeile und Konsole enthalten das Resultat.
+- [x] Sicherheitsbestätigungen, die Preplaced-Parent-Bestätigung und echte Fehlerdialoge bleiben sichtbar.
+- [x] Der Smoke-Test endet mit `28 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- [x] Im GE-Log treten keine neuen Lua-Fehler auf.
+
+Bemerkungen:
+
+- Am 2026-07-31 vollständig bestanden. Die drei Hilfs-Nodes waren bei normalen
+  und echten Preplaced-Objekten unsichtbar, der direkte Parent wurde bei einer
+  Preplaced-Kindauswahl automatisch selektiert und korrekt bestätigt, und
+  temporäre Toolkit-Nodes blieben als Parent gesperrt. Reine Ergebnisaktionen
+  verwendeten Statuszeile und Konsole; Sicherheitsbestätigungen und echte
+  Fehlerdialoge blieben sichtbar. Zwei vollständige Smoke-Testläufe endeten
+  jeweils mit `28 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im GE-Log
+  traten keine neuen Lua-Laufzeitfehler auf.
+
+________________________________________________________________________________
+
 ## Abschliessender Real-Map-Regressionstest
 
 Status: [x] bestanden  [ ] fehlgeschlagen
@@ -825,6 +866,6 @@ ________________________________________________________________________________
 ## Abschluss
 
 - Gesamtergebnis: [x] freigegeben  [ ] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Keine aus dem abschliessenden Real-Map-Regressionstest.
+- Offene Fehler/Tickets: Keine aus T31 oder dem bestätigten Real-Map-Regressionstest.
 - Nächster Schritt: Versionskontrolle beziehungsweise Release-Vorbereitung.
 - Unterschrift/Datum: __________________________________________________________

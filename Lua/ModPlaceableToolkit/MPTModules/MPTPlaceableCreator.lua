@@ -142,6 +142,28 @@ function MPTPlaceableCreator.validatePreplacedParent(parentNode)
     return true, nil
 end
 
+function MPTPlaceableCreator.resolveSelectedPreplacedParent(selectedNode)
+    if selectedNode == nil or selectedNode == 0 or not entityExists(selectedNode) then
+        return selectedNode, false
+    end
+
+    local currentNode = selectedNode
+    local rootNode = getRootNode()
+    while currentNode ~= nil and currentNode ~= 0 and entityExists(currentNode) do
+        if M79Utils.toBool(getUserAttribute(currentNode, "mptTemporary")) then
+            return selectedNode, false
+        end
+        if getUserAttribute(currentNode, "onCreate") == "Placeable.onCreate" then
+            return getParent(currentNode), true
+        end
+        if currentNode == rootNode then
+            break
+        end
+        currentNode = getParent(currentNode)
+    end
+    return selectedNode, false
+end
+
 local function getTerrainSpawnPosition()
     local x, y, z = localToWorld(getCamera(), 0, 0, -75)
     local dirX, dirY, dirZ = localDirectionToWorld(getCamera(), 0, 0, -1)
@@ -454,6 +476,7 @@ local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
     local aiSplinesNode = createTransformGroup("aiSplines")
     link(rootNode, aiSplinesNode)
     MPTPreviewManager.loadDynamicallyLoadedParts(rootNode, definition, gameXmlFilename)
+    MPTPreviewManager.hideAuxiliaryNodes(rootNode)
 
     local uniqueId = toolkit:createNewUniqueId(i3d)
     setUserAttribute(rootNode, "onCreate", UserAttributeType.CALLBACK, "Placeable.onCreate")
@@ -495,7 +518,11 @@ function MPTPlaceableCreator.promptAddPreplacedPlaceable(toolkit, isReferenced)
         reportCreatorError(toolkit, "Add Placeable failed", "Select exactly one Scenegraph node as the parent first.")
         return false
     end
-    local parentNode = getSelection(0)
+    local selectedNode = getSelection(0)
+    local parentNode, parentWasResolved = MPTPlaceableCreator.resolveSelectedPreplacedParent(selectedNode)
+    if parentWasResolved and parentNode ~= nil and parentNode ~= 0 and entityExists(parentNode) then
+        M79Utils.selectAndRefresh(parentNode)
+    end
     local parentValid, parentError = MPTPlaceableCreator.validatePreplacedParent(parentNode)
     if not parentValid then
         reportCreatorError(toolkit, "Add Placeable failed", parentError)
@@ -504,8 +531,12 @@ function MPTPlaceableCreator.promptAddPreplacedPlaceable(toolkit, isReferenced)
 
     local nodePath = I3DUtil.getNodePathIndices(parentNode, getRootNode(), false)
     local modeLabel = isReferenced and "Reference" or "Import"
+    local resolvedText = parentWasResolved
+        and "The selected node belongs to a preplaced placeable. Its parent was selected automatically.\n\n"
+        or ""
     YesNoDialog.show("Confirm Scenegraph parent", string.format(
-        "Create the new %s placeable below this Scenegraph node?\n\nName: %s\nIndex path: %s",
+        "%sCreate the new %s placeable below this Scenegraph node?\n\nName: %s\nIndex path: %s",
+        resolvedText,
         modeLabel,
         getName(parentNode),
         tostring(nodePath)

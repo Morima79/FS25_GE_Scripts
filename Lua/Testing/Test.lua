@@ -2240,7 +2240,7 @@ function MPTTest:testPreplacedParentValidation()
     link(getRootNode(), safeParent)
     link(getRootNode(), temporaryRoot)
     link(temporaryRoot, temporaryChild)
-    link(getRootNode(), preplacedRoot)
+    link(safeParent, preplacedRoot)
     link(preplacedRoot, preplacedChild)
     setUserAttribute(temporaryRoot, "mptTemporary", UserAttributeType.BOOLEAN, true)
     setUserAttribute(preplacedRoot, "onCreate", UserAttributeType.CALLBACK, "Placeable.onCreate")
@@ -2260,11 +2260,51 @@ function MPTTest:testPreplacedParentValidation()
 
         valid, validationError = MPTPlaceableCreator.validatePreplacedParent(preplacedChild)
         assertTrue(not valid and validationError:find("preplaced", 1, true) ~= nil, "A child inside a preplaced node was accepted as a preplaced parent")
+
+        local resolvedParent, wasResolved = MPTPlaceableCreator.resolveSelectedPreplacedParent(safeParent)
+        assertTrue(not wasResolved and resolvedParent == safeParent, "A normal parent selection was changed")
+
+        resolvedParent, wasResolved = MPTPlaceableCreator.resolveSelectedPreplacedParent(preplacedRoot)
+        assertTrue(wasResolved and resolvedParent == safeParent, "The parent of a selected preplaced node was not resolved")
+
+        resolvedParent, wasResolved = MPTPlaceableCreator.resolveSelectedPreplacedParent(preplacedChild)
+        assertTrue(wasResolved and resolvedParent == safeParent, "The parent of a selected preplaced child was not resolved")
+
+        resolvedParent, wasResolved = MPTPlaceableCreator.resolveSelectedPreplacedParent(temporaryChild)
+        assertTrue(not wasResolved and resolvedParent == temporaryChild, "A temporary selection was redirected outside the protected tree")
     end)
 
     if entityExists(safeParent) then delete(safeParent) end
     if entityExists(temporaryRoot) then delete(temporaryRoot) end
-    if entityExists(preplacedRoot) then delete(preplacedRoot) end
+    if not ok then error(err, 0) end
+end
+
+function MPTTest:testAuxiliarySceneNodesAreHidden()
+    local root = createTransformGroup("MPT_AuxiliaryVisibilityTest")
+    local nested = createTransformGroup("nested")
+    local aiSpline = createTransformGroup("aiSpline")
+    local pipeEffect = createTransformGroup("pipeEffect")
+    local pipeEffectSmoke = createTransformGroup("PipeEffectSmoke")
+    local similarlyNamed = createTransformGroup("pipeEffectSmokeExtra")
+    link(root, aiSpline)
+    link(root, nested)
+    link(nested, pipeEffect)
+    link(pipeEffect, pipeEffectSmoke)
+    link(nested, similarlyNamed)
+
+    local ok, err = pcall(function()
+        local hiddenCount = MPTPreviewManager.hideAuxiliaryNodes(root)
+        assertEqual(hiddenCount, 3, "Unexpected auxiliary node hide count")
+        assertTrue(not getVisibility(aiSpline), "aiSpline remained visible")
+        assertTrue(not getVisibility(pipeEffect), "pipeEffect remained visible")
+        assertTrue(not getVisibility(pipeEffectSmoke), "pipeEffectSmoke remained visible")
+        assertTrue(getVisibility(similarlyNamed), "A similarly named regular node was hidden")
+
+        hiddenCount = MPTPreviewManager.hideAuxiliaryNodes(root)
+        assertEqual(hiddenCount, 3, "Repeated auxiliary node hiding did not remain deterministic")
+    end)
+
+    if entityExists(root) then delete(root) end
     if not ok then error(err, 0) end
 end
 
@@ -2449,6 +2489,9 @@ function MPTTest:start()
     self:run("Dynamically loaded part resolution and preview", function()
         return self:testDynamicallyLoadedPartPreview()
     end)
+    self:run("Auxiliary aiSpline and pipe effect nodes are hidden", function()
+        return self:testAuxiliarySceneNodesAreHidden()
+    end)
     self:run("Phase 4 UI model, filters and status", function()
         return self:testPhase4UIModel(toolkit)
     end)
@@ -2461,7 +2504,7 @@ function MPTTest:start()
     self:run("Selected placeable deletion preserves unrelated XML entries", function()
         return self:testSelectedPlaceableDeletion(toolkit)
     end)
-    self:run("Preplaced parent rejects temporary and preplaced nodes", function()
+    self:run("Preplaced parent rejects unsafe nodes and resolves existing preplaced selections", function()
         return self:testPreplacedParentValidation()
     end)
     self:run("Fence control-point model and locks", function()
