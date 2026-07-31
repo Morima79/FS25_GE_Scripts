@@ -4,6 +4,10 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-07-31
 
+- **Changed:** Der GE-Nachtest bestätigte die drei kleinen Lade- und UX-Anpassungen vollständig; zwei Smoke-Testläufe bestanden mit `28 bestanden, 0 fehlgeschlagen, 0 übersprungen` und ohne neue Lua-Laufzeitfehler.
+- **Changed:** Reine Erfolgs- und Ergebnisfenster durch Statuszeile und Konsolenausgabe ersetzt; Sicherheitsbestätigungen, die Preplaced-Parent-Bestätigung und echte Fehlerdialoge bleiben erhalten.
+- **Changed:** Beim Hinzufügen eines Preplaced-Placeables wird bei Auswahl eines bestehenden Preplaced-Nodes oder eines seiner Kinder automatisch dessen Parent selektiert und im Bestätigungsdialog ausgewiesen.
+- **Fixed:** Geladene Placeables und bestehende Preplaced-Objekte blenden die Hilfs-Nodes `aiSpline`, `pipeEffect` und `pipeEffectSmoke` rekursiv aus.
 - **Changed:** `Save All Changes` schreibt Placeable-Transforms, Metadaten und Fencepoints in einer einzigen XML-Transaktion mit genau einem Backup, einem Schreib-Handle, einem Save und vollständiger Nachverifikation.
 - **Added:** Das neue Modul `MPTXmlTransaction.lua` zentralisiert Snapshots, Backups, Konfliktprüfungen, XML-Schreibvorgänge, Restore und Nachverifikation für Creator, Savegame-Import, Delete sowie die übrigen Placeables-Schreibpfade.
 - **Fixed:** Fehlgeschlagene Schreib- oder Nachverifikationsschritte stellen die ursprüngliche `placeables.xml` automatisch aus dem Transaktionsbackup wieder her; Fencepoints gelten erst nach erfolgreicher Abschlussprüfung als gespeichert.

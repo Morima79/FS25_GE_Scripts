@@ -10,6 +10,11 @@ MPTPreviewManager.TEMP_ROOT_NAME = "ModPlaceableToolkit_Temporary"
 MPTPreviewManager.LEGACY_ROOT_NAME = "ModPlaceables"
 MPTPreviewManager.PREVIEW_PREFIX = "mptPreview_"
 MPTPreviewManager.DYNAMIC_PARTS_GROUP_NAME = "dynamicallyLoadedPart"
+MPTPreviewManager.HIDDEN_AUXILIARY_NODE_NAMES = {
+    aispline = true,
+    pipeeffect = true,
+    pipeeffectsmoke = true
+}
 MPTPreviewManager.ATTRIBUTE_DEFINITIONS = {
     uniqueId = {
         name = "mpt02_uniqueId",
@@ -64,6 +69,26 @@ end
 
 local function markTemporaryNode(node)
     setUserAttribute(node, "mptTemporary", UserAttributeType.BOOLEAN, true)
+end
+
+function MPTPreviewManager.hideAuxiliaryNodes(rootNode)
+    if not isValidNode(rootNode) then
+        return 0
+    end
+
+    local hiddenCount = 0
+    local function visit(node)
+        local nodeName = string.lower(tostring(getName(node) or ""))
+        if MPTPreviewManager.HIDDEN_AUXILIARY_NODE_NAMES[nodeName] then
+            setVisibility(node, false)
+            hiddenCount = hiddenCount + 1
+        end
+        for childIndex = 0, getNumOfChildren(node) - 1 do
+            visit(getChildAt(node, childIndex))
+        end
+    end
+    visit(rootNode)
+    return hiddenCount
 end
 
 local function getOrCreateChild(parent, name)

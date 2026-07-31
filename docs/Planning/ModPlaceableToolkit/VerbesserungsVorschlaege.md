@@ -69,7 +69,7 @@ Zaun
 - **Fixed** Echte Aktionsfehler verwenden eine zentrale Ausgabe für Statuszeile und `printError`; erwartete Benutzerzustände bleiben normale Statusmeldungen und bereits geloggte Unterfunktionen erzeugen keine zusätzliche normale Konsolenzeile.
 - **Fixed** Beim ersten bewussten Transform-Speichern werden Position und Rotation aller gültigen XML-Einträge auf ein einheitliches Format mit drei Dezimalstellen normalisiert; die Änderungszählung enthält nur fachlich geänderte Transforms und identische Folgesynchronisationen schreiben nichts erneut.
 - **Fixed** Zaun segment Validierung einführen, prüfen ob innere Segmente gleiche end und startpunkte haben.
-- Nach dem Laden eines Objekts aiSpline, pipeEffect und pipeEffectSmoke, falls vorhanden auf unsichtbar setzen, auch bei Preplaced-Placeables.
+- **Fixed** Nach dem Laden eines Objekts `aiSpline`, `pipeEffect` und `pipeEffectSmoke`, falls vorhanden, rekursiv auf unsichtbar setzen, auch bei Preplaced-Placeables.
 
 ### **Fixed** i3d aus dynamicallyLoadedParts laden
 
@@ -113,7 +113,7 @@ Zaun
 
 - **Fixed** Neu aufgebaute temporäre Vorschauen gruppieren ihre Benutzerattribute für die alphabetische GE-Anzeige mit `mpt01_*` für editierbare Metadaten, `mpt02_*` für Identität und Zuordnung sowie `mpt99_*` für Herkunft. Bei echten Preplaced-Nodes bleiben GIANTS-Attribute ohne Präfix.
 - **Fixed** Die Auswahl wird für Placeables, Fencepoints und Preplaced-Parent-Gruppen bidirektional zwischen Toolkit-Tree und Scenegraph synchronisiert und nach jedem Tree-Refresh wiederhergestellt.
-- Teilweise umgesetzt: Erfolgsfenster beim Hinzufügen von Mod- und Preplaced-Placeables, bei `Save Selected Changes` sowie die doppelte Bestätigung nach der Mod-XML-Auswahl wurden entfernt. Statuszeile und Konsole übernehmen die Ausgabe. Die Parent-Bestätigung für Preplaced-Placeables, Fehlerdialoge und Ergebnisfenster anderer Aktionen bleiben erhalten.
+- **Fixed** Reine Erfolgs- und Ergebnisfenster wurden entfernt; Statuszeile und Konsole übernehmen die Ausgabe. Sicherheitsbestätigungen einschliesslich der Parent-Bestätigung für Preplaced-Placeables sowie echte Fehlerdialoge bleiben erhalten.
 - **Fixed** Temporäre Scenegraph-Nodes verwenden den kompakten Placeable-Namen aus dem Toolkit, ohne Statusangabe und Dateipfad.
 - **Fixed** Der Toolkit-Baum behält die gleiche Reihenfolge wie die XML-Einträge bei.
 - **Fixed** Preplaced-Objekte werden im Toolkit-Tree unter ihrer übergeordneten Scenegraph-Transformgroup gruppiert.
@@ -123,7 +123,7 @@ Zaun
   - **Fixed** Für `Browse XML`
   - **Fixed** Für Import Savegame Placeables aus der Savegame-`placeables.xml`
 - **Fixed** Zusätzliche Pfadangabe oben im Fenster hinzufügen, um bestimmen zu können, wo die Backups gespeichert werden sollen.
-- Anstatt beim hinzufügen eines Preplaced-Placeable einen Fehler auszugeben, dass man ein Preplaced-Placeable selektiert hat, automatisch das Parent selektieren und dieses zur bestätigung melden.
+- **Fixed** Ist beim Hinzufügen eines Preplaced-Placeables ein bestehendes Preplaced-Objekt oder ein untergeordneter Node ausgewählt, automatisch dessen Parent selektieren und im Bestätigungsdialog melden.
 
 ## Später
 

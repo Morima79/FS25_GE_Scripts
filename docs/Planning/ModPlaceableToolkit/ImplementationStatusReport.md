@@ -6,13 +6,15 @@ Stand: 2026-07-31
 
 Das ModPlaceableToolkit ist als Arbeitswerkzeug für bestehende `placeables.xml`-Einträge bereits weitgehend implementiert. Cache, temporärer Preview-Lifecycle, Pfad- und Parent-Auflösung, zentrale GUI, Transform-Sync, Backup, Validierung und Dependency-Abgleich sind im aktuellen Code vorhanden.
 
-Die geplanten manuellen Tests T11–T30 und der abschliessende Real-Map-Regressionstest sind bestanden. Der Real-Map-Lauf vom 2026-07-30 bestätigte Basegame-, Map-, Mod-, Parent- und echte Preplaced-Placeables, `deletedNodes`, terrainadaptive Zäune, Mehrfachspeicherung mit Backups, Fehlerisolation, Clear, Map-Save, GE-Neustart, Abschlussvalidierung und einen sauberen XML-Diff. Der GE-Nachtest vom 2026-07-31 bestätigte zusätzlich die atomare XML-Transaktion aus den Optimierungen A und B. Verbleibende Punkte betreffen optionale UX-, Legacy- und Komfortverbesserungen, nicht die bestätigten Real-Map-Prüffälle.
+Die geplanten manuellen Tests T11–T31 und der abschliessende Real-Map-Regressionstest sind bestanden. Der Real-Map-Lauf vom 2026-07-30 bestätigte Basegame-, Map-, Mod-, Parent- und echte Preplaced-Placeables, `deletedNodes`, terrainadaptive Zäune, Mehrfachspeicherung mit Backups, Fehlerisolation, Clear, Map-Save, GE-Neustart, Abschlussvalidierung und einen sauberen XML-Diff. Die GE-Nachtests vom 2026-07-31 bestätigten zusätzlich die atomare XML-Transaktion aus den Optimierungen A und B sowie die anschliessenden kleinen Lade- und UX-Anpassungen.
 
-Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der aktuelle GE-Nachtest vom 2026-07-31 bestätigte die atomare `Save All Changes`-Transaktion und bestand mit `27 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der aktuelle GE-Nachtest vom 2026-07-31 bestätigte T31 vollständig; zwei Smoke-Testläufe bestanden mit `28 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 
 Die statische Codekontrolle vom 2026-07-30 entfernte vier nachweislich unreferenzierte Altmethoden und korrigierte veraltete README- sowie Checklistenangaben. Diese Bereinigung verändert keinen registrierten UI-, Hook- oder Testpfad; der anschliessende GE-Nachtest war vollständig erfolgreich.
 
 Die Optimierungen A und B aus der Codekontrolle sind am 2026-07-31 implementiert und im GE bestätigt: `Save All Changes` verwendet nun eine einzige atomare XML-Transaktion für Transforms, Metadaten und Fencepoints. `MPTXmlTransaction.lua` zentralisiert Snapshot, Backup, Konfliktprüfung, Schreiben, Restore und Nachverifikation auch für Creator, Savegame-Import, Delete und die übrigen Placeables-Schreibpfade. Der Real-Map-Nachtest speicherte zwei Placeable-Transforms und einen Fencepoint mit genau einem Backup; ein unveränderter Folgesave schrieb nichts erneut. Der vollständige Smoke-Test bestand mit `27 bestanden, 0 fehlgeschlagen, 0 übersprungen` und bestätigte zusätzlich genau einen Schreib-Handle, genau einen Save und den Rollback nach einer synthetisch fehlgeschlagenen Nachverifikation.
+
+Die neuen kleinen Vorschlagspunkte sind im Code umgesetzt und im GE bestätigt: `aiSpline`, `pipeEffect` und `pipeEffectSmoke` werden in geladenen Vorschauen sowie bestehenden oder neu erstellten Preplaced-Objekten rekursiv unsichtbar gesetzt. Bei Auswahl eines bestehenden Preplaced-Nodes oder eines seiner Kinder übernimmt der Creator automatisch dessen direkten Parent und weist im Bestätigungsdialog darauf hin. Reine Erfolgs- und Ergebnisfenster sind entfernt; Statuszeile und Konsole übernehmen ihre Ausgabe, während Sicherheitsbestätigungen und echte Fehlerdialoge bestehen bleiben. Die Sperre für temporäre Toolkit-Parents blieb wirksam; im GE-Log traten keine neuen Lua-Laufzeitfehler auf.
 
 ## Gesamtstatus
 
@@ -83,12 +85,15 @@ Einordnung: Der implementierte Kernumfang M1–M5 und die geplanten GE-Regressio
 
 ## Test- und Nachweisstand
 
-`Lua/Testing/Test.lua` enthält aktuell 27 Smoke-Test-Aufrufe. Der neue
-Transaktionstest kombiniert zwei Placeable-Transforms und einen Fencepoint,
-zählt Schreib-Handle und Save und erzwingt danach einen Verifikationsfehler,
-dessen Backup-Restore geprüft wird. Der vollständige GE-Lauf vom 2026-07-31
-bestand mit `27 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Der
-Savegame-Test prüft Erkennung vorhandener IDs, rekursive Übernahme unbekannter
+`Lua/Testing/Test.lua` enthält aktuell 28 Smoke-Test-Aufrufe. Der neue
+Sichtbarkeitstest prüft die rekursive, namensgenaue Ausblendung der drei
+Hilfs-Nodes; der Preplaced-Parent-Test prüft zusätzlich die automatische
+Auflösung für einen Preplaced-Root und dessen Kind. Zwei vollständige GE-Läufe
+vom 2026-07-31 bestanden mit `28 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+Der Transaktionstest kombiniert zwei Placeable-Transforms und einen
+Fencepoint, zählt Schreib-Handle und Save und erzwingt danach einen
+Verifikationsfehler, dessen Backup-Restore geprüft wird. Der Savegame-Test
+prüft Erkennung vorhandener IDs, rekursive Übernahme unbekannter
 Sub-Tags, das rekursive Entfernen von `age`, `price` und `farmId`, das Setzen von
 `boughtWithFarmlandOverwrite`, unveränderte bestehende Einträge, Backup und
 die einmalige Dependency-Aktualisierung sowie einen wiederholten Import ohne
@@ -122,6 +127,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T28: **am 2026-07-29 vollständig bestanden** – Abbruch, zentrale Backups, exakte XML-Löschung, unveränderte Resteinträge, Preview-Reload und das Löschen eines echten Preplaced-Nodes wurden bestätigt. Nach Map-Save und GE-Neustart blieb das Preplaced-Placeable entfernt; es traten keine neuen Lua-Fehler auf.
 - T29: **am 2026-07-29 vollständig bestanden** – `Jump to` bewegt ausschliesslich bei aktiver Checkbox die Kamera zum gewählten Placeable, Fencepoint oder Preplaced-Parent; Auswahl, Persistenz und GE-Log bleiben korrekt.
 - T30: **am 2026-07-31 vollständig bestanden** – atomare gemischte `Save All Changes`-Transaktion mit zwei Placeable-Transforms, einem Fencepoint und genau einem Backup; unveränderter Folgesave ohne erneuten Schreibvorgang sowie Smoke-Test mit `27 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- T31: **am 2026-07-31 vollständig bestanden** – rekursive Unsichtbarkeit von `aiSpline`, `pipeEffect` und `pipeEffectSmoke`, automatische Preplaced-Parent-Auswahl, weiterhin gesperrte temporäre Parents sowie entfernte reine Ergebnisfenster bei unveränderten Sicherheits- und Fehlerdialogen; zwei Smoke-Testläufe bestanden mit `28 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 - Abschliessender Real-Map-Regressionstest: **am 2026-07-30 vollständig bestanden** – alle dokumentierten Lade-, `deletedNodes`-, Terrain-, Backup-, Fehlerisolations-, Clear-, Save-/Neustart-, Validierungs- und XML-Diff-Prüfungen waren erfolgreich.
 
 ## Offene Punkte und Risiken

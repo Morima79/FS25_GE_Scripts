@@ -414,14 +414,9 @@ function ModPlaceableToolkit:resetWindowGeometry()
     self.skipWindowGeometrySave = true
     self:saveSettings()
 
-    local closeToolkit = function()
-        self:close()
-    end
-    if MessageBox ~= nil then
-        MessageBox.show("Window size reset", "The Mod-Placeable Toolkit will close now. Reopen it to apply the default window size.", closeToolkit)
-    else
-        closeToolkit()
-    end
+    self:setUIStatusSilent("Window size reset; reopen the toolkit to apply the default size")
+    print("ModPlaceableToolkit: window size reset; reopen the toolkit to apply the default size")
+    self:close()
 end
 
 function ModPlaceableToolkit:saveWindowGeometry()
@@ -596,8 +591,6 @@ function ModPlaceableToolkit:runReadOnlyValidation()
     self:setUIStatus(summary)
     if self:getMissingUniqueIdCount() > 0 then
         self:promptAddMissingUniqueIds(summary .. "\n\n")
-    elseif MessageBox ~= nil then
-        MessageBox.show("ModPlaceableToolkit validation", summary .. "\n\nNo XML or Scenegraph changes were made.")
     end
     return result
 end
@@ -1154,7 +1147,7 @@ end
 function ModPlaceableToolkit:promptAddMissingUniqueIds(messagePrefix)
     local missingCount = self:getMissingUniqueIdCount()
     if missingCount == 0 then
-        if MessageBox ~= nil then MessageBox.show("Unique IDs", "All placeables already have a uniqueId.") end
+        self:setUIStatus("All placeables already have a uniqueId")
         return false
     end
 
@@ -1162,9 +1155,12 @@ function ModPlaceableToolkit:promptAddMissingUniqueIds(messagePrefix)
         if not yes then return end
         local ok, result = self:addMissingUniqueIds()
         if ok then
-            local message = string.format("Added %d unique IDs.\n\nBackup: %s", result.added, tostring(result.backupFilename))
-            self:setUIStatus(string.format("Added %d missing unique IDs", result.added))
-            if MessageBox ~= nil then MessageBox.show("Unique IDs added", message) end
+            self:setUIStatusSilent(string.format("Added %d missing unique IDs", result.added))
+            print(string.format(
+                "ModPlaceableToolkit: added %d missing unique IDs; backup: %s",
+                result.added,
+                tostring(result.backupFilename)
+            ))
         else
             self:setUIError("Adding unique IDs failed: " .. tostring(result))
             if MessageBox ~= nil then MessageBox.show("Unique IDs not changed", tostring(result)) end
@@ -1833,6 +1829,7 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
         end
         entry.status.previewLoaded = true
         entry.sceneNode = existing
+        MPTPreviewManager.hideAuxiliaryNodes(existing)
         return true, existing
     end
 
@@ -1858,6 +1855,7 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
         end
         entry.status.previewLoaded = true
         entry.sceneNode = wrapper
+        MPTPreviewManager.hideAuxiliaryNodes(wrapper)
         self.previewNodesByRuntimeKey[entry.runtimeKey] = wrapper
         if not string.isNilOrWhitespace(entry.uniqueId) and self.previewNodesByUniqueId[entry.uniqueId] == nil then
             self.previewNodesByUniqueId[entry.uniqueId] = wrapper
@@ -1915,6 +1913,7 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
         end
     end
     MPTPreviewManager.loadDynamicallyLoadedParts(wrapper, definition, definition.xmlFilename)
+    MPTPreviewManager.hideAuxiliaryNodes(wrapper)
 
     entry.status.previewLoaded = true
     entry.sceneNode = wrapper
@@ -1963,6 +1962,7 @@ function ModPlaceableToolkit:loadAllPlaceablePreviews()
                     dynamicallyLoadedParts.failed = dynamicallyLoadedParts.failed + partSummary.failed
                 end
             end
+            MPTPreviewManager.hideAuxiliaryNodes(entry.sceneNode)
         end
     end
     local husbandryFences = self:loadHusbandryFencePreviews()
@@ -2495,10 +2495,10 @@ function ModPlaceableToolkit:CheckDependencies(options)
     end
     md:delete()
 
-    print(string.format("CheckDependencies: modDesc.xml abgeglichen. Added=%d Removed=%d (%s)", added, removed, modDescFilename))
-    if not options.suppressMessage and MessageBox ~= nil then
-        MessageBox.show("CheckDependencies", string.format("modDesc.xml Dependencies abgeglichen.\nHinzugefügt: %d\nEntfernt: %d", added, removed))
+    if not options.suppressMessage then
+        self:setUIStatusSilent(string.format("Dependencies updated: %d added, %d removed", added, removed))
     end
+    print(string.format("CheckDependencies: modDesc.xml abgeglichen. Added=%d Removed=%d (%s)", added, removed, modDescFilename))
     return {added = added, removed = removed, unused = removed, filename = modDescFilename}
 end
 
