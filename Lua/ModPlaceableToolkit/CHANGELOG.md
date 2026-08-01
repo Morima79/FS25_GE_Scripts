@@ -4,6 +4,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-01
 
+- **Added:** PowerShell-Packskript mit strikter Release-Dateiliste und Nachverifikation für das veröffentlichungsfähige Prefab-ZIP ergänzt.
 - **Added:** Veröffentlichungsfähige `prefabDesc.xml` mit deutscher und englischer Benutzerbeschreibung sowie eigenem Prefab-Icon ergänzt.
 - **Added:** Eigenes, für 16 × 16 Pixel optimiertes Toolbar-Icon erzeugt und direkt in den Metadaten des Hauptskripts hinterlegt.
 - **Docs:** Fehlende Kurzbeschreibung in den Metadaten des Hauptskripts ergänzt.
