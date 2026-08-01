@@ -129,6 +129,7 @@ Zaun
 
 - Wenn im Tree ein Placeable ausgewählt wird, rechts die Details zu den Benutzerattributen anzeigen. Damit könnte zum Beispiel das `customImage` über einen Öffnen-Dialog hinzugefügt werden.
 - Neuer Zaunpunkt einfügen indem ein Segment eingefügt wird.
+- Gruppierung im Toolkit-Tree über spezielle XML-Kommentare wie `<!-- g:Farm North -->` prüfen. GIANTS unterstützt das Schreiben mit `addXMLComment`; direktes Lesen, die genaue Einfügeposition und der Erhalt bei einem XML-Roundtrip müssen vor einer Umsetzung im GE validiert werden.
 
 ## Optimierungen aus der Codekontrolle vom 2026-07-30
 
