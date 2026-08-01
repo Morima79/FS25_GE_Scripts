@@ -900,6 +900,44 @@ Bemerkungen:
 
 ________________________________________________________________________________
 
+## T34 – Spielkonforme Transformpräzision
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [x] Ein normales Placeable mit speicherbarem Transform laden und den XML-Eintrag vor dem Test sichern.
+- [x] Die geöffnete Savegame-`placeables.xml` als Formatvergleich bereithalten.
+
+Durchführung:
+
+- [x] Toolkit öffnen beziehungsweise `Reload XML Data` ausführen und ohne Scenegraph-Änderung direkt `Save All Changes` anklicken.
+- [x] Position und Rotation im Scenegraph ändern und `Save Selected Changes` oder `Save All Changes` ausführen.
+- [x] Den gespeicherten XML-Eintrag prüfen und denselben Transform nochmals speichern.
+- [x] `Lua/Testing/Test.lua` ausführen.
+
+Erwartetes Ergebnis:
+
+- [x] Direkt nach dem Öffnen oder Reload wird keine Transformänderung gefunden; äquivalente `180`-/`-180`-Eulerwerte gelten als unverändert.
+- [x] `position` besitzt pro Komponente genau drei Dezimalstellen.
+- [x] `rotation` besitzt pro Komponente genau zwei Dezimalstellen.
+- [x] Der identische Folgesave meldet keine erneute Transformänderung.
+- [x] Der Smoke-Test endet mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- [x] Im GE-Log treten keine neuen Lua-Fehler auf.
+
+Bemerkungen:
+
+- Am 2026-08-01 vollständig bestanden. Die gespeicherten Transformwerte
+  entsprachen der Savegame-Referenz mit drei Dezimalstellen für `position` und
+  zwei für `rotation`. Direkt nach Öffnen beziehungsweise Reload sowie beim
+  identischen Folgesave wurden keine Änderungen gefunden. Äquivalente
+  `180`-/`-180`-Eulerwerte lösten keine Scheinspeicherung mehr aus. Der
+  vollständige Smoke-Test endete mit `29 bestanden, 0 fehlgeschlagen, 0
+  übersprungen`; im relevanten GE-Logabschnitt traten keine neuen
+  Lua-Laufzeitfehler auf.
+
+________________________________________________________________________________
+
 ## Abschliessender Real-Map-Regressionstest
 
 Status: [x] bestanden  [ ] fehlgeschlagen
@@ -929,6 +967,6 @@ ________________________________________________________________________________
 ## Abschluss
 
 - Gesamtergebnis: [x] freigegeben  [ ] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Keine aus T31–T33 oder dem bestätigten Real-Map-Regressionstest.
+- Offene Fehler/Tickets: Keine aus T31–T34 oder dem bestätigten Real-Map-Regressionstest.
 - Nächster Schritt: Versionskontrolle beziehungsweise Release-Vorbereitung.
 - Unterschrift/Datum: __________________________________________________________

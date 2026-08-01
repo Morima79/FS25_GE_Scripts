@@ -112,6 +112,7 @@ Typische relevante Keys:
 - Kommentare bleiben in der Praxis erhalten; **Leerzeilen/Formatierung** können sich ändern.
 - **Attribut-Reihenfolge:** Damit die Ausgabe stabil bleibt, werden Attribute beim Erstellen **explizit in fester Reihenfolge gesetzt** (kein `pairs(attrs)`).
 - Bei bereits existierendem Eintrag (gleiche `uniqueId`) werden Transform und editierbare Metadaten abgeglichen. Nicht zugeordnete Attribute und Sub-Tags bleiben erhalten.
+- Gespeicherte Positionen verwenden wie das Spiel drei Dezimalstellen, Rotationen zwei Dezimalstellen.
 - XML-relevante Scenegraph-Benutzerattribute werden zentral zugeordnet:
 
   | Scenegraph-Benutzerattribut | `placeables.xml` |
@@ -182,7 +183,7 @@ Beispiel (neu erstellt):
 <placeable modName="FS25_ExampleShelter"
            filename="$moddir$FS25_ExampleShelter/xml/shelter.xml"
            uniqueId="placeabled7dfd7f2bb91ca3191a7cb3b4be6a6fd"
-           position="78.928 57.56 374.51"
+           position="78.928 57.560 374.510"
            rotation="0.00 60.00 0.00"
            boughtWithFarmlandOverwrite="true"/>
 ```

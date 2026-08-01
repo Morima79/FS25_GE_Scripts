@@ -21,6 +21,17 @@ local function addIssue(result, severity, code, message, entry, node)
     result[severity == "error" and "errors" or "warnings"] = result[severity == "error" and "errors" or "warnings"] + 1
 end
 
+local function formatRotationForComparison(rx, ry, rz)
+    local function normalizeAngle(angle)
+        return ((angle + 180) % 360) - 180
+    end
+    return M79Utils.fmtRotation(
+        normalizeAngle(rx),
+        normalizeAngle(ry),
+        normalizeAngle(rz)
+    )
+end
+
 local function getTransformDifference(entry, node)
     local px, py, pz = M79Utils.parseVec3(entry.position)
     local rx, ry, rz = M79Utils.parseVec3(entry.rotation)
@@ -38,11 +49,17 @@ local function getTransformDifference(entry, node)
     local quaternionDot = math.abs((qx1 * qx2 + qy1 * qy2 + qz1 * qz2 + qw1 * qw2) / (quaternionLength1 * quaternionLength2))
     local rotationDifference = M79Utils.radToDeg(2 * math.acos(math.min(1, math.max(0, quaternionDot))))
     local positionDifference = math.max(math.abs(px - nx), math.abs(py - ny), math.abs(pz - nz))
-    local storedPosition = M79Utils.normalizeVec3(entry.position)
-    local scenePosition = M79Utils.fmtVec3(nx, ny, nz)
+    local storedPosition = M79Utils.normalizePosition(entry.position)
+    local scenePosition = M79Utils.fmtPos(nx, ny, nz)
+    local storedRotation = formatRotationForComparison(rx, ry, rz)
+    local sceneRotation = formatRotationForComparison(
+        M79Utils.radToDeg(nrx),
+        M79Utils.radToDeg(nry),
+        M79Utils.radToDeg(nrz)
+    )
     local epsilonRotation = 0.0005
     local positionChanged = storedPosition ~= scenePosition
-    local rotationChanged = rotationDifference > epsilonRotation
+    local rotationChanged = storedRotation ~= sceneRotation and rotationDifference > epsilonRotation
     return {
         changed = positionChanged or rotationChanged,
         positionChanged = positionChanged,

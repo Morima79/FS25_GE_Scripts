@@ -1774,7 +1774,7 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs, options)
         printError("Error: Missing attrs.uniqueId, can't empty")
         return false
     end
-    if M79Utils.normalizeVec3(attrs.position) == nil or M79Utils.normalizeVec3(attrs.rotation) == nil then
+    if M79Utils.normalizePosition(attrs.position) == nil or M79Utils.normalizeRotation(attrs.rotation) == nil then
         printError("Error: Position or rotation is not a valid three-component vector")
         return false
     end
