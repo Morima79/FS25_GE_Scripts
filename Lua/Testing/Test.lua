@@ -473,6 +473,13 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         setWorldRotation(transformNode, 0, M79Utils.degToRad(-90), 0)
         local transformEntry = {position = "10 20 30", rotation = "0 270 0"}
         assertTrue(not MPTValidation.transformsDiffer(transformEntry, transformNode), "Equivalent Euler rotations produced TRANSFORM_CHANGED")
+        setWorldRotation(transformNode, math.pi, M79Utils.degToRad(88.1), -math.pi)
+        local signedHalfTurnEntry = {position = "10.000 20.000 30.000", rotation = "180.00 88.10 -180.00"}
+        assertTrue(not MPTValidation.transformsDiffer(signedHalfTurnEntry, transformNode), "Equivalent signed 180-degree rotations produced TRANSFORM_CHANGED")
+        local roundedRotationEntry = {position = "10.000 20.000 30.000", rotation = "0.00 -90.00 0.00"}
+        setWorldRotation(transformNode, 0, M79Utils.degToRad(-89.996), 0)
+        assertTrue(not MPTValidation.transformsDiffer(roundedRotationEntry, transformNode), "Sub-hundredth rotation produced TRANSFORM_CHANGED despite identical persisted precision")
+        assertEqual(M79Utils.normalizeRotation("0 -89.994 0"), "0.00 -89.99 0.00", "Rotation normalization did not preserve a change visible at two decimals")
         setWorldTranslation(transformNode, 71.802, 20, 30)
         local thousandthPositionEntry = {position = "71.803 20.000 30.000", rotation = "0 270 0"}
         local thousandthDifference = MPTValidation.getTransformDifference(thousandthPositionEntry, transformNode)
@@ -533,10 +540,10 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         local rotation = resultXml:getString("placeables.placeable(0)#rotation")
         local name = resultXml:getString("placeables.placeable(0)#name")
         assertEqual(position, "1.235 2.000 0.000", "Position was not normalized to three decimals")
-        assertEqual(rotation, "4.568 5.000 6.000", "Rotation was not normalized to three decimals")
+        assertEqual(rotation, "4.57 5.00 6.00", "Rotation was not normalized to two decimals")
         assertEqual(name, "Keep metadata", "Normal sync modified metadata")
         assertEqual(resultXml:getString("placeables.placeable(1)#position"), "7.000 8.500 0.000", "Unchanged placeable position was not normalized")
-        assertEqual(resultXml:getString("placeables.placeable(1)#rotation"), "10.123 11.000 12.500", "Unchanged placeable rotation was not normalized")
+        assertEqual(resultXml:getString("placeables.placeable(1)#rotation"), "10.12 11.00 12.50", "Unchanged placeable rotation was not normalized")
         assertEqual(resultXml:getString("placeables.placeable(1)#name"), "Untouched metadata", "Normalization changed unrelated metadata")
         resultXml:delete()
 
@@ -547,7 +554,7 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         }, {skipReload = true, existingOnly = true})
         assertTrue(updated and not changed, "Repeated normalized transform sync reported another change")
         assertEqual(normalizedEntryCount, 0, "Repeated sync normalized XML transforms again")
-        assertEqual(M79Utils.fmtRotDeg(0, M79Utils.degToRad(12.3456), 0), "0.000 12.346 0.000", "Scenegraph rotation was not formatted with three decimals")
+        assertEqual(M79Utils.fmtRotDeg(0, M79Utils.degToRad(12.3456), 0), "0.00 12.35 0.00", "Scenegraph rotation was not formatted with two decimals")
 
         local metadataChanged
         updated, changed, normalizedEntryCount, metadataChanged = toolkit:upsertPlaceableByUniqueIdXML({
@@ -1227,7 +1234,9 @@ function MPTTest:testAtomicXmlTransaction(toolkit)
 
         local verify = XMLFile.load("mptAtomicTransactionResult", filename)
         assertEqual(verify:getString("placeables.placeable(0)#position"), "1.000 2.000 3.000", "First atomic transform was not saved")
+        assertEqual(verify:getString("placeables.placeable(0)#rotation"), "4.00 5.00 6.00", "First atomic rotation was not saved with two decimals")
         assertEqual(verify:getString("placeables.placeable(1)#position"), "7.000 8.000 9.000", "Second atomic transform was not saved")
+        assertEqual(verify:getString("placeables.placeable(1)#rotation"), "10.00 11.00 12.00", "Second atomic rotation was not saved with two decimals")
         assertEqual(verify:getString(fenceKey .. ".newFence.segment(0)#end"), "23.000 0.000 0.000", "Atomic fence point was not saved")
         verify:delete()
 

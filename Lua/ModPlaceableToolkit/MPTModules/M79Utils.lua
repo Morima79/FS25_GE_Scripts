@@ -68,24 +68,33 @@ end
 
 function M79Utils.radToDeg(r) return (r or 0) * 180 / math.pi end
 
-local function normalizeRoundedZero(value)
+local function normalizeRoundedZero(value, threshold)
     value = value or 0
-    return math.abs(value) < 0.0005 and 0 or value
+    return math.abs(value) < threshold and 0 or value
 end
 
 function M79Utils.fmtVec3(x, y, z)
     return string.format(
         "%.3f %.3f %.3f",
-        normalizeRoundedZero(x),
-        normalizeRoundedZero(y),
-        normalizeRoundedZero(z)
+        normalizeRoundedZero(x, 0.0005),
+        normalizeRoundedZero(y, 0.0005),
+        normalizeRoundedZero(z, 0.0005)
     )
 end
 
 function M79Utils.fmtPos(x, y, z) return M79Utils.fmtVec3(x, y, z) end
 
+function M79Utils.fmtRotation(x, y, z)
+    return string.format(
+        "%.2f %.2f %.2f",
+        normalizeRoundedZero(x, 0.005),
+        normalizeRoundedZero(y, 0.005),
+        normalizeRoundedZero(z, 0.005)
+    )
+end
+
 function M79Utils.fmtRotDeg(rx, ry, rz)
-    return M79Utils.fmtVec3(M79Utils.radToDeg(rx), M79Utils.radToDeg(ry), M79Utils.radToDeg(rz))
+    return M79Utils.fmtRotation(M79Utils.radToDeg(rx), M79Utils.radToDeg(ry), M79Utils.radToDeg(rz))
 end
 
 function M79Utils.degToRad(d)
@@ -105,6 +114,18 @@ function M79Utils.normalizeVec3(str)
         return nil
     end
     return M79Utils.fmtVec3(x, y, z)
+end
+
+function M79Utils.normalizePosition(str)
+    return M79Utils.normalizeVec3(str)
+end
+
+function M79Utils.normalizeRotation(str)
+    local x, y, z = M79Utils.parseVec3(str)
+    if x == nil then
+        return nil
+    end
+    return M79Utils.fmtRotation(x, y, z)
 end
 
 function M79Utils.parseVec2(str)

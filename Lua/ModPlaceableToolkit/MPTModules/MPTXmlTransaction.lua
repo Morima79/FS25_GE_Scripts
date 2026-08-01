@@ -298,13 +298,13 @@ function MPTXmlTransaction.applyPlaceableChanges(xmlFile, changes)
         end
 
         local attrs = change.attrs
-        local normalizedPosition = M79Utils.normalizeVec3(attrs.position)
-        local normalizedRotation = M79Utils.normalizeVec3(attrs.rotation)
+        local normalizedPosition = M79Utils.normalizePosition(attrs.position)
+        local normalizedRotation = M79Utils.normalizeRotation(attrs.rotation)
         if normalizedPosition == nil or normalizedRotation == nil then
             return false, "Position or rotation is not a valid three-component vector"
         end
-        local currentPosition = M79Utils.normalizeVec3(xmlFile:getString(key .. "#position"))
-        local currentRotation = M79Utils.normalizeVec3(xmlFile:getString(key .. "#rotation"))
+        local currentPosition = M79Utils.normalizePosition(xmlFile:getString(key .. "#position"))
+        local currentRotation = M79Utils.normalizeRotation(xmlFile:getString(key .. "#rotation"))
         local transformChanged = isNew or currentPosition ~= normalizedPosition or currentRotation ~= normalizedRotation
         if transformChanged then
             xmlFile:setString(key .. "#position", normalizedPosition)
@@ -332,8 +332,8 @@ function MPTXmlTransaction.normalizeTransforms(xmlFile)
         local rotationPath = key .. "#rotation"
         local currentPosition = xmlFile:getString(positionPath)
         local currentRotation = xmlFile:getString(rotationPath)
-        local formattedPosition = M79Utils.normalizeVec3(currentPosition)
-        local formattedRotation = M79Utils.normalizeVec3(currentRotation)
+        local formattedPosition = M79Utils.normalizePosition(currentPosition)
+        local formattedRotation = M79Utils.normalizeRotation(currentRotation)
         if formattedPosition ~= nil and formattedRotation ~= nil
             and (currentPosition ~= formattedPosition or currentRotation ~= formattedRotation) then
             xmlFile:setString(positionPath, formattedPosition)
@@ -748,8 +748,8 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                 for _, key in xmlFile:iterator("placeables.placeable") do
                     local position = xmlFile:getString(key .. "#position")
                     local rotation = xmlFile:getString(key .. "#rotation")
-                    local normalizedPosition = M79Utils.normalizeVec3(position)
-                    local normalizedRotation = M79Utils.normalizeVec3(rotation)
+                    local normalizedPosition = M79Utils.normalizePosition(position)
+                    local normalizedRotation = M79Utils.normalizeRotation(rotation)
                     if normalizedPosition ~= nil and normalizedRotation ~= nil
                         and (position ~= normalizedPosition or rotation ~= normalizedRotation) then
                         xmlFile:delete()
