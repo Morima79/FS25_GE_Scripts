@@ -4,6 +4,9 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-01
 
+- **Added:** Veröffentlichungsfähige `prefabDesc.xml` mit deutscher und englischer Benutzerbeschreibung sowie eigenem Prefab-Icon ergänzt.
+- **Added:** Eigenes, für 16 × 16 Pixel optimiertes Toolbar-Icon erzeugt und direkt in den Metadaten des Hauptskripts hinterlegt.
+- **Docs:** Fehlende Kurzbeschreibung in den Metadaten des Hauptskripts ergänzt.
 - **Added:** Automatisierten statischen Referenzcheck für öffentliche Toolkit-Funktionen mit expliziter Allowlist für dynamische UI-Callbacks und GE-Hooks ergänzt.
 - **Docs:** Feature-Transfer-Analyse und Implementationsplan eindeutig als historische Grundlagen gekennzeichnet; Statusbericht und Testcheckliste bleiben die einzigen Quellen für den aktuellen Funktions- und Teststatus.
 

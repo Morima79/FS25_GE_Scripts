@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8" standalone="no" ?>
+<prefabDesc descVersion="1">
+    <author>Morima79</author>
+    <version>1.0.0</version>
+
+    <title>
+        <de>GE10 Skript - ModPlaceableToolkit</de>
+        <en>GE10 Script - ModPlaceableToolkit</en>
+    </title>
+
+    <description>
+        <de><![CDATA[
+Das ModPlaceableToolkit erweitert den GIANTS Editor 10 um eine zentrale Arbeitsoberfläche für die Placeables einer FS25-Map. Es lädt Mod-, Map- und Preplaced-Placeables aus der aktiven placeables.xml, stellt sie im Scenegraph dar und unterstützt die kontrollierte Bearbeitung ihrer freigegebenen Daten.
+
+Funktionen:
+- Mod-Placeables als temporäre Referenzvorschau laden und positionieren
+- Preplaced-Placeables als Referenz oder importierte Geometrie erstellen
+- Position, Rotation, editierbare Metadaten und Zaunpunkte sicher speichern
+- Fehlende Placeables aus einer Savegame-placeables.xml importieren
+- Mod-Abhängigkeiten prüfen und abgleichen
+- Daten validieren sowie Placeables und Zäune im Viewport hervorheben
+- Schreibvorgänge mit Backup, Konfliktprüfung, Nachverifikation und Rollback absichern
+
+Installation:
+1.) Den vollständigen Ordner "ModPlaceableToolkit" in den Scripts-Ordner des GIANTS Editors kopieren. Die Datei "ModPlaceableToolkit.lua" und der Unterordner "MPTModules" müssen ihre relative Struktur behalten.
+2.) Den GIANTS Editor neu starten.
+3.) Das Werkzeug über das Menü "Scripts" öffnen.
+
+Vor dem ersten Einsatz wird eine Versionsverwaltung oder eine zusätzliche Sicherung der Map empfohlen. Temporäre Vorschauen sind reine Editor-Hilfen und müssen vor der Veröffentlichung der Map mit "Clear All Previews" entfernt werden. Anschliessend sollte "Validate Data" keine temporären oder veralteten Vorschauen mehr melden.
+]]></de>
+
+        <en><![CDATA[
+ModPlaceableToolkit extends GIANTS Editor 10 with a central workspace for the placeables of an FS25 map. It loads mod, map and preplaced placeables from the active placeables.xml, represents them in the Scenegraph and supports controlled editing of their supported data.
+
+Features:
+- Load and position mod placeables as temporary reference previews
+- Create preplaced placeables as references or imported geometry
+- Safely save position, rotation, editable metadata and fence points
+- Import missing placeables from a savegame placeables.xml
+- Check and synchronize mod dependencies
+- Validate data and highlight placeables and fences in the viewport
+- Protect write operations with backups, conflict checks, post-verification and rollback
+
+Installation:
+1.) Copy the complete "ModPlaceableToolkit" folder into the GIANTS Editor scripts folder. "ModPlaceableToolkit.lua" and the "MPTModules" subfolder must retain their relative structure.
+2.) Restart GIANTS Editor.
+3.) Open the tool from the "Scripts" menu.
+
+Version control or an additional map backup is recommended before first use. Temporary previews are editor-only helpers and must be removed with "Clear All Previews" before publishing the map. Afterwards, "Validate Data" should no longer report temporary or legacy previews.
+]]></en>
+    </description>
+
+    <categories>
+        <category>other</category>
+    </categories>
+
+    <iconFilename>ModPlaceableToolkit_icon.dds</iconFilename>
+
+    <prefabs>
+        <prefab name="Script" xmlFilename="ModPlaceableToolkit.lua" />
+    </prefabs>
+</prefabDesc>
