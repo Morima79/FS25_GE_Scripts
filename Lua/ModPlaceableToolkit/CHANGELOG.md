@@ -2,6 +2,11 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-01
+
+- **Added:** Automatisierten statischen Referenzcheck für öffentliche Toolkit-Funktionen mit expliziter Allowlist für dynamische UI-Callbacks und GE-Hooks ergänzt.
+- **Docs:** Feature-Transfer-Analyse und Implementationsplan eindeutig als historische Grundlagen gekennzeichnet; Statusbericht und Testcheckliste bleiben die einzigen Quellen für den aktuellen Funktions- und Teststatus.
+
 ## 2026-07-31
 
 - **Changed:** Der GE-Nachtest bestätigte die drei kleinen Lade- und UX-Anpassungen vollständig; zwei Smoke-Testläufe bestanden mit `28 bestanden, 0 fehlgeschlagen, 0 übersprungen` und ohne neue Lua-Laufzeitfehler.

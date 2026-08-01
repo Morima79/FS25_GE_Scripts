@@ -1,5 +1,11 @@
 # ModPlaceableToolkit - Feature-Transfer-Analyse
 
+> **Historische Entscheidungsgrundlage:** Dieses Dokument bildet die Analyse
+> vom 2026-07-08 ab und wird nicht als aktueller Implementations- oder
+> Teststatus fortgeführt. Der aktuelle Stand steht ausschliesslich im
+> [Implementations-Statusbericht](ImplementationStatusReport.md) und in der
+> [manuellen Testcheckliste](ManualTestChecklist.md).
+
 Stand: 2026-07-08
 
 Ziel: Funktionen aus `PlaceableImporter_v2.0` und dem originalen GIANTS `mapToolkit` bewerten und festhalten, was in der eigenen Version `ModPlaceableToolkit` übernommen, behalten oder später geprüft werden soll.
