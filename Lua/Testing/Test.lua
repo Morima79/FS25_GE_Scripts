@@ -230,6 +230,10 @@ function MPTTest:testSyntheticCacheClassification()
     xmlFile:setString("placeables.placeable(7).riceField.fields.field(0).v(0)", "-10 -20")
     xmlFile:setString("placeables.placeable(7).riceField.fields.field(0).v(1)", "10 -20")
     xmlFile:setString("placeables.placeable(7).riceField.fields.field(0).v(2)", "10 0")
+    xmlFile:setFloat("placeables.placeable(7).riceField.fields.field(1)#worldHeight", 60)
+    xmlFile:setString("placeables.placeable(7).riceField.fields.field(1).v(0)", "30 40")
+    xmlFile:setString("placeables.placeable(7).riceField.fields.field(1).v(1)", "30 60")
+    xmlFile:setString("placeables.placeable(7).riceField.fields.field(1).v(2)", "10 60")
     xmlFile:save()
     xmlFile:delete()
 
@@ -270,13 +274,15 @@ function MPTTest:testSyntheticCacheClassification()
         assertTrue(husbandryFenceChainIssue ~= nil, "Broken husbandry-fence segment chain produced no validation issue")
         local riceFieldEntry = result.placeablesCache[8]
         assertTrue(riceFieldEntry.isRiceField, "RiceField entry was not classified")
-        assertEqual(#riceFieldEntry.riceFields, 1, "RiceField field count differs from XML")
+        assertEqual(#riceFieldEntry.riceFields, 2, "RiceField field count differs from XML")
         assertEqual(riceFieldEntry.riceFields[1].worldHeight, 56.5, "RiceField worldHeight was not read")
         assertEqual(riceFieldEntry.riceFields[1].waterHeight, 0.25, "RiceField waterHeight was not read")
         assertEqual(riceFieldEntry.riceFields[1].initialFruit, "RICE", "RiceField initialFruit was not read")
         assertEqual(#riceFieldEntry.riceFields[1].vertices, 3, "RiceField vertex count differs from XML")
         assertEqual(riceFieldEntry.riceFields[1].vertices[1].x, -10, "RiceField vertex X was not read")
         assertEqual(riceFieldEntry.riceFields[1].vertices[1].z, -20, "RiceField vertex Z was not read")
+        assertEqual(riceFieldEntry.riceFields[2].worldHeight, 60, "Second RiceField worldHeight was not read")
+        assertEqual(#riceFieldEntry.riceFields[2].vertices, 3, "Second RiceField vertex count differs from XML")
     end)
 
     if fileExists(filename) then
@@ -299,14 +305,24 @@ function MPTTest:testRiceFieldPreviewModel()
     local entry = {
         runtimeKey = "placeable:riceFieldTest",
         isRiceField = true,
-        riceFields = {{
-            worldHeight = 56.5,
-            vertices = {
-                {x = -10, z = -20},
-                {x = 10, z = -20},
-                {x = 10, z = 0}
+        riceFields = {
+            {
+                worldHeight = 56.5,
+                vertices = {
+                    {x = -10, z = -20},
+                    {x = 10, z = -20},
+                    {x = 10, z = 0}
+                }
+            },
+            {
+                worldHeight = 60,
+                vertices = {
+                    {x = 30, z = 40},
+                    {x = 30, z = 60},
+                    {x = 10, z = 60}
+                }
             }
-        }}
+        }
     }
     local anchor = MPTRiceFieldPreview.getAnchor(entry)
     assertTrue(anchor ~= nil, "RiceField anchor was not calculated")
@@ -337,16 +353,54 @@ function MPTTest:testRiceFieldPreviewModel()
         assertTrue(M79Utils.toBool(getUserAttribute(wrapper, "mptPreviewReadOnly")), "RiceField read-only attribute is missing")
         assertEqual(getUserAttribute(wrapper, "mptRiceFieldAnchor"), "0.000 56.500 -20.000", "RiceField anchor attribute differs")
         assertTrue(math.abs(getUserAttribute(wrapper, "mptRiceFieldRotationY")) < 0.000001, "RiceField rotation attribute differs")
-        local pumpLoaded, pumpNode = MPTRiceFieldPreview.ensurePumpPreview(wrapper, riceFieldDefinition)
+        local pumpLoaded, pumpNode = MPTRiceFieldPreview.ensurePumpPreview(wrapper, riceFieldDefinition, entry)
         assertTrue(pumpLoaded, "RiceField pump preview could not be loaded: " .. tostring(pumpNode))
         assertTrue(pumpNode == MPTRiceFieldPreview.getPumpPreview(wrapper), "RiceField pump preview was not linked below props")
         assertTrue(M79Utils.toBool(getUserAttribute(pumpNode, "mptRiceFieldPumpPreview")), "RiceField pump preview attribute is missing")
-        local loadedAgain, existingPumpNode = MPTRiceFieldPreview.ensurePumpPreview(wrapper, riceFieldDefinition)
+        local secondPumpNode = MPTRiceFieldPreview.getPumpPreview(wrapper, 2)
+        assertTrue(secondPumpNode ~= nil, "Second RiceField pump preview was not created")
+        local secondAnchor = MPTRiceFieldPreview.getAnchor(entry, 2)
+        local secondX, secondY, secondZ = getWorldTranslation(secondPumpNode)
+        local _, secondRotationY = getWorldRotation(secondPumpNode)
+        assertEqual(secondX, secondAnchor.x, "Second RiceField pump X differs from its field anchor")
+        assertEqual(secondY, secondAnchor.y, "Second RiceField pump Y does not use its field worldHeight")
+        assertEqual(secondZ, secondAnchor.z, "Second RiceField pump Z differs from its field anchor")
+        assertTrue(math.abs(secondRotationY - secondAnchor.rotationY) < 0.000001, "Second RiceField pump does not follow its first-edge orientation")
+        local loadedAgain, existingPumpNode = MPTRiceFieldPreview.ensurePumpPreview(wrapper, riceFieldDefinition, entry)
         assertTrue(loadedAgain and existingPumpNode == pumpNode, "RiceField pump preview was loaded more than once")
+        assertTrue(MPTRiceFieldPreview.getPumpPreview(wrapper, 2) == secondPumpNode, "Second RiceField pump preview was loaded more than once")
         assertTrue(MPTRiceFieldPreview.getAnchor({isRiceField = true, riceFields = {{worldHeight = 1, vertices = {}}}}) == nil, "Invalid RiceField produced an anchor")
     end)
     MPTRiceFieldPreview.removeDrawListener(fakeToolkit)
     if entityExists(wrapper) then delete(wrapper) end
+    if not ok then error(err, 0) end
+end
+
+function MPTTest:testPreplacedDebugGeometryRoot()
+    assertTrue(MPTDebugRenderer ~= nil, "MPTDebugRenderer is not loaded")
+    local root = createTransformGroup("mptDebugGeometryRootTest")
+    local placeableNode = createTransformGroup("placeable")
+    local propsNode = createTransformGroup("props")
+    link(getRootNode(), root)
+    link(root, placeableNode)
+    link(root, propsNode)
+
+    local ok, err = pcall(function()
+        assertTrue(
+            MPTDebugRenderer.getGeometryRoot({isPreplaced = true}, root) == placeableNode,
+            "Preplaced debug geometry does not use only the placeable subtree"
+        )
+        assertTrue(
+            MPTDebugRenderer.getGeometryRoot({isPreplaced = false}, root) == root,
+            "Temporary preview debug geometry no longer uses its wrapper"
+        )
+        delete(placeableNode)
+        assertTrue(
+            MPTDebugRenderer.getGeometryRoot({isPreplaced = true}, root) == nil,
+            "Preplaced debug geometry fell back to props or another sibling subtree"
+        )
+    end)
+    if entityExists(root) then delete(root) end
     if not ok then error(err, 0) end
 end
 
@@ -2536,6 +2590,9 @@ function MPTTest:start()
     end)
     self:run("RiceField world-space preview model", function()
         return self:testRiceFieldPreviewModel()
+    end)
+    self:run("Preplaced debug geometry uses only the placeable subtree", function()
+        return self:testPreplacedDebugGeometryRoot()
     end)
     self:run("GE AppData mpt* test folders are removed", function()
         return self:testAppDataFolderCleanup()

@@ -59,7 +59,7 @@ Zaun
 - **Fixed** `newFence`-Zäune laden und als temporäre Vorschau anzeigen.
 - **Fixed** Die Zäune der preplaced Basegame-Ställe laden und als getrennte temporäre Vorschau anzeigen.
 - **Fixed** Das Verschieben eines kompletten Zauns ermöglichen und die entsprechend verschobenen `start`-/`end`-Koordinaten aller Segmente sicher in die `placeables.xml` zurückschreiben.
-- **Fixed** `RiceField`-Vorschauen anhand ihrer Weltkoordinaten korrekt positionieren, die Feldkontur auf `worldHeight` darstellen und die Pumpen-I3D am Mittelpunkt der ersten Feldkante laden.
+- **Fixed** `RiceField`-Vorschauen anhand ihrer Weltkoordinaten korrekt positionieren, jede Feldkontur auf ihrem `worldHeight` darstellen und pro `field`-Block eine Pumpen-I3D am Mittelpunkt der jeweiligen ersten Feldkante laden.
 - **Fixed** Nachträglich geänderte Placeable-Transforms und Fencepoints werden beim Schliessen erkannt und gemeinsam zum direkten Speichern in die `placeables.xml` angeboten.
 - **Fixed** Da ständig Backups der XML erstellt werden, werden pro gewähltem Backup-Ordner automatisch genau die zehn neuesten eindeutigen Toolkit-Backups behalten. Nur die darüber hinausgehenden ältesten Dateien werden gelöscht; das neue Backup bleibt geschützt.
 - **Fixed** Schreibende Smoke-Tests verwenden eigene temporäre Backup-Ordner und verändern die zehn Benutzer-Backups nicht.

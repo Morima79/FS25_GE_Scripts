@@ -150,7 +150,7 @@ Die Phase-4-Oberfläche zeigt Quellenfilter und Placeables nebeneinander. Die To
 
 `Delete Selected Object` verlangt eine eindeutige `uniqueId` und zeigt Name sowie XML-Index vor der Bestätigung. Erst nach einem zentralen Backup wird genau dieser XML-Teilbaum entfernt; alle übrigen Einträge werden anschliessend strukturell gegen ihren vorherigen Zustand geprüft. Nach dem Löschen eines Mod-Placeables werden die Dependencies abgeglichen und der Mod-Eintrag nur entfernt, wenn ihn kein verbleibendes Placeable benötigt. Temporäre Vorschauen verschwinden beim sicheren Reload. Bei einem echten Preplaced-Placeable wird zusätzlich der reale Scenegraph-Node mit seinen Kindern gelöscht; die Map muss danach gespeichert werden, damit diese Scenegraph-Änderung bestehen bleibt.
 
-Beim Start lädt das Toolkit alle auflösbaren Einträge aus der konfigurierten `placeables.xml`. Nicht-Preplaced-Einträge landen unter `ModPlaceableToolkit_Temporary`; ihre `mptPreview_*`-Nodes verwenden denselben kompakten Placeable-Namen wie der Toolkit-Tree, jedoch ohne Status und XML-Pfad. Echte Preplaced-Einträge werden im bestehenden Scenegraph gesucht und nicht dupliziert. Innerhalb geladener Vorschauen und echter Preplaced-Objekte werden Nodes mit den Namen `aiSpline`, `pipeEffect` und `pipeEffectSmoke` rekursiv unsichtbar gesetzt. Fehlende oder doppelte `uniqueId` verhindern das Laden nicht: Die UI verwendet dafür einen temporären Runtime-Schlüssel. Ein sicherer XML-Sync benötigt weiterhin eine eindeutige `uniqueId`.
+Beim Start lädt das Toolkit alle auflösbaren Einträge aus der konfigurierten `placeables.xml`. Nicht-Preplaced-Einträge landen unter `ModPlaceableToolkit_Temporary`; ihre `mptPreview_*`-Nodes verwenden denselben kompakten Placeable-Namen wie der Toolkit-Tree, jedoch ohne Status und XML-Pfad. RiceFields erhalten pro `field`-Block eine eigene Pumpe am Mittelpunkt und auf `worldHeight` der jeweiligen ersten Feldkante. Echte Preplaced-Einträge werden im bestehenden Scenegraph gesucht und nicht dupliziert. Innerhalb geladener Vorschauen und echter Preplaced-Objekte werden Nodes mit den Namen `aiSpline`, `pipeEffect` und `pipeEffectSmoke` rekursiv unsichtbar gesetzt. Fehlende oder doppelte `uniqueId` verhindern das Laden nicht: Die UI verwendet dafür einen temporären Runtime-Schlüssel. Ein sicherer XML-Sync benötigt weiterhin eine eindeutige `uniqueId`.
 
 Die Dependency-Prüfung gleicht die Mod-Abhängigkeiten mit den in `placeables.xml` verwendeten Mods ab. Fehlende Dependencies werden ergänzt, ungenutzte und doppelte Einträge sowie die eigene Map-Mod-ID werden entfernt.
 
@@ -161,8 +161,10 @@ normale Vorschauen und echte Preplaced-Gebäude eine orientierte Bounding-Box,
 den sichtbaren Placeable-Namen, eine grüne Hervorhebung des ausgewählten
 Eintrags und – sofern der XML-Eintrag einen normalen Transform besitzt – eine
 Linie von der gespeicherten XML-Position zur aktuellen Scenegraph-Position.
-Die Bounding-Box berücksichtigt nur die eigentliche Placeable-Geometrie und
-schliesst die separate `dynamicallyLoadedPart`-Dekoration aus. Namenslabels
+Bei echten Preplaced-Objekten berücksichtigt die Bounding-Box ausschliesslich
+den direkten `placeable`-Teilbaum; alle Geschwistergruppen wie `props` und
+`aiSplines` bleiben ausgeschlossen. Bei normalen Vorschauen schliesst sie die
+separate `dynamicallyLoadedPart`-Dekoration aus. Namenslabels
 werden kontrastreich in Weiss auf einem dunklen, halbtransparenten Hintergrund
 angezeigt.
 Normale Zäune und Stallzäune verwenden statt einer Gesamt-OBB dieselbe
