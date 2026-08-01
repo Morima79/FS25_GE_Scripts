@@ -870,6 +870,36 @@ Bemerkungen:
 
 ________________________________________________________________________________
 
+## T33 – Einheitliche Placeable-Geometrie für Debug-Boxen
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [x] Eine normale Vorschau und ein echtes Preplaced-Objekt mit direktem `placeable`-Teilbaum sowie weiteren Geschwistergruppen laden.
+
+Durchführung:
+
+- [x] `Debug Draw` aktivieren und die Bounding-Box beider Objekte prüfen.
+- [x] `Lua/Testing/Test.lua` ausführen.
+
+Erwartetes Ergebnis:
+
+- [x] Beide Bounding-Boxes verwenden ausschliesslich den direkten `placeable`-Teilbaum.
+- [x] `props`, `aiSplines`, `dynamicallyLoadedParts` und andere Geschwistergruppen bleiben ausgeschlossen.
+- [x] Der Smoke-Test endet mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- [x] Im GE-Log treten keine neuen Lua-Fehler auf.
+
+Bemerkungen:
+
+- Am 2026-08-01 vollständig bestanden. Die visuelle Kontrolle bestätigte bei
+  normalen und echten Preplaced-Objekten eine Bounding-Box ausschliesslich aus
+  dem direkten `placeable`-Teilbaum. Der Smoke-Test endete mit `29 bestanden,
+  0 fehlgeschlagen, 0 übersprungen`; im relevanten GE-Logabschnitt traten keine
+  neuen Lua-Laufzeitfehler auf.
+
+________________________________________________________________________________
+
 ## Abschliessender Real-Map-Regressionstest
 
 Status: [x] bestanden  [ ] fehlgeschlagen
@@ -899,6 +929,6 @@ ________________________________________________________________________________
 ## Abschluss
 
 - Gesamtergebnis: [x] freigegeben  [ ] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Keine aus T31, T32 oder dem bestätigten Real-Map-Regressionstest.
+- Offene Fehler/Tickets: Keine aus T31–T33 oder dem bestätigten Real-Map-Regressionstest.
 - Nächster Schritt: Versionskontrolle beziehungsweise Release-Vorbereitung.
 - Unterschrift/Datum: __________________________________________________________

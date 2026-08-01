@@ -164,15 +164,12 @@ function MPTDebugRenderer.invalidate(toolkit)
     end
 end
 
-function MPTDebugRenderer.getGeometryRoot(entry, node)
+function MPTDebugRenderer.getGeometryRoot(node)
     if not isValidNode(node) then
         return nil
     end
-    if entry ~= nil and entry.isPreplaced then
-        local placeableNode = getChild(node, "placeable")
-        return isValidNode(placeableNode) and placeableNode or nil
-    end
-    return node
+    local placeableNode = getChild(node, "placeable")
+    return isValidNode(placeableNode) and placeableNode or nil
 end
 
 function MPTDebugRenderer.buildCache(toolkit)
@@ -183,7 +180,7 @@ function MPTDebugRenderer.buildCache(toolkit)
         local drawFence = entry.isFence or entry.hasHusbandryFence
         local points, labelX, labelY, labelZ = nil, nil, nil, nil
         if not entry.isFence and isDebugNode(entry, node) then
-            local geometryRoot = MPTDebugRenderer.getGeometryRoot(entry, node)
+            local geometryRoot = MPTDebugRenderer.getGeometryRoot(node)
             if isValidNode(geometryRoot) then
                 points, labelX, labelY, labelZ = computeNodeOBB(node, geometryRoot)
             end
