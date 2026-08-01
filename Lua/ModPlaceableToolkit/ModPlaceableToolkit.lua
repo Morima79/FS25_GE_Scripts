@@ -1900,7 +1900,7 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
             delete(wrapper)
             return false, positionError
         end
-        local pumpLoaded, pumpError = MPTRiceFieldPreview.ensurePumpPreview(wrapper, definition)
+        local pumpLoaded, pumpError = MPTRiceFieldPreview.ensurePumpPreview(wrapper, definition, entry)
         if not pumpLoaded then
             printWarning("ModPlaceableToolkit: RiceField pump preview could not be loaded: " .. tostring(pumpError))
         end
@@ -1955,6 +1955,12 @@ function ModPlaceableToolkit:loadAllPlaceablePreviews()
             if not string.isNilOrWhitespace(definitionEntry.filename) then
                 local definition, resolvedXml = resolveEntryDefinition(self, definitionEntry, nil, nil)
                 if definition ~= nil then
+                    if entry.isRiceField then
+                        local pumpLoaded, pumpError = MPTRiceFieldPreview.ensurePumpPreview(entry.sceneNode, definition, entry)
+                        if not pumpLoaded then
+                            printWarning("ModPlaceableToolkit: RiceField pump preview could not be loaded: " .. tostring(pumpError))
+                        end
+                    end
                     local partSummary = MPTPreviewManager.loadDynamicallyLoadedParts(entry.sceneNode, definition, resolvedXml)
                     dynamicallyLoadedParts.loaded = dynamicallyLoadedParts.loaded + partSummary.loaded
                     dynamicallyLoadedParts.alreadyLoaded = dynamicallyLoadedParts.alreadyLoaded + partSummary.alreadyLoaded

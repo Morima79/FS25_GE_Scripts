@@ -837,6 +837,39 @@ Bemerkungen:
 
 ________________________________________________________________________________
 
+## T32 – Mehrfeld-RiceField und Preplaced-Debuggeometrie
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [x] Basegame-Map AS mit dem RiceField-Eintrag öffnen, der zwei `field`-Blöcke enthält.
+- [x] Ein echtes Preplaced-Objekt mit den Geschwistergruppen `placeable` und `props` bereitstellen.
+
+Durchführung:
+
+- [x] Toolkit neu laden und beim Mehrfeld-RiceField beide Feldkonturen und Pumpen prüfen.
+- [x] `Debug Draw` aktivieren und die Bounding-Box eines echten Preplaced-Objekts prüfen.
+- [x] `Lua/Testing/Test.lua` ausführen.
+
+Erwartetes Ergebnis:
+
+- [x] Pro `field`-Block erscheint genau eine Pumpe auf `worldHeight` am Mittelpunkt der jeweiligen ersten Feldkante.
+- [x] Die Preplaced-Bounding-Box verwendet ausschliesslich den direkten `placeable`-Teilbaum; `props` und andere Geschwistergruppen bleiben ausgeschlossen.
+- [x] Der Smoke-Test endet mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- [x] Im GE-Log treten keine neuen Lua-Fehler auf.
+
+Bemerkungen:
+
+- Am 2026-08-01 vollständig bestanden. Die Map-AS-Vorschau zeigte beim
+  RiceField mit zwei `field`-Blöcken je eine korrekt zugeordnete Pumpe. Die
+  Debug-Box echter Preplaced-Objekte verwendete nur den direkten
+  `placeable`-Teilbaum. Der vollständige Smoke-Test endete mit `29 bestanden,
+  0 fehlgeschlagen, 0 übersprungen`; im relevanten GE-Logabschnitt traten keine
+  neuen Lua-Laufzeitfehler auf.
+
+________________________________________________________________________________
+
 ## Abschliessender Real-Map-Regressionstest
 
 Status: [x] bestanden  [ ] fehlgeschlagen
@@ -866,6 +899,6 @@ ________________________________________________________________________________
 ## Abschluss
 
 - Gesamtergebnis: [x] freigegeben  [ ] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Keine aus T31 oder dem bestätigten Real-Map-Regressionstest.
+- Offene Fehler/Tickets: Keine aus T31, T32 oder dem bestätigten Real-Map-Regressionstest.
 - Nächster Schritt: Versionskontrolle beziehungsweise Release-Vorbereitung.
 - Unterschrift/Datum: __________________________________________________________

@@ -29,7 +29,7 @@ local function isDebugNode(entry, node)
         and M79Utils.toBool(getUserAttribute(node, "mptPreviewOnly"))
 end
 
-local function computeNodeOBB(node)
+local function computeNodeOBB(node, geometryRoot)
     local minX, minY, minZ = math.huge, math.huge, math.huge
     local maxX, maxY, maxZ = -math.huge, -math.huge, -math.huge
 
@@ -52,7 +52,7 @@ local function computeNodeOBB(node)
         end
     end
 
-    visit(node)
+    visit(geometryRoot or node)
     if minX == math.huge then return nil end
 
     return {
@@ -164,6 +164,17 @@ function MPTDebugRenderer.invalidate(toolkit)
     end
 end
 
+function MPTDebugRenderer.getGeometryRoot(entry, node)
+    if not isValidNode(node) then
+        return nil
+    end
+    if entry ~= nil and entry.isPreplaced then
+        local placeableNode = getChild(node, "placeable")
+        return isValidNode(placeableNode) and placeableNode or nil
+    end
+    return node
+end
+
 function MPTDebugRenderer.buildCache(toolkit)
     local cache = {}
     for _, entry in ipairs(toolkit.placeablesCache or {}) do
@@ -172,7 +183,10 @@ function MPTDebugRenderer.buildCache(toolkit)
         local drawFence = entry.isFence or entry.hasHusbandryFence
         local points, labelX, labelY, labelZ = nil, nil, nil, nil
         if not entry.isFence and isDebugNode(entry, node) then
-            points, labelX, labelY, labelZ = computeNodeOBB(node)
+            local geometryRoot = MPTDebugRenderer.getGeometryRoot(entry, node)
+            if isValidNode(geometryRoot) then
+                points, labelX, labelY, labelZ = computeNodeOBB(node, geometryRoot)
+            end
         end
         if points ~= nil or drawFence then
             local xmlX, xmlY, xmlZ = nil, nil, nil
