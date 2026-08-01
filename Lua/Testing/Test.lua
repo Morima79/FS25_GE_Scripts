@@ -376,7 +376,7 @@ function MPTTest:testRiceFieldPreviewModel()
     if not ok then error(err, 0) end
 end
 
-function MPTTest:testPreplacedDebugGeometryRoot()
+function MPTTest:testDebugGeometryRoot()
     assertTrue(MPTDebugRenderer ~= nil, "MPTDebugRenderer is not loaded")
     local root = createTransformGroup("mptDebugGeometryRootTest")
     local placeableNode = createTransformGroup("placeable")
@@ -387,17 +387,13 @@ function MPTTest:testPreplacedDebugGeometryRoot()
 
     local ok, err = pcall(function()
         assertTrue(
-            MPTDebugRenderer.getGeometryRoot({isPreplaced = true}, root) == placeableNode,
-            "Preplaced debug geometry does not use only the placeable subtree"
-        )
-        assertTrue(
-            MPTDebugRenderer.getGeometryRoot({isPreplaced = false}, root) == root,
-            "Temporary preview debug geometry no longer uses its wrapper"
+            MPTDebugRenderer.getGeometryRoot(root) == placeableNode,
+            "Debug geometry does not use only the placeable subtree"
         )
         delete(placeableNode)
         assertTrue(
-            MPTDebugRenderer.getGeometryRoot({isPreplaced = true}, root) == nil,
-            "Preplaced debug geometry fell back to props or another sibling subtree"
+            MPTDebugRenderer.getGeometryRoot(root) == nil,
+            "Debug geometry fell back to props or another sibling subtree"
         )
     end)
     if entityExists(root) then delete(root) end
@@ -2591,8 +2587,8 @@ function MPTTest:start()
     self:run("RiceField world-space preview model", function()
         return self:testRiceFieldPreviewModel()
     end)
-    self:run("Preplaced debug geometry uses only the placeable subtree", function()
-        return self:testPreplacedDebugGeometryRoot()
+    self:run("Debug geometry uses only the placeable subtree", function()
+        return self:testDebugGeometryRoot()
     end)
     self:run("GE AppData mpt* test folders are removed", function()
         return self:testAppDataFolderCleanup()

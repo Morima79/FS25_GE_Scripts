@@ -6,9 +6,9 @@ Stand: 2026-08-01
 
 Das ModPlaceableToolkit ist als Arbeitswerkzeug für bestehende `placeables.xml`-Einträge bereits weitgehend implementiert. Cache, temporärer Preview-Lifecycle, Pfad- und Parent-Auflösung, zentrale GUI, Transform-Sync, Backup, Validierung und Dependency-Abgleich sind im aktuellen Code vorhanden.
 
-Die geplanten manuellen Tests T11–T32 und der abschliessende Real-Map-Regressionstest sind bestanden. Der Real-Map-Lauf vom 2026-07-30 bestätigte Basegame-, Map-, Mod-, Parent- und echte Preplaced-Placeables, `deletedNodes`, terrainadaptive Zäune, Mehrfachspeicherung mit Backups, Fehlerisolation, Clear, Map-Save, GE-Neustart, Abschlussvalidierung und einen sauberen XML-Diff. Die GE-Nachtests vom 2026-07-31 bestätigten zusätzlich die atomare XML-Transaktion aus den Optimierungen A und B sowie die anschliessenden kleinen Lade- und UX-Anpassungen. Der Map-AS-Nachtest vom 2026-08-01 bestätigte pro `field`-Block eine eigene RiceField-Pumpe sowie Preplaced-Bounding-Boxes ausschliesslich aus dem direkten `placeable`-Teilbaum.
+Die geplanten manuellen Tests T11–T33 und der abschliessende Real-Map-Regressionstest sind bestanden. Der Real-Map-Lauf vom 2026-07-30 bestätigte Basegame-, Map-, Mod-, Parent- und echte Preplaced-Placeables, `deletedNodes`, terrainadaptive Zäune, Mehrfachspeicherung mit Backups, Fehlerisolation, Clear, Map-Save, GE-Neustart, Abschlussvalidierung und einen sauberen XML-Diff. Die GE-Nachtests vom 2026-07-31 bestätigten zusätzlich die atomare XML-Transaktion aus den Optimierungen A und B sowie die anschliessenden kleinen Lade- und UX-Anpassungen. Die Nachtests vom 2026-08-01 bestätigten pro `field`-Block eine eigene RiceField-Pumpe sowie Bounding-Boxes bei allen normalen und Preplaced-Objekten ausschliesslich aus dem direkten `placeable`-Teilbaum.
 
-Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der aktuelle GE-Nachtest vom 2026-08-01 bestätigte T32 vollständig; der Smoke-Test bestand mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der aktuelle GE-Nachtest vom 2026-08-01 bestätigte T33 vollständig; der Smoke-Test bestand mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 
 Die statische Codekontrolle vom 2026-07-30 entfernte vier nachweislich unreferenzierte Altmethoden und korrigierte veraltete README- sowie Checklistenangaben. Diese Bereinigung verändert keinen registrierten UI-, Hook- oder Testpfad; der anschliessende GE-Nachtest war vollständig erfolgreich.
 
@@ -89,8 +89,8 @@ Einordnung: Der implementierte Kernumfang M1–M5 und die geplanten GE-Regressio
 
 `Lua/Testing/Test.lua` enthält aktuell 29 Smoke-Test-Aufrufe. Der
 RiceField-Test prüft zwei `field`-Blöcke mit je einer korrekt positionierten
-Pumpe; der neue Debug-Geometrietest prüft, dass echte Preplaced-Objekte nur den
-direkten `placeable`-Teilbaum für ihre Bounding-Box verwenden. Der aktuelle
+Pumpe; der Debug-Geometrietest prüft, dass alle Objekte nur den direkten
+`placeable`-Teilbaum für ihre Bounding-Box verwenden. Der aktuelle
 GE-Lauf vom 2026-08-01 bestand mit `29 bestanden, 0 fehlgeschlagen, 0
 übersprungen`.
 Der Transaktionstest kombiniert zwei Placeable-Transforms und einen
@@ -132,6 +132,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T30: **am 2026-07-31 vollständig bestanden** – atomare gemischte `Save All Changes`-Transaktion mit zwei Placeable-Transforms, einem Fencepoint und genau einem Backup; unveränderter Folgesave ohne erneuten Schreibvorgang sowie Smoke-Test mit `27 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 - T31: **am 2026-07-31 vollständig bestanden** – rekursive Unsichtbarkeit von `aiSpline`, `pipeEffect` und `pipeEffectSmoke`, automatische Preplaced-Parent-Auswahl, weiterhin gesperrte temporäre Parents sowie entfernte reine Ergebnisfenster bei unveränderten Sicherheits- und Fehlerdialogen; zwei Smoke-Testläufe bestanden mit `28 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 - T32: **am 2026-08-01 vollständig bestanden** – das Map-AS-RiceField mit zwei `field`-Blöcken zeigte je eine korrekt zugeordnete Pumpe; Preplaced-Bounding-Boxes verwendeten ausschliesslich den direkten `placeable`-Teilbaum. Der Smoke-Test bestand mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
+- T33: **am 2026-08-01 vollständig bestanden** – die visuelle Kontrolle bestätigte bei normalen und echten Preplaced-Objekten eine Bounding-Box ausschliesslich aus dem direkten `placeable`-Teilbaum. Der Smoke-Test bestand mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
 - Abschliessender Real-Map-Regressionstest: **am 2026-07-30 vollständig bestanden** – alle dokumentierten Lade-, `deletedNodes`-, Terrain-, Backup-, Fehlerisolations-, Clear-, Save-/Neustart-, Validierungs- und XML-Diff-Prüfungen waren erfolgreich.
 
 ## Offene Punkte und Risiken

@@ -161,10 +161,9 @@ normale Vorschauen und echte Preplaced-Gebäude eine orientierte Bounding-Box,
 den sichtbaren Placeable-Namen, eine grüne Hervorhebung des ausgewählten
 Eintrags und – sofern der XML-Eintrag einen normalen Transform besitzt – eine
 Linie von der gespeicherten XML-Position zur aktuellen Scenegraph-Position.
-Bei echten Preplaced-Objekten berücksichtigt die Bounding-Box ausschliesslich
-den direkten `placeable`-Teilbaum; alle Geschwistergruppen wie `props` und
-`aiSplines` bleiben ausgeschlossen. Bei normalen Vorschauen schliesst sie die
-separate `dynamicallyLoadedPart`-Dekoration aus. Namenslabels
+Die Bounding-Box berücksichtigt bei allen Objekten ausschliesslich den direkten
+`placeable`-Teilbaum. Geschwistergruppen wie `props`, `aiSplines` und
+`dynamicallyLoadedParts` bleiben ausgeschlossen. Namenslabels
 werden kontrastreich in Weiss auf einem dunklen, halbtransparenten Hintergrund
 angezeigt.
 Normale Zäune und Stallzäune verwenden statt einer Gesamt-OBB dieselbe
