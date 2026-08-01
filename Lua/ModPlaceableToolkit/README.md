@@ -188,6 +188,19 @@ Beispiel (neu erstellt):
 
 ---
 
+## Statischer Referenzcheck
+
+Der automatisierte Check meldet öffentliche Toolkit-Funktionen, die ausserhalb
+ihrer Definition nirgends im Lua-Bestand referenziert werden. Dynamische
+UI-Callbacks und GE-Hooks sind im Script ausdrücklich mit ihrem Zweck in einer
+Allowlist geführt; veraltete Allowlist-Einträge führen ebenfalls zu einem Fehler.
+
+Vom Repository-Root ausführen:
+
+```powershell
+.\PowerShell\Test-ModPlaceableToolkitReferences.ps1
+```
+
 ## Hinweise für die Veröffentlichung der Map
 
 - `ModPlaceableToolkit_Temporary` dient nur als Editor-Vorschau und wird mit `excludeFromSave` geschützt.

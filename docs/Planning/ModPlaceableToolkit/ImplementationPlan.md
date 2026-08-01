@@ -1,5 +1,11 @@
 # ModPlaceableToolkit – konkreter Umsetzungsplan
 
+> **Historische Planungsgrundlage:** Dieses Dokument hält den Planungsstand
+> vom 2026-07-24 fest und wird nicht als aktueller Implementations- oder
+> Teststatus fortgeführt. Der aktuelle Stand steht ausschliesslich im
+> [Implementations-Statusbericht](ImplementationStatusReport.md) und in der
+> [manuellen Testcheckliste](ManualTestChecklist.md).
+
 Stand: 2026-07-24
 Grundlage: `FeatureTransferAnalysis.md`, aktueller Code in `Lua/ModPlaceableToolkit/`, GIANTS `MapToolkitPlaceable` und `PlaceableImporter_v2.0`.
 

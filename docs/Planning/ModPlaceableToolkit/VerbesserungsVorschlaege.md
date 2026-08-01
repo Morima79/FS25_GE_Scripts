@@ -145,5 +145,5 @@ Zaun
 
 ### Priorität C
 
-- `FeatureTransferAnalysis.md` und `ImplementationPlan.md` ausdrücklich als historische Entscheidungs- beziehungsweise Planungsgrundlage kennzeichnen. Aktueller Funktions- und Teststatus bleibt ausschliesslich im Statusbericht und in der manuellen Checkliste.
-- Einen automatisierten statischen Referenzcheck für öffentliche Toolkit-Funktionen ergänzen. Dynamische UI-Callbacks und GE-Hooks müssen dabei über eine explizite Allowlist geschützt bleiben.
+- **Fixed** `FeatureTransferAnalysis.md` und `ImplementationPlan.md` ausdrücklich als historische Entscheidungs- beziehungsweise Planungsgrundlage kennzeichnen. Aktueller Funktions- und Teststatus bleibt ausschliesslich im Statusbericht und in der manuellen Checkliste.
+- **Fixed** Einen automatisierten statischen Referenzcheck für öffentliche Toolkit-Funktionen ergänzen. Dynamische UI-Callbacks und GE-Hooks müssen dabei über eine explizite Allowlist geschützt bleiben.

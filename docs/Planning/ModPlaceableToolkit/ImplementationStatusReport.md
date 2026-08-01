@@ -1,6 +1,6 @@
 # ModPlaceableToolkit – Implementations-Statusbericht
 
-Stand: 2026-07-31
+Stand: 2026-08-01
 
 ## Kurzfazit
 
@@ -15,6 +15,8 @@ Die statische Codekontrolle vom 2026-07-30 entfernte vier nachweislich unreferen
 Die Optimierungen A und B aus der Codekontrolle sind am 2026-07-31 implementiert und im GE bestätigt: `Save All Changes` verwendet nun eine einzige atomare XML-Transaktion für Transforms, Metadaten und Fencepoints. `MPTXmlTransaction.lua` zentralisiert Snapshot, Backup, Konfliktprüfung, Schreiben, Restore und Nachverifikation auch für Creator, Savegame-Import, Delete und die übrigen Placeables-Schreibpfade. Der Real-Map-Nachtest speicherte zwei Placeable-Transforms und einen Fencepoint mit genau einem Backup; ein unveränderter Folgesave schrieb nichts erneut. Der vollständige Smoke-Test bestand mit `27 bestanden, 0 fehlgeschlagen, 0 übersprungen` und bestätigte zusätzlich genau einen Schreib-Handle, genau einen Save und den Rollback nach einer synthetisch fehlgeschlagenen Nachverifikation.
 
 Die neuen kleinen Vorschlagspunkte sind im Code umgesetzt und im GE bestätigt: `aiSpline`, `pipeEffect` und `pipeEffectSmoke` werden in geladenen Vorschauen sowie bestehenden oder neu erstellten Preplaced-Objekten rekursiv unsichtbar gesetzt. Bei Auswahl eines bestehenden Preplaced-Nodes oder eines seiner Kinder übernimmt der Creator automatisch dessen direkten Parent und weist im Bestätigungsdialog darauf hin. Reine Erfolgs- und Ergebnisfenster sind entfernt; Statuszeile und Konsole übernehmen ihre Ausgabe, während Sicherheitsbestätigungen und echte Fehlerdialoge bestehen bleiben. Die Sperre für temporäre Toolkit-Parents blieb wirksam; im GE-Log traten keine neuen Lua-Laufzeitfehler auf.
+
+Priorität C der Codekontrolle ist am 2026-08-01 umgesetzt. `FeatureTransferAnalysis.md` und `ImplementationPlan.md` sind ausdrücklich als historische Grundlagen gekennzeichnet; aktueller Funktions- und Teststatus wird weiterhin nur in diesem Bericht und in `ManualTestChecklist.md` geführt. `Test-ModPlaceableToolkitReferences.ps1` prüft automatisiert alle öffentlichen Toolkit-Funktionen auf statische Referenzen und schützt ereignisgesteuerte UI-Callbacks sowie GE-Hooks über eine explizite, auf veraltete Einträge geprüfte Allowlist.
 
 ## Gesamtstatus
 
