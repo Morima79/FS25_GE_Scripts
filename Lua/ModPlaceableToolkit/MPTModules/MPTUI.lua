@@ -287,9 +287,14 @@ function MPTUI:selectFromScenegraph(runtimeKey, fencePointRuntimeKey, fencePoint
     self.selectedFencePointIndex = fencePointIndex
     self.toolkit.selectedPlaceableUniqueId = self.selectedUniqueId
     self.toolkit.selectedPlaceableRuntimeKey = self.selectedRuntimeKey
-    local selectedNode = entry ~= nil
-        and (entry.isPreplaced and entry.sceneNode or self.toolkit.previewNodesByRuntimeKey[entry.runtimeKey])
-        or nil
+    local selectedNode = nil
+    if entry ~= nil then
+        if entry.isPreplaced then
+            selectedNode = entry.sceneNode
+        elseif self.toolkit.previewNodesByRuntimeKey ~= nil then
+            selectedNode = self.toolkit.previewNodesByRuntimeKey[entry.runtimeKey]
+        end
+    end
     self:updateCanBeDeletedOverwriteControl(entry, selectedNode)
     return true
 end
@@ -342,9 +347,14 @@ function MPTUI:onPlaceableChanged()
             and self.toolkit.previewNodesByRuntimeKey[self.selectedRuntimeKey]
             or nil
     end
-    local attributeNode = entry ~= nil
-        and (entry.isPreplaced and entry.sceneNode or self.toolkit.previewNodesByRuntimeKey[entry.runtimeKey])
-        or nil
+    local attributeNode = nil
+    if entry ~= nil then
+        if entry.isPreplaced then
+            attributeNode = entry.sceneNode
+        elseif self.toolkit.previewNodesByRuntimeKey ~= nil then
+            attributeNode = self.toolkit.previewNodesByRuntimeKey[entry.runtimeKey]
+        end
+    end
     self:updateCanBeDeletedOverwriteControl(entry, attributeNode)
     if selectedNode ~= nil
         and self.jumpToCheckbox ~= nil
