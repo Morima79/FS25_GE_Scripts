@@ -101,13 +101,14 @@ Preplaced-XML-Eintrag. Der
 RiceField-Test prüft zwei `field`-Blöcke mit je einer korrekt positionierten
 Pumpe; der Debug-Geometrietest prüft, dass alle Objekte nur den direkten
 `placeable`-Teilbaum für ihre Bounding-Box verwenden. Der aktuelle
-GE-Lauf vom 2026-08-02 bestand nach der Dependency-Anpassung mit `29
-bestanden, 0 fehlgeschlagen, 0 übersprungen`. Der neue Dependency-Test für
-`vehicles.xml` und die konservative Entfernung wurde dabei ausdrücklich als
-bestanden protokolliert. Die nachfolgenden GE-Tests bestätigten die Preplaced-
+GE-Lauf vom 2026-08-02 bestand nach der T38-Nachkorrektur mit `30 bestanden, 0
+fehlgeschlagen, 0 übersprungen`. Der neue Dependency-Test für `vehicles.xml`
+und die konservative Entfernung wurde zuvor ausdrücklich als bestanden
+protokolliert. Die nachfolgenden GE-Tests bestätigten die Preplaced-
 Benutzerattribute, das ausgewählte und atomische Speichern von
 `customImageFilename`, die vollständige Entfernung von `<customImage/>` bei
-leerem Wert sowie die korrigierte Zaunauswahl.
+leerem Wert, die korrigierte Zaunauswahl und den vollständigen optionalen
+`canBeDeletedOverwrite`-Workflow.
 Der Transaktionstest kombiniert zwei Placeable-Transforms und einen
 Fencepoint, zählt Schreib-Handle und Save und erzwingt danach einen
 Verifikationsfehler, dessen Backup-Restore geprüft wird. Der Savegame-Test
@@ -152,15 +153,14 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T35: **am 2026-08-02 vollständig bestanden** – `vehicles.xml` wird beim Dependency-Abgleich berücksichtigt, Fahrzeug- und unbekannte Dependencies bleiben geschützt und nach einer Placeable-Löschung wird nur die explizit betroffene, weder von Placeables noch Fahrzeugen benötigte Dependency entfernt. Der Smoke-Test bestand mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
 - T36: **am 2026-08-02 vollständig bestanden** – Attributergänzung, vorhandene Werte, ausgewähltes und atomisches Speichern, vollständige `customImage`-Elementlöschung, Metadatenschutz, Transformschutz, Smoke-Test und GE-Log waren erfolgreich.
 - T37: **am 2026-08-02 vollständig bestanden** – die blaue Zaunmarkierung verschwindet bei leerer Auswahl und toolkitfremden Nodes; erneute Auswahl, interner Auswahlzustand, Smoke-Test und GE-Log waren korrekt.
-- T38: **offen** – der neue `canBeDeletedOverwrite`-Abschnitt muss für normale und echte Preplaced-Placeables mit fehlendem Attribut, explizitem `false`, `true`, normaler Metadatensynchronisierung und vollständiger Löschung geprüft werden; zusätzlich sind Fenstergrösse und GE-Log zu kontrollieren.
+- T38: **am 2026-08-02 vollständig bestanden** – fehlendes Attribut, explizites `false` und `true`, normale und echte Preplaced-Placeables, beide Scenegraph-Namensvarianten, Metadatensynchronisierung, vollständige Löschung, Preplaced-Transformschutz, korrektes Laden von `boughtWithFarmlandOverwrite=true` sowie Speichern vor dem Löschen der Vorschauen wurden bestätigt. Das Fenster blieb bei `requested 1469 × 1140` und `initialized 1469 × 1140` stabil; der finale Smoke-Test bestand mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
 - Abschliessender Real-Map-Regressionstest: **am 2026-07-30 vollständig bestanden** – alle dokumentierten Lade-, `deletedNodes`-, Terrain-, Backup-, Fehlerisolations-, Clear-, Save-/Neustart-, Validierungs- und XML-Diff-Prüfungen waren erfolgreich.
 
 ## Offene Punkte und Risiken
 
 ### Priorität A – vor Version 1
 
-- T38 für den optionalen `canBeDeletedOverwrite`-Workflow und die angepasste Toolbar ausführen.
-- Keine offenen Punkte aus T35–T37 oder dem bisherigen abschliessenden Real-Map-Regressionstest.
+- Keine offenen Punkte aus T35–T38 oder dem bisherigen abschliessenden Real-Map-Regressionstest.
 
 ### Priorität B – UX und Robustheit
 

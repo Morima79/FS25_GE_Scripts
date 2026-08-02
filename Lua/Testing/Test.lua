@@ -908,7 +908,7 @@ function MPTTest:testPreplacedTransformSyncIsBlocked(toolkit)
     if not ok then error(err, 0) end
 end
 
-function MPTTest:testCanBeDeletedOverwriteActions()
+function MPTTest:testCanBeDeletedOverwriteActions(toolkitClass)
     local testSuffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
     local filename = getAppDataPath() .. "mpt_can_be_deleted_test_" .. testSuffix .. ".xml"
     local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_can_be_deleted_backups_" .. testSuffix)
@@ -933,7 +933,7 @@ function MPTTest:testCanBeDeletedOverwriteActions()
         xmlFile:save()
         xmlFile:delete()
 
-        local actionToolkit = ModPlaceableToolkit.newHeadless()
+        local actionToolkit = toolkitClass.newHeadless()
         actionToolkit.settings.placeablesConfigFilename = filename
         actionToolkit.settings.backupFolder = backupFolder
         assertTrue(actionToolkit:loadPlaceablesCache(), "Could not load canBeDeletedOverwrite fixture")
@@ -2848,7 +2848,7 @@ function MPTTest:start()
         return self:testPreplacedTransformSyncIsBlocked(toolkit)
     end)
     self:run("Optional canBeDeletedOverwrite actions preserve false and delete both locations", function()
-        return self:testCanBeDeletedOverwriteActions()
+        return self:testCanBeDeletedOverwriteActions(toolkitClass)
     end)
     self:run("Configured backup folder and retention", function()
         return self:testConfiguredBackupFolderAndRetention()
