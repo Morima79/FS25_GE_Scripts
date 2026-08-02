@@ -1020,7 +1020,10 @@ function ModPlaceableToolkit:updateSelectionFromScenegraph()
     self.lastScenegraphSelectionCount = selectionCount
     self.lastScenegraphSelectionNode = node
 
-    if node == nil or node == 0 or not entityExists(node) then return end
+    if node == nil or node == 0 or not entityExists(node) then
+        self:clearSelectionFromScenegraph()
+        return
+    end
 
     if self.ui.parentNodeItems ~= nil and self.ui.parentNodeItems[tostring(node)] ~= nil then
         self.ui:selectFromScenegraph(nil, nil, nil, node)
@@ -1031,7 +1034,21 @@ function ModPlaceableToolkit:updateSelectionFromScenegraph()
     if not string.isNilOrWhitespace(runtimeKey) then
         self.ui:selectFromScenegraph(runtimeKey, fencePointRuntimeKey, fencePointIndex)
     else
-        self.ui:selectFromScenegraph(nil, nil, nil, node)
+        local synchronized = self.ui:selectFromScenegraph(nil, nil, nil, node)
+        if not synchronized then
+            self:clearSelectionFromScenegraph()
+        end
+    end
+end
+
+function ModPlaceableToolkit:clearSelectionFromScenegraph()
+    self.selectedPlaceableUniqueId = nil
+    self.selectedPlaceableRuntimeKey = nil
+    if self.ui ~= nil then
+        self.ui.selectedUniqueId = nil
+        self.ui.selectedRuntimeKey = nil
+        self.ui.selectedFencePointRuntimeKey = nil
+        self.ui.selectedFencePointIndex = nil
     end
 end
 
@@ -1059,16 +1076,15 @@ function ModPlaceableToolkit:syncSelectedPreplacedMetadata(entry, node)
         return false, "Selected preplaced Scenegraph node is not available"
     end
 
-    local boughtWithFarmlandOverwrite = getUserAttribute(node, "boughtWithFarmlandOverwrite")
-    if boughtWithFarmlandOverwrite == nil then
-        return false, "Selected preplaced placeable has no boughtWithFarmlandOverwrite user attribute"
+    local values = MPTPlaceableMetadata.readPreplacedUserAttributes(node, entry)
+    if values == nil then
+        return false, "Selected preplaced placeable metadata could not be read"
     end
-    boughtWithFarmlandOverwrite = M79Utils.toBool(boughtWithFarmlandOverwrite)
     local saved, result = MPTXmlTransaction.savePreplacedMetadata(
         self,
         self.settings.placeablesConfigFilename,
         entry,
-        boughtWithFarmlandOverwrite
+        values
     )
     if not saved then return false, result end
     if result.changed then self:loadPlaceablesCache() end
@@ -1180,16 +1196,34 @@ function ModPlaceableToolkit:indexPreplacedSceneNodes()
     end
     local function visit(node)
         if node == nil or node == 0 or M79Utils.toBool(getUserAttribute(node, "mptTemporary")) then return end
-        if getHasClassId(node, ClassIds.TRANSFORM_GROUP) and getUserAttribute(node, "onCreate") == "Placeable.onCreate" then
-            table.insert(sceneEntries, {
-                node = node,
-                uniqueId = getUserAttribute(node, "uniqueId"),
-                xmlFilename = getUserAttribute(node, "xmlFilename")
-            })
+        if getHasClassId(node, ClassIds.TRANSFORM_GROUP) then
+            local callback = getUserAttribute(node, "onCreate")
+            local uniqueId = getUserAttribute(node, "uniqueId")
+            local xmlFilename = getUserAttribute(node, "xmlFilename")
+            if callback == "Placeable.onCreate"
+                or not string.isNilOrWhitespace(uniqueId)
+                or not string.isNilOrWhitespace(xmlFilename) then
+                table.insert(sceneEntries, {
+                    node = node,
+                    callback = callback,
+                    uniqueId = uniqueId,
+                    xmlFilename = xmlFilename
+                })
+            end
         end
         for i = 0, getNumOfChildren(node) - 1 do visit(getChildAt(node, i)) end
     end
     visit(getRootNode())
+
+    for _, sceneEntry in ipairs(sceneEntries) do
+        if sceneEntry.callback == "Placeable.onCreate" then
+            MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(sceneEntry.node, {
+                isPreplaced = true,
+                filename = sceneEntry.xmlFilename,
+                uniqueId = sceneEntry.uniqueId
+            })
+        end
+    end
 
     local usedNodes = {}
     for _, entry in ipairs(self.placeablesCache or {}) do
@@ -1210,9 +1244,7 @@ function ModPlaceableToolkit:indexPreplacedSceneNodes()
                 entry.status.previewLoaded = true
                 entry.sceneNode = match.node
                 self.previewNodesByRuntimeKey[entry.runtimeKey] = match.node
-                if not string.isNilOrWhitespace(entry.customImageFilename) then
-                    setUserAttribute(match.node, "customImageFilename", UserAttributeType.STRING, entry.customImageFilename)
-                end
+                MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(match.node, entry)
                 if not string.isNilOrWhitespace(entry.uniqueId) and self.previewNodesByUniqueId[entry.uniqueId] == nil then
                     self.previewNodesByUniqueId[entry.uniqueId] = match.node
                 end
@@ -2008,6 +2040,15 @@ function ModPlaceableToolkit:collectUnsavedPreviewChanges()
         end
     end
     for _, entry in ipairs(self.placeablesCache or {}) do
+        local node = entry.isPreplaced and entry.sceneNode or nil
+        if node ~= nil and node ~= 0 and entityExists(node) and not string.isNilOrWhitespace(entry.uniqueId) then
+            local values = MPTPlaceableMetadata.readPreplacedUserAttributes(node, entry)
+            if MPTPlaceableMetadata.valuesDifferFromEntry(entry, values) then
+                table.insert(changes.metadata, {entry = entry, node = node, values = values})
+            end
+        end
+    end
+    for _, entry in ipairs(self.placeablesCache or {}) do
         local variants = {
             {enabled = entry.isFence, auxiliary = false},
             {enabled = entry.hasHusbandryFence, auxiliary = true}
@@ -2180,8 +2221,17 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     end
 
     for _, placeableChange in ipairs(placeableChanges) do
-        local attrs, attrError = buildTransformAttrsFromNode(placeableChange.node)
-        if attrs == nil then return false, tostring(attrError) end
+        local attrs
+        if placeableChange.entry.isPreplaced then
+            attrs = MPTPlaceableMetadata.readPreplacedUserAttributes(placeableChange.node, placeableChange.entry)
+            if attrs == nil then return false, "Preplaced metadata could not be read" end
+            attrs.uniqueId = placeableChange.entry.uniqueId
+            placeableChange.metadataOnly = true
+        else
+            local attrError
+            attrs, attrError = buildTransformAttrsFromNode(placeableChange.node)
+            if attrs == nil then return false, tostring(attrError) end
+        end
         placeableChange.attrs = attrs
         placeableChange.existingOnly = true
         placeableChange.syncMetadata = true
@@ -2348,10 +2398,10 @@ function ModPlaceableToolkit:updateSelectedModPlaceableInXml()
             printError("ModPlaceableToolkit: Preplaced metadata sync failed: " .. tostring(syncError))
             return false, syncError
         end
-        local boughtWithFarmlandOverwrite = M79Utils.toBool(getUserAttribute(selNode, "boughtWithFarmlandOverwrite"))
+        local values = MPTPlaceableMetadata.readPreplacedUserAttributes(selNode, preplacedEntry) or {}
         local message = changed
-            and string.format("Saved preplaced metadata: boughtWithFarmlandOverwrite=%s (uniqueId=%s); position and rotation unchanged", tostring(boughtWithFarmlandOverwrite), tostring(preplacedEntry.uniqueId))
-            or string.format("No XML changes: boughtWithFarmlandOverwrite is already %s for preplaced %s; position and rotation unchanged", tostring(boughtWithFarmlandOverwrite), tostring(preplacedEntry.uniqueId))
+            and string.format("Saved preplaced metadata: boughtWithFarmlandOverwrite=%s customImageFilename=%s (uniqueId=%s); position and rotation unchanged", tostring(values.boughtWithFarmlandOverwrite), tostring(values.customImageFilename), tostring(preplacedEntry.uniqueId))
+            or string.format("No XML changes: preplaced metadata is already unchanged for %s; position and rotation unchanged", tostring(preplacedEntry.uniqueId))
         if backupFilename ~= nil then
             print("ModPlaceableToolkit: XML backup created: " .. backupFilename)
         end

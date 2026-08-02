@@ -76,13 +76,13 @@ Einordnung: Der implementierte Kernumfang M1–M5 und die geplanten GE-Regressio
 
 - Bestehende XML-Einträge werden über `uniqueId` gefunden.
 - Beim normalen Sync werden nur `position` und `rotation` geändert; bestehende Metadaten und Sub-Tags bleiben erhalten.
-- Bei echten Preplaced-Einträgen synchronisiert `Save Selected Changes` ausschliesslich `boughtWithFarmlandOverwrite`; Position und Rotation bleiben unverändert.
+- Bei echten Preplaced-Einträgen synchronisiert `Save Selected Changes` `boughtWithFarmlandOverwrite` und `customImageFilename` über denselben zentralen Metadatenpfad wie bei den übrigen Placeables; Position und Rotation bleiben unverändert.
 - Alle schreibenden Placeables-Aktionen verwenden die zentrale XML-Transaktion mit timestamp-basiertem Backup und brechen bei fehlgeschlagenem Backup ab. Schreib- und Nachverifikationsfehler lösen automatisch einen Restore aus.
 - Pro konfiguriertem Backup-Ordner bleiben die zehn neuesten eindeutigen Toolkit-Backups erhalten. Nur der Bestand über zehn wird vom ältesten Eintrag aus gelöscht; das neue Backup ist geschützt und Aufräumfehler werden als Warnung protokolliert.
 - Neue Mod- und Preplaced-Placeables werden jeweils sofort nach einem Backup als einzelner Eintrag angefügt; bestehende Einträge werden anschliessend gegen den vorherigen Zustand geprüft.
 - Der Savegame-Import ergänzt nur in der Map-XML fehlende `uniqueId`s, kopiert die Sub-Tags vollständig und verifiziert bestehende sowie normalisierte importierte Einträge nach dem Schreiben. Die Savegame-Attribute `age`, `price` und `farmId` entfallen im gesamten importierten Teilbaum; dafür wird am Placeable-Wurzelknoten `boughtWithFarmlandOverwrite="true"` gesetzt. Nach erfolgreichem Import werden fehlende Mod-Abhängigkeiten in der `modDesc.xml` ergänzt. Fehlende oder doppelte IDs blockieren den Import.
 - Das ausgewählte Placeable kann nach Bestätigung und Backup anhand seiner eindeutigen `uniqueId` aus der Map-XML entfernt werden. Alle verbleibenden XML-Teilbäume werden nach dem Schreiben verifiziert; bei Mod-Placeables folgt ein Dependency-Abgleich, bei Preplaced-Placeables wird zusätzlich der echte Scenegraph-Node gelöscht.
-- `Save All Changes` schreibt alle erkannten Placeable- und Fencepoint-Änderungen über genau einen Schreib-Handle und einen Save, verifiziert das Gesamtergebnis und markiert Fencepoints erst danach als gespeichert.
+- `Save All Changes` schreibt alle erkannten Placeable- und Fencepoint-Änderungen einschliesslich offizieller Preplaced-Metadaten über genau einen Schreib-Handle und einen Save, verifiziert das Gesamtergebnis und markiert Fencepoints erst danach als gespeichert. Preplaced-Transforms bleiben dabei abwesend beziehungsweise unverändert.
 - Batch-Sync zählt `updated`, `unchanged`, `skipped` und `failed`.
 - Die Validierung ist read-only und meldet unter anderem fehlende/doppelte IDs, fehlende Mods, fehlende Previews, Transformabweichungen, verwaiste Vorschauen, temporäre Release-Nodes und Dependency-Probleme.
 - Fehlende Placeable- und Fahrzeug-Dependencies werden anhand von `placeables.xml` und der benachbarten `vehicles.xml` ergänzt. Sonstige unbekannte bestehende Dependencies bleiben konservativ erhalten. Entfernt werden Duplikate, die eigene Map-Mod-Dependency und nach einer Placeable-Löschung nur die explizit identifizierte Dependency, sofern weder ein verbleibendes Placeable noch ein Fahrzeug sie benötigt.
@@ -96,7 +96,10 @@ Pumpe; der Debug-Geometrietest prüft, dass alle Objekte nur den direkten
 GE-Lauf vom 2026-08-02 bestand nach der Dependency-Anpassung mit `29
 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Der neue Dependency-Test für
 `vehicles.xml` und die konservative Entfernung wurde dabei ausdrücklich als
-bestanden protokolliert.
+bestanden protokolliert. Die nachfolgenden GE-Tests bestätigten die Preplaced-
+Benutzerattribute, das ausgewählte und atomische Speichern von
+`customImageFilename`, die vollständige Entfernung von `<customImage/>` bei
+leerem Wert sowie die korrigierte Zaunauswahl.
 Der Transaktionstest kombiniert zwei Placeable-Transforms und einen
 Fencepoint, zählt Schreib-Handle und Save und erzwingt danach einen
 Verifikationsfehler, dessen Backup-Restore geprüft wird. Der Savegame-Test
@@ -139,13 +142,15 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T33: **am 2026-08-01 vollständig bestanden** – die visuelle Kontrolle bestätigte bei normalen und echten Preplaced-Objekten eine Bounding-Box ausschliesslich aus dem direkten `placeable`-Teilbaum. Der Smoke-Test bestand mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
 - T34: **am 2026-08-01 vollständig bestanden** – Positionen wurden mit drei und Rotationen mit zwei Dezimalstellen gespeichert. Direkt nach Öffnen/Reload sowie bei einem identischen Folgesave wurde keine Änderung gemeldet; äquivalente `180`-/`-180`-Eulerwerte blieben unverändert. Der Smoke-Test bestand mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
 - T35: **am 2026-08-02 vollständig bestanden** – `vehicles.xml` wird beim Dependency-Abgleich berücksichtigt, Fahrzeug- und unbekannte Dependencies bleiben geschützt und nach einer Placeable-Löschung wird nur die explizit betroffene, weder von Placeables noch Fahrzeugen benötigte Dependency entfernt. Der Smoke-Test bestand mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
+- T36: **am 2026-08-02 vollständig bestanden** – Attributergänzung, vorhandene Werte, ausgewähltes und atomisches Speichern, vollständige `customImage`-Elementlöschung, Metadatenschutz, Transformschutz, Smoke-Test und GE-Log waren erfolgreich.
+- T37: **am 2026-08-02 vollständig bestanden** – die blaue Zaunmarkierung verschwindet bei leerer Auswahl und toolkitfremden Nodes; erneute Auswahl, interner Auswahlzustand, Smoke-Test und GE-Log waren korrekt.
 - Abschliessender Real-Map-Regressionstest: **am 2026-07-30 vollständig bestanden** – alle dokumentierten Lade-, `deletedNodes`-, Terrain-, Backup-, Fehlerisolations-, Clear-, Save-/Neustart-, Validierungs- und XML-Diff-Prüfungen waren erfolgreich.
 
 ## Offene Punkte und Risiken
 
 ### Priorität A – vor Version 1
 
-- Keine offenen Punkte aus T35 oder dem bisherigen abschliessenden Real-Map-Regressionstest.
+- Keine offenen Punkte aus T35–T37 oder dem bisherigen abschliessenden Real-Map-Regressionstest.
 
 ### Priorität B – UX und Robustheit
 

@@ -100,6 +100,12 @@ function MPTXmlTransaction.readPlaceablesState(filename, handleName, options)
                 rotation = getXMLString(xmlId, key .. "#rotation"),
                 isPreplaced = getXMLBool(xmlId, key .. "#isPreplaced") == true,
                 boughtWithFarmlandOverwrite = getXMLBool(xmlId, key .. "#boughtWithFarmlandOverwrite"),
+                canBeDeletedOverwrite = getXMLBool(xmlId, key .. "#canBeDeletedOverwrite"),
+                farmId = getXMLInt(xmlId, key .. "#farmId"),
+                displayName = getXMLString(xmlId, key .. "#name"),
+                nameL10nKey = getXMLString(xmlId, key .. "#nameL10nKey"),
+                customImageFilename = getXMLString(xmlId, key .. ".customImage#filename"),
+                customImageElementExists = hasXMLProperty(xmlId, key .. ".customImage"),
                 snapshot = MPTXmlTransaction.readElementSnapshot(xmlId, key)
             }
             if options.entrySnapshotOptions ~= nil then
@@ -298,18 +304,23 @@ function MPTXmlTransaction.applyPlaceableChanges(xmlFile, changes)
         end
 
         local attrs = change.attrs
-        local normalizedPosition = M79Utils.normalizePosition(attrs.position)
-        local normalizedRotation = M79Utils.normalizeRotation(attrs.rotation)
-        if normalizedPosition == nil or normalizedRotation == nil then
-            return false, "Position or rotation is not a valid three-component vector"
-        end
-        local currentPosition = M79Utils.normalizePosition(xmlFile:getString(key .. "#position"))
-        local currentRotation = M79Utils.normalizeRotation(xmlFile:getString(key .. "#rotation"))
-        local transformChanged = isNew or currentPosition ~= normalizedPosition or currentRotation ~= normalizedRotation
-        if transformChanged then
-            xmlFile:setString(key .. "#position", normalizedPosition)
-            xmlFile:setString(key .. "#rotation", normalizedRotation)
-            savedTransforms = savedTransforms + 1
+        local normalizedPosition = nil
+        local normalizedRotation = nil
+        local transformChanged = false
+        if not change.metadataOnly then
+            normalizedPosition = M79Utils.normalizePosition(attrs.position)
+            normalizedRotation = M79Utils.normalizeRotation(attrs.rotation)
+            if normalizedPosition == nil or normalizedRotation == nil then
+                return false, "Position or rotation is not a valid three-component vector"
+            end
+            local currentPosition = M79Utils.normalizePosition(xmlFile:getString(key .. "#position"))
+            local currentRotation = M79Utils.normalizeRotation(xmlFile:getString(key .. "#rotation"))
+            transformChanged = isNew or currentPosition ~= normalizedPosition or currentRotation ~= normalizedRotation
+            if transformChanged then
+                xmlFile:setString(key .. "#position", normalizedPosition)
+                xmlFile:setString(key .. "#rotation", normalizedRotation)
+                savedTransforms = savedTransforms + 1
+            end
         end
         local metadataChanged = false
         if isNew or change.syncMetadata then
@@ -391,7 +402,7 @@ local function getUniqueStateEntry(state, uniqueId)
     return matches[1], nil
 end
 
-function MPTXmlTransaction.savePreplacedMetadata(toolkit, filename, entry, boughtWithFarmlandOverwrite)
+function MPTXmlTransaction.savePreplacedMetadata(toolkit, filename, entry, values)
     local function readAndValidate(handleName)
         local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, handleName)
         if state == nil then return false, stateError end
@@ -403,7 +414,7 @@ function MPTXmlTransaction.savePreplacedMetadata(toolkit, filename, entry, bough
 
     local currentOk, current = readAndValidate("mptPreplacedMetadataBefore")
     if not currentOk then return false, current end
-    if (current.entry.boughtWithFarmlandOverwrite == true) == boughtWithFarmlandOverwrite then
+    if not MPTPlaceableMetadata.valuesDifferFromEntry(current.entry, values) then
         return true, {changed = false, backupFilename = nil}
     end
 
@@ -424,7 +435,7 @@ function MPTXmlTransaction.savePreplacedMetadata(toolkit, filename, entry, bough
             local xmlFile = XMLFile.load("mptPreplacedMetadataWrite", filename)
             if xmlFile == nil then return false, "Could not reopen map placeables XML after backup" end
             local ok, writeError = pcall(function()
-                M79Utils.setOptBool(xmlFile, currentState.entry.key, "boughtWithFarmlandOverwrite", boughtWithFarmlandOverwrite)
+                MPTPlaceableMetadata.writeXml(xmlFile, currentState.entry.key, values)
                 local saveResult = xmlFile:save()
                 if saveResult == false then error("XMLFile.save returned false") end
             end)
@@ -432,15 +443,19 @@ function MPTXmlTransaction.savePreplacedMetadata(toolkit, filename, entry, bough
             if not ok then return false, writeError end
             return true, currentState.entry.key
         end,
-        writeErrorPrefix = "Could not save boughtWithFarmlandOverwrite: ",
+        writeErrorPrefix = "Could not save preplaced metadata: ",
         verify = function(beforeState)
             local valid, final = readAndValidate("mptPreplacedMetadataAfter")
             if not valid then return false, final end
             if final.entry.position ~= beforeState.entry.position or final.entry.rotation ~= beforeState.entry.rotation then
                 return false, "Preplaced position or rotation changed unexpectedly"
             end
-            if (final.entry.boughtWithFarmlandOverwrite == true) ~= boughtWithFarmlandOverwrite then
-                return false, "boughtWithFarmlandOverwrite could not be verified"
+            local verifyFile = XMLFile.load("mptPreplacedMetadataValuesAfter", filename)
+            if verifyFile == nil then return false, "Could not verify saved preplaced metadata" end
+            local metadataOk, metadataField = MPTPlaceableMetadata.matchesXmlValues(verifyFile, final.entry.key, values)
+            verifyFile:delete()
+            if not metadataOk then
+                return false, tostring(metadataField) .. " could not be verified"
             end
             if #final.state.entries ~= #beforeState.state.entries then
                 return false, "Preplaced metadata update changed the placeable count"
@@ -730,8 +745,8 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
             if xmlFile == nil then return false, "Could not verify saved placeables.xml" end
             for _, change in ipairs(placeableChanges) do
                 local key = change.xmlKey
-                if xmlFile:getString(key .. "#position") ~= change.persistedPosition
-                    or xmlFile:getString(key .. "#rotation") ~= change.persistedRotation then
+                if not change.metadataOnly and (xmlFile:getString(key .. "#position") ~= change.persistedPosition
+                    or xmlFile:getString(key .. "#rotation") ~= change.persistedRotation) then
                     xmlFile:delete()
                     return false, tostring(change.entry.runtimeKey) .. ": Saved transform verification failed"
                 end

@@ -4,6 +4,10 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-02
 
+- **Changed:** Der GE-Nachtest bestätigte die vollständige Preplaced-Attributergänzung, beide Metadaten-Speicherpfade, die vollständige `customImage`-Elementlöschung und die korrigierte Zaunauswahl.
+- **Fixed:** `customImageFilename` wird auch bei echten Preplaced-Placeables über den zentralen Metadatenpfad in `Save Selected Changes` und `Save All Changes` gespeichert; ein leerer Wert entfernt den vollständigen `<customImage/>`-Knoten und die Nachverifikation prüft dessen Abwesenheit, während Preplaced-Transforms unangetastet bleiben.
+- **Fixed:** Beim Aufheben der GE-Auswahl wird der interne Placeable- und Fencepoint-Auswahlzustand geleert, sodass ein zuvor ausgewählter Zaun nicht blau markiert bleibt.
+- **Changed:** Beim Laden ergänzt das Toolkit an Preplaced-Roots immer den vollständigen offiziellen GIANTS-Attributsatz, auch ohne passenden Eintrag in `placeables.xml`; fehlende Bezüge erhalten editierbare Standardwerte und vorhandene Werte bleiben unverändert.
 - **Changed:** Der GE-Nachtest bestätigte den `vehicles.xml`-Abgleich und die konservative Dependency-Bereinigung; der vollständige Smoke-Test bestand mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 - **Fixed:** Der Dependency-Abgleich berücksichtigt zusätzlich die benachbarte `vehicles.xml`, bewahrt sonstige unbekannte bestehende Abhängigkeiten und entfernt nur noch explizit identifizierte, nicht mehr benötigte reine Placeable-Dependencies sowie Duplikate und die eigene Map-Mod-Dependency.
 

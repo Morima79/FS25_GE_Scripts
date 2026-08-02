@@ -977,6 +977,78 @@ Bemerkungen:
   endete mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im relevanten
   GE-Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
 
+## T36 – Offizielle Preplaced-Benutzerattribute ergänzen
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [x] Einen Preplaced-Root mit `onCreate = Placeable.onCreate`, aber ohne passenden Eintrag in `placeables.xml`, weitere offizielle Attribute oder `aiSplines`-Node vorbereiten.
+- [x] Ein eindeutig über `uniqueId` oder `xmlFilename` zuordenbares Preplaced-Placeable mit fehlendem `onCreate` vorbereiten.
+- [x] An einem zweiten Preplaced-Placeable kontrollierte bestehende offizielle Werte als Vergleich festhalten.
+
+Durchführung:
+
+- [x] Toolkit öffnen beziehungsweise `Reload XML Data` ausführen.
+- [x] Die Benutzerattribute beider Preplaced-Roots im Scenegraph kontrollieren.
+- [x] Einen zuvor leeren Stringwert bearbeiten und nochmals `Reload XML Data` ausführen.
+- [x] Bei einem eindeutig zugeordneten Preplaced-Placeable `customImageFilename` setzen und `Save Selected Changes` ausführen.
+- [x] Danach `customImageFilename` leeren und erneut `Save Selected Changes` ausführen.
+- [x] `customImageFilename` nochmals setzen und zusammen mit einer weiteren Änderung über `Save All Changes` speichern.
+- [x] `Lua/Testing/Test.lua` ausführen.
+
+Erwartetes Ergebnis:
+
+- [x] Alle sechs offiziellen Attribute `onCreate`, `xmlFilename`, `uniqueId`, `boughtWithFarmlandOverwrite`, `customImageFilename` und `aiSplines` sind vorhanden.
+- [x] Fehlende XML-Bezüge und ein fehlender `aiSplines`-Node ergeben editierbare leere Strings beziehungsweise `false`.
+- [x] Kein bereits vorhandenes offizielles Benutzerattribut wird überschrieben.
+- [x] Der manuell bearbeitete Benutzerattributwert bleibt beim Toolkit-Reload unverändert.
+- [x] Ein gesetztes `customImageFilename` wird als `.customImage#filename` gespeichert; ein leerer Wert entfernt den vollständigen `customImage`-Knoten wieder.
+- [x] `Save All Changes` speichert denselben Wert über die gemeinsame atomare Transaktion.
+- [x] Nicht bearbeitete Metadaten des Preplaced-Eintrags bleiben unverändert.
+- [x] `position` und `rotation` werden weder als Benutzerattribute noch in `placeables.xml` angelegt oder verändert.
+- [x] Der Smoke-Test endet ohne Fehler oder ungeklärte Übersprünge.
+- [x] Im GE-Log treten keine neuen Lua-Fehler auf.
+
+Bemerkungen:
+
+- Am 2026-08-02 vollständig bestanden. Nach der Korrektur wird beim Leeren von
+  `customImageFilename` auch der vollständige `<customImage/>`-Knoten entfernt;
+  alle übrigen Attribut-, Speicher-, Transform-, Smoke- und GE-Log-Prüfungen
+  waren ebenfalls erfolgreich.
+
+________________________________________________________________________________
+
+## T37 – Blaue Zaunmarkierung bei leerer GE-Auswahl entfernen
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [x] Einen geladenen Zaun oder einen seiner sichtbaren Kontrollpunkte auswählen und die blaue Markierung kontrollieren.
+
+Durchführung:
+
+- [x] Die GE-Auswahl vollständig aufheben.
+- [x] Einen beliebigen Scenegraph-Node ausserhalb des Toolkits auswählen.
+- [x] Den Zaun danach erneut auswählen und nochmals abwählen.
+- [x] `Lua/Testing/Test.lua` ausführen.
+
+Erwartetes Ergebnis:
+
+- [x] Die blaue Zaunmarkierung verschwindet unmittelbar bei leerer GE-Auswahl.
+- [x] Die blaue Markierung bleibt auch bei Auswahl eines toolkitfremden Nodes entfernt.
+- [x] Die interne Placeable- und Fencepoint-Auswahl bleibt nach dem Abwählen nicht gesetzt.
+- [x] Eine erneute Zaun- oder Kontrollpunktauswahl wird weiterhin korrekt blau dargestellt.
+- [x] Im GE-Log treten keine neuen Lua-Fehler auf.
+
+Bemerkungen:
+
+- Am 2026-08-02 vollständig bestanden. Leere Auswahl, toolkitfremder Node,
+  erneute Zaunauswahl, Smoke-Test und GE-Log waren erfolgreich.
+
+________________________________________________________________________________
+
 ## Abschliessender Real-Map-Regressionstest
 
 Status: [x] bestanden  [ ] fehlgeschlagen
@@ -1006,6 +1078,6 @@ ________________________________________________________________________________
 ## Abschluss
 
 - Gesamtergebnis: [x] freigegeben  [ ] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Keine aus T31–T35 oder dem bestätigten Real-Map-Regressionstest.
+- Offene Fehler/Tickets: Keine aus T31–T37 oder dem bestätigten Real-Map-Regressionstest.
 - Nächster Schritt: Versionskontrolle beziehungsweise Release-Vorbereitung.
 - Unterschrift/Datum: __________________________________________________________

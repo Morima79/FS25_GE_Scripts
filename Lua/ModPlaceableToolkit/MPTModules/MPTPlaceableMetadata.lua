@@ -4,6 +4,7 @@ MPTPlaceableMetadata.DEFINITIONS = {
     {
         field = "boughtWithFarmlandOverwrite",
         userAttribute = "mpt01_boughtWithFarmlandOverwrite",
+        officialUserAttribute = "boughtWithFarmlandOverwrite",
         userAttributeType = UserAttributeType.BOOLEAN,
         xmlPath = "#boughtWithFarmlandOverwrite",
         valueType = "boolean",
@@ -45,8 +46,11 @@ MPTPlaceableMetadata.DEFINITIONS = {
     {
         field = "customImageFilename",
         userAttribute = "mpt01_customImageFilename",
+        officialUserAttribute = "customImageFilename",
         userAttributeType = UserAttributeType.STRING,
         xmlPath = ".customImage#filename",
+        emptyElementPath = ".customImage",
+        emptyElementPresentField = "customImageElementExists",
         valueType = "string",
         defaultValue = ""
     }
@@ -103,6 +107,16 @@ local function getEntryRawValue(entry, definition)
     return entry[definition.field]
 end
 
+local function getEntryField(entry, field)
+    if entry == nil or field == nil then
+        return nil
+    end
+    if entry.xmlMetadata ~= nil and entry.xmlMetadata[field] ~= nil then
+        return entry.xmlMetadata[field]
+    end
+    return entry[field]
+end
+
 local function readXmlValue(xmlFile, key, definition)
     local path = key .. definition.xmlPath
     if definition.valueType == "boolean" then
@@ -117,7 +131,12 @@ local function writeXmlValue(xmlFile, key, definition, value)
     local path = key .. definition.xmlPath
     local canonical = canonicalXmlValue(definition, value)
     if canonical == nil then
-        if xmlFile:hasProperty(path) then
+        if definition.emptyElementPath ~= nil then
+            local elementPath = key .. definition.emptyElementPath
+            if xmlFile:hasProperty(elementPath) then
+                xmlFile:removeProperty(elementPath)
+            end
+        elseif xmlFile:hasProperty(path) then
             xmlFile:removeProperty(path)
         end
     elseif definition.valueType == "boolean" then
@@ -137,6 +156,24 @@ local function xmlValueDiffers(definition, currentRawValue, requestedValue)
     return canonicalXmlValue(definition, currentRawValue) ~= requested
 end
 
+local function xmlValueNeedsWrite(xmlFile, key, definition, requestedValue)
+    if xmlValueDiffers(definition, readXmlValue(xmlFile, key, definition), requestedValue) then
+        return true
+    end
+    return canonicalXmlValue(definition, requestedValue) == nil
+        and definition.emptyElementPath ~= nil
+        and xmlFile:hasProperty(key .. definition.emptyElementPath)
+end
+
+local function entryValueDiffers(entry, definition, requestedValue)
+    if xmlValueDiffers(definition, getEntryRawValue(entry, definition), requestedValue) then
+        return true
+    end
+    return canonicalXmlValue(definition, requestedValue) == nil
+        and definition.emptyElementPresentField ~= nil
+        and getEntryField(entry, definition.emptyElementPresentField) == true
+end
+
 function MPTPlaceableMetadata.applyUserAttributes(node, entry)
     if node == nil or node == 0 or not entityExists(node) or entry == nil then
         return false
@@ -147,6 +184,62 @@ function MPTPlaceableMetadata.applyUserAttributes(node, entry)
         setUserAttribute(node, definition.userAttribute, definition.userAttributeType, value)
     end
     return true
+end
+
+function MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(node, entry)
+    if node == nil or node == 0 or not entityExists(node) or entry == nil or not entry.isPreplaced then
+        return 0
+    end
+
+    local aiSplinesValue = ""
+    local aiSplinesNode = getChild(node, "aiSplines")
+    if aiSplinesNode ~= nil and aiSplinesNode ~= 0 and entityExists(aiSplinesNode) then
+        aiSplinesValue = I3DUtil.getNodePathIndices(aiSplinesNode, node, false) or ""
+    end
+
+    local definitions = {
+        {name = "onCreate", attributeType = UserAttributeType.CALLBACK, value = "Placeable.onCreate"},
+        {name = "xmlFilename", attributeType = UserAttributeType.STRING, value = entry.filename or ""},
+        {name = "uniqueId", attributeType = UserAttributeType.STRING, value = entry.uniqueId or ""},
+        {
+            name = "boughtWithFarmlandOverwrite",
+            attributeType = UserAttributeType.BOOLEAN,
+            value = M79Utils.toBool(entry.boughtWithFarmlandOverwrite)
+        },
+        {name = "customImageFilename", attributeType = UserAttributeType.STRING, value = entry.customImageFilename or ""},
+        {
+            name = "aiSplines",
+            attributeType = UserAttributeType.STRING,
+            value = aiSplinesValue
+        }
+    }
+
+    local added = 0
+    for _, definition in ipairs(definitions) do
+        if getUserAttribute(node, definition.name) == nil then
+            setUserAttribute(node, definition.name, definition.attributeType, definition.value)
+            added = added + 1
+        end
+    end
+    return added
+end
+
+function MPTPlaceableMetadata.readPreplacedUserAttributes(node, entry)
+    if node == nil or node == 0 or not entityExists(node) then
+        return nil
+    end
+    local values = {}
+    for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
+        local value = getEntryRawValue(entry, definition)
+        if definition.officialUserAttribute ~= nil then
+            local userValue = getUserAttribute(node, definition.officialUserAttribute)
+            if userValue ~= nil then
+                value = userValue
+            end
+        end
+        values[definition.field] = normalizeUserValue(definition, value, "preplaced")
+    end
+    return values
 end
 
 function MPTPlaceableMetadata.readUserAttributes(node, sourceType)
@@ -171,11 +264,19 @@ function MPTPlaceableMetadata.differsFromEntry(entry, node)
         return false
     end
     for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
-        if xmlValueDiffers(
-            definition,
-            getEntryRawValue(entry, definition),
-            values[definition.field]
-        ) then
+        if entryValueDiffers(entry, definition, values[definition.field]) then
+            return true
+        end
+    end
+    return false
+end
+
+function MPTPlaceableMetadata.valuesDifferFromEntry(entry, values)
+    if entry == nil or values == nil then
+        return false
+    end
+    for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
+        if entryValueDiffers(entry, definition, values[definition.field]) then
             return true
         end
     end
@@ -185,12 +286,11 @@ end
 function MPTPlaceableMetadata.writeXml(xmlFile, key, values)
     local changed = false
     for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
-        local current = readXmlValue(xmlFile, key, definition)
         local requested = nil
         if values ~= nil then
             requested = values[definition.field]
         end
-        if xmlValueDiffers(definition, current, requested) then
+        if xmlValueNeedsWrite(xmlFile, key, definition, requested) then
             writeXmlValue(xmlFile, key, definition, requested)
             changed = true
         end
@@ -203,13 +303,21 @@ function MPTPlaceableMetadata.matchesXmlEntry(xmlFile, key, entry)
         if xmlValueDiffers(definition, readXmlValue(xmlFile, key, definition), getEntryRawValue(entry, definition)) then
             return false, definition.field
         end
+        if definition.emptyElementPath ~= nil then
+            local currentElementExists = xmlFile:hasProperty(key .. definition.emptyElementPath)
+            local expectedElementExists = getEntryField(entry, definition.emptyElementPresentField) == true
+                or canonicalXmlValue(definition, getEntryRawValue(entry, definition)) ~= nil
+            if currentElementExists ~= expectedElementExists then
+                return false, definition.field
+            end
+        end
     end
     return true, nil
 end
 
 function MPTPlaceableMetadata.matchesXmlValues(xmlFile, key, values)
     for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
-        if xmlValueDiffers(definition, readXmlValue(xmlFile, key, definition), values ~= nil and values[definition.field] or nil) then
+        if xmlValueNeedsWrite(xmlFile, key, definition, values ~= nil and values[definition.field] or nil) then
             return false, definition.field
         end
     end
