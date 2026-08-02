@@ -104,7 +104,7 @@ ________________________________________________________________________________
 
 ________________________________________________________________________________
 
-## T14 – Ungenutzte Dependency entfernen
+## T14 – Ungenutzte Dependency entfernen (historischer Stand)
 
 Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
@@ -133,6 +133,9 @@ Bemerkungen:
   beizubehalten. Am 2026-07-29 wurde gemeldet, dass der nun erwartete Abgleich
   diese Einträge nicht entfernt. Die Implementierung wurde angepasst; der
   anschliessende Testlauf mit allen 25 registrierten Tests war erfolgreich.
+- Dieses bestätigte Resultat dokumentiert den damaligen Stand. Die spätere
+  konservative Bereinigung zum Schutz von Fahrzeug-Dependencies wird separat
+  unter T35 geprüft.
 
 ________________________________________________________________________________
 
@@ -938,6 +941,42 @@ Bemerkungen:
 
 ________________________________________________________________________________
 
+## T35 – Fahrzeug-Dependencies bei Placeable-Abgleich schützen
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [x] In `modDesc.xml` eine von `vehicles.xml` benötigte Mod-Dependency kontrollieren.
+- [x] Zwei Test-Placeables desselben anderen Mods sowie deren Dependency bereithalten.
+- [x] Sicherung beziehungsweise Diff von `modDesc.xml` und `placeables.xml` erstellen.
+
+Durchführung:
+
+- [x] `Validate` und danach `Update Dependencies` ausführen; `modDesc.xml` vergleichen.
+- [x] Das erste der beiden Test-Placeables mit `Delete Selected Object` entfernen.
+- [x] Das zweite Test-Placeable entfernen und `modDesc.xml` erneut vergleichen.
+- [x] `Lua/Testing/Test.lua` ausführen.
+
+Erwartetes Ergebnis:
+
+- [x] Die Fahrzeug-Dependency bleibt bei allen Schritten unverändert erhalten.
+- [x] `Validate` meldet die Fahrzeug-Dependency nicht als `UNUSED_DEPENDENCY`.
+- [x] Eine fehlende Fahrzeug-Dependency aus `vehicles.xml` wird ergänzt.
+- [x] Das manuelle Dependency-Update entfernt keine unbekannte bestehende Dependency.
+- [x] Nach der ersten Löschung bleibt die Placeable-Dependency erhalten.
+- [x] Nach der zweiten Löschung wird nur die Dependency des gelöschten Placeable-Mods entfernt.
+- [x] Der Smoke-Test endet ohne Fehler oder ungeklärte Übersprünge.
+- [x] Im GE-Log treten keine neuen Lua-Fehler auf.
+
+Bemerkungen:
+
+- Am 2026-08-02 vollständig bestanden. Fahrzeug- und unbekannte Dependencies
+  blieben erhalten; die gezielte Placeable-Dependency wurde erst entfernt, als
+  weder ein weiteres Placeable noch ein Fahrzeug sie benötigte. Der GE-Smoke-Test
+  endete mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im relevanten
+  GE-Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
+
 ## Abschliessender Real-Map-Regressionstest
 
 Status: [x] bestanden  [ ] fehlgeschlagen
@@ -967,6 +1006,6 @@ ________________________________________________________________________________
 ## Abschluss
 
 - Gesamtergebnis: [x] freigegeben  [ ] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Keine aus T31–T34 oder dem bestätigten Real-Map-Regressionstest.
+- Offene Fehler/Tickets: Keine aus T31–T35 oder dem bestätigten Real-Map-Regressionstest.
 - Nächster Schritt: Versionskontrolle beziehungsweise Release-Vorbereitung.
 - Unterschrift/Datum: __________________________________________________________

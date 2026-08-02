@@ -860,6 +860,7 @@ function MPTTest:testDependencySynchronization(toolkit)
     local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
     local testFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_dependency_sync_" .. suffix)
     local placeablesFilename = testFolder .. "placeables.xml"
+    local vehiclesFilename = testFolder .. "vehicles.xml"
     local modDescFilename = testFolder .. "modDesc.xml"
     local ownModName = testFolder:gsub("/+$", ""):match("([^/]+)$")
     local originalPlaceablesFilename = toolkit.settings.placeablesConfigFilename
@@ -874,28 +875,44 @@ function MPTTest:testDependencySynchronization(toolkit)
         placeables:save()
         placeables:delete()
 
+        local vehicles = XMLFile.create("mptDependencyVehicles", vehiclesFilename, "vehicles")
+        assertTrue(vehicles ~= nil, "Could not create dependency vehicles fixture")
+        vehicles:setString("vehicles.vehicle(0)#modName", "FS25_VehicleDependency")
+        vehicles:setString("vehicles.vehicle(1)#modName", "FS25_VehicleDependencyNew")
+        vehicles:save()
+        vehicles:delete()
+
         local modDesc = XMLFile.create("mptDependencyModDesc", modDescFilename, "modDesc")
         assertTrue(modDesc ~= nil, "Could not create dependency modDesc fixture")
         modDesc:setString("modDesc.dependencies.dependency(0)", "FS25_RequiredExisting")
-        modDesc:setString("modDesc.dependencies.dependency(1)", "FS25_Unused")
+        modDesc:setString("modDesc.dependencies.dependency(1)", "FS25_VehicleDependency")
         modDesc:setString("modDesc.dependencies.dependency(2)", "FS25_RequiredExisting")
         modDesc:setString("modDesc.dependencies.dependency(3)", ownModName)
+        modDesc:setString("modDesc.dependencies.dependency(4)", "FS25_ObsoletePlaceable")
         modDesc:save()
         modDesc:delete()
 
         toolkit.settings.placeablesConfigFilename = placeablesFilename
         toolkit.settings.modDescFilename = modDescFilename
 
-        local result = toolkit:CheckDependencies({suppressMessage = true})
+        local result = toolkit:CheckDependencies({
+            suppressMessage = true,
+            removableModNames = {
+                FS25_ObsoletePlaceable = true,
+                FS25_VehicleDependency = true
+            }
+        })
         assertTrue(result ~= nil, "Dependency synchronization returned no result")
-        assertEqual(result.added, 1, "Dependency synchronization added the wrong number of dependencies")
+        assertEqual(result.added, 2, "Dependency synchronization added the wrong number of dependencies")
         assertEqual(result.removed, 3, "Dependency synchronization removed the wrong number of dependencies")
 
         local verify = XMLFile.load("mptDependencyVerify", modDescFilename)
         assertTrue(verify ~= nil, "Could not verify synchronized dependencies")
-        assertEqual(verify:getNumOfElements("modDesc.dependencies.dependency"), 2, "Dependency synchronization kept an unexpected number of entries")
+        assertEqual(verify:getNumOfElements("modDesc.dependencies.dependency"), 4, "Dependency synchronization kept an unexpected number of entries")
         assertEqual(verify:getString("modDesc.dependencies.dependency(0)"), "FS25_RequiredExisting", "Existing required dependency changed position")
-        assertEqual(verify:getString("modDesc.dependencies.dependency(1)"), "FS25_RequiredNew", "Missing dependency was not appended")
+        assertEqual(verify:getString("modDesc.dependencies.dependency(1)"), "FS25_VehicleDependency", "Unrelated vehicle dependency was removed")
+        assertEqual(verify:getString("modDesc.dependencies.dependency(2)"), "FS25_RequiredNew", "Missing dependency was not appended")
+        assertEqual(verify:getString("modDesc.dependencies.dependency(3)"), "FS25_VehicleDependencyNew", "Missing vehicle dependency was not appended")
         verify:delete()
 
         local repeated = toolkit:CheckDependencies({suppressMessage = true})
@@ -2251,6 +2268,10 @@ function MPTTest:testSelectedPlaceableDeletion(toolkit)
         toolkit.settings.backupFolder = backupFolder
         toolkit.CheckDependencies = function(_, options)
             assertTrue(options ~= nil and options.suppressMessage, "Placeable deletion dependency update was not silent")
+            assertTrue(
+                options.removableModNames ~= nil and options.removableModNames.FS25_DeleteTarget,
+                "Placeable deletion did not restrict removal to the deleted Placeable mod"
+            )
             dependencyUpdateCount = dependencyUpdateCount + 1
             return {added = 0, removed = 1, filename = "D:/MPTMap/modDesc.xml"}
         end
@@ -2581,7 +2602,7 @@ function MPTTest:start()
     self:run("Configured backup folder and retention", function()
         return self:testConfiguredBackupFolderAndRetention()
     end)
-    self:run("Dependency synchronization adds missing and removes unused entries", function()
+    self:run("Dependency synchronization preserves unrelated and removes obsolete placeable entries", function()
         return self:testDependencySynchronization(toolkit)
     end)
     self:run("Add missing unique IDs with XML safety checks", function()

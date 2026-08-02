@@ -85,7 +85,7 @@ Einordnung: Der implementierte Kernumfang M1–M5 und die geplanten GE-Regressio
 - `Save All Changes` schreibt alle erkannten Placeable- und Fencepoint-Änderungen über genau einen Schreib-Handle und einen Save, verifiziert das Gesamtergebnis und markiert Fencepoints erst danach als gespeichert.
 - Batch-Sync zählt `updated`, `unchanged`, `skipped` und `failed`.
 - Die Validierung ist read-only und meldet unter anderem fehlende/doppelte IDs, fehlende Mods, fehlende Previews, Transformabweichungen, verwaiste Vorschauen, temporäre Release-Nodes und Dependency-Probleme.
-- Fehlende Dependencies werden ergänzt; ungenutzte, doppelte und die eigene Map-Mod-Dependency werden beim expliziten Abgleich entfernt.
+- Fehlende Placeable- und Fahrzeug-Dependencies werden anhand von `placeables.xml` und der benachbarten `vehicles.xml` ergänzt. Sonstige unbekannte bestehende Dependencies bleiben konservativ erhalten. Entfernt werden Duplikate, die eigene Map-Mod-Dependency und nach einer Placeable-Löschung nur die explizit identifizierte Dependency, sofern weder ein verbleibendes Placeable noch ein Fahrzeug sie benötigt.
 
 ## Test- und Nachweisstand
 
@@ -93,8 +93,10 @@ Einordnung: Der implementierte Kernumfang M1–M5 und die geplanten GE-Regressio
 RiceField-Test prüft zwei `field`-Blöcke mit je einer korrekt positionierten
 Pumpe; der Debug-Geometrietest prüft, dass alle Objekte nur den direkten
 `placeable`-Teilbaum für ihre Bounding-Box verwenden. Der aktuelle
-GE-Lauf vom 2026-08-01 bestand mit `29 bestanden, 0 fehlgeschlagen, 0
-übersprungen`.
+GE-Lauf vom 2026-08-02 bestand nach der Dependency-Anpassung mit `29
+bestanden, 0 fehlgeschlagen, 0 übersprungen`. Der neue Dependency-Test für
+`vehicles.xml` und die konservative Entfernung wurde dabei ausdrücklich als
+bestanden protokolliert.
 Der Transaktionstest kombiniert zwei Placeable-Transforms und einen
 Fencepoint, zählt Schreib-Handle und Save und erzwingt danach einen
 Verifikationsfehler, dessen Backup-Restore geprüft wird. Der Savegame-Test
@@ -116,7 +118,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T11: **manuell bestanden** – temporäre Vorschauen wurden vollständig entfernt; echte `preplaced_*`-Nodes und `placeables.xml` blieben unverändert.
 - T12: **am 2026-07-20 manuell bestanden** – der temporäre Preview-Root wurde nicht in der Map-I3D gespeichert.
 - T13: **manuell bestanden** – die fehlende Dependency wurde genau einmal ergänzt, die eigene Map ausgeschlossen und die XML blieb gültig.
-- T14: **am 2026-07-29 bestanden** – die Validierung warnt weiterhin vor ungenutzten Dependencies; `Update Dependencies` entfernt sie und behält benötigte Einträge eindeutig bei.
+- T14: **am 2026-07-29 nach damaliger Vorgabe bestanden** – die Validierung warnte vor ungenutzten Dependencies; `Update Dependencies` entfernte sie und behielt benötigte Einträge eindeutig bei. Die konservative Nachfolgelogik wurde separat mit T35 geprüft.
 - T15: **am 2026-07-29 vollständig bestanden** – Debug-Rendering, OBB-Abgrenzung, Label-Darstellung und Listener-Lifecycle bei Clear/Close wurden bestätigt; im finalen Nachtest traten keine neuen Overlay-Warnungen auf. Der zuvor möglicherweise als T15 gedachte ZIP-Extraktionstest entfällt, weil ZIP-Unterstützung nicht mehr zum Funktionsumfang gehört.
 - T16: **am 2026-07-24 bestanden** – normale Zaun- und Stallzaun-Vorschauen folgen unebenem Terrain; XML- und Steuerpunktdaten bleiben von der Renderanpassung unberührt.
 - T17: **am 2026-07-26 vollständig bestanden** – Backup, neuer XML-Eintrag, Vorschau, Dependency, Transform-Sync, Wiederöffnungspfad und Ablehnung ausserhalb des Extract-Ordners waren korrekt.
@@ -136,13 +138,14 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T32: **am 2026-08-01 vollständig bestanden** – das Map-AS-RiceField mit zwei `field`-Blöcken zeigte je eine korrekt zugeordnete Pumpe; Preplaced-Bounding-Boxes verwendeten ausschliesslich den direkten `placeable`-Teilbaum. Der Smoke-Test bestand mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
 - T33: **am 2026-08-01 vollständig bestanden** – die visuelle Kontrolle bestätigte bei normalen und echten Preplaced-Objekten eine Bounding-Box ausschliesslich aus dem direkten `placeable`-Teilbaum. Der Smoke-Test bestand mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
 - T34: **am 2026-08-01 vollständig bestanden** – Positionen wurden mit drei und Rotationen mit zwei Dezimalstellen gespeichert. Direkt nach Öffnen/Reload sowie bei einem identischen Folgesave wurde keine Änderung gemeldet; äquivalente `180`-/`-180`-Eulerwerte blieben unverändert. Der Smoke-Test bestand mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
+- T35: **am 2026-08-02 vollständig bestanden** – `vehicles.xml` wird beim Dependency-Abgleich berücksichtigt, Fahrzeug- und unbekannte Dependencies bleiben geschützt und nach einer Placeable-Löschung wird nur die explizit betroffene, weder von Placeables noch Fahrzeugen benötigte Dependency entfernt. Der Smoke-Test bestand mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
 - Abschliessender Real-Map-Regressionstest: **am 2026-07-30 vollständig bestanden** – alle dokumentierten Lade-, `deletedNodes`-, Terrain-, Backup-, Fehlerisolations-, Clear-, Save-/Neustart-, Validierungs- und XML-Diff-Prüfungen waren erfolgreich.
 
 ## Offene Punkte und Risiken
 
 ### Priorität A – vor Version 1
 
-- Keine offenen Punkte aus dem abschliessenden Real-Map-Regressionstest.
+- Keine offenen Punkte aus T35 oder dem bisherigen abschliessenden Real-Map-Regressionstest.
 
 ### Priorität B – UX und Robustheit
 

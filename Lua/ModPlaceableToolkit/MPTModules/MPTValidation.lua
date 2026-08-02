@@ -96,6 +96,20 @@ local function scanDependencies(toolkit, result)
     for _, entry in ipairs(toolkit.placeablesCache or {}) do
         if entry.sourceType == "mod" and not isBlank(entry.modName) and entry.modName ~= ownModName then required[entry.modName] = true end
     end
+    local placeablesFilename = toolkit.settings.placeablesConfigFilename
+    if not isBlank(placeablesFilename) then
+        local vehiclesFilename = M79Utils.normalizeSlashes(M79Utils.dirname(placeablesFilename) .. "/vehicles.xml")
+        if fileExists(vehiclesFilename) then
+            local vehiclesFile = XMLFile.load("mptValidationVehicles", vehiclesFilename)
+            if vehiclesFile ~= nil then
+                for _, key in vehiclesFile:iterator("vehicles.vehicle") do
+                    local modName = vehiclesFile:getString(key .. "#modName")
+                    if not isBlank(modName) and modName ~= ownModName then required[modName] = true end
+                end
+                vehiclesFile:delete()
+            end
+        end
+    end
     local existing = {}
     local dependencyRoot = xmlFile:hasProperty("modDesc.dependencies") and "modDesc.dependencies" or "dependencies"
     for _, key in xmlFile:iterator(dependencyRoot .. ".dependency") do
@@ -106,9 +120,6 @@ local function scanDependencies(toolkit, result)
 
     for modName, _ in pairs(required) do
         if not existing[modName] then addIssue(result, "error", "MISSING_DEPENDENCY", "Missing dependency: " .. modName) end
-    end
-    for modName, _ in pairs(existing) do
-        if not required[modName] then addIssue(result, "warning", "UNUSED_DEPENDENCY", "Unused dependency: " .. modName) end
     end
 end
 

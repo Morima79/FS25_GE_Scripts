@@ -2,6 +2,11 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-02
+
+- **Changed:** Der GE-Nachtest bestätigte den `vehicles.xml`-Abgleich und die konservative Dependency-Bereinigung; der vollständige Smoke-Test bestand mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- **Fixed:** Der Dependency-Abgleich berücksichtigt zusätzlich die benachbarte `vehicles.xml`, bewahrt sonstige unbekannte bestehende Abhängigkeiten und entfernt nur noch explizit identifizierte, nicht mehr benötigte reine Placeable-Dependencies sowie Duplikate und die eigene Map-Mod-Dependency.
+
 ## 2026-08-01
 
 - **Added:** PowerShell-Packskript mit strikter Release-Dateiliste und Nachverifikation für das veröffentlichungsfähige Prefab-ZIP ergänzt.

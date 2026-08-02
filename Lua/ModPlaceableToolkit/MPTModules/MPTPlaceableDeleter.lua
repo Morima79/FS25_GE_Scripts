@@ -114,7 +114,10 @@ function MPTPlaceableDeleter.execute(toolkit, plan)
             local dependencyOk, dependencyResult = pcall(
                 toolkit.CheckDependencies,
                 toolkit,
-                {suppressMessage = true}
+                {
+                    suppressMessage = true,
+                    removableModNames = {[plan.targetEntry.modName] = true}
+                }
             )
             if dependencyOk and dependencyResult ~= nil then
                 dependencySummary = dependencyResult

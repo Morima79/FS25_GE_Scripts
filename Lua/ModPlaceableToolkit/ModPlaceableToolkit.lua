@@ -2387,6 +2387,7 @@ end
 
 function ModPlaceableToolkit:CheckDependencies(options)
     options = options or {}
+    local removableModNames = options.removableModNames or {}
     if string.isNilOrWhitespace(self.settings.placeablesConfigFilename) then
         printError("CheckDependencies: placeablesConfigFilename ist nicht gesetzt.")
         return nil
@@ -2409,6 +2410,28 @@ function ModPlaceableToolkit:CheckDependencies(options)
     end
 
     cfg:delete()
+
+    -- Fahrzeug-Mods aus der benachbarten vehicles.xml ebenfalls schützen und
+    -- bei Bedarf ergänzen. Ein Mod kann Fahrzeuge und Placeables enthalten.
+    local vehiclesConfigFilename = options.vehiclesConfigFilename
+    if string.isNilOrWhitespace(vehiclesConfigFilename) then
+        vehiclesConfigFilename = M79Utils.dirname(self.settings.placeablesConfigFilename) .. "/vehicles.xml"
+    end
+    vehiclesConfigFilename = M79Utils.normalizeSlashes(vehiclesConfigFilename)
+    if fileExists(vehiclesConfigFilename) then
+        local vehicles = XMLFile.load("vehicleConfig", vehiclesConfigFilename)
+        if vehicles == nil then
+            printError("CheckDependencies: Konnte vehicles.xml nicht laden: " .. tostring(vehiclesConfigFilename))
+            return nil
+        end
+        for _, key in vehicles:iterator("vehicles.vehicle") do
+            local modName = vehicles:getString(key .. "#modName")
+            if not string.isNilOrWhitespace(modName) then
+                requiredMods[modName] = true
+            end
+        end
+        vehicles:delete()
+    end
 
     -- 2) modDesc.xml Pfad bestimmen (override möglich)
     local modDescFilename = self.settings.modDescFilename
@@ -2461,12 +2484,18 @@ function ModPlaceableToolkit:CheckDependencies(options)
         end
     end
 
-    -- 5) Benötigte bestehende Dependencies behalten; ungenutzte und doppelte entfernen
+    -- 5) Bestehende Dependencies behalten. Nur explizit als Placeable-Mod markierte
+    --    Kandidaten, Duplikate und die eigene Map-Mod-Dependency entfernen.
+    --    Unbekannte Einträge können z. B. von vehicles.xml benötigt werden.
     local desiredDependencies = {}
     local desiredSet = {}
     local removedNames = {}
     for _, e in ipairs(depEntries) do
-        if not string.isNilOrWhitespace(e.name) and requiredMods[e.name] and not desiredSet[e.name] then
+        local shouldKeep = not string.isNilOrWhitespace(e.name)
+            and e.name ~= ownModName
+            and not desiredSet[e.name]
+            and (requiredMods[e.name] or not removableModNames[e.name])
+        if shouldKeep then
             desiredSet[e.name] = true
             table.insert(desiredDependencies, e.name)
         else
