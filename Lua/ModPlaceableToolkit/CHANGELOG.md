@@ -4,6 +4,10 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-02
 
+- **Added:** Eigener Toolbar-Abschnitt für `canBeDeletedOverwrite` mit Wert-Checkbox sowie Aktionen zum Hinzufügen/Aktualisieren und zum Entfernen an Scenegraph-Node und XML-Eintrag.
+- **Changed:** `canBeDeletedOverwrite` ist für sämtliche Placeables ein optionaler Drei-Zustandswert; explizites `false` bleibt erhalten, ein fehlendes XML-Attribut wird nicht automatisch als Benutzerattribut angelegt und vorhandene Scenegraph-Wertänderungen werden weiterhin synchronisiert.
+- **Fixed:** Eindeutig zugeordnete Preplaced-Nodes übernehmen fehlende offizielle Attribute zuerst aus ihrem XML-Eintrag, bevor nur noch nicht zugeordnete `Placeable.onCreate`-Roots Standardwerte erhalten; dadurch wird insbesondere `boughtWithFarmlandOverwrite="true"` korrekt geladen.
+- **Fixed:** Die Nachverifikation vollständiger Metadatenspeicherungen behandelt ein explizites `canBeDeletedOverwrite="false"` nicht mehr als fehlenden Wert, sodass das Speichern vor `Clear Preview Nodes` nicht mehr fälschlich abbricht und zurückrollt.
 - **Changed:** Der GE-Nachtest bestätigte die vollständige Preplaced-Attributergänzung, beide Metadaten-Speicherpfade, die vollständige `customImage`-Elementlöschung und die korrigierte Zaunauswahl.
 - **Fixed:** `customImageFilename` wird auch bei echten Preplaced-Placeables über den zentralen Metadatenpfad in `Save Selected Changes` und `Save All Changes` gespeichert; ein leerer Wert entfernt den vollständigen `<customImage/>`-Knoten und die Nachverifikation prüft dessen Abwesenheit, während Preplaced-Transforms unangetastet bleiben.
 - **Fixed:** Beim Aufheben der GE-Auswahl wird der interne Placeable- und Fencepoint-Auswahlzustand geleert, sodass ein zuvor ausgewählter Zaun nicht blau markiert bleibt.

@@ -287,6 +287,10 @@ function MPTUI:selectFromScenegraph(runtimeKey, fencePointRuntimeKey, fencePoint
     self.selectedFencePointIndex = fencePointIndex
     self.toolkit.selectedPlaceableUniqueId = self.selectedUniqueId
     self.toolkit.selectedPlaceableRuntimeKey = self.selectedRuntimeKey
+    local selectedNode = entry ~= nil
+        and (entry.isPreplaced and entry.sceneNode or self.toolkit.previewNodesByRuntimeKey[entry.runtimeKey])
+        or nil
+    self:updateCanBeDeletedOverwriteControl(entry, selectedNode)
     return true
 end
 
@@ -338,11 +342,33 @@ function MPTUI:onPlaceableChanged()
             and self.toolkit.previewNodesByRuntimeKey[self.selectedRuntimeKey]
             or nil
     end
+    local attributeNode = entry ~= nil
+        and (entry.isPreplaced and entry.sceneNode or self.toolkit.previewNodesByRuntimeKey[entry.runtimeKey])
+        or nil
+    self:updateCanBeDeletedOverwriteControl(entry, attributeNode)
     if selectedNode ~= nil
         and self.jumpToCheckbox ~= nil
         and self.jumpToCheckbox:getValue() then
         self.toolkit:jumpCameraToNode(selectedNode)
     end
+end
+
+function MPTUI:updateCanBeDeletedOverwriteControl(entry, node)
+    if self.canBeDeletedOverwriteCheckbox == nil then
+        return
+    end
+    local value = false
+    if entry ~= nil and node ~= nil and node ~= 0 and entityExists(node) then
+        local userAttributeName = MPTPlaceableMetadata.getScenegraphUserAttributeName(
+            "canBeDeletedOverwrite",
+            entry.isPreplaced
+        )
+        local userValue = getUserAttribute(node, userAttributeName)
+        if userValue ~= nil then
+            value = M79Utils.toBool(userValue)
+        end
+    end
+    self.canBeDeletedOverwriteCheckbox:setValue(value)
 end
 
 function MPTUI:buildWindow()
@@ -385,6 +411,14 @@ function MPTUI:buildWindow()
         {label = "Save Selected Changes", callback = function() owner:saveSelectedChangesFromUI() end},
         {label = "Delete Selected Object", callback = function() owner:deleteSelectedPlaceableFromUI() end}
     }, BorderDirection.BOTTOM)
+    local canBeDeletedGroup = UIRowLayoutSizer.new()
+    UIPanel.new(toolbar, canBeDeletedGroup, -1, -1, -1, -1, BorderDirection.BOTTOM, 8)
+    UILabel.new(canBeDeletedGroup, "canBeDeletedOverwrite", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 22, BorderDirection.BOTTOM, 3)
+    self.canBeDeletedOverwriteCheckbox = UICheckBox.new(canBeDeletedGroup, "Value is true", -1, -1, -1, 24)
+    local setCanBeDeletedButton = UIButton.new(canBeDeletedGroup, "Add / Update Attribute", function() owner:setSelectedCanBeDeletedOverwriteFromUI() end, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT, BorderDirection.BOTTOM, 3)
+    setCanBeDeletedButton:setBackgroundColor(MPTUI.BUTTON_GROUP_COLORS.selected[1], MPTUI.BUTTON_GROUP_COLORS.selected[2], MPTUI.BUTTON_GROUP_COLORS.selected[3], 1)
+    local deleteCanBeDeletedButton = UIButton.new(canBeDeletedGroup, "Delete Attribute", function() owner:deleteSelectedCanBeDeletedOverwriteFromUI() end, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT)
+    deleteCanBeDeletedButton:setBackgroundColor(MPTUI.BUTTON_GROUP_COLORS.selected[1], MPTUI.BUTTON_GROUP_COLORS.selected[2], MPTUI.BUTTON_GROUP_COLORS.selected[3], 1)
     addButtonGroup("All Placeables", MPTUI.BUTTON_GROUP_COLORS.all, {
         {label = "Save All Changes", callback = function() owner:syncAllFromUI() end},
         {label = "Clear All Previews", callback = function() owner:clearTemporaryPreviewNodes(true) end},

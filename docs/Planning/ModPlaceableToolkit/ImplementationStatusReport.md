@@ -67,7 +67,7 @@ Einordnung: Der implementierte Kernumfang M1–M5 und die geplanten GE-Regressio
 - Auswahl springt zum geladenen Node im Scenegraph.
 - Neu hinzugefügte Mod- und Preplaced-Placeables werden nach dem Cache-/Tree-Refresh automatisch ausgewählt.
 - Die drei Creator-Dateidialoge, `Browse XML` und der Savegame-Import führen getrennte zuletzt verwendete Pfade. Die Fallbacks sind Mod: Extract-Ordner/Map, Preplaced: Map/Game-`data`, Browse XML: letztes Verzeichnis/sichtbare Map-XML/Map, Savegame: letzter Savegame-Ordner/Verzeichnis der Map-`placeables.xml`. Erfolgreiche Creator-Aktionen verwenden Statuszeile und Konsole statt eines zusätzlichen Erfolgsdialogs. Creator-Fehler werden genau einmal mit `printError` protokolliert und danach ohne zweite Konsolenzeile im Status und Dialog angezeigt. Nach der Mod-XML-Auswahl entfällt die doppelte Bestätigung, während Referenz/Import weiterhin den Scenegraph-Parent bestätigen.
-- Die Toolbar ist als linke Seitenleiste mit den Gruppen `Data`, `Add Placeable`, `Selected Placeable` und `All Placeables` angeordnet. `Import Savegame` befindet sich unter `Add Placeable`; die Aktionen für fehlende Unique IDs und das Zurücksetzen der Fenstergrösse befinden sich am unteren Rand.
+- Die Toolbar ist als linke Seitenleiste mit den Gruppen `Data`, `Add Placeable`, `Selected Placeable`, `canBeDeletedOverwrite` und `All Placeables` angeordnet. Der neue optionale Attributabschnitt trennt Boolean-Wert, Hinzufügen/Aktualisieren und vollständiges Entfernen für sämtliche Placeables. `Import Savegame` befindet sich unter `Add Placeable`; die Aktionen für fehlende Unique IDs und das Zurücksetzen der Fenstergrösse befinden sich am unteren Rand.
 - Fehlende Mods/Dateien und nicht geladene Vorschauen werden über Status und Validierung sichtbar.
 - XML- und Extract-Ordner lassen sich über die Oberfläche konfigurieren.
 - Der Backup-Ordner lässt sich über eine dritte Pfadzeile konfigurieren; ohne eigenen Wert wird das Verzeichnis der aktiven Map-`placeables.xml` verwendet.
@@ -77,6 +77,8 @@ Einordnung: Der implementierte Kernumfang M1–M5 und die geplanten GE-Regressio
 - Bestehende XML-Einträge werden über `uniqueId` gefunden.
 - Beim normalen Sync werden nur `position` und `rotation` geändert; bestehende Metadaten und Sub-Tags bleiben erhalten.
 - Bei echten Preplaced-Einträgen synchronisiert `Save Selected Changes` `boughtWithFarmlandOverwrite` und `customImageFilename` über denselben zentralen Metadatenpfad wie bei den übrigen Placeables; Position und Rotation bleiben unverändert.
+- `canBeDeletedOverwrite` unterscheidet XML-Abwesenheit, explizites `false` und explizites `true`. Ohne XML-Attribut wird kein Scenegraph-Benutzerattribut erzeugt; die separaten UI-Aktionen setzen oder entfernen es transaktional an Node und XML. Ist es am Node vorhanden, übernehmen die normalen Speicherpfade Wertänderungen.
+- Beim Preplaced-Laden werden eindeutig zugeordnete XML-Werte vor den Standardattributen nicht zugeordneter `Placeable.onCreate`-Roots ergänzt. Die vollständige Metadaten-Nachverifikation erhält zudem ein explizites `canBeDeletedOverwrite=false`, damit der Speichern-und-Löschen-Pfad für Vorschauen nicht fälschlich zurückrollt.
 - Alle schreibenden Placeables-Aktionen verwenden die zentrale XML-Transaktion mit timestamp-basiertem Backup und brechen bei fehlgeschlagenem Backup ab. Schreib- und Nachverifikationsfehler lösen automatisch einen Restore aus.
 - Pro konfiguriertem Backup-Ordner bleiben die zehn neuesten eindeutigen Toolkit-Backups erhalten. Nur der Bestand über zehn wird vom ältesten Eintrag aus gelöscht; das neue Backup ist geschützt und Aufräumfehler werden als Warnung protokolliert.
 - Neue Mod- und Preplaced-Placeables werden jeweils sofort nach einem Backup als einzelner Eintrag angefügt; bestehende Einträge werden anschliessend gegen den vorherigen Zustand geprüft.
@@ -89,7 +91,13 @@ Einordnung: Der implementierte Kernumfang M1–M5 und die geplanten GE-Regressio
 
 ## Test- und Nachweisstand
 
-`Lua/Testing/Test.lua` enthält aktuell 29 Smoke-Test-Aufrufe. Der
+`Lua/Testing/Test.lua` enthält aktuell 30 Smoke-Test-Aufrufe. Der neue
+Sonderfalltest prüft `canBeDeletedOverwrite` bei normalen und echten
+Preplaced-Placeables mit explizitem `false`, `true`, vollständiger Löschung und
+Preplaced-Transformschutz. Zusätzlich deckt er die vollständige
+Metadaten-Nachverifikation mit explizitem `false` ab; der Scenegraph-Test prüft
+das Laden eines fehlenden `boughtWithFarmlandOverwrite` aus dem zugeordneten
+Preplaced-XML-Eintrag. Der
 RiceField-Test prüft zwei `field`-Blöcke mit je einer korrekt positionierten
 Pumpe; der Debug-Geometrietest prüft, dass alle Objekte nur den direkten
 `placeable`-Teilbaum für ihre Bounding-Box verwenden. Der aktuelle
@@ -144,12 +152,14 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T35: **am 2026-08-02 vollständig bestanden** – `vehicles.xml` wird beim Dependency-Abgleich berücksichtigt, Fahrzeug- und unbekannte Dependencies bleiben geschützt und nach einer Placeable-Löschung wird nur die explizit betroffene, weder von Placeables noch Fahrzeugen benötigte Dependency entfernt. Der Smoke-Test bestand mit `29 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
 - T36: **am 2026-08-02 vollständig bestanden** – Attributergänzung, vorhandene Werte, ausgewähltes und atomisches Speichern, vollständige `customImage`-Elementlöschung, Metadatenschutz, Transformschutz, Smoke-Test und GE-Log waren erfolgreich.
 - T37: **am 2026-08-02 vollständig bestanden** – die blaue Zaunmarkierung verschwindet bei leerer Auswahl und toolkitfremden Nodes; erneute Auswahl, interner Auswahlzustand, Smoke-Test und GE-Log waren korrekt.
+- T38: **offen** – der neue `canBeDeletedOverwrite`-Abschnitt muss für normale und echte Preplaced-Placeables mit fehlendem Attribut, explizitem `false`, `true`, normaler Metadatensynchronisierung und vollständiger Löschung geprüft werden; zusätzlich sind Fenstergrösse und GE-Log zu kontrollieren.
 - Abschliessender Real-Map-Regressionstest: **am 2026-07-30 vollständig bestanden** – alle dokumentierten Lade-, `deletedNodes`-, Terrain-, Backup-, Fehlerisolations-, Clear-, Save-/Neustart-, Validierungs- und XML-Diff-Prüfungen waren erfolgreich.
 
 ## Offene Punkte und Risiken
 
 ### Priorität A – vor Version 1
 
+- T38 für den optionalen `canBeDeletedOverwrite`-Workflow und die angepasste Toolbar ausführen.
 - Keine offenen Punkte aus T35–T37 oder dem bisherigen abschliessenden Real-Map-Regressionstest.
 
 ### Priorität B – UX und Robustheit

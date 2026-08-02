@@ -1049,6 +1049,50 @@ Bemerkungen:
 
 ________________________________________________________________________________
 
+## T38 – Optionales canBeDeletedOverwrite verwalten
+
+Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [ ] Ein normales Placeable und ein echtes Preplaced-Placeable ohne `canBeDeletedOverwrite` in Node und `placeables.xml` vorbereiten.
+- [ ] Beim Preplaced-Placeable `boughtWithFarmlandOverwrite="true"` im XML setzen und das Benutzerattribut vor dem Laden am Scenegraph-Root entfernen.
+- [ ] Aktuelle Fenstergrösse sowie die GE-Logposition vor dem Test festhalten.
+
+Durchführung:
+
+- [ ] Toolkit öffnen und beide Placeables nacheinander auswählen.
+- [ ] Prüfen, dass das fehlende Attribut beim Laden nicht automatisch am jeweiligen Scenegraph-Node ergänzt wird.
+- [ ] Checkbox deaktivieren und `Add / Update Attribute` am normalen Placeable ausführen.
+- [ ] Checkbox aktivieren und `Add / Update Attribute` am normalen Placeable erneut ausführen.
+- [ ] Den vorhandenen Scenegraph-Wert manuell ändern und über `Save Selected Changes` sowie `Save All Changes` synchronisieren.
+- [ ] `Delete Attribute` am normalen Placeable ausführen.
+- [ ] Hinzufügen mit `false`, Aktualisieren mit `true` und Löschen am echten Preplaced-Placeable wiederholen.
+- [ ] An einer normalen Vorschau `canBeDeletedOverwrite="false"` setzen, eine weitere Metadatenänderung erzeugen und `Clear Preview Nodes` mit Speichern bestätigen.
+- [ ] Toolkit mehrfach schliessen und wieder öffnen; dabei die Logwerte `requested` und `initialized` vergleichen.
+- [ ] `Lua/Testing/Test.lua` ausführen.
+
+Erwartetes Ergebnis:
+
+- [ ] Die Checkbox bestimmt ausschliesslich den zu setzenden Boolean-Wert; deaktiviert schreibt ausdrücklich `false`, aktiviert schreibt `true`.
+- [ ] `Add / Update Attribute` ergänzt oder aktualisiert das Attribut am Scenegraph-Node und im eindeutig zugeordneten XML-Eintrag mit genau einem Backup.
+- [ ] Normale Vorschauen verwenden `mpt01_canBeDeletedOverwrite`; echte Preplaced-Roots verwenden `canBeDeletedOverwrite` ohne Toolkit-Präfix.
+- [ ] Das fehlende Preplaced-Benutzerattribut `boughtWithFarmlandOverwrite` wird mit dem vorhandenen XML-Wert `true` ergänzt und nicht vorzeitig mit dem Standardwert `false` belegt.
+- [ ] Ein vorhandener, manuell geänderter Scenegraph-Wert wird von den normalen Speicherpfaden in die XML übernommen.
+- [ ] `Delete Attribute` entfernt das Attribut vollständig aus Scenegraph und XML; ein anschliessender Reload legt es nicht erneut an.
+- [ ] `Clear Preview Nodes` speichert die übrige Metadatenänderung trotz explizitem `canBeDeletedOverwrite="false"`, verifiziert sie ohne Rollback und löscht danach die Vorschauen.
+- [ ] Beim echten Preplaced-Eintrag werden `position` und `rotation` weder angelegt noch verändert.
+- [ ] Andere Metadaten und XML-Teilbäume bleiben unverändert.
+- [ ] Die neue Toolbar-Gruppe ist vollständig sichtbar; das Fenster wächst beim wiederholten Öffnen nicht und `requested`/`initialized` bleiben plausibel.
+- [ ] Der Smoke-Test endet mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- [ ] Im GE-Log treten keine neuen Lua-Fehler auf.
+
+Bemerkungen:
+
+________________________________________________________________________________
+
+________________________________________________________________________________
+
 ## Abschliessender Real-Map-Regressionstest
 
 Status: [x] bestanden  [ ] fehlgeschlagen
@@ -1077,7 +1121,7 @@ ________________________________________________________________________________
 
 ## Abschluss
 
-- Gesamtergebnis: [x] freigegeben  [ ] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Keine aus T31–T37 oder dem bestätigten Real-Map-Regressionstest.
-- Nächster Schritt: Versionskontrolle beziehungsweise Release-Vorbereitung.
+- Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
+- Offene Fehler/Tickets: T38 ist als GE-Nachtest offen; keine offenen Fehler aus T31–T37 oder dem bestätigten Real-Map-Regressionstest.
+- Nächster Schritt: T38 im GE ausführen und die Resultate dokumentieren.
 - Unterschrift/Datum: __________________________________________________________
