@@ -112,6 +112,7 @@ local function readEntry(xmlFile, key, index)
     local displayName = xmlFile:getString(key .. "#name")
     local nameL10nKey = xmlFile:getString(key .. "#nameL10nKey")
     local customImageFilename = xmlFile:getString(key .. ".customImage#filename")
+    local customImageElementExists = xmlFile:hasProperty(key .. ".customImage")
 
     return {
         index = index,
@@ -130,13 +131,15 @@ local function readEntry(xmlFile, key, index)
         displayName = displayName,
         nameL10nKey = nameL10nKey,
         customImageFilename = customImageFilename,
+        customImageElementExists = customImageElementExists,
         xmlMetadata = {
             boughtWithFarmlandOverwrite = boughtWithFarmlandOverwrite,
             canBeDeletedOverwrite = canBeDeletedOverwrite,
             farmId = farmId,
             displayName = displayName,
             nameL10nKey = nameL10nKey,
-            customImageFilename = customImageFilename
+            customImageFilename = customImageFilename,
+            customImageElementExists = customImageElementExists
         },
         isFence = #fenceSegments > 0,
         fenceSegments = fenceSegments,

@@ -158,14 +158,3 @@ function M79Utils.getPlaceableDisplayName(entry)
     end
     return "(unnamed)"
 end
-
-function M79Utils.setOptBool(xmlFile, baseKey, attrName, value)
-    local path = baseKey .. "#" .. attrName
-    if value == nil or value == false then
-        if xmlFile:hasProperty(path) then
-            xmlFile:removeProperty(path)
-        end
-        return
-    end
-    xmlFile:setBool(path, M79Utils.toBool(value) == true)
-end

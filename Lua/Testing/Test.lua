@@ -402,9 +402,15 @@ end
 
 function MPTTest:testPreplacedScenegraphIndex(toolkit)
     local node = createTransformGroup("preplaced_mptRuntimeTest")
+    local orphanNode = createTransformGroup("preplaced_mptWithoutXmlEntry")
+    local aiSplinesNode = createTransformGroup("aiSplines")
     link(getRootNode(), node)
-    setUserAttribute(node, "onCreate", UserAttributeType.CALLBACK, "Placeable.onCreate")
+    link(getRootNode(), orphanNode)
+    link(node, aiSplinesNode)
     setUserAttribute(node, "xmlFilename", UserAttributeType.STRING, "$mapdir$/mptRuntimeTest.xml")
+    setUserAttribute(node, "customImageFilename", UserAttributeType.STRING, "$mapdir$/textures/preserved.dds")
+    setUserAttribute(node, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, false)
+    setUserAttribute(orphanNode, "onCreate", UserAttributeType.CALLBACK, "Placeable.onCreate")
 
     local oldCache = toolkit.placeablesCache
     local oldByRuntimeKey = toolkit.placeablesByRuntimeKey
@@ -413,9 +419,10 @@ function MPTTest:testPreplacedScenegraphIndex(toolkit)
         local entry = {
             index = 0,
             runtimeKey = "placeable:0",
-            uniqueId = nil,
+            uniqueId = "mptRuntimeTest",
             filename = "$mapdir$/mptRuntimeTest.xml",
             customImageFilename = "$mapdir$/textures/mptPreplacedTest.dds",
+            boughtWithFarmlandOverwrite = true,
             isPreplaced = true,
             status = {previewLoaded = false}
         }
@@ -423,17 +430,54 @@ function MPTTest:testPreplacedScenegraphIndex(toolkit)
         toolkit.placeablesByRuntimeKey = {[entry.runtimeKey] = entry}
         toolkit.placeablesByUniqueId = {}
         toolkit:refreshPreviewNodeIndex()
-        assertTrue(entry.status.previewLoaded, "Preplaced node without uniqueId was not detected")
+        assertTrue(entry.status.previewLoaded, "Preplaced node without onCreate was not detected")
         assertTrue(toolkit.previewNodesByRuntimeKey[entry.runtimeKey] == node, "Preplaced runtime key was not mapped to its Scenegraph node")
-        assertEqual(getUserAttribute(node, "customImageFilename"), entry.customImageFilename, "Preplaced customImage filename was not applied")
+        assertEqual(getUserAttribute(node, "onCreate"), "Placeable.onCreate", "Missing official preplaced onCreate was not added")
+        assertEqual(getUserAttribute(node, "uniqueId"), entry.uniqueId, "Missing official preplaced uniqueId was not added")
+        assertEqual(getUserAttribute(node, "aiSplines"), I3DUtil.getNodePathIndices(aiSplinesNode, node, false), "Missing official preplaced aiSplines path was not added")
+        assertEqual(getUserAttribute(node, "customImageFilename"), "$mapdir$/textures/preserved.dds", "Existing official preplaced customImageFilename was overwritten")
+        assertTrue(not M79Utils.toBool(getUserAttribute(node, "boughtWithFarmlandOverwrite")), "Existing official preplaced boolean was overwritten")
         assertEqual(getUserAttribute(node, "xmlFilename"), "$mapdir$/mptRuntimeTest.xml", "GIANTS preplaced xmlFilename was renamed")
         assertTrue(getUserAttribute(node, MPTPlaceableMetadata.getUserAttributeName("customImageFilename")) == nil, "GIANTS preplaced customImageFilename received a toolkit prefix")
+
+        removeUserAttribute(node, "customImageFilename")
+        removeUserAttribute(node, "boughtWithFarmlandOverwrite")
+        assertEqual(MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(node, entry), 2, "Unexpected number of missing official preplaced attributes was added")
+        assertEqual(getUserAttribute(node, "customImageFilename"), entry.customImageFilename, "Missing official preplaced customImageFilename was not added")
+        assertTrue(M79Utils.toBool(getUserAttribute(node, "boughtWithFarmlandOverwrite")), "Missing official preplaced boolean was not added")
+
+        assertEqual(getUserAttribute(orphanNode, "xmlFilename"), "", "Preplaced node without XML entry received no editable xmlFilename")
+        assertEqual(getUserAttribute(orphanNode, "uniqueId"), "", "Preplaced node without XML entry received no editable uniqueId")
+        assertTrue(not M79Utils.toBool(getUserAttribute(orphanNode, "boughtWithFarmlandOverwrite")), "Preplaced node without XML entry received the wrong boolean default")
+        assertEqual(getUserAttribute(orphanNode, "customImageFilename"), "", "Preplaced node without XML entry received no editable customImageFilename")
+        assertEqual(getUserAttribute(orphanNode, "aiSplines"), "", "Preplaced node without XML entry received no editable aiSplines attribute")
+
+        delete(aiSplinesNode)
+        for _, attributeName in ipairs({
+            "onCreate",
+            "xmlFilename",
+            "uniqueId",
+            "boughtWithFarmlandOverwrite",
+            "customImageFilename",
+            "aiSplines"
+        }) do
+            removeUserAttribute(node, attributeName)
+        end
+        local defaultEntry = {isPreplaced = true}
+        assertEqual(MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(node, defaultEntry), 6, "Official preplaced attributes without XML values were not all added")
+        assertEqual(getUserAttribute(node, "onCreate"), "Placeable.onCreate", "Default official preplaced onCreate differs")
+        assertEqual(getUserAttribute(node, "xmlFilename"), "", "Missing XML reference did not create an empty xmlFilename attribute")
+        assertEqual(getUserAttribute(node, "uniqueId"), "", "Missing XML uniqueId did not create an empty user attribute")
+        assertTrue(not M79Utils.toBool(getUserAttribute(node, "boughtWithFarmlandOverwrite")), "Missing XML boolean did not create a false user attribute")
+        assertEqual(getUserAttribute(node, "customImageFilename"), "", "Missing custom image XML value did not create an empty user attribute")
+        assertEqual(getUserAttribute(node, "aiSplines"), "", "Missing aiSplines node did not create an empty user attribute")
     end)
 
     toolkit.placeablesCache = oldCache
     toolkit.placeablesByRuntimeKey = oldByRuntimeKey
     toolkit.placeablesByUniqueId = oldByUniqueId
     if entityExists(node) then delete(node) end
+    if entityExists(orphanNode) then delete(orphanNode) end
     toolkit:refreshPreviewNodeIndex()
     if not ok then error(err, 0) end
 end
@@ -579,7 +623,35 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         assertTrue(not metadataXml:hasProperty("placeables.placeable(0)#name"), "Empty display name remained in XML")
         assertEqual(metadataXml:getString("placeables.placeable(0)#nameL10nKey"), "newNameKey", "nameL10nKey was not synchronized")
         assertTrue(not metadataXml:hasProperty("placeables.placeable(0).customImage#filename"), "Empty custom image filename remained in XML")
+        assertTrue(not metadataXml:hasProperty("placeables.placeable(0).customImage"), "Empty customImage element remained in XML")
         metadataXml:delete()
+
+        local emptyCustomImageXml = XMLFile.load("mptPhase5EmptyCustomImage", filename)
+        assertTrue(emptyCustomImageXml ~= nil, "Could not load empty customImage cleanup fixture")
+        emptyCustomImageXml:setString("placeables.placeable(0).customImage#filename", "temporary.dds")
+        emptyCustomImageXml:removeProperty("placeables.placeable(0).customImage#filename")
+        assertTrue(emptyCustomImageXml:hasProperty("placeables.placeable(0).customImage"), "Empty customImage cleanup fixture was not created")
+        local emptyCustomImageValues = {
+            boughtWithFarmlandOverwrite = true,
+            canBeDeletedOverwrite = false,
+            farmId = -1,
+            displayName = "",
+            nameL10nKey = "newNameKey",
+            customImageFilename = ""
+        }
+        assertTrue(MPTPlaceableMetadata.valuesDifferFromEntry({
+            boughtWithFarmlandOverwrite = true,
+            nameL10nKey = "newNameKey",
+            customImageElementExists = true
+        }, emptyCustomImageValues), "Cached empty customImage element was not detected as an XML change")
+        local removedEmptyCustomImage = MPTPlaceableMetadata.writeXml(
+            emptyCustomImageXml,
+            "placeables.placeable(0)",
+            emptyCustomImageValues
+        )
+        assertTrue(removedEmptyCustomImage, "Existing empty customImage element was not detected as an XML change")
+        assertTrue(not emptyCustomImageXml:hasProperty("placeables.placeable(0).customImage"), "Existing empty customImage element was not removed")
+        emptyCustomImageXml:delete()
 
         updated, changed, normalizedEntryCount, metadataChanged = toolkit:upsertPlaceableByUniqueIdXML({
             uniqueId = "phase5Test",
@@ -743,7 +815,11 @@ function MPTTest:testPreplacedTransformSyncIsBlocked(toolkit)
     local entry = {
         runtimeKey = "placeable:mptPreplacedSyncGuard",
         uniqueId = "mptPreplacedSyncGuard",
-        isPreplaced = true
+        isPreplaced = true,
+        canBeDeletedOverwrite = true,
+        farmId = 7,
+        displayName = "Keep preplaced metadata",
+        nameL10nKey = "keepPreplacedName"
     }
 
     local ok, err = pcall(function()
@@ -754,11 +830,16 @@ function MPTTest:testPreplacedTransformSyncIsBlocked(toolkit)
         xmlFile:setString("placeables.placeable(0)#position", "1 2 3")
         xmlFile:setString("placeables.placeable(0)#rotation", "4 5 6")
         xmlFile:setBool("placeables.placeable(0)#boughtWithFarmlandOverwrite", false)
+        xmlFile:setBool("placeables.placeable(0)#canBeDeletedOverwrite", entry.canBeDeletedOverwrite)
+        xmlFile:setInt("placeables.placeable(0)#farmId", entry.farmId)
+        xmlFile:setString("placeables.placeable(0)#name", entry.displayName)
+        xmlFile:setString("placeables.placeable(0)#nameL10nKey", entry.nameL10nKey)
         xmlFile:save()
         xmlFile:delete()
 
         setUserAttribute(node, "uniqueId", UserAttributeType.STRING, entry.uniqueId)
         setUserAttribute(node, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, true)
+        setUserAttribute(node, "customImageFilename", UserAttributeType.STRING, "$mapdir$/textures/new.dds")
         assertEqual(getUserAttribute(node, "uniqueId"), entry.uniqueId, "GIANTS preplaced uniqueId was renamed")
         assertTrue(getUserAttribute(node, "mpt02_uniqueId") == nil, "GIANTS preplaced uniqueId received a toolkit prefix")
         toolkit.selectedPlaceableRuntimeKey = entry.runtimeKey
@@ -778,18 +859,31 @@ function MPTTest:testPreplacedTransformSyncIsBlocked(toolkit)
         local position = resultXml:getString("placeables.placeable(0)#position")
         local rotation = resultXml:getString("placeables.placeable(0)#rotation")
         local bought = resultXml:getBool("placeables.placeable(0)#boughtWithFarmlandOverwrite", false)
+        local customImageFilename = resultXml:getString("placeables.placeable(0).customImage#filename")
         resultXml:delete()
         assertEqual(position, "1 2 3", "Preplaced position was modified")
         assertEqual(rotation, "4 5 6", "Preplaced rotation was modified")
         assertTrue(bought, "boughtWithFarmlandOverwrite was not updated")
+        assertEqual(customImageFilename, "$mapdir$/textures/new.dds", "Preplaced customImageFilename was not updated")
+
+        local preservedXml = XMLFile.load("mptPreplacedMetadataPreservedResult", filename)
+        assertTrue(preservedXml ~= nil, "Could not reload preserved preplaced metadata")
+        assertTrue(preservedXml:getBool("placeables.placeable(0)#canBeDeletedOverwrite", false), "Unedited preplaced boolean metadata changed")
+        assertEqual(preservedXml:getInt("placeables.placeable(0)#farmId"), entry.farmId, "Unedited preplaced farmId changed")
+        assertEqual(preservedXml:getString("placeables.placeable(0)#name"), entry.displayName, "Unedited preplaced displayName changed")
+        assertEqual(preservedXml:getString("placeables.placeable(0)#nameL10nKey"), entry.nameL10nKey, "Unedited preplaced nameL10nKey changed")
+        preservedXml:delete()
 
         setUserAttribute(node, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, false)
+        setUserAttribute(node, "customImageFilename", UserAttributeType.STRING, "")
         synchronized, syncError, changed, backupFilename = toolkit:syncSelectedPreplacedMetadata(entry, node)
         assertTrue(synchronized and changed, "False preplaced metadata was not synchronized: " .. tostring(syncError))
         assertTrue(not M79Utils.toBool(getUserAttribute(node, "boughtWithFarmlandOverwrite")), "False preplaced user attribute was removed or changed")
         local falseResultXml = XMLFile.load("mptPreplacedMetadataFalseResult", filename)
         assertTrue(falseResultXml ~= nil, "Could not reload false preplaced metadata result")
         assertTrue(not falseResultXml:hasProperty("placeables.placeable(0)#boughtWithFarmlandOverwrite"), "False preplaced boolean remained in XML")
+        assertTrue(not falseResultXml:hasProperty("placeables.placeable(0).customImage#filename"), "Empty preplaced customImageFilename remained in XML")
+        assertTrue(not falseResultXml:hasProperty("placeables.placeable(0).customImage"), "Empty preplaced customImage element remained in XML")
         falseResultXml:delete()
     end)
 
@@ -1184,6 +1278,10 @@ function MPTTest:testAtomicXmlTransaction(toolkit)
         xmlFile:setString(fenceKey .. ".newFence.segment(0)#id", "atomicSegment")
         xmlFile:setString(fenceKey .. ".newFence.segment(0)#start", "20.000 0.000 0.000")
         xmlFile:setString(fenceKey .. ".newFence.segment(0)#end", "22.000 0.000 0.000")
+        local preplacedKey = "placeables.placeable(3)"
+        xmlFile:setString(preplacedKey .. "#uniqueId", "atomicPreplaced")
+        xmlFile:setBool(preplacedKey .. "#isPreplaced", true)
+        xmlFile:setString(preplacedKey .. ".customImage#filename", "$mapdir$/textures/old.dds")
         xmlFile:save()
         xmlFile:delete()
 
@@ -1201,6 +1299,13 @@ function MPTTest:testAtomicXmlTransaction(toolkit)
                 attrs = {uniqueId = "atomicPlaceable2", position = "7 8 9", rotation = "10 11 12", boughtWithFarmlandOverwrite = false, canBeDeletedOverwrite = false, farmId = -1, displayName = "", nameL10nKey = "", customImageFilename = ""},
                 existingOnly = true,
                 syncMetadata = true
+            },
+            {
+                entry = {key = preplacedKey, uniqueId = "atomicPreplaced", runtimeKey = "placeable:3", customImageFilename = "$mapdir$/textures/old.dds"},
+                attrs = {uniqueId = "atomicPreplaced", boughtWithFarmlandOverwrite = false, canBeDeletedOverwrite = false, farmId = -1, displayName = "", nameL10nKey = "", customImageFilename = "$mapdir$/textures/new.dds"},
+                existingOnly = true,
+                syncMetadata = true,
+                metadataOnly = true
             }
         }
         local fenceEntry = {
@@ -1255,6 +1360,8 @@ function MPTTest:testAtomicXmlTransaction(toolkit)
         assertEqual(verify:getString("placeables.placeable(1)#position"), "7.000 8.000 9.000", "Second atomic transform was not saved")
         assertEqual(verify:getString("placeables.placeable(1)#rotation"), "10.00 11.00 12.00", "Second atomic rotation was not saved with two decimals")
         assertEqual(verify:getString(fenceKey .. ".newFence.segment(0)#end"), "23.000 0.000 0.000", "Atomic fence point was not saved")
+        assertEqual(verify:getString(preplacedKey .. ".customImage#filename"), "$mapdir$/textures/new.dds", "Atomic preplaced customImageFilename was not saved")
+        assertTrue(not verify:hasProperty(preplacedKey .. "#position") and not verify:hasProperty(preplacedKey .. "#rotation"), "Metadata-only preplaced save created transforms")
         verify:delete()
 
         local rollbackOk, rollbackError = MPTXmlTransaction.execute(toolkit, {
@@ -1972,7 +2079,10 @@ function MPTTest:testPhase4UIModel(toolkit)
     MPTPreviewManager.setPreviewAttribute(fencePoint, "runtimeKey", "placeable:3")
     local selectionContext = {
         placeablesByRuntimeKey = owner.placeablesByRuntimeKey,
-        placeablesByUniqueId = {preplacedA = preplacedEntryA}
+        placeablesByUniqueId = {preplacedA = preplacedEntryA},
+        selectedPlaceableUniqueId = "fenceSelection",
+        selectedPlaceableRuntimeKey = "placeable:3",
+        ui = ui
     }
     local resolvedRuntimeKey = toolkit.getToolkitSelectionTarget(selectionContext, previewGeometry)
     assertEqual(resolvedRuntimeKey, "placeable:0", "Preview child selection did not resolve to its toolkit entry")
@@ -1982,6 +2092,16 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertEqual(resolvedFenceRuntimeKey, "placeable:3", "Fencepoint selection resolved the wrong toolkit entry")
     assertEqual(resolvedPointRuntimeKey, "placeable:3", "Fencepoint selection lost its runtime key")
     assertEqual(resolvedPointIndex, 7, "Fencepoint selection lost its point index")
+
+    ui.selectedUniqueId = "fenceSelection"
+    ui.selectedRuntimeKey = "placeable:3"
+    ui.selectedFencePointRuntimeKey = "placeable:3"
+    ui.selectedFencePointIndex = 7
+    toolkit.clearSelectionFromScenegraph(selectionContext)
+    assertTrue(selectionContext.selectedPlaceableUniqueId == nil, "Cleared GE selection retained the toolkit uniqueId")
+    assertTrue(selectionContext.selectedPlaceableRuntimeKey == nil, "Cleared GE selection retained the blue fence selection")
+    assertTrue(ui.selectedRuntimeKey == nil, "Cleared GE selection retained the UI placeable selection")
+    assertTrue(ui.selectedFencePointRuntimeKey == nil and ui.selectedFencePointIndex == nil, "Cleared GE selection retained the fence-point selection")
 
     delete(previewWrapper)
     delete(fencePoint)
