@@ -439,6 +439,63 @@ function MPTPreviewManager.collectPreviewNodes(includeLegacy)
     return nodes
 end
 
+function MPTPreviewManager.deletePreviewNodesByRuntimeKey(runtimeKey)
+    if string.isNilOrWhitespace(runtimeKey) then
+        return false, "Missing preview runtime key"
+    end
+
+    local nodes = {}
+    local auxiliaryPrefix = runtimeKey .. ":"
+    MPTPreviewManager.iteratePreviewNodes(function(node)
+        local nodeRuntimeKey = MPTPreviewManager.getPreviewAttribute(node, "runtimeKey")
+        if nodeRuntimeKey == runtimeKey or string.startsWith(nodeRuntimeKey or "", auxiliaryPrefix) then
+            table.insert(nodes, node)
+        end
+    end, false)
+
+    for _, node in ipairs(nodes) do
+        if isValidNode(node) then
+            if type(excludeFromSave) == "function" then
+                excludeFromSave(node, false)
+            end
+            delete(node)
+        end
+        if isValidNode(node) then
+            return false, "Preview node still exists after deletion"
+        end
+    end
+    return true, #nodes
+end
+
+function MPTPreviewManager.remapPreviewRuntimeKeys(placeablesByUniqueId)
+    local remapped = 0
+    local auxiliarySuffix = ":husbandryFence"
+    MPTPreviewManager.iteratePreviewNodes(function(node)
+        local uniqueId = MPTPreviewManager.getPreviewAttribute(node, "uniqueId")
+        local currentRuntimeKey = MPTPreviewManager.getPreviewAttribute(node, "runtimeKey")
+        local entry = not string.isNilOrWhitespace(uniqueId)
+            and placeablesByUniqueId ~= nil
+            and placeablesByUniqueId[uniqueId]
+            or nil
+        if entry ~= nil and not string.isNilOrWhitespace(entry.runtimeKey) then
+            local suffix = string.endsWith(currentRuntimeKey or "", auxiliarySuffix) and auxiliarySuffix or ""
+            local expectedRuntimeKey = entry.runtimeKey .. suffix
+            local changed = false
+            if currentRuntimeKey ~= expectedRuntimeKey then
+                MPTPreviewManager.setPreviewAttribute(node, "runtimeKey", expectedRuntimeKey)
+                changed = true
+            end
+            if entry.index ~= nil
+                and MPTPreviewManager.getPreviewAttribute(node, "placeablesXmlIndex") ~= entry.index then
+                MPTPreviewManager.setPreviewAttribute(node, "placeablesXmlIndex", entry.index)
+                changed = true
+            end
+            if changed then remapped = remapped + 1 end
+        end
+    end, false)
+    return remapped
+end
+
 function MPTPreviewManager.clearTemporaryRoot()
     local dynamicGroups = {}
     local function collectDynamicGroups(node)

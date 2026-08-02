@@ -169,7 +169,7 @@ function ModPlaceableToolkit.new()
 
     self:loadSettings()
     self:autoDetectPlaceablesConfigFilename()
-    self:loadPlaceablesCache()
+    self:loadPlaceablesCache({syncScenegraphMetadata = true})
     self:loadAllPlaceablePreviews()
 
     self:generateUI()
@@ -528,7 +528,7 @@ function ModPlaceableToolkit:loadPlaceablesCache(options)
             entry.fallbackDisplayName = title
         end
     end
-    self:refreshPreviewNodeIndex()
+    self:refreshPreviewNodeIndex({syncOptionalMetadata = options.syncScenegraphMetadata == true})
 
     if self.ui ~= nil and not options.suppressUIRefresh then
         self.ui:refreshWidgets()
@@ -642,7 +642,10 @@ function ModPlaceableToolkit:reloadFromUI()
 
     self.previewNodesByUniqueId = {}
     self.previewNodesByRuntimeKey = {}
-    local cacheCallOk, cacheOk = pcall(self.loadPlaceablesCache, self, {suppressUIRefresh = true})
+    local cacheCallOk, cacheOk = pcall(self.loadPlaceablesCache, self, {
+        suppressUIRefresh = true,
+        syncScenegraphMetadata = true
+    })
     if not cacheCallOk or not cacheOk then
         if not cacheCallOk then
             printError("ModPlaceableToolkit: Reload cache failed: " .. tostring(cacheOk))
@@ -857,6 +860,56 @@ function ModPlaceableToolkit:toggleDebugDraw()
     return MPTDebugRenderer.toggle(self)
 end
 
+local function getDeletionNeighbor(toolkit, entry)
+    local function findNeighbor(entries)
+        for index, candidate in ipairs(entries or {}) do
+            if candidate == entry or candidate.runtimeKey == entry.runtimeKey then
+                local neighbor = entries[index + 1] or entries[index - 1]
+                if neighbor == nil then return nil end
+                local fallbackIndex = neighbor.index
+                if fallbackIndex ~= nil and entry.index ~= nil and fallbackIndex > entry.index then
+                    fallbackIndex = fallbackIndex - 1
+                end
+                return {
+                    uniqueId = neighbor.uniqueId,
+                    runtimeKey = fallbackIndex ~= nil and ("placeable:" .. tostring(fallbackIndex)) or nil
+                }
+            end
+        end
+        return nil
+    end
+
+    local visibleNeighbor = toolkit.ui ~= nil and findNeighbor(toolkit.ui.visibleEntries) or nil
+    return visibleNeighbor or findNeighbor(toolkit.placeablesCache)
+end
+
+local function refreshAfterPlaceableDeletion(toolkit, selectionTarget)
+    toolkit.previewNodesByUniqueId = {}
+    toolkit.previewNodesByRuntimeKey = {}
+    local cacheCallOk, cacheOk = pcall(toolkit.loadPlaceablesCache, toolkit, {suppressUIRefresh = true})
+    if not cacheCallOk or not cacheOk then
+        if not cacheCallOk then
+            printError("ModPlaceableToolkit: Delete cache refresh failed: " .. tostring(cacheOk))
+        else
+            toolkit:printUIIssues()
+        end
+        if toolkit.ui ~= nil then toolkit.ui:refreshWidgets(nil, true) end
+        refreshViewport(true)
+        return false
+    end
+    if toolkit.ui ~= nil then
+        if selectionTarget ~= nil and not string.isNilOrWhitespace(selectionTarget.uniqueId) then
+            toolkit.ui.placeableUniqueIdToRestore = selectionTarget.uniqueId
+        elseif selectionTarget ~= nil and not string.isNilOrWhitespace(selectionTarget.runtimeKey) then
+            toolkit.ui.selectedRuntimeKey = selectionTarget.runtimeKey
+        end
+        toolkit.ui:refreshWidgets()
+    end
+    toolkit:printUIIssues()
+    refreshViewport(true)
+    return true
+end
+
 function ModPlaceableToolkit:deleteSelectedPlaceableFromUI()
     local entry = self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
     if entry == nil then
@@ -879,6 +932,7 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI()
     end
 
     local name = M79Utils.getPlaceableDisplayName(entry)
+    local selectionTarget = getDeletionNeighbor(self, entry)
     local preplacedWarning = entry.isPreplaced
         and "\n\nThe real preplaced Scenegraph node and all its children will also be deleted. Save the map to persist this Scenegraph change."
         or "\n\nThe temporary preview will be removed."
@@ -898,13 +952,32 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI()
             return
         end
 
+        local previewsDeleted, previewDeleteResult = MPTPreviewManager.deletePreviewNodesByRuntimeKey(entry.runtimeKey)
+        if not previewsDeleted then
+            local restored, restoreError = MPTPlaceableDeleter.restoreBackup(
+                result.backupFilename,
+                plan.filename
+            )
+            refreshAfterPlaceableDeletion(self)
+            local message = restored
+                and ("Preview deletion failed; map XML was restored: " .. tostring(previewDeleteResult))
+                or string.format(
+                    "Preview deletion failed and XML rollback failed: %s; rollback: %s",
+                    tostring(previewDeleteResult),
+                    tostring(restoreError)
+                )
+            self:setUIError(message)
+            if MessageBox ~= nil then MessageBox.show("Delete selected object failed", message) end
+            return
+        end
+
         local nodeDeleted, nodeError = MPTPlaceableDeleter.deletePreplacedSceneNode(entry)
         if not nodeDeleted then
             local restored, restoreError = MPTPlaceableDeleter.restoreBackup(
                 result.backupFilename,
                 plan.filename
             )
-            self:reloadFromUI()
+            refreshAfterPlaceableDeletion(self)
             local message = restored
                 and ("Preplaced Scenegraph deletion failed; map XML was restored: " .. tostring(nodeError))
                 or string.format(
@@ -917,12 +990,17 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI()
             return
         end
 
-        self:reloadFromUI()
+        local refreshed = refreshAfterPlaceableDeletion(self, selectionTarget)
+        if not refreshed then
+            self:setUIError("Placeable was deleted, but the cache could not be refreshed; reload XML data manually")
+            return
+        end
         self:setUIStatusSilent(string.format("Deleted placeable '%s'", tostring(name)))
         print(string.format(
-            "ModPlaceableToolkit: deleted placeable '%s' (uniqueId=%s); backup: %s; dependencies removed: %s",
+            "ModPlaceableToolkit: deleted placeable '%s' (uniqueId=%s); removed %d preview node(s); backup: %s; dependencies removed: %s",
             tostring(name),
             tostring(entry.uniqueId),
+            previewDeleteResult,
             tostring(result.backupFilename),
             result.dependencySummary ~= nil
                 and tostring(result.dependencySummary.removed or 0)
@@ -1186,7 +1264,8 @@ function ModPlaceableToolkit:promptAddMissingUniqueIds(messagePrefix)
     return true
 end
 
-function ModPlaceableToolkit:indexPreplacedSceneNodes()
+function ModPlaceableToolkit:indexPreplacedSceneNodes(options)
+    options = options or {}
     local sceneEntries = {}
     local function filenamesMatch(left, right)
         local normalizedLeft = string.lower(M79Utils.normalizeSlashes(left or ""))
@@ -1235,6 +1314,9 @@ function ModPlaceableToolkit:indexPreplacedSceneNodes()
                 entry.status.previewLoaded = true
                 entry.sceneNode = match.node
                 self.previewNodesByRuntimeKey[entry.runtimeKey] = match.node
+                if options.syncOptionalMetadata then
+                    MPTPlaceableMetadata.syncOptionalPreplacedUserAttributes(match.node, entry)
+                end
                 MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(match.node, entry)
                 if not string.isNilOrWhitespace(entry.uniqueId) and self.previewNodesByUniqueId[entry.uniqueId] == nil then
                     self.previewNodesByUniqueId[entry.uniqueId] = match.node
@@ -1254,13 +1336,15 @@ function ModPlaceableToolkit:indexPreplacedSceneNodes()
     end
 end
 
-function ModPlaceableToolkit:refreshPreviewNodeIndex()
+function ModPlaceableToolkit:refreshPreviewNodeIndex(options)
+    options = options or {}
     self.previewNodesByUniqueId = {}
     self.previewNodesByRuntimeKey = {}
     for _, entry in ipairs(self.placeablesCache or {}) do
         entry.status.previewLoaded = false
         entry.sceneNode = nil
     end
+    MPTPreviewManager.remapPreviewRuntimeKeys(self.placeablesByUniqueId)
     MPTPreviewManager.iteratePreviewNodes(function(node, isLegacy)
         local uniqueId = isLegacy and getUserAttribute(node, "uniqueId")
             or MPTPreviewManager.getPreviewAttribute(node, "uniqueId")
@@ -1296,7 +1380,7 @@ function ModPlaceableToolkit:refreshPreviewNodeIndex()
             end
         end
     end, true)
-    self:indexPreplacedSceneNodes()
+    self:indexPreplacedSceneNodes(options)
     MPTDebugRenderer.invalidate(self)
 end
 

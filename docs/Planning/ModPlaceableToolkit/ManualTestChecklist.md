@@ -1101,6 +1101,48 @@ Bemerkungen:
 
 ________________________________________________________________________________
 
+## T39 – Externe Attributentfernung und verlustfreies Löschen
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [x] Ein normales und ein echtes Preplaced-Placeable mit `canBeDeletedOverwrite` in Scenegraph und XML vorbereiten.
+- [x] Zwei weitere temporäre Placeable-Vorschauen mit eindeutigen `uniqueId`s laden.
+
+Durchführung:
+
+- [x] `canBeDeletedOverwrite` bei beiden Test-Placeables extern aus der XML entfernen und `Reload XML Data` ausführen.
+- [x] Eine temporäre Vorschau sichtbar verschieben, ohne sie zu speichern.
+- [x] Die andere temporäre Vorschau über `Delete Selected Object` löschen.
+- [x] Prüfen, dass danach der nächste sichtbare Nachbareintrag beziehungsweise am Listenende der vorherige im Toolkit-Tree ausgewählt ist.
+- [x] Position der verschobenen Vorschau und deren Änderungsstatus kontrollieren; danach `Save All Changes` ausführen.
+- [x] XML, Scenegraph und GE-Log prüfen sowie `Lua/Testing/Test.lua` ausführen.
+
+Erwartetes Ergebnis:
+
+- [x] `canBeDeletedOverwrite` ist nach dem Reload bei normaler Vorschau und echtem Preplaced-Root aus dem Scenegraph entfernt.
+- [x] Beim Löschen wird nur die gewählte Vorschau inklusive zugehöriger Hilfsvorschauen entfernt.
+- [x] Der erwartete Nachbareintrag ist im Toolkit-Tree und im Scenegraph ausgewählt.
+- [x] Die ungespeicherte Position der anderen Vorschau bleibt im Scenegraph unverändert und wird weiterhin als Änderung erkannt.
+- [x] `Save All Changes` schreibt diese erhaltene Position mit drei Dezimalstellen korrekt in den durch `uniqueId` neu zugeordneten XML-Eintrag.
+- [x] Der gelöschte XML-Eintrag bleibt entfernt; andere XML-Teilbäume und Metadaten bleiben unverändert.
+- [x] Der Smoke-Test endet mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- [x] Im GE-Log treten keine neuen Lua-Fehler auf.
+
+Bemerkungen:
+
+- Am 2026-08-02 vollständig bestanden. Extern entfernte
+  `canBeDeletedOverwrite`-Attribute verschwanden nach dem Reload aus normaler
+  Vorschau und echtem Preplaced-Root. Beim gezielten Löschen blieb die
+  ungespeicherte Verschiebung der anderen Vorschau erhalten und wurde danach
+  korrekt gespeichert; Toolkit-Tree und Scenegraph wählten den erwarteten
+  Nachbareintrag. Der Smoke-Test bestand mit `30 bestanden, 0 fehlgeschlagen,
+  0 übersprungen`; im relevanten Logabschnitt traten keine neuen
+  Lua-Laufzeitfehler auf.
+
+________________________________________________________________________________
+
 ________________________________________________________________________________
 
 ## Abschliessender Real-Map-Regressionstest
@@ -1132,6 +1174,6 @@ ________________________________________________________________________________
 ## Abschluss
 
 - Gesamtergebnis: [x] freigegeben  [ ] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Keine offenen Fehler aus T31–T38 oder dem bestätigten Real-Map-Regressionstest.
-- Nächster Schritt: Keine weiteren Schritte aus T38 offen.
+- Offene Fehler/Tickets: Keine offenen Fehler aus T31–T39 oder dem bestätigten Real-Map-Regressionstest.
+- Nächster Schritt: Keine offenen Pflicht-Nachtests; die optionalen UX- und Robustheitspunkte bleiben im Statusbericht geführt.
 - Unterschrift/Datum: __________________________________________________________

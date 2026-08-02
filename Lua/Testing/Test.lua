@@ -440,6 +440,17 @@ function MPTTest:testPreplacedScenegraphIndex(toolkit)
         assertEqual(getUserAttribute(node, "xmlFilename"), "$mapdir$/mptRuntimeTest.xml", "GIANTS preplaced xmlFilename was renamed")
         assertTrue(getUserAttribute(node, MPTPlaceableMetadata.getUserAttributeName("customImageFilename")) == nil, "GIANTS preplaced customImageFilename received a toolkit prefix")
 
+        entry.xmlMetadata = {
+            canBeDeletedOverwrite = false,
+            canBeDeletedOverwriteExists = true
+        }
+        toolkit:refreshPreviewNodeIndex({syncOptionalMetadata = true})
+        assertTrue(getUserAttribute(node, "canBeDeletedOverwrite") ~= nil, "Explicit false preplaced attribute was not synchronized from XML")
+        assertTrue(not M79Utils.toBool(getUserAttribute(node, "canBeDeletedOverwrite")), "Explicit false preplaced XML value changed during synchronization")
+        entry.xmlMetadata = {}
+        toolkit:refreshPreviewNodeIndex({syncOptionalMetadata = true})
+        assertTrue(getUserAttribute(node, "canBeDeletedOverwrite") == nil, "Externally removed preplaced XML attribute remained in the Scenegraph")
+
         setUserAttribute(node, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, false)
         toolkit:refreshPreviewNodeIndex()
         assertTrue(not M79Utils.toBool(getUserAttribute(node, "boughtWithFarmlandOverwrite")), "Existing official preplaced boolean was overwritten")
@@ -1551,6 +1562,7 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
     local ok, err = pcall(function()
         local preview = MPTPreviewManager.createPreviewNode({
             uniqueId = "mptLifecycleTest",
+            runtimeKey = "placeable:2",
             displayName = "Lifecycle Preview",
             sourceType = "mod",
             modName = "FS25_MPT_Test",
@@ -1615,6 +1627,32 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         local modGroup = getChild(modsGroup, "FS25_MPT_Test")
         assertTrue(modGroup ~= nil and modGroup ~= 0, "Per-mod source group is missing")
         assertEqual(getParent(preview), modGroup, "Preview is linked below the wrong group")
+
+        local deletedI3dNode = createTransformGroup("MPT_DeletedPreviewPlaceable")
+        local deletedPreview = MPTPreviewManager.createPreviewNode({
+            uniqueId = "mptDeletedLifecycleTest",
+            runtimeKey = "placeable:1",
+            displayName = "Deleted Lifecycle Preview",
+            sourceType = "mod",
+            modName = "FS25_MPT_Test",
+            xmlFilename = "$moddir$FS25_MPT_Test/deleted.xml"
+        }, deletedI3dNode)
+        assertTrue(deletedPreview ~= nil, "Deletion test preview was not created")
+        setWorldTranslation(preview, 12.345, 6.789, -4.321)
+        local previewDeleted, deletedPreviewCount = MPTPreviewManager.deletePreviewNodesByRuntimeKey("placeable:1")
+        assertTrue(previewDeleted, "Selected preview could not be deleted without clearing the temporary root")
+        assertEqual(deletedPreviewCount, 1, "Targeted preview deletion removed the wrong number of nodes")
+        assertTrue(not entityExists(deletedPreview), "Targeted preview remained in the Scenegraph")
+        assertTrue(entityExists(preview), "Targeted deletion removed an unrelated changed preview")
+        local px, py, pz = getWorldTranslation(preview)
+        assertTrue(math.abs(px - 12.345) < 0.0001 and math.abs(py - 6.789) < 0.0001 and math.abs(pz + 4.321) < 0.0001, "Targeted deletion changed an unrelated preview transform")
+        local remapped = MPTPreviewManager.remapPreviewRuntimeKeys({
+            mptLifecycleTest = {runtimeKey = "placeable:1", index = 1}
+        })
+        assertEqual(remapped, 1, "Surviving preview runtime key was not remapped after an XML index shift")
+        assertEqual(MPTPreviewManager.getPreviewAttribute(preview, "runtimeKey"), "placeable:1", "Surviving preview retained its stale runtime key")
+        assertEqual(MPTPreviewManager.getPreviewAttribute(preview, "placeablesXmlIndex"), 1, "Surviving preview retained its stale XML index")
+        removeUserAttribute(preview, "mpt02_runtimeKey")
 
         toolkit:refreshPreviewNodeIndex()
         assertEqual(toolkit.previewNodesByUniqueId.mptLifecycleTest, preview, "Preview index was not updated")

@@ -270,6 +270,32 @@ function MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(node, entry)
     return added
 end
 
+function MPTPlaceableMetadata.syncOptionalPreplacedUserAttributes(node, entry)
+    if node == nil or node == 0 or not entityExists(node) or entry == nil or not entry.isPreplaced then
+        return 0
+    end
+
+    local changed = 0
+    for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
+        if definition.optionalUserAttribute and definition.officialUserAttribute ~= nil then
+            local rawValue = getEntryRawValue(entry, definition)
+            local isPresent = rawValue ~= nil or getEntryField(entry, definition.presenceField) == true
+            local currentValue = getUserAttribute(node, definition.officialUserAttribute)
+            if isPresent then
+                local expectedValue = normalizeUserValue(definition, rawValue, "preplaced")
+                if currentValue == nil or currentValue ~= expectedValue then
+                    setUserAttribute(node, definition.officialUserAttribute, definition.userAttributeType, expectedValue)
+                    changed = changed + 1
+                end
+            elseif currentValue ~= nil then
+                removeUserAttribute(node, definition.officialUserAttribute)
+                changed = changed + 1
+            end
+        end
+    end
+    return changed
+end
+
 function MPTPlaceableMetadata.readPreplacedUserAttributes(node, entry)
     if node == nil or node == 0 or not entityExists(node) then
         return nil
