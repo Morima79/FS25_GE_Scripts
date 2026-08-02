@@ -153,7 +153,7 @@ Die Phase-4-Oberfläche zeigt Quellenfilter und Placeables nebeneinander. Die To
 
 Beim Start lädt das Toolkit alle auflösbaren Einträge aus der konfigurierten `placeables.xml`. Nicht-Preplaced-Einträge landen unter `ModPlaceableToolkit_Temporary`; ihre `mptPreview_*`-Nodes verwenden denselben kompakten Placeable-Namen wie der Toolkit-Tree, jedoch ohne Status und XML-Pfad. RiceFields erhalten pro `field`-Block eine eigene Pumpe am Mittelpunkt und auf `worldHeight` der jeweiligen ersten Feldkante. Echte Preplaced-Einträge werden im bestehenden Scenegraph gesucht und nicht dupliziert. Innerhalb geladener Vorschauen und echter Preplaced-Objekte werden Nodes mit den Namen `aiSpline`, `pipeEffect` und `pipeEffectSmoke` rekursiv unsichtbar gesetzt. Fehlende oder doppelte `uniqueId` verhindern das Laden nicht: Die UI verwendet dafür einen temporären Runtime-Schlüssel. Ein sicherer XML-Sync benötigt weiterhin eine eindeutige `uniqueId`.
 
-Die Dependency-Prüfung gleicht die Mod-Abhängigkeiten mit den in `placeables.xml` verwendeten Mods ab. Fehlende Dependencies werden ergänzt, ungenutzte und doppelte Einträge sowie die eigene Map-Mod-ID werden entfernt.
+Die Dependency-Prüfung gleicht die Mod-Abhängigkeiten mit den in `placeables.xml` und der benachbarten `vehicles.xml` verwendeten Mods ab. Fehlende Placeable- und Fahrzeug-Dependencies werden ergänzt. Sonstige unbekannte bestehende Einträge bleiben konservativ erhalten. Entfernt werden nur Duplikate, die eigene Map-Mod-ID und nach dem Löschen eines Mod-Placeables dessen explizit identifizierte Dependency, sofern weder ein verbleibendes Placeable noch ein Fahrzeug sie benötigt.
 
 ## Debug Draw und Jump to
 
