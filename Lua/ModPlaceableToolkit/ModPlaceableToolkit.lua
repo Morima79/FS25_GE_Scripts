@@ -1049,6 +1049,7 @@ function ModPlaceableToolkit:clearSelectionFromScenegraph()
         self.ui.selectedRuntimeKey = nil
         self.ui.selectedFencePointRuntimeKey = nil
         self.ui.selectedFencePointIndex = nil
+        self.ui:updateCanBeDeletedOverwriteControl(nil, nil)
     end
 end
 
@@ -1215,16 +1216,6 @@ function ModPlaceableToolkit:indexPreplacedSceneNodes()
     end
     visit(getRootNode())
 
-    for _, sceneEntry in ipairs(sceneEntries) do
-        if sceneEntry.callback == "Placeable.onCreate" then
-            MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(sceneEntry.node, {
-                isPreplaced = true,
-                filename = sceneEntry.xmlFilename,
-                uniqueId = sceneEntry.uniqueId
-            })
-        end
-    end
-
     local usedNodes = {}
     for _, entry in ipairs(self.placeablesCache or {}) do
         if entry.isPreplaced then
@@ -1249,6 +1240,16 @@ function ModPlaceableToolkit:indexPreplacedSceneNodes()
                     self.previewNodesByUniqueId[entry.uniqueId] = match.node
                 end
             end
+        end
+    end
+
+    for _, sceneEntry in ipairs(sceneEntries) do
+        if not usedNodes[sceneEntry.node] and sceneEntry.callback == "Placeable.onCreate" then
+            MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(sceneEntry.node, {
+                isPreplaced = true,
+                filename = sceneEntry.xmlFilename,
+                uniqueId = sceneEntry.uniqueId
+            })
         end
     end
 end
@@ -1761,6 +1762,104 @@ function ModPlaceableToolkit:saveSelectedChangesFromUI()
     return self:syncSelectedFromUI()
 end
 
+function ModPlaceableToolkit:getSelectedPlaceableAttributeTarget()
+    local entry = self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
+    if entry == nil then
+        return nil, nil, "No placeable selected"
+    end
+    if string.isNilOrWhitespace(entry.uniqueId) then
+        return nil, nil, "Selected placeable has no uniqueId"
+    end
+    local node = entry.isPreplaced and entry.sceneNode or self.previewNodesByRuntimeKey[entry.runtimeKey]
+    if node == nil or node == 0 or not entityExists(node) then
+        return nil, nil, "Selected placeable is not loaded"
+    end
+    return entry, node, nil
+end
+
+function ModPlaceableToolkit:updateSelectedCanBeDeletedOverwrite(present, value)
+    local entry, node, targetError = self:getSelectedPlaceableAttributeTarget()
+    if entry == nil then
+        self:setUIError(targetError)
+        return false, targetError
+    end
+
+    local values = MPTPlaceableMetadata.readEntryValues(entry)
+    if present then
+        values.canBeDeletedOverwrite = M79Utils.toBool(value)
+    else
+        values.canBeDeletedOverwrite = nil
+    end
+    values.uniqueId = entry.uniqueId
+
+    local xmlChanged = MPTPlaceableMetadata.fieldDiffersFromEntry(
+        entry,
+        "canBeDeletedOverwrite",
+        values.canBeDeletedOverwrite
+    )
+    local backupFilename = nil
+    if xmlChanged then
+        local saved, transaction = MPTXmlTransaction.saveChanges(self, self.settings.placeablesConfigFilename, {{
+            entry = entry,
+            node = node,
+            attrs = values,
+            existingOnly = true,
+            syncMetadata = true,
+            metadataOnly = true,
+            metadataField = "canBeDeletedOverwrite"
+        }}, {}, {normalizeTransforms = false})
+        if not saved then
+            local message = "canBeDeletedOverwrite update failed: " .. tostring(transaction)
+            self:setUIError(message)
+            return false, transaction
+        end
+        backupFilename = transaction.backupFilename
+    end
+
+    local userAttributeName = MPTPlaceableMetadata.getScenegraphUserAttributeName(
+        "canBeDeletedOverwrite",
+        entry.isPreplaced
+    )
+    if present then
+        setUserAttribute(node, userAttributeName, UserAttributeType.BOOLEAN, M79Utils.toBool(value))
+    elseif getUserAttribute(node, userAttributeName) ~= nil then
+        removeUserAttribute(node, userAttributeName)
+    end
+
+    if xmlChanged then
+        self:loadPlaceablesCache()
+    elseif self.ui ~= nil then
+        self.ui:updateCanBeDeletedOverwriteControl(entry, node)
+    end
+
+    local action = present
+        and string.format("set to %s", tostring(M79Utils.toBool(value)))
+        or "removed"
+    local message = string.format(
+        "canBeDeletedOverwrite %s for %s%s",
+        action,
+        tostring(entry.uniqueId),
+        xmlChanged and "; XML updated" or "; XML unchanged"
+    )
+    self:setUIStatus(message)
+    print("ModPlaceableToolkit: " .. message)
+    if backupFilename ~= nil then
+        print("ModPlaceableToolkit: XML backup created: " .. tostring(backupFilename))
+    end
+    return true, {xmlChanged = xmlChanged, backupFilename = backupFilename}
+end
+
+function ModPlaceableToolkit:setSelectedCanBeDeletedOverwriteFromUI()
+    local value = self.ui ~= nil
+        and self.ui.canBeDeletedOverwriteCheckbox ~= nil
+        and self.ui.canBeDeletedOverwriteCheckbox:getValue()
+    return self:updateSelectedCanBeDeletedOverwrite(true, M79Utils.toBool(value))
+end
+
+function ModPlaceableToolkit:deleteSelectedCanBeDeletedOverwriteFromUI()
+    return self:updateSelectedCanBeDeletedOverwrite(false, false)
+end
+
 local function loadXmlAndImportI3dNode(toolkit, entry, placeableXmlAbs, modRoot)
     local definition, resolvedXml = resolveEntryDefinition(toolkit, entry, placeableXmlAbs, modRoot)
     if definition == nil then
@@ -1820,7 +1919,7 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs, options)
     return true, result.changed, result.normalizedTransforms, result.metadataChanged
 end
 
-local function buildTransformAttrsFromNode(node)
+local function buildTransformAttrsFromNode(node, entry)
     if M79Utils.toBool(getUserAttribute(node, "mptFencePreview")) then
         return nil, "Fence preview geometry cannot be synchronized as a placeable transform"
     end
@@ -1831,7 +1930,11 @@ local function buildTransformAttrsFromNode(node)
     if string.isNilOrWhitespace(uniqueId) then return nil, "Missing uniqueId; transform sync skipped" end
     local x, y, z = getWorldTranslation(node)
     local rx, ry, rz = getWorldRotation(node)
-    local attrs = MPTPlaceableMetadata.readUserAttributes(node, MPTPreviewManager.getPreviewAttribute(node, "sourceType")) or {}
+    local attrs = MPTPlaceableMetadata.readUserAttributes(
+        node,
+        MPTPreviewManager.getPreviewAttribute(node, "sourceType"),
+        entry
+    ) or {}
     attrs.uniqueId = uniqueId
     attrs.position = M79Utils.fmtPos(x, y, z)
     attrs.rotation = M79Utils.fmtRotDeg(rx, ry, rz)
@@ -2229,7 +2332,7 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
             placeableChange.metadataOnly = true
         else
             local attrError
-            attrs, attrError = buildTransformAttrsFromNode(placeableChange.node)
+            attrs, attrError = buildTransformAttrsFromNode(placeableChange.node, placeableChange.entry)
             if attrs == nil then return false, tostring(attrError) end
         end
         placeableChange.attrs = attrs
@@ -2407,7 +2510,8 @@ function ModPlaceableToolkit:updateSelectedModPlaceableInXml()
         end
         return true, nil, changed, message
     end
-    local attrs, err = buildTransformAttrsFromNode(selNode)
+    local selectedEntry = self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
+    local attrs, err = buildTransformAttrsFromNode(selNode, selectedEntry)
     if attrs == nil then
         printError(err)
         return false, err

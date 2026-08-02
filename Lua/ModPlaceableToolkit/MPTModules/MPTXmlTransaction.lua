@@ -101,6 +101,7 @@ function MPTXmlTransaction.readPlaceablesState(filename, handleName, options)
                 isPreplaced = getXMLBool(xmlId, key .. "#isPreplaced") == true,
                 boughtWithFarmlandOverwrite = getXMLBool(xmlId, key .. "#boughtWithFarmlandOverwrite"),
                 canBeDeletedOverwrite = getXMLBool(xmlId, key .. "#canBeDeletedOverwrite"),
+                canBeDeletedOverwriteExists = hasXMLProperty(xmlId, key .. "#canBeDeletedOverwrite"),
                 farmId = getXMLInt(xmlId, key .. "#farmId"),
                 displayName = getXMLString(xmlId, key .. "#name"),
                 nameL10nKey = getXMLString(xmlId, key .. "#nameL10nKey"),
@@ -324,7 +325,16 @@ function MPTXmlTransaction.applyPlaceableChanges(xmlFile, changes)
         end
         local metadataChanged = false
         if isNew or change.syncMetadata then
-            metadataChanged = MPTPlaceableMetadata.writeXml(xmlFile, key, attrs)
+            if change.metadataField ~= nil then
+                metadataChanged = MPTPlaceableMetadata.writeXmlField(
+                    xmlFile,
+                    key,
+                    change.metadataField,
+                    attrs[change.metadataField]
+                )
+            else
+                metadataChanged = MPTPlaceableMetadata.writeXml(xmlFile, key, attrs)
+            end
         end
         if metadataChanged then savedMetadata = savedMetadata + 1 end
         change.xmlKey = key
@@ -695,9 +705,10 @@ function MPTXmlTransaction.applyFenceGroups(xmlFile, groups)
     return saved
 end
 
-function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenceGroups)
+function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenceGroups, options)
     placeableChanges = placeableChanges or {}
     fenceGroups = fenceGroups or {}
+    options = options or {}
     local function verifyCurrentXml(handleName)
         local xmlFile = XMLFile.load(handleName, filename)
         if xmlFile == nil then return false, "Could not load placeables.xml for transaction verification" end
@@ -724,7 +735,7 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                 local placeablesOk, placeableResult = MPTXmlTransaction.applyPlaceableChanges(xmlFile, placeableChanges)
                 if not placeablesOk then error(placeableResult) end
                 local fencePointCount = MPTXmlTransaction.applyFenceGroups(xmlFile, fenceGroups)
-                local normalizedEntryCount = #placeableChanges > 0
+                local normalizedEntryCount = options.normalizeTransforms ~= false and #placeableChanges > 0
                     and MPTXmlTransaction.normalizeTransforms(xmlFile)
                     or 0
                 local saveResult = xmlFile:save()
@@ -751,7 +762,18 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                     return false, tostring(change.entry.runtimeKey) .. ": Saved transform verification failed"
                 end
                 if change.syncMetadata then
-                    local metadataOk, metadataField = MPTPlaceableMetadata.matchesXmlValues(xmlFile, key, change.attrs)
+                    local metadataOk, metadataField
+                    if change.metadataField ~= nil then
+                        metadataField = change.metadataField
+                        metadataOk = MPTPlaceableMetadata.matchesXmlField(
+                            xmlFile,
+                            key,
+                            metadataField,
+                            change.attrs[metadataField]
+                        )
+                    else
+                        metadataOk, metadataField = MPTPlaceableMetadata.matchesXmlValues(xmlFile, key, change.attrs)
+                    end
                     if not metadataOk then
                         xmlFile:delete()
                         return false, string.format("%s: Saved metadata '%s' verification failed", tostring(change.entry.runtimeKey), tostring(metadataField))
@@ -759,7 +781,7 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                 end
             end
             local fencesOk, fencesError = MPTXmlTransaction.verifyFenceGroups(xmlFile, fenceGroups, true)
-            if #placeableChanges > 0 then
+            if options.normalizeTransforms ~= false and #placeableChanges > 0 then
                 for _, key in xmlFile:iterator("placeables.placeable") do
                     local position = xmlFile:getString(key .. "#position")
                     local rotation = xmlFile:getString(key .. "#rotation")

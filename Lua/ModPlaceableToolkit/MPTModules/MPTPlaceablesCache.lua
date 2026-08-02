@@ -108,6 +108,7 @@ local function readEntry(xmlFile, key, index)
 
     local boughtWithFarmlandOverwrite = xmlFile:getBool(key .. "#boughtWithFarmlandOverwrite")
     local canBeDeletedOverwrite = xmlFile:getBool(key .. "#canBeDeletedOverwrite")
+    local canBeDeletedOverwriteExists = xmlFile:hasProperty(key .. "#canBeDeletedOverwrite")
     local farmId = xmlFile:getInt(key .. "#farmId")
     local displayName = xmlFile:getString(key .. "#name")
     local nameL10nKey = xmlFile:getString(key .. "#nameL10nKey")
@@ -127,6 +128,7 @@ local function readEntry(xmlFile, key, index)
         sourceType = classifySource(filename, modName),
         boughtWithFarmlandOverwrite = boughtWithFarmlandOverwrite,
         canBeDeletedOverwrite = canBeDeletedOverwrite,
+        canBeDeletedOverwriteExists = canBeDeletedOverwriteExists,
         farmId = farmId,
         displayName = displayName,
         nameL10nKey = nameL10nKey,
@@ -135,6 +137,7 @@ local function readEntry(xmlFile, key, index)
         xmlMetadata = {
             boughtWithFarmlandOverwrite = boughtWithFarmlandOverwrite,
             canBeDeletedOverwrite = canBeDeletedOverwrite,
+            canBeDeletedOverwriteExists = canBeDeletedOverwriteExists,
             farmId = farmId,
             displayName = displayName,
             nameL10nKey = nameL10nKey,

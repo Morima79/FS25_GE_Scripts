@@ -14,9 +14,13 @@ MPTPlaceableMetadata.DEFINITIONS = {
     {
         field = "canBeDeletedOverwrite",
         userAttribute = "mpt01_canBeDeletedOverwrite",
+        officialUserAttribute = "canBeDeletedOverwrite",
         userAttributeType = UserAttributeType.BOOLEAN,
         xmlPath = "#canBeDeletedOverwrite",
         valueType = "boolean",
+        optionalUserAttribute = true,
+        writeFalse = true,
+        presenceField = "canBeDeletedOverwriteExists",
         defaultValue = false
     },
     {
@@ -65,6 +69,27 @@ function MPTPlaceableMetadata.getUserAttributeName(field)
     return nil
 end
 
+local function getDefinition(field)
+    for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
+        if definition.field == field then
+            return definition
+        end
+    end
+    return nil
+end
+
+function MPTPlaceableMetadata.getScenegraphUserAttributeName(field, isPreplaced)
+    for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
+        if definition.field == field then
+            if isPreplaced and definition.officialUserAttribute ~= nil then
+                return definition.officialUserAttribute
+            end
+            return definition.userAttribute
+        end
+    end
+    return nil
+end
+
 local function getDefaultValue(definition, sourceType)
     if sourceType == "mod" and definition.defaultForMod ~= nil then
         return definition.defaultForMod
@@ -86,6 +111,12 @@ end
 
 local function canonicalXmlValue(definition, value)
     if definition.valueType == "boolean" then
+        if definition.writeFalse then
+            if value == nil then
+                return nil
+            end
+            return M79Utils.toBool(value)
+        end
         return M79Utils.toBool(value) and true or nil
     elseif definition.valueType == "integer" then
         local number = tonumber(value)
@@ -180,8 +211,14 @@ function MPTPlaceableMetadata.applyUserAttributes(node, entry)
     end
     local sourceType = entry.sourceType or "mod"
     for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
-        local value = normalizeUserValue(definition, getEntryRawValue(entry, definition), sourceType)
-        setUserAttribute(node, definition.userAttribute, definition.userAttributeType, value)
+        local rawValue = getEntryRawValue(entry, definition)
+        local isPresent = not definition.optionalUserAttribute
+            or rawValue ~= nil
+            or getEntryField(entry, definition.presenceField) == true
+        if isPresent then
+            local value = normalizeUserValue(definition, rawValue, sourceType)
+            setUserAttribute(node, definition.userAttribute, definition.userAttributeType, value)
+        end
     end
     return true
 end
@@ -213,6 +250,15 @@ function MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(node, entry)
             value = aiSplinesValue
         }
     }
+    local canBeDeletedDefinition = MPTPlaceableMetadata.DEFINITIONS[2]
+    local canBeDeletedRawValue = getEntryRawValue(entry, canBeDeletedDefinition)
+    if canBeDeletedRawValue ~= nil or getEntryField(entry, canBeDeletedDefinition.presenceField) == true then
+        table.insert(definitions, 5, {
+            name = canBeDeletedDefinition.officialUserAttribute,
+            attributeType = canBeDeletedDefinition.userAttributeType,
+            value = normalizeUserValue(canBeDeletedDefinition, canBeDeletedRawValue, "preplaced")
+        })
+    end
 
     local added = 0
     for _, definition in ipairs(definitions) do
@@ -231,35 +277,55 @@ function MPTPlaceableMetadata.readPreplacedUserAttributes(node, entry)
     local values = {}
     for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
         local value = getEntryRawValue(entry, definition)
+        local userValue = nil
         if definition.officialUserAttribute ~= nil then
-            local userValue = getUserAttribute(node, definition.officialUserAttribute)
+            userValue = getUserAttribute(node, definition.officialUserAttribute)
             if userValue ~= nil then
                 value = userValue
             end
         end
-        values[definition.field] = normalizeUserValue(definition, value, "preplaced")
+        if definition.optionalUserAttribute and userValue == nil then
+            values[definition.field] = value
+        else
+            values[definition.field] = normalizeUserValue(definition, value, "preplaced")
+        end
     end
     return values
 end
 
-function MPTPlaceableMetadata.readUserAttributes(node, sourceType)
+function MPTPlaceableMetadata.readUserAttributes(node, sourceType, entry)
     if node == nil or node == 0 or not entityExists(node) then
         return nil
     end
     local values = {}
     for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
         local value = getUserAttribute(node, definition.userAttribute)
-        values[definition.field] = normalizeUserValue(
-            definition,
-            value,
-            sourceType
-        )
+        if definition.optionalUserAttribute and value == nil then
+            values[definition.field] = getEntryRawValue(entry, definition)
+        else
+            values[definition.field] = normalizeUserValue(
+                definition,
+                value,
+                sourceType
+            )
+        end
+    end
+    return values
+end
+
+function MPTPlaceableMetadata.readEntryValues(entry)
+    if entry == nil then
+        return nil
+    end
+    local values = {}
+    for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
+        values[definition.field] = getEntryRawValue(entry, definition)
     end
     return values
 end
 
 function MPTPlaceableMetadata.differsFromEntry(entry, node)
-    local values = MPTPlaceableMetadata.readUserAttributes(node, entry ~= nil and entry.sourceType or nil)
+    local values = MPTPlaceableMetadata.readUserAttributes(node, entry ~= nil and entry.sourceType or nil, entry)
     if values == nil then
         return false
     end
@@ -298,6 +364,20 @@ function MPTPlaceableMetadata.writeXml(xmlFile, key, values)
     return changed
 end
 
+function MPTPlaceableMetadata.fieldDiffersFromEntry(entry, field, value)
+    local definition = getDefinition(field)
+    return definition ~= nil and entryValueDiffers(entry, definition, value)
+end
+
+function MPTPlaceableMetadata.writeXmlField(xmlFile, key, field, value)
+    local definition = getDefinition(field)
+    if definition == nil or not xmlValueNeedsWrite(xmlFile, key, definition, value) then
+        return false
+    end
+    writeXmlValue(xmlFile, key, definition, value)
+    return true
+end
+
 function MPTPlaceableMetadata.matchesXmlEntry(xmlFile, key, entry)
     for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
         if xmlValueDiffers(definition, readXmlValue(xmlFile, key, definition), getEntryRawValue(entry, definition)) then
@@ -317,9 +397,21 @@ end
 
 function MPTPlaceableMetadata.matchesXmlValues(xmlFile, key, values)
     for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
-        if xmlValueNeedsWrite(xmlFile, key, definition, values ~= nil and values[definition.field] or nil) then
+        local requestedValue = nil
+        if values ~= nil then
+            requestedValue = values[definition.field]
+        end
+        if xmlValueNeedsWrite(xmlFile, key, definition, requestedValue) then
             return false, definition.field
         end
     end
     return true, nil
+end
+
+function MPTPlaceableMetadata.matchesXmlField(xmlFile, key, field, value)
+    local definition = getDefinition(field)
+    if definition == nil then
+        return false
+    end
+    return not xmlValueNeedsWrite(xmlFile, key, definition, value)
 end
