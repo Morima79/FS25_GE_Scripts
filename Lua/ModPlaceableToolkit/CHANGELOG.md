@@ -4,8 +4,12 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-02
 
+- **Changed:** T39 bestätigte das Entfernen extern gelöschter optionaler Attribute beim XML-Reload, den Erhalt ungespeicherter Preview-Transforms beim gezielten Löschen sowie die anschliessende Nachbarauswahl im Toolkit-Tree; der Smoke-Test bestand mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
 - **Added:** Eigener Toolbar-Abschnitt für `canBeDeletedOverwrite` mit Wert-Checkbox sowie Aktionen zum Hinzufügen/Aktualisieren und zum Entfernen an Scenegraph-Node und XML-Eintrag.
 - **Changed:** `canBeDeletedOverwrite` ist für sämtliche Placeables ein optionaler Drei-Zustandswert; explizites `false` bleibt erhalten, ein fehlendes XML-Attribut wird nicht automatisch als Benutzerattribut angelegt und vorhandene Scenegraph-Wertänderungen werden weiterhin synchronisiert.
+- **Fixed:** Beim Start und bei `Reload XML Data` übernimmt ein eindeutig zugeordnetes Preplaced-Placeable den vollständigen optionalen `canBeDeletedOverwrite`-Zustand aus der XML; extern entfernte Attribute bleiben nicht mehr im Scenegraph zurück.
+- **Fixed:** `Delete Selected Object` entfernt nur noch die betroffene Vorschau und zugehörige Hilfsvorschauen. Andere temporäre Nodes behalten ungespeicherte Transforms; ihre durch die XML-Löschung verschobenen Runtime-Schlüssel werden über `uniqueId` neu zugeordnet.
+- **Changed:** Nach erfolgreichem Löschen wählt der Toolkit-Tree bevorzugt den nächsten sichtbaren Nachbareintrag aus; beim letzten Eintrag wird der vorherige gewählt.
 - **Fixed:** Eindeutig zugeordnete Preplaced-Nodes übernehmen fehlende offizielle Attribute zuerst aus ihrem XML-Eintrag, bevor nur noch nicht zugeordnete `Placeable.onCreate`-Roots Standardwerte erhalten; dadurch wird insbesondere `boughtWithFarmlandOverwrite="true"` korrekt geladen.
 - **Fixed:** Die Nachverifikation vollständiger Metadatenspeicherungen behandelt ein explizites `canBeDeletedOverwrite="false"` nicht mehr als fehlenden Wert, sodass das Speichern vor `Clear Preview Nodes` nicht mehr fälschlich abbricht und zurückrollt.
 - **Changed:** Der GE-Nachtest bestätigte die vollständige Preplaced-Attributergänzung, beide Metadaten-Speicherpfade, die vollständige `customImage`-Elementlöschung und die korrigierte Zaunauswahl.

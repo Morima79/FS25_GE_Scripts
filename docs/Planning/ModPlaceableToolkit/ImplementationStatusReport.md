@@ -78,12 +78,13 @@ Einordnung: Der implementierte Kernumfang M1–M5 und die geplanten GE-Regressio
 - Beim normalen Sync werden nur `position` und `rotation` geändert; bestehende Metadaten und Sub-Tags bleiben erhalten.
 - Bei echten Preplaced-Einträgen synchronisiert `Save Selected Changes` `boughtWithFarmlandOverwrite` und `customImageFilename` über denselben zentralen Metadatenpfad wie bei den übrigen Placeables; Position und Rotation bleiben unverändert.
 - `canBeDeletedOverwrite` unterscheidet XML-Abwesenheit, explizites `false` und explizites `true`. Ohne XML-Attribut wird kein Scenegraph-Benutzerattribut erzeugt; die separaten UI-Aktionen setzen oder entfernen es transaktional an Node und XML. Ist es am Node vorhanden, übernehmen die normalen Speicherpfade Wertänderungen.
+- Beim Start und beim expliziten XML-Reload wird der optionale `canBeDeletedOverwrite`-Zustand eindeutig zugeordneter Preplaced-Nodes vollständig aus der XML synchronisiert; XML-Abwesenheit entfernt dabei ein veraltetes Scenegraph-Attribut.
 - Beim Preplaced-Laden werden eindeutig zugeordnete XML-Werte vor den Standardattributen nicht zugeordneter `Placeable.onCreate`-Roots ergänzt. Die vollständige Metadaten-Nachverifikation erhält zudem ein explizites `canBeDeletedOverwrite=false`, damit der Speichern-und-Löschen-Pfad für Vorschauen nicht fälschlich zurückrollt.
 - Alle schreibenden Placeables-Aktionen verwenden die zentrale XML-Transaktion mit timestamp-basiertem Backup und brechen bei fehlgeschlagenem Backup ab. Schreib- und Nachverifikationsfehler lösen automatisch einen Restore aus.
 - Pro konfiguriertem Backup-Ordner bleiben die zehn neuesten eindeutigen Toolkit-Backups erhalten. Nur der Bestand über zehn wird vom ältesten Eintrag aus gelöscht; das neue Backup ist geschützt und Aufräumfehler werden als Warnung protokolliert.
 - Neue Mod- und Preplaced-Placeables werden jeweils sofort nach einem Backup als einzelner Eintrag angefügt; bestehende Einträge werden anschliessend gegen den vorherigen Zustand geprüft.
 - Der Savegame-Import ergänzt nur in der Map-XML fehlende `uniqueId`s, kopiert die Sub-Tags vollständig und verifiziert bestehende sowie normalisierte importierte Einträge nach dem Schreiben. Die Savegame-Attribute `age`, `price` und `farmId` entfallen im gesamten importierten Teilbaum; dafür wird am Placeable-Wurzelknoten `boughtWithFarmlandOverwrite="true"` gesetzt. Nach erfolgreichem Import werden fehlende Mod-Abhängigkeiten in der `modDesc.xml` ergänzt. Fehlende oder doppelte IDs blockieren den Import.
-- Das ausgewählte Placeable kann nach Bestätigung und Backup anhand seiner eindeutigen `uniqueId` aus der Map-XML entfernt werden. Alle verbleibenden XML-Teilbäume werden nach dem Schreiben verifiziert; bei Mod-Placeables folgt ein Dependency-Abgleich, bei Preplaced-Placeables wird zusätzlich der echte Scenegraph-Node gelöscht.
+- Das ausgewählte Placeable kann nach Bestätigung und Backup anhand seiner eindeutigen `uniqueId` aus der Map-XML entfernt werden. Alle verbleibenden XML-Teilbäume werden nach dem Schreiben verifiziert; bei Mod-Placeables folgt ein Dependency-Abgleich, bei Preplaced-Placeables wird zusätzlich der echte Scenegraph-Node gelöscht. Der Löschpfad entfernt nur die betroffenen Preview-Nodes und ordnet die erhaltenen Vorschauen nach verschobenen XML-Indizes über `uniqueId` neu zu, sodass deren ungespeicherte Transforms bestehen bleiben. Danach wird im Toolkit-Tree der nächste sichtbare Nachbareintrag beziehungsweise beim Listenende der vorherige ausgewählt.
 - `Save All Changes` schreibt alle erkannten Placeable- und Fencepoint-Änderungen einschliesslich offizieller Preplaced-Metadaten über genau einen Schreib-Handle und einen Save, verifiziert das Gesamtergebnis und markiert Fencepoints erst danach als gespeichert. Preplaced-Transforms bleiben dabei abwesend beziehungsweise unverändert.
 - Batch-Sync zählt `updated`, `unchanged`, `skipped` und `failed`.
 - Die Validierung ist read-only und meldet unter anderem fehlende/doppelte IDs, fehlende Mods, fehlende Previews, Transformabweichungen, verwaiste Vorschauen, temporäre Release-Nodes und Dependency-Probleme.
@@ -101,7 +102,7 @@ Preplaced-XML-Eintrag. Der
 RiceField-Test prüft zwei `field`-Blöcke mit je einer korrekt positionierten
 Pumpe; der Debug-Geometrietest prüft, dass alle Objekte nur den direkten
 `placeable`-Teilbaum für ihre Bounding-Box verwenden. Der aktuelle
-GE-Lauf vom 2026-08-02 bestand nach der T38-Nachkorrektur mit `30 bestanden, 0
+GE-Lauf vom 2026-08-02 bestand nach T39 mit `30 bestanden, 0
 fehlgeschlagen, 0 übersprungen`. Der neue Dependency-Test für `vehicles.xml`
 und die konservative Entfernung wurde zuvor ausdrücklich als bestanden
 protokolliert. Die nachfolgenden GE-Tests bestätigten die Preplaced-
@@ -154,13 +155,14 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T36: **am 2026-08-02 vollständig bestanden** – Attributergänzung, vorhandene Werte, ausgewähltes und atomisches Speichern, vollständige `customImage`-Elementlöschung, Metadatenschutz, Transformschutz, Smoke-Test und GE-Log waren erfolgreich.
 - T37: **am 2026-08-02 vollständig bestanden** – die blaue Zaunmarkierung verschwindet bei leerer Auswahl und toolkitfremden Nodes; erneute Auswahl, interner Auswahlzustand, Smoke-Test und GE-Log waren korrekt.
 - T38: **am 2026-08-02 vollständig bestanden** – fehlendes Attribut, explizites `false` und `true`, normale und echte Preplaced-Placeables, beide Scenegraph-Namensvarianten, Metadatensynchronisierung, vollständige Löschung, Preplaced-Transformschutz, korrektes Laden von `boughtWithFarmlandOverwrite=true` sowie Speichern vor dem Löschen der Vorschauen wurden bestätigt. Das Fenster blieb bei `requested 1469 × 1140` und `initialized 1469 × 1140` stabil; der finale Smoke-Test bestand mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
+- T39: **am 2026-08-02 vollständig bestanden** – extern entfernte `canBeDeletedOverwrite`-Attribute verschwanden nach dem XML-Reload aus normaler Vorschau und echtem Preplaced-Root. Beim gezielten Löschen blieb die ungespeicherte Verschiebung einer anderen Vorschau erhalten und speicherbar; der erwartete Nachbareintrag wurde im Toolkit-Tree und Scenegraph ausgewählt. Der Smoke-Test bestand mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
 - Abschliessender Real-Map-Regressionstest: **am 2026-07-30 vollständig bestanden** – alle dokumentierten Lade-, `deletedNodes`-, Terrain-, Backup-, Fehlerisolations-, Clear-, Save-/Neustart-, Validierungs- und XML-Diff-Prüfungen waren erfolgreich.
 
 ## Offene Punkte und Risiken
 
 ### Priorität A – vor Version 1
 
-- Keine offenen Punkte aus T35–T38 oder dem bisherigen abschliessenden Real-Map-Regressionstest.
+- Keine offenen Punkte aus T35–T39 oder dem bisherigen abschliessenden Real-Map-Regressionstest.
 
 ### Priorität B – UX und Robustheit
 
