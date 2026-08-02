@@ -2,12 +2,25 @@
 
 ## Mod Zips entpacken
 
-Ziel ist es ein Quellverzeichnis und ein Zielverzeichnis anzugeben und es werden alle Zips aus der Quelle ins Ziel entpackt.
+Skript: `PowerShell/Expand-FS25ModArchives.ps1`
 
-- Zip Dateiname wird im Zielordner
-- Vorhandene Ordner werden vorher im Ziel gelöscht
-- Anhand von der modDesc.xml automatisch erkennen ob eine Map, Vehicle oder ein Placeable ist.
-- So kann das entpacken von Fahrzeugen ausgeschlossen werden
+Das Skript erhält ein Quell- und ein Zielverzeichnis und entpackt alle ZIP-Dateien aus dem Quellverzeichnis ins Zielverzeichnis.
+
+- Der ZIP-Dateiname ohne Erweiterung wird als Zielordner verwendet.
+- Ein gleichnamiger vorhandener Zielordner wird nach erfolgreichem Test-Entpacken ersetzt.
+- Der Mod-Typ wird anhand der `modDesc.xml` und der referenzierten Store-Item-XML-Dateien als `Map`, `Vehicle`, `Placeable`, `Mixed` oder `Unknown` erkannt.
+- Mit `-ExcludeVehicleMods` werden reine Fahrzeug-Mods übersprungen. Gemischte Mods mit Fahrzeugen und Placeables werden weiterhin entpackt.
+- Unzulässige Pfade in einem ZIP werden abgewiesen, damit keine Dateien ausserhalb des Zielordners geschrieben werden.
+- Mit `-WhatIf` kann vorab geprüft werden, welche Zielordner verarbeitet würden.
+
+Beispiel:
+
+```powershell
+& '.\PowerShell\Expand-FS25ModArchives.ps1' `
+  -SourceFolderPath 'D:\FS25\mods' `
+  -OutputFolderPath 'D:\FS25\modsExtracted' `
+  -ExcludeVehicleMods
+```
 
 ## Convert Textures
 
