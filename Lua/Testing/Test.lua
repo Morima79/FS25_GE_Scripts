@@ -2716,13 +2716,45 @@ function MPTTest:testFenceControlPointModel()
     assertEqual(points[4].gateSegmentIndex, 3, "Gate end point has no gate-segment link")
     assertEqual(points[4].gatePartnerPointIndex, 3, "Gate end point has wrong partner")
 
+    local rotationSegments = {
+        {id = "panel", start = "0 0 0", ["end"] = "0 0 2"},
+        {id = "panel", start = "0 0 2", ["end"] = "3 0 2"}
+    }
+    local rotationPoint = {
+        name = "fencePoint_002_joint",
+        beforeSegmentIndex = 1,
+        afterSegmentIndex = 2
+    }
+    local rotationNode = createTransformGroup("MPT_FencePointRotationTest")
+    local rotationPole = createTransformGroup("pole")
+    link(rotationNode, rotationPole)
+    setRotation(rotationPole, 0, 0.75, 0)
+    assertTrue(MPTFencePreview.applyControlPointRotation(rotationNode, rotationPoint, rotationSegments, {
+        panel = {class = "FenceSegment", poles = {{nodePath = "0"}}}
+    }), "Fence control-point rotation could not be applied")
+    local rotationX, rotationY, rotationZ = getRotation(rotationNode)
+    local poleRotationX, poleRotationY, poleRotationZ = getRotation(rotationPole)
+    assertTrue(math.abs(rotationX) < 0.000001 and math.abs(rotationY - math.pi * 0.5) < 0.000001 and math.abs(rotationZ) < 0.000001, "Fence joint did not adopt its outgoing pole orientation")
+    assertTrue(math.abs(poleRotationX) < 0.000001 and math.abs(poleRotationY) < 0.000001 and math.abs(poleRotationZ) < 0.000001, "Fence control pole retained a duplicate local rotation")
+    rotationPoint.name = "fencePoint_001_start"
+    assertTrue(MPTFencePreview.applyControlPointRotation(rotationNode, rotationPoint, rotationSegments, {
+        panel = {class = "FenceSegment", poles = {{nodePath = "0"}}}
+    }, math.pi * 0.25), "Fence start-point rotation could not be applied")
+    rotationX, rotationY, rotationZ = getRotation(rotationNode)
+    poleRotationX, poleRotationY, poleRotationZ = getRotation(rotationPole)
+    assertTrue(math.abs(rotationX) < 0.000001 and math.abs(rotationY - math.pi * 0.25) < 0.000001 and math.abs(rotationZ) < 0.000001, "Fence start point did not adopt its preview-local pole orientation")
+    assertTrue(math.abs(poleRotationX) < 0.000001 and math.abs(poleRotationY) < 0.000001 and math.abs(poleRotationZ) < 0.000001, "Fence start-point pole retained a duplicate local rotation")
+    delete(rotationNode)
+
+    local movedPointWrapper = createTransformGroup("MPT_FencePointSelectionIndependentWrapper")
     local movedPointNode = createTransformGroup("MPT_FencePointSelectionIndependentTest")
+    link(movedPointWrapper, movedPointNode)
     setTranslation(movedPointNode, 2.5, 0, 0)
     points[2].node = movedPointNode
     local movedEntry = {fenceControlPoints = points}
     assertEqual(#MPTFencePreview.getMovedScenePoints(movedEntry, false), 1, "Moved fence point detection unexpectedly depended on selection state")
     assertEqual(#MPTFencePreview.getPendingXmlPoints(movedEntry, false), 0, "Raw Scenegraph movement unexpectedly required prior preview adoption")
-    delete(movedPointNode)
+    delete(movedPointWrapper)
     points[2].node = nil
 
     local husbandryPoints = MPTFencePreview.buildControlPoints({
@@ -2749,11 +2781,15 @@ function MPTTest:testFenceControlPointModel()
         {id = "panel", start = "20 1 30", ["end"] = "22 1 30"}
     })
     assertEqual(M79Utils.fmtPos(anchor.x, anchor.y, anchor.z), "20.000 1.000 30.000", "Fence wrapper anchor differs from the first segment start")
-    local localX, localY, localZ = MPTFencePreview.toWrapperLocalPosition("22 3 35", anchor.x, anchor.y, anchor.z)
-    assertEqual(M79Utils.fmtPos(localX, localY, localZ), "2.000 2.000 5.000", "Fence point was not converted relative to the wrapper anchor")
+    assertTrue(math.abs(anchor.rotationY - math.pi * 0.5) < 0.000001, "Fence wrapper does not follow the first segment orientation")
+    local localX, localY, localZ = MPTFencePreview.toWrapperLocalPosition("22 3 35", anchor.x, anchor.y, anchor.z, anchor.rotationY)
+    assertEqual(M79Utils.fmtPos(localX, localY, localZ), "-5.000 2.000 2.000", "Fence point was not converted into preview-local coordinates")
+    local worldX, worldY, worldZ = MPTFencePreview.toWorldPosition(localX, localY, localZ, anchor.x, anchor.y, anchor.z, anchor.rotationY)
+    assertEqual(M79Utils.fmtPos(worldX, worldY, worldZ), "22.000 3.000 35.000", "Preview-local fence point did not convert back to its world position")
 
     local wrapper = createTransformGroup("MPT_WholeFenceMoveTest")
     setTranslation(wrapper, 20, 0, 30)
+    setRotation(wrapper, 0, anchor.rotationY, 0)
     local noMove, noMoveError = MPTFencePreview.getWholeFenceMove(wrapper, false, true)
     assertTrue(noMove == nil and noMoveError == nil, "Unchanged normal fence reported a complete movement")
     setTranslation(wrapper, 30, 2, 27)
@@ -2763,7 +2799,7 @@ function MPTTest:testFenceControlPointModel()
     local husbandryMove, husbandryMoveError = MPTFencePreview.getWholeFenceMove(wrapper, true, true)
     assertTrue(husbandryMove == nil and tostring(husbandryMoveError):find("only supported for normal newFence", 1, true) ~= nil, "Husbandry whole-fence movement was not rejected")
     setTranslation(wrapper, 20, 0, 30)
-    setRotation(wrapper, 0, 0.1, 0)
+    setRotation(wrapper, 0, anchor.rotationY + 0.1, 0)
     local rotatedMove, rotatedMoveError = MPTFencePreview.getWholeFenceMove(wrapper, false, true)
     assertTrue(rotatedMove == nil and tostring(rotatedMoveError):find("only be translated", 1, true) ~= nil, "Whole-fence rotation was not rejected")
     delete(wrapper)

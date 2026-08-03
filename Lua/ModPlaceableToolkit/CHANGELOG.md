@@ -2,6 +2,14 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-03
+
+- **Fixed:** `fencePoint_*_joint`- und `fencePoint_*_start`-Transforms übernehmen die korrekte lokale Pole-Ausrichtung und aktualisieren sie nach dem Verschieben erneut, ohne die sichtbare Pole-Rotation doppelt anzuwenden.
+- **Fixed:** Normale `mptPreview_*`-Zaunroots übernehmen Position und Rotation des ersten Segments; `fenceGeometry` verwendet echte lokale Koordinaten und bleibt deshalb bei `0 0 0` statt die Root-Position mit negativen Werten zu kompensieren.
+- **Changed:** Der GE-Nachtest bestätigte die Rotation der `fencePoint_*_joint`-Transforms ohne neue Fehler.
+- **Changed:** Die manuelle GE-Prüfung bestätigte zusätzlich Startpunkt- und Preview-Root-Rotation sowie die lokale `fenceGeometry`-Position `0 0 0`; das synthetische Fencepoint-Test-Fixture bildet die dafür erforderliche Parent-Hierarchie nun korrekt ab.
+- **Changed:** Zwei Wiederholungsläufe des vollständigen GE-Smoke-Tests bestanden nach der Fixture-Korrektur mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+
 ## 2026-08-02
 
 - **Changed:** T39 bestätigte das Entfernen extern gelöschter optionaler Attribute beim XML-Reload, den Erhalt ungespeicherter Preview-Transforms beim gezielten Löschen sowie die anschliessende Nachbarauswahl im Toolkit-Tree; der Smoke-Test bestand mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
