@@ -157,13 +157,14 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T38: **am 2026-08-02 vollständig bestanden** – fehlendes Attribut, explizites `false` und `true`, normale und echte Preplaced-Placeables, beide Scenegraph-Namensvarianten, Metadatensynchronisierung, vollständige Löschung, Preplaced-Transformschutz, korrektes Laden von `boughtWithFarmlandOverwrite=true` sowie Speichern vor dem Löschen der Vorschauen wurden bestätigt. Das Fenster blieb bei `requested 1469 × 1140` und `initialized 1469 × 1140` stabil; der finale Smoke-Test bestand mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
 - T39: **am 2026-08-02 vollständig bestanden** – extern entfernte `canBeDeletedOverwrite`-Attribute verschwanden nach dem XML-Reload aus normaler Vorschau und echtem Preplaced-Root. Beim gezielten Löschen blieb die ungespeicherte Verschiebung einer anderen Vorschau erhalten und speicherbar; der erwartete Nachbareintrag wurde im Toolkit-Tree und Scenegraph ausgewählt. Der Smoke-Test bestand mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
 - T40: **am 2026-08-03 vollständig bestanden** – Joint- und Startpunktrotation, normale `mptPreview_*`-Root-Ausrichtung sowie die lokale `fenceGeometry`-Position `0 0 0` wurden manuell bestätigt. Nach der Korrektur des synthetischen Preview-Parent-Fixtures bestanden zwei vollständige Smoke-Testläufe mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- T41: **am 2026-08-03 vollständig bestanden** – Stallzäune verwenden denselben lokalen Preview-Root-, Rotations- und `fenceGeometry`-Aufbau wie normale Zäune; die abweichenden Sperren für Ganzzaun-Verschiebung, offene Endpunkte und Gate-Punkte blieben wirksam. Der Smoke-Test bestand mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
 - Abschliessender Real-Map-Regressionstest: **am 2026-07-30 vollständig bestanden** – alle dokumentierten Lade-, `deletedNodes`-, Terrain-, Backup-, Fehlerisolations-, Clear-, Save-/Neustart-, Validierungs- und XML-Diff-Prüfungen waren erfolgreich.
 
 ## Offene Punkte und Risiken
 
 ### Priorität A – vor Version 1
 
-- Keine offenen Punkte aus T35–T40 oder dem bisherigen abschliessenden Real-Map-Regressionstest.
+- Keine offenen Punkte aus T35–T41 oder dem bisherigen abschliessenden Real-Map-Regressionstest.
 
 ### Priorität B – UX und Robustheit
 
