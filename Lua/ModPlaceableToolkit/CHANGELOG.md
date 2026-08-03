@@ -4,6 +4,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-03
 
+- **Changed:** Stallzaun-Vorschauen verwenden denselben lokalen Root- und `fenceGeometry`-Aufbau wie normale Zäune; nur ihre bestehenden Bearbeitungs- und Ganzzaun-Verschiebungssperren bleiben unterschiedlich.
+- **Changed:** Der GE-Nachtest bestätigte den einheitlichen Stallzaun-Preview-Aufbau, die weiterhin wirksamen Bearbeitungssperren und den Smoke-Test mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 - **Fixed:** `fencePoint_*_joint`- und `fencePoint_*_start`-Transforms übernehmen die korrekte lokale Pole-Ausrichtung und aktualisieren sie nach dem Verschieben erneut, ohne die sichtbare Pole-Rotation doppelt anzuwenden.
 - **Fixed:** Normale `mptPreview_*`-Zaunroots übernehmen Position und Rotation des ersten Segments; `fenceGeometry` verwendet echte lokale Koordinaten und bleibt deshalb bei `0 0 0` statt die Root-Position mit negativen Werten zu kompensieren.
 - **Changed:** Der GE-Nachtest bestätigte die Rotation der `fencePoint_*_joint`-Transforms ohne neue Fehler.

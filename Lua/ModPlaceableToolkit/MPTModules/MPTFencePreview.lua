@@ -887,9 +887,7 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
     local wrapperAnchor = getFenceAnchor(segments)
     if wrapperAnchor ~= nil then
         setTranslation(wrapper, wrapperAnchor.x, wrapperAnchor.y, wrapperAnchor.z)
-        if not options.auxiliary then
-            setRotation(wrapper, 0, wrapperAnchor.rotationY, 0)
-        end
+        setRotation(wrapper, 0, wrapperAnchor.rotationY, 0)
     end
     MPTPreviewManager.applyPreviewAttributes(wrapper, {
         runtimeKey = runtimeKey,
@@ -1068,12 +1066,7 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
         end
     end
 
-    local previewAnchor = options.auxiliary and {
-        x = anchorX,
-        y = anchorY,
-        z = anchorZ,
-        rotationY = wrapperRotationY
-    } or getFenceAnchor(stagedSegments)
+    local previewAnchor = getFenceAnchor(stagedSegments)
     if previewAnchor == nil then
         return false, "Fence preview anchor could not be calculated"
     end
@@ -1090,12 +1083,10 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
         changed.point.position = changed.position
         setUserAttribute(changed.point.node, "mptFenceOriginalPosition", UserAttributeType.STRING, changed.position)
     end
-    if not options.auxiliary then
-        setTranslation(wrapper, previewAnchor.x, previewAnchor.y, previewAnchor.z)
-        setRotation(wrapper, 0, previewAnchor.rotationY, 0)
-        setWrapperOriginalTranslation(wrapper, previewAnchor.x, previewAnchor.y, previewAnchor.z)
-        setWrapperOriginalRotation(wrapper, 0, previewAnchor.rotationY, 0)
-    end
+    setTranslation(wrapper, previewAnchor.x, previewAnchor.y, previewAnchor.z)
+    setRotation(wrapper, 0, previewAnchor.rotationY, 0)
+    setWrapperOriginalTranslation(wrapper, previewAnchor.x, previewAnchor.y, previewAnchor.z)
+    setWrapperOriginalRotation(wrapper, 0, previewAnchor.rotationY, 0)
     local terrainNode = getTerrainNode()
     for _, point in ipairs(points or {}) do
         if point.node ~= nil and entityExists(point.node) then

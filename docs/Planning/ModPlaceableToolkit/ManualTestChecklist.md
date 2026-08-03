@@ -1170,6 +1170,34 @@ Bemerkungen:
 
 ________________________________________________________________________________
 
+## T41 – Einheitlicher Preview-Aufbau für Stallzäune
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [x] Einen Stallzaun mit mehreren Segmenten und mindestens einem inneren Kontrollpunkt laden.
+
+Durchführung:
+
+- [x] Root-Position/-Rotation sowie `fenceGeometry`-Transform mit einem normalen Zaun vergleichen.
+- [x] Einen erlaubten inneren Kontrollpunkt verschieben und `Update Fence Preview` ausführen.
+- [x] Stallzaun-Root, offenen Endpunkt und Gate-Punkt zu verschieben versuchen.
+- [x] `Lua/Testing/Test.lua` ausführen und GE-Log prüfen.
+
+Erwartetes Ergebnis:
+
+- [x] Der Stallzaun-Root steht am ersten Punkt und folgt der Rotation des ersten Segments; `fenceGeometry` bleibt lokal bei Position `0 0 0`.
+- [x] Geometrie, Pole- und Punktrotationen werden wie beim normalen Zaun aufgebaut und nach einer erlaubten Punktänderung neu ausgerichtet.
+- [x] Ganzzaun-Verschiebung, offene Endpunkte und Gate-Punkte bleiben für Stallzäune gesperrt.
+- [x] XML-Koordinaten bleiben bis zum ausdrücklichen Speichern unverändert.
+
+Bemerkungen:
+
+- Am 2026-08-03 vollständig bestanden. Preview-Root, lokale `fenceGeometry`, Geometrie- und Punktrotationen sowie die Stallzaun-Bearbeitungssperren wurden im GE bestätigt. Der Smoke-Test bestand mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im relevanten Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
+
+________________________________________________________________________________
+
 ________________________________________________________________________________
 
 ## Abschliessender Real-Map-Regressionstest
@@ -1201,6 +1229,6 @@ ________________________________________________________________________________
 ## Abschluss
 
 - Gesamtergebnis: [x] freigegeben  [ ] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Keine offenen Fehler aus T31–T40 oder dem bestätigten Real-Map-Regressionstest.
+- Offene Fehler/Tickets: Keine offenen Fehler aus T31–T41 oder dem bestätigten Real-Map-Regressionstest.
 - Nächster Schritt: Keine offenen Pflicht-Nachtests; die optionalen UX- und Robustheitspunkte bleiben im Statusbericht geführt.
 - Unterschrift/Datum: __________________________________________________________
