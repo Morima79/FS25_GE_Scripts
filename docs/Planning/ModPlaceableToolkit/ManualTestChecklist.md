@@ -51,8 +51,6 @@ Bemerkungen:
 
 ________________________________________________________________________________
 
-________________________________________________________________________________
-
 ## T12 – Preview-Root wird nicht in der Map-I3D gespeichert
 
 Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
@@ -1143,6 +1141,35 @@ Bemerkungen:
 
 ________________________________________________________________________________
 
+## T40 – Lokale Zaun-Preview-Transforms
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [x] Einen normalen Zaun mit mindestens einem abgewinkelten `fencePoint_*_joint` laden.
+- [x] Zaunvorschau nach der erweiterten Anpassung neu laden.
+
+Durchführung:
+
+- [x] Rotation eines `fencePoint_*_joint` und seines sichtbaren Poles prüfen; Punkt verschieben und `Update Fence Preview` ausführen.
+- [x] Rotation eines `fencePoint_*_start`, des normalen `mptPreview_*`-Roots und der zugehörigen Pole kontrollieren.
+- [x] Position von `fenceGeometry` vor und nach einer Punktverschiebung kontrollieren.
+- [x] `Lua/Testing/Test.lua` ausführen und GE-Log auf neue Lua-Fehler prüfen.
+
+Erwartetes Ergebnis:
+
+- [x] `fencePoint_*_joint` übernimmt die korrekte Pole-Rotation ohne doppelte sichtbare Rotation und aktualisiert sie nach dem Verschieben.
+- [x] `fencePoint_*_start` übernimmt dieselbe lokale Pole-Ausrichtung.
+- [x] Der normale `mptPreview_*`-Root steht am ersten Zaunpunkt und folgt der Rotation des ersten Segments.
+- [x] `fenceGeometry` bleibt lokal bei Position `0 0 0`; Geometrie, Terrainanpassung und XML-Koordinaten bleiben korrekt.
+
+Bemerkungen:
+
+- Am 2026-08-03 vollständig bestanden. Die manuellen GE-Prüfungen bestätigten Joint-, Startpunkt-, Preview-Root- und `fenceGeometry`-Transforms. Nach der Korrektur des synthetischen Preview-Parents bestanden zwei vollständige Smoke-Testläufe mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+
+________________________________________________________________________________
+
 ________________________________________________________________________________
 
 ## Abschliessender Real-Map-Regressionstest
@@ -1174,6 +1201,6 @@ ________________________________________________________________________________
 ## Abschluss
 
 - Gesamtergebnis: [x] freigegeben  [ ] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Keine offenen Fehler aus T31–T39 oder dem bestätigten Real-Map-Regressionstest.
+- Offene Fehler/Tickets: Keine offenen Fehler aus T31–T40 oder dem bestätigten Real-Map-Regressionstest.
 - Nächster Schritt: Keine offenen Pflicht-Nachtests; die optionalen UX- und Robustheitspunkte bleiben im Statusbericht geführt.
 - Unterschrift/Datum: __________________________________________________________
