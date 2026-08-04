@@ -2,6 +2,26 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-04
+
+- **Changed:** Normale `newFence`-Vorschauen können als Ganzes verschoben und um die Y-Achse gedreht werden. Einzelpunkt- und Ganzzaun-Speicherung verwenden denselben direkten Pfad: aktuelle Weltpositionen der erlaubten Steuerpunkt-Nodes werden ohne erneute Transformberechnung den angrenzenden XML-Segmentseiten zugeordnet.
+- **Fixed:** Das Speichern baut die Vorschaugeometrie nicht mehr neu auf und verändert weder Position noch Rotation des `mptPreview_*`-Roots oder seiner Steuerpunkt-Nodes; eine reine Root-Transformation wird zudem nicht als Einzelbewegung aller `*_joint`-Punkte behandelt.
+- **Fixed:** Die Gate-Sicherheitsprüfung akzeptiert bei einer Ganzzaun-Drehung unterschiedliche Endpunkt-Verschiebevektoren, sofern die tatsächliche Gate-Breite unverändert bleibt; einzeln bearbeitete Gates benötigen weiterhin denselben Versatz an beiden Endpunkten.
+- **Fixed:** Verschobene oder rotierte gesperrte Start-, End-, Gate- und Unterbruchpunkte eines Stallzauns werden beim Aktualisieren der Vorschau und vor dem Speichern automatisch auf ihren gültigen Modelltransform zurückgesetzt.
+- **Fixed:** `Update Fence Preview` baut die Geometrie nun auch ohne verschobenen Steuerpunkt neu auf; nach erfolgreichem Fencepoint-Speichern wird die sichtbare Geometrie ebenfalls aus dem gespeicherten Modell aktualisiert.
+- **Fixed:** Ganzzaun-Drehungen werden aus der tatsächlichen Vorwärts- und Aufwärtsrichtung des Preview-Roots statt aus der mehrdeutigen GE-Eulerdarstellung gelesen. Äquivalente `-180 / Y / -180`-Darstellungen spiegeln deshalb weder die blaue Umrandung noch blockieren sie Gates; nach der Übernahme wird der Root als `0 / Y / 0` kanonisiert.
+- **Fixed:** Jeder Fencepoint speichert seine lokale Sollposition direkt am Node. Dadurch werden unveränderte Punkte nach Reload, Speichern oder vor dem Löschen nicht mehr durch eine erneute Welt-/Lokalberechnung als verschoben erkannt.
+- **Fixed:** Der Fence-Smoke-Test vergleicht den physisch ermittelten Y-Drehversatz mit derselben millimetergenauen Toleranz wie die Laufzeitlogik statt mit einer ungeeigneten `1e-6`-Grenze.
+- **Fixed:** Unzulässige X-/Z-Rotationen normaler Zaunroots werden vor Update, Speichern, Clear, Delete und Reload automatisch auf `0 / Y / 0` zurückgesetzt; Position und gültige Y-Rotation bleiben erhalten und statt eines Aktionsfehlers wird höchstens eine Konsolenwarnung ausgegeben.
+- **Fixed:** Position, Rotation und Skalierung eines versehentlich transformierten Stallzaun-Preview-Roots werden gemeinsam auf den zuletzt gültigen Vorschauzustand zurückgesetzt, bevor gesperrte Kontrollpunkte und ungespeicherte Änderungen ausgewertet werden.
+- **Fixed:** `Reload XML Data` erkennt ungespeicherte Preview-Änderungen vor dem Löschen der Vorschauen und bietet Speichern oder eine separate Verwerfbestätigung an.
+- **Changed:** Der dritte reale T42-Teillauf bestätigte fast alle normalen Zaunpfade; offen blieben der Stallzaun-Root-Reset, der stille Reload-Verlust und ein Smoke-Test mit `29 bestanden, 1 fehlgeschlagen, 0 übersprungen`. Der Test erwartete noch die inzwischen unerwünschte Ablehnung einer X-Neigung.
+- **Fixed:** Physisch geneigte Start-, Joint-, Gate- und Endpunkt-Nodes werden vor Update, Speichern und Unsaved-Prüfungen auf ihre gespeicherte erwartete Rotation zurückgesetzt; die Punktposition bleibt dabei unverändert.
+- **Changed:** `Save Selected Changes` speichert ausgewählte Fencepoint- und Ganzzaun-Änderungen direkt mit Backup, Status- und Konsolenausgabe, ohne eine zusätzliche Ja/Nein-Speicherbestätigung.
+- **Fixed:** Das synthetische Fence-Sicherheitstest-Fixture löst beim Geometrie-Refresh keine zufällig gleichlautende Runtime-ID aus der echten Karte mehr auf. Dadurch entfällt die rote, trotz bestandenem Test erzeugte Meldung für die nicht existente `$data/placeables/wholeFence.xml`.
+- **Changed:** Zwei aktuelle reale Smoke-Testläufe bestanden mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`; vor der Fixture-Korrektur enthielt das Log weiterhin die unnötige rote `wholeFence.xml`-Auflösungsmeldung.
+- **Changed:** Der finale T42-Nachtest bestätigte alle normalen und Stallzaun-Transformpfade, den Joint-X-/Z-Reset und den direkten Fence-Save. Der abschliessende Smoke-Test bestand sauber mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`; die rote `wholeFence.xml`-Fixture-Meldung trat nicht mehr auf.
+
 ## 2026-08-03
 
 - **Changed:** Stallzaun-Vorschauen verwenden denselben lokalen Root- und `fenceGeometry`-Aufbau wie normale Zäune; nur ihre bestehenden Bearbeitungs- und Ganzzaun-Verschiebungssperren bleiben unterschiedlich.
