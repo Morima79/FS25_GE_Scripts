@@ -1198,6 +1198,55 @@ Bemerkungen:
 
 ________________________________________________________________________________
 
+## T42 – Ganzzaun-Rotation und Reset gesperrter Stallzaunpunkte
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [x] Einen normalen `newFence` und einen Stallzaun mit gesperrtem Start- und Endpunkt laden.
+- [x] Vor dem Test eine Kopie beziehungsweise einen Diff-Ausgangspunkt der `placeables.xml` bereitstellen.
+
+Durchführung:
+
+- [x] Den normalen `mptPreview_*`-Root deutlich verschieben und um die Y-Achse drehen; dabei Root, ersten Steuerpunkt, ersten sichtbaren Pole und Zaungeometrie beobachten.
+- [x] `Save Selected Changes` ausführen, die gespeicherten `newFence.segment(*)#start/#end`-Werte prüfen und danach Vorschau beziehungsweise XML neu laden.
+- [x] Einen einzelnen normalen `fencePoint_*_joint` verschieben und direkt speichern; Root- und Punkt-Transforms vor und nach dem Speichern vergleichen.
+- [x] Den normalen Zaun erneut nur drehen und den Speichervorgang über `Save All Changes` wiederholen.
+- [x] Ohne einen Punkt zu bewegen `Update Fence Preview` zuerst mit ausgewähltem Fencepoint und danach mit ausgewähltem `mptPreview_*`-Root ausführen.
+- [x] Beim Stallzaun den gesperrten Startpunkt verschieben und rotieren, danach `Update Fence Preview` ausführen.
+- [x] Den gesperrten Endpunkt verschieben und rotieren, danach direkt `Save Selected Changes` beziehungsweise `Save All Changes` ausführen.
+- [x] Die normale Zaunvorschau mit einer ungespeicherten Root-Transformation über `Delete Selected Object` löschen.
+- [x] Einen normalen Zaun als Ganzes ungespeichert verschieben beziehungsweise drehen und danach `Reload XML Data` ausführen.
+- [x] `Lua/Testing/Test.lua` ausführen und das GE-Log ab Testbeginn auf neue Lua-Fehler prüfen.
+
+Erwartetes Ergebnis:
+
+- [x] Root, Steuerpunkte, sichtbare Pole, Geometrie und Debug-Umrandung des normalen Zauns bleiben beim Verschieben und Drehen deckungsgleich.
+- [x] Einzelpunkt- und Ganzzaun-Speicherung lesen die aktuellen Weltpositionen der Steuerpunkt-Nodes direkt; Root, Steuerpunkte und Geometrie springen beim Speichern weder in Position noch Rotation.
+- [x] Die Y-Rotation steht ausschliesslich in den direkt übernommenen Segmentkoordinaten; Metadaten und nicht betroffene XML-Teilbäume bleiben unverändert.
+- [x] Nach Reload entspricht die normale Zaunvorschau exakt dem zuvor gespeicherten Zustand; ein unveränderter Folgesave schreibt nichts erneut.
+- [x] `Update Fence Preview` baut die Geometrie auch ohne Bewegung neu auf; nach jedem erfolgreichen Zaunspeichern entspricht die sichtbare Geometrie sofort dem gespeicherten Modell.
+- [x] Eine Gate-Ganzzaunrotation bleibt deckungsgleich; die blaue Umrandung wird nicht gespiegelt und der Root steht nach der Übernahme auf `0 / Y / 0` statt `-180 / Y / -180`.
+- [x] Nach Reload und ohne weitere Bearbeitung werden beim Löschen keine Fencepoint-Verschiebungen erkannt.
+- [x] Gesperrte Stallzaunpunkte springen bei Vorschauaktualisierung und vor dem Speichern automatisch auf ihre gültige Position und Rotation zurück.
+- [x] Das Löschen verlangt nicht, die frühere Root-Position oder -Rotation manuell wiederherzustellen.
+- [x] `Reload XML Data` verwirft einen ungespeicherten Ganzzaun-Transform nicht still, sondern bietet Speichern oder eine separate Verwerfbestätigung an.
+- [x] X-/Z-Rotationen eines normalen Zaunroots werden automatisch entfernt, während Position und Y-Rotation erhalten bleiben; der Stallzaun-Root wird vollständig auf seinen gültigen Transform zurückgesetzt.
+- [x] Versehentliche X-/Z-Rotationen eines Joint-Nodes werden vor Update beziehungsweise Speichern zurückgesetzt, ohne seine Position zu verändern.
+- [x] `Save Selected Changes` speichert Fence-Änderungen ohne zusätzliche Ja/Nein-Bestätigung; Backup, Status und Konsolenausgabe bleiben erhalten.
+- [x] Der Smoke-Test besteht vollständig und im relevanten GE-Log treten keine neuen Lua-Laufzeitfehler auf.
+
+Bemerkungen:
+
+- Teilweise ausgeführt und fehlgeschlagen: Beim Speichern sprang der normale Zaun deutlich vom `mptPreview_*`-Root weg, reine Rotation konnte nicht über `Save All Changes` gespeichert werden und die Root-Rotation entsprach danach nicht mehr dem Startpunkt. Der Speicherpfad wurde daraufhin auf direkt gelesene Scenegraph-Weltpositionen ohne Preview-Neuaufbau umgestellt; der Nachtest ist offen.
+- Zweiter Teillauf ebenfalls fehlgeschlagen: Ein Neuaufbau ohne Bewegung war nicht möglich, nach dem Speichern blieb die Geometrie unverändert, eine Gate-Ganzzaunrotation spiegelte sofort die blaue Umrandung und GE zeigte dafür X/Z-Rotationen von `-180`. Beim Löschen wurden nach Reload ohne neue Bearbeitung 43 Fencepoint-Verschiebungen erkannt. Der Smoke-Test erreichte `29 bestanden, 1 fehlgeschlagen, 0 übersprungen`; die Abweichung entstand in `Test.lua` beim mit `1e-6` verglichenen Y-Drehversatz. Die daraus abgeleiteten Korrekturen sind implementiert, aber noch nicht im GE nachgetestet.
+- Dritter Teillauf weitgehend erfolgreich: Die normalen Punkt-, Ganzzaun-, Gate-, Geometrie-, Umrandungs- und Löschpfade wurden bestätigt. Ein ungespeicherter Ganzzaun-Transform konnte beim Reload jedoch noch ohne Hinweis verworfen werden, und Position/Rotation des Stallzaun-Preview-Roots wurden nicht sauber zurückgesetzt. Der reale Smoke-Test erreichte erneut `29 bestanden, 1 fehlgeschlagen, 0 übersprungen`; diesmal scheiterte ausschliesslich die veraltete Erwartung `Unsupported whole-fence tilt was not rejected` in `Test.lua:2879`. Reload-Schutz, automatische X-/Z-Bereinigung, vollständiger Stallzaun-Root-Reset und Test wurden daraufhin angepasst; der Nachtest ist offen.
+- Vierter Lauf: Zwei reale Smoke-Tests bestanden mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Trotz des grünen Ergebnisses erzeugte das synthetische Fixture noch eine rote Meldung für die nicht existente `$data/placeables/wholeFence.xml`. Zusätzlich wurden die redundante `Save Selected Changes`-Bestätigung und ein real beobachteter fehlender X-/Z-Reset eines Joint-Nodes gemeldet. Fixture-Zuordnung, direkter Save und Punktrotations-Reset sind korrigiert; ein sauberer Nachtest ist offen.
+- Am 2026-08-04 vollständig bestanden. Der finale GE-Lauf bestätigte den automatischen Joint-X-/Z-Reset, den direkten Fence-Save ohne redundante Bestätigung sowie alle vorherigen normalen und Stallzaun-Prüfpunkte. Der anschliessende Smoke-Test bestand sauber mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`; die frühere rote `wholeFence.xml`-Fixture-Meldung trat nicht mehr auf.
+
+________________________________________________________________________________
+
 ________________________________________________________________________________
 
 ## Abschliessender Real-Map-Regressionstest
@@ -1228,7 +1277,7 @@ ________________________________________________________________________________
 
 ## Abschluss
 
-- Gesamtergebnis: [x] freigegeben  [ ] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Keine offenen Fehler aus T31–T41 oder dem bestätigten Real-Map-Regressionstest.
-- Nächster Schritt: Keine offenen Pflicht-Nachtests; die optionalen UX- und Robustheitspunkte bleiben im Statusbericht geführt.
+- Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
+- Offene Fehler/Tickets: T42 ist noch nicht im GE abgenommen.
+- Nächster Schritt: T42 ausführen und die bestätigten Resultate dokumentieren.
 - Unterschrift/Datum: __________________________________________________________

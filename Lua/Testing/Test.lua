@@ -1308,16 +1308,34 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         resultXml:delete()
 
         local wholeFenceEntry = cache.placeablesCache[3]
+        wholeFenceEntry.runtimeKey = "mptTest:wholeFenceSafety"
         wholeFenceEntry.fenceControlPoints = MPTFencePreview.buildControlPoints(wholeFenceEntry.fenceSegments, {
             panel = {class = "FenceSegment"}
         }, wholeFenceEntry.runtimeKey, {
             allowOpenEnds = true,
             allowGatePoints = true
         })
-        local stagedWholeFence, stageError = MPTFencePreview.stageWholeFenceTranslation(wholeFenceEntry, false, {x = 1, y = 2, z = 3})
-        assertTrue(stagedWholeFence ~= nil, "Whole-fence translation staging failed: " .. tostring(stageError))
-        assertTrue(MPTFencePreview.applyWholeFenceTranslationModel(wholeFenceEntry, stagedWholeFence), "Whole-fence translation model was not applied")
-        assertEqual(#MPTFencePreview.getPendingXmlPoints(wholeFenceEntry, false), 3, "Whole-fence translation did not queue every logical point")
+        local wholeFenceWrapper = createTransformGroup("MPT_WholeFenceXmlSceneWrapper")
+        setTranslation(wholeFenceWrapper, 21, 2, 33)
+        setRotation(wholeFenceWrapper, 0, math.pi, 0)
+        for pointIndex, point in ipairs(wholeFenceEntry.fenceControlPoints) do
+            local pointNode = createTransformGroup("MPT_WholeFenceXmlPoint" .. tostring(pointIndex))
+            link(wholeFenceWrapper, pointNode)
+            setTranslation(pointNode, 0, 0, (pointIndex - 1) * 2)
+            point.node = pointNode
+        end
+        local stagedWholeFence, stageError = MPTFencePreview.stageFenceFromScene(wholeFenceEntry, wholeFenceWrapper, false, true)
+        assertTrue(stagedWholeFence ~= nil, "Whole-fence Scenegraph staging failed: " .. tostring(stageError))
+        assertTrue(MPTFencePreview.applyFenceSceneModel(wholeFenceEntry, stagedWholeFence, false), "Whole-fence Scenegraph model was not applied")
+        local preservedRootX, preservedRootY, preservedRootZ = getTranslation(wholeFenceWrapper)
+        local preservedRootRx, preservedRootRy, preservedRootRz = getRotation(wholeFenceWrapper)
+        local preservedPointX, preservedPointY, preservedPointZ = getTranslation(wholeFenceEntry.fenceControlPoints[2].node)
+        assertEqual(M79Utils.fmtPos(preservedRootX, preservedRootY, preservedRootZ), "21.000 2.000 33.000", "Fence save staging moved the preview root")
+        assertTrue(math.abs(preservedRootRx) < 0.000001 and math.abs(math.abs(preservedRootRy) - math.pi) < 0.000001 and math.abs(preservedRootRz) < 0.000001, "Fence save staging rotated the preview root")
+        assertEqual(M79Utils.fmtPos(preservedPointX, preservedPointY, preservedPointZ), "0.000 0.000 2.000", "Fence save staging moved a control-point node")
+        delete(wholeFenceWrapper)
+        for _, point in ipairs(wholeFenceEntry.fenceControlPoints) do point.node = nil end
+        assertEqual(#MPTFencePreview.getPendingXmlPoints(wholeFenceEntry, false), 3, "Whole-fence transform did not queue every logical point")
         local wholeFenceSaved, wholeFenceResult = toolkit:saveFencePointsToXml(wholeFenceEntry, false)
         assertTrue(wholeFenceSaved, "Whole-fence save failed: " .. tostring(wholeFenceResult))
         assertEqual(wholeFenceResult.saved, 3, "Unexpected whole-fence saved-point count")
@@ -1327,9 +1345,9 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         resultXml = XMLFile.load("mptWholeFenceResult", filename)
         assertTrue(resultXml ~= nil, "Could not reload whole-fence result XML")
         assertEqual(resultXml:getString(wholeFenceKey .. ".newFence.segment(0)#start"), "21.000 2.000 33.000", "Whole-fence first start was not saved")
-        assertEqual(resultXml:getString(wholeFenceKey .. ".newFence.segment(0)#end"), "23.000 2.000 33.000", "Whole-fence first end was not saved")
-        assertEqual(resultXml:getString(wholeFenceKey .. ".newFence.segment(1)#start"), "23.000 2.000 33.000", "Whole-fence second start was not saved")
-        assertEqual(resultXml:getString(wholeFenceKey .. ".newFence.segment(1)#end"), "25.000 2.000 33.000", "Whole-fence second end was not saved")
+        assertEqual(resultXml:getString(wholeFenceKey .. ".newFence.segment(0)#end"), "21.000 2.000 31.000", "Whole-fence first end did not include rotation")
+        assertEqual(resultXml:getString(wholeFenceKey .. ".newFence.segment(1)#start"), "21.000 2.000 31.000", "Whole-fence second start did not include rotation")
+        assertEqual(resultXml:getString(wholeFenceKey .. ".newFence.segment(1)#end"), "21.000 2.000 29.000", "Whole-fence second end did not include rotation")
         assertEqual(resultXml:getString(wholeFenceKey .. "#uniqueId"), "wholeFenceSafety", "Whole-fence save changed placeable metadata")
         resultXml:delete()
 
@@ -2716,6 +2734,26 @@ function MPTTest:testFenceControlPointModel()
     assertEqual(points[4].gateSegmentIndex, 3, "Gate end point has no gate-segment link")
     assertEqual(points[4].gatePartnerPointIndex, 3, "Gate end point has wrong partner")
 
+    local rotatedGatePoints = MPTFencePreview.buildControlPoints({
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "2 0 0", ["end"] = "4 0 0"},
+        {id = "gate", start = "4 0 0", ["end"] = "6 0 0"}
+    }, fenceData, "placeable:rotatedGate", {
+        allowOpenEnds = true,
+        allowGatePoints = true
+    })
+    for pointIndex, rotatedPoint in ipairs(rotatedGatePoints) do
+        rotatedPoint.position = string.format("0 0 %d", -(pointIndex - 1) * 2)
+        rotatedPoint.wholeFenceMovePending = true
+    end
+    local rotatedGatePending = MPTFencePreview.getPendingXmlPoints({fenceControlPoints = rotatedGatePoints}, false)
+    local rotatedGateValid, rotatedGateError = MPTFencePreview.validatePendingGateTranslations(
+        {fenceControlPoints = rotatedGatePoints},
+        false,
+        rotatedGatePending
+    )
+    assertTrue(rotatedGateValid, "Whole-fence rotation did not preserve a valid gate: " .. tostring(rotatedGateError))
+
     local rotationSegments = {
         {id = "panel", start = "0 0 0", ["end"] = "0 0 2"},
         {id = "panel", start = "0 0 2", ["end"] = "3 0 2"}
@@ -2744,17 +2782,38 @@ function MPTTest:testFenceControlPointModel()
     poleRotationX, poleRotationY, poleRotationZ = getRotation(rotationPole)
     assertTrue(math.abs(rotationX) < 0.000001 and math.abs(rotationY - math.pi * 0.25) < 0.000001 and math.abs(rotationZ) < 0.000001, "Fence start point did not adopt its preview-local pole orientation")
     assertTrue(math.abs(poleRotationX) < 0.000001 and math.abs(poleRotationY) < 0.000001 and math.abs(poleRotationZ) < 0.000001, "Fence start-point pole retained a duplicate local rotation")
+    setTranslation(rotationNode, 4, 5, 6)
+    setRotation(rotationNode, 0.2, math.pi * 0.25, -0.3)
+    assertEqual(MPTFencePreview.resetControlPointTilts({fenceControlPoints = {{node = rotationNode}}}, false), 1, "Accidental fence-point X/Z rotation was not reset")
+    rotationX, rotationY, rotationZ = getRotation(rotationNode)
+    local rotationPointX, rotationPointY, rotationPointZ = getTranslation(rotationNode)
+    assertTrue(math.abs(rotationX) < 0.001 and math.abs(rotationY - math.pi * 0.25) < 0.001 and math.abs(rotationZ) < 0.001, "Fence-point rotation was not restored from its expected transform")
+    assertEqual(M79Utils.fmtPos(rotationPointX, rotationPointY, rotationPointZ), "4.000 5.000 6.000", "Fence-point tilt reset changed its position")
     delete(rotationNode)
 
     local movedPointWrapper = createTransformGroup("MPT_FencePointSelectionIndependentWrapper")
     local movedPointNode = createTransformGroup("MPT_FencePointSelectionIndependentTest")
     link(movedPointWrapper, movedPointNode)
+    setUserAttribute(movedPointNode, "mptFenceExpectedTranslation", UserAttributeType.STRING, "2.000 0.000 0.000")
     setTranslation(movedPointNode, 2.5, 0, 0)
     points[2].node = movedPointNode
     local movedEntry = {fenceControlPoints = points}
     assertEqual(#MPTFencePreview.getMovedScenePoints(movedEntry, false), 1, "Moved fence point detection unexpectedly depended on selection state")
     assertEqual(#MPTFencePreview.getPendingXmlPoints(movedEntry, false), 0, "Raw Scenegraph movement unexpectedly required prior preview adoption")
     delete(movedPointWrapper)
+    points[2].node = nil
+
+    local wrapperMovedPoint = createTransformGroup("MPT_FenceWrapperOnlyTransform")
+    local wrapperMovedPointNode = createTransformGroup("MPT_FenceWrapperOnlyPoint")
+    link(wrapperMovedPoint, wrapperMovedPointNode)
+    setTranslation(wrapperMovedPointNode, 2, 0, 0)
+    setUserAttribute(wrapperMovedPointNode, "mptFenceExpectedTranslation", UserAttributeType.STRING, "2.000 0.000 0.000")
+    points[2].node = wrapperMovedPointNode
+    assertTrue(MPTFencePreview.getWholeFenceMove(wrapperMovedPoint, false, true) == nil, "Initial wrapper transform was not captured")
+    setTranslation(wrapperMovedPoint, 5, 0, 7)
+    setRotation(wrapperMovedPoint, 0, math.pi * 0.5, 0)
+    assertEqual(#MPTFencePreview.getMovedScenePoints(movedEntry, false), 0, "Whole-fence transform was misclassified as an individual point movement")
+    delete(wrapperMovedPoint)
     points[2].node = nil
 
     local husbandryPoints = MPTFencePreview.buildControlPoints({
@@ -2766,6 +2825,22 @@ function MPTTest:testFenceControlPointModel()
     assertTrue(husbandryPoints[2].editable, "Husbandry inner panel junction should remain editable")
     assertTrue(not husbandryPoints[3].editable, "Husbandry gate junction must remain locked")
     assertTrue(not husbandryPoints[4].editable, "Husbandry-fence end point must remain locked")
+    local husbandryWrapper = createTransformGroup("MPT_HusbandryLockedPointResetWrapper")
+    local husbandryStartNode = createTransformGroup("MPT_HusbandryLockedStart")
+    link(husbandryWrapper, husbandryStartNode)
+    husbandryPoints[1].node = husbandryStartNode
+    setUserAttribute(husbandryStartNode, "mptFenceExpectedTranslation", UserAttributeType.STRING, "0.000 0.000 0.000")
+    setUserAttribute(husbandryStartNode, "mptFenceExpectedRotation", UserAttributeType.STRING, "0.000 0.250 0.000")
+    setTranslation(husbandryStartNode, 4, 5, 6)
+    setRotation(husbandryStartNode, 0.4, 0.5, 0.6)
+    local husbandryEntry = {husbandryFenceControlPoints = husbandryPoints}
+    assertEqual(MPTFencePreview.resetLockedControlPoints(husbandryEntry, husbandryWrapper, true), 1, "Moved husbandry boundary point was not reset")
+    local resetX, resetY, resetZ = getTranslation(husbandryStartNode)
+    local resetRx, resetRy, resetRz = getRotation(husbandryStartNode)
+    assertEqual(M79Utils.fmtPos(resetX, resetY, resetZ), "0.000 0.000 0.000", "Husbandry boundary position was not restored")
+    assertEqual(M79Utils.fmtPos(resetRx, resetRy, resetRz), "0.000 0.250 0.000", "Husbandry boundary rotation was not restored")
+    delete(husbandryWrapper)
+    husbandryPoints[1].node = nil
 
     local interrupted = MPTFencePreview.buildControlPoints({
         {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
@@ -2792,16 +2867,31 @@ function MPTTest:testFenceControlPointModel()
     setRotation(wrapper, 0, anchor.rotationY, 0)
     local noMove, noMoveError = MPTFencePreview.getWholeFenceMove(wrapper, false, true)
     assertTrue(noMove == nil and noMoveError == nil, "Unchanged normal fence reported a complete movement")
+    setRotation(wrapper, 0, anchor.rotationY + math.pi * 2, 0)
+    local equivalentRotationMove, equivalentRotationError = MPTFencePreview.getWholeFenceMove(wrapper, false, true)
+    assertTrue(equivalentRotationMove == nil and equivalentRotationError == nil, "Equivalent whole-fence rotation reported a change")
+    setRotation(wrapper, 0, anchor.rotationY, 0)
     setTranslation(wrapper, 30, 2, 27)
     local wholeMove, wholeMoveError = MPTFencePreview.getWholeFenceMove(wrapper, false, true)
     assertTrue(wholeMove ~= nil and wholeMoveError == nil, "Normal-fence translation was not detected")
     assertEqual(M79Utils.fmtPos(wholeMove.x, wholeMove.y, wholeMove.z), "10.000 2.000 -3.000", "Normal-fence translation offset differs")
+    setRotation(wrapper, 0.15, anchor.rotationY + 0.3, -0.2)
     local husbandryMove, husbandryMoveError = MPTFencePreview.getWholeFenceMove(wrapper, true, true)
-    assertTrue(husbandryMove == nil and tostring(husbandryMoveError):find("only supported for normal newFence", 1, true) ~= nil, "Husbandry whole-fence movement was not rejected")
-    setTranslation(wrapper, 20, 0, 30)
+    assertTrue(husbandryMove == nil and husbandryMoveError == nil, "Husbandry preview transform was not reset automatically")
+    local husbandryX, husbandryY, husbandryZ = getTranslation(wrapper)
+    local husbandryRx, husbandryRy, husbandryRz = getRotation(wrapper)
+    assertEqual(M79Utils.fmtPos(husbandryX, husbandryY, husbandryZ), "20.000 0.000 30.000", "Husbandry preview translation was not restored")
+    assertTrue(math.abs(husbandryRx) < 0.001 and math.abs(husbandryRy - anchor.rotationY) < 0.001 and math.abs(husbandryRz) < 0.001, "Husbandry preview rotation was not restored")
     setRotation(wrapper, 0, anchor.rotationY + 0.1, 0)
     local rotatedMove, rotatedMoveError = MPTFencePreview.getWholeFenceMove(wrapper, false, true)
-    assertTrue(rotatedMove == nil and tostring(rotatedMoveError):find("only be translated", 1, true) ~= nil, "Whole-fence rotation was not rejected")
+    assertTrue(rotatedMove ~= nil and rotatedMoveError == nil, "Whole-fence Y rotation was not detected")
+    assertTrue(math.abs(rotatedMove.rotationY - 0.1) < 0.001, "Whole-fence rotation offset differs")
+    setRotation(wrapper, 0.1, anchor.rotationY, 0)
+    local tiltReset, tiltWarning = MPTFencePreview.sanitizeWrapperTransform(wrapper, false)
+    assertTrue(tiltReset and tostring(tiltWarning):find("X/Z rotation", 1, true) ~= nil, "Unsupported whole-fence tilt was not reset")
+    local tiltedMove, tiltedMoveError = MPTFencePreview.getWholeFenceMove(wrapper, false, true)
+    local resetTiltX, _, resetTiltZ = getRotation(wrapper)
+    assertTrue(tiltedMove == nil and tiltedMoveError == nil and math.abs(resetTiltX) < 0.001 and math.abs(resetTiltZ) < 0.001, "Reset whole-fence tilt still reported a movement")
     delete(wrapper)
 
     points[2].editable = false
@@ -2814,17 +2904,27 @@ function MPTTest:testFenceControlPointModel()
         },
         fenceControlPoints = points
     }
-    local staged, stageError = MPTFencePreview.stageWholeFenceTranslation(wholeFenceEntry, false, {x = 1, y = 2, z = 3})
-    assertTrue(staged ~= nil and stageError == nil, "Normal whole-fence translation could not be staged")
-    assertTrue(MPTFencePreview.applyWholeFenceTranslationModel(wholeFenceEntry, staged), "Staged whole-fence translation could not be applied")
+    local sceneWrapper = createTransformGroup("MPT_WholeFenceDirectSceneWrapper")
+    setTranslation(sceneWrapper, 1, 2, 3)
+    setRotation(sceneWrapper, 0, math.pi * 0.5, 0)
+    for pointIndex, point in ipairs(points) do
+        local pointNode = createTransformGroup("MPT_WholeFenceDirectScenePoint" .. tostring(pointIndex))
+        link(sceneWrapper, pointNode)
+        setTranslation(pointNode, 0, 0, (pointIndex - 1) * 2)
+        point.node = pointNode
+    end
+    local staged, stageError = MPTFencePreview.stageFenceFromScene(wholeFenceEntry, sceneWrapper, false, true)
+    assertTrue(staged ~= nil and stageError == nil, "Normal whole-fence Scenegraph positions could not be staged")
+    assertTrue(MPTFencePreview.applyFenceSceneModel(wholeFenceEntry, staged, false), "Staged whole-fence Scenegraph positions could not be applied")
     assertEqual(wholeFenceEntry.fenceSegments[1].start, "1.000 2.000 3.000", "Whole-fence start was not translated")
     assertEqual(wholeFenceEntry.fenceSegments[3]["end"], "7.000 2.000 3.000", "Whole-fence end was not translated")
     assertEqual(#MPTFencePreview.getPendingXmlPoints(wholeFenceEntry, false), 4, "Whole-fence translation omitted locked control points")
-    local rejectedStage, rejectedStageError = MPTFencePreview.stageWholeFenceTranslation(wholeFenceEntry, true, {x = 1, y = 0, z = 0})
+    local rejectedStage, rejectedStageError = MPTFencePreview.stageFenceFromScene(wholeFenceEntry, sceneWrapper, true, true)
     assertTrue(rejectedStage == nil and tostring(rejectedStageError):find("only supported for normal newFence", 1, true) ~= nil, "Husbandry whole-fence translation was staged")
     wholeFenceEntry.fenceSegmentChainValid = false
-    rejectedStage, rejectedStageError = MPTFencePreview.stageWholeFenceTranslation(wholeFenceEntry, false, {x = 1, y = 0, z = 0})
+    rejectedStage, rejectedStageError = MPTFencePreview.stageFenceFromScene(wholeFenceEntry, sceneWrapper, false, true)
     assertTrue(rejectedStage == nil and tostring(rejectedStageError):find("segment chain is invalid", 1, true) ~= nil, "Invalid normal-fence chain was translated")
+    delete(sceneWrapper)
 end
 
 function MPTTest:testAppDataFolderCleanup()
