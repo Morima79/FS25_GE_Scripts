@@ -56,6 +56,7 @@ Typische relevante Keys:
   ```txt
   D:/FS25/ModDevelopment/ExtractedMods/FS25_MachineBarn/machineBarn.xml
   ```
+
 - `backupFolder`
   Zielordner für die automatisch erstellten `placeables_bak_*.xml`. Bleibt der
   Wert leer, wird das Verzeichnis der aktiven Map-`placeables.xml` verwendet.
@@ -218,10 +219,11 @@ Vom Repository-Root ausführen:
 
 ## Troubleshooting
 
-- **`placeables.xml` ist gesperrt / lässt sich nicht speichern:**
+- **`placeables.xml` ist gesperrt / lässt sich nicht speichern:**  
   Editor schliessen, Datei im Editor/Explorer prüfen und gegebenenfalls aus dem Backup wiederherstellen.
-- **Rotation "stimmt nicht":**
+- **Rotation "stimmt nicht":**  
   Intern liefert `getWorldRotation()` Radiant; in der XML wird in Grad geschrieben → sicherstellen, dass umgerechnet wird.
+
 ---
 
 ## Lizenz / Nutzung
