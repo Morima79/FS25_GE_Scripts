@@ -409,7 +409,6 @@ local function visitMarkedPreviews(node, callback, isLegacy)
         end
     elseif M79Utils.toBool(getUserAttribute(node, "mptPreviewOnly")) and node ~= MPTPreviewManager.getTemporaryRoot() then
         callback(node, false)
-        return
     end
 
     for i = 0, getNumOfChildren(node) - 1 do
@@ -418,10 +417,10 @@ local function visitMarkedPreviews(node, callback, isLegacy)
 end
 
 function MPTPreviewManager.iteratePreviewNodes(callback, includeLegacy)
-    local root = MPTPreviewManager.getTemporaryRoot()
-    if root ~= nil then
-        visitMarkedPreviews(root, callback, false)
-    end
+    -- Auxiliary previews such as husbandry fences may live below their real
+    -- preplaced object so they inherit its transform. Scan the complete scene
+    -- instead of limiting discovery to the global temporary root.
+    visitMarkedPreviews(getRootNode(), callback, false)
 
     if includeLegacy then
         local legacyRoot = MPTPreviewManager.getLegacyRoot()
@@ -473,6 +472,13 @@ function MPTPreviewManager.remapPreviewRuntimeKeys(placeablesByUniqueId)
     MPTPreviewManager.iteratePreviewNodes(function(node)
         local uniqueId = MPTPreviewManager.getPreviewAttribute(node, "uniqueId")
         local currentRuntimeKey = MPTPreviewManager.getPreviewAttribute(node, "runtimeKey")
+        if string.isNilOrWhitespace(uniqueId) and string.endsWith(currentRuntimeKey or "", auxiliarySuffix) then
+            local owner = getParent(node)
+            while isValidNode(owner) and string.isNilOrWhitespace(uniqueId) do
+                uniqueId = MPTPreviewManager.getPreviewAttribute(owner, "uniqueId")
+                owner = getParent(owner)
+            end
+        end
         local entry = not string.isNilOrWhitespace(uniqueId)
             and placeablesByUniqueId ~= nil
             and placeablesByUniqueId[uniqueId]
@@ -497,6 +503,31 @@ function MPTPreviewManager.remapPreviewRuntimeKeys(placeablesByUniqueId)
 end
 
 function MPTPreviewManager.clearTemporaryRoot()
+    local embeddedPreviews = {}
+    MPTPreviewManager.iteratePreviewNodes(function(node)
+        local root = MPTPreviewManager.getTemporaryRoot()
+        local current = node
+        local insideTemporaryRoot = false
+        while current ~= nil and current ~= 0 do
+            if current == root then
+                insideTemporaryRoot = true
+                break
+            end
+            current = getParent(current)
+        end
+        if not insideTemporaryRoot then
+            table.insert(embeddedPreviews, node)
+        end
+    end, false)
+    for _, node in ipairs(embeddedPreviews) do
+        if isValidNode(node) then
+            if type(excludeFromSave) == "function" then
+                excludeFromSave(node, false)
+            end
+            delete(node)
+        end
+    end
+
     local dynamicGroups = {}
     local function collectDynamicGroups(node)
         if not isValidNode(node) then
@@ -523,7 +554,7 @@ function MPTPreviewManager.clearTemporaryRoot()
 
     local root = MPTPreviewManager.getTemporaryRoot()
     if root == nil then
-        return true, 0
+        return true, #embeddedPreviews
     end
     if not M79Utils.toBool(getUserAttribute(root, "mptTemporary")) then
         return false, 0
@@ -534,5 +565,5 @@ function MPTPreviewManager.clearTemporaryRoot()
         excludeFromSave(root, false)
     end
     delete(root)
-    return true, count
+    return true, count + #embeddedPreviews
 end

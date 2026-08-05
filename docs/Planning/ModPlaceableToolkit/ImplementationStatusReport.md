@@ -1,6 +1,6 @@
 # ModPlaceableToolkit – Implementations-Statusbericht
 
-Stand: 2026-08-04
+Stand: 2026-08-05
 
 ## Kurzfazit
 
@@ -21,6 +21,8 @@ Die neuen kleinen Vorschlagspunkte sind im Code umgesetzt und im GE bestätigt: 
 Priorität C der Codekontrolle ist am 2026-08-01 umgesetzt. `FeatureTransferAnalysis.md` und `ImplementationPlan.md` sind ausdrücklich als historische Grundlagen gekennzeichnet; aktueller Funktions- und Teststatus wird weiterhin nur in diesem Bericht und in `ManualTestChecklist.md` geführt. `Test-ModPlaceableToolkitReferences.ps1` prüft automatisiert alle öffentlichen Toolkit-Funktionen auf statische Referenzen und schützt ereignisgesteuerte UI-Callbacks sowie GE-Hooks über eine explizite, auf veraltete Einträge geprüfte Allowlist.
 
 Die Zauntransform-Erweiterung vom 2026-08-04 ist nach mehreren gezielten GE-Teilläufen vollständig abgenommen. Der finale Lauf bestätigte Einzelpunkt- und Ganzzaun-Speicherung, Geometrie-Refresh, Gate-Rotation, Umrandung, Reload-Schutz, Löschen ohne falsche Fencepoint-Bewegungen, vollständigen Stallzaun-Root-Reset, automatische X-/Z-Bereinigung von Root und Joint-Nodes sowie den direkten Fence-Save ohne redundante Bestätigung. Der anschliessende Smoke-Test bestand sauber mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`; die frühere rote `$data/placeables/wholeFence.xml`-Fixture-Meldung trat nicht mehr auf. T42 ist damit abgeschlossen.
+
+Die Optimierung vom 2026-08-05 ist vollständig abgenommen. Im dritten T43-Lauf wurden sämtliche manuellen Prüfungen erfolgreich bestätigt, darunter der Stall- und Gate-X-/Z-Reset sowie das gemeinsame ausgewählte Speichern von Stall und Stallzaun. Stallzaun-Vorschauen werden direkt unter dem zugehörigen Stallobjekt als temporäre, vom I3D-Speichern ausgeschlossene Unterhierarchie geladen und übernehmen ausschliesslich dessen Gesamttransform. Dies gilt auch für Tierhaltungen, die erst über `Import Savegame` als temporäre Placeable-Vorschau geladen wurden. Normale Gates werden als vollständige starre `gate_###`-Einheit ausgewählt, verschoben und um Y gedreht; Breite und Skalierung bleiben geschützt. Eine reale Pferdeweide belegte zusätzlich, dass das Spiel benachbarte Zaunkoordinaten mit 7 mm Abstand speichern kann; nur die Kettenvalidierung verwendet deshalb eine Toleranz von knapp 1 cm, während Änderungs- und Speichervergleiche millimetergenau bleiben. Nach der Korrektur des lokalen Testkontexts bestand der abschliessende Smoke-Test mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`. T43 ist damit abgeschlossen.
 
 ## Gesamtstatus
 
@@ -161,13 +163,14 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - T40: **am 2026-08-03 vollständig bestanden** – Joint- und Startpunktrotation, normale `mptPreview_*`-Root-Ausrichtung sowie die lokale `fenceGeometry`-Position `0 0 0` wurden manuell bestätigt. Nach der Korrektur des synthetischen Preview-Parent-Fixtures bestanden zwei vollständige Smoke-Testläufe mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 - T41: **am 2026-08-03 vollständig bestanden** – Stallzäune verwenden denselben lokalen Preview-Root-, Rotations- und `fenceGeometry`-Aufbau wie normale Zäune; die abweichenden Sperren für Ganzzaun-Verschiebung, offene Endpunkte und Gate-Punkte blieben wirksam. Der Smoke-Test bestand mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
 - T42: **am 2026-08-04 vollständig bestanden** – Normale Ganzzaun- und Einzelpunktänderungen, Gate-Rotation, Geometrie und Umrandung, Reload-/Delete-Schutz, Stallzaun-Resets, automatische Root-/Joint-X-/Z-Bereinigung und direkter Fence-Save wurden im GE bestätigt. Der finale Smoke-Test bestand sauber mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- T43: **am 2026-08-05 vollständig bestanden** – Stallobjekt-gebundene Zaunvorschau, importierte Pferdeweide, gemeinsame Stall-/Zauntransformation, ausgewähltes Speichern, starre Gate-Auswahl sowie Stall- und Gate-X-/Z-Reset wurden bestätigt. Nach der Fixture-Korrektur bestand der abschliessende Smoke-Test mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 - Abschliessender Real-Map-Regressionstest: **am 2026-07-30 vollständig bestanden** – alle dokumentierten Lade-, `deletedNodes`-, Terrain-, Backup-, Fehlerisolations-, Clear-, Save-/Neustart-, Validierungs- und XML-Diff-Prüfungen waren erfolgreich.
 
 ## Offene Punkte und Risiken
 
 ### Priorität A – vor Version 1
 
-- Keine offenen Punkte aus T35–T41 oder dem bisherigen abschliessenden Real-Map-Regressionstest.
+- Keine offenen Punkte aus T35–T43 oder dem bisherigen abschliessenden Real-Map-Regressionstest.
 
 ### Priorität B – UX und Robustheit
 

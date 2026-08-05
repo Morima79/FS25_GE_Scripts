@@ -234,13 +234,20 @@ function MPTTest:testSyntheticCacheClassification()
     xmlFile:setString("placeables.placeable(7).riceField.fields.field(1).v(0)", "30 40")
     xmlFile:setString("placeables.placeable(7).riceField.fields.field(1).v(1)", "30 60")
     xmlFile:setString("placeables.placeable(7).riceField.fields.field(1).v(2)", "10 60")
+    setEntry(8, {uniqueId = "mptGameToleranceFence", filename = "$data/placeables/fence.xml"})
+    xmlFile:setString("placeables.placeable(8).newFence.segment(0)#start", "0 0 0")
+    xmlFile:setString("placeables.placeable(8).newFence.segment(0)#end", "2 0 0")
+    xmlFile:setString("placeables.placeable(8).newFence.segment(0)#id", "GATE")
+    xmlFile:setString("placeables.placeable(8).newFence.segment(1)#start", "2.007 0 0")
+    xmlFile:setString("placeables.placeable(8).newFence.segment(1)#end", "4 0 0")
+    xmlFile:setString("placeables.placeable(8).newFence.segment(1)#id", "SEGMENT")
     xmlFile:save()
     xmlFile:delete()
 
     local ok, err = pcall(function()
         local result, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
         assertTrue(loaded, "Temporary placeables.xml was not loaded")
-        assertEqual(#result.placeablesCache, 8, "Cache entry count differs from XML")
+        assertEqual(#result.placeablesCache, 9, "Cache entry count differs from XML")
         assertEqual(result.placeablesCache[1].sourceType, "basegame", "Basegame source classification failed")
         assertEqual(result.placeablesCache[1].customImageFilename, "$mapdir$/textures/mptTest.dds", "customImage filename was not read")
         assertEqual(result.placeablesCache[2].sourceType, "map", "Map source classification failed")
@@ -283,6 +290,7 @@ function MPTTest:testSyntheticCacheClassification()
         assertEqual(riceFieldEntry.riceFields[1].vertices[1].z, -20, "RiceField vertex Z was not read")
         assertEqual(riceFieldEntry.riceFields[2].worldHeight, 60, "Second RiceField worldHeight was not read")
         assertEqual(#riceFieldEntry.riceFields[2].vertices, 3, "Second RiceField vertex count differs from XML")
+        assertTrue(result.placeablesCache[9].fenceSegmentChainValid, "Game-authored 7 mm fence connection tolerance was rejected")
     end)
 
     if fileExists(filename) then
@@ -1287,7 +1295,7 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         entry.fenceControlPoints[3].position = "5.250 0.000 0.000"
         local gateWidthSaved, gateWidthError = toolkit:saveFencePointsToXml(entry, false)
         assertTrue(not gateWidthSaved, "Fence-point save accepted a changed gate width")
-        assertTrue(tostring(gateWidthError):find("same offset", 1, true) ~= nil, "Gate-width diagnostic is missing")
+        assertTrue(tostring(gateWidthError):find("width", 1, true) ~= nil, "Gate-width diagnostic is missing")
         entry.fenceControlPoints[3].position = "5.000 0.000 0.000"
 
         local husbandryEntry = cache.placeablesCache[2]
@@ -1672,12 +1680,26 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         assertEqual(MPTPreviewManager.getPreviewAttribute(preview, "placeablesXmlIndex"), 1, "Surviving preview retained its stale XML index")
         removeUserAttribute(preview, "mpt02_runtimeKey")
 
+        local auxiliaryPreview = createTransformGroup("mptPreview_Lifecycle Husbandry Fence")
+        link(preview, auxiliaryPreview)
+        MPTPreviewManager.applyPreviewAttributes(auxiliaryPreview, {
+            runtimeKey = "placeable:1:husbandryFence",
+            sourceType = "basegame",
+            metadataEditable = false
+        })
+        setUserAttribute(auxiliaryPreview, "mptAuxiliaryPreview", UserAttributeType.BOOLEAN, true)
+        local nestedRemapped = MPTPreviewManager.remapPreviewRuntimeKeys({
+            mptLifecycleTest = {runtimeKey = "placeable:4", index = 4}
+        })
+        assertEqual(nestedRemapped, 2, "Nested husbandry-fence runtime keys were not remapped with their owner")
+
         toolkit:refreshPreviewNodeIndex()
         assertEqual(toolkit.previewNodesByUniqueId.mptLifecycleTest, preview, "Preview index was not updated")
+        assertEqual(toolkit.previewNodesByRuntimeKey["placeable:4:husbandryFence"], auxiliaryPreview, "Nested husbandry-fence preview was not indexed")
 
         local cleared, removedCount = MPTPreviewManager.clearTemporaryRoot()
         assertTrue(cleared, "Temporary root could not be cleared")
-        assertEqual(removedCount, 1, "Unexpected number of removed previews")
+        assertEqual(removedCount, 2, "Unexpected number of removed previews")
         assertTrue(MPTPreviewManager.getTemporaryRoot() == nil, "Temporary root still exists after clear")
         assertTrue(entityExists(sentinel), "Clear removed a real preplaced sentinel")
     end)
@@ -2692,7 +2714,7 @@ function MPTTest:testAuxiliarySceneNodesAreHidden()
     if not ok then error(err, 0) end
 end
 
-function MPTTest:testFenceControlPointModel()
+function MPTTest:testFenceControlPointModel(toolkitClass)
     assertTrue(MPTFencePreview ~= nil, "MPTFencePreview is not loaded")
     assertEqual(MPTFencePreview.resolveTerrainHeight(nil, 2, 3, 7), 7, "Missing terrain did not retain the XML height")
     local sampledHeight = MPTFencePreview.resolveTerrainHeight(123, 2, 3, 7, function(terrainNode, x, y, z)
@@ -2753,6 +2775,14 @@ function MPTTest:testFenceControlPointModel()
         rotatedGatePending
     )
     assertTrue(rotatedGateValid, "Whole-fence rotation did not preserve a valid gate: " .. tostring(rotatedGateError))
+    rotatedGatePoints[3].wholeFenceMovePending = false
+    rotatedGatePoints[4].wholeFenceMovePending = false
+    local rigidGateValid, rigidGateError = MPTFencePreview.validatePendingGateTranslations(
+        {fenceControlPoints = rotatedGatePoints},
+        false,
+        {rotatedGatePoints[3], rotatedGatePoints[4]}
+    )
+    assertTrue(rigidGateValid, "Rigid gate rotation did not preserve a valid gate: " .. tostring(rigidGateError))
 
     local rotationSegments = {
         {id = "panel", start = "0 0 0", ["end"] = "0 0 2"},
@@ -2790,6 +2820,22 @@ function MPTTest:testFenceControlPointModel()
     assertTrue(math.abs(rotationX) < 0.001 and math.abs(rotationY - math.pi * 0.25) < 0.001 and math.abs(rotationZ) < 0.001, "Fence-point rotation was not restored from its expected transform")
     assertEqual(M79Utils.fmtPos(rotationPointX, rotationPointY, rotationPointZ), "4.000 5.000 6.000", "Fence-point tilt reset changed its position")
     delete(rotationNode)
+
+    local gateTiltNode = createTransformGroup("MPT_GateTiltReset")
+    local gateTiltStart = createTransformGroup("MPT_GateTiltStart")
+    local gateTiltEnd = createTransformGroup("MPT_GateTiltEnd")
+    link(gateTiltNode, gateTiltStart)
+    link(gateTiltNode, gateTiltEnd)
+    setUserAttribute(gateTiltNode, "mptFenceGateControl", UserAttributeType.BOOLEAN, true)
+    setWorldRotation(gateTiltNode, 0.2, 0.35, -0.15)
+    local gateTiltEntry = {fenceControlPoints = {
+        {node = gateTiltStart, gateSegmentIndex = 1},
+        {node = gateTiltEnd, gateSegmentIndex = 1}
+    }}
+    assertEqual(MPTFencePreview.resetGateTilts(gateTiltEntry, false), 1, "Complete gate X/Z rotation was not reset")
+    local gateUpX, gateUpY, gateUpZ = localDirectionToWorld(gateTiltNode, 0, 1, 0)
+    assertTrue(math.abs(gateUpX) < 0.001 and math.abs(gateUpY - 1) < 0.001 and math.abs(gateUpZ) < 0.001, "Reset gate is still physically tilted")
+    delete(gateTiltNode)
 
     local movedPointWrapper = createTransformGroup("MPT_FencePointSelectionIndependentWrapper")
     local movedPointNode = createTransformGroup("MPT_FencePointSelectionIndependentTest")
@@ -2882,6 +2928,21 @@ function MPTTest:testFenceControlPointModel()
     local husbandryRx, husbandryRy, husbandryRz = getRotation(wrapper)
     assertEqual(M79Utils.fmtPos(husbandryX, husbandryY, husbandryZ), "20.000 0.000 30.000", "Husbandry preview translation was not restored")
     assertTrue(math.abs(husbandryRx) < 0.001 and math.abs(husbandryRy - anchor.rotationY) < 0.001 and math.abs(husbandryRz) < 0.001, "Husbandry preview rotation was not restored")
+    local husbandryParent = createTransformGroup("MPT_HusbandryParentTransform")
+    local husbandryChild = createTransformGroup("MPT_HusbandryChildPreview")
+    link(husbandryParent, husbandryChild)
+    setWorldTranslation(husbandryChild, 20, 0, 30)
+    setWorldRotation(husbandryChild, 0, anchor.rotationY, 0)
+    assertTrue(MPTFencePreview.getWholeFenceMove(husbandryChild, true, true) == nil, "Initial husbandry child transform was not captured")
+    setTranslation(husbandryParent, 3, 1, -2)
+    setRotation(husbandryParent, 0.2, 0.25, -0.1)
+    local parentMove, parentMoveError = MPTFencePreview.getWholeFenceMove(husbandryChild, true, true)
+    assertTrue(parentMove ~= nil and parentMoveError == nil, "Husbandry parent transform was not detected")
+    local parentUpX, parentUpY, parentUpZ = localDirectionToWorld(husbandryParent, 0, 1, 0)
+    assertTrue(math.abs(parentUpX) < 0.001 and math.abs(parentUpY - 1) < 0.001 and math.abs(parentUpZ) < 0.001, "Stall parent X/Z rotation was not reset")
+    local childLocalX, childLocalY, childLocalZ = getTranslation(husbandryChild)
+    assertEqual(M79Utils.fmtPos(childLocalX, childLocalY, childLocalZ), "20.000 0.000 30.000", "Husbandry child local translation changed with its parent")
+    delete(husbandryParent)
     setRotation(wrapper, 0, anchor.rotationY + 0.1, 0)
     local rotatedMove, rotatedMoveError = MPTFencePreview.getWholeFenceMove(wrapper, false, true)
     assertTrue(rotatedMove ~= nil and rotatedMoveError == nil, "Whole-fence Y rotation was not detected")
@@ -2919,11 +2980,32 @@ function MPTTest:testFenceControlPointModel()
     assertEqual(wholeFenceEntry.fenceSegments[1].start, "1.000 2.000 3.000", "Whole-fence start was not translated")
     assertEqual(wholeFenceEntry.fenceSegments[3]["end"], "7.000 2.000 3.000", "Whole-fence end was not translated")
     assertEqual(#MPTFencePreview.getPendingXmlPoints(wholeFenceEntry, false), 4, "Whole-fence translation omitted locked control points")
-    local rejectedStage, rejectedStageError = MPTFencePreview.stageFenceFromScene(wholeFenceEntry, sceneWrapper, true, true)
-    assertTrue(rejectedStage == nil and tostring(rejectedStageError):find("only supported for normal newFence", 1, true) ~= nil, "Husbandry whole-fence translation was staged")
+    wholeFenceEntry.husbandryFenceSegmentChainValid = true
+    wholeFenceEntry.husbandryFenceSegments = wholeFenceEntry.fenceSegments
+    wholeFenceEntry.husbandryFenceControlPoints = wholeFenceEntry.fenceControlPoints
+    local husbandryStage, husbandryStageError = MPTFencePreview.stageFenceFromScene(wholeFenceEntry, sceneWrapper, true, true)
+    assertTrue(husbandryStage ~= nil and husbandryStageError == nil, "Husbandry parent-driven translation was not staged")
     wholeFenceEntry.fenceSegmentChainValid = false
-    rejectedStage, rejectedStageError = MPTFencePreview.stageFenceFromScene(wholeFenceEntry, sceneWrapper, false, true)
+    local rejectedStage, rejectedStageError = MPTFencePreview.stageFenceFromScene(wholeFenceEntry, sceneWrapper, false, true)
     assertTrue(rejectedStage == nil and tostring(rejectedStageError):find("segment chain is invalid", 1, true) ~= nil, "Invalid normal-fence chain was translated")
+
+    local selectedFilterEntry = {runtimeKey = "placeable:selected", husbandryFenceControlPoints = {{index = 1}}}
+    local unrelatedFilterEntry = {runtimeKey = "placeable:other", husbandryFenceControlPoints = {{index = 2}}}
+    local filteredChanges = toolkitClass.filterUnsavedPreviewChanges({}, {
+        transforms = {{entry = selectedFilterEntry}, {entry = unrelatedFilterEntry}},
+        metadata = {{entry = unrelatedFilterEntry}},
+        pendingFenceGroups = {},
+        movedFenceGroups = {},
+        movedWholeFenceGroups = {
+            {entry = selectedFilterEntry, auxiliary = true},
+            {entry = unrelatedFilterEntry, auxiliary = true}
+        },
+        fenceTransformErrors = {}
+    }, selectedFilterEntry)
+    assertEqual(#filteredChanges.transforms, 1, "Selected-stall save retained an unrelated transform")
+    assertEqual(#filteredChanges.metadata, 0, "Selected-stall save retained unrelated metadata")
+    assertEqual(#filteredChanges.movedWholeFenceGroups, 1, "Selected-stall save retained an unrelated fence transform")
+    assertEqual(filteredChanges.fencePointChangeCount, 1, "Selected-stall fence-point count differs")
     delete(sceneWrapper)
 end
 
@@ -3010,7 +3092,7 @@ function MPTTest:start()
         return self:testPreplacedParentValidation()
     end)
     self:run("Fence control-point model and locks", function()
-        return self:testFenceControlPointModel()
+        return self:testFenceControlPointModel(toolkitClass)
     end)
     self:run("Runtime keys and preplaced Scenegraph detection", function()
         return self:testPreplacedScenegraphIndex(toolkit)

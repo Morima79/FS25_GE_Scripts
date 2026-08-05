@@ -1249,6 +1249,48 @@ ________________________________________________________________________________
 
 ________________________________________________________________________________
 
+## T43 – Stallobjekt-gebundene Zaunvorschau und starre Gate-Auswahl
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- [x] Einen echten Preplaced-Stall mit `husbandryFence`, eine über `Import Savegame` übernommene Tierhaltung mit Stallzaun und einen normalen `newFence` mit mindestens einem Gate laden.
+- [x] Vor dem Test einen Diff-Ausgangspunkt der Map-I3D und der `placeables.xml` bereitstellen.
+
+Durchführung:
+
+- [x] Im Scenegraph prüfen, dass `mptPreview_* Fence` direkt unter dem Stallobjekt liegt, `mptTemporary=true` trägt und vom I3D-Speichern ausgeschlossen ist.
+- [x] Prüfen, dass auch der Stallzaun der importierten Tierhaltung direkt unter deren temporärem `mptPreview_*`-Placeable geladen und über den Runtime-Key `placeable:*:husbandryFence` gefunden wird.
+- [x] Das Stallobjekt deutlich verschieben und um die Y-Achse drehen; Stall, Zaungeometrie, Start-, End- und Verbindungspunkte beobachten.
+- [x] Startpunkt, Endpunkt und internen Stallzaun-Preview-Root einzeln zu verschieben und zu drehen versuchen; danach `Update Fence Preview` und `Save All Changes` ausführen.
+- [x] Den Stallobjekt-Transform mit `Save All Changes` übernehmen, die `husbandryFence.fence.segment(*)#start/#end`-Werte prüfen und anschliessend XML sowie Vorschauen neu laden.
+- [x] Beim normalen Zaun ein komplettes `gate_###` im Viewport oder Scenegraph auswählen, verschieben und um Y drehen; danach zuerst `Update Fence Preview` und anschliessend `Save Selected Changes` ausführen.
+- [x] Beim Gate zusätzlich Skalierung sowie eine X- oder Z-Neigung versuchen und den Schutzpfad prüfen.
+- [x] `Clear Preview Nodes`, Map-Save und GE-Neustart ausführen; danach Stallobjekt und gespeicherte Gate-Position erneut kontrollieren.
+- [x] `Lua/Testing/Test.lua` ausführen und das GE-Log ab Testbeginn auf neue Lua-Fehler prüfen.
+
+Erwartetes Ergebnis:
+
+- [x] Die Stallzaun-Vorschau ist eine temporäre Unterhierarchie des Stallobjekts und folgt dessen Verschiebung sowie Y-Rotation vollständig und deckungsgleich.
+- [x] Start, Ende, gesperrte Punkte und interner Stallzaun-Preview-Root lassen sich nicht als eigenständige gültige Änderung übernehmen; eindeutige innere Nicht-Gate-Verbindungspunkte bleiben wie bisher bearbeitbar.
+- [x] Nach dem Speichern enthalten alle betroffenen Stallzaun-Segmentseiten die transformierten Weltkoordinaten; Reload erzeugt keine erneute Scheinspeicherung.
+- [x] Das komplette normale Gate ist als eine Einheit auswählbar, verschiebbar und um Y drehbar; Geometrie und beide Endpunkte bleiben deckungsgleich und die Gate-Breite bleibt unverändert.
+- [x] Gate-Skalierung, X-/Z-Neigung und einzelne Endpunktmanipulationen werden abgelehnt oder auf den gültigen starren Zustand zurückgesetzt.
+- [x] `Clear Preview Nodes` entfernt auch den eingebetteten temporären Stallzaun, ohne das echte Stallobjekt zu löschen; Map-Save und GE-Neustart hinterlassen keinen temporären Node.
+- [x] Der Smoke-Test besteht vollständig und im relevanten GE-Log treten keine neuen Lua-Laufzeitfehler auf.
+
+Bemerkungen:
+
+- Erster Import-Teillauf am 2026-08-05 fehlgeschlagen: Die importierte Pferdeweide `placeable:96` wurde als temporäres Placeable geladen, ihr Stallzaun jedoch wegen des fehlenden Preplaced-Matches abgelehnt. Zusätzlich meldete die Validierung die unverändert aus dem Savegame stammende Differenz von 7 mm zwischen `segment(0)#end` und `segment(1)#start` als gebrochene Segmentkette.
+- Der Lader akzeptiert danach auch temporäre Placeable-Parents, die verschachtelte Preview-Indexierung wurde ergänzt und ausschliesslich die Kettenvalidierung auf eine Toleranz von knapp 1 cm angepasst. Der GE-Nachtest ist offen.
+- Zweiter Teillauf: Die importierte Pferdeweide und ihr Stallzaun wurden vollständig geladen (`6` Stallzäune, `0` fehlgeschlagen), Reload meldete `59` geladene Vorschauen und die Validierung `0 Fehler, 0 Warnungen`. Der Smoke-Test bestand mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Nicht erfüllt waren das automatische Zurücksetzen einer X-/Z-Neigung am Gate beziehungsweise Stall und das Mitspeichern der Stallzaun-Verschiebung über `Save Selected Changes` am Stallobjekt.
+- Gate- und Stall-X-/Z-Reset sowie der auf den ausgewählten Stall begrenzte gemeinsame Placeable-/Stallzaun-Speicherpfad sind nachkorrigiert. Der abschliessende Nachtest ist offen.
+- Dritter Lauf: Alle manuellen T43-Prüfungen wurden am 2026-08-05 erfolgreich bestätigt. Das Log belegt insbesondere den automatischen Stall-X-/Z-Reset und den Reset eines vollständigen Gates. Der Smoke-Test endete jedoch mit `29 bestanden, 1 fehlgeschlagen, 0 übersprungen`: Das neue Auswahlfilter-Fixture verwendete in `Test.lua:2994` den im lokalen GE-Skript-Namespace nicht verfügbaren Namen `ModPlaceableToolkit`. Der Test verwendet nun die vom Testläufer aufgelöste Toolkit-Klasse; nur dessen Wiederholung ist noch offen.
+- Abschliessender Nachtest am 2026-08-05 erfolgreich: Nach der Fixture-Korrektur endete der vollständige Smoke-Test mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`. T43 ist damit zusammen mit den zuvor bestätigten manuellen Prüfungen vollständig bestanden.
+
+________________________________________________________________________________
+
 ## Abschliessender Real-Map-Regressionstest
 
 Status: [x] bestanden  [ ] fehlgeschlagen
@@ -1277,7 +1319,7 @@ ________________________________________________________________________________
 
 ## Abschluss
 
-- Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
-- Offene Fehler/Tickets: T42 ist noch nicht im GE abgenommen.
-- Nächster Schritt: T42 ausführen und die bestätigten Resultate dokumentieren.
+- Gesamtergebnis: [x] freigegeben  [ ] Nacharbeit erforderlich
+- Offene Fehler/Tickets: Keine.
+- Nächster Schritt: Keine weitere Nachprüfung für T43 erforderlich.
 - Unterschrift/Datum: __________________________________________________________
