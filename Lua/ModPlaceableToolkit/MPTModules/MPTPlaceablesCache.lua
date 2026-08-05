@@ -7,6 +7,7 @@
 MPTPlaceablesCache = {}
 
 local isBlank = M79Utils.isBlank
+local FENCE_CONNECTION_TOLERANCE = 0.01
 
 local function addIssue(result, severity, code, entry, message)
     table.insert(result.validationIssues, {
@@ -36,9 +37,9 @@ local function positionsMatch(left, right)
     local leftX, leftY, leftZ = M79Utils.parseVec3(left)
     local rightX, rightY, rightZ = M79Utils.parseVec3(right)
     return leftX ~= nil and rightX ~= nil
-        and math.abs(leftX - rightX) < 0.001
-        and math.abs(leftY - rightY) < 0.001
-        and math.abs(leftZ - rightZ) < 0.001
+        and math.abs(leftX - rightX) < FENCE_CONNECTION_TOLERANCE
+        and math.abs(leftY - rightY) < FENCE_CONNECTION_TOLERANCE
+        and math.abs(leftZ - rightZ) < FENCE_CONNECTION_TOLERANCE
 end
 
 local function validateFenceSegmentChain(result, entry, segments, label, code)

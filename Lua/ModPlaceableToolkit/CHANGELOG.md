@@ -2,6 +2,20 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-05
+
+- **Changed:** Der abschliessende T43-Nachtest bestätigte nach der Fixture-Korrektur alle `30` Smoke-Tests ohne Fehler oder übersprungene Tests. Zusammen mit den zuvor erfolgreichen manuellen Stallzaun-, Gate-, Reset- und Selected-Save-Prüfungen ist T43 vollständig abgenommen.
+- **Fixed:** Der ausgewählte Stall-Speichertest verwendet die vom Testläufer aufgelöste Toolkit-Klasse statt des im lokalen GE-Skript-Namespace nicht verfügbaren globalen Namens. Damit prüft das Fixture den Auswahlfilter ohne `attempt to index nil with 'filterUnsavedPreviewChanges'`.
+- **Fixed:** X-/Z-Neigungen kompletter `gate_###`-Nodes und des Stallobjekts werden vor Update, Unsaved-Prüfung oder Speichern automatisch auf `0 / Y / 0` normalisiert; Position und physisch ermittelte Y-Rotation bleiben erhalten.
+- **Changed:** `Save Selected Changes` speichert beim ausgewählten Stallobjekt dessen Transform und Metadaten zusammen mit allen zugehörigen Stallzaun-Verschiebungen in derselben atomaren XML-Transaktion. Die Auswahlbegrenzung verhindert dabei das Mitspeichern anderer veränderter Placeables oder Zäune.
+- **Fixed:** Über `Import Savegame` neu übernommene Tierhaltungen mit `husbandryFence` verwenden nun ihr geladenes temporäres Placeable als Parent der Stallzaun-Vorschau; ein echtes Preplaced-Scenegraph-Match ist dafür nicht mehr erforderlich.
+- **Fixed:** Die reine Segmentketten-Validierung akzeptiert die in realen Spielständen beobachtete Rundungsabweichung von bis zu knapp einem Zentimeter. Die millimetergenaue Erkennung tatsächlicher Punktänderungen bleibt unverändert, und getrennte Koordinaten werden beim Gesamttransform nicht zusammengezogen.
+- **Fixed:** Preview-Indexierung und Runtime-Key-Neuzuordnung traversieren auch temporäre Placeable-Vorschauen weiter, damit darin eingebettete Stallzaun-Vorschauen über ihren eigenen Runtime-Key gefunden, nach XML-Indexverschiebungen neu zugeordnet, gespeichert und entfernt werden können.
+- **Changed:** Stallzaun-Vorschauen werden als ausgeschlossene temporäre Unterhierarchie direkt am zugehörigen Stallobjekt erstellt. Verschieben und Y-Drehen des Stallobjekts transformiert dadurch Stall und Zaun gemeinsam; die resultierenden Weltkoordinaten aller Start-, End- und Verbindungspunkte werden über den bestehenden atomaren Fence-Speicherpfad übernommen.
+- **Fixed:** Der interne Stallzaun-Preview-Root sowie gesperrte Start-, End-, Gate- und Unterbruchpunkte bleiben einzeln geschützt. Zulässig ist nur der geerbte Gesamttransform des Stallobjekts; direkte Root-Manipulationen werden auf den gespeicherten lokalen Transform zurückgesetzt.
+- **Changed:** Normale Gates besitzen einen auswählbaren starren `gate_###`-Transform mit Geometrie und beiden Kontrollpunkten. Das komplette Gate kann verschoben oder um die Y-Achse gedreht werden, während Skalierung, Neigung und Breitenänderungen weiterhin abgelehnt werden.
+- **Fixed:** Vorschau-Indexierung, gezieltes Löschen und `Clear Preview Nodes` berücksichtigen nun auch temporäre Hilfsvorschauen ausserhalb des globalen Toolkit-Roots.
+
 ## 2026-08-04
 
 - **Changed:** Normale `newFence`-Vorschauen können als Ganzes verschoben und um die Y-Achse gedreht werden. Einzelpunkt- und Ganzzaun-Speicherung verwenden denselben direkten Pfad: aktuelle Weltpositionen der erlaubten Steuerpunkt-Nodes werden ohne erneute Transformberechnung den angrenzenden XML-Segmentseiten zugeordnet.
