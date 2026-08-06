@@ -1345,9 +1345,27 @@ Ergebnis:
 
 ________________________________________________________________________________
 
+## T46 – Skalierung und Laufzeit
+
+- [x] Toolkit auf der aktuellen Testkarte öffnen; bestehende normale und eingebettete Stallzaun-Vorschauen werden ohne Duplikate erkannt.
+- [x] `Reload XML Data` ausführen; Preplaced-Objekte bleiben den richtigen XML-Einträgen zugeordnet und die Auswahl bleibt funktionsfähig.
+- [x] `Validate` ausführen; Preview-Anzahl und Befunde bleiben korrekt und werden nicht doppelt ausgegeben.
+- [x] Einen normalen Zaun verschieben und um Y drehen; die türkisfarbene Umrandung folgt weiterhin exakt der Vorschau.
+- [x] `Clear All Previews` entfernt normale und eingebettete Vorschauen mit korrekter Anzahl, ohne echte Preplaced- beziehungsweise Stall-Parents zu löschen.
+- [x] Smoke-Test mit geladenen Vorschauen ausführen; ausschliesslich der geschützte Lifecycle-Test darf erwartungsgemäss übersprungen werden.
+- [x] Nach `Clear All Previews` den Smoke-Test erneut ausführen; alle Tests bestehen ohne Fehler oder Übersprünge.
+- [x] Im relevanten GE-Log treten keine neuen Lua-Laufzeitfehler auf.
+- [x] Öffnen, Reload, Validate und Clear zeigen auf der Testkarte keine auffällige neue Verzögerung.
+
+Ergebnis:
+
+- Am 2026-08-06 vollständig bestanden. Der Benutzer bemerkte keine funktionale oder visuelle Regression und empfand die Abläufe eher als schneller. Mit geladenen Vorschauen endete der Smoke-Test bei `29 bestanden, 0 fehlgeschlagen, 1 übersprungen`; ausschliesslich der geschützte Lifecycle-Test wurde erwartet ausgelassen. Reload meldete `50 geladen, 44 vorhanden, 0 fehlgeschlagen`, Validate korrekt genau einen Fehler wegen `50` vorhandener temporärer Vorschauen und Clear entfernte diese `50` Vorschauen. Danach bestand der vollständige Smoke-Test mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Im relevanten Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [x] freigegeben  [ ] Nacharbeit erforderlich
 - Offene Fehler/Tickets: Keine.
-- Nächster Schritt: Keine weitere Nachprüfung für T45 erforderlich.
+- Nächster Schritt: Keine weitere Nachprüfung für T46 erforderlich.
 - Unterschrift/Datum: __________________________________________________________

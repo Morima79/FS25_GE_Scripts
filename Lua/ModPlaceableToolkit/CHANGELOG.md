@@ -4,6 +4,12 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-06
 
+- **Changed:** Die reale T46-Abnahme bestätigte die Skalierungs- und Laufzeitoptimierungen auf der Testkarte ohne wahrnehmbare Regression; Öffnen, Reload, Validate und Clear wirkten subjektiv eher schneller. Der Smoke-Test endete mit geladenen Vorschauen bei `29 bestanden, 0 fehlgeschlagen, 1` erwartetem Skip und nach dem Clear bei `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Reload meldete `50 geladen, 44 vorhanden, 0 fehlgeschlagen`, Clear entfernte `50` temporäre Vorschauen, und im relevanten Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
+- **Changed:** Preview-Indexierung und Runtime-Key-Neuzuordnung verwenden pro Refresh denselben Scenegraph-Fundbestand; Validierung und Clear vermeiden ebenfalls redundante vollständige Preview-Traversierungen.
+- **Changed:** Preplaced-Scenegraph-Zuordnung verwendet Indizes für `uniqueId` und normalisierte XML-Dateinamen statt einer vollständigen Kandidatensuche pro XML-Eintrag. Vorhandene Stallzaun-Vorschauen werden direkt über den Runtime-Key-Index gefunden.
+- **Changed:** Cache-Reloads prüfen jedes Mod-Verzeichnis nur einmal, merken auch fehlende Mod-Titel negativ und verwenden bereits aufgelöste Placeable-Definitionen im selben Ladezyklus erneut. Der initiale Preview-Load vermeidet einen unmittelbar vorausgehenden doppelten Index-Refresh.
+- **Changed:** Die per Frame gezeichnete Umrandung eines verschobenen Zauns transformiert Segmentkoordinaten direkt numerisch und vermeidet temporäre Segmenttabellen sowie Formatierungs- und erneute Parse-Schritte.
+- **Added:** Das Cache-Fixture prüft, dass mehrere Einträge desselben Mods nur eine Verzeichnisabfrage auslösen und trotzdem einzeln als fehlend markiert werden.
 - **Changed:** Zwei reale GE-Smoke-Läufe bestätigten die Fehlerkorrekturen: mit geladenen Vorschauen `29 bestanden, 0 fehlgeschlagen, 1` erwartungsgemäss übersprungen und nach dem Clear `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Der rootlose eingebettete Clear-Pfad entfernte genau eine temporäre Vorschau, und im relevanten Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
 - **Fixed:** `Clear All Previews` erreicht eingebettete Stallzaun-Vorschauen auch dann, wenn kein globaler temporärer Preview-Root existiert; der echte Stall-Parent bleibt erhalten.
 - **Fixed:** Der XML-Handle aus `getPreplacedConfigEntries()` wird nach dem Einlesen zuverlässig geschlossen.

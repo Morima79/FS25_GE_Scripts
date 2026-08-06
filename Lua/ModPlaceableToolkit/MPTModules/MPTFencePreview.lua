@@ -1103,7 +1103,26 @@ createSegmentGeometry = function(segment, nextSegment, data, nextData, segmentNo
     end
 end
 
-local function drawFenceSegment(segment, terrainNode, offsetX, offsetY, offsetZ)
+local function transformDrawPosition(x, y, z, move)
+    if move == nil then return x, y, z end
+    if move.originalX == nil or move.observedX == nil
+        or move.originalRotationY == nil or move.observedRotationY == nil then
+        return x + move.x, y + move.y, z + move.z
+    end
+    local dx, dz = x - move.originalX, z - move.originalZ
+    local originalCos, originalSin = math.cos(move.originalRotationY), math.sin(move.originalRotationY)
+    local localX = dx * originalCos - dz * originalSin
+    local localY = y - move.originalY
+    local localZ = dx * originalSin + dz * originalCos
+    local observedCos, observedSin = math.cos(move.observedRotationY), math.sin(move.observedRotationY)
+    return move.observedX + localX * observedCos + localZ * observedSin,
+        move.observedY + localY,
+        move.observedZ - localX * observedSin + localZ * observedCos
+end
+
+MPTFencePreview.transformDrawPosition = transformDrawPosition
+
+local function drawFenceSegment(segment, terrainNode, offsetX, offsetY, offsetZ, wrapperTransform)
     local sx, sy, sz = M79Utils.parseVec3(segment.start)
     local ex, ey, ez = M79Utils.parseVec3(segment["end"])
     if sx == nil or ex == nil then
@@ -1111,6 +1130,8 @@ local function drawFenceSegment(segment, terrainNode, offsetX, offsetY, offsetZ)
     end
     sx, sy, sz = sx + offsetX, sy + offsetY, sz + offsetZ
     ex, ey, ez = ex + offsetX, ey + offsetY, ez + offsetZ
+    sx, sy, sz = transformDrawPosition(sx, sy, sz, wrapperTransform)
+    ex, ey, ez = transformDrawPosition(ex, ey, ez, wrapperTransform)
     sy = resolveTerrainHeight(terrainNode, sx, sz, sy)
     ey = resolveTerrainHeight(terrainNode, ex, ez, ey)
     local dx, dz = ex - sx, ez - sz
@@ -1170,15 +1191,7 @@ function MPTFencePreview.drawEntry(toolkit, entry)
             }
         end
         for _, segment in ipairs(segments or {}) do
-            local displaySegment = segment
-            if wrapperTransform ~= nil then
-                displaySegment = {
-                    id = segment.id,
-                    start = transformPosition(segment.start, wrapperTransform),
-                    ["end"] = transformPosition(segment["end"], wrapperTransform)
-                }
-            end
-            drawFenceSegment(displaySegment, terrainNode, 0, 0, 0)
+            drawFenceSegment(segment, terrainNode, 0, 0, 0, wrapperTransform)
         end
     end
 end
