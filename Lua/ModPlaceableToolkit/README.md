@@ -57,6 +57,8 @@ Typische relevante Keys:
   D:/FS25/ModDevelopment/ExtractedMods/FS25_MachineBarn/machineBarn.xml
   ```
 
+  In der UI wird dieser Ordner als **Extracted Mod Folder** bezeichnet. `Select Mod Folder` erwartet den gemeinsamen Ordner, der die einzelnen entpackten Mod-Ordner enthält, nicht den Ordner eines einzelnen Mods. Nach der Auswahl zeigen Status und Konsole einen tatsächlichen Mod-Unterordner als Beispiel.
+
 - `backupFolder`
   Zielordner für die automatisch erstellten `placeables_bak_*.xml`. Bleibt der
   Wert leer, wird das Verzeichnis der aktiven Map-`placeables.xml` verwendet.
@@ -211,7 +213,7 @@ Vom Repository-Root ausführen:
 ## Hinweise für die Veröffentlichung der Map
 
 - `ModPlaceableToolkit_Temporary` dient nur als Editor-Vorschau und wird mit `excludeFromSave` geschützt.
-- Vor Release **Clear All Previews** ausführen. Erkannte Transform- und Fencepoint-Änderungen können zuvor direkt gespeichert werden; Verwerfen benötigt eine zweite Bestätigung.
+- Vor Release **Clear All Previews** ausführen. Ohne ungespeicherte Änderungen werden die Vorschauen direkt entfernt. Bei erkannten Transform-, Metadaten- oder Fencepoint-Änderungen fragt ein einzelner Dialog, ob vor dem Löschen gespeichert werden soll: `Yes` speichert und löscht, `No` verwirft und löscht. Gelöschte Vorschauen lassen sich mit `Reload XML Data` wieder aufbauen.
 - **Validate Data** muss anschliessend melden, dass keine temporären Vorschauen vorhanden sind.
 - Echte GIANTS-Preplaced-Nodes mit Präfix `preplaced_` werden nicht entfernt.
 

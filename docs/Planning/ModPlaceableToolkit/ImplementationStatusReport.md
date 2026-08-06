@@ -30,6 +30,8 @@ Die drei konkreten Fehler aus der Codekontrolle sind korrigiert und mit T45 im G
 
 Die Skalierungs- und Laufzeitprüfung vom 2026-08-06 hat die dominanten vermeidbaren Mehrfacharbeiten korrigiert. Preview-Indexierung und Runtime-Key-Remapping teilen einen Scenegraph-Fundbestand; Validierung und Clear reduzieren ihre vollständigen Preview-Traversierungen ebenfalls. Stallzaun-Vorschauen werden über den bestehenden Runtime-Key-Index statt mit einer vollständigen Scenegraph-Suche pro Stall gefunden. Die Preplaced-Zuordnung wurde von einer Kandidatensuche pro XML-Eintrag auf lineare Indizes für `uniqueId` und Dateiname umgestellt. Cache-Reload und initialer Preview-Load vermeiden wiederholte Mod-Verzeichnisprüfungen, negative Mod-Titel-Auflösungen, Placeable-Definitionen und einen doppelten initialen Index-Refresh. Die per Frame gezeichnete Zaunumrandung transformiert verschobene Segmente direkt numerisch, ohne temporäre Segmenttabellen und Koordinatenstrings anzulegen. T46 ist vollständig bestanden: Der Benutzer bemerkte keine funktionale oder visuelle Regression und empfand die Abläufe eher als schneller. Das GE-Log belegt `29 bestanden, 0 fehlgeschlagen, 1` erwarteten Skip mit geladenen Vorschauen, `50 geladen, 44 vorhanden, 0 fehlgeschlagen` beim Reload, einen korrekten Validate-Befund für `50` vorhandene temporäre Vorschauen, deren vollständigen Clear sowie abschliessend `30 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
 
+Der verbleibende kleine UX-/Robustheitsumfang ist umgesetzt und als T47 zur GE-Abnahme vorgemerkt. `Clear All Previews` entfernt Vorschauen ohne ungespeicherte Änderungen direkt. Bei Änderungen fragt genau ein Dialog nach dem Speichern; `Yes` speichert und löscht, `No` verwirft und löscht. Ein optionaler Completion-Callback erhält nach dem tatsächlichen Abschluss das Resultat. Die Mod-Ordner-Einstellung verwendet `Extracted Mod Folder` und `Select Mod Folder`; nach der Auswahl zeigen Status und Konsole einen tatsächlichen Mod-Unterordner als Beispiel. Die zusätzliche Dependency-Bestätigung wurde auf Benutzerentscheid entfernt, weil der bestehende Abgleich bereits explizit ausgelöst, gesichert und konservativ begrenzt ist.
+
 ## Gesamtstatus
 
 | Bereich | Status | Bewertung |
@@ -58,7 +60,7 @@ Einordnung: Der implementierte Kernumfang M1–M5 und die geplanten GE-Regressio
 - Temporäre Nodes liegen unter `ModPlaceableToolkit_Temporary` und werden nach Basegame, Map und Mod gruppiert.
 - Preview-Nodes verwenden `mptPreview_` und die Attribute `mptTemporary`/`mptPreviewOnly` statt des GIANTS-Präfixes `preplaced_`.
 - Der Root wird mit `excludeFromSave` geschützt.
-- `Clear Preview Nodes` verlangt eine Bestätigung, entfernt nur den markierten temporären Root und lässt echte Preplaced-Nodes unangetastet.
+- `Clear All Previews` entfernt ohne ungespeicherte Änderungen direkt nur die markierten temporären Vorschauen und lässt echte Preplaced-Nodes unangetastet. Bei Änderungen fragt ein einzelner Dialog, ob diese vor dem Löschen gespeichert werden sollen.
 - `newFence`- und `husbandryFence`-Vorschauen richten Pfosten und Panelenden renderseitig am Terrain aus. Gates bleiben starr und breitenstabil; XML- und Steuerpunktkoordinaten bleiben unverändert.
 
 ### Laden und Pfadauflösung
@@ -175,13 +177,11 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 
 ### Priorität A – vor Version 1
 
-- Keine offenen Punkte aus T35–T43 oder dem bisherigen abschliessenden Real-Map-Regressionstest.
+- Keine offenen Punkte aus T35–T46 oder dem bisherigen abschliessenden Real-Map-Regressionstest.
 
 ### Priorität B – UX und Robustheit
 
-1. **Schreibende Dependency-Aktion deutlicher kennzeichnen.** `Validate` ist read-only, `Dependencies` schreibt dagegen ohne separate Bestätigung in `modDesc.xml`. Eine Bestätigung mit Vorschau der Ergänzungen wäre sicherer und konsistenter.
-2. **Clear-Ergebnis an die UI zurückgeben.** Die asynchrone Bestätigung liefert sofort `true`, auch wenn später abgebrochen wird. Das ist funktional harmlos, aber für Status/Automatisierung missverständlich.
-3. **Mod-Root-Auflösung im Zielsetup prüfen.** Da ZIP-Support entfernt wurde, sollte die UI klar kommunizieren, dass `modExtractFolder/<ModName>` erforderlich ist.
+- Keine offenen Implementierungspunkte. Clear-Ergebnis und Mod-Root-Anforderung sind umgesetzt; die zusätzliche Dependency-Bestätigung ist nicht erforderlich.
 
 ### Priorität C – optionaler Komfort
 
@@ -201,8 +201,9 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 
 ### Sprint B – geschlossener Benutzerworkflow (1–2 Tage)
 
-- Schreibvorschau/Bestätigung für Dependency-Änderungen ergänzen.
-- Sync-All- und Clear-Status korrekt in der UI darstellen.
+- **Umgesetzt:** Der konservative Dependency-Abgleich bleibt eine explizite Aktion ohne zusätzlichen redundanten Bestätigungsdialog.
+- **Umgesetzt:** Clear-Status und asynchrones Ergebnis werden korrekt in UI und optionalem Completion-Callback dargestellt.
+- **Umgesetzt:** Die UI bezeichnet den gemeinsamen Ordner der entpackten Mods eindeutig und zeigt nach dessen Auswahl einen tatsächlichen Mod-Unterordner als Beispiel.
 - Akzeptanz: neues Mod-Placeable lässt sich ohne manuelles XML-Editieren vom Extract-Ordner bis zum sicheren Sync bearbeiten.
 
 ### Sprint C – Release Candidate (0,5–1 Tag)

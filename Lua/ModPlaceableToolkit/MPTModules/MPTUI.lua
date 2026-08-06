@@ -12,7 +12,8 @@ MPTUI.TOOLBAR_WIDTH = 190
 MPTUI.TOOLBAR_BUTTON_HEIGHT = 29
 MPTUI.PATH_FIELD_MINIMUM_WIDTH = 650
 MPTUI.WINDOW_PATH_FIELD_OFFSET = 174
-MPTUI.PATH_LABEL_WIDTH = 145
+MPTUI.PATH_LABEL_WIDTH = 170
+MPTUI.MOD_EXTRACT_FOLDER_LABEL = "Extracted Mod Folder"
 
 MPTUI.STATUS_COLORS = {
     error = {1, 0.84, 0.84},
@@ -452,9 +453,9 @@ function MPTUI:buildWindow()
     UIButton.new(xmlSettings, "Browse XML", function() owner:openPlaceablesXmlFromUI() end, owner, -1, -1, 120, -1)
     local extractSettings = UIColumnLayoutSizer.new()
     UIPanel.new(settings, extractSettings, -1, -1, -1, 26, BorderDirection.NONE, 0)
-    UILabel.new(extractSettings, "Extracted mods folder", false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, MPTUI.PATH_LABEL_WIDTH, -1, BorderDirection.RIGHT, 5)
+    UILabel.new(extractSettings, MPTUI.MOD_EXTRACT_FOLDER_LABEL, false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, MPTUI.PATH_LABEL_WIDTH, -1, BorderDirection.RIGHT, 5)
     owner.modExtractFolderText = UITextArea.new(extractSettings, owner.settings.modExtractFolder, TextAlignment.LEFT, true, false, -1, -1, pathFieldWidth, -1, BorderDirection.RIGHT, 5, 1)
-    UIButton.new(extractSettings, "Extract Folder", function()
+    UIButton.new(extractSettings, "Select Mod Folder", function()
         local folder = openDirDialog(owner.settings.modExtractFolder)
         if not isBlank(folder) then owner:setModExtractFolder(folder) end
     end, owner, -1, -1, 120, -1)
