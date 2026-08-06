@@ -83,7 +83,7 @@ Multi-Fence-Speicherabnahme vom 2026-07-25: Rohe Fencepoint-Bewegungen wurden oh
 
 ### T05: Temporärer Preview-Lifecycle
 
-- Vorbereitung: Es dürfen keine vorhandenen Roots `ModPlaceableToolkit_Temporary` oder `ModPlaceables` existieren; andernfalls wird der Test zum Schutz vorhandener Vorschauen übersprungen.
+- Vorbereitung: Es darf kein vorhandener Root `ModPlaceableToolkit_Temporary` existieren; andernfalls wird der Test zum Schutz vorhandener Vorschauen übersprungen.
 - Aktion: Der Test-Runner erstellt eine isolierte Mod-Vorschau und einen echten `preplaced_*`-Sentinel, prüft Root, Gruppen, Präfix, User-Attribute und Preview-Index und führt anschließend Clear aus.
 - Erwartung: Genau eine temporäre Vorschau wird entfernt. Der temporäre Root verschwindet vollständig, während der echte `preplaced_*`-Sentinel erhalten bleibt.
 - Ergebnis: bestanden.

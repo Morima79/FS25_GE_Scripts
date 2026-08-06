@@ -7,7 +7,6 @@
 MPTPreviewManager = {}
 
 MPTPreviewManager.TEMP_ROOT_NAME = "ModPlaceableToolkit_Temporary"
-MPTPreviewManager.LEGACY_ROOT_NAME = "ModPlaceables"
 MPTPreviewManager.PREVIEW_PREFIX = "mptPreview_"
 MPTPreviewManager.DYNAMIC_PARTS_GROUP_NAME = "dynamicallyLoadedPart"
 MPTPreviewManager.HIDDEN_AUXILIARY_NODE_NAMES = {
@@ -103,14 +102,6 @@ end
 
 function MPTPreviewManager.getTemporaryRoot()
     local root = getChild(getRootNode(), MPTPreviewManager.TEMP_ROOT_NAME)
-    if not isValidNode(root) then
-        return nil
-    end
-    return root
-end
-
-function MPTPreviewManager.getLegacyRoot()
-    local root = getChild(getRootNode(), MPTPreviewManager.LEGACY_ROOT_NAME)
     if not isValidNode(root) then
         return nil
     end
@@ -395,46 +386,32 @@ function MPTPreviewManager.updatePreviewName(node, entry, suffix)
     return true
 end
 
-local function visitMarkedPreviews(node, callback, isLegacy)
+local function visitMarkedPreviews(node, callback)
     if not isValidNode(node) then
         return
     end
 
-    if isLegacy then
-        local uniqueId = getUserAttribute(node, "uniqueId")
-        local modName = getUserAttribute(node, "modName")
-        if not string.isNilOrWhitespace(uniqueId) or not string.isNilOrWhitespace(modName) then
-            callback(node, true)
-            return
-        end
-    elseif M79Utils.toBool(getUserAttribute(node, "mptPreviewOnly")) and node ~= MPTPreviewManager.getTemporaryRoot() then
-        callback(node, false)
+    if M79Utils.toBool(getUserAttribute(node, "mptPreviewOnly")) and node ~= MPTPreviewManager.getTemporaryRoot() then
+        callback(node)
     end
 
     for i = 0, getNumOfChildren(node) - 1 do
-        visitMarkedPreviews(getChildAt(node, i), callback, isLegacy)
+        visitMarkedPreviews(getChildAt(node, i), callback)
     end
 end
 
-function MPTPreviewManager.iteratePreviewNodes(callback, includeLegacy)
+function MPTPreviewManager.iteratePreviewNodes(callback)
     -- Auxiliary previews such as husbandry fences may live below their real
     -- preplaced object so they inherit its transform. Scan the complete scene
     -- instead of limiting discovery to the global temporary root.
-    visitMarkedPreviews(getRootNode(), callback, false)
-
-    if includeLegacy then
-        local legacyRoot = MPTPreviewManager.getLegacyRoot()
-        if legacyRoot ~= nil then
-            visitMarkedPreviews(legacyRoot, callback, true)
-        end
-    end
+    visitMarkedPreviews(getRootNode(), callback)
 end
 
-function MPTPreviewManager.collectPreviewNodes(includeLegacy)
+function MPTPreviewManager.collectPreviewNodes()
     local nodes = {}
-    MPTPreviewManager.iteratePreviewNodes(function(node, isLegacy)
-        table.insert(nodes, {node = node, isLegacy = isLegacy})
-    end, includeLegacy)
+    MPTPreviewManager.iteratePreviewNodes(function(node)
+        table.insert(nodes, {node = node})
+    end)
     return nodes
 end
 
@@ -450,7 +427,7 @@ function MPTPreviewManager.deletePreviewNodesByRuntimeKey(runtimeKey)
         if nodeRuntimeKey == runtimeKey or string.startsWith(nodeRuntimeKey or "", auxiliaryPrefix) then
             table.insert(nodes, node)
         end
-    end, false)
+    end)
 
     for _, node in ipairs(nodes) do
         if isValidNode(node) then
@@ -498,7 +475,7 @@ function MPTPreviewManager.remapPreviewRuntimeKeys(placeablesByUniqueId)
             end
             if changed then remapped = remapped + 1 end
         end
-    end, false)
+    end)
     return remapped
 end
 
@@ -518,7 +495,7 @@ function MPTPreviewManager.clearTemporaryRoot()
         if not insideTemporaryRoot then
             table.insert(embeddedPreviews, node)
         end
-    end, false)
+    end)
     for _, node in ipairs(embeddedPreviews) do
         if isValidNode(node) then
             if type(excludeFromSave) == "function" then
@@ -560,7 +537,7 @@ function MPTPreviewManager.clearTemporaryRoot()
         return false, 0
     end
 
-    local count = #MPTPreviewManager.collectPreviewNodes(false)
+    local count = #MPTPreviewManager.collectPreviewNodes()
     if type(excludeFromSave) == "function" then
         excludeFromSave(root, false)
     end

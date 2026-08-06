@@ -1317,9 +1317,21 @@ Gesamtbemerkungen:
 
 ________________________________________________________________________________
 
+## T44 – Entfernung der unveröffentlichten Legacy-Root-Kompatibilität
+
+- [x] Das Toolkit lädt mit der aktuellen Preview-Struktur ohne Legacy-Sonderpfad.
+- [x] Preview-Indexierung, Clear und Validierung funktionieren weiterhin.
+- [x] Der Smoke-Test läuft nach Entfernung von `getLegacyRoot`, `includeLegacy` und `LEGACY_PREVIEW_ROOT` erfolgreich durch.
+
+Ergebnis:
+
+- Am 2026-08-06 vom Benutzer erfolgreich bestätigt. Eine konkrete Testanzahl wurde nicht gemeldet.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [x] freigegeben  [ ] Nacharbeit erforderlich
 - Offene Fehler/Tickets: Keine.
-- Nächster Schritt: Keine weitere Nachprüfung für T43 erforderlich.
+- Nächster Schritt: Keine weitere Nachprüfung für T44 erforderlich.
 - Unterschrift/Datum: __________________________________________________________

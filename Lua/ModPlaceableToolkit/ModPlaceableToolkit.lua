@@ -123,7 +123,6 @@ ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH = 1166
 ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT = 1059
 
 ModPlaceableToolkit.SETTINGS_PATH = getAppDataPath() .. "modPlaceableToolkit.xml"
-ModPlaceableToolkit.MOD_GRP_NAME = "ModPlaceables"
 ModPlaceableToolkit.TEMP_ROOT_NAME = MPTPreviewManager.TEMP_ROOT_NAME
 ModPlaceableToolkit.PREVIEW_PREFIX = MPTPreviewManager.PREVIEW_PREFIX
 
@@ -1380,11 +1379,9 @@ function ModPlaceableToolkit:refreshPreviewNodeIndex(options)
         entry.sceneNode = nil
     end
     MPTPreviewManager.remapPreviewRuntimeKeys(self.placeablesByUniqueId)
-    MPTPreviewManager.iteratePreviewNodes(function(node, isLegacy)
-        local uniqueId = isLegacy and getUserAttribute(node, "uniqueId")
-            or MPTPreviewManager.getPreviewAttribute(node, "uniqueId")
-        local runtimeKey = isLegacy and getUserAttribute(node, "mptRuntimeKey")
-            or MPTPreviewManager.getPreviewAttribute(node, "runtimeKey")
+    MPTPreviewManager.iteratePreviewNodes(function(node)
+        local uniqueId = MPTPreviewManager.getPreviewAttribute(node, "uniqueId")
+        local runtimeKey = MPTPreviewManager.getPreviewAttribute(node, "runtimeKey")
         if not string.isNilOrWhitespace(uniqueId) and self.previewNodesByUniqueId[uniqueId] == nil then
             self.previewNodesByUniqueId[uniqueId] = node
         end
@@ -1414,7 +1411,7 @@ function ModPlaceableToolkit:refreshPreviewNodeIndex(options)
                 end
             end
         end
-    end, true)
+    end)
     self:indexPreplacedSceneNodes(options)
     MPTDebugRenderer.invalidate(self)
 end
@@ -1598,7 +1595,7 @@ local function findAuxiliaryPreview(runtimeKey)
         if found == nil and M79Utils.toBool(getUserAttribute(node, "mptAuxiliaryPreview")) and MPTPreviewManager.getPreviewAttribute(node, "runtimeKey") == runtimeKey then
             found = node
         end
-    end, false)
+    end)
     return found
 end
 
@@ -2367,7 +2364,7 @@ function ModPlaceableToolkit:collectUnsavedPreviewChanges()
         fencePointChangeCount = 0
     }
     local changedFencePoints = {}
-    for _, preview in ipairs(MPTPreviewManager.collectPreviewNodes(false)) do
+    for _, preview in ipairs(MPTPreviewManager.collectPreviewNodes()) do
         local runtimeKey = MPTPreviewManager.getPreviewAttribute(preview.node, "runtimeKey")
         local auxiliary = M79Utils.toBool(getUserAttribute(preview.node, "mptAuxiliaryPreview"))
         local entry = not auxiliary and not string.isNilOrWhitespace(runtimeKey) and self.placeablesByRuntimeKey[runtimeKey] or nil
@@ -2695,7 +2692,7 @@ end
 
 function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation)
     local temporaryRoot = MPTPreviewManager.getTemporaryRoot()
-    local previewCount = #MPTPreviewManager.collectPreviewNodes(false)
+    local previewCount = #MPTPreviewManager.collectPreviewNodes()
     if temporaryRoot == nil then
         print("ModPlaceableToolkit: No temporary preview nodes to clear")
         return true

@@ -1,6 +1,6 @@
 # ModPlaceableToolkit – Implementations-Statusbericht
 
-Stand: 2026-08-05
+Stand: 2026-08-06
 
 ## Kurzfazit
 
@@ -24,6 +24,8 @@ Die Zauntransform-Erweiterung vom 2026-08-04 ist nach mehreren gezielten GE-Teil
 
 Die Optimierung vom 2026-08-05 ist vollständig abgenommen. Im dritten T43-Lauf wurden sämtliche manuellen Prüfungen erfolgreich bestätigt, darunter der Stall- und Gate-X-/Z-Reset sowie das gemeinsame ausgewählte Speichern von Stall und Stallzaun. Stallzaun-Vorschauen werden direkt unter dem zugehörigen Stallobjekt als temporäre, vom I3D-Speichern ausgeschlossene Unterhierarchie geladen und übernehmen ausschliesslich dessen Gesamttransform. Dies gilt auch für Tierhaltungen, die erst über `Import Savegame` als temporäre Placeable-Vorschau geladen wurden. Normale Gates werden als vollständige starre `gate_###`-Einheit ausgewählt, verschoben und um Y gedreht; Breite und Skalierung bleiben geschützt. Eine reale Pferdeweide belegte zusätzlich, dass das Spiel benachbarte Zaunkoordinaten mit 7 mm Abstand speichern kann; nur die Kettenvalidierung verwendet deshalb eine Toleranz von knapp 1 cm, während Änderungs- und Speichervergleiche millimetergenau bleiben. Nach der Korrektur des lokalen Testkontexts bestand der abschliessende Smoke-Test mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`. T43 ist damit abgeschlossen.
 
+Die am 2026-08-06 entfernte Kompatibilitätslogik für den unveröffentlichten alten Scenegraph-Root `ModPlaceables` ist nach Benutzerbestätigung erfolgreich getestet. Preview-Traversierung, Indexierung und Validierung kennen nur noch die aktuelle markierte Preview-Struktur; T44 ist damit abgeschlossen.
+
 ## Gesamtstatus
 
 | Bereich | Status | Bewertung |
@@ -32,10 +34,10 @@ Die Optimierung vom 2026-08-05 ist vollständig abgenommen. Im dritten T43-Lauf 
 | M2 – Daten und Lifecycle | abgeschlossen | vollständiger Cache, Runtime-Keys, Preview-Gruppen, Markierung und sicheres Clear vorhanden |
 | M3 – robustes Laden | abgeschlossen | absolute, Map-, Mod-, relative und Basegame-Pfade sowie Parent/deletedNodes umgesetzt |
 | M4 – bedienbarer Workflow | weitgehend abgeschlossen | Listen, Filter, Auswahl, Preview, Savegame-Import, sicheres Löschen, Einzel-/Batch-Sync, Clear, Validate und Dependencies vorhanden |
-| M5 – release-tauglich | weitgehend abgeschlossen | Read-only-Scan, Backup, verifizierter Savegame-Import, sicherer Transform-Sync und abschliessender Real-Map-Regressionstest bestanden; zusätzliche Reparatur-UX und Legacy-Strategie bleiben offen |
+| M5 – release-tauglich | weitgehend abgeschlossen | Read-only-Scan, Backup, verifizierter Savegame-Import, sicherer Transform-Sync und abschliessender Real-Map-Regressionstest bestanden; zusätzliche Reparatur-UX bleibt offen |
 | M6 – Komfort | abgeschlossen | OBBs für normale und echte Preplaced-Gebäude, kontrastreich hinterlegte Placeable-Namenslabels, segmentbasierte Fence-Umrandung, Debug-Draw-Aktion und Kamera-`Jump to` mit T15/T29 bestanden |
 
-Einordnung: Der implementierte Kernumfang M1–M5 und die geplanten GE-Regressionstests sind nachgewiesen. Noch offene M5-Punkte betreffen zusätzliche Reparatur-UX und die explizite Legacy-Root-Strategie.
+Einordnung: Der implementierte Kernumfang M1–M5 und die geplanten GE-Regressionstests sind nachgewiesen. Noch offene M5-Punkte betreffen zusätzliche Reparatur-UX.
 
 ## Implementierter Funktionsumfang
 
@@ -53,7 +55,6 @@ Einordnung: Der implementierte Kernumfang M1–M5 und die geplanten GE-Regressio
 - Preview-Nodes verwenden `mptPreview_` und die Attribute `mptTemporary`/`mptPreviewOnly` statt des GIANTS-Präfixes `preplaced_`.
 - Der Root wird mit `excludeFromSave` geschützt.
 - `Clear Preview Nodes` verlangt eine Bestätigung, entfernt nur den markierten temporären Root und lässt echte Preplaced-Nodes unangetastet.
-- Der alte Root `ModPlaceables` wird weiterhin erkannt und in Validierung beziehungsweise Sync berücksichtigt, aber nicht automatisch gelöscht.
 - `newFence`- und `husbandryFence`-Vorschauen richten Pfosten und Panelenden renderseitig am Terrain aus. Gates bleiben starr und breitenstabil; XML- und Steuerpunktkoordinaten bleiben unverändert.
 
 ### Laden und Pfadauflösung
@@ -177,8 +178,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 1. **Schreibende Dependency-Aktion deutlicher kennzeichnen.** `Validate` ist read-only, `Dependencies` schreibt dagegen ohne separate Bestätigung in `modDesc.xml`. Eine Bestätigung mit Vorschau der Ergänzungen wäre sicherer und konsistenter.
 2. **Clear-Ergebnis an die UI zurückgeben.** Die asynchrone Bestätigung liefert sofort `true`, auch wenn später abgebrochen wird. Das ist funktional harmlos, aber für Status/Automatisierung missverständlich.
 3. **Validierungs-Deduplizierung prüfen.** Fehlende und doppelte IDs können aus Cache-Issues und Status erneut gemeldet werden. Der Report sollte pro XML-Eintrag und Fehlercode genau einen Befund zeigen.
-4. **Legacy-Root-Strategie festlegen.** Der alte Root wird erkannt und mit synchronisiert, aber „Clear Preview Nodes“ entfernt nur den neuen Root. Für Release sollte es einen expliziten, bestätigten Legacy-Cleanup oder eine klare manuelle Anleitung geben.
-5. **Mod-Root-Auflösung im Zielsetup prüfen.** Da ZIP-Support entfernt wurde, sollte die UI klar kommunizieren, dass `modExtractFolder/<ModName>` erforderlich ist.
+4. **Mod-Root-Auflösung im Zielsetup prüfen.** Da ZIP-Support entfernt wurde, sollte die UI klar kommunizieren, dass `modExtractFolder/<ModName>` erforderlich ist.
 
 ### Priorität C – optionaler Komfort
 
@@ -205,7 +205,6 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 ### Sprint C – Release Candidate (0,5–1 Tag)
 
 - **Bestanden am 2026-07-30:** Gemischten Real-Map-Test vollständig fahren.
-- Legacy-Root-Cleanup prüfen.
 - **Bestanden am 2026-07-30:** GE-Neustart und Map-Save kontrollieren.
 - README-Release-Checkliste finalisieren.
 - Akzeptanz: M1–M5 und die bereinigte Definition of Done sind nachweislich erfüllt.
@@ -221,7 +220,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 - Alle Cache-Einträge bleiben trotz einzelner Ladefehler sichtbar und Batch-Aktionen laufen weiter.
 - Ein Einzel- oder Batch-Sync verändert bei bestehenden Einträgen ausschließlich `position` und `rotation`.
 - Vor Batch-Schreibvorgängen entsteht ein nutzbares Backup.
-- Clear entfernt alle temporären und nach Bestätigung auch alle erkannten Legacy-Vorschauen, nie echte Preplaced-Nodes.
+- Clear entfernt alle temporären Vorschauen, nie echte Preplaced-Nodes.
 - Nach Map-Save und GE-Neustart existiert kein temporärer Preview-Root in der I3D.
 - Dependencies werden nachvollziehbar ergänzt; ungenutzte Einträge bleiben erhalten.
 - Der dokumentierte Import-/Bearbeitungsworkflow entspricht exakt den sichtbaren UI-Aktionen.

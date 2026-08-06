@@ -160,20 +160,17 @@ function MPTValidation.scan(toolkit)
         end
     end
 
-    for _, preview in ipairs(MPTPreviewManager.collectPreviewNodes(true)) do
-        local runtimeKey = preview.isLegacy and getUserAttribute(preview.node, "mptRuntimeKey")
-            or MPTPreviewManager.getPreviewAttribute(preview.node, "runtimeKey")
-        local uniqueId = preview.isLegacy and getUserAttribute(preview.node, "uniqueId")
-            or MPTPreviewManager.getPreviewAttribute(preview.node, "uniqueId")
+    for _, preview in ipairs(MPTPreviewManager.collectPreviewNodes()) do
+        local runtimeKey = MPTPreviewManager.getPreviewAttribute(preview.node, "runtimeKey")
+        local uniqueId = MPTPreviewManager.getPreviewAttribute(preview.node, "uniqueId")
         local isAuxiliary = M79Utils.toBool(getUserAttribute(preview.node, "mptAuxiliaryPreview"))
         if not isAuxiliary and (isBlank(runtimeKey) or toolkit.placeablesByRuntimeKey[runtimeKey] == nil) and (isBlank(uniqueId) or toolkit.placeablesByUniqueId[uniqueId] == nil) then
             addIssue(result, "warning", "ORPHAN_PREVIEW", "Preview has no matching XML entry", nil, preview.node)
         end
     end
 
-    local temporaryCount = #MPTPreviewManager.collectPreviewNodes(false)
+    local temporaryCount = #MPTPreviewManager.collectPreviewNodes()
     if temporaryCount > 0 then addIssue(result, "error", "TEMP_PREVIEWS_PRESENT", string.format("%d temporary previews must be cleared before release", temporaryCount)) end
-    if MPTPreviewManager.getLegacyRoot() ~= nil then addIssue(result, "warning", "LEGACY_PREVIEW_ROOT", "Legacy ModPlaceables root is present") end
     scanDependencies(toolkit, result)
     return result
 end

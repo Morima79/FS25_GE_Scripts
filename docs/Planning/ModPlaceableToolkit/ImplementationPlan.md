@@ -40,7 +40,6 @@ ModPlaceableToolkit_Temporary                 mptTemporary=true, mptPreviewOnly=
 ```
 
 - Neuer Root-Name: `ModPlaceableToolkit_Temporary`.
-- Bestehende direkte Kinder von `ModPlaceables` werden während einer Übergangsphase weiterhin erkannt, aber nicht automatisch migriert.
 - Neue Vorschau-Nodes erhalten den Präfix `mptPreview_`; `preplaced_` ist ausschließlich echten GIANTS-Preplaced-Nodes vorbehalten.
 - Der temporäre Root wird unmittelbar nach Erstellung mit `excludeFromSave(root, true)` vom Speichern ausgeschlossen. Beim Löschen wird analog zum GIANTS Toolkit zuerst `excludeFromSave(root, false)` gesetzt und anschließend der Root gelöscht.
 - Alle Traversierungen verwenden einen gemeinsamen Iterator, damit Gruppierungsebenen nicht die Funktionen `existsWrapper`, Sync und Validierung brechen.
@@ -183,7 +182,6 @@ Aufgaben:
   - UI-Status aktualisieren.
 - Release-Check `validateNoTemporaryPreviewNodes()` implementieren. Ergebnis ist rot/fehlerhaft, sobald markierte Preview-Nodes existieren.
 - Bestehende Funktionen (`existsWrapper`, Update all, Validation) auf rekursive Preview-Traversierung umstellen.
-- Legacy-Root `ModPlaceables` nur lesen und in der Validierung als `LEGACY_PREVIEW_ROOT` melden.
 
 Abnahme:
 
@@ -301,7 +299,7 @@ Aufgaben:
   1. read-only Scan aller Probleme,
   2. optionale, einzeln bestätigte Reparaturen.
 - Validierungsregeln mindestens für folgende Codes implementieren:
-  - `TEMP_PREVIEWS_PRESENT`, `LEGACY_PREVIEW_ROOT`,
+  - `TEMP_PREVIEWS_PRESENT`,
   - `MISSING_UNIQUE_ID`, `DUPLICATE_UNIQUE_ID`,
   - `MISSING_MOD`, `MISSING_XML`, `UNRESOLVED_I3D`,
   - `MISSING_PREVIEW`, `ORPHAN_PREVIEW`, `TRANSFORM_CHANGED`,
@@ -317,7 +315,7 @@ Abnahme:
 - Validierung zeigt alle Probleme gesammelt und verändert ohne Reparaturbestätigung weder XML noch Scenegraph.
 - Normaler Sync ändert bei vorhandenen Einträgen ausschließlich `position` und `rotation`.
 - Ein fehlgeschlagener Eintrag verhindert nicht den Sync weiterer gültiger Einträge.
-- Release-Szenario endet erst dann fehlerfrei, wenn alle temporären/Legacy-Vorschauen entfernt sind.
+- Release-Szenario endet erst dann fehlerfrei, wenn alle temporären Vorschauen entfernt sind.
 - README beschreibt dieselben Root-Namen, Attribute und Aktionen wie der Code.
 
 ### Phase 6 – Optionales Debug-Rendering
@@ -423,7 +421,7 @@ Version 1 ist abgeschlossen, wenn:
 - `placeables.xml` bei Transform-Sync keine unerwarteten Änderungen zeigt,
 - fehlende Mods/Dateien als Einzelfehler behandelt werden und Batch-Aktionen fortlaufen,
 - ein einziger Clear-Befehl alle markierten Vorschau-Nodes entfernt,
-- die Release-Validierung verbliebene Preview- und Legacy-Nodes erkennt,
+- die Release-Validierung verbliebene Preview-Nodes erkennt,
 - README und Szenarien den tatsächlich implementierten Workflow beschreiben.
 
 ## 8. Erster konkreter Implementierungs-Sprint

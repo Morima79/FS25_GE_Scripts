@@ -2,6 +2,11 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-06
+
+- **Removed:** Die unveröffentlichte Kompatibilitätslogik für den alten Scenegraph-Root `ModPlaceables` wurde aus Preview-Traversierung, Validierung, Tests und aktueller Dokumentation entfernt.
+- **Changed:** Der anschliessende Testlauf wurde vom Benutzer erfolgreich bestätigt; eine konkrete Testanzahl wurde nicht gemeldet.
+
 ## 2026-08-05
 
 - **Changed:** Der abschliessende T43-Nachtest bestätigte nach der Fixture-Korrektur alle `30` Smoke-Tests ohne Fehler oder übersprungene Tests. Zusammen mit den zuvor erfolgreichen manuellen Stallzaun-, Gate-, Reset- und Selected-Save-Prüfungen ist T43 vollständig abgenommen.
