@@ -1575,10 +1575,6 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
     if MPTPreviewManager.getTemporaryRoot() ~= nil then
         return skip("A temporary preview root already exists; refusing to clear user previews")
     end
-    if MPTPreviewManager.getLegacyRoot() ~= nil then
-        return skip("A legacy ModPlaceables root exists; release validation cannot be isolated")
-    end
-
     local sentinel = createTransformGroup("preplaced_MPT_TestSentinel")
     link(getRootNode(), sentinel)
     setUserAttribute(sentinel, "onCreate", UserAttributeType.CALLBACK, "Placeable.onCreate")
@@ -1612,8 +1608,8 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("farmId")), -1, "Mod preview has no default farmId user attribute")
         assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("displayName")), "", "Mod preview has no empty displayName user attribute")
         assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("nameL10nKey")), "", "Mod preview has no empty nameL10nKey user attribute")
-        assertTrue(getUserAttribute(preview, "uniqueId") == nil, "Legacy preview identity attribute was retained")
-        assertTrue(getUserAttribute(preview, "customImageFilename") == nil, "Legacy preview metadata attribute was retained")
+        assertTrue(getUserAttribute(preview, "uniqueId") == nil, "Unprefixed preview identity attribute was retained")
+        assertTrue(getUserAttribute(preview, "customImageFilename") == nil, "Unprefixed preview metadata attribute was retained")
         assertEqual(getUserAttribute(preview, "mpt02_uniqueId"), "mptLifecycleTest", "Prefixed preview identity attribute is missing")
         assertEqual(getUserAttribute(preview, "mpt99_modName"), "FS25_MPT_Test", "Prefixed preview source attribute is missing")
         assertEqual(getUserAttribute(preview, "mpt01_customImageFilename"), "$mapdir$/textures/mptPreviewTest.dds", "Prefixed editable metadata attribute is missing")

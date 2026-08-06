@@ -212,7 +212,7 @@ Vom Repository-Root ausführen:
 
 - `ModPlaceableToolkit_Temporary` dient nur als Editor-Vorschau und wird mit `excludeFromSave` geschützt.
 - Vor Release **Clear All Previews** ausführen. Erkannte Transform- und Fencepoint-Änderungen können zuvor direkt gespeichert werden; Verwerfen benötigt eine zweite Bestätigung.
-- **Validate Data** muss anschliessend melden, dass weder temporäre noch alte `ModPlaceables`-Vorschauen vorhanden sind.
+- **Validate Data** muss anschliessend melden, dass keine temporären Vorschauen vorhanden sind.
 - Echte GIANTS-Preplaced-Nodes mit Präfix `preplaced_` werden nicht entfernt.
 
 ---
