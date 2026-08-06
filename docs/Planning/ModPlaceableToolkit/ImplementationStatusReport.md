@@ -26,6 +26,8 @@ Die Optimierung vom 2026-08-05 ist vollständig abgenommen. Im dritten T43-Lauf 
 
 Die am 2026-08-06 entfernte Kompatibilitätslogik für den unveröffentlichten alten Scenegraph-Root `ModPlaceables` ist nach Benutzerbestätigung erfolgreich getestet. Preview-Traversierung, Indexierung und Validierung kennen nur noch die aktuelle markierte Preview-Struktur; T44 ist damit abgeschlossen.
 
+Die drei konkreten Fehler aus der Codekontrolle sind korrigiert und mit T45 im GE bestätigt: Rootlos eingebettete Stallzaun-Vorschauen erreichen den bestehenden sicheren Clear-Pfad, `getPreplacedConfigEntries()` schliesst seinen XML-Handle und die Validierung dedupliziert Befunde einheitlich pro Fehlercode und Runtime-Eintrag. Der Lauf mit geladenen Vorschauen endete mit `29 bestanden, 0 fehlgeschlagen, 1` erwartungsgemäss übersprungenen Lifecycle-Test. Nach `Clear All Previews` bestand der vollständige Lauf mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`; der neue Randfall meldete `Cleared 1 temporary preview nodes`, und im relevanten Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
+
 ## Gesamtstatus
 
 | Bereich | Status | Bewertung |
@@ -177,8 +179,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 
 1. **Schreibende Dependency-Aktion deutlicher kennzeichnen.** `Validate` ist read-only, `Dependencies` schreibt dagegen ohne separate Bestätigung in `modDesc.xml`. Eine Bestätigung mit Vorschau der Ergänzungen wäre sicherer und konsistenter.
 2. **Clear-Ergebnis an die UI zurückgeben.** Die asynchrone Bestätigung liefert sofort `true`, auch wenn später abgebrochen wird. Das ist funktional harmlos, aber für Status/Automatisierung missverständlich.
-3. **Validierungs-Deduplizierung prüfen.** Fehlende und doppelte IDs können aus Cache-Issues und Status erneut gemeldet werden. Der Report sollte pro XML-Eintrag und Fehlercode genau einen Befund zeigen.
-4. **Mod-Root-Auflösung im Zielsetup prüfen.** Da ZIP-Support entfernt wurde, sollte die UI klar kommunizieren, dass `modExtractFolder/<ModName>` erforderlich ist.
+3. **Mod-Root-Auflösung im Zielsetup prüfen.** Da ZIP-Support entfernt wurde, sollte die UI klar kommunizieren, dass `modExtractFolder/<ModName>` erforderlich ist.
 
 ### Priorität C – optionaler Komfort
 

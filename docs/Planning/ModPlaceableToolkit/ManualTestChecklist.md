@@ -1329,9 +1329,25 @@ Ergebnis:
 
 ________________________________________________________________________________
 
+## T45 – Clear-Randfall, XML-Handle und Validierungs-Deduplizierung
+
+- [x] Eine eingebettete `:husbandryFence`-Vorschau ohne `ModPlaceableToolkit_Temporary`-Root wird über den normalen Clear-Aufrufer entfernt.
+- [x] Der echte Stall- beziehungsweise Preplaced-Parent bleibt dabei bestehen.
+- [x] Der Preplaced-Konfigurationsscan liefert den erwarteten Eintrag und verursacht keine Handle- oder Sharing-Fehler.
+- [x] `MISSING_UNIQUE_ID` und `MISSING_MOD` erscheinen pro betroffenem XML-Eintrag genau einmal.
+- [x] `DUPLICATE_UNIQUE_ID` erscheint genau einmal für jeden betroffenen XML-Eintrag.
+- [x] Der vollständige Smoke-Test endet ohne Fehler oder ungeklärte Übersprünge.
+- [x] Im relevanten GE-Log treten keine neuen Lua-Laufzeitfehler auf.
+
+Ergebnis:
+
+- Am 2026-08-06 vollständig bestanden. Der Lauf mit geladenen Vorschauen endete mit `29 bestanden, 0 fehlgeschlagen, 1 übersprungen`; ausschliesslich T05 wurde zum Schutz der vorhandenen Vorschauen erwartungsgemäss nicht ausgeführt. Nach `Clear All Previews` bestand der vollständige Lauf mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Das Log bestätigte für den neuen Randfall `Cleared 1 temporary preview nodes`, die erfolgreiche Phase-5-Validierungs-/XML-Prüfung und keine neuen Lua-Laufzeitfehler.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [x] freigegeben  [ ] Nacharbeit erforderlich
 - Offene Fehler/Tickets: Keine.
-- Nächster Schritt: Keine weitere Nachprüfung für T44 erforderlich.
+- Nächster Schritt: Keine weitere Nachprüfung für T45 erforderlich.
 - Unterschrift/Datum: __________________________________________________________
