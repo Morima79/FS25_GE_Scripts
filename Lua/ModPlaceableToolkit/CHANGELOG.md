@@ -4,6 +4,9 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-06
 
+- **Changed:** `Clear All Previews` löscht ohne ungespeicherte Änderungen direkt. Bei Änderungen fragt genau ein Dialog, ob vor dem Löschen gespeichert werden soll; `Yes` speichert und löscht, `No` verwirft und löscht. Ein optionaler Completion-Callback erhält nach dem tatsächlichen Abschluss das Ergebnis.
+- **Changed:** Die UI bezeichnet `modExtractFolder` als `Extracted Mod Folder`, verwendet `Select Mod Folder` und zeigt nach der Auswahl einen tatsächlichen Mod-Unterordner als Beispiel in Status und Konsole.
+- **Docs:** Die nicht benötigte Empfehlung für eine zusätzliche Dependency-Bestätigung wurde entfernt; der bestehende konservative, gesicherte Abgleich bleibt unverändert.
 - **Changed:** Die reale T46-Abnahme bestätigte die Skalierungs- und Laufzeitoptimierungen auf der Testkarte ohne wahrnehmbare Regression; Öffnen, Reload, Validate und Clear wirkten subjektiv eher schneller. Der Smoke-Test endete mit geladenen Vorschauen bei `29 bestanden, 0 fehlgeschlagen, 1` erwartetem Skip und nach dem Clear bei `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Reload meldete `50 geladen, 44 vorhanden, 0 fehlgeschlagen`, Clear entfernte `50` temporäre Vorschauen, und im relevanten Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
 - **Changed:** Preview-Indexierung und Runtime-Key-Neuzuordnung verwenden pro Refresh denselben Scenegraph-Fundbestand; Validierung und Clear vermeiden ebenfalls redundante vollständige Preview-Traversierungen.
 - **Changed:** Preplaced-Scenegraph-Zuordnung verwendet Indizes für `uniqueId` und normalisierte XML-Dateinamen statt einer vollständigen Kandidatensuche pro XML-Eintrag. Vorhandene Stallzaun-Vorschauen werden direkt über den Runtime-Key-Index gefunden.

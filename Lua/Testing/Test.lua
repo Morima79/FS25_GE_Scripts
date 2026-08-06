@@ -1766,9 +1766,47 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         assertEqual(toolkit.previewNodesByUniqueId.mptLifecycleTest, preview, "Preview index was not updated")
         assertEqual(toolkit.previewNodesByRuntimeKey["placeable:4:husbandryFence"], auxiliaryPreview, "Nested husbandry-fence preview was not indexed")
 
-        local cleared, removedCount = MPTPreviewManager.clearTemporaryRoot()
-        assertTrue(cleared, "Temporary root could not be cleared")
-        assertEqual(removedCount, 2, "Unexpected number of removed previews")
+        local originalDialogShow = YesNoDialog.show
+        local pendingDialogCallback = nil
+        local completionSuccess = nil
+        local completionResult = nil
+        local clearStatus = nil
+        local confirmationOk, confirmationError = pcall(function()
+            YesNoDialog.show = function(_, _, callback)
+                pendingDialogCallback = callback
+            end
+            local confirmationToolkit = {
+                ui = nil,
+                previewNodesByUniqueId = {},
+                previewNodesByRuntimeKey = {},
+                collectUnsavedPreviewChanges = function()
+                    return {transforms = {}, metadata = {}, fencePointChangeCount = 0}
+                end,
+                loadPlaceablesCache = function()
+                    return true
+                end,
+                setUIStatusSilent = function(_, message)
+                    clearStatus = message
+                end
+            }
+            local immediateResult, removedCount = toolkit.clearTemporaryPreviewNodes(
+                confirmationToolkit,
+                true,
+                function(success, result)
+                    completionSuccess = success
+                    completionResult = result
+                end
+            )
+            assertTrue(immediateResult, "Clear without unsaved changes did not complete immediately")
+            assertEqual(removedCount, 2, "Immediate clear returned the wrong removed count")
+            assertTrue(pendingDialogCallback == nil, "Clear without unsaved changes opened a confirmation dialog")
+            assertTrue(completionSuccess, "Immediate clear did not report success through completion callback")
+            assertEqual(completionResult, 2, "Immediate clear callback returned the wrong removed count")
+            assertEqual(clearStatus, "Cleared 2 temporary previews", "Immediate clear status was not shown")
+        end)
+        YesNoDialog.show = originalDialogShow
+        if not confirmationOk then error(confirmationError, 0) end
+
         assertTrue(MPTPreviewManager.getTemporaryRoot() == nil, "Temporary root still exists after clear")
         assertTrue(entityExists(sentinel), "Clear removed a real preplaced sentinel")
 
@@ -1792,6 +1830,8 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
             end,
             loadPlaceablesCache = function()
                 return true
+            end,
+            setUIStatusSilent = function()
             end
         }
         local callerCleared = toolkit.clearTemporaryPreviewNodes(clearToolkit, false)
@@ -2193,6 +2233,7 @@ end
 
 function MPTTest:testPhase4UIModel(toolkit)
     assertTrue(MPTUI ~= nil, "MPTUI is not loaded")
+    assertEqual(MPTUI.MOD_EXTRACT_FOLDER_LABEL, "Extracted Mod Folder", "Extracted mod folder is not communicated in the UI")
     local owner = {
         modNames = {"FS25_ModA", "FS25_ModB"},
         placeablesCache = {

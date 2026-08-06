@@ -435,14 +435,22 @@ function ModPlaceableToolkit:setModExtractFolder(folder)
         return
     end
 
-    self.settings.modExtractFolder = folder
+    self.settings.modExtractFolder = M79Utils.ensureTrailingSlash(folder)
 
     if self.modExtractFolderText ~= nil then
-        self.modExtractFolderText:setValue(folder)
+        self.modExtractFolderText:setValue(self.settings.modExtractFolder)
         self:saveSettings()
     end
 
     self:loadPlaceablesCache()
+    local exampleModName = self.modNames ~= nil and self.modNames[1] or nil
+    if string.isNilOrWhitespace(exampleModName) then
+        exampleModName = "<ModName>"
+    end
+    local expectedModFolder = self.settings.modExtractFolder .. exampleModName .. "/"
+    local message = string.format("Mod folder example: %s", expectedModFolder)
+    self:setUIStatusSilent(message)
+    print("ModPlaceableToolkit: " .. message)
 end
 
 function ModPlaceableToolkit:getBackupFolder()
@@ -2749,12 +2757,22 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     }
 end
 
-function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation)
+function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation, onComplete)
+    local function finish(success, result)
+        if type(onComplete) == "function" then
+            local callbackOk, callbackError = pcall(onComplete, success, result)
+            if not callbackOk then
+                printWarning("ModPlaceableToolkit: Clear completion callback failed: " .. tostring(callbackError))
+            end
+        end
+        return success, result
+    end
     local temporaryRoot = MPTPreviewManager.getTemporaryRoot()
     local previewCount = #MPTPreviewManager.collectPreviewNodes()
     if temporaryRoot == nil and previewCount == 0 then
         print("ModPlaceableToolkit: No temporary preview nodes to clear")
-        return true
+        self:setUIStatusSilent("No temporary previews to clear")
+        return finish(true, 0)
     end
 
     local clearNodes = function()
@@ -2765,8 +2783,9 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation)
         local ok, removedCount = MPTPreviewManager.clearTemporaryRoot()
         if not ok then
             self.rebuildingPreviews = false
-            self:setUIError(string.format("Refusing to delete unmarked node '%s'", ModPlaceableToolkit.TEMP_ROOT_NAME))
-            return
+            local message = string.format("Refusing to delete unmarked node '%s'", ModPlaceableToolkit.TEMP_ROOT_NAME)
+            self:setUIError(message)
+            return finish(false, message)
         end
 
         self.previewNodesByUniqueId = {}
@@ -2781,16 +2800,19 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation)
             self:refreshPreviewNodeIndex()
             if self.ui ~= nil then self.ui:refreshWidgets(nil, true) end
             self.rebuildingPreviews = false
-            self:setUIStatusSilent("Previews cleared, but XML reload failed; see console")
+            local message = "Previews cleared, but XML reload failed; see console"
+            self:setUIStatusSilent(message)
             refreshViewport(true)
-            return
+            return finish(false, message)
         end
         if self.ui ~= nil then
             self.ui:refreshWidgets()
         end
         self.rebuildingPreviews = false
         refreshViewport(true)
+        self:setUIStatusSilent(string.format("Cleared %d temporary previews", removedCount))
         print(string.format("ModPlaceableToolkit: Cleared %d temporary preview nodes", removedCount))
+        return finish(true, removedCount)
     end
 
     local changes = self:collectUnsavedPreviewChanges()
@@ -2800,45 +2822,34 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation)
         if not saved then
             local message = "Clear cancelled: " .. tostring(saveError)
             self:setUIError(message)
-            return
+            return finish(false, message)
         end
-        clearNodes()
+        return clearNodes()
     end
 
     if requireConfirmation then
         if #changes.transforms > 0 or #changes.metadata > 0 or changes.fencePointChangeCount > 0 then
             local prompt = string.format(
-                "Save %d changed placeable transform(s), %d changed metadata set(s) and %d changed fence point(s) before clearing %d temporary previews?",
+                "Save %d changed placeable transform(s), %d changed metadata set(s) and %d changed fence point(s) before clearing %d temporary previews?\n\nYes: save and clear. No: discard changes and clear.",
                 #changes.transforms,
                 #changes.metadata,
                 changes.fencePointChangeCount,
                 previewCount
             )
+            self:setUIStatusSilent("Clear awaiting save decision")
             YesNoDialog.show("Save changes before clearing?", prompt, function(saveChanges)
                 if saveChanges then
                     saveChangesAndClear()
-                    return
+                else
+                    clearNodes()
                 end
-                YesNoDialog.show(
-                    "Discard unsaved changes?",
-                    "Delete all temporary previews and permanently discard the detected changes?",
-                    function(discardChanges)
-                        if discardChanges then clearNodes() end
-                    end
-                )
             end)
-            return true
+            return nil, "pending"
         end
-        YesNoDialog.show("Clear temporary previews?", string.format("Delete all %d temporary preview nodes?\n\nThe placeables.xml and real preplaced nodes will not be changed.", previewCount), function(yes)
-            if yes then
-                clearNodes()
-            end
-        end)
-        return true
+        return clearNodes()
     end
 
-    clearNodes()
-    return true
+    return clearNodes()
 end
 
 function ModPlaceableToolkit:updateSelectedModPlaceableInXml()
