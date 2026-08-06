@@ -169,7 +169,7 @@ function ModPlaceableToolkit.new()
     self:loadSettings()
     self:autoDetectPlaceablesConfigFilename()
     self:loadPlaceablesCache({syncScenegraphMetadata = true})
-    self:loadAllPlaceablePreviews()
+    self:loadAllPlaceablePreviews({skipInitialIndexRefresh = true})
 
     self:generateUI()
 
@@ -512,19 +512,19 @@ function ModPlaceableToolkit:loadPlaceablesCache(options)
             and string.isNilOrWhitespace(entry.displayName)
             and string.isNilOrWhitespace(entry.nameL10nKey)
             and not string.isNilOrWhitespace(entry.modName) then
-            local title = modTitleCache[entry.modName]
-            if title == nil then
+            local cachedTitle = modTitleCache[entry.modName]
+            if cachedTitle == nil then
                 local resolvedXml = MPTPathResolver.resolveFile(entry.filename, {
                     sourceType = entry.sourceType,
                     modName = entry.modName,
                     modExtractFolder = self.settings.modExtractFolder
                 })
-                title = resolvedXml ~= nil and MPTPathResolver.resolveModDescTitleFromSource(resolvedXml) or nil
-                if title ~= nil then
-                    modTitleCache[entry.modName] = title
+                if resolvedXml ~= nil then
+                    cachedTitle = MPTPathResolver.resolveModDescTitleFromSource(resolvedXml)
+                    modTitleCache[entry.modName] = cachedTitle or false
                 end
             end
-            entry.fallbackDisplayName = title
+            entry.fallbackDisplayName = cachedTitle ~= false and cachedTitle or nil
         end
     end
     self:refreshPreviewNodeIndex({syncOptionalMetadata = options.syncScenegraphMetadata == true})
@@ -1301,12 +1301,32 @@ end
 function ModPlaceableToolkit:indexPreplacedSceneNodes(options)
     options = options or {}
     local sceneEntries = {}
-    local function filenamesMatch(left, right)
-        local normalizedLeft = string.lower(M79Utils.normalizeSlashes(left or ""))
-        local normalizedRight = string.lower(M79Utils.normalizeSlashes(right or ""))
-        if normalizedLeft == "" or normalizedRight == "" then return false end
-        if normalizedLeft == normalizedRight then return true end
-        return normalizedLeft:match("([^/]+)$") == normalizedRight:match("([^/]+)$")
+    local sceneEntriesByUniqueId = {}
+    local sceneEntriesByFilename = {}
+    local nextUniqueIdCandidate = {}
+    local nextFilenameCandidate = {}
+    local function appendIndexed(index, key, sceneEntry)
+        if string.isNilOrWhitespace(key) then return end
+        local bucket = index[key]
+        if bucket == nil then
+            bucket = {}
+            index[key] = bucket
+        end
+        table.insert(bucket, sceneEntry)
+    end
+    local function getFilenameKey(filename)
+        local normalized = string.lower(M79Utils.normalizeSlashes(filename or ""))
+        return normalized ~= "" and (normalized:match("([^/]+)$") or normalized) or nil
+    end
+    local function takeFirstUnused(candidates, usedNodes, nextCandidate, key)
+        local candidateIndex = nextCandidate[key] or 1
+        while candidates ~= nil and candidateIndex <= #candidates do
+            local candidate = candidates[candidateIndex]
+            candidateIndex = candidateIndex + 1
+            nextCandidate[key] = candidateIndex
+            if not usedNodes[candidate.node] then return candidate end
+        end
+        return nil
     end
     local function visit(node)
         if node == nil or node == 0 or M79Utils.toBool(getUserAttribute(node, "mptTemporary")) then return end
@@ -1317,12 +1337,15 @@ function ModPlaceableToolkit:indexPreplacedSceneNodes(options)
             if callback == "Placeable.onCreate"
                 or not string.isNilOrWhitespace(uniqueId)
                 or not string.isNilOrWhitespace(xmlFilename) then
-                table.insert(sceneEntries, {
+                local sceneEntry = {
                     node = node,
                     callback = callback,
                     uniqueId = uniqueId,
                     xmlFilename = xmlFilename
-                })
+                }
+                table.insert(sceneEntries, sceneEntry)
+                appendIndexed(sceneEntriesByUniqueId, uniqueId, sceneEntry)
+                appendIndexed(sceneEntriesByFilename, getFilenameKey(xmlFilename), sceneEntry)
             end
         end
         for i = 0, getNumOfChildren(node) - 1 do visit(getChildAt(node, i)) end
@@ -1334,14 +1357,21 @@ function ModPlaceableToolkit:indexPreplacedSceneNodes(options)
         if entry.isPreplaced then
             local match = nil
             if not string.isNilOrWhitespace(entry.uniqueId) then
-                for _, sceneEntry in ipairs(sceneEntries) do
-                    if not usedNodes[sceneEntry.node] and sceneEntry.uniqueId == entry.uniqueId then match = sceneEntry; break end
-                end
+                match = takeFirstUnused(
+                    sceneEntriesByUniqueId[entry.uniqueId],
+                    usedNodes,
+                    nextUniqueIdCandidate,
+                    entry.uniqueId
+                )
             end
             if match == nil and not string.isNilOrWhitespace(entry.filename) then
-                for _, sceneEntry in ipairs(sceneEntries) do
-                    if not usedNodes[sceneEntry.node] and filenamesMatch(sceneEntry.xmlFilename, entry.filename) then match = sceneEntry; break end
-                end
+                local filenameKey = getFilenameKey(entry.filename)
+                match = takeFirstUnused(
+                    sceneEntriesByFilename[filenameKey],
+                    usedNodes,
+                    nextFilenameCandidate,
+                    filenameKey
+                )
             end
             if match ~= nil then
                 usedNodes[match.node] = true
@@ -1378,8 +1408,10 @@ function ModPlaceableToolkit:refreshPreviewNodeIndex(options)
         entry.status.previewLoaded = false
         entry.sceneNode = nil
     end
-    MPTPreviewManager.remapPreviewRuntimeKeys(self.placeablesByUniqueId)
-    MPTPreviewManager.iteratePreviewNodes(function(node)
+    local previewNodes = MPTPreviewManager.collectPreviewNodes()
+    MPTPreviewManager.remapPreviewRuntimeKeys(self.placeablesByUniqueId, previewNodes)
+    for _, preview in ipairs(previewNodes) do
+        local node = preview.node
         local uniqueId = MPTPreviewManager.getPreviewAttribute(node, "uniqueId")
         local runtimeKey = MPTPreviewManager.getPreviewAttribute(node, "runtimeKey")
         if not string.isNilOrWhitespace(uniqueId) and self.previewNodesByUniqueId[uniqueId] == nil then
@@ -1411,7 +1443,7 @@ function ModPlaceableToolkit:refreshPreviewNodeIndex(options)
                 end
             end
         end
-    end)
+    end
     self:indexPreplacedSceneNodes(options)
     MPTDebugRenderer.invalidate(self)
 end
@@ -1590,14 +1622,9 @@ local function resolveEntryDefinition(toolkit, entry, placeableXmlAbs, modRoot)
     return definition, resolvedXml
 end
 
-local function findAuxiliaryPreview(runtimeKey)
-    local found = nil
-    MPTPreviewManager.iteratePreviewNodes(function(node)
-        if found == nil and M79Utils.toBool(getUserAttribute(node, "mptAuxiliaryPreview")) and MPTPreviewManager.getPreviewAttribute(node, "runtimeKey") == runtimeKey then
-            found = node
-        end
-    end)
-    return found
+local function getIndexedPreview(toolkit, runtimeKey)
+    local node = toolkit.previewNodesByRuntimeKey ~= nil and toolkit.previewNodesByRuntimeKey[runtimeKey] or nil
+    return node ~= nil and node ~= 0 and entityExists(node) and node or nil
 end
 
 function ModPlaceableToolkit:loadHusbandryFencePreviews()
@@ -1605,7 +1632,7 @@ function ModPlaceableToolkit:loadHusbandryFencePreviews()
     for _, entry in ipairs(self.placeablesCache or {}) do
         if entry.hasHusbandryFence then
             local auxiliaryRuntimeKey = entry.runtimeKey .. ":husbandryFence"
-            if findAuxiliaryPreview(auxiliaryRuntimeKey) ~= nil then
+            if getIndexedPreview(self, auxiliaryRuntimeKey) ~= nil then
                 summary.alreadyLoaded = summary.alreadyLoaded + 1
             elseif entry.sceneNode == nil or not entityExists(entry.sceneNode) then
                 summary.failed = summary.failed + 1
@@ -1629,6 +1656,8 @@ function ModPlaceableToolkit:loadHusbandryFencePreviews()
                     summary.failed = summary.failed + 1
                     printError(string.format("ModPlaceableToolkit: [%s] Husbandry fence could not be resolved: %s", entry.runtimeKey, tostring(fenceError)))
                 else
+                    entry.husbandryFenceResolvedDefinition = definition
+                    entry.husbandryFenceResolvedXmlFilename = fenceXml
                     local wrapper, warnings = MPTFencePreview.create(self, entry, fenceXml, definition, {
                         auxiliary = true,
                         runtimeKey = auxiliaryRuntimeKey,
@@ -1640,6 +1669,7 @@ function ModPlaceableToolkit:loadHusbandryFencePreviews()
                         printError(string.format("ModPlaceableToolkit: [%s] Husbandry fence could not be created: %s", entry.runtimeKey, table.concat(warnings or {}, "; ")))
                     else
                         summary.loaded = summary.loaded + 1
+                        self.previewNodesByRuntimeKey[auxiliaryRuntimeKey] = wrapper
                         for _, warning in ipairs(warnings or {}) do
                             printWarning(string.format("ModPlaceableToolkit: %s (%s)", warning, tostring(fenceXml)))
                         end
@@ -1654,12 +1684,7 @@ end
 
 local function resolveFencePreviewEditContext(toolkit, entry, auxiliary)
     local runtimeKey = auxiliary and (entry.runtimeKey .. ":husbandryFence") or entry.runtimeKey
-    local wrapper
-    if auxiliary then
-        wrapper = findAuxiliaryPreview(runtimeKey)
-    else
-        wrapper = toolkit.previewNodesByRuntimeKey ~= nil and toolkit.previewNodesByRuntimeKey[entry.runtimeKey] or nil
-    end
+    local wrapper = getIndexedPreview(toolkit, runtimeKey)
     if wrapper == nil or not entityExists(wrapper) then
         return nil, nil, nil, nil, "Fence preview is not loaded"
     end
@@ -1671,20 +1696,32 @@ local function resolveFencePreviewEditContext(toolkit, entry, auxiliary)
         segments = auxiliary and entry.husbandryFenceSegments or entry.fenceSegments
     }
     if auxiliary then
-        local context = buildResolverContext(toolkit, entry, nil)
-        local sceneXml = entry.sceneNode ~= nil and entityExists(entry.sceneNode) and getUserAttribute(entry.sceneNode, "xmlFilename") or nil
-        local resolvedPlaceableXml, _, placeableResolveError = MPTPathResolver.resolvePlaceableXml({
-            filename = not string.isNilOrWhitespace(sceneXml) and sceneXml or entry.filename,
-            sourceType = entry.sourceType,
-            modName = entry.modName
-        }, context)
-        if resolvedPlaceableXml ~= nil then
-            definition, fenceXml, resolveError = MPTPathResolver.resolveHusbandryFence(resolvedPlaceableXml, context)
-        else
-            resolveError = placeableResolveError
+        definition = entry.husbandryFenceResolvedDefinition
+        fenceXml = entry.husbandryFenceResolvedXmlFilename
+        if definition == nil or string.isNilOrWhitespace(fenceXml) then
+            local context = buildResolverContext(toolkit, entry, nil)
+            local sceneXml = entry.sceneNode ~= nil and entityExists(entry.sceneNode) and getUserAttribute(entry.sceneNode, "xmlFilename") or nil
+            local resolvedPlaceableXml, _, placeableResolveError = MPTPathResolver.resolvePlaceableXml({
+                filename = not string.isNilOrWhitespace(sceneXml) and sceneXml or entry.filename,
+                sourceType = entry.sourceType,
+                modName = entry.modName
+            }, context)
+            if resolvedPlaceableXml ~= nil then
+                definition, fenceXml, resolveError = MPTPathResolver.resolveHusbandryFence(resolvedPlaceableXml, context)
+                entry.husbandryFenceResolvedDefinition = definition
+                entry.husbandryFenceResolvedXmlFilename = fenceXml
+            else
+                resolveError = placeableResolveError
+            end
         end
     else
-        definition, fenceXml = resolveEntryDefinition(toolkit, entry, nil, nil)
+        definition = entry.resolvedDefinition
+        fenceXml = entry.resolvedXmlFilename
+        if definition == nil or string.isNilOrWhitespace(fenceXml) then
+            definition, fenceXml = resolveEntryDefinition(toolkit, entry, nil, nil)
+            entry.resolvedDefinition = definition
+            entry.resolvedXmlFilename = fenceXml
+        end
         if definition == nil then
             resolveError = "Fence XML or I3D could not be resolved"
         end
@@ -2120,7 +2157,7 @@ local function loadXmlAndImportI3dNode(toolkit, entry, placeableXmlAbs, modRoot)
         printWarning(string.format("ModPlaceableToolkit: %s (%s)", warning, tostring(resolvedXml)))
     end
 
-    return i3dRef, definition.displayName, definition
+    return i3dRef, definition.displayName, definition, resolvedXml
 end
 
 local function createPreviewNode(i3dRef, attrs)
@@ -2215,6 +2252,8 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
         if definition == nil then
             return false, "Fence XML or I3D could not be resolved"
         end
+        entry.resolvedDefinition = definition
+        entry.resolvedXmlFilename = resolvedXml
         if not string.isNilOrWhitespace(definition.displayName) and not string.startsWith(definition.displayName, "$l10n_") and string.isNilOrWhitespace(entry.displayName) then
             entry.displayName = definition.displayName
         end
@@ -2236,10 +2275,12 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
         return true, wrapper
     end
 
-    local i3dRef, dispName, definition = loadXmlAndImportI3dNode(self, entry, nil, modRoot)
+    local i3dRef, dispName, definition, resolvedXml = loadXmlAndImportI3dNode(self, entry, nil, modRoot)
     if i3dRef == nil then
         return false, "Placeable XML or I3D could not be loaded"
     end
+    entry.resolvedDefinition = definition
+    entry.resolvedXmlFilename = resolvedXml
 
     if not string.isNilOrWhitespace(dispName) and not string.startsWith(dispName, "$l10n_") then
         if string.isNilOrWhitespace(entry.displayName) then entry.displayName = dispName end
@@ -2284,7 +2325,7 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
             setWorldRotation(wrapper, M79Utils.degToRad(rxDeg), M79Utils.degToRad(ryDeg), M79Utils.degToRad(rzDeg))
         end
     end
-    MPTPreviewManager.loadDynamicallyLoadedParts(wrapper, definition, definition.xmlFilename)
+    entry.loadedDynamicPartSummary = MPTPreviewManager.loadDynamicallyLoadedParts(wrapper, definition, definition.xmlFilename)
     MPTPreviewManager.hideAuxiliaryNodes(wrapper)
 
     entry.status.previewLoaded = true
@@ -2297,8 +2338,11 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
     return true, wrapper
 end
 
-function ModPlaceableToolkit:loadAllPlaceablePreviews()
-    self:refreshPreviewNodeIndex()
+function ModPlaceableToolkit:loadAllPlaceablePreviews(options)
+    options = options or {}
+    if not options.skipInitialIndexRefresh then
+        self:refreshPreviewNodeIndex()
+    end
     local loaded = 0
     local alreadyLoaded = 0
     local failed = 0
@@ -2311,8 +2355,17 @@ function ModPlaceableToolkit:loadAllPlaceablePreviews()
         end
     end
     local dynamicallyLoadedParts = {loaded = 0, alreadyLoaded = 0, filtered = 0, failed = 0}
+    local function addDynamicPartSummary(partSummary)
+        dynamicallyLoadedParts.loaded = dynamicallyLoadedParts.loaded + partSummary.loaded
+        dynamicallyLoadedParts.alreadyLoaded = dynamicallyLoadedParts.alreadyLoaded + partSummary.alreadyLoaded
+        dynamicallyLoadedParts.filtered = dynamicallyLoadedParts.filtered + partSummary.filtered
+        dynamicallyLoadedParts.failed = dynamicallyLoadedParts.failed + partSummary.failed
+    end
     for _, entry in ipairs(self.placeablesCache or {}) do
-        if entry.sceneNode ~= nil and entityExists(entry.sceneNode) then
+        if entry.loadedDynamicPartSummary ~= nil then
+            addDynamicPartSummary(entry.loadedDynamicPartSummary)
+            entry.loadedDynamicPartSummary = nil
+        elseif entry.sceneNode ~= nil and entityExists(entry.sceneNode) then
             local definitionEntry = entry
             if entry.isPreplaced then
                 local sceneXmlFilename = getUserAttribute(entry.sceneNode, "xmlFilename")
@@ -2325,7 +2378,15 @@ function ModPlaceableToolkit:loadAllPlaceablePreviews()
                 end
             end
             if not string.isNilOrWhitespace(definitionEntry.filename) then
-                local definition, resolvedXml = resolveEntryDefinition(self, definitionEntry, nil, nil)
+                local definition = definitionEntry == entry and entry.resolvedDefinition or nil
+                local resolvedXml = definitionEntry == entry and entry.resolvedXmlFilename or nil
+                if definition == nil or string.isNilOrWhitespace(resolvedXml) then
+                    definition, resolvedXml = resolveEntryDefinition(self, definitionEntry, nil, nil)
+                    if definitionEntry == entry then
+                        entry.resolvedDefinition = definition
+                        entry.resolvedXmlFilename = resolvedXml
+                    end
+                end
                 if definition ~= nil then
                     if entry.isRiceField then
                         local pumpLoaded, pumpError = MPTRiceFieldPreview.ensurePumpPreview(entry.sceneNode, definition, entry)
@@ -2334,10 +2395,7 @@ function ModPlaceableToolkit:loadAllPlaceablePreviews()
                         end
                     end
                     local partSummary = MPTPreviewManager.loadDynamicallyLoadedParts(entry.sceneNode, definition, resolvedXml)
-                    dynamicallyLoadedParts.loaded = dynamicallyLoadedParts.loaded + partSummary.loaded
-                    dynamicallyLoadedParts.alreadyLoaded = dynamicallyLoadedParts.alreadyLoaded + partSummary.alreadyLoaded
-                    dynamicallyLoadedParts.filtered = dynamicallyLoadedParts.filtered + partSummary.filtered
-                    dynamicallyLoadedParts.failed = dynamicallyLoadedParts.failed + partSummary.failed
+                    addDynamicPartSummary(partSummary)
                 end
             end
             MPTPreviewManager.hideAuxiliaryNodes(entry.sceneNode)

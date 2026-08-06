@@ -154,6 +154,9 @@ local function readEntry(xmlFile, key, index)
         isRiceField = #riceFields > 0,
         riceFields = riceFields,
         resolvedXmlFilename = nil,
+        resolvedDefinition = nil,
+        husbandryFenceResolvedXmlFilename = nil,
+        husbandryFenceResolvedDefinition = nil,
         status = {
             duplicateUniqueId = false,
             missingUniqueId = false,
@@ -241,11 +244,18 @@ function MPTPlaceablesCache.load(filename, options)
     table.sort(result.modNames)
 
     local extractRoot = options ~= nil and M79Utils.ensureTrailingSlash(options.modExtractFolder) or ""
-    if extractRoot ~= "" and type(folderExists) == "function" then
+    local folderExistsFunction = options ~= nil and options.folderExists or folderExists
+    if extractRoot ~= "" and type(folderExistsFunction) == "function" then
+        local availableModDirectories = {}
         for _, entry in ipairs(result.placeablesCache) do
             if entry.sourceType == "mod" and not isBlank(entry.modName) then
                 local modDirectory = extractRoot .. entry.modName
-                if not folderExists(modDirectory) then
+                local available = availableModDirectories[entry.modName]
+                if available == nil then
+                    available = folderExistsFunction(modDirectory)
+                    availableModDirectories[entry.modName] = available and true or false
+                end
+                if not available then
                     entry.status.missingMod = true
                     addIssue(result, "error", "MISSING_MOD", entry, string.format("Extracted mod folder not found: %s", modDirectory))
                 end

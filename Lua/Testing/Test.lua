@@ -214,7 +214,7 @@ function MPTTest:testSyntheticCacheClassification()
     xmlFile:setString("placeables.placeable(3).husbandryFence.fence.segment(1)#start", "10 11 13")
     xmlFile:setString("placeables.placeable(3).husbandryFence.fence.segment(1)#end", "14 15 16")
     xmlFile:setString("placeables.placeable(3).husbandryFence.fence.segment(1)#id", "HUSBANDRY_SEGMENT")
-    setEntry(4, {uniqueId = "mptMod", filename = "duplicate.xml"})
+    setEntry(4, {uniqueId = "mptMod", modName = "FS25_MPT_Test", filename = "duplicate.xml"})
     setEntry(5, {filename = "missingUniqueId.xml"})
     setEntry(6, {uniqueId = "mptFence", filename = "$data/placeables/fence.xml"})
     xmlFile:setString("placeables.placeable(6).newFence.segment(0)#start", "1 2 3")
@@ -291,6 +291,19 @@ function MPTTest:testSyntheticCacheClassification()
         assertEqual(riceFieldEntry.riceFields[2].worldHeight, 60, "Second RiceField worldHeight was not read")
         assertEqual(#riceFieldEntry.riceFields[2].vertices, 3, "Second RiceField vertex count differs from XML")
         assertTrue(result.placeablesCache[9].fenceSegmentChainValid, "Game-authored 7 mm fence connection tolerance was rejected")
+
+        local folderCheckCount = 0
+        local missingModResult, missingModLoaded = MPTPlaceablesCache.load(filename, {
+            modExtractFolder = "C:/mpt_missing_mod_root",
+            folderExists = function()
+                folderCheckCount = folderCheckCount + 1
+                return false
+            end
+        })
+        assertTrue(missingModLoaded, "Cache reload for mod-directory memoization failed")
+        assertEqual(folderCheckCount, 1, "The same mod directory was checked more than once")
+        assertTrue(missingModResult.placeablesCache[3].status.missingMod, "First missing mod entry was not marked")
+        assertTrue(missingModResult.placeablesCache[5].status.missingMod, "Second missing mod entry was not marked")
     end)
 
     if fileExists(filename) then
@@ -2813,6 +2826,29 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
         error("Synthetic terrain sampling failure")
     end)
     assertEqual(fallbackHeight, 7, "Failed terrain sampling did not retain the XML height")
+
+    local drawMove = {
+        x = 4,
+        y = 4,
+        z = 4,
+        originalX = 1,
+        originalY = 2,
+        originalZ = 3,
+        originalRotationY = 0.5,
+        observedX = 5,
+        observedY = 6,
+        observedZ = 7,
+        observedRotationY = 1
+    }
+    local localX, localY, localZ = MPTFencePreview.toWrapperLocalPosition("2 3 4", 1, 2, 3, 0.5)
+    local expectedX, expectedY, expectedZ = MPTFencePreview.toWorldPosition(localX, localY, localZ, 5, 6, 7, 1)
+    local drawX, drawY, drawZ = MPTFencePreview.transformDrawPosition(2, 3, 4, drawMove)
+    assertTrue(
+        math.abs(drawX - expectedX) < 0.000001
+            and math.abs(drawY - expectedY) < 0.000001
+            and math.abs(drawZ - expectedZ) < 0.000001,
+        "Allocation-free fence draw transform differs from the saved transform model"
+    )
 
     local fenceData = {
         panel = {class = "FenceSegment"},

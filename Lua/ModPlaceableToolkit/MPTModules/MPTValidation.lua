@@ -183,7 +183,8 @@ function MPTValidation.scan(toolkit)
         end
     end
 
-    for _, preview in ipairs(MPTPreviewManager.collectPreviewNodes()) do
+    local previewNodes = MPTPreviewManager.collectPreviewNodes()
+    for _, preview in ipairs(previewNodes) do
         local runtimeKey = MPTPreviewManager.getPreviewAttribute(preview.node, "runtimeKey")
         local uniqueId = MPTPreviewManager.getPreviewAttribute(preview.node, "uniqueId")
         local isAuxiliary = M79Utils.toBool(getUserAttribute(preview.node, "mptAuxiliaryPreview"))
@@ -192,7 +193,7 @@ function MPTValidation.scan(toolkit)
         end
     end
 
-    local temporaryCount = #MPTPreviewManager.collectPreviewNodes()
+    local temporaryCount = #previewNodes
     if temporaryCount > 0 then addIssue(result, "error", "TEMP_PREVIEWS_PRESENT", string.format("%d temporary previews must be cleared before release", temporaryCount)) end
     scanDependencies(toolkit, result)
     return result
