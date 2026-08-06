@@ -125,18 +125,41 @@ end
 
 function MPTValidation.scan(toolkit)
     local result = {issues = {}, errors = 0, warnings = 0}
-    local knownCodes = {}
+    local knownIssues = {}
+    local function getIssueKey(code, entry, issue)
+        local identity = entry ~= nil and (entry.runtimeKey or entry.uniqueId or entry.index) or nil
+        if identity == nil and issue ~= nil then
+            identity = issue.runtimeKey or issue.uniqueId or issue.index
+        end
+        return tostring(code or "UNKNOWN") .. ":" .. tostring(identity or "")
+    end
+    local function addIssueOnce(severity, code, message, entry, node, sourceIssue)
+        local key = getIssueKey(code, entry, sourceIssue)
+        if knownIssues[key] then
+            return false
+        end
+        knownIssues[key] = true
+        addIssue(result, severity, code, message, entry, node)
+        return true
+    end
     local temporaryRootPresent = MPTPreviewManager.getTemporaryRoot() ~= nil
     for _, issue in ipairs(toolkit.validationIssues or {}) do
-        addIssue(result, issue.severity or "error", issue.code or "UNKNOWN", issue.message or "Validation issue", (toolkit.placeablesByRuntimeKey or {})[issue.runtimeKey], nil)
-        knownCodes[(issue.code or "UNKNOWN") .. ":" .. tostring(issue.uniqueId or issue.runtimeKey or "")] = true
+        local entry = (toolkit.placeablesByRuntimeKey or {})[issue.runtimeKey]
+        addIssueOnce(
+            issue.severity or "error",
+            issue.code or "UNKNOWN",
+            issue.message or "Validation issue",
+            entry,
+            nil,
+            issue
+        )
     end
 
     for _, entry in ipairs(toolkit.placeablesCache or {}) do
         local status = entry.status or {}
-        if status.missingUniqueId and not knownCodes["MISSING_UNIQUE_ID:"] then addIssue(result, "warning", "MISSING_UNIQUE_ID", "Entry has no uniqueId", entry) end
-        if status.duplicateUniqueId then addIssue(result, "error", "DUPLICATE_UNIQUE_ID", "Entry uses a duplicate uniqueId", entry) end
-        if status.missingMod then addIssue(result, "error", "MISSING_MOD", "Extracted mod directory is missing", entry) end
+        if status.missingUniqueId then addIssueOnce("warning", "MISSING_UNIQUE_ID", "Entry has no uniqueId", entry) end
+        if status.duplicateUniqueId then addIssueOnce("error", "DUPLICATE_UNIQUE_ID", "Entry uses a duplicate uniqueId", entry) end
+        if status.missingMod then addIssueOnce("error", "MISSING_MOD", "Extracted mod directory is missing", entry) end
         if not status.previewLoaded and MPTValidation.shouldWarnMissingPreview(entry, temporaryRootPresent) then
             addIssue(result, "warning", "MISSING_PREVIEW", "Placeable is not loaded in the Scenegraph", entry)
         end

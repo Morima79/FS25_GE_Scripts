@@ -1534,6 +1534,7 @@ function ModPlaceableToolkit:getPreplacedConfigEntries()
         end
     end
 
+    xmlFile:delete()
     return entries
 end
 
@@ -2693,7 +2694,7 @@ end
 function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation)
     local temporaryRoot = MPTPreviewManager.getTemporaryRoot()
     local previewCount = #MPTPreviewManager.collectPreviewNodes()
-    if temporaryRoot == nil then
+    if temporaryRoot == nil and previewCount == 0 then
         print("ModPlaceableToolkit: No temporary preview nodes to clear")
         return true
     end

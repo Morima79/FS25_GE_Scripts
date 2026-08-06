@@ -514,22 +514,74 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         filename = "missing.xml",
         status = {missingUniqueId = true, previewLoaded = false}
     }
+    local firstDuplicateEntry = {
+        runtimeKey = "placeable:1",
+        uniqueId = "mptDuplicateValidation",
+        filename = "duplicateA.xml",
+        status = {duplicateUniqueId = true, previewLoaded = false}
+    }
+    local secondDuplicateEntry = {
+        runtimeKey = "placeable:2",
+        uniqueId = "mptDuplicateValidation",
+        filename = "duplicateB.xml",
+        status = {duplicateUniqueId = true, previewLoaded = false}
+    }
+    local missingModEntry = {
+        runtimeKey = "placeable:3",
+        uniqueId = "mptMissingModValidation",
+        filename = "$moddir$FS25_MPT_Missing/placeable.xml",
+        status = {missingMod = true, previewLoaded = false}
+    }
     local fakeToolkit = {
         settings = {},
-        validationIssues = {},
-        placeablesCache = {fakeEntry},
-        placeablesByRuntimeKey = {[fakeEntry.runtimeKey] = fakeEntry},
-        placeablesByUniqueId = {}
+        validationIssues = {
+            {
+                severity = "warning",
+                code = "MISSING_UNIQUE_ID",
+                runtimeKey = fakeEntry.runtimeKey,
+                message = "Missing uniqueId at placeables.placeable(0)"
+            },
+            {
+                severity = "error",
+                code = "DUPLICATE_UNIQUE_ID",
+                runtimeKey = firstDuplicateEntry.runtimeKey,
+                uniqueId = firstDuplicateEntry.uniqueId,
+                message = "Duplicate uniqueId is used by two entries"
+            },
+            {
+                severity = "error",
+                code = "MISSING_MOD",
+                runtimeKey = missingModEntry.runtimeKey,
+                uniqueId = missingModEntry.uniqueId,
+                message = "Extracted mod folder not found"
+            }
+        },
+        placeablesCache = {fakeEntry, firstDuplicateEntry, secondDuplicateEntry, missingModEntry},
+        placeablesByRuntimeKey = {
+            [fakeEntry.runtimeKey] = fakeEntry,
+            [firstDuplicateEntry.runtimeKey] = firstDuplicateEntry,
+            [secondDuplicateEntry.runtimeKey] = secondDuplicateEntry,
+            [missingModEntry.runtimeKey] = missingModEntry
+        },
+        placeablesByUniqueId = {
+            [firstDuplicateEntry.uniqueId] = firstDuplicateEntry,
+            [missingModEntry.uniqueId] = missingModEntry
+        }
     }
     local validation = MPTValidation.scan(fakeToolkit)
     local codes = {}
+    local issueCounts = {}
     local missingUniqueIdIssue = nil
     for _, issue in ipairs(validation.issues) do
         codes[issue.code] = true
+        issueCounts[issue.code] = (issueCounts[issue.code] or 0) + 1
         if issue.code == "MISSING_UNIQUE_ID" then missingUniqueIdIssue = issue end
     end
     assertTrue(codes.MISSING_UNIQUE_ID, "Read-only validation missed MISSING_UNIQUE_ID")
     assertEqual(missingUniqueIdIssue.severity, "warning", "Missing unique ID was treated as a validation error")
+    assertEqual(issueCounts.MISSING_UNIQUE_ID, 1, "MISSING_UNIQUE_ID was reported more than once for one XML entry")
+    assertEqual(issueCounts.DUPLICATE_UNIQUE_ID, 2, "DUPLICATE_UNIQUE_ID was not reported exactly once per XML entry")
+    assertEqual(issueCounts.MISSING_MOD, 1, "MISSING_MOD was reported more than once for one XML entry")
     assertTrue(MPTValidation.shouldWarnMissingPreview(fakeEntry, true), "Partial preview load no longer reports MISSING_PREVIEW")
     assertTrue(not MPTValidation.shouldWarnMissingPreview(fakeEntry, false), "Intentionally cleared temporary previews still report MISSING_PREVIEW")
     assertTrue(MPTValidation.shouldWarnMissingPreview({isPreplaced = true}, false), "Missing real preplaced node is no longer reported")
@@ -587,6 +639,8 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         xmlFile:setString("placeables.placeable(1)#position", "7.00000 8.5000 -0.0004")
         xmlFile:setString("placeables.placeable(1)#rotation", "10.12349 11.000 12.50")
         xmlFile:setString("placeables.placeable(1)#name", "Untouched metadata")
+        xmlFile:setBool("placeables.placeable(2)#isPreplaced", true)
+        xmlFile:setString("placeables.placeable(2)#uniqueId", "phase5PreplacedHandleTest")
         xmlFile:save()
         xmlFile:delete()
 
@@ -595,6 +649,11 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         assertTrue(backupFilename ~= nil and fileExists(backupFilename), "XML backup failed: " .. tostring(backupError))
 
         toolkit.settings.placeablesConfigFilename = filename
+        local preplacedEntries = toolkit:getPreplacedConfigEntries()
+        assertTrue(
+            preplacedEntries.phase5PreplacedHandleTest ~= nil,
+            "Preplaced config scan did not return the expected entry"
+        )
         local updated, changed, normalizedEntryCount = toolkit:upsertPlaceableByUniqueIdXML({
             uniqueId = "phase5Test",
             position = "1.23456 2 -0.0004",
@@ -1580,6 +1639,7 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
     setUserAttribute(sentinel, "onCreate", UserAttributeType.CALLBACK, "Placeable.onCreate")
     setUserAttribute(sentinel, "uniqueId", UserAttributeType.STRING, "mptTestPreplacedSentinel")
     local i3dNode = createTransformGroup("MPT_TestPlaceable")
+    local embeddedPreview = nil
 
     local ok, err = pcall(function()
         local preview = MPTPreviewManager.createPreviewNode({
@@ -1698,6 +1758,33 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         assertEqual(removedCount, 2, "Unexpected number of removed previews")
         assertTrue(MPTPreviewManager.getTemporaryRoot() == nil, "Temporary root still exists after clear")
         assertTrue(entityExists(sentinel), "Clear removed a real preplaced sentinel")
+
+        embeddedPreview = createTransformGroup("mptPreview_EmbeddedLifecycle Husbandry Fence")
+        link(sentinel, embeddedPreview)
+        MPTPreviewManager.applyPreviewAttributes(embeddedPreview, {
+            runtimeKey = "mptTest:embeddedLifecycle:husbandryFence",
+            sourceType = "basegame",
+            metadataEditable = false
+        })
+        setUserAttribute(embeddedPreview, "mptAuxiliaryPreview", UserAttributeType.BOOLEAN, true)
+        if type(excludeFromSave) == "function" then excludeFromSave(embeddedPreview, true) end
+        assertTrue(MPTPreviewManager.getTemporaryRoot() == nil, "Embedded-preview fixture unexpectedly created a temporary root")
+
+        local clearToolkit = {
+            ui = nil,
+            previewNodesByUniqueId = {},
+            previewNodesByRuntimeKey = {},
+            collectUnsavedPreviewChanges = function()
+                return {transforms = {}, metadata = {}, fencePointChangeCount = 0}
+            end,
+            loadPlaceablesCache = function()
+                return true
+            end
+        }
+        local callerCleared = toolkit.clearTemporaryPreviewNodes(clearToolkit, false)
+        assertTrue(callerCleared, "Clear caller rejected an embedded preview without a temporary root")
+        assertTrue(not entityExists(embeddedPreview), "Clear caller left an embedded preview without a temporary root")
+        assertTrue(entityExists(sentinel), "Embedded-preview clear removed the real parent")
     end)
 
     local remainingRoot = MPTPreviewManager.getTemporaryRoot()
@@ -1705,6 +1792,9 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         MPTPreviewManager.clearTemporaryRoot()
     elseif entityExists(i3dNode) then
         delete(i3dNode)
+    end
+    if embeddedPreview ~= nil and entityExists(embeddedPreview) then
+        delete(embeddedPreview)
     end
     if entityExists(sentinel) then
         delete(sentinel)

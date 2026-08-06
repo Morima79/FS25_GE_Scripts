@@ -4,8 +4,13 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-06
 
+- **Changed:** Zwei reale GE-Smoke-Läufe bestätigten die Fehlerkorrekturen: mit geladenen Vorschauen `29 bestanden, 0 fehlgeschlagen, 1` erwartungsgemäss übersprungen und nach dem Clear `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Der rootlose eingebettete Clear-Pfad entfernte genau eine temporäre Vorschau, und im relevanten Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
+- **Fixed:** `Clear All Previews` erreicht eingebettete Stallzaun-Vorschauen auch dann, wenn kein globaler temporärer Preview-Root existiert; der echte Stall-Parent bleibt erhalten.
+- **Fixed:** Der XML-Handle aus `getPreplacedConfigEntries()` wird nach dem Einlesen zuverlässig geschlossen.
+- **Fixed:** Cache-Issues und daraus abgeleitete Statusbefunde werden pro Fehlercode und XML-Runtime-Eintrag nur einmal ausgegeben; doppelte IDs bleiben pro betroffenem Eintrag sichtbar.
+- **Added:** Smoke-Fixtures prüfen den rootlosen Clear-Aufrufer, den Preplaced-Konfigurationsscan und die exakten Anzahlen für `MISSING_UNIQUE_ID`, `DUPLICATE_UNIQUE_ID` und `MISSING_MOD`.
+- **Changed:** Der Testlauf nach Entfernung der unveröffentlichten Legacy-Root-Kompatibilität wurde vom Benutzer erfolgreich bestätigt; eine konkrete Testanzahl wurde nicht gemeldet.
 - **Removed:** Die unveröffentlichte Kompatibilitätslogik für den alten Scenegraph-Root `ModPlaceables` wurde aus Preview-Traversierung, Validierung, Tests und aktueller Dokumentation entfernt.
-- **Changed:** Der anschliessende Testlauf wurde vom Benutzer erfolgreich bestätigt; eine konkrete Testanzahl wurde nicht gemeldet.
 
 ## 2026-08-05
 
