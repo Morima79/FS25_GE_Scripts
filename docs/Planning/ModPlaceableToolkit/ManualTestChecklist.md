@@ -1368,7 +1368,7 @@ ________________________________________________________________________________
 - [x] Ohne ungespeicherte Änderungen `Clear All Previews` ausführen; es erscheint kein Dialog und die Statuszeile nennt direkt die tatsächlich gelöschte Anzahl.
 - [x] Bei erkannten ungespeicherten Änderungen erscheint genau ein Speicherdialog; `Yes` speichert die Änderungen und löscht anschliessend die Vorschauen.
 - [x] Den Ablauf mit weiteren ungespeicherten Änderungen wiederholen; `No` verwirft die Änderungen und löscht die Vorschauen ohne zweiten Dialog.
-- [ ] In den Einstellungen ist `Extracted Mod Folder` mit der Aktion `Select Mod Folder` vollständig lesbar.
+- [x] In den Einstellungen ist `Extracted Mod Folder` mit der Aktion `Select Mod Folder` vollständig lesbar.
 - [x] Den gemeinsamen Ordner der entpackten Mods auswählen; Status und Konsole zeigen einen tatsächlichen vollständigen Mod-Unterordner (beispielsweise `D:/LS25Workspace/References/Mods/FS25_DigitalDisplay/`), und die Mod-Placeables bleiben auflösbar.
 - [x] Der Smoke-Test mit geladenen Vorschauen endet ohne Fehler und nur mit dem erwarteten Lifecycle-Skip.
 - [x] Nach dem bestätigten Clear endet der vollständige Smoke-Test ohne Fehler oder Übersprünge.
@@ -1376,13 +1376,13 @@ ________________________________________________________________________________
 
 Ergebnis:
 
-- Weitgehend bestanden. Der vereinfachte Clear-Ablauf ohne redundante Löschbestätigung sowie die Speicher- und Verwerfen-Varianten wurden im realen GE-Test bestätigt. Status und Konsole zeigten `D:/LS25Workspace/References/Mods/FS25_DigitalDisplay/`; der vollständige Smoke-Test nach Clear bestand mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`, und im relevanten Logabschnitt traten keine neuen Lua-Laufzeitfehler auf. Nur die endgültige Beschriftung `Extracted Mod Folder` / `Select Mod Folder` wurde nach ihrer letzten Umbenennung nicht nochmals separat visuell bestätigt.
+- Am 2026-08-06 vollständig bestanden. Der vereinfachte Clear-Ablauf ohne redundante Löschbestätigung sowie die Speicher- und Verwerfen-Varianten wurden im realen GE-Test bestätigt. Die endgültige Beschriftung `Extracted Mod Folder` / `Select Mod Folder` war vollständig sichtbar und passend. Status und Konsole zeigten `D:/LS25Workspace/References/Mods/FS25_DigitalDisplay/`; der vollständige Smoke-Test nach Clear bestand mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`, und im relevanten Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
 
 ________________________________________________________________________________
 
 ## Abschluss
 
-- Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
-- Offene Fehler/Tickets: T47 – Clear-Ergebnis und Mods-Root-UI.
-- Nächster Schritt: T47 im GE ausführen und das Log prüfen.
+- Gesamtergebnis: [x] freigegeben  [ ] Nacharbeit erforderlich
+- Offene Fehler/Tickets: Keine.
+- Nächster Schritt: Keine weitere Nachprüfung für T47 erforderlich.
 - Unterschrift/Datum: __________________________________________________________
