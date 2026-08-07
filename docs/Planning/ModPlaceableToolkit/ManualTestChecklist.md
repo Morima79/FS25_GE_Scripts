@@ -1391,9 +1391,12 @@ Status: [ ] bestanden  [ ] fehlgeschlagen
 - [x] Transform und sichtbare Geometrie vor und nach der Konvertierung vergleichen; es darf kein Positions- oder Rotationssprung entstehen.
 - [x] Die `placeables.xml` prüfen: gleicher Eintragsindex und gleiche `uniqueId`, `isPreplaced="true"`, keine `filename`-, `position`-, `rotation`- oder `modName`-Attribute, unterstützte Metadaten erhalten, genau ein neues Backup.
 - [x] Ein zweites geeignetes Placeable ohne geladene Vorschau konvertieren und prüfen, dass dessen XML-Transform übernommen wird und die bestehende Transform Group wiederverwendet wird.
-- [ ] Ein Map-Placeable konvertieren und die korrekte map-relative `xmlFilename` am Scenegraph-Node prüfen.
+- [x] Ein Map-Placeable konvertieren und die korrekte map-relative `xmlFilename` am Scenegraph-Node prüfen.
 - [x] Ein Placeable mit `configuration`- oder anderen Sub-Elementen konvertieren; sämtliche Sub-Elemente und deren Werte müssen unverändert erhalten bleiben.
-- [x] Mod-Placeable, echtes Preplaced-Placeable, Zaun, Stall und Reisfeld nacheinander auswählen; jede Konvertierung muss ohne XML- oder Scenegraph-Änderung verständlich abgelehnt werden.
+- [x] Einen Basegame-Stall mit `husbandryFence` konvertieren; Stallgebäude, Transform, `husbandryFence`-Sub-Elemente und deren Werte bleiben vollständig erhalten.
+- [x] Prüfen, dass der Stallzaun nach der Konvertierung automatisch und deckungsgleich unter dem neuen Preplaced-Stall nachgeladen wird.
+- [ ] Einen Map-Stall mit `husbandryFence` konvertieren; die map-relative `xmlFilename` am Scenegraph-Node und sämtliche Stallzaun-Sub-Elemente bleiben korrekt.
+- [x] Mod-Placeable, echtes Preplaced-Placeable, normalen Zaun und Reisfeld nacheinander auswählen; jede Konvertierung muss ohne XML- oder Scenegraph-Änderung verständlich abgelehnt werden.
 - [x] Nach erfolgreicher Konvertierung `Save Selected Changes`, `Validate Data`, Map-Save und GE-Neustart ausführen; das Objekt bleibt eindeutig zugeordnet und wird nicht als temporäre Vorschau dupliziert.
 - [x] Den Löschbutton prüfen: orange Warnfarbe, sichtbar grösserer Abstand zu `Save Selected Changes`, unveränderte Sicherheitsabfrage und unverändertes Löschverhalten.
 - [x] `Lua/Testing/Test.lua` ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
@@ -1402,13 +1405,32 @@ Status: [ ] bestanden  [ ] fehlgeschlagen
 
 Ergebnis:
 
-- Teilabnahme am 2026-08-07 erfolgreich: Alle durchgeführten Prüfungen wurden vom Benutzer bestätigt. Offen blieb ausschliesslich die Konvertierung eines Map-Placeables mit map-relativem `xmlFilename`, weil aktuell kein geeignetes Map-Placeable verfügbar war. Es wurde kein funktionaler Fehler gemeldet.
+- Teilabnahme am 2026-08-07 erfolgreich: Die Konvertierung von Basegame- und Map-Placeables sowie eines Basegame-Stalls wurde vom Benutzer bestätigt. Das GE-Log belegt nach der Stall-Konvertierung den gezielten Reload des erhaltenen Stallzauns mit 7 Segmenten und keine fehlgeschlagenen Toolkit-Ladevorgänge. Offen bleibt ausschliesslich der Map-Stall-Fall mangels geeignetem Testobjekt.
+
+________________________________________________________________________________
+
+## T49 – Map-lokale Placeables aus dem Savegame importieren
+
+Status: [x] bestanden  [ ] fehlgeschlagen
+
+- [x] Den fehlerhaft als Mod importierten `nl1622_2000`-Eintrag aus der Map-Arbeitskopie entfernen oder einen neuen Savegame-Eintrag mit anderer `uniqueId` bereitstellen.
+- [x] `Import Savegame` erneut ausführen und den map-eigenen Silo-Eintrag importieren.
+- [x] Prüfen, dass der importierte XML-Eintrag kein `modName` besitzt und `filename="placeables/nl1622_2000_multi/nl1622_2000Multi.xml"` verwendet.
+- [x] Prüfen, dass der vollständige `<silo>`-Unterbaum und alle übrigen nicht savegamespezifischen Daten unverändert erhalten bleiben.
+- [x] Reload und Preview-Load ausführen; das Silo wird im Toolkit als Map-Placeable klassifiziert und korrekt geladen.
+- [x] Zusätzlich ein echtes externes Mod-Placeable importieren; dessen `modName` und `$moddir$`-Dateiname bleiben unverändert erhalten.
+- [x] Dependency-Abgleich prüfen; für das map-eigene Silo wird keine Abhängigkeit zur eigenen Map ergänzt.
+- [x] `Lua/Testing/Test.lua` ausführen und GE-Log auf neue Lua-Laufzeitfehler prüfen.
+
+Ergebnis:
+
+- Am 2026-08-07 vollständig bestanden. Das map-eigene `nl1622_2000`-Silo wurde ohne `modName`, mit map-relativem Dateipfad und unverändertem Silo-Unterbaum importiert und nach Reload als Map-Placeable geladen. Ein echter externer Mod blieb unverändert, für die eigene Map entstand keine Dependency. Das GE-Log zeigt erfolgreiche Import- und Reload-Läufe ohne Toolkit-Fehler; der Smoke-Test bestand mit `31 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 
 ________________________________________________________________________________
 
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Keine bekannten Fehler; bei T48 ist nur der Map-Placeable-Fall mangels Testobjekt noch ungeprüft.
-- Nächster Schritt: Den offenen Map-Placeable-Fall nachholen, sobald ein geeignetes Testobjekt verfügbar ist.
+- Offene Fehler/Tickets: Keine bekannten funktionalen Fehler; ausschliesslich der Map-Stall-Fall ist mangels Testobjekt noch ungeprüft.
+- Nächster Schritt: Den Map-Stall-Fall nachholen, sobald ein geeignetes Testobjekt verfügbar ist.
 - Unterschrift/Datum: __________________________________________________________

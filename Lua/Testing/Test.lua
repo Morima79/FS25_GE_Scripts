@@ -1622,6 +1622,9 @@ function MPTTest:testPlaceableConversionTransaction(toolkit)
         fixture:setString("placeables.placeable(0).customImage#filename", "icons/test.png")
         fixture:setString("placeables.placeable(0).configuration(0)#id", "color")
         fixture:setInt("placeables.placeable(0).configuration(0)#value", 2)
+        fixture:setString("placeables.placeable(0).husbandryFence.fence.segment(0)#id", "stallFence")
+        fixture:setString("placeables.placeable(0).husbandryFence.fence.segment(0)#start", "1 2 3")
+        fixture:setString("placeables.placeable(0).husbandryFence.fence.segment(0)#end", "4 5 6")
         fixture:setString("placeables.placeable(1)#filename", "maps/test/configured.xml")
         fixture:setString("placeables.placeable(1)#uniqueId", "mptConfiguredTarget")
         fixture:setString("placeables.placeable(1)#position", "4 5 6")
@@ -1659,6 +1662,9 @@ function MPTTest:testPlaceableConversionTransaction(toolkit)
         assertTrue(convertedXml ~= nil, "Could not verify converted XML child elements")
         assertEqual(convertedXml:getString("placeables.placeable(0).configuration(0)#id"), "color", "Converted configuration child was removed")
         assertEqual(convertedXml:getInt("placeables.placeable(0).configuration(0)#value"), 2, "Converted configuration value changed")
+        assertEqual(convertedXml:getString("placeables.placeable(0).husbandryFence.fence.segment(0)#id"), "stallFence", "Converted husbandry fence was removed")
+        assertEqual(convertedXml:getString("placeables.placeable(0).husbandryFence.fence.segment(0)#start"), "1 2 3", "Converted husbandry fence start changed")
+        assertEqual(convertedXml:getString("placeables.placeable(0).husbandryFence.fence.segment(0)#end"), "4 5 6", "Converted husbandry fence end changed")
         assertEqual(convertedXml:getString("placeables.placeable(0)#mptUnknown"), "keep-me", "Converted unknown attribute was changed")
         convertedXml:delete()
         assertEqual(afterState.entries[2].snapshot, beforeState.entries[2].snapshot, "Conversion changed an unrelated configured entry")
@@ -2670,20 +2676,47 @@ function MPTTest:testPlaceableCreatorPaths()
         filename = "$moddir$FS25_Test/test.xml"
     })
     assertTrue(not modConvertible, "Mod placeable was accepted for preplaced conversion")
+    local husbandryConvertible, husbandryError = MPTPlaceableCreator.canConvertEntry({
+        sourceType = "basegame",
+        filename = "$data/placeables/test/husbandry.xml",
+        hasHusbandryFence = true
+    })
+    assertTrue(husbandryConvertible, "Basegame husbandry was rejected: " .. tostring(husbandryError))
+    local mapHusbandryConvertible, mapHusbandryError = MPTPlaceableCreator.canConvertEntry({
+        sourceType = "map",
+        filename = "maps/test/husbandry.xml",
+        hasHusbandryFence = true
+    })
+    assertTrue(mapHusbandryConvertible, "Map husbandry was rejected: " .. tostring(mapHusbandryError))
+    local modHusbandryConvertible = MPTPlaceableCreator.canConvertEntry({
+        sourceType = "mod",
+        filename = "$moddir$FS25_Test/husbandry.xml",
+        hasHusbandryFence = true
+    })
+    assertTrue(not modHusbandryConvertible, "Mod husbandry was accepted for preplaced conversion")
     local fenceConvertible = MPTPlaceableCreator.canConvertEntry({
         sourceType = "map",
         filename = "maps/test/fence.xml",
         isFence = true
     })
     assertTrue(not fenceConvertible, "Fence placeable was accepted for destructive conversion")
+    local riceFieldConvertible = MPTPlaceableCreator.canConvertEntry({
+        sourceType = "basegame",
+        filename = "$data/placeables/test/riceField.xml",
+        isRiceField = true
+    })
+    assertTrue(not riceFieldConvertible, "Rice field was accepted for destructive conversion")
 end
 
 function MPTTest:testSavegamePlaceableImport(toolkit)
     assertTrue(MPTSavegameImporter ~= nil, "MPTSavegameImporter is not loaded")
     local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
-    local sourceFilename = getAppDataPath() .. "mpt_savegame_import_source_" .. suffix .. ".xml"
-    local targetFilename = getAppDataPath() .. "mpt_savegame_import_target_" .. suffix .. ".xml"
-    local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_savegame_import_backups_" .. suffix)
+    local testRoot = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_savegame_import_" .. suffix)
+    local mapRoot = testRoot .. "map/"
+    local sourceFilename = testRoot .. "savegamePlaceables.xml"
+    local targetFilename = mapRoot .. "maps/mapEU/config/placeables.xml"
+    local mapLocalPlaceableFilename = mapRoot .. "placeables/nl1622/nl1622.xml"
+    local backupFolder = testRoot .. "backups/"
     local backupFilename = nil
     local originalBackupFolder = toolkit.settings.backupFolder
     local originalCheckDependencies = toolkit.CheckDependencies
@@ -2693,9 +2726,18 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
         dependencyUpdateCount = dependencyUpdateCount + 1
         return {added = 1, unused = 0, filename = "D:/MPTMap/modDesc.xml"}
     end
+    createFolder(testRoot)
+    createFolder(mapRoot)
+    createFolder(mapRoot .. "maps")
+    createFolder(mapRoot .. "maps/mapEU")
+    createFolder(mapRoot .. "maps/mapEU/config")
+    createFolder(mapRoot .. "placeables")
+    createFolder(mapRoot .. "placeables/nl1622")
     createFolder(backupFolder)
 
     local ok, err = pcall(function()
+        createTestXml(mapRoot .. "modDesc.xml", "modDesc")
+        createTestXml(mapLocalPlaceableFilename, "placeable")
         local target = XMLFile.create("mptSavegameImportTargetTest", targetFilename, "placeables")
         assertTrue(target ~= nil, "Could not create map target XML")
         target:setInt("placeables#version", 2)
@@ -2729,21 +2771,25 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
         source:setString("placeables.placeable(2)#filename", "$moddir$FS25_MPT_ImportTest/placeable.xml")
         source:setFloat("placeables.placeable(2).productionPoint.production(0)#productionFactor", 0.75)
         source:setInt("placeables.placeable(2).productionPoint.storage#farmId", 1)
+        source:setString("placeables.placeable(3)#uniqueId", "mptImportedMapSilo")
+        source:setString("placeables.placeable(3)#modName", "FS25_MPT_Map")
+        source:setString("placeables.placeable(3)#filename", "$moddir$FS25_MPT_Map/placeables/nl1622/nl1622.xml")
+        source:setString("placeables.placeable(3).silo.storage(0)#index", "1")
         source:save()
         source:delete()
 
         local plan, planError = MPTSavegameImporter.analyze(sourceFilename, targetFilename)
         assertTrue(plan ~= nil, "Savegame import analysis failed: " .. tostring(planError))
-        assertEqual(plan.sourceCount, 3, "Savegame import source count differs")
+        assertEqual(plan.sourceCount, 4, "Savegame import source count differs")
         assertEqual(plan.targetCount, 2, "Savegame import target count differs")
         assertEqual(plan.existingCount, 1, "Existing savegame placeable was not detected")
         assertEqual(plan.mapOnlyCount, 1, "Map-only placeable count differs")
-        assertEqual(plan.missingCount, 2, "Missing savegame placeable count differs")
+        assertEqual(plan.missingCount, 3, "Missing savegame placeable count differs")
 
         toolkit.settings.backupFolder = backupFolder
         local imported, result = MPTSavegameImporter.execute(toolkit, plan)
         assertTrue(imported, "Savegame import failed: " .. tostring(result))
-        assertEqual(result.imported, 2, "Unexpected number of imported savegame placeables")
+        assertEqual(result.imported, 3, "Unexpected number of imported savegame placeables")
         assertEqual(result.existing, 1, "Unexpected number of existing savegame placeables")
         assertEqual(dependencyUpdateCount, 1, "Savegame import did not update dependencies exactly once")
         assertTrue(result.dependencySummary ~= nil and result.dependencySummary.added == 1, "Dependency update result is missing")
@@ -2753,7 +2799,7 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
 
         local verify = XMLFile.load("mptVerifySavegameImportTest", targetFilename)
         assertTrue(verify ~= nil, "Could not verify imported map XML")
-        assertEqual(verify:getNumOfElements("placeables.placeable"), 4, "Imported map XML placeable count differs")
+        assertEqual(verify:getNumOfElements("placeables.placeable"), 5, "Imported map XML placeable count differs")
         assertEqual(verify:getString("placeables.placeable(0)#filename"), "$mapdir$/targetExisting.xml", "Existing map placeable was overwritten")
         assertEqual(verify:getString("placeables.placeable(1)#filename"), "$mapdir$/mapOnly.xml", "Map-only placeable was overwritten")
         assertEqual(verify:getString("placeables.placeable(2).newFence.segment(0)#id"), "SEGMENT", "Nested fence data was not imported")
@@ -2766,6 +2812,9 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
         assertTrue(math.abs(verify:getFloat("placeables.placeable(3).productionPoint.production(0)#productionFactor") - 0.75) < 0.000001, "Unknown nested production data was not imported")
         assertTrue(verify:hasProperty("placeables.placeable(3).productionPoint.storage"), "Nested storage element was removed with farmId")
         assertTrue(not verify:hasProperty("placeables.placeable(3).productionPoint.storage#farmId"), "Nested savegame farmId was imported")
+        assertTrue(not verify:hasProperty("placeables.placeable(4)#modName"), "Map-local savegame placeable retained its modName")
+        assertEqual(verify:getString("placeables.placeable(4)#filename"), "placeables/nl1622/nl1622.xml", "Map-local savegame placeable filename was not normalized")
+        assertEqual(verify:getString("placeables.placeable(4).silo.storage(0)#index"), "1", "Map-local savegame placeable subtree changed")
         verify:delete()
 
         local repeatedPlan, repeatedError = MPTSavegameImporter.analyze(sourceFilename, targetFilename)
@@ -2780,8 +2829,7 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
 
     toolkit.settings.backupFolder = originalBackupFolder
     toolkit.CheckDependencies = originalCheckDependencies
-    deleteTestFiles({sourceFilename, targetFilename, backupFilename})
-    deleteTestFolder(backupFolder)
+    deleteTestFolder(testRoot)
     if not ok then error(err, 0) end
 end
 

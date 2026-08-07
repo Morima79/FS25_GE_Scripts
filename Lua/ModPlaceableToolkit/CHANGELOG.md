@@ -4,7 +4,11 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-07
 
-- **Changed:** Die durchgeführten T48-GE-Prüfungen wurden ohne Fehler bestätigt. Offen blieb ausschliesslich die Map-Placeable-Konvertierung mit map-relativem `xmlFilename`, weil kein geeignetes Testobjekt verfügbar war.
+- **Changed:** Der reale GE-Nachtest bestätigt den gezielten Stallzaun-Reload, die korrekte Map-Klassifikation des importierten `nl1622_2000`-Silos, den unveränderten Import echter externer Mods sowie den Dependency-Abgleich. Der Smoke-Test bestand mit `31 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im relevanten GE-Log traten keine neuen Lua-Laufzeitfehler auf.
+- **Fixed:** Nach der Konvertierung eines Stalls wird dessen erhaltener `husbandryFence` gezielt unter dem neuen Preplaced-Stall nachgeladen, ohne weitere Stallzäune anzufassen.
+- **Fixed:** Der Savegame-Import erkennt `$moddir$`-Placeables als Map-Inhalt, wenn der relative Quelldateipfad im aktuellen Map-Mod-Root existiert. Solche Einträge verlieren `modName`, erhalten einen map-relativen `filename`-Wert und behalten ihren vollständigen XML-Unterbaum; echte externe Mods bleiben unverändert.
+- **Changed:** Basegame- und Map-Ställe mit `husbandryFence` dürfen zu Preplaced-Placeables konvertiert werden; der Stallzaun bleibt als unveränderte XML-Konfiguration erhalten. Mod-Ställe, normale Zäune und Reisfelder bleiben ausgeschlossen.
+- **Changed:** Die T48-GE-Prüfungen einschliesslich der nachgeholten Map-Placeable-Konvertierung mit map-relativem `xmlFilename` wurden ohne Fehler bestätigt. Offen bleibt nur der später ergänzte Map-Stall-Fall mangels geeignetem Testobjekt.
 - **Added:** `Convert Placeable` wandelt ein ausgewähltes einfaches Basegame- oder Map-Placeable nach Bestätigung in ein echtes referenziertes Preplaced-Objekt unter `preplacedPlaceables` um. Der aktuelle Preview-Transform beziehungsweise der XML-Transform, die vorhandene `uniqueId` und unterstützte Metadaten bleiben erhalten.
 - **Changed:** Die Konvertierung ändert innerhalb der gemeinsamen atomaren Backup-, Konflikt-, Rollback- und Nachverifikationslogik nur die erforderlichen Attribute des betroffenen XML-Eintrags. Vorhandene Sub-Elemente und unbekannte Attribute bleiben unverändert erhalten.
 - **Changed:** `Delete Selected Object` ist orange hervorgehoben und durch einen zusätzlichen Abstand von den vorherigen Aktionen getrennt.

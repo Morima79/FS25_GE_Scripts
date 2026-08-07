@@ -1639,9 +1639,9 @@ local function getIndexedPreview(toolkit, runtimeKey)
     return node ~= nil and node ~= 0 and entityExists(node) and node or nil
 end
 
-function ModPlaceableToolkit:loadHusbandryFencePreviews()
+function ModPlaceableToolkit:loadHusbandryFencePreviews(entries)
     local summary = {loaded = 0, alreadyLoaded = 0, failed = 0}
-    for _, entry in ipairs(self.placeablesCache or {}) do
+    for _, entry in ipairs(entries or self.placeablesCache or {}) do
         if entry.hasHusbandryFence then
             local auxiliaryRuntimeKey = entry.runtimeKey .. ":husbandryFence"
             if getIndexedPreview(self, auxiliaryRuntimeKey) ~= nil then
