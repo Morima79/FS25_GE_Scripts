@@ -105,6 +105,15 @@ Zaun
 - **Fixed** Beim Hinzufügen eines Preplaced-Objekts wird geprüft, dass der ausgewählte Node weder innerhalb des temporären Toolkit-Trees noch innerhalb eines bestehenden Preplaced-Nodes liegt.
 - **Fixed** Die XML-relevanten Benutzerattribute von temporären Mod-Placeables werden konsequent mit typisierten Standardwerten erstellt, auch wenn das optionale XML-Attribut fehlt.
 
+- **Vorschlag:** Die Validierung soll abgleichen, ob jedes Preplaced-Objekt aus dem Scenegraph in der Map-`placeables.xml` vorhanden ist. Fehlt der XML-Eintrag, soll eine Abfrage anbieten, ihn hinzuzufügen. Wird dies abgelehnt, wird das Objekt aus dem Scenegraph gelöscht. Umgekehrt soll bei einem Preplaced-XML-Eintrag ohne Scenegraph-Objekt ebenfalls das Hinzufügen angeboten oder andernfalls der XML-Eintrag gelöscht werden, ähnlich wie im Original.
+- **Prüfen:** Gibt es diese Prüfung bereits? Vor dem Import muss geprüft werden, ob `uniqueId`s fehlen. In diesem Fall wird der Import mit dem Hinweis abgebrochen, dass zuerst die fehlenden IDs ergänzt und danach ein neuer Spielstand angelegt werden muss.
+- **Vorschlag:** Vor dem Import muss zusätzlich validiert werden, ob die XML-Einträge und die Preplaced-Objekte im Scenegraph synchron sind.
+
+## uniqueId-Handling
+
+- **Vorschlag:** Beim Konvertieren soll das Präfix der `uniqueId` angepasst werden, damit in der XML weiterhin erkennbar ist, um welches Placeable es sich handelt. Das Verhalten soll dem von `Add Placeable` entsprechen.
+- **Prüfen:** Um Zuordnungsprobleme zu vermeiden, soll beim Import nur noch der numerische Teil ohne die Präfixe `placeable` oder `preplaced_*_` verglichen werden. Eine erste kurze Prüfung deutet darauf hin, dass bereits dieser numerische Teil eindeutig ist; dies muss jedoch noch gründlicher verifiziert werden.
+
 ## Dateien
 
 - **Fixed** Alle Lua-Hilfsmodule für eine bessere Übersicht in einen Unterordner neben dem Hauptskript `ModPlaceableToolkit.lua` verschieben.
