@@ -25,8 +25,10 @@ MPTUI.STATUS_COLORS = {
 MPTUI.BUTTON_GROUP_COLORS = {
     data = {0.86, 0.92, 1},
     selected = {0.86, 0.96, 0.86},
-    all = {1, 0.93, 0.82}
+    all = {1, 0.93, 0.82},
+    delete = {1, 0.7, 0.32}
 }
+MPTUI.DELETE_BUTTON_TOP_SPACING = 8
 
 MPTUI.FENCE_ROW_COLOR = {0.78, 0.88, 1}
 
@@ -401,8 +403,13 @@ function MPTUI:buildWindow()
         UIPanel.new(toolbar, group, -1, -1, -1, -1, borderDirection, 8)
         UILabel.new(group, title, false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 22, BorderDirection.BOTTOM, 3)
         for _, action in ipairs(actions) do
+            if action.spacingBefore ~= nil and action.spacingBefore > 0 then
+                local spacer = UIRowLayoutSizer.new()
+                UIPanel.new(group, spacer, -1, -1, -1, action.spacingBefore, BorderDirection.NONE, 0)
+            end
             local button = UIButton.new(group, action.label, action.callback, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT, BorderDirection.BOTTOM, 3)
-            button:setBackgroundColor(color[1], color[2], color[3], 1)
+            local buttonColor = action.color or color
+            button:setBackgroundColor(buttonColor[1], buttonColor[2], buttonColor[3], 1)
         end
     end
 
@@ -419,8 +426,14 @@ function MPTUI:buildWindow()
     addButtonGroup("Selected Placeable", MPTUI.BUTTON_GROUP_COLORS.selected, {
         {label = "Load Selected Preview", callback = function() owner:loadSelectedPreviewFromUI() end},
         {label = "Update Fence Preview", callback = function() owner:updateSelectedFencePreviewFromUI() end},
+        {label = "Convert Placeable", callback = function() owner:convertSelectedPlaceableFromUI() end},
         {label = "Save Selected Changes", callback = function() owner:saveSelectedChangesFromUI() end},
-        {label = "Delete Selected Object", callback = function() owner:deleteSelectedPlaceableFromUI() end}
+        {
+            label = "Delete Selected Object",
+            callback = function() owner:deleteSelectedPlaceableFromUI() end,
+            color = MPTUI.BUTTON_GROUP_COLORS.delete,
+            spacingBefore = MPTUI.DELETE_BUTTON_TOP_SPACING
+        }
     }, BorderDirection.BOTTOM)
     local canBeDeletedGroup = UIRowLayoutSizer.new()
     UIPanel.new(toolbar, canBeDeletedGroup, -1, -1, -1, -1, BorderDirection.BOTTOM, 8)

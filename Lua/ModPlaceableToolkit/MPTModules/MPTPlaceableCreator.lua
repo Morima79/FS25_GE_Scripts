@@ -5,6 +5,7 @@
 -- Version: 1.0.0
 
 MPTPlaceableCreator = {}
+MPTPlaceableCreator.CONVERTED_PARENT_NAME = "preplacedPlaceables"
 
 local isBlank = M79Utils.isBlank
 
@@ -120,6 +121,28 @@ function MPTPlaceableCreator.convertPreplacedPath(toolkit, filename)
     return nil, nil, "Select a placeable XML from the current map or the base game"
 end
 
+function MPTPlaceableCreator.canConvertEntry(entry)
+    if entry == nil then
+        return false, "No placeable is selected"
+    end
+    if entry.isPreplaced then
+        return false, "Selected placeable is already preplaced"
+    end
+    if entry.status ~= nil and entry.status.duplicateUniqueId then
+        return false, "Selected placeable has a duplicate uniqueId"
+    end
+    if entry.sourceType ~= "basegame" and entry.sourceType ~= "map" then
+        return false, "Only Basegame and map placeables can be converted"
+    end
+    if entry.isFence or entry.hasHusbandryFence or entry.isRiceField then
+        return false, "Fence, husbandry fence and rice field placeables cannot be converted safely"
+    end
+    if isBlank(entry.filename) then
+        return false, "Selected placeable has no source XML filename"
+    end
+    return true, nil
+end
+
 function MPTPlaceableCreator.validatePreplacedParent(parentNode)
     if parentNode == nil or parentNode == 0 or not entityExists(parentNode) then
         return false, "The selected Scenegraph node is invalid."
@@ -174,6 +197,241 @@ local function getTerrainSpawnPosition()
     end
     raycastAll(cameraX, cameraY, cameraZ, dirX, dirY, dirZ, 500, "findTerrainPositionCallback", target, CollisionFlag.TERRAIN)
     return x, y, z
+end
+
+local function resolveConversionDefinition(toolkit, entry)
+    if entry.resolvedDefinition ~= nil then
+        return entry.resolvedDefinition, nil
+    end
+    local context = {
+        gamePath = EditorUtils.getGameBasePath(),
+        modExtractFolder = toolkit.settings.modExtractFolder,
+        modDescFilename = toolkit.settings.modDescFilename,
+        mapRoot = MPTPlaceableCreator.getMapModRoot(toolkit),
+        modName = entry.modName,
+        sourceType = entry.sourceType,
+        storeItemsFilenameMapping = toolkit.storeItemsFilenameMapping
+    }
+    local resolvedXml, _, resolveError = MPTPathResolver.resolvePlaceableXml(entry, context)
+    if isBlank(resolvedXml) then return nil, resolveError end
+    local definition, definitionError = MPTPathResolver.resolvePlaceableDefinition(resolvedXml, context)
+    if definition == nil then return nil, definitionError end
+    entry.resolvedXmlFilename = resolvedXml
+    entry.resolvedDefinition = definition
+    return definition, nil
+end
+
+local function getConversionTransform(toolkit, entry)
+    local preview = toolkit.previewNodesByRuntimeKey ~= nil
+        and toolkit.previewNodesByRuntimeKey[entry.runtimeKey]
+        or nil
+    if preview ~= nil and preview ~= 0 and entityExists(preview) then
+        local x, y, z = getWorldTranslation(preview)
+        local rx, ry, rz = getWorldRotation(preview)
+        return {x, y, z}, {rx, ry, rz}
+    end
+    local x, y, z = M79Utils.parseVec3(entry.position)
+    local rx, ry, rz = M79Utils.parseVec3(entry.rotation)
+    if x == nil or rx == nil then
+        return nil, nil, "Selected placeable has no valid transform"
+    end
+    return {x, y, z}, {math.rad(rx), math.rad(ry), math.rad(rz)}, nil
+end
+
+local function getOrCreateConvertedParent()
+    local rootNode = getRootNode()
+    local parentNode = getChild(rootNode, MPTPlaceableCreator.CONVERTED_PARENT_NAME)
+    if parentNode ~= nil and parentNode ~= 0 and entityExists(parentNode) then
+        local valid, validationError = MPTPlaceableCreator.validatePreplacedParent(parentNode)
+        if not valid then return nil, false, validationError end
+        return parentNode, false, nil
+    end
+    parentNode = createTransformGroup(MPTPlaceableCreator.CONVERTED_PARENT_NAME)
+    link(rootNode, parentNode)
+    return parentNode, true, nil
+end
+
+local function deleteEmptyConvertedParent(parentNode, wasCreated)
+    if wasCreated and parentNode ~= nil and parentNode ~= 0 and entityExists(parentNode)
+        and getNumOfChildren(parentNode) == 0 then
+        delete(parentNode)
+    end
+end
+
+local function createConvertedPreplacedNode(toolkit, entry, uniqueId, position, rotation)
+    local definition, definitionError = resolveConversionDefinition(toolkit, entry)
+    if definition == nil then return nil, nil, false, definitionError end
+
+    local i3d, failedReason = createI3DReference(definition.i3dFilename, true)
+    if i3d == nil or failedReason ~= LoadI3DFailedReason.NONE then
+        return nil, nil, false, "Placeable I3D could not be loaded: " .. tostring(definition.i3dFilename)
+    end
+    for _, warning in ipairs(MPTPathResolver.applyDeletedNodes(i3d, definition.deletedNodes, definition.i3dMappings)) do
+        printWarning("ModPlaceableToolkit: " .. warning)
+    end
+
+    local parentNode, parentWasCreated, parentError = getOrCreateConvertedParent()
+    if parentNode == nil then
+        delete(i3d)
+        return nil, nil, false, parentError
+    end
+    local rootNode = createTransformGroup("preplaced_" .. getName(i3d))
+    setLockedGroup(rootNode, true)
+    link(parentNode, rootNode)
+    local placeableNode = createTransformGroup("placeable")
+    link(rootNode, placeableNode)
+    link(placeableNode, i3d)
+    local propsNode = createTransformGroup("props")
+    link(rootNode, propsNode)
+    local aiSplinesNode = createTransformGroup("aiSplines")
+    link(rootNode, aiSplinesNode)
+    MPTPreviewManager.loadDynamicallyLoadedParts(rootNode, definition, entry.filename)
+    MPTPreviewManager.hideAuxiliaryNodes(rootNode)
+
+    local preplacedEntry = {
+        isPreplaced = true,
+        sourceType = entry.sourceType,
+        filename = entry.filename,
+        uniqueId = uniqueId,
+        boughtWithFarmlandOverwrite = entry.boughtWithFarmlandOverwrite,
+        canBeDeletedOverwrite = entry.canBeDeletedOverwrite,
+        canBeDeletedOverwriteExists = entry.canBeDeletedOverwriteExists,
+        farmId = entry.farmId,
+        displayName = entry.displayName,
+        nameL10nKey = entry.nameL10nKey,
+        customImageFilename = entry.customImageFilename,
+        customImageElementExists = entry.customImageElementExists,
+        xmlMetadata = entry.xmlMetadata
+    }
+    MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(rootNode, preplacedEntry)
+    MPTPlaceableMetadata.syncOptionalPreplacedUserAttributes(rootNode, preplacedEntry)
+    setWorldTranslation(rootNode, position[1], position[2], position[3])
+    setWorldRotation(rootNode, rotation[1], rotation[2], rotation[3])
+    return rootNode, parentNode, parentWasCreated, nil
+end
+
+local function restoreConversion(toolkit, backupFilename, rootNode, parentNode, parentWasCreated, entry)
+    local restored, restoreError = MPTXmlTransaction.restoreBackup(
+        backupFilename,
+        toolkit.settings.placeablesConfigFilename
+    )
+    if restored then
+        if rootNode ~= nil and rootNode ~= 0 and entityExists(rootNode) then delete(rootNode) end
+        deleteEmptyConvertedParent(parentNode, parentWasCreated)
+    end
+    toolkit:loadPlaceablesCache({suppressUIRefresh = true})
+    local restoredEntry = toolkit.placeablesByRuntimeKey[entry.runtimeKey]
+    if restored and restoredEntry ~= nil then
+        toolkit:recreateModPlaceableNodeFromConfig(restoredEntry)
+        toolkit:refreshPreviewNodeIndex()
+    end
+    return restored, restoreError
+end
+
+function MPTPlaceableCreator.convertSelectedPlaceable(toolkit, entry)
+    local eligible, eligibilityError = MPTPlaceableCreator.canConvertEntry(entry)
+    if not eligible then return false, eligibilityError end
+    local position, rotation, transformError = getConversionTransform(toolkit, entry)
+    if position == nil then return false, transformError end
+
+    local uniqueId = entry.uniqueId
+    local rootNode, parentNode, parentWasCreated, createError = createConvertedPreplacedNode(
+        toolkit,
+        entry,
+        isBlank(uniqueId) and "mptPendingConversionId" or uniqueId,
+        position,
+        rotation
+    )
+    if rootNode == nil then return false, createError end
+    if isBlank(uniqueId) then
+        removeUserAttribute(rootNode, "uniqueId")
+        uniqueId = toolkit:createNewUniqueId(rootNode)
+    end
+
+    local converted, transaction = MPTXmlTransaction.convertToPreplaced(
+        toolkit,
+        toolkit.settings.placeablesConfigFilename,
+        entry,
+        uniqueId
+    )
+    if not converted then
+        delete(rootNode)
+        deleteEmptyConvertedParent(parentNode, parentWasCreated)
+        return false, transaction
+    end
+
+    local previewDeleted, previewDeleteResult = MPTPreviewManager.deletePreviewNodesByRuntimeKey(entry.runtimeKey)
+    if not previewDeleted then
+        local restored, restoreError = restoreConversion(
+            toolkit,
+            transaction.backupFilename,
+            rootNode,
+            parentNode,
+            parentWasCreated,
+            entry
+        )
+        return false, restored
+            and ("Preview deletion failed; map XML was restored: " .. tostring(previewDeleteResult))
+            or string.format("Preview deletion failed and XML rollback failed: %s; rollback: %s", tostring(previewDeleteResult), tostring(restoreError))
+    end
+
+    local cacheOk = toolkit:loadPlaceablesCache({suppressUIRefresh = true})
+    local convertedEntry = toolkit.placeablesByUniqueId[uniqueId]
+    if not cacheOk or convertedEntry == nil or not convertedEntry.isPreplaced then
+        local restored, restoreError = restoreConversion(
+            toolkit,
+            transaction.backupFilename,
+            rootNode,
+            parentNode,
+            parentWasCreated,
+            entry
+        )
+        return false, restored
+            and "Converted placeable was not found after cache refresh; map XML was restored"
+            or "Converted placeable cache refresh failed and XML rollback failed: " .. tostring(restoreError)
+    end
+    if toolkit.ui ~= nil then
+        toolkit.ui:selectPlaceableByUniqueId(uniqueId)
+    else
+        M79Utils.selectAndRefresh(rootNode)
+    end
+    return true, {
+        entry = convertedEntry,
+        node = rootNode,
+        uniqueId = uniqueId,
+        backupFilename = transaction.backupFilename,
+        previewsDeleted = previewDeleteResult
+    }
+end
+
+function MPTPlaceableCreator.promptConvertSelectedPlaceable(toolkit)
+    local entry = toolkit.placeablesByRuntimeKey[toolkit.selectedPlaceableRuntimeKey]
+    local eligible, eligibilityError = MPTPlaceableCreator.canConvertEntry(entry)
+    if not eligible then
+        reportCreatorError(toolkit, "Convert Placeable failed", eligibilityError)
+        return false
+    end
+    YesNoDialog.show("Convert selected placeable?", string.format(
+        "Convert the selected placeable into a real preplaced Scenegraph object?\n\nName: %s\nSource: %s\nUniqueId: %s\n\nThe required XML attributes are changed atomically and a backup is created. Save the map afterwards to persist the new Scenegraph object.",
+        M79Utils.getPlaceableDisplayName(entry),
+        tostring(entry.sourceType),
+        isBlank(entry.uniqueId) and "will be generated" or tostring(entry.uniqueId)
+    ), function(yes)
+        if not yes then return end
+        local converted, result = MPTPlaceableCreator.convertSelectedPlaceable(toolkit, entry)
+        if not converted then
+            reportCreatorError(toolkit, "Convert Placeable failed", result)
+            return
+        end
+        toolkit:setUIStatusSilent(string.format("Converted placeable '%s'", result.uniqueId))
+        print(string.format(
+            "ModPlaceableToolkit: converted placeable '%s'; removed %d preview node(s); backup: %s",
+            result.uniqueId,
+            result.previewsDeleted,
+            result.backupFilename
+        ))
+    end)
+    return true
 end
 
 local function snapshotPlaceablesXml(filename)

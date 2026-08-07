@@ -1,10 +1,12 @@
 # ModPlaceableToolkit – Implementations-Statusbericht
 
-Stand: 2026-08-06
+Stand: 2026-08-07
 
 ## Kurzfazit
 
 Das ModPlaceableToolkit ist als Arbeitswerkzeug für bestehende `placeables.xml`-Einträge bereits weitgehend implementiert. Cache, temporärer Preview-Lifecycle, Pfad- und Parent-Auflösung, zentrale GUI, Transform-Sync, Backup, Validierung und Dependency-Abgleich sind im aktuellen Code vorhanden.
+
+Der Feinschliff vom 2026-08-07 ergänzt die Konvertierung einfacher Basegame- und Map-Placeables sowie die orange Hervorhebung des Löschbuttons. Die durchgeführten T48-Prüfungen einschliesslich Basegame-Konvertierung, XML-/Scenegraph-Kontrolle, Sub-Element-Erhalt, Ablehnungsfällen, Map-Save, GE-Neustart, Löschbutton, Smoke-Test und GE-Log wurden vom Benutzer ohne Fehler bestätigt. Ausschliesslich der Map-Placeable-Fall mit map-relativem `xmlFilename` blieb mangels geeignetem Testobjekt ungeprüft; T48 ist deshalb noch nicht vollständig abgeschlossen.
 
 Die geplanten manuellen Tests T11–T34 und der abschliessende Real-Map-Regressionstest sind bestanden. Der Real-Map-Lauf vom 2026-07-30 bestätigte Basegame-, Map-, Mod-, Parent- und echte Preplaced-Placeables, `deletedNodes`, terrainadaptive Zäune, Mehrfachspeicherung mit Backups, Fehlerisolation, Clear, Map-Save, GE-Neustart, Abschlussvalidierung und einen sauberen XML-Diff. Die GE-Nachtests vom 2026-07-31 bestätigten zusätzlich die atomare XML-Transaktion aus den Optimierungen A und B sowie die anschliessenden kleinen Lade- und UX-Anpassungen. Die Nachtests vom 2026-08-01 bestätigten pro `field`-Block eine eigene RiceField-Pumpe, Bounding-Boxes ausschliesslich aus dem direkten `placeable`-Teilbaum sowie die spielkonforme Transformpräzision ohne Scheinspeicherungen nach Öffnen oder Reload.
 
