@@ -2,6 +2,14 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-07
+
+- **Changed:** Die durchgeführten T48-GE-Prüfungen wurden ohne Fehler bestätigt. Offen blieb ausschliesslich die Map-Placeable-Konvertierung mit map-relativem `xmlFilename`, weil kein geeignetes Testobjekt verfügbar war.
+- **Added:** `Convert Placeable` wandelt ein ausgewähltes einfaches Basegame- oder Map-Placeable nach Bestätigung in ein echtes referenziertes Preplaced-Objekt unter `preplacedPlaceables` um. Der aktuelle Preview-Transform beziehungsweise der XML-Transform, die vorhandene `uniqueId` und unterstützte Metadaten bleiben erhalten.
+- **Changed:** Die Konvertierung ändert innerhalb der gemeinsamen atomaren Backup-, Konflikt-, Rollback- und Nachverifikationslogik nur die erforderlichen Attribute des betroffenen XML-Eintrags. Vorhandene Sub-Elemente und unbekannte Attribute bleiben unverändert erhalten.
+- **Changed:** `Delete Selected Object` ist orange hervorgehoben und durch einen zusätzlichen Abstand von den vorherigen Aktionen getrennt.
+- **Added:** Smoke-Fixtures prüfen die Konvertierbarkeit, die atomare XML-Umwandlung, den Erhalt vorhandener Sub-Elemente und unbeteiligter Einträge sowie die Löschbutton-Darstellung.
+
 ## 2026-08-06
 
 - **Changed:** `Clear All Previews` löscht ohne ungespeicherte Änderungen direkt. Bei Änderungen fragt genau ein Dialog, ob vor dem Löschen gespeichert werden soll; `Yes` speichert und löscht, `No` verwirft und löscht. Ein optionaler Completion-Callback erhält nach dem tatsächlichen Abschluss das Ergebnis.

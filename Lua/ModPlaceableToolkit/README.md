@@ -107,6 +107,15 @@ Typische relevante Keys:
 
 `Reference` lädt die I3D mit `createI3DReference`; `Import` übernimmt die Geometrie mit `loadSharedI3DFile` vollständig in die Map. Beide Aktionen erstellen ein echtes `preplaced_*`-Objekt mit `Placeable.onCreate`, einer eindeutigen ID und `boughtWithFarmlandOverwrite="true"`. Der zugehörige `isPreplaced`-Eintrag wird nach einem Backup sofort mit `boughtWithFarmlandOverwrite="true"` in `placeables.xml` ergänzt. Anschliessend werden Cache und Toolkit-Tree aktualisiert und das neue Placeable ausgewählt. Ist bereits ein Preplaced-Objekt oder eines seiner Kinder ausgewählt, verwendet das Toolkit automatisch dessen direkten Parent, selektiert ihn im Scenegraph und weist dies im Parent-Bestätigungsdialog aus. Erfolgreiche Aktionen werden in Statuszeile und Konsole gemeldet. Die Mod-XML-Auswahl startet den Vorgang ohne zweite Bestätigung; die Parent-Bestätigung für Referenz/Import und Fehlerdialoge bleiben sichtbar. Schlägt der XML-Schreibvorgang fehl, wird der neue Scenegraph-Node wieder entfernt.
 
+## Workflow: Vorhandenes Placeable konvertieren
+
+1. Ein einfaches Basegame- oder Map-Placeable im Toolkit auswählen.
+2. Optional dessen geladene Vorschau positionieren und um die gewünschte Achse drehen.
+3. **Convert Placeable** anklicken und die Sicherheitsabfrage bestätigen.
+4. Die Map speichern, damit das neue echte Preplaced-Objekt in der I3D erhalten bleibt.
+
+Die Konvertierung erstellt bei Bedarf die Transform Group `preplacedPlaceables`, legt darin ein referenziertes `preplaced_*`-Objekt an und übernimmt den aktuellen Preview-Transform. Ohne geladene Vorschau wird der Transform aus `placeables.xml` verwendet. Am bestehenden XML-Eintrag werden nach einem Backup atomar `modName`, `filename`, `position` und `rotation` entfernt sowie `isPreplaced="true"` und bei Bedarf eine `uniqueId` ergänzt. Unterstützte Metadaten, vorhandene Sub-Elemente und sonstige unbekannte Attribute bleiben erhalten. Zäune, Stallzäune, Reisfelder und Mod-Placeables werden wegen ihres abweichenden Scenegraph-Aufbaus weiterhin nicht konvertiert.
+
 ---
 
 ## Verhalten beim Schreiben der `placeables.xml`

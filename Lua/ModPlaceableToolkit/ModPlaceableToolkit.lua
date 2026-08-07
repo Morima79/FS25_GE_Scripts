@@ -575,6 +575,10 @@ function ModPlaceableToolkit:addImportedPlaceableFromUI()
     return MPTPlaceableCreator.promptAddPreplacedPlaceable(self, false)
 end
 
+function ModPlaceableToolkit:convertSelectedPlaceableFromUI()
+    return MPTPlaceableCreator.promptConvertSelectedPlaceable(self)
+end
+
 function ModPlaceableToolkit:printUIIssues()
     for _, issue in ipairs(self.validationIssues or {}) do
         local message = string.format("[%s] %s%s", tostring(issue.code), tostring(issue.message), issue.uniqueId ~= nil and (" | uniqueId=" .. tostring(issue.uniqueId)) or "")

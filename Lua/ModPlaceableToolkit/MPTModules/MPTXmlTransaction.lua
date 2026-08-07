@@ -137,6 +137,94 @@ function MPTXmlTransaction.readPlaceablesState(filename, handleName, options)
     return state, nil
 end
 
+function MPTXmlTransaction.convertToPreplaced(toolkit, filename, entry, uniqueId)
+    if entry == nil or isBlank(entry.key) or isBlank(uniqueId) then
+        return false, "Placeable conversion data is incomplete"
+    end
+
+    local function inspectTarget()
+        local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, "mptConvertPlaceableState")
+        if state == nil then return nil, stateError end
+        local target = state.entries[(tonumber(entry.index) or -1) + 1]
+        if target == nil or target.key ~= entry.key then
+            return nil, "Selected placeable XML entry no longer exists; reload XML data"
+        end
+        if target.isPreplaced then
+            return nil, "Selected placeable is already preplaced"
+        end
+        if target.filename ~= entry.filename or target.uniqueId ~= entry.uniqueId then
+            return nil, "Selected placeable XML entry changed externally; reload XML data"
+        end
+        state.target = target
+        return state, nil
+    end
+
+    local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
+        filename = filename,
+        preflight = function()
+            local state, stateError = inspectTarget()
+            if state == nil then return false, stateError end
+            return true, state
+        end,
+        revalidate = function(beforeState)
+            local state, stateError = inspectTarget()
+            if state == nil then return false, stateError end
+            if state.snapshot ~= beforeState.snapshot then
+                return false, "Placeables XML changed while the backup was created"
+            end
+            return true, state
+        end,
+        write = function(currentState)
+            local xmlFile = XMLFile.load("mptConvertPlaceable", filename)
+            if xmlFile == nil then return false, "Could not reopen map placeables XML" end
+            local ok, writeError = pcall(function()
+                local key = currentState.target.key
+                for _, attributePath in ipairs({"#modName", "#filename", "#position", "#rotation"}) do
+                    local path = key .. attributePath
+                    if xmlFile:hasProperty(path) then xmlFile:removeProperty(path) end
+                end
+                xmlFile:setBool(key .. "#isPreplaced", true)
+                xmlFile:setString(key .. "#uniqueId", uniqueId)
+                local saveResult = xmlFile:save()
+                if saveResult == false then error("XMLFile.save returned false") end
+            end)
+            xmlFile:delete()
+            if not ok then return false, writeError end
+            return true, {key = currentState.target.key}
+        end,
+        writeErrorPrefix = "Could not convert the selected placeable: ",
+        restoredSuffix = "; the original map XML was restored",
+        verify = function(beforeState, _, writeResult)
+            local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, "mptVerifyConvertedPlaceable")
+            if state == nil then return false, stateError end
+            if #state.entries ~= #beforeState.entries then
+                return false, "Placeable conversion changed the XML entry count unexpectedly"
+            end
+            local targetIndex = beforeState.target.index + 1
+            for index, beforeEntry in ipairs(beforeState.entries) do
+                local afterEntry = state.entries[index]
+                if index ~= targetIndex and afterEntry.snapshot ~= beforeEntry.snapshot then
+                    return false, "Placeable conversion changed an unrelated XML entry"
+                end
+            end
+            local converted = state.entries[targetIndex]
+            if converted == nil
+                or converted.key ~= writeResult.key
+                or not converted.isPreplaced
+                or converted.uniqueId ~= uniqueId
+                or converted.filename ~= nil
+                or converted.position ~= nil
+                or converted.rotation ~= nil
+                or converted.modName ~= nil then
+                return false, "Converted preplaced XML entry could not be verified"
+            end
+            return true, converted
+        end
+    })
+    if not transactionOk then return false, transaction end
+    return true, transaction
+end
+
 function MPTXmlTransaction.snapshotsMatch(expected, actual)
     if expected == nil or actual == nil or #expected ~= #actual then
         return false

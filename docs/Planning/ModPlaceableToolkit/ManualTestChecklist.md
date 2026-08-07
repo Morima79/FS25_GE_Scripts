@@ -1380,9 +1380,35 @@ Ergebnis:
 
 ________________________________________________________________________________
 
+## T48 – Placeable-Konvertierung und Löschbutton
+
+Status: [ ] bestanden  [ ] fehlgeschlagen
+
+- [x] Map-I3D und `placeables.xml` auf einer Arbeitskopie als Diff-Ausgangspunkt sichern.
+- [x] Ein geladenes Basegame-Placeable verschieben und drehen, im Toolkit auswählen und `Convert Placeable` bestätigen.
+- [x] Prüfen, dass bei Bedarf genau eine Transform Group `preplacedPlaceables` direkt unter dem Scenegraph-Root erstellt wird.
+- [x] Prüfen, dass darunter ein echtes gesperrtes `preplaced_*`-Objekt mit `placeable`, `props`, `aiSplines`, `Placeable.onCreate`, korrektem `xmlFilename` und unveränderter `uniqueId` liegt.
+- [x] Transform und sichtbare Geometrie vor und nach der Konvertierung vergleichen; es darf kein Positions- oder Rotationssprung entstehen.
+- [x] Die `placeables.xml` prüfen: gleicher Eintragsindex und gleiche `uniqueId`, `isPreplaced="true"`, keine `filename`-, `position`-, `rotation`- oder `modName`-Attribute, unterstützte Metadaten erhalten, genau ein neues Backup.
+- [x] Ein zweites geeignetes Placeable ohne geladene Vorschau konvertieren und prüfen, dass dessen XML-Transform übernommen wird und die bestehende Transform Group wiederverwendet wird.
+- [ ] Ein Map-Placeable konvertieren und die korrekte map-relative `xmlFilename` am Scenegraph-Node prüfen.
+- [x] Ein Placeable mit `configuration`- oder anderen Sub-Elementen konvertieren; sämtliche Sub-Elemente und deren Werte müssen unverändert erhalten bleiben.
+- [x] Mod-Placeable, echtes Preplaced-Placeable, Zaun, Stall und Reisfeld nacheinander auswählen; jede Konvertierung muss ohne XML- oder Scenegraph-Änderung verständlich abgelehnt werden.
+- [x] Nach erfolgreicher Konvertierung `Save Selected Changes`, `Validate Data`, Map-Save und GE-Neustart ausführen; das Objekt bleibt eindeutig zugeordnet und wird nicht als temporäre Vorschau dupliziert.
+- [x] Den Löschbutton prüfen: orange Warnfarbe, sichtbar grösserer Abstand zu `Save Selected Changes`, unveränderte Sicherheitsabfrage und unverändertes Löschverhalten.
+- [x] `Lua/Testing/Test.lua` ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
+- [x] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
+- [x] Abschliessende Diffs von Map-I3D und `placeables.xml` auf ausschliesslich erwartete Änderungen prüfen.
+
+Ergebnis:
+
+- Teilabnahme am 2026-08-07 erfolgreich: Alle durchgeführten Prüfungen wurden vom Benutzer bestätigt. Offen blieb ausschliesslich die Konvertierung eines Map-Placeables mit map-relativem `xmlFilename`, weil aktuell kein geeignetes Map-Placeable verfügbar war. Es wurde kein funktionaler Fehler gemeldet.
+
+________________________________________________________________________________
+
 ## Abschluss
 
-- Gesamtergebnis: [x] freigegeben  [ ] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Keine.
-- Nächster Schritt: Keine weitere Nachprüfung für T47 erforderlich.
+- Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
+- Offene Fehler/Tickets: Keine bekannten Fehler; bei T48 ist nur der Map-Placeable-Fall mangels Testobjekt noch ungeprüft.
+- Nächster Schritt: Den offenen Map-Placeable-Fall nachholen, sobald ein geeignetes Testobjekt verfügbar ist.
 - Unterschrift/Datum: __________________________________________________________

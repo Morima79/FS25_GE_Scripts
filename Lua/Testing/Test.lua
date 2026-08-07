@@ -1602,6 +1602,74 @@ function MPTTest:testAtomicXmlTransaction(toolkit)
     if not ok then error(err, 0) end
 end
 
+function MPTTest:testPlaceableConversionTransaction(toolkit)
+    assertTrue(MPTXmlTransaction ~= nil, "MPTXmlTransaction is not loaded")
+    local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    local filename = getAppDataPath() .. "mpt_placeable_conversion_" .. suffix .. ".xml"
+    local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_placeable_conversion_backups_" .. suffix)
+    local originalBackupFolder = toolkit.settings.backupFolder
+    createFolder(backupFolder)
+
+    local ok, err = pcall(function()
+        local fixture = XMLFile.create("mptPlaceableConversionFixture", filename, "placeables")
+        assertTrue(fixture ~= nil, "Could not create placeable conversion fixture")
+        fixture:setString("placeables.placeable(0)#filename", "$data/placeables/test/test.xml")
+        fixture:setString("placeables.placeable(0)#uniqueId", "mptConversionTarget")
+        fixture:setString("placeables.placeable(0)#position", "1.000 2.000 3.000")
+        fixture:setString("placeables.placeable(0)#rotation", "0.00 45.00 0.00")
+        fixture:setBool("placeables.placeable(0)#boughtWithFarmlandOverwrite", true)
+        fixture:setString("placeables.placeable(0)#mptUnknown", "keep-me")
+        fixture:setString("placeables.placeable(0).customImage#filename", "icons/test.png")
+        fixture:setString("placeables.placeable(0).configuration(0)#id", "color")
+        fixture:setInt("placeables.placeable(0).configuration(0)#value", 2)
+        fixture:setString("placeables.placeable(1)#filename", "maps/test/configured.xml")
+        fixture:setString("placeables.placeable(1)#uniqueId", "mptConfiguredTarget")
+        fixture:setString("placeables.placeable(1)#position", "4 5 6")
+        fixture:setString("placeables.placeable(1)#rotation", "0 0 0")
+        fixture:setString("placeables.placeable(1).configuration(0)#id", "color")
+        fixture:save()
+        fixture:delete()
+        toolkit.settings.backupFolder = backupFolder
+        local beforeState, beforeError = MPTXmlTransaction.readPlaceablesState(filename, "mptConversionBefore")
+        assertTrue(beforeState ~= nil, beforeError)
+        local entry = {
+            index = 0,
+            key = "placeables.placeable(0)",
+            filename = "$data/placeables/test/test.xml",
+            uniqueId = "mptConversionTarget",
+            sourceType = "basegame",
+            boughtWithFarmlandOverwrite = true,
+            customImageFilename = "icons/test.png",
+            customImageElementExists = true
+        }
+        local converted, result = MPTXmlTransaction.convertToPreplaced(toolkit, filename, entry, entry.uniqueId)
+        assertTrue(converted, result)
+        assertTrue(fileExists(result.backupFilename), "Placeable conversion created no XML backup")
+
+        local afterState, afterError = MPTXmlTransaction.readPlaceablesState(filename, "mptConversionAfter")
+        assertTrue(afterState ~= nil, afterError)
+        assertEqual(#afterState.entries, 2, "Placeable conversion changed the XML entry count")
+        assertTrue(afterState.entries[1].isPreplaced, "Converted entry is not preplaced")
+        assertEqual(afterState.entries[1].uniqueId, entry.uniqueId, "Converted uniqueId differs")
+        assertTrue(afterState.entries[1].filename == nil, "Converted entry retained its source filename")
+        assertTrue(afterState.entries[1].position == nil and afterState.entries[1].rotation == nil, "Converted entry retained its XML transform")
+        assertTrue(afterState.entries[1].boughtWithFarmlandOverwrite, "Converted metadata attribute was changed")
+        assertEqual(afterState.entries[1].customImageFilename, "icons/test.png", "Converted custom image metadata was lost")
+        local convertedXml = XMLFile.load("mptVerifyConversionChildren", filename)
+        assertTrue(convertedXml ~= nil, "Could not verify converted XML child elements")
+        assertEqual(convertedXml:getString("placeables.placeable(0).configuration(0)#id"), "color", "Converted configuration child was removed")
+        assertEqual(convertedXml:getInt("placeables.placeable(0).configuration(0)#value"), 2, "Converted configuration value changed")
+        assertEqual(convertedXml:getString("placeables.placeable(0)#mptUnknown"), "keep-me", "Converted unknown attribute was changed")
+        convertedXml:delete()
+        assertEqual(afterState.entries[2].snapshot, beforeState.entries[2].snapshot, "Conversion changed an unrelated configured entry")
+    end)
+
+    toolkit.settings.backupFolder = originalBackupFolder
+    deleteTestFiles({filename})
+    deleteTestFolder(backupFolder)
+    if not ok then error(err, 0) end
+end
+
 function MPTTest:testAutomaticPlaceablesDetection(toolkit)
     local modDescFilename = toolkit:findMapModDescFilename()
     if string.isNilOrWhitespace(modDescFilename) then
@@ -2234,6 +2302,8 @@ end
 function MPTTest:testPhase4UIModel(toolkit)
     assertTrue(MPTUI ~= nil, "MPTUI is not loaded")
     assertEqual(MPTUI.MOD_EXTRACT_FOLDER_LABEL, "Extracted Mod Folder", "Extracted mod folder is not communicated in the UI")
+    assertTrue(MPTUI.BUTTON_GROUP_COLORS.delete ~= nil, "Delete button has no dedicated warning color")
+    assertTrue(MPTUI.DELETE_BUTTON_TOP_SPACING > 0, "Delete button has no top spacing")
     local owner = {
         modNames = {"FS25_ModA", "FS25_ModB"},
         placeablesCache = {
@@ -2589,6 +2659,23 @@ function MPTTest:testPlaceableCreatorPaths()
     )
     assertEqual(gameFilename, "$data/placeables/test/test.xml", "Basegame placeable path was converted incorrectly")
     assertEqual(gameSource, "basegame", "Basegame placeable source type was classified incorrectly")
+
+    local convertible, conversionError = MPTPlaceableCreator.canConvertEntry({
+        sourceType = "basegame",
+        filename = "$data/placeables/test/test.xml"
+    })
+    assertTrue(convertible, "Valid Basegame placeable was rejected: " .. tostring(conversionError))
+    local modConvertible = MPTPlaceableCreator.canConvertEntry({
+        sourceType = "mod",
+        filename = "$moddir$FS25_Test/test.xml"
+    })
+    assertTrue(not modConvertible, "Mod placeable was accepted for preplaced conversion")
+    local fenceConvertible = MPTPlaceableCreator.canConvertEntry({
+        sourceType = "map",
+        filename = "maps/test/fence.xml",
+        isFence = true
+    })
+    assertTrue(not fenceConvertible, "Fence placeable was accepted for destructive conversion")
 end
 
 function MPTTest:testSavegamePlaceableImport(toolkit)
@@ -3283,6 +3370,9 @@ function MPTTest:start()
     end)
     self:run("Atomic XML transaction saves once and rolls back verification failures", function()
         return self:testAtomicXmlTransaction(toolkit)
+    end)
+    self:run("Placeable conversion is atomic and preserves child elements", function()
+        return self:testPlaceableConversionTransaction(toolkit)
     end)
     self:run("RiceField world-space preview model", function()
         return self:testRiceFieldPreviewModel()
