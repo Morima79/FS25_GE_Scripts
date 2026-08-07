@@ -134,8 +134,8 @@ function MPTPlaceableCreator.canConvertEntry(entry)
     if entry.sourceType ~= "basegame" and entry.sourceType ~= "map" then
         return false, "Only Basegame and map placeables can be converted"
     end
-    if entry.isFence or entry.hasHusbandryFence or entry.isRiceField then
-        return false, "Fence, husbandry fence and rice field placeables cannot be converted safely"
+    if entry.isFence or entry.isRiceField then
+        return false, "Fence and rice field placeables cannot be converted safely"
     end
     if isBlank(entry.filename) then
         return false, "Selected placeable has no source XML filename"
@@ -390,6 +390,16 @@ function MPTPlaceableCreator.convertSelectedPlaceable(toolkit, entry)
             and "Converted placeable was not found after cache refresh; map XML was restored"
             or "Converted placeable cache refresh failed and XML rollback failed: " .. tostring(restoreError)
     end
+    local husbandryFenceSummary = nil
+    if convertedEntry.hasHusbandryFence then
+        husbandryFenceSummary = toolkit:loadHusbandryFencePreviews({convertedEntry})
+        if husbandryFenceSummary.failed > 0 then
+            printWarning(string.format(
+                "ModPlaceableToolkit: converted stall '%s', but its husbandry fence preview could not be reloaded",
+                tostring(uniqueId)
+            ))
+        end
+    end
     if toolkit.ui ~= nil then
         toolkit.ui:selectPlaceableByUniqueId(uniqueId)
     else
@@ -400,7 +410,8 @@ function MPTPlaceableCreator.convertSelectedPlaceable(toolkit, entry)
         node = rootNode,
         uniqueId = uniqueId,
         backupFilename = transaction.backupFilename,
-        previewsDeleted = previewDeleteResult
+        previewsDeleted = previewDeleteResult,
+        husbandryFenceSummary = husbandryFenceSummary
     }
 end
 
