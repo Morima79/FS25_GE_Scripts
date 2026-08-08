@@ -141,7 +141,7 @@ local function getEntryField(entry, field)
     if entry == nil or field == nil then
         return nil
     end
-    if entry.xmlMetadata ~= nil and entry.xmlMetadata[field] ~= nil then
+    if entry.xmlMetadata ~= nil then
         return entry.xmlMetadata[field]
     end
     return entry[field]
