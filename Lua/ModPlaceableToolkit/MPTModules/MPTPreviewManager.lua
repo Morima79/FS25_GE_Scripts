@@ -386,9 +386,14 @@ function MPTPreviewManager.updatePreviewName(node, entry, suffix)
     return true
 end
 
-local function visitMarkedPreviews(node, callback, temporaryRoot)
+local function visitMarkedPreviews(node, callback, temporaryRoot, nodeCallback, insideTemporary)
     if not isValidNode(node) then
         return
+    end
+
+    if nodeCallback ~= nil then
+        insideTemporary = insideTemporary or M79Utils.toBool(getUserAttribute(node, "mptTemporary"))
+        nodeCallback(node, insideTemporary)
     end
 
     if M79Utils.toBool(getUserAttribute(node, "mptPreviewOnly")) and node ~= temporaryRoot then
@@ -396,22 +401,22 @@ local function visitMarkedPreviews(node, callback, temporaryRoot)
     end
 
     for i = 0, getNumOfChildren(node) - 1 do
-        visitMarkedPreviews(getChildAt(node, i), callback, temporaryRoot)
+        visitMarkedPreviews(getChildAt(node, i), callback, temporaryRoot, nodeCallback, insideTemporary)
     end
 end
 
-function MPTPreviewManager.iteratePreviewNodes(callback)
+function MPTPreviewManager.iteratePreviewNodes(callback, nodeCallback)
     -- Auxiliary previews such as husbandry fences may live below their real
     -- preplaced object so they inherit its transform. Scan the complete scene
     -- instead of limiting discovery to the global temporary root.
-    visitMarkedPreviews(getRootNode(), callback, MPTPreviewManager.getTemporaryRoot())
+    visitMarkedPreviews(getRootNode(), callback, MPTPreviewManager.getTemporaryRoot(), nodeCallback, false)
 end
 
-function MPTPreviewManager.collectPreviewNodes()
+function MPTPreviewManager.collectPreviewNodes(nodeCallback)
     local nodes = {}
     MPTPreviewManager.iteratePreviewNodes(function(node)
         table.insert(nodes, {node = node})
-    end)
+    end, nodeCallback)
     return nodes
 end
 

@@ -4,6 +4,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-08
 
+- **Changed:** Preview- und Preplaced-Neuindexierung teilen einen vollständigen Scenegraph-Durchlauf. Ausserdem entfallen ein doppelter Cache-Reload nach `Sync Selected` und wiederholte fehlgeschlagene Modtitel-Auflösungen für denselben Mod.
 - **Removed:** Nicht mehr erreichbare Zaun-Transformhelfer sowie die seit dem atomaren Sofortspeichern unbenutzte Pending-ID-Queue mit Map-Save-Hook wurden entfernt. Der weiterhin aktive atomare Preplaced-Reparaturpfad erhielt eine neutrale Bezeichnung.
 - **Fixed:** Der statische Referenzcheck trennt Produktionsaufrufe von ausdrücklich freigegebenen Testexporten, erfasst auch exportierte lokale Helfer und meldet korrekte Quelldateizeilen.
 - **Added:** Die linke Toolbar zeigt den aktuellen Mapnamen ohne Präfix und fett direkt über `Data`, damit parallel geöffnete Toolkit-Fenster eindeutig unterscheidbar sind.
