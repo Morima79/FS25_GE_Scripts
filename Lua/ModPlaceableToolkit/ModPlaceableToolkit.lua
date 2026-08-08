@@ -121,6 +121,17 @@ ModPlaceableToolkit.DEFAULT_WINDOW_X = -1
 ModPlaceableToolkit.DEFAULT_WINDOW_Y = -1
 ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH = 1166
 ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT = 1059
+ModPlaceableToolkit.MAP_SETTINGS_VERSION = 2
+ModPlaceableToolkit.MAP_SETTING_NAMES = {
+    "modExtractFolder",
+    "placeablesConfigFilename",
+    "backupFolder",
+    "lastPlaceableConfig",
+    "lastSavegamePlaceablesConfig",
+    "lastModPlaceableConfig",
+    "lastPreplacedPlaceableConfig",
+    "modDescFilename"
+}
 
 ModPlaceableToolkit.SETTINGS_PATH = getAppDataPath() .. "modPlaceableToolkit.xml"
 ModPlaceableToolkit.TEMP_ROOT_NAME = MPTPreviewManager.TEMP_ROOT_NAME
@@ -137,6 +148,7 @@ local function initializeToolkitState(self, isHeadless)
         lastSavegamePlaceablesConfig = "",
         lastModPlaceableConfig = "",
         lastPreplacedPlaceableConfig = "",
+        modDescFilename = "",
         autoJump = false,
         dialogOffsetX = nil,
         dialogOffsetY = nil,
@@ -145,6 +157,7 @@ local function initializeToolkitState(self, isHeadless)
         windowWidth = ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH,
         windowHeight = ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT
     }
+    self.mapSettingsProfiles = {}
     self.pendingUniqueIds = {}
     self.placeablesCache = {}
     self.placeablesByUniqueId = {}
@@ -153,6 +166,77 @@ local function initializeToolkitState(self, isHeadless)
     self.previewNodesByRuntimeKey = {}
     self.modNames = {}
     self.validationIssues = {}
+end
+
+function ModPlaceableToolkit:getSettingsSceneFilename()
+    if not string.isNilOrWhitespace(self.settingsSceneFilenameOverride) then
+        return self.settingsSceneFilenameOverride
+    end
+    return getSceneFilename()
+end
+
+function ModPlaceableToolkit.getMapSettingsSceneKey(sceneFilename)
+    if string.isNilOrWhitespace(sceneFilename) then
+        return nil
+    end
+    return string.lower(M79Utils.normalizeSlashes(sceneFilename))
+end
+
+function ModPlaceableToolkit:getCurrentMapSettingsIdentity()
+    local sceneFilename = self:getSettingsSceneFilename()
+    local sceneKey = ModPlaceableToolkit.getMapSettingsSceneKey(sceneFilename)
+    if self.settingsMapIdOverride ~= nil then
+        return self.settingsMapIdOverride, sceneFilename, sceneKey
+    end
+
+    local definition = self:resolveCurrentMapDefinition()
+    local mapId = definition ~= nil and definition.candidate ~= nil and definition.candidate.id or nil
+    return mapId, sceneFilename, sceneKey
+end
+
+function ModPlaceableToolkit:findMapSettingsProfile(mapId, sceneKey)
+    if sceneKey ~= nil then
+        for _, profile in ipairs(self.mapSettingsProfiles or {}) do
+            if ModPlaceableToolkit.getMapSettingsSceneKey(profile.sceneFilename) == sceneKey then
+                return profile
+            end
+        end
+    end
+    local normalizedMapId = not string.isNilOrWhitespace(mapId) and string.lower(mapId) or nil
+    if normalizedMapId ~= nil then
+        local unavailableMatches = {}
+        for _, profile in ipairs(self.mapSettingsProfiles or {}) do
+            if not string.isNilOrWhitespace(profile.mapId) and string.lower(profile.mapId) == normalizedMapId then
+                if string.isNilOrWhitespace(profile.sceneFilename) or not fileExists(profile.sceneFilename) then
+                    table.insert(unavailableMatches, profile)
+                end
+            end
+        end
+        if #unavailableMatches == 1 then
+            return unavailableMatches[1]
+        end
+    end
+    return nil
+end
+
+function ModPlaceableToolkit:updateCurrentMapSettingsProfile()
+    local mapId, sceneFilename, sceneKey = self:getCurrentMapSettingsIdentity()
+    if string.isNilOrWhitespace(mapId) and sceneKey == nil then
+        return false
+    end
+
+    self.mapSettingsProfiles = self.mapSettingsProfiles or {}
+    local profile = self:findMapSettingsProfile(mapId, sceneKey)
+    if profile == nil then
+        profile = {}
+        table.insert(self.mapSettingsProfiles, profile)
+    end
+    profile.mapId = mapId or ""
+    profile.sceneFilename = not string.isNilOrWhitespace(sceneFilename) and M79Utils.normalizeSlashes(sceneFilename) or ""
+    for _, settingName in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
+        profile[settingName] = self.settings[settingName] or ""
+    end
+    return true
 end
 
 -- GE closes the toolkit window before another user script starts. Keep only
@@ -234,17 +318,6 @@ function ModPlaceableToolkit:loadSettings()
         return
     end
 
-    self.settings.modExtractFolder = xmlFile:getString("settings.modExtractFolder", self.settings.modExtractFolder)
-    self.settings.placeablesConfigFilename = xmlFile:getString("settings.placeablesConfig", self.settings.placeablesConfigFilename)
-    self.settings.backupFolder = xmlFile:getString("settings.backupFolder", self.settings.backupFolder)
-    self.settings.lastPlaceableConfig = xmlFile:getString("settings.lastPlaceableConfig", self.settings.lastPlaceableConfig)
-    self.settings.lastPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastPlaceableConfig)
-    self.settings.lastSavegamePlaceablesConfig = xmlFile:getString("settings.lastSavegamePlaceablesConfig", self.settings.lastSavegamePlaceablesConfig)
-    self.settings.lastSavegamePlaceablesConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastSavegamePlaceablesConfig)
-    self.settings.lastModPlaceableConfig = xmlFile:getString("settings.lastModPlaceableConfig", self.settings.lastModPlaceableConfig)
-    self.settings.lastModPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastModPlaceableConfig)
-    self.settings.lastPreplacedPlaceableConfig = xmlFile:getString("settings.lastPreplacedPlaceableConfig", self.settings.lastPreplacedPlaceableConfig)
-    self.settings.lastPreplacedPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastPreplacedPlaceableConfig)
     self.settings.autoJump = xmlFile:getBool("settings.autoJump", self.settings.autoJump)
     self.settings.dialogOffsetX = xmlFile:getInt("settings.dialog#offsetX", self.settings.dialogOffsetX)
     self.settings.dialogOffsetY = xmlFile:getInt("settings.dialog#offsetY", self.settings.dialogOffsetY)
@@ -253,11 +326,35 @@ function ModPlaceableToolkit:loadSettings()
     self.settings.windowWidth = xmlFile:getInt("settings.window#width", self.settings.windowWidth)
     self.settings.windowHeight = xmlFile:getInt("settings.window#height", self.settings.windowHeight)
 
+    self.mapSettingsProfiles = {}
+    for _, key in xmlFile:iterator("settings.maps.map") do
+        local profile = {
+            mapId = xmlFile:getString(key .. "#id", ""),
+            sceneFilename = xmlFile:getString(key .. "#sceneFilename", "")
+        }
+        for _, settingName in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
+            profile[settingName] = xmlFile:getString(key .. "." .. settingName, self.settings[settingName] or "")
+        end
+        table.insert(self.mapSettingsProfiles, profile)
+    end
+
+    local mapId, _, sceneKey = self:getCurrentMapSettingsIdentity()
+    local currentProfile = self:findMapSettingsProfile(mapId, sceneKey)
+    if currentProfile ~= nil then
+        for _, settingName in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
+            self.settings[settingName] = currentProfile[settingName]
+        end
+        self.settings.lastPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastPlaceableConfig)
+        self.settings.lastSavegamePlaceablesConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastSavegamePlaceablesConfig)
+        self.settings.lastModPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastModPlaceableConfig)
+        self.settings.lastPreplacedPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastPreplacedPlaceableConfig)
+    end
+
     xmlFile:delete()
 end
 
 function ModPlaceableToolkit:findMapModDescFilename()
-    local sceneFilename = getSceneFilename()
+    local sceneFilename = self:getSettingsSceneFilename()
     if string.isNilOrWhitespace(sceneFilename) then
         return nil
     end
@@ -284,11 +381,16 @@ function ModPlaceableToolkit:findMapModDescFilename()
     return nil
 end
 
-function ModPlaceableToolkit:autoDetectPlaceablesConfigFilename()
-    local sceneFilename = getSceneFilename()
+function ModPlaceableToolkit:resolveCurrentMapDefinition()
+    local sceneFilename = self:getSettingsSceneFilename()
+    local sceneKey = ModPlaceableToolkit.getMapSettingsSceneKey(sceneFilename)
+    if self.currentMapDefinition ~= nil and self.currentMapDefinition.sceneKey == sceneKey then
+        return self.currentMapDefinition
+    end
+
     local modDescFilename = self:findMapModDescFilename()
     if string.isNilOrWhitespace(modDescFilename) then
-        return false
+        return nil
     end
 
     local xmlFile = XMLFile.load("mptModDesc", modDescFilename)
@@ -296,7 +398,7 @@ function ModPlaceableToolkit:autoDetectPlaceablesConfigFilename()
         if xmlFile ~= nil then
             xmlFile:delete()
         end
-        return false
+        return nil
     end
 
     local modDirectory = Utils.getDirectory(modDescFilename)
@@ -336,32 +438,44 @@ function ModPlaceableToolkit:autoDetectPlaceablesConfigFilename()
     if selectedCandidate == nil and #candidates == 1 then
         selectedCandidate = candidates[1]
     end
+    self.currentMapDefinition = {
+        sceneKey = sceneKey,
+        sceneFilename = sceneFilename,
+        modDescFilename = modDescFilename,
+        candidate = selectedCandidate
+    }
+    return self.currentMapDefinition
+end
+
+function ModPlaceableToolkit:autoDetectPlaceablesConfigFilename()
+    local definition = self:resolveCurrentMapDefinition()
+    if definition == nil then
+        return false
+    end
+    local selectedCandidate = definition.candidate
     if selectedCandidate == nil then
-        printWarning(string.format("ModPlaceableToolkit: Could not uniquely match scene '%s' to a map in '%s'", tostring(sceneFilename), tostring(modDescFilename)))
+        printWarning(string.format("ModPlaceableToolkit: Could not uniquely match scene '%s' to a map in '%s'", tostring(definition.sceneFilename), tostring(definition.modDescFilename)))
         return false
     end
 
-    self.settings.modDescFilename = modDescFilename
-    self.settings.placeablesConfigFilename = selectedCandidate.filename
+    self.settings.modDescFilename = definition.modDescFilename
+    if string.isNilOrWhitespace(self.settings.placeablesConfigFilename) or not fileExists(self.settings.placeablesConfigFilename) then
+        self.settings.placeablesConfigFilename = selectedCandidate.filename
+    end
     self:saveSettings()
 
-    print(string.format("ModPlaceableToolkit: detected placeables.xml for map '%s': %s", tostring(selectedCandidate.id), tostring(selectedCandidate.filename)))
+    print(string.format("ModPlaceableToolkit: configured placeables.xml for map '%s': %s", tostring(selectedCandidate.id), tostring(self.settings.placeablesConfigFilename)))
     return true
 end
 
 function ModPlaceableToolkit:saveSettings()
+    self:updateCurrentMapSettingsProfile()
+
     local xmlFile = XMLFile.create("placeableToolkitSettings", ModPlaceableToolkit.SETTINGS_PATH, "settings")
     if xmlFile == nil then
         return
     end
 
-    xmlFile:setString("settings.modExtractFolder", self.settings.modExtractFolder)
-    xmlFile:setString("settings.placeablesConfig", self.settings.placeablesConfigFilename)
-    xmlFile:setString("settings.backupFolder", self.settings.backupFolder)
-    xmlFile:setString("settings.lastPlaceableConfig", self.settings.lastPlaceableConfig)
-    xmlFile:setString("settings.lastSavegamePlaceablesConfig", self.settings.lastSavegamePlaceablesConfig)
-    xmlFile:setString("settings.lastModPlaceableConfig", self.settings.lastModPlaceableConfig)
-    xmlFile:setString("settings.lastPreplacedPlaceableConfig", self.settings.lastPreplacedPlaceableConfig)
     xmlFile:setBool("settings.autoJump", self.settings.autoJump == true)
     if self.settings.dialogOffsetX ~= nil and self.settings.dialogOffsetY ~= nil then
         xmlFile:setInt("settings.dialog#offsetX", self.settings.dialogOffsetX)
@@ -371,6 +485,21 @@ function ModPlaceableToolkit:saveSettings()
     xmlFile:setInt("settings.window#y", self.settings.windowY)
     xmlFile:setInt("settings.window#width", self.settings.windowWidth)
     xmlFile:setInt("settings.window#height", self.settings.windowHeight)
+
+    xmlFile:setInt("settings.maps#version", ModPlaceableToolkit.MAP_SETTINGS_VERSION)
+    table.sort(self.mapSettingsProfiles, function(left, right)
+        local leftKey = string.lower(tostring(left.mapId or "") .. "\n" .. tostring(left.sceneFilename or ""))
+        local rightKey = string.lower(tostring(right.mapId or "") .. "\n" .. tostring(right.sceneFilename or ""))
+        return leftKey < rightKey
+    end)
+    for index, profile in ipairs(self.mapSettingsProfiles) do
+        local key = string.format("settings.maps.map(%d)", index - 1)
+        xmlFile:setString(key .. "#id", profile.mapId or "")
+        xmlFile:setString(key .. "#sceneFilename", profile.sceneFilename or "")
+        for _, settingName in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
+            xmlFile:setString(key .. "." .. settingName, profile[settingName] or "")
+        end
+    end
 
     xmlFile:save()
     xmlFile:delete()

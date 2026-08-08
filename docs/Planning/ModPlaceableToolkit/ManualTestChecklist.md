@@ -1492,9 +1492,29 @@ Ergebnis:
 
 ________________________________________________________________________________
 
+## T53 – Mapbezogene Einstellungen
+
+Status: [ ] bestanden  [ ] fehlgeschlagen
+
+- [x] Vor dem ersten Lauf beachten, dass bisherige globale Map-Einstellungen bewusst nicht übernommen werden; Map A startet einmalig mit den automatisch ermittelten beziehungsweise leeren Standardwerten.
+- [x] Map A öffnen und für `Map placeables XML`, `Extracted Mod Folder` sowie Backup-Verzeichnis eindeutig erkennbare Werte von Map A wählen. Je einen Dateidialog für `Browse XML`, `Import Savegame`, `Add Mod Placeable` und `Add Placeable (Reference/Import)` öffnen und dessen letzten Map-A-Pfad setzen.
+- [x] Toolkit schliessen und erneut öffnen; alle sichtbaren und zuletzt verwendeten Map-A-Pfade werden unverändert wiederhergestellt.
+- [ ] Map B öffnen und Toolkit starten; keine Map-Einstellung von Map A wird übernommen. Für Map B andere Werte und Dialogpfade setzen, danach Toolkit schliessen und erneut öffnen; alle Map-B-Einstellungen werden wiederhergestellt.
+- [ ] Zurück zu Map A wechseln; automatisch erscheinen wieder sämtliche Map-A-Einstellungen. Erneut zu Map B wechseln und dasselbe für Map B bestätigen.
+- [ ] Eine Testkopie der Map A an einen anderen vollständigen Pfad verschieben oder kopieren und die ursprüngliche Kopie vorübergehend umbenennen. Bei unveränderter `modDesc.maps.map#id` stellt das Toolkit das Map-A-Profil trotz geändertem I3D-Pfad wieder her.
+- [ ] Fenster und Dialog verschieben sowie `Jump to` umschalten. Beim Map-Wechsel bleiben Fensterposition/-grösse, Dialogposition und `Jump to` global unverändert.
+- [ ] `Lua/Testing/Test.lua` ausführen; das neue XML-Roundtrip-Fixture und alle übrigen Smoke-Tests bestehen ohne ungeklärte Übersprünge.
+- [ ] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
+
+Ergebnis:
+
+- Offen. Die Implementierung und das isolierte XML-Fixture sind vorbereitet; die reale GE-Prüfung der vollständigen Map-Profile und der ID-Zuordnung nach einer Pfadänderung steht noch aus.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Keine bekannten funktionalen Fehler; in T52 bleibt nur ein echter langer Toolkit-Fehler- oder Sicherheitsdialog ungeprüft. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
-- Nächster Schritt: Den verbleibenden echten T52-Toolkit-Dialog und den Map-Stall-Fall nachholen, sobald sich geeignete Testfälle ergeben.
+- Offene Fehler/Tickets: T53 ist noch mit zwei Maps und einer verschobenen Map-Testkopie zu prüfen. In T52 bleibt nur ein echter langer Toolkit-Fehler- oder Sicherheitsdialog ungeprüft. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
+- Nächster Schritt: T53 vollständig und danach den Smoke-Test ausführen. Den verbleibenden echten T52-Toolkit-Dialog und den Map-Stall-Fall nachholen, sobald sich geeignete Testfälle ergeben.
 - Unterschrift/Datum: __________________________________________________________

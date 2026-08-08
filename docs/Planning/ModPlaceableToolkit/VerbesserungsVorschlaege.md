@@ -121,6 +121,7 @@ Zaun
 
 ## Usability
 
+- **Fixed** Alle Einstellungen ausser Fensterposition und -grösse, Dialogposition sowie `Jump to` pro Map speichern. Die Zuordnung erfolgt über den vollständigen Map-I3D-Pfad und zusätzlich über `modDesc.maps.map#id`, damit ein verschobenes Map-Verzeichnis sein Profil behält.
 - **Fixed** Neu aufgebaute temporäre Vorschauen gruppieren ihre Benutzerattribute für die alphabetische GE-Anzeige mit `mpt01_*` für editierbare Metadaten, `mpt02_*` für Identität und Zuordnung sowie `mpt99_*` für Herkunft. Bei echten Preplaced-Nodes bleiben GIANTS-Attribute ohne Präfix.
 - **Fixed** Die Auswahl wird für Placeables, Fencepoints und Preplaced-Parent-Gruppen bidirektional zwischen Toolkit-Tree und Scenegraph synchronisiert und nach jedem Tree-Refresh wiederhergestellt.
 - **Fixed** Reine Erfolgs- und Ergebnisfenster wurden entfernt; Statuszeile und Konsole übernehmen die Ausgabe. Sicherheitsbestätigungen einschliesslich der Parent-Bestätigung für Preplaced-Placeables sowie echte Fehlerdialoge bleiben erhalten.
