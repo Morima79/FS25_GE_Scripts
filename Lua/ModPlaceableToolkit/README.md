@@ -157,7 +157,7 @@ Die Konvertierung erstellt bei Bedarf die Transform Group `preplacedPlaceables`,
 
 ## Pfad- und Parent-Auflösung
 
-- Placeable-Pfade werden zentral für absolute Pfade, `$moddir$`, `$mapdir$`, `$dataS`/`$data` und relative Quellen aufgelöst.
+- Placeable-Pfade werden zentral für absolute Pfade, `$moddir$`, `$mapdir$`, `$dataS`/`$data` und relative Quellen aufgelöst. Bei echten Preplaced-Nodes bestimmt deren Scenegraph-`xmlFilename` die Quellenart: `data/...` bezeichnet dort das Basegame und `$moddir$...` übernimmt den enthaltenen Modnamen. Relative `data/...`-Referenzen innerhalb einer Map- oder Mod-XML bleiben dagegen vorrangig auf deren eigenen Quell-Root bezogen.
 - Bei Fehlern protokolliert das Toolkit alle geprüften Kandidaten, statt nur den letzten Pfad zu melden.
 - `placeable.parentFile#xmlFilename` wird rekursiv mit Zyklenschutz aufgelöst.
 - Child-Placeables übernehmen die Parent-I3D; über `parentFile.attributes.set` konfigurierte `deletedNodes` werden aus der Vorschau entfernt.

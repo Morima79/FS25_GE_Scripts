@@ -183,15 +183,56 @@ function MPTPathResolver.resolveFile(rawFilename, context)
     return nil, candidates, buildDiagnostic(rawFilename, candidates)
 end
 
+function MPTPathResolver.createEntryForSourceFilename(entry, filename)
+    local result = {}
+    for key, value in pairs(entry or {}) do
+        result[key] = value
+    end
+    result.filename = filename
+
+    local normalized = M79Utils.normalizeSlashes(filename or "")
+    local lower = string.lower(normalized)
+    local modName, modRelative = M79Utils.parseModDirFilename(normalized)
+    if not isBlank(modRelative) then
+        result.sourceType = "mod"
+        result.modName = modName
+    elseif string.startsWith(lower, "$data") or string.startsWith(lower, "data/") then
+        -- Scenegraph xmlFilename values without $data still identify official
+        -- game placeables. Map- and mod-local data/ references are classified
+        -- from their containing XML instead and retain source-root priority.
+        result.sourceType = "basegame"
+        result.modName = nil
+    elseif string.startsWith(lower, "$mapdir$") then
+        result.sourceType = "map"
+        result.modName = nil
+    end
+    return result
+end
+
 function MPTPathResolver.resolvePlaceableXml(entry, context)
     if entry == nil then
         return nil, {}, "Placeable entry is nil"
     end
 
     context = context or {}
-    context.sourceType = entry.sourceType or context.sourceType
-    context.modName = entry.modName or context.modName
-    return MPTPathResolver.resolveFile(entry.filename or entry.xmlFilename, context)
+    local filename = entry.filename or entry.xmlFilename
+    local normalized = M79Utils.normalizeSlashes(filename or "")
+    local lower = string.lower(normalized)
+    local embeddedModName, modRelative = M79Utils.parseModDirFilename(normalized)
+    if not isBlank(modRelative) then
+        context.sourceType = "mod"
+        context.modName = embeddedModName
+    elseif string.startsWith(lower, "$data") then
+        context.sourceType = "basegame"
+        context.modName = nil
+    elseif string.startsWith(lower, "$mapdir$") then
+        context.sourceType = "map"
+        context.modName = nil
+    else
+        context.sourceType = entry.sourceType or context.sourceType
+        context.modName = entry.modName or context.modName
+    end
+    return MPTPathResolver.resolveFile(filename, context)
 end
 
 function MPTPathResolver.resolveHusbandryFence(placeableXmlFilename, context)

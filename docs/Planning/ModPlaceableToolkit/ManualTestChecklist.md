@@ -1575,9 +1575,29 @@ Ergebnis:
 
 ________________________________________________________________________________
 
+## T57 – Parallele Preplaced-Pfadauflösung für Testkarte A und Testkarte C
+
+Status: [ ] bestanden  [ ] fehlgeschlagen
+
+- [ ] Testkarte A und Testkarte C in zwei getrennten GE-Instanzen öffnen und vor dem Toolkit-Lauf den gemeinsamen Log leeren beziehungsweise einen eindeutigen Zeitmarker setzen.
+- [ ] Toolkit auf Testkarte A starten. `greenHousesSaplings.xml`, `horseBarnSmall.xml` und `garageSmall.xml` werden unter dem Basegame-`data`-Verzeichnis gefunden; es erscheinen dafür keine `MISSING_XML`-Befunde.
+- [ ] Der Stallzaun des Testkarte A-`horseBarnSmall` wird geladen; die Zusammenfassung enthält keinen dadurch verursachten fehlgeschlagenen Husbandry Fence.
+- [ ] Toolkit auf Testkarte C starten. Die sechs Definitionen aus `FS25_ExampleProductionPack` lösen ihre I3Ds direkt unter dem Mod-Root auf; kein Pfad enthält den verdoppelten Abschnitt `production/<name>/production/<name>`.
+- [ ] Für `bakeryUS`, `carpenterUS`, `dairyUS`, `oilPlant`, `raisinFactory` und `spinneryUS` erscheinen keine `UNRESOLVED_I3D`-Befunde.
+- [ ] Die vorhandenen `MISSING_UNIQUE_ID`-Befunde der unveränderten Testkarte C-XML getrennt beurteilen; sie gehören nicht zur Pfadauflösung und dürfen den Ladetest nicht verfälschen.
+- [ ] Danach Testkarte B laden und prüfen, dass ihre map-/modlokalen unpräfigierten `data/...`-Referenzen weiterhin aus dem jeweiligen Quell-Root geladen werden.
+- [ ] `Lua/Testing/Test.lua` ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
+- [ ] Das GE-Log ab Testbeginn prüfen; ausser den bekannten unabhängigen Map-Befunden treten keine neuen Lua-Laufzeit- oder Toolkit-Ladefehler auf.
+
+Ergebnis:
+
+- Teilprüfung am 2026-08-08 erfolgreich. Der Benutzer bestätigte bei parallel geöffneten Karten allgemein, dass das Laden wieder funktioniert. Die einzelnen Log- und Objektprüfungen, die Testkarte B-Rückprüfung sowie der Smoke-Test bleiben offen.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
-- Offene Fehler/Tickets: T56 ist im GE zu prüfen. T55 und T53 enthalten noch offene Teilprüfungen. In T52 bleibt nur ein echter langer Toolkit-Fehler- oder Sicherheitsdialog ungeprüft. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
-- Nächster Schritt: T56 im GE ausführen. Danach die offenen T55- und T53-Teilprüfungen sowie die verbleibenden T52-/Map-Stall-Fälle bei Gelegenheit nachholen.
+- Offene Fehler/Tickets: T57 und die verbleibenden T56-Schreibpfade sind im GE zu prüfen. T55 und T53 enthalten noch offene Teilprüfungen. In T52 bleibt nur ein echter langer Toolkit-Fehler- oder Sicherheitsdialog ungeprüft. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
+- Nächster Schritt: T57 mit beiden laufenden Karten und danach den Smoke-Test ausführen. Anschliessend die offenen T56-, T55- und T53-Teilprüfungen sowie die verbleibenden T52-/Map-Stall-Fälle bei Gelegenheit nachholen.
 - Unterschrift/Datum: __________________________________________________________
