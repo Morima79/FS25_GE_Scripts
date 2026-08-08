@@ -2654,31 +2654,32 @@ function MPTTest:testPhase4UIModel(toolkit)
             {index = 0, runtimeKey = "placeable:0", uniqueId = "base", filename = "$data/placeables/a.xml", displayName = "Zulu", sourceType = "basegame", status = {previewLoaded = true}},
             {index = 1, runtimeKey = "placeable:1", uniqueId = "map", filename = "$mapdir$/b.xml", displayName = "Alpha", sourceType = "map", status = {previewLoaded = false}},
             {index = 2, runtimeKey = "placeable:2", uniqueId = "modA", filename = "$moddir$FS25_ModA/c.xml", sourceType = "mod", modName = "FS25_ModA", status = {missingMod = true}},
-            {index = 3, runtimeKey = "placeable:3", uniqueId = "modB", filename = "$moddir$FS25_ModB/d.xml", sourceType = "mod", modName = "FS25_ModB", fallbackDisplayName = "Fence Mod", isFence = true, status = {previewLoaded = true}}
+            {index = 3, runtimeKey = "placeable:3", uniqueId = "modB", filename = "$moddir$FS25_ModB/d.xml", sourceType = "mod", modName = "FS25_ModB", fallbackDisplayName = "Fence Mod", isFence = true, status = {previewLoaded = true}},
+            {index = 4, runtimeKey = "placeable:stallFence", uniqueId = "stallFence", filename = "$data/placeables/stall.xml", sourceType = "basegame", displayName = "Stall Fence", hasHusbandryFence = true, husbandryFenceControlPoints = {}, status = {previewLoaded = true}}
         }
     }
     local ui = MPTUI.new(owner)
     assertEqual(#ui.sources, 6, "Unexpected Phase 4 source filter count")
-    assertEqual(#ui.visibleEntries, 4, "All filter omitted entries")
+    assertEqual(#ui.visibleEntries, 5, "All filter omitted entries")
     assertEqual(ui.visibleEntries[1].runtimeKey, "placeable:0", "Toolkit tree no longer follows XML order")
     assertEqual(ui.visibleEntries[2].runtimeKey, "placeable:1", "Toolkit tree sorted entries instead of retaining XML order")
     assertEqual(ui:getSourceListTitle(), "Sources (6)", "Unexpected source list title")
-    assertEqual(ui:getPlaceableListTitle(), "Placeables (4 / 4)", "Unexpected unfiltered placeable list title")
+    assertEqual(ui:getPlaceableListTitle(), "Placeables (5 / 5)", "Unexpected unfiltered placeable list title")
     assertTrue(ui:matchesRestoreTarget(owner.placeablesCache[2], nil, "placeable:1"), "Runtime-key selection could not be restored")
     assertTrue(not ui:matchesRestoreTarget(owner.placeablesCache[1], nil, "placeable:1"), "Runtime-key selection matched the wrong entry")
     assertTrue(ui:matchesRestoreTarget(owner.placeablesCache[3], "modA", "placeable:0"), "Explicit uniqueId selection did not take precedence")
     ui:setFilter("FS25_ModA")
     assertEqual(#ui.visibleEntries, 1, "Mod filter returned wrong entry count")
-    assertEqual(ui:getPlaceableListTitle(), "Placeables (1 / 4)", "Unexpected filtered placeable list title")
+    assertEqual(ui:getPlaceableListTitle(), "Placeables (1 / 5)", "Unexpected filtered placeable list title")
     assertEqual(ui.visibleEntries[1].uniqueId, "modA", "Mod filter returned wrong entry")
     local severity = ui:getEntryStatus(ui.visibleEntries[1])
     assertEqual(severity, "error", "Missing mod did not produce error status")
     ui:setFilter("map")
     severity = ui:getEntryStatus(ui.visibleEntries[1])
     assertEqual(severity, "warning", "Unloaded preview did not produce warning status")
-    assertEqual(ui:getSummary(), "Status: 4 entries | 2 previews | 1 errors | 1 warnings", "Unexpected Phase 4 summary")
+    assertEqual(ui:getSummary(), "Status: 5 entries | 3 previews | 1 errors | 1 warnings", "Unexpected Phase 4 summary")
     ui:setFilter("fences")
-    assertEqual(#ui.visibleEntries, 1, "Fence filter returned wrong entry count")
+    assertEqual(#ui.visibleEntries, 2, "Fence filter returned wrong entry count")
     assertEqual(ui.visibleEntries[1].runtimeKey, "placeable:3", "Fence filter returned wrong entry")
     local fenceLabel = ui:formatEntry(owner.placeablesCache[4])
     assertTrue(fenceLabel:find("[003]", 1, true) ~= nil, "Tree label does not contain the zero-padded placeable number")
@@ -2705,7 +2706,8 @@ function MPTTest:testPhase4UIModel(toolkit)
     local tree = {
         nextId = 1,
         selectedItem = nil,
-        children = {root = {}}
+        children = {root = {}},
+        collapsedItems = {}
     }
     function tree:getRootItem() return "root" end
     function tree:getNumOfChildItems(parent) return #(self.children[tostring(parent)] or {}) end
@@ -2731,6 +2733,9 @@ function MPTTest:testPhase4UIModel(toolkit)
         return item
     end
     function tree:setItemBackgroundColor() end
+    function tree:collapseItem(item)
+        self.collapsedItems[tostring(item)] = true
+    end
     function tree:setSelectedItem(item)
         assertEqual(type(item), "table", "Tree selection did not preserve the opaque item pointer")
         self.selectedItem = item
@@ -2759,6 +2764,9 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertTrue(restoredEntry ~= nil, "Tree refresh restored no selected item")
     assertEqual(restoredEntry.runtimeKey, "placeable:1", "Tree refresh restored the wrong placeable")
     assertEqual(owner.restoredRuntimeKey, "placeable:1", "Restored tree selection was not applied to the Scenegraph")
+    assertTrue(tree.collapsedItems[tostring(ui.fenceRootItems["placeable:3"])] == true, "Normal fence tree node was not collapsed after refresh")
+    assertEqual(ui.fenceRootItems["placeable:stallFence"], ui.entryRootItems["placeable:stallFence"], "Stall collapse target was not the complete stall node")
+    assertTrue(tree.collapsedItems[tostring(ui.entryRootItems["placeable:stallFence"])] == true, "Stall tree node was not collapsed after refresh")
 
     local fencePointNode = createTransformGroup("MPT_UI_RestoreFencePoint")
     owner.placeablesCache[4].fenceControlPoints = {

@@ -4,6 +4,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-08
 
+- **Changed:** Normale Zaun-Einträge und vollständige `[STALL]`-Nodes mit Stallzaun werden bei jedem Aufbau des Toolkit-Trees initial zugeklappt. Dadurch bleiben grosse Maps mit vielen Placeables übersichtlich. Reine Tree-Refreshes können einen Fencepoint wiederherstellen; `Reload XML Data` selektiert nach dem vollständigen Preview-Neuaufbau bewusst nur den zugehörigen Zaun beziehungsweise Stall. Der reale T54-Lauf bestätigte dieses Verhalten.
 - **Changed:** Alle Einstellungen ausser Fensterposition und -grösse, Dialogposition sowie `Jump to` werden pro Map gespeichert. Die Zuordnung verwendet zuerst den normalisierten vollständigen Map-I3D-Pfad und zusätzlich `modDesc.maps.map#id`, damit das Profil nach einer Pfadänderung erhalten bleibt. Bisherige globale Map-Werte werden bewusst nicht migriert.
 - **Added:** Ein isoliertes XML-Roundtrip-Fixture prüft getrennte vollständige Map-Profile, die Wiederherstellung über `map#id` nach einer Pfadänderung, den Scene-Pfad-Fallback ohne Map-ID sowie die weiterhin globalen Einstellungen.
 - **Changed:** Die visuelle T52-Sequenz bestätigte vollständige kurze, mehrzeilige, lange sowie pfad- und ID-lastige Dialoge, relative Positionierung und korrektes Weiterschalten nach `OK`, `Confirm`, `Cancel` und `X`. Nach dem abschliessenden GE-Neustart startete auch das Toolkit wieder vollständig ohne neuen Lua-Laufzeitfehler; offen bleibt nur ein zusätzlicher echter langer Toolkit-Fehler- oder Sicherheitsdialog.

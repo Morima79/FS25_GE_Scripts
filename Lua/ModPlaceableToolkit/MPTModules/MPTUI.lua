@@ -174,6 +174,7 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
         self.fencePointItems = {}
         self.itemToParentNode = {}
         self.entryRootItems = {}
+        self.fenceRootItems = {}
         self.parentNodeItems = {}
         for _, entry in ipairs(self.visibleEntries) do
             local itemParent = root
@@ -221,6 +222,11 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
                     and point.index == fencePointIndexToRestore then
                     itemToRestore = pointItem
                 end
+            end
+            if entry.isFence or entry.hasHusbandryFence then
+                local collapseItem = entry.hasHusbandryFence and itemId or pointParent
+                self.fenceRootItems[entry.runtimeKey] = collapseItem
+                self.placeableList:collapseItem(collapseItem)
             end
         end
         if itemToRestore ~= nil then
