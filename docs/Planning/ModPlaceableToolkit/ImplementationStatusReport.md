@@ -24,6 +24,8 @@ Normale Zaun-Einträge und vollständige `[STALL]`-Nodes mit Stallzaun werden be
 
 Die Mindenerwald-Nacharbeit korrigiert reale Lade- und Validierungsfälle. Ein unpräfigierter `data/...`-Pfad in einer Mod- oder Map-XML wird gegen deren Quell-Root aufgelöst; `$data...` und Basegame-Quellen bleiben spielrelativ. Die Ziel-Dateien sämtlicher 41 im bisherigen Log falsch gegen das Spielverzeichnis aufgelösten I3D-Referenzen sind in den entpackten Abhängigkeiten vorhanden. Mehrere räumlich getrennte Zaunläufe in einem `newFence`- oder `husbandryFence`-Block werden als getrennte Läufe statt als defekte Kette behandelt; unlesbare Segmentkoordinaten bleiben ein Validierungsfehler. Direkte numerische I3D-Nodepfade in Fence-Definitionen werden für Pole und Panels unterstützt. Quaternion-Rundungsrauschen nahe ±90 Grad wird bis zur halben Einheit der zweistelligen Speicherpräzision ignoriert. Der erste reale Nachlauf bestätigte bereits `375 geladen, 0 fehlgeschlagen`, acht geladene Stallzäune und den Smoke-Test mit `33 bestanden, 0 fehlgeschlagen, 1` erwartetem Skip; die Nachprüfung der beiden ergänzten Restkorrekturen steht noch aus.
 
+Der Parallelbetrieb mit BigFarmOnZielonka und Elmcreek zeigte eine davon getrennte Lücke bei echten Preplaced-Nodes: Ihre Scenegraph-`xmlFilename` wurden zwar übernommen, erbten aber die Quellenart des dateilosen `isPreplaced`-XML-Eintrags. Dadurch wurden drei offizielle `data/...`-Definitionen unter dem BigFarm-Map-Root gesucht und sechs `$moddir$FS25_Production_Points_Pack/...`-Definitionen ohne Mod-Root weiterverarbeitet. Die Scenegraph-Datei klassifiziert ihre Quelle nun selbst; interne unpräfigierte `data/...`-Referenzen aus Map- und Mod-XMLs behalten weiterhin die für Mindenerwald benötigte Quell-Root-Priorität.
+
 `boughtWithFarmlandOverwrite` verwendet neu dieselbe optionale Drei-Zustands-Logik wie `canBeDeletedOverwrite`: Ein fehlendes XML-Attribut bleibt im normalen Preview und am zugeordneten Preplaced-Root abwesend, während explizites `false` und `true` erhalten bleiben. Damit erzeugen die 48 unveränderten Mindenerwald-Einträge ohne dieses Attribut beim Reload keine angenommenen `true`-Werte und keine falschen Metadatenänderungen mehr. Die ausdrücklich auf `true` normalisierenden Creator- und Savegame-Import-Pfade bleiben unverändert.
 
 Der reale Mindenerwald-Nachtest bestätigte diese Metadatenkorrektur: Ein unveränderter Reload zeigte keine Speichermeldung mehr. Für Hecken-Preview-Roots verwendet `Jump to` neu direkt den bereits am ersten Segmentstart liegenden Wrapper-Anker. Die Gesamt-Bounding-Box bleibt für diese Auswahl unberücksichtigt, weil beispielsweise die 59 Läufe aus `hedges01.xml` über rund 843 × 1405 Meter verteilt sind und die Kamera sonst weit von jedem einzelnen Startpunkt entfernt positionieren. Der Benutzer bestätigte den korrigierten Kamerafokus für beide Hecken-Previews.
@@ -87,7 +89,7 @@ Einordnung: Der bisherige Kernumfang M1–M5 und die bisherigen GE-Regressionste
 
 ### Laden und Pfadauflösung
 
-- Unterstützt werden absolute Pfade, `$mapdir$`, `$moddir$`, `$dataS`/`$data` und relative Quellen.
+- Unterstützt werden absolute Pfade, `$mapdir$`, `$moddir$`, `$dataS`/`$data` und relative Quellen. Scenegraph-`xmlFilename` echter Preplaced-Nodes werden unabhängig vom dateilosen Map-XML-Eintrag als Basegame-, Mod- oder Map-Quelle klassifiziert.
 - Fehlgeschlagene Auflösungen liefern eine Kandidatenliste zur Diagnose.
 - `placeable.parentFile#xmlFilename` wird rekursiv und mit Zyklenschutz verarbeitet.
 - Geerbte I3D-Dateien und `deletedNodes` werden berücksichtigt.

@@ -2019,11 +2019,10 @@ function ModPlaceableToolkit:loadHusbandryFencePreviews(entries)
             else
                 local context = buildResolverContext(self, entry, nil)
                 local sceneXml = getUserAttribute(entry.sceneNode, "xmlFilename")
-                local resolvedPlaceableXml, _, placeableResolveError = MPTPathResolver.resolvePlaceableXml({
-                    filename = not string.isNilOrWhitespace(sceneXml) and sceneXml or entry.filename,
-                    sourceType = entry.sourceType,
-                    modName = entry.modName
-                }, context)
+                local definitionEntry = not string.isNilOrWhitespace(sceneXml)
+                    and MPTPathResolver.createEntryForSourceFilename(entry, sceneXml)
+                    or entry
+                local resolvedPlaceableXml, _, placeableResolveError = MPTPathResolver.resolvePlaceableXml(definitionEntry, context)
                 local definition, fenceXml, fenceError
                 if resolvedPlaceableXml ~= nil then
                     definition, fenceXml, fenceError = MPTPathResolver.resolveHusbandryFence(resolvedPlaceableXml, context)
@@ -2080,11 +2079,10 @@ local function resolveFencePreviewEditContext(toolkit, entry, auxiliary)
         if definition == nil or string.isNilOrWhitespace(fenceXml) then
             local context = buildResolverContext(toolkit, entry, nil)
             local sceneXml = entry.sceneNode ~= nil and entityExists(entry.sceneNode) and getUserAttribute(entry.sceneNode, "xmlFilename") or nil
-            local resolvedPlaceableXml, _, placeableResolveError = MPTPathResolver.resolvePlaceableXml({
-                filename = not string.isNilOrWhitespace(sceneXml) and sceneXml or entry.filename,
-                sourceType = entry.sourceType,
-                modName = entry.modName
-            }, context)
+            local definitionEntry = not string.isNilOrWhitespace(sceneXml)
+                and MPTPathResolver.createEntryForSourceFilename(entry, sceneXml)
+                or entry
+            local resolvedPlaceableXml, _, placeableResolveError = MPTPathResolver.resolvePlaceableXml(definitionEntry, context)
             if resolvedPlaceableXml ~= nil then
                 definition, fenceXml, resolveError = MPTPathResolver.resolveHusbandryFence(resolvedPlaceableXml, context)
                 entry.husbandryFenceResolvedDefinition = definition
@@ -2772,11 +2770,7 @@ function ModPlaceableToolkit:loadAllPlaceablePreviews(options)
             if entry.isPreplaced then
                 local sceneXmlFilename = getUserAttribute(entry.sceneNode, "xmlFilename")
                 if not string.isNilOrWhitespace(sceneXmlFilename) then
-                    definitionEntry = {}
-                    for key, value in pairs(entry) do
-                        definitionEntry[key] = value
-                    end
-                    definitionEntry.filename = sceneXmlFilename
+                    definitionEntry = MPTPathResolver.createEntryForSourceFilename(entry, sceneXmlFilename)
                 end
             end
             if not string.isNilOrWhitespace(definitionEntry.filename) then

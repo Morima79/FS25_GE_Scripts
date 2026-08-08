@@ -4,6 +4,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-08
 
+- **Fixed:** `xmlFilename` eines echten Preplaced-Scenegraph-Nodes bestimmt die Quellenart neu. Unpräfigiertes `data/...` wird dort als Basegame-Pfad behandelt; `$moddir$...` übernimmt Modname und Mod-Root auch dann, wenn der zugehörige `isPreplaced`-XML-Eintrag selbst keinen Dateinamen enthält. Dadurch laden die drei BigFarm-Basegame-Placeables und die sechs Elmcreek-Produktionsdefinitionen wieder ohne verdoppelte I3D-Unterpfade.
 - **Added:** Eigener Toolbar-Abschnitt für `boughtWithFarmlandOverwrite` direkt zwischen `Delete Selected Object` und `canBeDeletedOverwrite`. Checkbox sowie `Add / Update Attribute` und `Delete Attribute` verwalten den optionalen Drei-Zustandswert transaktional an Scenegraph-Node und XML-Eintrag.
 - **Changed:** Die Toolbar ist breit genug für die vollständige Bezeichnung `boughtWithFarmlandOverwrite`; die Mindestbreite der Pfadfelder bleibt unverändert geschützt.
 - **Fixed:** `Jump to` fokussiert bei einem Zaun- oder Hecken-Preview-Root dessen Anker am ersten Segmentstart statt der Bounding-Box aller Segmente. Dadurch springt die Kamera bei über die ganze Map verteilten Heckenläufen nicht mehr zur weit entfernten Gesamtmitte.

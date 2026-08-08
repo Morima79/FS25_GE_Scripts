@@ -2389,6 +2389,9 @@ function MPTTest:testPathResolutionStrategies()
     local absoluteFile = base .. "absolute.xml"
     local mapFile = mapRoot .. "mapPlaceable.xml"
     local modFile = modRoot .. "modPlaceable.xml"
+    local modProductionDirectory = modRoot .. "production/test/"
+    local modDefinitionFile = modProductionDirectory .. "testPlaceable.xml"
+    local modI3dFile = modProductionDirectory .. "testPlaceable.i3d"
     local relativeFile = base .. "relative.xml"
     local modDataDirectory = modRoot .. "data/"
     local mapDataDirectory = mapRoot .. "data/"
@@ -2396,12 +2399,26 @@ function MPTTest:testPathResolutionStrategies()
     local mapDataFile = mapDataDirectory .. "mapLocal.i3d"
     createFolder(modDataDirectory)
     createFolder(mapDataDirectory)
-    local files = {absoluteFile, mapFile, modFile, relativeFile, modDescFilename, modDataFile, mapDataFile}
+    createFolder(modProductionDirectory)
+    local files = {
+        absoluteFile,
+        mapFile,
+        modFile,
+        modDefinitionFile,
+        modI3dFile,
+        relativeFile,
+        modDescFilename,
+        modDataFile,
+        mapDataFile
+    }
     for _, filename in ipairs(files) do
-        if filename ~= modDescFilename then
+        if filename ~= modDescFilename and filename ~= modDefinitionFile then
             createTestXml(filename, "placeable")
         end
     end
+    createTestXml(modDefinitionFile, "placeable", function(xmlFile)
+        xmlFile:setString("placeable.base.filename", "production/test/testPlaceable.i3d")
+    end)
     createTestXml(modDescFilename, "modDesc", function(xmlFile)
         xmlFile:setString("modDesc.title.de", "MPT Testmod")
         xmlFile:setString("modDesc.title.en", "MPT Test Mod")
@@ -2432,6 +2449,24 @@ function MPTTest:testPathResolutionStrategies()
         assertEqual(modTitle, "MPT Testmod", "German modDesc title was not resolved")
         assertEqual(resolvedModDesc, M79Utils.normalizeSlashes(modDescFilename), "Unexpected modDesc title source")
 
+        local modSceneEntry = MPTPathResolver.createEntryForSourceFilename(
+            {sourceType = "map"},
+            "$moddir$" .. modName .. "/production/test/testPlaceable.xml"
+        )
+        assertEqual(modSceneEntry.sourceType, "mod", "Scenegraph $moddir$ source type was not corrected")
+        assertEqual(modSceneEntry.modName, modName, "Scenegraph $moddir$ mod name was not extracted")
+        local modSceneContext = {
+            gamePath = gamePath,
+            mapRoot = mapRoot,
+            modExtractFolder = extractRoot,
+            sourceType = "map"
+        }
+        local resolvedModDefinition = MPTPathResolver.resolvePlaceableXml(modSceneEntry, modSceneContext)
+        assertEqual(resolvedModDefinition, M79Utils.normalizeSlashes(modDefinitionFile), "Scenegraph $moddir$ XML resolution failed")
+        local modDefinition, modDefinitionError = MPTPathResolver.resolvePlaceableDefinition(resolvedModDefinition, modSceneContext)
+        assertTrue(modDefinition ~= nil, "Scenegraph $moddir$ definition failed: " .. tostring(modDefinitionError))
+        assertEqual(modDefinition.i3dFilename, M79Utils.normalizeSlashes(modI3dFile), "Mod-root-relative I3D path was duplicated")
+
         local resolvedData = MPTPathResolver.resolveFile("$dataS/scripts/std.lua", context)
         assertEqual(resolvedData, M79Utils.normalizeSlashes(gamePath .. "dataS/scripts/std.lua"), "$dataS resolution failed")
 
@@ -2446,6 +2481,11 @@ function MPTTest:testPathResolutionStrategies()
         assertEqual(resolvedModData, M79Utils.normalizeSlashes(modDataFile), "Mod-local data/ resolution failed")
 
         local basegameContext = {gamePath = gamePath, sourceType = "basegame"}
+        local basegameSceneEntry = MPTPathResolver.createEntryForSourceFilename(
+            {sourceType = "map"},
+            "data/placeables/brandless/manureHeap/manureHeapExtension.xml"
+        )
+        assertEqual(basegameSceneEntry.sourceType, "basegame", "Scenegraph data/ source type was not corrected")
         local resolvedGameRelative = MPTPathResolver.resolveFile("data/placeables/brandless/manureHeap/manureHeapExtension.xml", basegameContext)
         assertEqual(resolvedGameRelative, M79Utils.normalizeSlashes(gamePath .. "data/placeables/brandless/manureHeap/manureHeapExtension.xml"), "data/ game path resolution failed")
         local manureDefinition, manureError = MPTPathResolver.resolvePlaceableDefinition(resolvedGameRelative, {
