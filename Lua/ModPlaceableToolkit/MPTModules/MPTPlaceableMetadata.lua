@@ -8,7 +8,9 @@ MPTPlaceableMetadata.DEFINITIONS = {
         userAttributeType = UserAttributeType.BOOLEAN,
         xmlPath = "#boughtWithFarmlandOverwrite",
         valueType = "boolean",
-        defaultForMod = true,
+        optionalUserAttribute = true,
+        writeFalse = true,
+        presenceField = "boughtWithFarmlandOverwriteExists",
         defaultValue = false
     },
     {
@@ -91,9 +93,6 @@ function MPTPlaceableMetadata.getScenegraphUserAttributeName(field, isPreplaced)
 end
 
 local function getDefaultValue(definition, sourceType)
-    if sourceType == "mod" and definition.defaultForMod ~= nil then
-        return definition.defaultForMod
-    end
     return definition.defaultValue
 end
 
@@ -218,6 +217,8 @@ function MPTPlaceableMetadata.applyUserAttributes(node, entry)
         if isPresent then
             local value = normalizeUserValue(definition, rawValue, sourceType)
             setUserAttribute(node, definition.userAttribute, definition.userAttributeType, value)
+        elseif getUserAttribute(node, definition.userAttribute) ~= nil then
+            removeUserAttribute(node, definition.userAttribute)
         end
     end
     return true
@@ -238,11 +239,6 @@ function MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(node, entry)
         {name = "onCreate", attributeType = UserAttributeType.CALLBACK, value = "Placeable.onCreate"},
         {name = "xmlFilename", attributeType = UserAttributeType.STRING, value = entry.filename or ""},
         {name = "uniqueId", attributeType = UserAttributeType.STRING, value = entry.uniqueId or ""},
-        {
-            name = "boughtWithFarmlandOverwrite",
-            attributeType = UserAttributeType.BOOLEAN,
-            value = M79Utils.toBool(entry.boughtWithFarmlandOverwrite)
-        },
         {name = "customImageFilename", attributeType = UserAttributeType.STRING, value = entry.customImageFilename or ""},
         {
             name = "aiSplines",
@@ -250,14 +246,17 @@ function MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(node, entry)
             value = aiSplinesValue
         }
     }
-    local canBeDeletedDefinition = MPTPlaceableMetadata.DEFINITIONS[2]
-    local canBeDeletedRawValue = getEntryRawValue(entry, canBeDeletedDefinition)
-    if canBeDeletedRawValue ~= nil or getEntryField(entry, canBeDeletedDefinition.presenceField) == true then
-        table.insert(definitions, 5, {
-            name = canBeDeletedDefinition.officialUserAttribute,
-            attributeType = canBeDeletedDefinition.userAttributeType,
-            value = normalizeUserValue(canBeDeletedDefinition, canBeDeletedRawValue, "preplaced")
-        })
+    for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
+        if definition.optionalUserAttribute and definition.officialUserAttribute ~= nil then
+            local rawValue = getEntryRawValue(entry, definition)
+            if rawValue ~= nil or getEntryField(entry, definition.presenceField) == true then
+                table.insert(definitions, 4, {
+                    name = definition.officialUserAttribute,
+                    attributeType = definition.userAttributeType,
+                    value = normalizeUserValue(definition, rawValue, "preplaced")
+                })
+            end
+        end
     end
 
     local added = 0

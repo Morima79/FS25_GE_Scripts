@@ -12,6 +12,24 @@ local function addWarning(warnings, message)
     table.insert(warnings, message)
 end
 
+local function resolveFenceNodePath(nodeName, i3dMappings)
+    if isBlank(nodeName) then
+        return nil
+    end
+    local mappedPath = i3dMappings ~= nil and i3dMappings[nodeName] or nil
+    if not isBlank(mappedPath) then
+        return mappedPath
+    end
+    local directPath = tostring(nodeName)
+    if directPath:match("^%d") ~= nil
+        and directPath:match("%d$") ~= nil
+        and directPath:find("[^%d>|]") == nil
+        and directPath:find("[>|][>|]") == nil then
+        return directPath
+    end
+    return nil
+end
+
 local function readFenceData(xmlFilename, i3dMappings)
     local xmlFile = XMLFile.load("mptFenceDefinition", xmlFilename)
     if xmlFile == nil then
@@ -30,7 +48,7 @@ local function readFenceData(xmlFilename, i3dMappings)
                 fenceData[id] = {
                     class = className,
                     nodeName = nodeName,
-                    nodePath = not isBlank(nodeName) and i3dMappings[nodeName] or nil,
+                    nodePath = resolveFenceNodePath(nodeName, i3dMappings),
                     length = xmlFile:getFloat(segmentKey .. ".gate#length") or 2
                 }
             else
@@ -45,7 +63,7 @@ local function readFenceData(xmlFilename, i3dMappings)
                 local poleKey = string.format("%s.poles.pole(%d)", segmentKey, poleIndex)
                 while xmlFile:hasProperty(poleKey) do
                     local nodeName = xmlFile:getString(poleKey .. "#node")
-                    local nodePath = not isBlank(nodeName) and i3dMappings[nodeName] or nil
+                    local nodePath = resolveFenceNodePath(nodeName, i3dMappings)
                     if not isBlank(nodePath) then
                         table.insert(data.poles, {nodeName = nodeName, nodePath = nodePath})
                     end
@@ -57,7 +75,7 @@ local function readFenceData(xmlFilename, i3dMappings)
                 local panelKey = string.format("%s.panels.panel(%d)", segmentKey, panelIndex)
                 while xmlFile:hasProperty(panelKey) do
                     local nodeName = xmlFile:getString(panelKey .. "#node")
-                    local nodePath = not isBlank(nodeName) and i3dMappings[nodeName] or nil
+                    local nodePath = resolveFenceNodePath(nodeName, i3dMappings)
                     if not isBlank(nodePath) then
                         table.insert(data.panels, {
                             nodeName = nodeName,
@@ -78,6 +96,8 @@ local function readFenceData(xmlFilename, i3dMappings)
     xmlFile:delete()
     return fenceData, nil
 end
+
+MPTFencePreview.readFenceData = readFenceData
 
 local function createFenceCache(i3dFilename, parent)
     local cache = createTransformGroup("mptFenceCache")
@@ -383,7 +403,7 @@ function MPTFencePreview.getWholeFenceMove(wrapper, auxiliary, segmentChainValid
         return nil, "A complete fence may only be rotated around the Y axis"
     end
     if segmentChainValid == false then
-        return nil, "The complete fence cannot be moved because its segment chain is invalid"
+        return nil, "The complete fence cannot be moved because its segment coordinates are invalid"
     end
     return {
         x = x - originalX,
@@ -566,7 +586,7 @@ function MPTFencePreview.stageFenceFromScene(entry, wrapper, auxiliary, includeL
         return nil, "Fence entry or preview root is missing"
     end
     if includeLocked and (auxiliary and entry.husbandryFenceSegmentChainValid == false or not auxiliary and entry.fenceSegmentChainValid == false) then
-        return nil, "The complete fence cannot be moved because its segment chain is invalid"
+        return nil, "The complete fence cannot be moved because its segment coordinates are invalid"
     end
 
     local sourceSegments = auxiliary and entry.husbandryFenceSegments or entry.fenceSegments

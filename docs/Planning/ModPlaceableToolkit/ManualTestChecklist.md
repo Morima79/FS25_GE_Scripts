@@ -1531,9 +1531,33 @@ Ergebnis:
 
 ________________________________________________________________________________
 
+## T55 – Testkarte B-Vorschauen und getrennte Zaunläufe
+
+Status: [ ] bestanden  [ ] fehlgeschlagen
+
+- [x] Testkarte B mit dem bereitgestellten Ordner der entpackten Abhängigkeiten öffnen und das Toolkit starten.
+- [x] `Reload XML Data` ausführen und prüfen, dass die zuvor 41 fehlgeschlagenen Mod-Placeables geladen werden; insbesondere `farmStableDE`, `farmShedDE02`, `agrariaHall` und `bunkerSilo` kontrollieren.
+- [x] Prüfen, dass die beiden Stallzäune der zuvor fehlgeschlagenen `farmStableDE`-Placeables ebenfalls geladen werden.
+- [x] `Validate Data` ausführen; es erscheinen keine `UNRESOLVED_I3D`, `MISSING_PREVIEW`, `FENCE_SEGMENT_CHAIN_BROKEN` oder `HUSBANDRY_FENCE_SEGMENT_CHAIN_BROKEN` aus dem bisherigen Lauf.
+- [ ] Im Ladebericht erscheinen für `hedges01.xml` und `hedges02.xml` keine Meldungen `has no panels`; die Hecken-Geometrie ist sichtbar.
+- [ ] `Validate Data` meldet für die unveränderten Placeables 158 und 302–305 keine nur durch ±90-Grad-Rundung ausgelösten `TRANSFORM_CHANGED`-Warnungen.
+- [ ] Die grossen Hecken-, Wiesen- und Stallzäune im Toolkit-Tree stichprobenweise aufklappen; getrennte Läufe besitzen getrennte gesperrte Randpunkte, während echte Verbindungen weiterhin als Joint bearbeitbar sind.
+- [ ] Einen normalen zusammenhängenden Joint verschieben, die Vorschau aktualisieren und die Änderung wieder zurücksetzen; das bestehende Zaunverhalten bleibt erhalten.
+- [x] Ohne eigene Änderungen `Reload XML Data` erneut ausführen; es erscheint keine Abfrage mit `48 changed metadata set(s)`.
+- [ ] Stichprobenweise je einen XML-Eintrag ohne, mit `boughtWithFarmlandOverwrite="false"` und mit `boughtWithFarmlandOverwrite="true"` prüfen: Im Scenegraph fehlt das Attribut beziehungsweise ist ausdrücklich `false` oder `true`.
+- [x] Bei aktiviertem `Jump to` den Root von `hedges01.xml` und `hedges02.xml` im Toolkit-Tree auswählen; die Kamera fokussiert den Wrapper am ersten Segmentstart statt der Gesamtmitte aller verteilten Heckenläufe.
+- [x] `Lua/Testing/Test.lua` ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
+- [x] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler oder ungeklärten Toolkit-Ladefehler auf.
+
+Ergebnis:
+
+- Teilprüfung am 2026-08-08 erfolgreich. Der Log bestätigt `375 geladen, 0 vorhanden, 0 fehlgeschlagen`, `8` geladene Stallzäune ohne Fehler und `137` dynamische Teile ohne Fehler. Die alten Segmentkettenbefunde fehlen. Der Smoke-Test bestand mit `33 bestanden, 0 fehlgeschlagen, 1` erwartetem Skip, weil die Benutzer-Vorschauen geladen blieben. Der anschliessende Reload bestätigte zudem, dass die falsche Meldung über 48 geänderte Metadatensätze nicht mehr erscheint. `Jump to` fokussierte beide über die Map verteilten Hecken-Previews korrekt an ihrem ersten Segmentstart. Offen ist der Nachlauf für die fünf Rundungswarnungen der Transformvalidierung und die stichprobenweise Kontrolle der drei optionalen `boughtWithFarmlandOverwrite`-Zustände.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
-- Offene Fehler/Tickets: T53 ist noch mit zwei Maps und einer verschobenen Map-Testkopie zu prüfen. In T52 bleibt nur ein echter langer Toolkit-Fehler- oder Sicherheitsdialog ungeprüft. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
-- Nächster Schritt: T53 vollständig prüfen. Den verbleibenden echten T52-Toolkit-Dialog und den Map-Stall-Fall nachholen, sobald sich geeignete Testfälle ergeben.
+- Offene Fehler/Tickets: T55 ist auf Testkarte B im GE zu prüfen. T53 ist noch mit zwei Maps und einer verschobenen Map-Testkopie zu prüfen. In T52 bleibt nur ein echter langer Toolkit-Fehler- oder Sicherheitsdialog ungeprüft. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
+- Nächster Schritt: T55 auf Testkarte B ausführen. Danach T53 vollständig prüfen und die verbleibenden T52-/Map-Stall-Fälle bei Gelegenheit nachholen.
 - Unterschrift/Datum: __________________________________________________________

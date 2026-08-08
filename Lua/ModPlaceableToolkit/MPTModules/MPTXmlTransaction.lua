@@ -100,6 +100,7 @@ function MPTXmlTransaction.readPlaceablesState(filename, handleName, options)
                 rotation = getXMLString(xmlId, key .. "#rotation"),
                 isPreplaced = getXMLBool(xmlId, key .. "#isPreplaced") == true,
                 boughtWithFarmlandOverwrite = getXMLBool(xmlId, key .. "#boughtWithFarmlandOverwrite"),
+                boughtWithFarmlandOverwriteExists = hasXMLProperty(xmlId, key .. "#boughtWithFarmlandOverwrite"),
                 canBeDeletedOverwrite = getXMLBool(xmlId, key .. "#canBeDeletedOverwrite"),
                 canBeDeletedOverwriteExists = hasXMLProperty(xmlId, key .. "#canBeDeletedOverwrite"),
                 farmId = getXMLInt(xmlId, key .. "#farmId"),
