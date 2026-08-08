@@ -1028,6 +1028,8 @@ local function resetPreviewSelection(toolkit)
         toolkit.ui.selectedRuntimeKey = nil
         toolkit.ui.selectedFencePointRuntimeKey = nil
         toolkit.ui.selectedFencePointIndex = nil
+        toolkit.ui.selectedFenceGateRuntimeKey = nil
+        toolkit.ui.selectedFenceGateSegmentIndex = nil
         toolkit.ui.placeableUniqueIdToRestore = nil
     end
 end
@@ -1526,7 +1528,20 @@ function ModPlaceableToolkit:getToolkitSelectionTarget(node)
                 and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix)
                 or runtimeKey
             if self.placeablesByRuntimeKey[entryRuntimeKey] ~= nil then
+                local gateSegmentIndex = getUserAttribute(currentNode, "mptFenceGateSegment")
+                if gateSegmentIndex ~= nil then
+                    return entryRuntimeKey, nil, nil, gateSegmentIndex
+                end
                 return entryRuntimeKey, runtimeKey, getUserAttribute(currentNode, "mptFencePointIndex")
+            end
+        end
+
+        if M79Utils.toBool(getUserAttribute(currentNode, "mptFenceGateControl")) and not string.isNilOrWhitespace(runtimeKey) then
+            local entryRuntimeKey = string.endsWith(runtimeKey, auxiliarySuffix)
+                and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix)
+                or runtimeKey
+            if self.placeablesByRuntimeKey[entryRuntimeKey] ~= nil then
+                return entryRuntimeKey, nil, nil, getUserAttribute(currentNode, "mptFenceGateSegment")
             end
         end
 
@@ -1575,9 +1590,9 @@ function ModPlaceableToolkit:updateSelectionFromScenegraph()
         return
     end
 
-    local runtimeKey, fencePointRuntimeKey, fencePointIndex = self:getToolkitSelectionTarget(node)
+    local runtimeKey, fencePointRuntimeKey, fencePointIndex, fenceGateSegmentIndex = self:getToolkitSelectionTarget(node)
     if not string.isNilOrWhitespace(runtimeKey) then
-        self.ui:selectFromScenegraph(runtimeKey, fencePointRuntimeKey, fencePointIndex)
+        self.ui:selectFromScenegraph(runtimeKey, fencePointRuntimeKey, fencePointIndex, nil, fenceGateSegmentIndex)
     else
         local synchronized = self.ui:selectFromScenegraph(nil, nil, nil, node)
         if not synchronized then
@@ -1594,6 +1609,8 @@ function ModPlaceableToolkit:clearSelectionFromScenegraph()
         self.ui.selectedRuntimeKey = nil
         self.ui.selectedFencePointRuntimeKey = nil
         self.ui.selectedFencePointIndex = nil
+        self.ui.selectedFenceGateRuntimeKey = nil
+        self.ui.selectedFenceGateSegmentIndex = nil
         self.ui:updateOptionalBooleanControls(nil, nil)
     end
 end
