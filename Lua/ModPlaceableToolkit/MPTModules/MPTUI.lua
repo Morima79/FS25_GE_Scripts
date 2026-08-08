@@ -8,7 +8,7 @@ MPTUI = {}
 MPTUI.__index = MPTUI
 MPTUI.LIST_MINIMUM_HEIGHT = 780
 MPTUI.WINDOW_FIXED_HEIGHT = 190
-MPTUI.TOOLBAR_WIDTH = 190
+MPTUI.TOOLBAR_WIDTH = 230
 MPTUI.TOOLBAR_BUTTON_HEIGHT = 29
 MPTUI.PATH_FIELD_MINIMUM_WIDTH = 650
 MPTUI.WINDOW_PATH_FIELD_OFFSET = 174
@@ -304,7 +304,7 @@ function MPTUI:selectFromScenegraph(runtimeKey, fencePointRuntimeKey, fencePoint
             selectedNode = self.toolkit.previewNodesByRuntimeKey[entry.runtimeKey]
         end
     end
-    self:updateCanBeDeletedOverwriteControl(entry, selectedNode)
+    self:updateOptionalBooleanControls(entry, selectedNode)
     return true
 end
 
@@ -364,7 +364,7 @@ function MPTUI:onPlaceableChanged()
             attributeNode = self.toolkit.previewNodesByRuntimeKey[entry.runtimeKey]
         end
     end
-    self:updateCanBeDeletedOverwriteControl(entry, attributeNode)
+    self:updateOptionalBooleanControls(entry, attributeNode)
     if selectedNode ~= nil
         and self.jumpToCheckbox ~= nil
         and self.jumpToCheckbox:getValue() then
@@ -372,14 +372,14 @@ function MPTUI:onPlaceableChanged()
     end
 end
 
-function MPTUI:updateCanBeDeletedOverwriteControl(entry, node)
-    if self.canBeDeletedOverwriteCheckbox == nil then
+function MPTUI:updateOptionalBooleanControl(field, checkbox, entry, node)
+    if checkbox == nil then
         return
     end
     local value = false
     if entry ~= nil and node ~= nil and node ~= 0 and entityExists(node) then
         local userAttributeName = MPTPlaceableMetadata.getScenegraphUserAttributeName(
-            "canBeDeletedOverwrite",
+            field,
             entry.isPreplaced
         )
         local userValue = getUserAttribute(node, userAttributeName)
@@ -387,7 +387,22 @@ function MPTUI:updateCanBeDeletedOverwriteControl(entry, node)
             value = M79Utils.toBool(userValue)
         end
     end
-    self.canBeDeletedOverwriteCheckbox:setValue(value)
+    checkbox:setValue(value)
+end
+
+function MPTUI:updateOptionalBooleanControls(entry, node)
+    self:updateOptionalBooleanControl(
+        "boughtWithFarmlandOverwrite",
+        self.boughtWithFarmlandOverwriteCheckbox,
+        entry,
+        node
+    )
+    self:updateOptionalBooleanControl(
+        "canBeDeletedOverwrite",
+        self.canBeDeletedOverwriteCheckbox,
+        entry,
+        node
+    )
 end
 
 function MPTUI:buildWindow()
@@ -441,14 +456,28 @@ function MPTUI:buildWindow()
             spacingBefore = MPTUI.DELETE_BUTTON_TOP_SPACING
         }
     }, BorderDirection.BOTTOM)
-    local canBeDeletedGroup = UIRowLayoutSizer.new()
-    UIPanel.new(toolbar, canBeDeletedGroup, -1, -1, -1, -1, BorderDirection.BOTTOM, 8)
-    UILabel.new(canBeDeletedGroup, "canBeDeletedOverwrite", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 22, BorderDirection.BOTTOM, 3)
-    self.canBeDeletedOverwriteCheckbox = UICheckBox.new(canBeDeletedGroup, "Value is true", -1, -1, -1, 24)
-    local setCanBeDeletedButton = UIButton.new(canBeDeletedGroup, "Add / Update Attribute", function() owner:setSelectedCanBeDeletedOverwriteFromUI() end, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT, BorderDirection.BOTTOM, 3)
-    setCanBeDeletedButton:setBackgroundColor(MPTUI.BUTTON_GROUP_COLORS.selected[1], MPTUI.BUTTON_GROUP_COLORS.selected[2], MPTUI.BUTTON_GROUP_COLORS.selected[3], 1)
-    local deleteCanBeDeletedButton = UIButton.new(canBeDeletedGroup, "Delete Attribute", function() owner:deleteSelectedCanBeDeletedOverwriteFromUI() end, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT)
-    deleteCanBeDeletedButton:setBackgroundColor(MPTUI.BUTTON_GROUP_COLORS.selected[1], MPTUI.BUTTON_GROUP_COLORS.selected[2], MPTUI.BUTTON_GROUP_COLORS.selected[3], 1)
+    local function addOptionalBooleanGroup(title, checkboxField, setCallback, deleteCallback)
+        local group = UIRowLayoutSizer.new()
+        UIPanel.new(toolbar, group, -1, -1, -1, -1, BorderDirection.BOTTOM, 8)
+        UILabel.new(group, title, false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 22, BorderDirection.BOTTOM, 3)
+        self[checkboxField] = UICheckBox.new(group, "Value is true", -1, -1, -1, 24)
+        local setButton = UIButton.new(group, "Add / Update Attribute", setCallback, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT, BorderDirection.BOTTOM, 3)
+        setButton:setBackgroundColor(MPTUI.BUTTON_GROUP_COLORS.selected[1], MPTUI.BUTTON_GROUP_COLORS.selected[2], MPTUI.BUTTON_GROUP_COLORS.selected[3], 1)
+        local deleteButton = UIButton.new(group, "Delete Attribute", deleteCallback, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT)
+        deleteButton:setBackgroundColor(MPTUI.BUTTON_GROUP_COLORS.selected[1], MPTUI.BUTTON_GROUP_COLORS.selected[2], MPTUI.BUTTON_GROUP_COLORS.selected[3], 1)
+    end
+    addOptionalBooleanGroup(
+        "boughtWithFarmlandOverwrite",
+        "boughtWithFarmlandOverwriteCheckbox",
+        function() owner:setSelectedBoughtWithFarmlandOverwriteFromUI() end,
+        function() owner:deleteSelectedBoughtWithFarmlandOverwriteFromUI() end
+    )
+    addOptionalBooleanGroup(
+        "canBeDeletedOverwrite",
+        "canBeDeletedOverwriteCheckbox",
+        function() owner:setSelectedCanBeDeletedOverwriteFromUI() end,
+        function() owner:deleteSelectedCanBeDeletedOverwriteFromUI() end
+    )
     addButtonGroup("All Placeables", MPTUI.BUTTON_GROUP_COLORS.all, {
         {label = "Save All Changes", callback = function() owner:syncAllFromUI() end},
         {label = "Clear All Previews", callback = function() owner:clearTemporaryPreviewNodes(true) end},

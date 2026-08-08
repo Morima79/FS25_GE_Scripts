@@ -100,7 +100,7 @@ Einordnung: Der bisherige Kernumfang M1–M5 und die bisherigen GE-Regressionste
 - Auswahl springt zum geladenen Node im Scenegraph.
 - Neu hinzugefügte Mod- und Preplaced-Placeables werden nach dem Cache-/Tree-Refresh automatisch ausgewählt.
 - Die drei Creator-Dateidialoge, `Browse XML` und der Savegame-Import führen getrennte zuletzt verwendete Pfade. Die Fallbacks sind Mod: Extract-Ordner/Map, Preplaced: Map/Game-`data`, Browse XML: letztes Verzeichnis/sichtbare Map-XML/Map, Savegame: letzter Savegame-Ordner/Verzeichnis der Map-`placeables.xml`. Erfolgreiche Creator-Aktionen verwenden Statuszeile und Konsole statt eines zusätzlichen Erfolgsdialogs. Creator-Fehler werden genau einmal mit `printError` protokolliert und danach ohne zweite Konsolenzeile im Status und Dialog angezeigt. Nach der Mod-XML-Auswahl entfällt die doppelte Bestätigung, während Referenz/Import weiterhin den Scenegraph-Parent bestätigen.
-- Die Toolbar ist als linke Seitenleiste mit den Gruppen `Data`, `Add Placeable`, `Selected Placeable`, `canBeDeletedOverwrite` und `All Placeables` angeordnet. Der neue optionale Attributabschnitt trennt Boolean-Wert, Hinzufügen/Aktualisieren und vollständiges Entfernen für sämtliche Placeables. `Import Savegame` befindet sich unter `Add Placeable`; die Aktionen für fehlende Unique IDs und das Zurücksetzen der Fenstergrösse befinden sich am unteren Rand.
+- Die Toolbar ist als linke Seitenleiste mit den Gruppen `Data`, `Add Placeable`, `Selected Placeable`, `boughtWithFarmlandOverwrite`, `canBeDeletedOverwrite` und `All Placeables` angeordnet. Die beiden optionalen Attributabschnitte trennen Boolean-Wert, Hinzufügen/Aktualisieren und vollständiges Entfernen für sämtliche Placeables. `Import Savegame` befindet sich unter `Add Placeable`; die Aktionen für fehlende Unique IDs und das Zurücksetzen der Fenstergrösse befinden sich am unteren Rand.
 - Fehlende Mods/Dateien und nicht geladene Vorschauen werden über Status und Validierung sichtbar.
 - XML- und Extract-Ordner lassen sich über die Oberfläche konfigurieren.
 - Der Backup-Ordner lässt sich über eine dritte Pfadzeile konfigurieren; ohne eigenen Wert wird das Verzeichnis der aktiven Map-`placeables.xml` verwendet.
@@ -110,7 +110,7 @@ Einordnung: Der bisherige Kernumfang M1–M5 und die bisherigen GE-Regressionste
 - Bestehende XML-Einträge werden über `uniqueId` gefunden.
 - Beim normalen Sync werden nur `position` und `rotation` geändert; bestehende Metadaten und Sub-Tags bleiben erhalten.
 - Bei echten Preplaced-Einträgen synchronisiert `Save Selected Changes` vorhandenes `boughtWithFarmlandOverwrite` und `customImageFilename` über denselben zentralen Metadatenpfad wie bei den übrigen Placeables; Position und Rotation bleiben unverändert.
-- `boughtWithFarmlandOverwrite` und `canBeDeletedOverwrite` unterscheiden XML-Abwesenheit, explizites `false` und explizites `true`. Ohne XML-Attribut wird kein Scenegraph-Benutzerattribut erzeugt. Für `canBeDeletedOverwrite` setzen oder entfernen die separaten UI-Aktionen den Wert transaktional an Node und XML. Ist eines der Attribute am Node vorhanden, übernehmen die normalen Speicherpfade Wertänderungen.
+- `boughtWithFarmlandOverwrite` und `canBeDeletedOverwrite` unterscheiden XML-Abwesenheit, explizites `false` und explizites `true`. Ohne XML-Attribut wird kein Scenegraph-Benutzerattribut erzeugt. Für beide Attribute setzen oder entfernen die separaten UI-Aktionen den Wert transaktional an Node und XML. Ist eines der Attribute am Node vorhanden, übernehmen die normalen Speicherpfade Wertänderungen.
 - Beim Start und beim expliziten XML-Reload werden die optionalen Zustände von `boughtWithFarmlandOverwrite` und `canBeDeletedOverwrite` eindeutig zugeordneter Preplaced-Nodes vollständig aus der XML synchronisiert; XML-Abwesenheit entfernt dabei ein veraltetes Scenegraph-Attribut.
 - Beim Preplaced-Laden werden eindeutig zugeordnete XML-Werte vor den Standardattributen nicht zugeordneter `Placeable.onCreate`-Roots ergänzt. Die vollständige Metadaten-Nachverifikation erhält zudem ein explizites `canBeDeletedOverwrite=false`, damit der Speichern-und-Löschen-Pfad für Vorschauen nicht fälschlich zurückrollt.
 - Alle schreibenden Placeables-Aktionen verwenden die zentrale XML-Transaktion mit timestamp-basiertem Backup und brechen bei fehlgeschlagenem Backup ab. Schreib- und Nachverifikationsfehler lösen automatisch einen Restore aus.
@@ -125,10 +125,10 @@ Einordnung: Der bisherige Kernumfang M1–M5 und die bisherigen GE-Regressionste
 
 ## Test- und Nachweisstand
 
-`Lua/Testing/Test.lua` enthält aktuell 30 Smoke-Test-Aufrufe. Der neue
-Sonderfalltest prüft `canBeDeletedOverwrite` bei normalen und echten
-Preplaced-Placeables mit explizitem `false`, `true`, vollständiger Löschung und
-Preplaced-Transformschutz. Zusätzlich deckt er die vollständige
+`Lua/Testing/Test.lua` enthält aktuell 34 Smoke-Test-Aufrufe. Der gemeinsame
+Sonderfalltest prüft `boughtWithFarmlandOverwrite` und `canBeDeletedOverwrite`
+bei normalen und echten Preplaced-Placeables mit explizitem `false`, `true`,
+vollständiger Löschung und Preplaced-Transformschutz. Zusätzlich deckt er die vollständige
 Metadaten-Nachverifikation mit explizitem `false` ab; der Scenegraph-Test prüft
 das Laden eines fehlenden `boughtWithFarmlandOverwrite` aus dem zugeordneten
 Preplaced-XML-Eintrag. Der
@@ -142,7 +142,7 @@ protokolliert. Die nachfolgenden GE-Tests bestätigten die Preplaced-
 Benutzerattribute, das ausgewählte und atomische Speichern von
 `customImageFilename`, die vollständige Entfernung von `<customImage/>` bei
 leerem Wert, die korrigierte Zaunauswahl und den vollständigen optionalen
-`canBeDeletedOverwrite`-Workflow.
+Workflows für beide optionalen Boolean-Attribute.
 Der Transaktionstest kombiniert zwei Placeable-Transforms und einen
 Fencepoint, zählt Schreib-Handle und Save und erzwingt danach einen
 Verifikationsfehler, dessen Backup-Restore geprüft wird. Der Savegame-Test

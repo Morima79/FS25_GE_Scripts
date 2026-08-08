@@ -1540,7 +1540,7 @@ function ModPlaceableToolkit:clearSelectionFromScenegraph()
         self.ui.selectedRuntimeKey = nil
         self.ui.selectedFencePointRuntimeKey = nil
         self.ui.selectedFencePointIndex = nil
-        self.ui:updateCanBeDeletedOverwriteControl(nil, nil)
+        self.ui:updateOptionalBooleanControls(nil, nil)
     end
 end
 
@@ -2430,7 +2430,10 @@ function ModPlaceableToolkit:getSelectedPlaceableAttributeTarget()
     return entry, node, nil
 end
 
-function ModPlaceableToolkit:updateSelectedCanBeDeletedOverwrite(present, value)
+function ModPlaceableToolkit:updateSelectedOptionalBooleanAttribute(field, present, value)
+    if field ~= "boughtWithFarmlandOverwrite" and field ~= "canBeDeletedOverwrite" then
+        return false, "Unsupported optional Boolean attribute: " .. tostring(field)
+    end
     local entry, node, targetError = self:getSelectedPlaceableAttributeTarget()
     if entry == nil then
         self:setUIError(targetError)
@@ -2439,16 +2442,16 @@ function ModPlaceableToolkit:updateSelectedCanBeDeletedOverwrite(present, value)
 
     local values = MPTPlaceableMetadata.readEntryValues(entry)
     if present then
-        values.canBeDeletedOverwrite = M79Utils.toBool(value)
+        values[field] = M79Utils.toBool(value)
     else
-        values.canBeDeletedOverwrite = nil
+        values[field] = nil
     end
     values.uniqueId = entry.uniqueId
 
     local xmlChanged = MPTPlaceableMetadata.fieldDiffersFromEntry(
         entry,
-        "canBeDeletedOverwrite",
-        values.canBeDeletedOverwrite
+        field,
+        values[field]
     )
     local backupFilename = nil
     if xmlChanged then
@@ -2459,10 +2462,10 @@ function ModPlaceableToolkit:updateSelectedCanBeDeletedOverwrite(present, value)
             existingOnly = true,
             syncMetadata = true,
             metadataOnly = true,
-            metadataField = "canBeDeletedOverwrite"
+            metadataField = field
         }}, {}, {normalizeTransforms = false})
         if not saved then
-            local message = "canBeDeletedOverwrite update failed: " .. tostring(transaction)
+            local message = field .. " update failed: " .. tostring(transaction)
             self:setUIError(message)
             return false, transaction
         end
@@ -2470,7 +2473,7 @@ function ModPlaceableToolkit:updateSelectedCanBeDeletedOverwrite(present, value)
     end
 
     local userAttributeName = MPTPlaceableMetadata.getScenegraphUserAttributeName(
-        "canBeDeletedOverwrite",
+        field,
         entry.isPreplaced
     )
     if present then
@@ -2482,14 +2485,15 @@ function ModPlaceableToolkit:updateSelectedCanBeDeletedOverwrite(present, value)
     if xmlChanged then
         self:loadPlaceablesCache()
     elseif self.ui ~= nil then
-        self.ui:updateCanBeDeletedOverwriteControl(entry, node)
+        self.ui:updateOptionalBooleanControls(entry, node)
     end
 
     local action = present
         and string.format("set to %s", tostring(M79Utils.toBool(value)))
         or "removed"
     local message = string.format(
-        "canBeDeletedOverwrite %s for %s%s",
+        "%s %s for %s%s",
+        field,
         action,
         tostring(entry.uniqueId),
         xmlChanged and "; XML updated" or "; XML unchanged"
@@ -2500,6 +2504,25 @@ function ModPlaceableToolkit:updateSelectedCanBeDeletedOverwrite(present, value)
         print("ModPlaceableToolkit: XML backup created: " .. tostring(backupFilename))
     end
     return true, {xmlChanged = xmlChanged, backupFilename = backupFilename}
+end
+
+function ModPlaceableToolkit:updateSelectedBoughtWithFarmlandOverwrite(present, value)
+    return self:updateSelectedOptionalBooleanAttribute("boughtWithFarmlandOverwrite", present, value)
+end
+
+function ModPlaceableToolkit:updateSelectedCanBeDeletedOverwrite(present, value)
+    return self:updateSelectedOptionalBooleanAttribute("canBeDeletedOverwrite", present, value)
+end
+
+function ModPlaceableToolkit:setSelectedBoughtWithFarmlandOverwriteFromUI()
+    local value = self.ui ~= nil
+        and self.ui.boughtWithFarmlandOverwriteCheckbox ~= nil
+        and self.ui.boughtWithFarmlandOverwriteCheckbox:getValue()
+    return self:updateSelectedBoughtWithFarmlandOverwrite(true, M79Utils.toBool(value))
+end
+
+function ModPlaceableToolkit:deleteSelectedBoughtWithFarmlandOverwriteFromUI()
+    return self:updateSelectedBoughtWithFarmlandOverwrite(false, false)
 end
 
 function ModPlaceableToolkit:setSelectedCanBeDeletedOverwriteFromUI()
