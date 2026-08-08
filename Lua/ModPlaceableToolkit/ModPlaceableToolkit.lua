@@ -121,7 +121,7 @@ ModPlaceableToolkit.DEFAULT_WINDOW_X = -1
 ModPlaceableToolkit.DEFAULT_WINDOW_Y = -1
 ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH = 1166
 ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT = 1059
-ModPlaceableToolkit.MAP_SETTINGS_VERSION = 2
+ModPlaceableToolkit.MAP_SETTINGS_VERSION = 3
 ModPlaceableToolkit.MAP_SETTING_NAMES = {
     "modExtractFolder",
     "placeablesConfigFilename",
@@ -130,7 +130,23 @@ ModPlaceableToolkit.MAP_SETTING_NAMES = {
     "lastSavegamePlaceablesConfig",
     "lastModPlaceableConfig",
     "lastPreplacedPlaceableConfig",
-    "modDescFilename"
+    "modDescFilename",
+    "autoJump",
+    "dialogOffsetX",
+    "dialogOffsetY",
+    "windowX",
+    "windowY",
+    "windowWidth",
+    "windowHeight"
+}
+ModPlaceableToolkit.MAP_SETTING_TYPES = {
+    autoJump = "bool",
+    dialogOffsetX = "int",
+    dialogOffsetY = "int",
+    windowX = "int",
+    windowY = "int",
+    windowWidth = "int",
+    windowHeight = "int"
 }
 
 ModPlaceableToolkit.SETTINGS_PATH = getAppDataPath() .. "modPlaceableToolkit.xml"
@@ -168,6 +184,70 @@ local function initializeToolkitState(self, isHeadless)
     self.validationIssues = {}
 end
 
+local function getDefaultMapSetting(settingName)
+    if settingName == "modExtractFolder" then return getAppDataPath() .. "GE_ModCache/" end
+    if settingName == "autoJump" then return false end
+    if settingName == "windowX" then return ModPlaceableToolkit.DEFAULT_WINDOW_X end
+    if settingName == "windowY" then return ModPlaceableToolkit.DEFAULT_WINDOW_Y end
+    if settingName == "windowWidth" then return ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH end
+    if settingName == "windowHeight" then return ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT end
+    if settingName == "dialogOffsetX" or settingName == "dialogOffsetY" then return nil end
+    return ""
+end
+
+local function getMapSettingXmlPath(key, settingName)
+    local compactPaths = {
+        dialogOffsetX = ".dialog#offsetX",
+        dialogOffsetY = ".dialog#offsetY",
+        windowX = ".window#x",
+        windowY = ".window#y",
+        windowWidth = ".window#width",
+        windowHeight = ".window#height"
+    }
+    return key .. (compactPaths[settingName] or ("." .. settingName))
+end
+
+local function readMapSetting(xmlFile, key, settingName)
+    local valueType = ModPlaceableToolkit.MAP_SETTING_TYPES[settingName]
+    local defaultValue = getDefaultMapSetting(settingName)
+    local settingPath = getMapSettingXmlPath(key, settingName)
+    if valueType == "bool" then
+        return xmlFile:getBool(settingPath, defaultValue)
+    elseif valueType == "int" then
+        return xmlFile:getInt(settingPath, defaultValue)
+    end
+    return xmlFile:getString(settingPath, defaultValue)
+end
+
+local function readMapSettingsProfiles(xmlFile)
+    local profiles = {}
+    for _, key in xmlFile:iterator("settings.maps.map") do
+        local profile = {
+            mapId = xmlFile:getString(key .. "#id", ""),
+            sceneFilename = xmlFile:getString(key .. "#sceneFilename", "")
+        }
+        for _, settingName in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
+            profile[settingName] = readMapSetting(xmlFile, key, settingName)
+        end
+        table.insert(profiles, profile)
+    end
+    return profiles
+end
+
+local function writeMapSetting(xmlFile, key, settingName, value)
+    local valueType = ModPlaceableToolkit.MAP_SETTING_TYPES[settingName]
+    local settingPath = getMapSettingXmlPath(key, settingName)
+    if valueType == "bool" then
+        xmlFile:setBool(settingPath, value == true)
+    elseif valueType == "int" then
+        if value ~= nil then
+            xmlFile:setInt(settingPath, value)
+        end
+    else
+        xmlFile:setString(settingPath, value or "")
+    end
+end
+
 function ModPlaceableToolkit:getSettingsSceneFilename()
     if not string.isNilOrWhitespace(self.settingsSceneFilenameOverride) then
         return self.settingsSceneFilenameOverride
@@ -192,6 +272,16 @@ function ModPlaceableToolkit:getCurrentMapSettingsIdentity()
     local definition = self:resolveCurrentMapDefinition()
     local mapId = definition ~= nil and definition.candidate ~= nil and definition.candidate.id or nil
     return mapId, sceneFilename, sceneKey
+end
+
+function ModPlaceableToolkit:getCurrentMapDisplayName()
+    local mapId, sceneFilename = self:getCurrentMapSettingsIdentity()
+    if not string.isNilOrWhitespace(mapId) then
+        return mapId
+    end
+    local normalizedSceneFilename = M79Utils.normalizeSlashes(sceneFilename or "")
+    local sceneName = normalizedSceneFilename:match("([^/]+)%.i3d$") or normalizedSceneFilename:match("([^/]+)$")
+    return not string.isNilOrWhitespace(sceneName) and sceneName or "Unknown Map"
 end
 
 function ModPlaceableToolkit:findMapSettingsProfile(mapId, sceneKey)
@@ -234,7 +324,7 @@ function ModPlaceableToolkit:updateCurrentMapSettingsProfile()
     profile.mapId = mapId or ""
     profile.sceneFilename = not string.isNilOrWhitespace(sceneFilename) and M79Utils.normalizeSlashes(sceneFilename) or ""
     for _, settingName in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
-        profile[settingName] = self.settings[settingName] or ""
+        profile[settingName] = self.settings[settingName]
     end
     return true
 end
@@ -318,25 +408,7 @@ function ModPlaceableToolkit:loadSettings()
         return
     end
 
-    self.settings.autoJump = xmlFile:getBool("settings.autoJump", self.settings.autoJump)
-    self.settings.dialogOffsetX = xmlFile:getInt("settings.dialog#offsetX", self.settings.dialogOffsetX)
-    self.settings.dialogOffsetY = xmlFile:getInt("settings.dialog#offsetY", self.settings.dialogOffsetY)
-    self.settings.windowX = xmlFile:getInt("settings.window#x", self.settings.windowX)
-    self.settings.windowY = xmlFile:getInt("settings.window#y", self.settings.windowY)
-    self.settings.windowWidth = xmlFile:getInt("settings.window#width", self.settings.windowWidth)
-    self.settings.windowHeight = xmlFile:getInt("settings.window#height", self.settings.windowHeight)
-
-    self.mapSettingsProfiles = {}
-    for _, key in xmlFile:iterator("settings.maps.map") do
-        local profile = {
-            mapId = xmlFile:getString(key .. "#id", ""),
-            sceneFilename = xmlFile:getString(key .. "#sceneFilename", "")
-        }
-        for _, settingName in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
-            profile[settingName] = xmlFile:getString(key .. "." .. settingName, self.settings[settingName] or "")
-        end
-        table.insert(self.mapSettingsProfiles, profile)
-    end
+    self.mapSettingsProfiles = readMapSettingsProfiles(xmlFile)
 
     local mapId, _, sceneKey = self:getCurrentMapSettingsIdentity()
     local currentProfile = self:findMapSettingsProfile(mapId, sceneKey)
@@ -469,22 +541,20 @@ function ModPlaceableToolkit:autoDetectPlaceablesConfigFilename()
 end
 
 function ModPlaceableToolkit:saveSettings()
+    local existingXml = XMLFile.loadIfExists("placeableToolkitSettingsMerge", ModPlaceableToolkit.SETTINGS_PATH)
+    if existingXml ~= nil then
+        -- Separate GE instances keep their own in-memory map profile. Reload
+        -- the shared file immediately before writing so saving one map does
+        -- not discard a profile that another instance wrote meanwhile.
+        self.mapSettingsProfiles = readMapSettingsProfiles(existingXml)
+        existingXml:delete()
+    end
     self:updateCurrentMapSettingsProfile()
 
     local xmlFile = XMLFile.create("placeableToolkitSettings", ModPlaceableToolkit.SETTINGS_PATH, "settings")
     if xmlFile == nil then
         return
     end
-
-    xmlFile:setBool("settings.autoJump", self.settings.autoJump == true)
-    if self.settings.dialogOffsetX ~= nil and self.settings.dialogOffsetY ~= nil then
-        xmlFile:setInt("settings.dialog#offsetX", self.settings.dialogOffsetX)
-        xmlFile:setInt("settings.dialog#offsetY", self.settings.dialogOffsetY)
-    end
-    xmlFile:setInt("settings.window#x", self.settings.windowX)
-    xmlFile:setInt("settings.window#y", self.settings.windowY)
-    xmlFile:setInt("settings.window#width", self.settings.windowWidth)
-    xmlFile:setInt("settings.window#height", self.settings.windowHeight)
 
     xmlFile:setInt("settings.maps#version", ModPlaceableToolkit.MAP_SETTINGS_VERSION)
     table.sort(self.mapSettingsProfiles, function(left, right)
@@ -497,7 +567,7 @@ function ModPlaceableToolkit:saveSettings()
         xmlFile:setString(key .. "#id", profile.mapId or "")
         xmlFile:setString(key .. "#sceneFilename", profile.sceneFilename or "")
         for _, settingName in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
-            xmlFile:setString(key .. "." .. settingName, profile[settingName] or "")
+            writeMapSetting(xmlFile, key, settingName, profile[settingName])
         end
     end
 

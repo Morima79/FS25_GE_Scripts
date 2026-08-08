@@ -1502,13 +1502,16 @@ Status: [ ] bestanden  [ ] fehlgeschlagen
 - [ ] Map B öffnen und Toolkit starten; keine Map-Einstellung von Map A wird übernommen. Für Map B andere Werte und Dialogpfade setzen, danach Toolkit schliessen und erneut öffnen; alle Map-B-Einstellungen werden wiederhergestellt.
 - [ ] Zurück zu Map A wechseln; automatisch erscheinen wieder sämtliche Map-A-Einstellungen. Erneut zu Map B wechseln und dasselbe für Map B bestätigen.
 - [ ] Eine Testkopie der Map A an einen anderen vollständigen Pfad verschieben oder kopieren und die ursprüngliche Kopie vorübergehend umbenennen. Bei unveränderter `modDesc.maps.map#id` stellt das Toolkit das Map-A-Profil trotz geändertem I3D-Pfad wieder her.
-- [ ] Fenster und Dialog verschieben sowie `Jump to` umschalten. Beim Map-Wechsel bleiben Fensterposition/-grösse, Dialogposition und `Jump to` global unverändert.
-- [ ] `Lua/Testing/Test.lua` ausführen; das neue XML-Roundtrip-Fixture und alle übrigen Smoke-Tests bestehen ohne ungeklärte Übersprünge.
-- [ ] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
+- [ ] Für Map A und Map B unterschiedliche Fensterpositionen/-grössen, Dialogpositionen und `Jump to`-Werte setzen. Beim Wechsel stellt jede Map ihre eigenen Werte wieder her.
+- [ ] Beide Maps gleichzeitig in getrennten GE-Instanzen öffnen, in beiden Toolkits unterschiedliche Einstellungen ändern und nacheinander schliessen. Beim erneuten Öffnen sind beide vollständigen Profile erhalten.
+- [ ] Über der Gruppe `Data` steht in beiden Toolkit-Fenstern ausschliesslich der jeweils korrekte Mapname fett, sodass die Fenster auch nebeneinander eindeutig unterscheidbar sind.
+- [ ] Vor `Lua/Testing/Test.lua` den `backupFolder` der aktiven Map notieren. Nach dem Test und erneutem Toolkit-Start ist derselbe Wert weiterhin gespeichert; kein `mpt_*`-Testpfad steht im echten Profil.
+- [x] `Lua/Testing/Test.lua` ausführen; das neue XML-Roundtrip-Fixture und alle übrigen Smoke-Tests bestehen ohne ungeklärte Übersprünge.
+- [x] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
 
 Ergebnis:
 
-- Offen. Die Implementierung und das isolierte XML-Fixture sind vorbereitet; die reale GE-Prüfung der vollständigen Map-Profile und der ID-Zuordnung nach einer Pfadänderung steht noch aus.
+- Zwei abschliessende Läufe am 2026-08-08 bestanden mit jeweils `34 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Das XML-Roundtrip-Fixture bestätigte die vollständigen Mapprofile und kompakten Positionsattribute; der Lauf verwendete isolierte Settings und hinterliess keine neuen Lua-Laufzeitfehler. Die manuellen Mapwechsel- und Zwei-Instanzen-Prüfungen bleiben offen.
 
 ________________________________________________________________________________
 
@@ -1579,15 +1582,15 @@ ________________________________________________________________________________
 
 Status: [ ] bestanden  [ ] fehlgeschlagen
 
-- [ ] Testkarte A und Testkarte C in zwei getrennten GE-Instanzen öffnen und vor dem Toolkit-Lauf den gemeinsamen Log leeren beziehungsweise einen eindeutigen Zeitmarker setzen.
-- [ ] Toolkit auf Testkarte A starten. `greenHousesSaplings.xml`, `horseBarnSmall.xml` und `garageSmall.xml` werden unter dem Basegame-`data`-Verzeichnis gefunden; es erscheinen dafür keine `MISSING_XML`-Befunde.
-- [ ] Der Stallzaun des Testkarte A-`horseBarnSmall` wird geladen; die Zusammenfassung enthält keinen dadurch verursachten fehlgeschlagenen Husbandry Fence.
-- [ ] Toolkit auf Testkarte C starten. Die sechs Definitionen aus `FS25_ExampleProductionPack` lösen ihre I3Ds direkt unter dem Mod-Root auf; kein Pfad enthält den verdoppelten Abschnitt `production/<name>/production/<name>`.
-- [ ] Für `bakeryUS`, `carpenterUS`, `dairyUS`, `oilPlant`, `raisinFactory` und `spinneryUS` erscheinen keine `UNRESOLVED_I3D`-Befunde.
-- [ ] Die vorhandenen `MISSING_UNIQUE_ID`-Befunde der unveränderten Testkarte C-XML getrennt beurteilen; sie gehören nicht zur Pfadauflösung und dürfen den Ladetest nicht verfälschen.
+- [x] Testkarte A und Testkarte C in zwei getrennten GE-Instanzen öffnen und vor dem Toolkit-Lauf den gemeinsamen Log leeren beziehungsweise einen eindeutigen Zeitmarker setzen.
+- [x] Toolkit auf Testkarte A starten. `greenHousesSaplings.xml`, `horseBarnSmall.xml` und `garageSmall.xml` werden unter dem Basegame-`data`-Verzeichnis gefunden; es erscheinen dafür keine `MISSING_XML`-Befunde.
+- [x] Der Stallzaun des Testkarte A-`horseBarnSmall` wird geladen; die Zusammenfassung enthält keinen dadurch verursachten fehlgeschlagenen Husbandry Fence.
+- [x] Toolkit auf Testkarte C starten. Die sechs Definitionen aus `FS25_ExampleProductionPack` lösen ihre I3Ds direkt unter dem Mod-Root auf; kein Pfad enthält den verdoppelten Abschnitt `production/<name>/production/<name>`.
+- [x] Für `bakeryUS`, `carpenterUS`, `dairyUS`, `oilPlant`, `raisinFactory` und `spinneryUS` erscheinen keine `UNRESOLVED_I3D`-Befunde.
+- [x] Die vorhandenen `MISSING_UNIQUE_ID`-Befunde der unveränderten Testkarte C-XML getrennt beurteilen; sie gehören nicht zur Pfadauflösung und dürfen den Ladetest nicht verfälschen.
 - [ ] Danach Testkarte B laden und prüfen, dass ihre map-/modlokalen unpräfigierten `data/...`-Referenzen weiterhin aus dem jeweiligen Quell-Root geladen werden.
-- [ ] `Lua/Testing/Test.lua` ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
-- [ ] Das GE-Log ab Testbeginn prüfen; ausser den bekannten unabhängigen Map-Befunden treten keine neuen Lua-Laufzeit- oder Toolkit-Ladefehler auf.
+- [x] `Lua/Testing/Test.lua` ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
+- [x] Das GE-Log ab Testbeginn prüfen; ausser den bekannten unabhängigen Map-Befunden treten keine neuen Lua-Laufzeit- oder Toolkit-Ladefehler auf.
 
 Ergebnis:
 

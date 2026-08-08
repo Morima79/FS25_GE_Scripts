@@ -419,6 +419,21 @@ function MPTUI:buildWindow()
     local rows = UIRowLayoutSizer.new()
     UIPanel.new(layout, rows, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
 
+    self.mapNameLabel = UILabel.new(
+        toolbar,
+        owner:getCurrentMapDisplayName(),
+        false,
+        TextAlignment.LEFT,
+        VerticalAlignment.TOP,
+        -1,
+        -1,
+        -1,
+        26,
+        BorderDirection.BOTTOM,
+        5
+    )
+    self.mapNameLabel:setBold(true)
+
     local function addButtonGroup(title, color, actions, borderDirection)
         local group = UIRowLayoutSizer.new()
         UIPanel.new(toolbar, group, -1, -1, -1, -1, borderDirection, 8)

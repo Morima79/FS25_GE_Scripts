@@ -1974,6 +1974,13 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
             settings[settingName] = ""
         end
         settings.modExtractFolder = defaultModFolder
+        settings.autoJump = false
+        settings.dialogOffsetX = nil
+        settings.dialogOffsetY = nil
+        settings.windowX = toolkitClass.DEFAULT_WINDOW_X
+        settings.windowY = toolkitClass.DEFAULT_WINDOW_Y
+        settings.windowWidth = toolkitClass.DEFAULT_WINDOW_WIDTH
+        settings.windowHeight = toolkitClass.DEFAULT_WINDOW_HEIGHT
         return setmetatable({
             settings = settings,
             mapSettingsProfiles = {},
@@ -1982,7 +1989,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         }, {__index = toolkitClass})
     end
 
-    local function setMapValues(context, prefix)
+    local function setMapValues(context, prefix, seed)
         context.settings.modExtractFolder = prefix .. "/extractedMods/"
         context.settings.placeablesConfigFilename = prefix .. "/maps/map/placeables.xml"
         context.settings.backupFolder = prefix .. "/backups/"
@@ -1991,9 +1998,16 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         context.settings.lastModPlaceableConfig = prefix .. "/mods/"
         context.settings.lastPreplacedPlaceableConfig = prefix .. "/preplaced/"
         context.settings.modDescFilename = prefix .. "/modDesc.xml"
+        context.settings.autoJump = seed % 2 == 0
+        context.settings.dialogOffsetX = seed + 1
+        context.settings.dialogOffsetY = seed + 2
+        context.settings.windowX = seed + 3
+        context.settings.windowY = seed + 4
+        context.settings.windowWidth = 1100 + seed
+        context.settings.windowHeight = 900 + seed
     end
 
-    local function assertMapValues(context, prefix, messagePrefix)
+    local function assertMapValues(context, prefix, seed, messagePrefix)
         assertEqual(context.settings.modExtractFolder, prefix .. "/extractedMods/", messagePrefix .. " mod folder differs")
         assertEqual(context.settings.placeablesConfigFilename, prefix .. "/maps/map/placeables.xml", messagePrefix .. " placeables config differs")
         assertEqual(context.settings.backupFolder, prefix .. "/backups/", messagePrefix .. " backup folder differs")
@@ -2002,6 +2016,13 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         assertEqual(context.settings.lastModPlaceableConfig, prefix .. "/mods/", messagePrefix .. " mod-placeable directory differs")
         assertEqual(context.settings.lastPreplacedPlaceableConfig, prefix .. "/preplaced/", messagePrefix .. " preplaced directory differs")
         assertEqual(context.settings.modDescFilename, prefix .. "/modDesc.xml", messagePrefix .. " modDesc filename differs")
+        assertEqual(context.settings.autoJump, seed % 2 == 0, messagePrefix .. " Jump to differs")
+        assertEqual(context.settings.dialogOffsetX, seed + 1, messagePrefix .. " dialog X offset differs")
+        assertEqual(context.settings.dialogOffsetY, seed + 2, messagePrefix .. " dialog Y offset differs")
+        assertEqual(context.settings.windowX, seed + 3, messagePrefix .. " window X differs")
+        assertEqual(context.settings.windowY, seed + 4, messagePrefix .. " window Y differs")
+        assertEqual(context.settings.windowWidth, 1100 + seed, messagePrefix .. " window width differs")
+        assertEqual(context.settings.windowHeight, 900 + seed, messagePrefix .. " window height differs")
     end
 
     createFolder(testRoot)
@@ -2025,46 +2046,50 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
 
         local mapAContext = createSettingsContext("mapA", mapAFilename)
         mapAContext:loadSettings()
+        assertEqual(mapAContext:getCurrentMapDisplayName(), "mapA", "Map display name does not use modDesc map ID")
         assertEqual(mapAContext.settings.modExtractFolder, defaultModFolder, "Legacy global mod folder was migrated unexpectedly")
         assertEqual(mapAContext.settings.backupFolder, "", "Legacy global backup folder was migrated unexpectedly")
         assertEqual(mapAContext.settings.lastPlaceableConfig, "", "Legacy global dialog path was migrated unexpectedly")
-        assertTrue(mapAContext.settings.autoJump, "Global Jump to setting was not loaded")
-        assertEqual(mapAContext.settings.dialogOffsetX, 123, "Global dialog X offset was not loaded")
-        assertEqual(mapAContext.settings.dialogOffsetY, 234, "Global dialog Y offset was not loaded")
-        assertEqual(mapAContext.settings.windowX, 345, "Global window X position was not loaded")
-        assertEqual(mapAContext.settings.windowY, 456, "Global window Y position was not loaded")
-        assertEqual(mapAContext.settings.windowWidth, 1200, "Global window width was not loaded")
-        assertEqual(mapAContext.settings.windowHeight, 900, "Global window height was not loaded")
-        setMapValues(mapAContext, "D:/MPT_Test/MapA")
+        assertTrue(not mapAContext.settings.autoJump, "Legacy global Jump to setting was migrated unexpectedly")
+        assertTrue(mapAContext.settings.dialogOffsetX == nil and mapAContext.settings.dialogOffsetY == nil, "Legacy global dialog position was migrated unexpectedly")
+        assertEqual(mapAContext.settings.windowX, toolkitClass.DEFAULT_WINDOW_X, "Legacy global window X was migrated unexpectedly")
+        assertEqual(mapAContext.settings.windowY, toolkitClass.DEFAULT_WINDOW_Y, "Legacy global window Y was migrated unexpectedly")
+        assertEqual(mapAContext.settings.windowWidth, toolkitClass.DEFAULT_WINDOW_WIDTH, "Legacy global window width was migrated unexpectedly")
+        assertEqual(mapAContext.settings.windowHeight, toolkitClass.DEFAULT_WINDOW_HEIGHT, "Legacy global window height was migrated unexpectedly")
+
+        -- Load Map B before Map A writes. Its later save must merge the fresh
+        -- Map A profile from disk instead of replacing it with this stale list.
+        local mapBContext = createSettingsContext("mapB", mapBFilename)
+        mapBContext:loadSettings()
+        assertEqual(mapBContext.settings.modExtractFolder, defaultModFolder, "New map inherited another map's mod folder")
+
+        setMapValues(mapAContext, "D:/MPT_Test/MapA", 101)
         mapAContext:saveSettings()
 
         local movedMapAContext = createSettingsContext("mapA", movedMapAFilename)
         movedMapAContext:loadSettings()
-        assertMapValues(movedMapAContext, "D:/MPT_Test/MapA", "Map A after path change")
+        assertMapValues(movedMapAContext, "D:/MPT_Test/MapA", 101, "Map A after path change")
         movedMapAContext:saveSettings()
 
-        local mapBContext = createSettingsContext("mapB", mapBFilename)
-        mapBContext:loadSettings()
-        assertEqual(mapBContext.settings.modExtractFolder, defaultModFolder, "New map inherited another map's mod folder")
-        for _, settingName in ipairs(toolkitClass.MAP_SETTING_NAMES) do
-            if settingName ~= "modExtractFolder" then
-                assertEqual(mapBContext.settings[settingName], "", "New map inherited map setting " .. settingName)
-            end
-        end
-        setMapValues(mapBContext, "D:/MPT_Test/MapB")
+        assertEqual(mapBContext.settings.backupFolder, "", "New map inherited another map's backup folder")
+        assertTrue(not mapBContext.settings.autoJump, "New map inherited another map's Jump to setting")
+        assertTrue(mapBContext.settings.dialogOffsetX == nil and mapBContext.settings.dialogOffsetY == nil, "New map inherited another map's dialog position")
+        assertEqual(mapBContext.settings.windowWidth, toolkitClass.DEFAULT_WINDOW_WIDTH, "New map inherited another map's window width")
+        setMapValues(mapBContext, "D:/MPT_Test/MapB", 202)
         mapBContext:saveSettings()
 
         local reloadedMapAContext = createSettingsContext("mapA", string.lower(movedMapAFilename))
         reloadedMapAContext:loadSettings()
-        assertMapValues(reloadedMapAContext, "D:/MPT_Test/MapA", "Map A after switching maps")
+        assertMapValues(reloadedMapAContext, "D:/MPT_Test/MapA", 101, "Map A after switching maps")
 
         local pathOnlyContext = createSettingsContext("", mapWithoutIdFilename)
         pathOnlyContext:loadSettings()
-        setMapValues(pathOnlyContext, "D:/MPT_Test/MapWithoutId")
+        assertEqual(pathOnlyContext:getCurrentMapDisplayName(), "map", "Map display-name fallback does not use the scene filename")
+        setMapValues(pathOnlyContext, "D:/MPT_Test/MapWithoutId", 303)
         pathOnlyContext:saveSettings()
         local reloadedPathOnlyContext = createSettingsContext("", string.lower(mapWithoutIdFilename))
         reloadedPathOnlyContext:loadSettings()
-        assertMapValues(reloadedPathOnlyContext, "D:/MPT_Test/MapWithoutId", "Map without modDesc map ID")
+        assertMapValues(reloadedPathOnlyContext, "D:/MPT_Test/MapWithoutId", 303, "Map without modDesc map ID")
 
         local verifyXml = XMLFile.load("mptMapPathSettingsVerify", settingsFilename)
         assertTrue(verifyXml ~= nil, "Could not reopen map-path settings fixture")
@@ -2075,14 +2100,31 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         local hasGlobalAutoJump = verifyXml:hasProperty("settings.autoJump")
         local hasGlobalDialogPosition = verifyXml:hasProperty("settings.dialog#offsetX") and verifyXml:hasProperty("settings.dialog#offsetY")
         local hasGlobalWindowGeometry = verifyXml:hasProperty("settings.window#x") and verifyXml:hasProperty("settings.window#width")
+        local hasCompactMapDialogPosition = false
+        local hasCompactMapWindowGeometry = false
+        local hasExpandedMapDialogPosition = false
+        local hasExpandedMapWindowGeometry = false
+        for _, key in verifyXml:iterator("settings.maps.map") do
+            if verifyXml:getString(key .. "#id", "") == "mapA" then
+                hasCompactMapDialogPosition = verifyXml:hasProperty(key .. ".dialog#offsetX") and verifyXml:hasProperty(key .. ".dialog#offsetY")
+                hasCompactMapWindowGeometry = verifyXml:hasProperty(key .. ".window#x") and verifyXml:hasProperty(key .. ".window#width")
+                hasExpandedMapDialogPosition = verifyXml:hasProperty(key .. ".dialogOffsetX") or verifyXml:hasProperty(key .. ".dialogOffsetY")
+                hasExpandedMapWindowGeometry = verifyXml:hasProperty(key .. ".windowX") or verifyXml:hasProperty(key .. ".windowWidth")
+                break
+            end
+        end
         verifyXml:delete()
         assertEqual(settingsVersion, toolkitClass.MAP_SETTINGS_VERSION, "Map settings version differs")
         assertEqual(profileCount, 3, "Map settings did not preserve all map profiles")
         assertTrue(not hasLegacyModFolder, "Map-specific mod folder was still written globally")
         assertTrue(not hasLegacyDialogPath, "Map-specific file-dialog path was still written globally")
-        assertTrue(hasGlobalAutoJump, "Global Jump to setting was not preserved")
-        assertTrue(hasGlobalDialogPosition, "Global dialog position was not preserved")
-        assertTrue(hasGlobalWindowGeometry, "Global window geometry was not preserved")
+        assertTrue(not hasGlobalAutoJump, "Map-specific Jump to setting was still written globally")
+        assertTrue(not hasGlobalDialogPosition, "Map-specific dialog position was still written globally")
+        assertTrue(not hasGlobalWindowGeometry, "Map-specific window geometry was still written globally")
+        assertTrue(hasCompactMapDialogPosition, "Map-specific dialog position was not written as compact attributes")
+        assertTrue(hasCompactMapWindowGeometry, "Map-specific window geometry was not written as compact attributes")
+        assertTrue(not hasExpandedMapDialogPosition, "Map-specific dialog position was written as expanded elements")
+        assertTrue(not hasExpandedMapWindowGeometry, "Map-specific window geometry was written as expanded elements")
     end)
 
     toolkitClass.SETTINGS_PATH = originalSettingsPath
@@ -2154,7 +2196,12 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         assertEqual(MPTPreviewManager.getPreviewAttribute(preview, "sourceType"), "mod", "Preview source type differs")
         assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("customImageFilename")), "$mapdir$/textures/mptPreviewTest.dds", "Preview customImage filename differs")
         assertTrue(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("boughtWithFarmlandOverwrite")) == nil, "Optional boughtWithFarmlandOverwrite was added without an XML attribute")
-        assertTrue(not MPTPlaceableMetadata.differsFromEntry({sourceType = "mod", xmlMetadata = {}}, preview), "Absent optional metadata was reported as a user change")
+        assertTrue(not MPTPlaceableMetadata.differsFromEntry({
+            sourceType = "mod",
+            xmlMetadata = {
+                customImageFilename = "$mapdir$/textures/mptPreviewTest.dds"
+            }
+        }, preview), "Absent optional metadata was reported as a user change")
         assertTrue(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("canBeDeletedOverwrite")) == nil, "Optional canBeDeletedOverwrite was added without an XML attribute")
         assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("farmId")), -1, "Mod preview has no default farmId user attribute")
         assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("displayName")), "", "Mod preview has no empty displayName user attribute")
@@ -2399,6 +2446,7 @@ function MPTTest:testPathResolutionStrategies()
     local mapDataFile = mapDataDirectory .. "mapLocal.i3d"
     createFolder(modDataDirectory)
     createFolder(mapDataDirectory)
+    createFolder(modRoot .. "production")
     createFolder(modProductionDirectory)
     local files = {
         absoluteFile,
@@ -3837,15 +3885,47 @@ end
 function MPTTest:start()
     print("\n[MPT TEST] Starting ModPlaceableToolkit smoke tests")
 
-    local toolkit = g_currentPlaceableToolkitDialog
     local toolkitClass = _G["g_modPlaceableToolkitClass"] or ModPlaceableToolkit
     if toolkitClass == nil then
         printError("[MPT TEST] ModPlaceableToolkit code is not loaded. Start the toolkit once, then run this test script.")
         return
     end
+
+    local originalSettingsPath = toolkitClass.SETTINGS_PATH
+    local settingsIsolationRoot = M79Utils.ensureTrailingSlash(
+        getAppDataPath() .. "mpt_settings_session_" .. getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    )
+    local isolatedSettingsPath = settingsIsolationRoot .. "modPlaceableToolkit.xml"
+    createFolder(settingsIsolationRoot)
+    if fileExists(originalSettingsPath) then
+        local copyOk, copyResult = pcall(copyFile, originalSettingsPath, isolatedSettingsPath, false)
+        if not copyOk or copyResult == false then
+            copyOk, copyResult = pcall(copyFile, originalSettingsPath, isolatedSettingsPath)
+        end
+        if not copyOk or copyResult == false or not fileExists(isolatedSettingsPath) then
+            deleteTestFolder(settingsIsolationRoot)
+            printError("[MPT TEST] Could not isolate the toolkit settings; tests were not started")
+            return
+        end
+    end
+    toolkitClass.SETTINGS_PATH = isolatedSettingsPath
+    print("[MPT TEST] Toolkit settings redirected to an isolated test copy")
+
+    local toolkit = g_currentPlaceableToolkitDialog
     if toolkit == nil then
-        toolkit = toolkitClass.newHeadless()
+        local toolkitOk, toolkitOrError = pcall(toolkitClass.newHeadless)
+        if not toolkitOk or toolkitOrError == nil then
+            toolkitClass.SETTINGS_PATH = originalSettingsPath
+            deleteTestFolder(settingsIsolationRoot)
+            printError("[MPT TEST] Could not create the isolated headless context: " .. tostring(toolkitOrError))
+            return
+        end
+        toolkit = toolkitOrError
         print("[MPT TEST] Toolkit window was closed by GE; using a headless test context")
+    end
+    local originalToolkitSettings = {}
+    for key, value in pairs(toolkit.settings or {}) do
+        originalToolkitSettings[key] = value
     end
 
     self.passed = 0
@@ -3873,7 +3953,7 @@ function MPTTest:start()
     self:run("Automatic modDesc/placeables.xml detection", function()
         return self:testAutomaticPlaceablesDetection(toolkit)
     end)
-    self:run("Map-specific settings with map ID and scene-path fallback", function()
+    self:run("Complete map-specific settings merge with map ID and scene-path fallback", function()
         return self:testMapSpecificSettings(toolkit, toolkitClass)
     end)
     self:run("Current placeables cache matches XML", function()
@@ -3955,6 +4035,14 @@ function MPTTest:start()
         return self:testAppDataFolderCleanup()
     end)
 
+    for key in pairs(toolkit.settings or {}) do
+        toolkit.settings[key] = nil
+    end
+    for key, value in pairs(originalToolkitSettings) do
+        toolkit.settings[key] = value
+    end
+    toolkitClass.SETTINGS_PATH = originalSettingsPath
+    deleteTestFolder(settingsIsolationRoot)
     print(string.format("[MPT TEST] Finished: %d passed, %d failed, %d skipped\n", self.passed, self.failed, self.skipped))
 end
 
