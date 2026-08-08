@@ -22,6 +22,16 @@ Beispiel:
   -ExcludeVehicleMods
 ```
 
+### Map Zips mit abhängigkeiten entpacken
+
+Ziel ist es eine Map mit den abhängigkeiten in einen Zielordner auszupacken.
+
+Parameter:
+
+- Pfad zur map Zip datei
+- Pad zum ordner mit den abhängigen Mod Zip dateien
+- Pad zum Ziel Ordner in den ausgepackt wird
+
 ## Convert Textures
 
 Beschreibung des Skripts `Convert-FS25Textures.ps1`
