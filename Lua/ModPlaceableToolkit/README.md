@@ -32,9 +32,10 @@ Der Fokus liegt auf einem stabilen, "mapperfreundlichen" Workflow:
 ## Installation
 
 1. Den vollständigen Ordner `ModPlaceableToolkit` in den Editor-Scripts-Ordner übernehmen. `ModPlaceableToolkit.lua` und der Unterordner `MPTModules` müssen ihre relative Struktur behalten.
-2. Im GIANTS Editor das Toolkit öffnen und die Pfade in der Oberfläche einmalig setzen.
+2. Im GIANTS Editor das Toolkit öffnen und die Pfade in der Oberfläche für die aktuelle Map einmalig setzen.
 
 Die Einstellungen werden automatisch als `modPlaceableToolkit.xml` im AppData-Verzeichnis der verwendeten GIANTS-Editor-Version gespeichert.
+Alle Einstellungen ausser Fensterposition und -grösse, Dialogposition sowie `Jump to` werden darin pro Map getrennt geführt. Das Toolkit ordnet ein Profil zuerst über den normalisierten vollständigen Map-I3D-Pfad und bei einem verschobenen Map-Verzeichnis zusätzlich über `modDesc.maps.map#id` zu. Bisherige globale Map-Einstellungen werden nicht übernommen. Jede Map beginnt deshalb einmalig mit ihren Standardwerten und stellt danach beim Wechsel ihre eigenen Werte wieder her.
 
 ---
 
@@ -62,6 +63,8 @@ Typische relevante Keys:
 - `backupFolder`
   Zielordner für die automatisch erstellten `placeables_bak_*.xml`. Bleibt der
   Wert leer, wird das Verzeichnis der aktiven Map-`placeables.xml` verwendet.
+
+Die Map-Werte werden unter `maps.map` zusammen mit `map#id` und dem normalisierten vollständigen Pfad der jeweiligen Map-I3D gespeichert. Dazu gehören `modExtractFolder`, `placeablesConfigFilename`, `backupFolder`, die zuletzt verwendeten Verzeichnisse aller XML-Auswahldialoge und `modDescFilename`. Nur `autoJump`, `dialog` und `window` bleiben globale Einstellungen.
 - `autoJump`
   Ist die Checkbox `Jump to` aktiv, rahmt die Kamera den im Toolkit gewählten
   Scenegraph-Node automatisch ein. Die Scenegraph-Auswahl selbst ist davon
