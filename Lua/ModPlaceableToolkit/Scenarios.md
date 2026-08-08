@@ -56,14 +56,14 @@ Multi-Fence-Speicherabnahme vom 2026-07-25: Rohe Fencepoint-Bewegungen wurden oh
 - Vorbereitung: Toolkit öffnen und den Smoke-Test mit der isolierten Testkonfiguration starten.
 - Aktion: Der Test ruft den atomaren Preplaced-Append mit einer leeren Eintragsliste auf.
 - Erwartung: Der Aufruf meldet null ergänzte Einträge und führt kein XML-I/O aus.
-- Ergebnis: automatisiert vorbereitet; GE-Nachtest offen.
+- Ergebnis: bestanden.
 
 ### T02: Veralteter Map-Save-Hook entfernt
 
 - Vorbereitung: Toolkit öffnen und den Smoke-Test starten.
 - Aktion: Der Test kontrolliert den Toolkit-Zustand und dessen Methodenauflösung.
 - Erwartung: Pending-ID-Queue, zugehöriger Save-Listener, Map-Save-Callback und alte Save-Methode sind nicht vorhanden.
-- Ergebnis: automatisiert vorbereitet; GE-Nachtest offen.
+- Ergebnis: bestanden.
 
 ### T03: Gleich benannte Preplaced-Nodes
 
