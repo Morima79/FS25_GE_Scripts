@@ -4,6 +4,7 @@ Die PowerShell-Skripte sind nach ihrem Einsatzzweck gegliedert:
 
 - `Commands`: Aufrufskripte für externe Werkzeuge und Abläufe.
 - `Helpers`: Hilfsskripte zum Konvertieren, Entpacken und Paketieren.
+- `Run`: Skripts, die die Hilfsskripte ausführen um sie zu verwenden.
 - `Tests`: Prüfskripte für Repository- und Quellcodekontrollen.
 
 Alle Skripte werden aus dem Repository-Stamm mit ihrem vollständigen relativen
