@@ -18,12 +18,12 @@ Zielordner wird erst ersetzt, nachdem das Archiv vollständig und ohne
 unzulässige Pfade entpackt wurde.
 
 .EXAMPLE
-.\Expand-FS25ModArchives.ps1 `
+.\PowerShell\Helpers\Expand-FS25ModArchives.ps1 `
   -SourceFolderPath 'D:\FS25\mods' `
   -OutputFolderPath 'D:\FS25\modsExtracted'
 
 .EXAMPLE
-.\Expand-FS25ModArchives.ps1 `
+.\PowerShell\Helpers\Expand-FS25ModArchives.ps1 `
   -SourceFolderPath 'D:\FS25\mods' `
   -OutputFolderPath 'D:\FS25\modsExtracted' `
   -ExcludeVehicleMods

@@ -216,7 +216,7 @@ Allowlist geführt; veraltete Allowlist-Einträge führen ebenfalls zu einem Feh
 Vom Repository-Root ausführen:
 
 ```powershell
-.\PowerShell\Test-ModPlaceableToolkitReferences.ps1
+.\PowerShell\Tests\Test-ModPlaceableToolkitReferences.ps1
 ```
 
 ## Hinweise für die Veröffentlichung der Map

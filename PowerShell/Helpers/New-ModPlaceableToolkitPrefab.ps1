@@ -15,10 +15,10 @@ die im Hauptskript geladenen Module und die vollständige Paketdateiliste
 validiert. Das fertige ZIP wird anschliessend nochmals geöffnet und geprüft.
 
 .EXAMPLE
-.\PowerShell\New-ModPlaceableToolkitPrefab.ps1
+.\PowerShell\Helpers\New-ModPlaceableToolkitPrefab.ps1
 
 .EXAMPLE
-.\PowerShell\New-ModPlaceableToolkitPrefab.ps1 `
+.\PowerShell\Helpers\New-ModPlaceableToolkitPrefab.ps1 `
   -OutputPath 'D:\Releases\ModPlaceableToolkit.zip' `
   -Force `
   -CreateChecksum
@@ -141,12 +141,15 @@ $temporaryZipPath = $null
 
 try {
   $scriptDirectory = Split-Path -Parent $PSCommandPath
+  $powerShellDirectory = Split-Path -Parent $scriptDirectory
 
   if ([string]::IsNullOrWhiteSpace($ToolkitPath)) {
-    $ToolkitPath = Join-Path $scriptDirectory '..\Lua\ModPlaceableToolkit'
+    $ToolkitPath = Join-Path $powerShellDirectory '..\Lua\ModPlaceableToolkit'
   }
 
-  $resolvedToolkitPath = Resolve-FullPath -Path $ToolkitPath -BasePath $scriptDirectory
+  $resolvedToolkitPath = Resolve-FullPath `
+    -Path $ToolkitPath `
+    -BasePath $powerShellDirectory
 
   if (-not (Test-Path -LiteralPath $resolvedToolkitPath -PathType Container)) {
     throw "Der Toolkit-Ordner wurde nicht gefunden: '$resolvedToolkitPath'"
@@ -175,10 +178,12 @@ try {
 
   if ([string]::IsNullOrWhiteSpace($OutputPath)) {
     $packageFilename = 'FS25_GEScript_ModPlaceableToolkit.zip'
-    $OutputPath = Join-Path $scriptDirectory "..\build\prefab\$packageFilename"
+    $OutputPath = Join-Path $powerShellDirectory "..\build\prefab\$packageFilename"
   }
 
-  $resolvedOutputPath = Resolve-FullPath -Path $OutputPath -BasePath $scriptDirectory
+  $resolvedOutputPath = Resolve-FullPath `
+    -Path $OutputPath `
+    -BasePath $powerShellDirectory
   if ([System.IO.Path]::GetExtension($resolvedOutputPath) -ne '.zip') {
     throw "Der Ausgabepfad muss auf '.zip' enden: '$resolvedOutputPath'"
   }
