@@ -124,6 +124,7 @@ Zaun
 - **Fixed** Neu aufgebaute temporäre Vorschauen gruppieren ihre Benutzerattribute für die alphabetische GE-Anzeige mit `mpt01_*` für editierbare Metadaten, `mpt02_*` für Identität und Zuordnung sowie `mpt99_*` für Herkunft. Bei echten Preplaced-Nodes bleiben GIANTS-Attribute ohne Präfix.
 - **Fixed** Die Auswahl wird für Placeables, Fencepoints und Preplaced-Parent-Gruppen bidirektional zwischen Toolkit-Tree und Scenegraph synchronisiert und nach jedem Tree-Refresh wiederhergestellt.
 - **Fixed** Reine Erfolgs- und Ergebnisfenster wurden entfernt; Statuszeile und Konsole übernehmen die Ausgabe. Sicherheitsbestätigungen einschliesslich der Parent-Bestätigung für Preplaced-Placeables sowie echte Fehlerdialoge bleiben erhalten.
+- **Fixed** Informations-, Fehler- und Ja/Nein-Dialoge verwenden eine gemeinsame Toolkit-Darstellung mit einheitlicher Innenbreite und kontrolliertem Umbruch für lange Texte, Pfade und `uniqueId`s. Sie werden über dem aktuellen Toolkit-Fenster zentriert; ein manuell veränderter relativer Versatz wird gemeinsam gespeichert, während die Grösse weiterhin zum Inhalt passt. Ein separates GE-Testskript zeigt unterschiedliche Dialoggrössen nacheinander zur visuellen Kontrolle.
 - **Fixed** Temporäre Scenegraph-Nodes verwenden den kompakten Placeable-Namen aus dem Toolkit, ohne Statusangabe und Dateipfad.
 - **Fixed** Der Toolkit-Baum behält die gleiche Reihenfolge wie die XML-Einträge bei.
 - **Fixed** Preplaced-Objekte werden im Toolkit-Tree unter ihrer übergeordneten Scenegraph-Transformgroup gruppiert.

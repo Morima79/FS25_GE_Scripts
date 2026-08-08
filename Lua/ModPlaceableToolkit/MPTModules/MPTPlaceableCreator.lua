@@ -28,9 +28,7 @@ local function reportCreatorError(toolkit, title, message)
     else
         printError("ModPlaceableToolkit: " .. statusMessage)
     end
-    if MessageBox ~= nil then
-        MessageBox.show(title, errorMessage)
-    end
+    MPTDialog.showMessage(title, errorMessage)
 end
 
 function MPTPlaceableCreator.getDialogStartPath(toolkit, settingKey, firstFallback, secondFallback)
@@ -422,7 +420,7 @@ function MPTPlaceableCreator.promptConvertSelectedPlaceable(toolkit)
         reportCreatorError(toolkit, "Convert Placeable failed", eligibilityError)
         return false
     end
-    YesNoDialog.show("Convert selected placeable?", string.format(
+    MPTDialog.showYesNo("Convert selected placeable?", string.format(
         "Convert the selected placeable into a real preplaced Scenegraph object?\n\nName: %s\nSource: %s\nUniqueId: %s\n\nThe required XML attributes are changed atomically and a backup is created. Save the map afterwards to persist the new Scenegraph object.",
         M79Utils.getPlaceableDisplayName(entry),
         tostring(entry.sourceType),
@@ -803,7 +801,7 @@ function MPTPlaceableCreator.promptAddPreplacedPlaceable(toolkit, isReferenced)
     local resolvedText = parentWasResolved
         and "The selected node belongs to a preplaced placeable. Its parent was selected automatically.\n\n"
         or ""
-    YesNoDialog.show("Confirm Scenegraph parent", string.format(
+    MPTDialog.showYesNo("Confirm Scenegraph parent", string.format(
         "%sCreate the new %s placeable below this Scenegraph node?\n\nName: %s\nIndex path: %s",
         resolvedText,
         modeLabel,

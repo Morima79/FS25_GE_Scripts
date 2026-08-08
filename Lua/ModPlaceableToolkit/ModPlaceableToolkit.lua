@@ -24,9 +24,6 @@ source(gamePath .. "dataS/scripts/io.lua")
 source(gamePath .. "dataS/scripts/i3d/I3DManager.lua")
 source(gamePath .. "dataS/scripts/CollisionFlag.lua")
 source(gamePath .. "dataS/scripts/utils/Utils.lua")
-source("ui/MessageBox.lua")
-source("ui/YesNoDialog.lua")
-
 local function getToolkitScriptDirectory()
     if debug == nil then
         return ""
@@ -72,6 +69,9 @@ local function sourceToolkitFile(filename)
 end
 
 if not sourceToolkitFile("MPTModules/M79Utils.lua") then
+    return
+end
+if not sourceToolkitFile("MPTModules/MPTDialog.lua") then
     return
 end
 if not sourceToolkitFile("MPTModules/MPTPlaceableMetadata.lua") then
@@ -138,6 +138,8 @@ local function initializeToolkitState(self, isHeadless)
         lastModPlaceableConfig = "",
         lastPreplacedPlaceableConfig = "",
         autoJump = false,
+        dialogOffsetX = nil,
+        dialogOffsetY = nil,
         windowX = ModPlaceableToolkit.DEFAULT_WINDOW_X,
         windowY = ModPlaceableToolkit.DEFAULT_WINDOW_Y,
         windowWidth = ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH,
@@ -167,6 +169,7 @@ function ModPlaceableToolkit.new()
     end
 
     self:loadSettings()
+    self:configureDialogPosition()
     self:autoDetectPlaceablesConfigFilename()
     self:loadPlaceablesCache({syncScenegraphMetadata = true})
     self:loadAllPlaceablePreviews({skipInitialIndexRefresh = true})
@@ -188,10 +191,41 @@ function ModPlaceableToolkit.newHeadless()
     initializeToolkitState(self, true)
 
     self:loadSettings()
+    self:configureDialogPosition()
     self:autoDetectPlaceablesConfigFilename()
     self:loadPlaceablesCache()
 
     return self
+end
+
+function ModPlaceableToolkit:configureDialogPosition()
+    MPTDialog.configurePosition(
+        self.settings.dialogOffsetX,
+        self.settings.dialogOffsetY,
+        function()
+            if self.window ~= nil then
+                local windowX, windowY = self.window:getPosition()
+                local windowWidth, windowHeight = self.window:getSize()
+                if windowX ~= nil and windowY ~= nil then
+                    return windowX, windowY, windowWidth, windowHeight
+                end
+            end
+            return self.settings.windowX, self.settings.windowY, self.settings.windowWidth, self.settings.windowHeight
+        end,
+        function(offsetX, offsetY)
+            self.settings.dialogOffsetX = offsetX
+            self.settings.dialogOffsetY = offsetY
+            if self.window ~= nil then
+                local windowX, windowY = self.window:getPosition()
+                local windowWidth, windowHeight = self.window:getSize()
+                if windowX ~= nil then self.settings.windowX = windowX end
+                if windowY ~= nil then self.settings.windowY = windowY end
+                if windowWidth ~= nil and windowWidth > 0 then self.settings.windowWidth = windowWidth end
+                if windowHeight ~= nil and windowHeight > 0 then self.settings.windowHeight = windowHeight end
+            end
+            self:saveSettings()
+        end
+    )
 end
 
 function ModPlaceableToolkit:loadSettings()
@@ -212,6 +246,8 @@ function ModPlaceableToolkit:loadSettings()
     self.settings.lastPreplacedPlaceableConfig = xmlFile:getString("settings.lastPreplacedPlaceableConfig", self.settings.lastPreplacedPlaceableConfig)
     self.settings.lastPreplacedPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastPreplacedPlaceableConfig)
     self.settings.autoJump = xmlFile:getBool("settings.autoJump", self.settings.autoJump)
+    self.settings.dialogOffsetX = xmlFile:getInt("settings.dialog#offsetX", self.settings.dialogOffsetX)
+    self.settings.dialogOffsetY = xmlFile:getInt("settings.dialog#offsetY", self.settings.dialogOffsetY)
     self.settings.windowX = xmlFile:getInt("settings.window#x", self.settings.windowX)
     self.settings.windowY = xmlFile:getInt("settings.window#y", self.settings.windowY)
     self.settings.windowWidth = xmlFile:getInt("settings.window#width", self.settings.windowWidth)
@@ -327,6 +363,10 @@ function ModPlaceableToolkit:saveSettings()
     xmlFile:setString("settings.lastModPlaceableConfig", self.settings.lastModPlaceableConfig)
     xmlFile:setString("settings.lastPreplacedPlaceableConfig", self.settings.lastPreplacedPlaceableConfig)
     xmlFile:setBool("settings.autoJump", self.settings.autoJump == true)
+    if self.settings.dialogOffsetX ~= nil and self.settings.dialogOffsetY ~= nil then
+        xmlFile:setInt("settings.dialog#offsetX", self.settings.dialogOffsetX)
+        xmlFile:setInt("settings.dialog#offsetY", self.settings.dialogOffsetY)
+    end
     xmlFile:setInt("settings.window#x", self.settings.windowX)
     xmlFile:setInt("settings.window#y", self.settings.windowY)
     xmlFile:setInt("settings.window#width", self.settings.windowWidth)
@@ -360,7 +400,7 @@ function ModPlaceableToolkit:onClose()
                 #previewChanges.metadata,
                 previewChanges.fencePointChangeCount
             )
-            YesNoDialog.show("Save changes before closing?", prompt, function(saveChanges)
+            MPTDialog.showYesNo("Save changes before closing?", prompt, function(saveChanges)
                 if not saveChanges then
                     printWarning("ModPlaceableToolkit: Toolkit closed with unsaved preview changes; preview nodes remain in the Scenegraph")
                     return
@@ -381,7 +421,7 @@ function ModPlaceableToolkit:onClose()
     end
 
     if #self.pendingUniqueIds > 0 then
-        YesNoDialog.show("Unsaved preplaced placeables?", string.format("Do you want to save them to '%s'?", self.settings.placeablesConfigFilename), function(yes)
+        MPTDialog.showYesNo("Unsaved preplaced placeables?", string.format("Do you want to save them to '%s'?", self.settings.placeablesConfigFilename), function(yes)
             if yes then
                 self:saveToXML()
             end
@@ -679,7 +719,7 @@ function ModPlaceableToolkit:promptRepairPreplacedSynchronization(synchronizatio
     local repairIndex = 0
     local function reportFailure(message)
         self:setUIError("Preplaced synchronization repair failed: " .. tostring(message))
-        if MessageBox ~= nil then MessageBox.show("Preplaced repair failed", tostring(message)) end
+        MPTDialog.showMessage("Preplaced repair failed", tostring(message))
     end
     local function finishRepairs()
         self:loadPlaceablesCache()
@@ -701,7 +741,7 @@ function ModPlaceableToolkit:promptRepairPreplacedSynchronization(synchronizatio
 
         if repair.kind == "sceneWithoutXml" then
             local sceneEntry = repair.sceneEntry
-            YesNoDialog.show(
+            MPTDialog.showYesNo(
                 "Repair missing preplaced XML entry?",
                 string.format(
                     "The Scenegraph object '%s' has no matching isPreplaced entry in placeables.xml.\n\nUniqueId: %s\n\nYes: create the XML entry from the Scenegraph user attributes.\nNo: delete the Scenegraph object and all its children. Save the map to persist a deletion.",
@@ -743,7 +783,7 @@ function ModPlaceableToolkit:promptRepairPreplacedSynchronization(synchronizatio
         end
 
         local entry = repair.entry
-        YesNoDialog.show(
+        MPTDialog.showYesNo(
             "Delete orphan preplaced XML entry?",
             string.format(
                 "The isPreplaced XML entry '%s' has no matching Scenegraph object. It cannot be reconstructed because its geometry and transform are not stored in placeables.xml.\n\nDelete this XML entry? A backup is created before writing.",
@@ -821,7 +861,7 @@ function ModPlaceableToolkit:reloadFromUI(options)
                 #changes.metadata,
                 changes.fencePointChangeCount
             )
-            YesNoDialog.show("Save changes before reloading?", prompt, function(saveChanges)
+            MPTDialog.showYesNo("Save changes before reloading?", prompt, function(saveChanges)
                 if saveChanges then
                     local saved, saveError = self:saveUnsavedPreviewChanges(changes, {suppressUIRefresh = true})
                     if not saved then
@@ -831,7 +871,7 @@ function ModPlaceableToolkit:reloadFromUI(options)
                     self:reloadFromUI({skipUnsavedCheck = true})
                     return
                 end
-                YesNoDialog.show(
+                MPTDialog.showYesNo(
                     "Discard unsaved changes?",
                     "Reload XML data, rebuild all previews and permanently discard the detected changes?",
                     function(discardChanges)
@@ -933,7 +973,7 @@ function ModPlaceableToolkit:importSavegamePlaceablesFromUI()
     local targetFilename = MPTPlaceableCreator.getDisplayedPath(self, "placeablesConfigFilenameText", "placeablesConfigFilename")
     if string.isNilOrWhitespace(targetFilename) or not fileExists(targetFilename) then
         self:setUIError("Import Savegame failed: Map placeables XML is missing")
-        if MessageBox ~= nil then MessageBox.show("Import Savegame failed", "Map placeables XML is missing") end
+        MPTDialog.showMessage("Import Savegame failed", "Map placeables XML is missing")
         return false
     end
     if targetFilename ~= self.settings.placeablesConfigFilename then
@@ -953,20 +993,20 @@ function ModPlaceableToolkit:importSavegamePlaceablesFromUI()
 
     if not self:loadPlaceablesCache() then
         self:setUIError("Import Savegame failed: Map placeables XML could not be reloaded")
-        if MessageBox ~= nil then MessageBox.show("Import Savegame failed", "Map placeables XML could not be reloaded") end
+        MPTDialog.showMessage("Import Savegame failed", "Map placeables XML could not be reloaded")
         return false
     end
 
     local plan, planError = MPTSavegameImporter.analyze(sourceFilename, targetFilename)
     if plan == nil then
         self:setUIError("Import Savegame failed: " .. tostring(planError))
-        if MessageBox ~= nil then MessageBox.show("Import Savegame failed", tostring(planError)) end
+        MPTDialog.showMessage("Import Savegame failed", tostring(planError))
         return false
     end
     local synchronized, synchronizationError = self:validatePreplacedSynchronizationForImport()
     if not synchronized then
         self:setUIError("Import Savegame failed: " .. synchronizationError)
-        if MessageBox ~= nil then MessageBox.show("Import Savegame failed", synchronizationError) end
+        MPTDialog.showMessage("Import Savegame failed", synchronizationError)
         return false
     end
     if plan.missingCount == 0 then
@@ -977,7 +1017,7 @@ function ModPlaceableToolkit:importSavegamePlaceablesFromUI()
     local overlapWarning = plan.existingCount == 0
         and "\n\nWarning: No savegame uniqueId currently exists in the map XML. Verify that the savegame belongs to this map."
         or ""
-    YesNoDialog.show("Import Savegame placeables?", string.format(
+    MPTDialog.showYesNo("Import Savegame placeables?", string.format(
         "Import %d missing placeable(s) into the map XML?\n\nCurrent map entries: %d\nMap-only entries: %d\nSavegame entries: %d\nImport entries: %d%s\n\nA map XML backup is created before writing. Missing mod dependencies are updated after the import.",
         plan.missingCount,
         plan.targetCount,
@@ -990,13 +1030,13 @@ function ModPlaceableToolkit:importSavegamePlaceablesFromUI()
         local stillSynchronized, currentSynchronizationError = self:validatePreplacedSynchronizationForImport()
         if not stillSynchronized then
             self:setUIError("Import Savegame failed: " .. currentSynchronizationError)
-            if MessageBox ~= nil then MessageBox.show("Import Savegame failed", currentSynchronizationError) end
+            MPTDialog.showMessage("Import Savegame failed", currentSynchronizationError)
             return
         end
         local ok, result = MPTSavegameImporter.execute(self, plan)
         if not ok then
             self:setUIError("Import Savegame failed: " .. tostring(result))
-            if MessageBox ~= nil then MessageBox.show("Import Savegame failed", tostring(result)) end
+            MPTDialog.showMessage("Import Savegame failed", tostring(result))
             return
         end
         self:reloadFromUI()
@@ -1163,7 +1203,7 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI()
     )
     if plan == nil then
         self:setUIError("Delete failed: " .. tostring(planError))
-        if MessageBox ~= nil then MessageBox.show("Delete selected object failed", tostring(planError)) end
+        MPTDialog.showMessage("Delete selected object failed", tostring(planError))
         return false
     end
 
@@ -1172,7 +1212,7 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI()
     local preplacedWarning = entry.isPreplaced
         and "\n\nThe real preplaced Scenegraph node and all its children will also be deleted. Save the map to persist this Scenegraph change."
         or "\n\nThe temporary preview will be removed."
-    YesNoDialog.show("Delete selected object?", string.format(
+    MPTDialog.showYesNo("Delete selected object?", string.format(
         "Delete the complete selected placeable?\n\nName: %s\nUniqueId: %s\nXML entry: placeable(%d)%s\n\nA map XML backup is created before deletion.",
         tostring(name),
         tostring(entry.uniqueId),
@@ -1184,7 +1224,7 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI()
         local deleted, result = MPTPlaceableDeleter.execute(self, plan)
         if not deleted then
             self:setUIError("Delete failed: " .. tostring(result))
-            if MessageBox ~= nil then MessageBox.show("Delete selected object failed", tostring(result)) end
+            MPTDialog.showMessage("Delete selected object failed", tostring(result))
             return
         end
 
@@ -1203,7 +1243,7 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI()
                     tostring(restoreError)
                 )
             self:setUIError(message)
-            if MessageBox ~= nil then MessageBox.show("Delete selected object failed", message) end
+            MPTDialog.showMessage("Delete selected object failed", message)
             return
         end
 
@@ -1222,7 +1262,7 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI()
                     tostring(restoreError)
                 )
             self:setUIError(message)
-            if MessageBox ~= nil then MessageBox.show("Delete selected object failed", message) end
+            MPTDialog.showMessage("Delete selected object failed", message)
             return
         end
 
@@ -1482,7 +1522,7 @@ function ModPlaceableToolkit:promptAddMissingUniqueIds(messagePrefix)
         return false
     end
 
-    YesNoDialog.show("Add missing unique IDs?", string.format("%sAdd a generated uniqueId to %d placeable entries?\n\nThe filename, position and rotation are verified and an XML backup is created first.", messagePrefix or "", missingCount), function(yes)
+    MPTDialog.showYesNo("Add missing unique IDs?", string.format("%sAdd a generated uniqueId to %d placeable entries?\n\nThe filename, position and rotation are verified and an XML backup is created first.", messagePrefix or "", missingCount), function(yes)
         if not yes then return end
         local ok, result = self:addMissingUniqueIds()
         if ok then
@@ -1494,7 +1534,7 @@ function ModPlaceableToolkit:promptAddMissingUniqueIds(messagePrefix)
             ))
         else
             self:setUIError("Adding unique IDs failed: " .. tostring(result))
-            if MessageBox ~= nil then MessageBox.show("Unique IDs not changed", tostring(result)) end
+            MPTDialog.showMessage("Unique IDs not changed", tostring(result))
         end
     end)
     return true
@@ -3031,7 +3071,7 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation, onC
                 previewCount
             )
             self:setUIStatusSilent("Clear awaiting save decision")
-            YesNoDialog.show("Save changes before clearing?", prompt, function(saveChanges)
+            MPTDialog.showYesNo("Save changes before clearing?", prompt, function(saveChanges)
                 if saveChanges then
                     saveChangesAndClear()
                 else

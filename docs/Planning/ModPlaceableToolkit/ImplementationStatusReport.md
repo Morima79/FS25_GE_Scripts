@@ -16,6 +16,8 @@ Die Validierung gleicht neu echte `Placeable.onCreate`-Objekte und `isPreplaced`
 
 Als T50-UX-Nacharbeit lädt nun auch `Validate Data` den aktuellen XML-Cache vor dem Scan automatisch neu, ohne die Preview-Nodes neu aufzubauen oder zu löschen. Damit entfällt der beim Test störende manuelle Zwischenschritt über `Reload XML Data`. Die automatisierte Fixture prüft die Aufrufreihenfolge; T51 bestätigte zusätzlich im GIANTS Editor, dass externe XML-Änderungen ohne manuellen Reload direkt erkannt werden.
 
+Informations-, Fehler- und Ja/Nein-Dialoge laufen neu zentral über `MPTDialog`. Eine gemeinsame Innenbreite und ein kontrollierter Umbruch für normale Texte, lange Pfade und `uniqueId`s ersetzen die unterschiedlichen festen Breiten der GE-Standarddialoge. Ohne gespeicherten Versatz werden sie über dem aktuellen Toolkit-Fenster zentriert. Ein manuell veränderter relativer Versatz wird in `modPlaceableToolkit.xml` gespeichert, sodass die Dialoge einem verschobenen Hauptfenster folgen; die Grösse bleibt passend zum Inhalt automatisch. `Lua/Testing/TestMPTDialogs.lua` bestätigte sechs aufeinanderfolgende visuelle Prüffälle einschliesslich Schliessen über `X`; der Toolkit-Neustart verlief danach ohne neuen Lua-Laufzeitfehler. In T52 bleibt nur ein gezielt ausgelöster echter langer Toolkit-Fehler- oder Sicherheitsdialog offen.
+
 Die geplanten manuellen Tests T11–T34 und der abschliessende Real-Map-Regressionstest sind bestanden. Der Real-Map-Lauf vom 2026-07-30 bestätigte Basegame-, Map-, Mod-, Parent- und echte Preplaced-Placeables, `deletedNodes`, terrainadaptive Zäune, Mehrfachspeicherung mit Backups, Fehlerisolation, Clear, Map-Save, GE-Neustart, Abschlussvalidierung und einen sauberen XML-Diff. Die GE-Nachtests vom 2026-07-31 bestätigten zusätzlich die atomare XML-Transaktion aus den Optimierungen A und B sowie die anschliessenden kleinen Lade- und UX-Anpassungen. Die Nachtests vom 2026-08-01 bestätigten pro `field`-Block eine eigene RiceField-Pumpe, Bounding-Boxes ausschliesslich aus dem direkten `placeable`-Teilbaum sowie die spielkonforme Transformpräzision ohne Scheinspeicherungen nach Öffnen oder Reload.
 
 Bewertung auf Basis einer statischen Code- und Dokumentationsprüfung mit gezielten GE-Nachweisen. Der aktuelle GE-Nachtest vom 2026-08-07 bestätigte den korrigierten Stallzaun-Reload und T49; der Smoke-Test bestand mit `31 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Im relevanten Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
@@ -191,7 +193,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 
 ### Priorität B – UX und Robustheit
 
-- Keine offenen Implementierungspunkte. Die gerichtete Reparatur und der automatische XML-Cache-Refresh vor `Validate Data` sind mit T50 und T51 bestätigt; ein verwaister `isPreplaced`-XML-Eintrag kann mangels Geometrie und Transform weiterhin nur gelöscht werden. Die zusätzliche Dependency-Bestätigung ist nicht erforderlich.
+- Keine offenen Implementierungspunkte. Die visuelle T52-Sequenz ist bestätigt; nur ein echter langer Toolkit-Fehler- oder Sicherheitsdialog bleibt als zusätzlicher Realfall offen. Die gerichtete Reparatur und der automatische XML-Cache-Refresh vor `Validate Data` sind mit T50 und T51 bestätigt; ein verwaister `isPreplaced`-XML-Eintrag kann mangels Geometrie und Transform weiterhin nur gelöscht werden. Die zusätzliche Dependency-Bestätigung ist nicht erforderlich.
 
 ### Priorität C – optionaler Komfort
 

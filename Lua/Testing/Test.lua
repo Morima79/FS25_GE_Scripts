@@ -145,6 +145,44 @@ function MPTTest:testUIErrorReporting(toolkit)
     if not ok then error(err, 0) end
 end
 
+function MPTTest:testDialogTextWrapping()
+    local originalOffsetX = MPTDialog.offsetX
+    local originalOffsetY = MPTDialog.offsetY
+    local originalAnchorProvider = MPTDialog.anchorProvider
+    local originalSavePositionCallback = MPTDialog.savePositionCallback
+    local paragraph = "This deliberately long paragraph verifies that normal words are wrapped before they can reach the fixed dialog border and become visually clipped."
+    local wrappedParagraph = MPTDialog.wrapText(paragraph, 48)
+    assertTrue(string.find(wrappedParagraph, "\n", 1, true) ~= nil, "Dialog paragraph was not wrapped")
+    for line in string.gmatch(wrappedParagraph .. "\n", "([^\n]*)\n") do
+        assertTrue(#line <= 48, "Dialog paragraph contains an overlong wrapped line")
+    end
+
+    local longToken = string.rep("a", 115)
+    local wrappedToken = MPTDialog.wrapText(longToken, 40)
+    assertEqual(string.gsub(wrappedToken, "\n", ""), longToken, "Dialog wrapping changed an unbroken token")
+    assertEqual(MPTDialog.wrapText("First\r\n\r\nSecond", 40), "First\n\nSecond", "Dialog wrapping did not preserve paragraphs")
+
+    local positionCallback = function() end
+    local anchorProvider = function() return 10, 20, 1000, 800 end
+    local positionOk, positionError = pcall(function()
+        MPTDialog.configurePosition(123, 456, anchorProvider, positionCallback)
+        assertEqual(MPTDialog.offsetX, 123, "Dialog X offset was not configured")
+        assertEqual(MPTDialog.offsetY, 456, "Dialog Y offset was not configured")
+        assertEqual(MPTDialog.anchorProvider, anchorProvider, "Dialog anchor provider was not configured")
+        assertEqual(MPTDialog.savePositionCallback, positionCallback, "Dialog position callback was not configured")
+        local resolvedX, resolvedY = MPTDialog.resolvePosition("Test", nil, nil)
+        assertEqual(resolvedX, 133, "Dialog X position was not resolved relative to the toolkit")
+        assertEqual(resolvedY, 476, "Dialog Y position was not resolved relative to the toolkit")
+
+        MPTDialog.configurePosition(nil, nil, anchorProvider, positionCallback)
+        local centeredX, centeredY = MPTDialog.resolvePosition("Test", nil, nil)
+        assertEqual(centeredX, 150, "Dialog was not horizontally centered over the toolkit")
+        assertEqual(centeredY, 366, "Dialog was not vertically centered over the toolkit")
+    end)
+    MPTDialog.configurePosition(originalOffsetX, originalOffsetY, originalAnchorProvider, originalSavePositionCallback)
+    if not positionOk then error(positionError, 0) end
+end
+
 function MPTTest:testUniqueIdUsesOccupiedSceneIds(toolkit)
     local originalPending = toolkit.pendingUniqueIds
     local originalFillPreplacedNodes = toolkit.fillPreplacedNodes
@@ -1999,13 +2037,13 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         assertEqual(toolkit.previewNodesByUniqueId.mptLifecycleTest, preview, "Preview index was not updated")
         assertEqual(toolkit.previewNodesByRuntimeKey["placeable:4:husbandryFence"], auxiliaryPreview, "Nested husbandry-fence preview was not indexed")
 
-        local originalDialogShow = YesNoDialog.show
+        local originalDialogShow = MPTDialog.showYesNo
         local pendingDialogCallback = nil
         local completionSuccess = nil
         local completionResult = nil
         local clearStatus = nil
         local confirmationOk, confirmationError = pcall(function()
-            YesNoDialog.show = function(_, _, callback)
+            MPTDialog.showYesNo = function(_, _, callback)
                 pendingDialogCallback = callback
             end
             local confirmationToolkit = {
@@ -2037,7 +2075,7 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
             assertEqual(completionResult, 2, "Immediate clear callback returned the wrong removed count")
             assertEqual(clearStatus, "Cleared 2 temporary previews", "Immediate clear status was not shown")
         end)
-        YesNoDialog.show = originalDialogShow
+        MPTDialog.showYesNo = originalDialogShow
         if not confirmationOk then error(confirmationError, 0) end
 
         assertTrue(MPTPreviewManager.getTemporaryRoot() == nil, "Temporary root still exists after clear")
@@ -3511,6 +3549,9 @@ function MPTTest:start()
     end)
     self:run("UI action errors update status and printError", function()
         return self:testUIErrorReporting(toolkit)
+    end)
+    self:run("Dialog text wrapping preserves complete content", function()
+        return self:testDialogTextWrapping()
     end)
     self:run("Automatic modDesc/placeables.xml detection", function()
         return self:testAutomaticPlaceablesDetection(toolkit)
