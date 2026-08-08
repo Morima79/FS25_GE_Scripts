@@ -20,6 +20,23 @@ $dynamicReferenceAllowlist = [ordered]@{
   "MPTRiceFieldPreview.draw"                          = "GIANTS Editor rice-field draw-listener callback"
 }
 
+# These functions are intentionally exported for the GE smoke tests. They are
+# not production entry points, so test references must not silently keep other
+# public functions alive.
+$testReferenceAllowlist = [ordered]@{
+  "ModPlaceableToolkit.newHeadless"                  = "Windowless GE smoke-test context"
+  "ModPlaceableToolkit.addPendingConfigEntry"        = "Legacy pending-ID smoke-test seam"
+  "MPTPlaceableMetadata.getUserAttributeName"        = "Metadata smoke-test helper"
+  "MPTValidation.transformsDiffer"                   = "Transform precision smoke-test helper"
+  "MPTFencePreview.readFenceData"                    = "Fence XML smoke-test helper"
+  "MPTFencePreview.resolveTerrainHeight"             = "Terrain sampling smoke-test helper"
+  "MPTFencePreview.getFenceAnchor"                   = "Fence anchor smoke-test helper"
+  "MPTFencePreview.toWrapperLocalPosition"           = "Fence coordinate smoke-test helper"
+  "MPTFencePreview.toWorldPosition"                  = "Fence coordinate smoke-test helper"
+  "MPTFencePreview.buildControlPoints"               = "Fence control-point smoke-test helper"
+  "MPTFencePreview.transformDrawPosition"            = "Fence draw-transform smoke-test helper"
+}
+
 $publicReceiverAliases = @{
   "ModPlaceableToolkit" = @("ModPlaceableToolkit", "toolkitClass", "g_modPlaceableToolkitClass", "self", "owner", "toolkit")
   "MPTUI"               = @("MPTUI", "self", "ui")
@@ -38,8 +55,8 @@ function Remove-LuaNonCode {
     '--\[(?<equals>=*)\[(?s:.*?)\]\k<equals>\]',
     $preserveLines
   )
-  $result = [regex]::Replace($result, '"(?:\\.|[^"\\])*"', '""')
-  $result = [regex]::Replace($result, "'(?:\\.|[^'\\])*'", "''")
+  $result = [regex]::Replace($result, '"(?:\\.|[^"\\])*"', $preserveLines)
+  $result = [regex]::Replace($result, "'(?:\\.|[^'\\])*'", $preserveLines)
   $result = [regex]::Replace($result, '--[^\r\n]*', '')
   $result = [regex]::Replace(
     $result,
@@ -59,14 +76,35 @@ if ($definitionFiles.Count -eq 0) {
 }
 
 $definitionPattern = [regex]'(?m)^[ \t]*function\s+(?<owner>[A-Za-z_][A-Za-z0-9_]*)(?<separator>[\.:])(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*\('
+$localDefinitionPattern = [regex]'(?m)^[ \t]*local\s+function\s+(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*\('
+$exportPattern = [regex]'(?m)^[ \t]*(?<owner>[A-Za-z_][A-Za-z0-9_]*)\.(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?<localName>[A-Za-z_][A-Za-z0-9_]*)\s*$'
 $definitions = foreach ($file in $definitionFiles) {
   $content = Get-Content -Raw -LiteralPath $file.FullName
-  foreach ($match in $definitionPattern.Matches((Remove-LuaNonCode -Content $content))) {
-    $line = 1 + ([regex]::Matches($content.Substring(0, $match.Index), "`n")).Count
+  $code = Remove-LuaNonCode -Content $content
+  foreach ($match in $definitionPattern.Matches($code)) {
+    $line = 1 + ([regex]::Matches($code.Substring(0, $match.Index), "`n")).Count
     [pscustomobject]@{
       Symbol    = "$($match.Groups['owner'].Value).$($match.Groups['name'].Value)"
       Owner     = $match.Groups['owner'].Value
       Separator = $match.Groups['separator'].Value
+      Name      = $match.Groups['name'].Value
+      File      = $file.FullName
+      Line      = $line
+    }
+  }
+  $localDefinitions = @{}
+  foreach ($match in $localDefinitionPattern.Matches($code)) {
+    $localDefinitions[$match.Groups['name'].Value] = $true
+  }
+  foreach ($match in $exportPattern.Matches($code)) {
+    if (-not $localDefinitions.ContainsKey($match.Groups['localName'].Value)) {
+      continue
+    }
+    $line = 1 + ([regex]::Matches($code.Substring(0, $match.Index), "`n")).Count
+    [pscustomobject]@{
+      Symbol    = "$($match.Groups['owner'].Value).$($match.Groups['name'].Value)"
+      Owner     = $match.Groups['owner'].Value
+      Separator = "."
       Name      = $match.Groups['name'].Value
       File      = $file.FullName
       Line      = $line
@@ -95,7 +133,18 @@ if ($staleAllowlistEntries.Count -gt 0) {
   exit 1
 }
 
+$staleTestAllowlistEntries = @($testReferenceAllowlist.Keys | Where-Object { -not $knownSymbols.ContainsKey($_) })
+if ($staleTestAllowlistEntries.Count -gt 0) {
+  foreach ($symbol in $staleTestAllowlistEntries) {
+    Write-Error "Test-reference allowlist entry '$symbol' has no matching public function."
+  }
+  exit 1
+}
+
 $referenceCode = ($referenceFiles | ForEach-Object {
+    Remove-LuaNonCode -Content (Get-Content -Raw -LiteralPath $_.FullName)
+  }) -join "`n"
+$productionReferenceCode = ($definitionFiles | ForEach-Object {
     Remove-LuaNonCode -Content (Get-Content -Raw -LiteralPath $_.FullName)
   }) -join "`n"
 
@@ -114,8 +163,20 @@ $unreferenced = foreach ($definition in $definitions) {
   (($receivers | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')[\.:]' +
   [regex]::Escape($definition.Name) + '(?![A-Za-z0-9_])'
 
-  $referenceCount = [regex]::Matches($referenceCode, $referencePattern).Count - 1
-  if ($referenceCount -lt 1) {
+  $productionReferenceCount = [regex]::Matches($productionReferenceCode, $referencePattern).Count - 1
+  $allReferenceCount = [regex]::Matches($referenceCode, $referencePattern).Count - 1
+  if ($testReferenceAllowlist.Contains($definition.Symbol)) {
+    if ($productionReferenceCount -gt 0) {
+      Write-Error "Test-only public function '$($definition.Symbol)' now has a production reference; remove it from the test-reference allowlist."
+      exit 1
+    }
+    if ($allReferenceCount -lt 1) {
+      Write-Error "Test-only public function '$($definition.Symbol)' has no test reference."
+      exit 1
+    }
+    continue
+  }
+  if ($productionReferenceCount -lt 1) {
     $relativePath = $definition.File.Substring($resolvedReferenceRoot.Length).TrimStart('\', '/')
     [pscustomobject]@{
       Symbol   = $definition.Symbol
@@ -133,4 +194,4 @@ if (@($unreferenced).Count -gt 0) {
   exit 1
 }
 
-Write-Host ("ModPlaceableToolkit reference check passed: {0} public functions, {1} explicit dynamic callbacks." -f $definitions.Count, $dynamicReferenceAllowlist.Count)
+Write-Host ("ModPlaceableToolkit reference check passed: {0} public functions, {1} explicit dynamic callbacks, {2} explicit test-only exports." -f $definitions.Count, $dynamicReferenceAllowlist.Count, $testReferenceAllowlist.Count)
