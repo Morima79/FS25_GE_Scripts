@@ -106,8 +106,10 @@ Zaun
 - **Fixed** Die XML-relevanten Benutzerattribute von temporären Mod-Placeables werden konsequent mit typisierten Standardwerten erstellt, auch wenn das optionale XML-Attribut fehlt.
 
 - **Vorschlag:** Die Validierung soll abgleichen, ob jedes Preplaced-Objekt aus dem Scenegraph in der Map-`placeables.xml` vorhanden ist. Fehlt der XML-Eintrag, soll eine Abfrage anbieten, ihn hinzuzufügen. Wird dies abgelehnt, wird das Objekt aus dem Scenegraph gelöscht. Umgekehrt soll bei einem Preplaced-XML-Eintrag ohne Scenegraph-Objekt ebenfalls das Hinzufügen angeboten oder andernfalls der XML-Eintrag gelöscht werden, ähnlich wie im Original.
-- **Prüfen:** Gibt es diese Prüfung bereits? Vor dem Import muss geprüft werden, ob `uniqueId`s fehlen. In diesem Fall wird der Import mit dem Hinweis abgebrochen, dass zuerst die fehlenden IDs ergänzt und danach ein neuer Spielstand angelegt werden muss.
+- **Prüfen:** Gibt es diese Prüfung bereits? Vor dem Import muss geprüft werden, ob `uniqueId`s fehlen. In diesem Fall wird der Import mit dem Hinweis abgebrochen, dass zuerst die fehlenden IDs ergänzt und danach ein neuer Spielstand angelegt werden muss.  
+Oder es gibt noch eine zusätzliche Möglichkeit placeables eindeutig zuzuordnen.
 - **Vorschlag:** Vor dem Import muss zusätzlich validiert werden, ob die XML-Einträge und die Preplaced-Objekte im Scenegraph synchron sind.
+- Neuer Zaunpunkt einfügen indem ein Segment eingefügt wird. Beim markierten Joint Punkt wird ein neues segment zwischen dem segment mit dem übereinstimmenden end- und start-Punkt eingefügt. Prüfen ob die Mitte des segments ausgerechnet werden kann, damit der neue Punkt in der Mitte des nachfolgenden segments erscheint.
 
 ## uniqueId-Handling
 
@@ -137,7 +139,6 @@ Zaun
 ## Später
 
 - Wenn im Tree ein Placeable ausgewählt wird, rechts die Details zu den Benutzerattributen anzeigen. Damit könnte zum Beispiel das `customImage` über einen Öffnen-Dialog hinzugefügt werden.
-- Neuer Zaunpunkt einfügen indem ein Segment eingefügt wird.
 - Gruppierung im Toolkit-Tree über spezielle XML-Kommentare wie `<!-- g:Farm North -->` prüfen. GIANTS unterstützt das Schreiben mit `addXMLComment`; direktes Lesen, die genaue Einfügeposition und der Erhalt bei einem XML-Roundtrip müssen vor einer Umsetzung im GE validiert werden.
 
 ## Optimierungen aus der Codekontrolle vom 2026-07-30
