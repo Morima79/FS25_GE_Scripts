@@ -57,7 +57,10 @@ local function getTransformDifference(entry, node)
         M79Utils.radToDeg(nry),
         M79Utils.radToDeg(nrz)
     )
-    local epsilonRotation = 0.0005
+    -- Rotation is persisted with two decimal places. Near Euler singularities,
+    -- GE can report a physically equivalent quaternion a few thousandths of a
+    -- degree away even though no user-visible value changed.
+    local epsilonRotation = 0.005
     local positionChanged = storedPosition ~= scenePosition
     local rotationChanged = storedRotation ~= sceneRotation and rotationDifference > epsilonRotation
     return {

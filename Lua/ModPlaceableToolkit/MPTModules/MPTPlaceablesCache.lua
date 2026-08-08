@@ -7,7 +7,6 @@
 MPTPlaceablesCache = {}
 
 local isBlank = M79Utils.isBlank
-local FENCE_CONNECTION_TOLERANCE = 0.01
 
 local function addIssue(result, severity, code, entry, message)
     table.insert(result.validationIssues, {
@@ -33,21 +32,15 @@ local function classifySource(filename, modName)
     return "map"
 end
 
-local function positionsMatch(left, right)
-    local leftX, leftY, leftZ = M79Utils.parseVec3(left)
-    local rightX, rightY, rightZ = M79Utils.parseVec3(right)
-    return leftX ~= nil and rightX ~= nil
-        and math.abs(leftX - rightX) < FENCE_CONNECTION_TOLERANCE
-        and math.abs(leftY - rightY) < FENCE_CONNECTION_TOLERANCE
-        and math.abs(leftZ - rightZ) < FENCE_CONNECTION_TOLERANCE
-end
-
-local function validateFenceSegmentChain(result, entry, segments, label, code)
+local function validateFenceSegments(result, entry, segments, label, code)
+    -- A single XML block may contain several spatially separate fence runs.
+    -- Their boundaries are handled as locked points by MPTFencePreview; only
+    -- malformed coordinates make the segment data unsafe to transform.
     local valid = true
-    for segmentIndex = 1, #segments - 1 do
-        local currentEnd = segments[segmentIndex]["end"]
-        local nextStart = segments[segmentIndex + 1].start
-        if not positionsMatch(currentEnd, nextStart) then
+    for segmentIndex, segment in ipairs(segments) do
+        local startX = M79Utils.parseVec3(segment.start)
+        local endX = M79Utils.parseVec3(segment["end"])
+        if startX == nil or endX == nil then
             valid = false
             addIssue(
                 result,
@@ -55,12 +48,11 @@ local function validateFenceSegmentChain(result, entry, segments, label, code)
                 code,
                 entry,
                 string.format(
-                    "%s segment(%d)#end '%s' does not match segment(%d)#start '%s'",
+                    "%s segment(%d) has invalid coordinates: start '%s', end '%s'",
                     label,
                     segmentIndex - 1,
-                    tostring(currentEnd),
-                    segmentIndex,
-                    tostring(nextStart)
+                    tostring(segment.start),
+                    tostring(segment["end"])
                 )
             )
         end
@@ -108,6 +100,7 @@ local function readEntry(xmlFile, key, index)
     end
 
     local boughtWithFarmlandOverwrite = xmlFile:getBool(key .. "#boughtWithFarmlandOverwrite")
+    local boughtWithFarmlandOverwriteExists = xmlFile:hasProperty(key .. "#boughtWithFarmlandOverwrite")
     local canBeDeletedOverwrite = xmlFile:getBool(key .. "#canBeDeletedOverwrite")
     local canBeDeletedOverwriteExists = xmlFile:hasProperty(key .. "#canBeDeletedOverwrite")
     local farmId = xmlFile:getInt(key .. "#farmId")
@@ -128,6 +121,7 @@ local function readEntry(xmlFile, key, index)
         isPreplaced = xmlFile:getBool(key .. "#isPreplaced", false),
         sourceType = classifySource(filename, modName),
         boughtWithFarmlandOverwrite = boughtWithFarmlandOverwrite,
+        boughtWithFarmlandOverwriteExists = boughtWithFarmlandOverwriteExists,
         canBeDeletedOverwrite = canBeDeletedOverwrite,
         canBeDeletedOverwriteExists = canBeDeletedOverwriteExists,
         farmId = farmId,
@@ -137,6 +131,7 @@ local function readEntry(xmlFile, key, index)
         customImageElementExists = customImageElementExists,
         xmlMetadata = {
             boughtWithFarmlandOverwrite = boughtWithFarmlandOverwrite,
+            boughtWithFarmlandOverwriteExists = boughtWithFarmlandOverwriteExists,
             canBeDeletedOverwrite = canBeDeletedOverwrite,
             canBeDeletedOverwriteExists = canBeDeletedOverwriteExists,
             farmId = farmId,
@@ -197,19 +192,19 @@ function MPTPlaceablesCache.load(filename, options)
         local entry = readEntry(xmlFile, key, index)
         table.insert(result.placeablesCache, entry)
         result.placeablesByRuntimeKey[entry.runtimeKey] = entry
-        entry.fenceSegmentChainValid = validateFenceSegmentChain(
+        entry.fenceSegmentChainValid = validateFenceSegments(
             result,
             entry,
             entry.fenceSegments,
             "newFence",
-            "FENCE_SEGMENT_CHAIN_BROKEN"
+            "FENCE_SEGMENT_COORDINATES_INVALID"
         )
-        entry.husbandryFenceSegmentChainValid = validateFenceSegmentChain(
+        entry.husbandryFenceSegmentChainValid = validateFenceSegments(
             result,
             entry,
             entry.husbandryFenceSegments,
             "husbandryFence",
-            "HUSBANDRY_FENCE_SEGMENT_CHAIN_BROKEN"
+            "HUSBANDRY_FENCE_SEGMENT_COORDINATES_INVALID"
         )
         entry.status.invalidFenceSegments = not entry.fenceSegmentChainValid
             or not entry.husbandryFenceSegmentChainValid

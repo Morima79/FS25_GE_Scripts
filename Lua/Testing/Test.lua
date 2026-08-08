@@ -244,8 +244,8 @@ function MPTTest:testSyntheticCacheClassification()
     setEntry(0, {uniqueId = "mptBase", filename = "$data/placeables/base.xml"})
     xmlFile:setString("placeables.placeable(0).customImage#filename", "$mapdir$/textures/mptTest.dds")
     setEntry(1, {uniqueId = "mptMap", filename = "$mapdir$/placeables/map.xml"})
-    setEntry(2, {uniqueId = "mptMod", modName = "FS25_MPT_Test", filename = "$moddir$FS25_MPT_Test/placeable.xml"})
-    setEntry(3, {uniqueId = "mptPreplaced", isPreplaced = true})
+    setEntry(2, {uniqueId = "mptMod", modName = "FS25_MPT_Test", filename = "$moddir$FS25_MPT_Test/placeable.xml", boughtWithFarmlandOverwrite = false})
+    setEntry(3, {uniqueId = "mptPreplaced", isPreplaced = true, boughtWithFarmlandOverwrite = true})
     xmlFile:setString("placeables.placeable(3).husbandryFence.fence.segment(0)#start", "7 8 9")
     xmlFile:setString("placeables.placeable(3).husbandryFence.fence.segment(0)#end", "10 11 12")
     xmlFile:setString("placeables.placeable(3).husbandryFence.fence.segment(0)#id", "HUSBANDRY_SEGMENT")
@@ -279,32 +279,42 @@ function MPTTest:testSyntheticCacheClassification()
     xmlFile:setString("placeables.placeable(8).newFence.segment(1)#start", "2.007 0 0")
     xmlFile:setString("placeables.placeable(8).newFence.segment(1)#end", "4 0 0")
     xmlFile:setString("placeables.placeable(8).newFence.segment(1)#id", "SEGMENT")
+    setEntry(9, {uniqueId = "mptInvalidFenceCoordinates", filename = "$data/placeables/fence.xml"})
+    xmlFile:setString("placeables.placeable(9).newFence.segment(0)#start", "invalid")
+    xmlFile:setString("placeables.placeable(9).newFence.segment(0)#end", "4 0 0")
+    xmlFile:setString("placeables.placeable(9).newFence.segment(0)#id", "SEGMENT")
     xmlFile:save()
     xmlFile:delete()
 
     local ok, err = pcall(function()
         local result, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
         assertTrue(loaded, "Temporary placeables.xml was not loaded")
-        assertEqual(#result.placeablesCache, 9, "Cache entry count differs from XML")
+        assertEqual(#result.placeablesCache, 10, "Cache entry count differs from XML")
         assertEqual(result.placeablesCache[1].sourceType, "basegame", "Basegame source classification failed")
         assertEqual(result.placeablesCache[1].customImageFilename, "$mapdir$/textures/mptTest.dds", "customImage filename was not read")
         assertEqual(result.placeablesCache[2].sourceType, "map", "Map source classification failed")
         assertEqual(result.placeablesCache[3].sourceType, "mod", "Mod source classification failed")
+        assertTrue(result.placeablesCache[1].boughtWithFarmlandOverwrite == nil, "Absent boughtWithFarmlandOverwrite received a cache default")
+        assertTrue(not result.placeablesCache[1].boughtWithFarmlandOverwriteExists, "Absent boughtWithFarmlandOverwrite was marked present")
+        assertTrue(result.placeablesCache[3].boughtWithFarmlandOverwrite == false, "Explicit false boughtWithFarmlandOverwrite changed in the cache")
+        assertTrue(result.placeablesCache[3].boughtWithFarmlandOverwriteExists, "Explicit false boughtWithFarmlandOverwrite was marked absent")
         assertTrue(result.placeablesCache[4].isPreplaced, "isPreplaced was not read")
+        assertTrue(result.placeablesCache[4].boughtWithFarmlandOverwrite, "Explicit true boughtWithFarmlandOverwrite changed in the cache")
+        assertTrue(result.placeablesCache[4].boughtWithFarmlandOverwriteExists, "Explicit true boughtWithFarmlandOverwrite was marked absent")
         assertTrue(result.placeablesCache[4].hasHusbandryFence, "husbandryFence entry was not classified")
         assertEqual(#result.placeablesCache[4].husbandryFenceSegments, 2, "Husbandry fence segment count differs from XML")
         assertEqual(result.placeablesCache[4].husbandryFenceSegments[1].id, "HUSBANDRY_SEGMENT", "Husbandry fence segment ID was not read")
-        assertTrue(not result.placeablesCache[4].husbandryFenceSegmentChainValid, "Broken husbandry-fence segment chain was accepted")
+        assertTrue(result.placeablesCache[4].husbandryFenceSegmentChainValid, "Disconnected husbandry-fence runs were rejected")
         assertTrue(result.placeablesCache[3].status.duplicateUniqueId, "First duplicate entry was not marked")
         assertTrue(result.placeablesCache[5].status.duplicateUniqueId, "Second duplicate entry was not marked")
         assertTrue(result.placeablesCache[6].status.missingUniqueId, "Missing unique ID was not marked")
         local missingIdIssue = nil
-        local fenceChainIssue = nil
-        local husbandryFenceChainIssue = nil
+        local fenceCoordinatesIssue = nil
+        local husbandryFenceCoordinatesIssue = nil
         for _, issue in ipairs(result.validationIssues) do
             if issue.code == "MISSING_UNIQUE_ID" then missingIdIssue = issue
-            elseif issue.code == "FENCE_SEGMENT_CHAIN_BROKEN" then fenceChainIssue = issue
-            elseif issue.code == "HUSBANDRY_FENCE_SEGMENT_CHAIN_BROKEN" then husbandryFenceChainIssue = issue
+            elseif issue.code == "FENCE_SEGMENT_COORDINATES_INVALID" then fenceCoordinatesIssue = issue
+            elseif issue.code == "HUSBANDRY_FENCE_SEGMENT_COORDINATES_INVALID" then husbandryFenceCoordinatesIssue = issue
             end
         end
         assertTrue(missingIdIssue ~= nil, "Missing unique ID issue was not created")
@@ -314,9 +324,10 @@ function MPTTest:testSyntheticCacheClassification()
         assertTrue(result.placeablesCache[7].isFence, "newFence entry was not classified as a fence")
         assertEqual(#result.placeablesCache[7].fenceSegments, 2, "Fence segment count differs from XML")
         assertEqual(result.placeablesCache[7].fenceSegments[1].id, "SEGMENT", "Fence segment ID was not read")
-        assertTrue(not result.placeablesCache[7].fenceSegmentChainValid, "Broken newFence segment chain was accepted")
-        assertTrue(fenceChainIssue ~= nil, "Broken newFence segment chain produced no validation issue")
-        assertTrue(husbandryFenceChainIssue ~= nil, "Broken husbandry-fence segment chain produced no validation issue")
+        assertTrue(result.placeablesCache[7].fenceSegmentChainValid, "Disconnected newFence runs were rejected")
+        assertTrue(result.placeablesCache[10].status.invalidFenceSegments, "Invalid fence coordinates were accepted")
+        assertTrue(fenceCoordinatesIssue ~= nil and fenceCoordinatesIssue.uniqueId == "mptInvalidFenceCoordinates", "Invalid fence coordinates produced no targeted validation issue")
+        assertTrue(husbandryFenceCoordinatesIssue == nil, "Disconnected husbandry-fence runs produced a validation issue")
         local riceFieldEntry = result.placeablesCache[8]
         assertTrue(riceFieldEntry.isRiceField, "RiceField entry was not classified")
         assertEqual(#riceFieldEntry.riceFields, 2, "RiceField field count differs from XML")
@@ -481,6 +492,7 @@ function MPTTest:testPreplacedScenegraphIndex(toolkit)
             filename = "$mapdir$/mptRuntimeTest.xml",
             customImageFilename = "$mapdir$/textures/mptPreplacedTest.dds",
             boughtWithFarmlandOverwrite = true,
+            boughtWithFarmlandOverwriteExists = true,
             isPreplaced = true,
             status = {previewLoaded = false}
         }
@@ -500,6 +512,8 @@ function MPTTest:testPreplacedScenegraphIndex(toolkit)
         assertTrue(getUserAttribute(node, MPTPlaceableMetadata.getUserAttributeName("customImageFilename")) == nil, "GIANTS preplaced customImageFilename received a toolkit prefix")
 
         entry.xmlMetadata = {
+            boughtWithFarmlandOverwrite = true,
+            boughtWithFarmlandOverwriteExists = true,
             canBeDeletedOverwrite = false,
             canBeDeletedOverwriteExists = true
         }
@@ -509,6 +523,14 @@ function MPTTest:testPreplacedScenegraphIndex(toolkit)
         entry.xmlMetadata = {}
         toolkit:refreshPreviewNodeIndex({syncOptionalMetadata = true})
         assertTrue(getUserAttribute(node, "canBeDeletedOverwrite") == nil, "Externally removed preplaced XML attribute remained in the Scenegraph")
+        assertTrue(getUserAttribute(node, "boughtWithFarmlandOverwrite") == nil, "Externally removed boughtWithFarmlandOverwrite remained in the Scenegraph")
+
+        entry.xmlMetadata = {
+            boughtWithFarmlandOverwrite = true,
+            boughtWithFarmlandOverwriteExists = true
+        }
+        toolkit:refreshPreviewNodeIndex({syncOptionalMetadata = true})
+        assertTrue(M79Utils.toBool(getUserAttribute(node, "boughtWithFarmlandOverwrite")), "Present boughtWithFarmlandOverwrite was not restored from XML")
 
         setUserAttribute(node, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, false)
         toolkit:refreshPreviewNodeIndex()
@@ -522,7 +544,7 @@ function MPTTest:testPreplacedScenegraphIndex(toolkit)
 
         assertEqual(getUserAttribute(orphanNode, "xmlFilename"), "", "Preplaced node without XML entry received no editable xmlFilename")
         assertEqual(getUserAttribute(orphanNode, "uniqueId"), "", "Preplaced node without XML entry received no editable uniqueId")
-        assertTrue(not M79Utils.toBool(getUserAttribute(orphanNode, "boughtWithFarmlandOverwrite")), "Preplaced node without XML entry received the wrong boolean default")
+        assertTrue(getUserAttribute(orphanNode, "boughtWithFarmlandOverwrite") == nil, "Preplaced node without XML entry received boughtWithFarmlandOverwrite")
         assertEqual(getUserAttribute(orphanNode, "customImageFilename"), "", "Preplaced node without XML entry received no editable customImageFilename")
         assertEqual(getUserAttribute(orphanNode, "aiSplines"), "", "Preplaced node without XML entry received no editable aiSplines attribute")
         assertTrue(getUserAttribute(orphanNode, "canBeDeletedOverwrite") == nil, "Preplaced node without XML entry received canBeDeletedOverwrite")
@@ -539,11 +561,11 @@ function MPTTest:testPreplacedScenegraphIndex(toolkit)
             removeUserAttribute(node, attributeName)
         end
         local defaultEntry = {isPreplaced = true}
-        assertEqual(MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(node, defaultEntry), 6, "Official preplaced attributes without XML values were not all added")
+        assertEqual(MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(node, defaultEntry), 5, "Required preplaced attributes without XML values were not all added")
         assertEqual(getUserAttribute(node, "onCreate"), "Placeable.onCreate", "Default official preplaced onCreate differs")
         assertEqual(getUserAttribute(node, "xmlFilename"), "", "Missing XML reference did not create an empty xmlFilename attribute")
         assertEqual(getUserAttribute(node, "uniqueId"), "", "Missing XML uniqueId did not create an empty user attribute")
-        assertTrue(not M79Utils.toBool(getUserAttribute(node, "boughtWithFarmlandOverwrite")), "Missing XML boolean did not create a false user attribute")
+        assertTrue(getUserAttribute(node, "boughtWithFarmlandOverwrite") == nil, "Missing XML value created boughtWithFarmlandOverwrite")
         assertEqual(getUserAttribute(node, "customImageFilename"), "", "Missing custom image XML value did not create an empty user attribute")
         assertEqual(getUserAttribute(node, "aiSplines"), "", "Missing aiSplines node did not create an empty user attribute")
         assertTrue(getUserAttribute(node, "canBeDeletedOverwrite") == nil, "Default official preplaced attributes included canBeDeletedOverwrite")
@@ -735,6 +757,9 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         local roundedRotationEntry = {position = "10.000 20.000 30.000", rotation = "0.00 -90.00 0.00"}
         setWorldRotation(transformNode, 0, M79Utils.degToRad(-89.996), 0)
         assertTrue(not MPTValidation.transformsDiffer(roundedRotationEntry, transformNode), "Sub-hundredth rotation produced TRANSFORM_CHANGED despite identical persisted precision")
+        local nearGimbalEntry = {position = "10.000 20.000 30.000", rotation = "-180.00 -89.73 -180.00"}
+        setWorldRotation(transformNode, math.pi, M79Utils.degToRad(-89.7288), math.pi)
+        assertTrue(not MPTValidation.transformsDiffer(nearGimbalEntry, transformNode), "GE gimbal rounding produced TRANSFORM_CHANGED")
         assertEqual(M79Utils.normalizeRotation("0 -89.994 0"), "0.00 -89.99 0.00", "Rotation normalization did not preserve a change visible at two decimals")
         setWorldTranslation(transformNode, 71.802, 20, 30)
         local thousandthPositionEntry = {position = "71.803 20.000 30.000", rotation = "0 270 0"}
@@ -1178,7 +1203,8 @@ function MPTTest:testPreplacedTransformSyncIsBlocked(toolkit)
         assertTrue(not M79Utils.toBool(getUserAttribute(node, "boughtWithFarmlandOverwrite")), "False preplaced user attribute was removed or changed")
         local falseResultXml = XMLFile.load("mptPreplacedMetadataFalseResult", filename)
         assertTrue(falseResultXml ~= nil, "Could not reload false preplaced metadata result")
-        assertTrue(not falseResultXml:hasProperty("placeables.placeable(0)#boughtWithFarmlandOverwrite"), "False preplaced boolean remained in XML")
+        assertTrue(falseResultXml:hasProperty("placeables.placeable(0)#boughtWithFarmlandOverwrite"), "Explicit false preplaced boughtWithFarmlandOverwrite was removed")
+        assertTrue(not falseResultXml:getBool("placeables.placeable(0)#boughtWithFarmlandOverwrite", true), "Explicit false preplaced boughtWithFarmlandOverwrite changed value")
         assertTrue(not falseResultXml:hasProperty("placeables.placeable(0).customImage#filename"), "Empty preplaced customImageFilename remained in XML")
         assertTrue(not falseResultXml:hasProperty("placeables.placeable(0).customImage"), "Empty preplaced customImage element remained in XML")
         falseResultXml:delete()
@@ -2088,7 +2114,8 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         assertTrue(M79Utils.toBool(getUserAttribute(preview, "mptPreviewOnly")), "Preview is not marked preview-only")
         assertEqual(MPTPreviewManager.getPreviewAttribute(preview, "sourceType"), "mod", "Preview source type differs")
         assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("customImageFilename")), "$mapdir$/textures/mptPreviewTest.dds", "Preview customImage filename differs")
-        assertTrue(M79Utils.toBool(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("boughtWithFarmlandOverwrite"))), "Mod preview has no true boughtWithFarmlandOverwrite default")
+        assertTrue(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("boughtWithFarmlandOverwrite")) == nil, "Optional boughtWithFarmlandOverwrite was added without an XML attribute")
+        assertTrue(not MPTPlaceableMetadata.differsFromEntry({sourceType = "mod", xmlMetadata = {}}, preview), "Absent optional metadata was reported as a user change")
         assertTrue(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("canBeDeletedOverwrite")) == nil, "Optional canBeDeletedOverwrite was added without an XML attribute")
         assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("farmId")), -1, "Mod preview has no default farmId user attribute")
         assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("displayName")), "", "Mod preview has no empty displayName user attribute")
@@ -2100,10 +2127,29 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         assertEqual(getUserAttribute(preview, "mpt01_customImageFilename"), "$mapdir$/textures/mptPreviewTest.dds", "Prefixed editable metadata attribute is missing")
         MPTPreviewManager.applyPreviewAttributes(preview, {
             sourceType = "mod",
-            boughtWithFarmlandOverwrite = false
+            xmlMetadata = {
+                boughtWithFarmlandOverwrite = false,
+                boughtWithFarmlandOverwriteExists = true
+            }
         })
+        assertTrue(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("boughtWithFarmlandOverwrite")) ~= nil, "Explicit false boughtWithFarmlandOverwrite was not added to the preview")
         assertTrue(not M79Utils.toBool(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("boughtWithFarmlandOverwrite"))), "Explicit false boughtWithFarmlandOverwrite was overwritten")
-        assertTrue(not MPTPlaceableMetadata.differsFromEntry({sourceType = "mod", xmlMetadata = {}}, preview), "False/default metadata differs from an XML entry without optional attributes")
+        assertTrue(not MPTPlaceableMetadata.differsFromEntry({
+            sourceType = "mod",
+            xmlMetadata = {
+                boughtWithFarmlandOverwrite = false,
+                boughtWithFarmlandOverwriteExists = true
+            }
+        }, preview), "Explicit false boughtWithFarmlandOverwrite differs from the matching XML value")
+        assertTrue(MPTPlaceableMetadata.differsFromEntry({sourceType = "mod", xmlMetadata = {}}, preview), "Explicit false boughtWithFarmlandOverwrite did not differ from an absent XML attribute")
+        setUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("boughtWithFarmlandOverwrite"), UserAttributeType.BOOLEAN, true)
+        assertTrue(MPTPlaceableMetadata.differsFromEntry({
+            sourceType = "mod",
+            xmlMetadata = {
+                boughtWithFarmlandOverwrite = false,
+                boughtWithFarmlandOverwriteExists = true
+            }
+        }, preview), "Changed existing boughtWithFarmlandOverwrite was not detected")
         MPTPreviewManager.applyPreviewAttributes(preview, {
             sourceType = "mod",
             xmlMetadata = {
@@ -2111,6 +2157,7 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
                 canBeDeletedOverwriteExists = true
             }
         })
+        assertTrue(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("boughtWithFarmlandOverwrite")) == nil, "Absent boughtWithFarmlandOverwrite remained in the preview")
         assertTrue(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("canBeDeletedOverwrite")) ~= nil, "Explicit false canBeDeletedOverwrite was not added to the preview")
         assertTrue(not M79Utils.toBool(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("canBeDeletedOverwrite"))), "Explicit false canBeDeletedOverwrite changed value in the preview")
         assertTrue(MPTPlaceableMetadata.differsFromEntry({sourceType = "mod", xmlMetadata = {}}, preview), "Explicit false canBeDeletedOverwrite did not differ from an absent XML attribute")
@@ -2123,7 +2170,7 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
             }
         }, preview), "Changed existing canBeDeletedOverwrite was not detected")
         removeUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("canBeDeletedOverwrite"))
-        setUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("boughtWithFarmlandOverwrite"), UserAttributeType.BOOLEAN, true)
+        setUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("displayName"), UserAttributeType.STRING, "Changed")
         assertTrue(MPTPlaceableMetadata.differsFromEntry({sourceType = "mod", xmlMetadata = {}}, preview), "Changed metadata was not detected")
 
         local root = MPTPreviewManager.getTemporaryRoot()
@@ -2304,7 +2351,13 @@ function MPTTest:testPathResolutionStrategies()
     local mapFile = mapRoot .. "mapPlaceable.xml"
     local modFile = modRoot .. "modPlaceable.xml"
     local relativeFile = base .. "relative.xml"
-    local files = {absoluteFile, mapFile, modFile, relativeFile, modDescFilename}
+    local modDataDirectory = modRoot .. "data/"
+    local mapDataDirectory = mapRoot .. "data/"
+    local modDataFile = modDataDirectory .. "modLocal.i3d"
+    local mapDataFile = mapDataDirectory .. "mapLocal.i3d"
+    createFolder(modDataDirectory)
+    createFolder(mapDataDirectory)
+    local files = {absoluteFile, mapFile, modFile, relativeFile, modDescFilename, modDataFile, mapDataFile}
     for _, filename in ipairs(files) do
         if filename ~= modDescFilename then
             createTestXml(filename, "placeable")
@@ -2343,7 +2396,18 @@ function MPTTest:testPathResolutionStrategies()
         local resolvedData = MPTPathResolver.resolveFile("$dataS/scripts/std.lua", context)
         assertEqual(resolvedData, M79Utils.normalizeSlashes(gamePath .. "dataS/scripts/std.lua"), "$dataS resolution failed")
 
-        local resolvedGameRelative = MPTPathResolver.resolveFile("data/placeables/brandless/manureHeap/manureHeapExtension.xml", context)
+        local resolvedMapData = MPTPathResolver.resolveFile("data/mapLocal.i3d", context)
+        assertEqual(resolvedMapData, M79Utils.normalizeSlashes(mapDataFile), "Map-local data/ resolution failed")
+        local resolvedModData = MPTPathResolver.resolveFile("data/modLocal.i3d", {
+            gamePath = gamePath,
+            modName = modName,
+            modRoot = modRoot,
+            sourceType = "mod"
+        })
+        assertEqual(resolvedModData, M79Utils.normalizeSlashes(modDataFile), "Mod-local data/ resolution failed")
+
+        local basegameContext = {gamePath = gamePath, sourceType = "basegame"}
+        local resolvedGameRelative = MPTPathResolver.resolveFile("data/placeables/brandless/manureHeap/manureHeapExtension.xml", basegameContext)
         assertEqual(resolvedGameRelative, M79Utils.normalizeSlashes(gamePath .. "data/placeables/brandless/manureHeap/manureHeapExtension.xml"), "data/ game path resolution failed")
         local manureDefinition, manureError = MPTPathResolver.resolvePlaceableDefinition(resolvedGameRelative, {
             gamePath = gamePath,
@@ -3337,6 +3401,24 @@ end
 
 function MPTTest:testFenceControlPointModel(toolkitClass)
     assertTrue(MPTFencePreview ~= nil, "MPTFencePreview is not loaded")
+    local directPathSuffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    local directPathFilename = getAppDataPath() .. "mpt_fence_direct_paths_test_" .. directPathSuffix .. ".xml"
+    if fileExists(directPathFilename) then deleteFile(directPathFilename) end
+    local directPathXml = XMLFile.create("mptFenceDirectPaths", directPathFilename, "placeable")
+    assertTrue(directPathXml ~= nil, "Could not create direct fence-node-path fixture")
+    directPathXml:setString("placeable.fence.segment(0)#id", "DIRECT")
+    directPathXml:setString("placeable.fence.segment(0)#class", "FenceSegment")
+    directPathXml:setString("placeable.fence.segment(0).poles.pole(0)#node", "0>0")
+    directPathXml:setString("placeable.fence.segment(0).panels.panel(0)#node", "1>2")
+    directPathXml:setFloat("placeable.fence.segment(0).panels.panel(0)#length", 2)
+    directPathXml:save()
+    directPathXml:delete()
+    local directFenceData, directFenceError = MPTFencePreview.readFenceData(directPathFilename, {})
+    deleteFile(directPathFilename)
+    assertTrue(directFenceData ~= nil, "Direct fence-node-path fixture failed: " .. tostring(directFenceError))
+    assertEqual(directFenceData.DIRECT.poles[1].nodePath, "0>0", "Direct fence pole path was discarded")
+    assertEqual(directFenceData.DIRECT.panels[1].nodePath, "1>2", "Direct fence panel path was discarded")
+
     assertEqual(MPTFencePreview.resolveTerrainHeight(nil, 2, 3, 7), 7, "Missing terrain did not retain the XML height")
     local sampledHeight = MPTFencePreview.resolveTerrainHeight(123, 2, 3, 7, function(terrainNode, x, y, z)
         assertEqual(terrainNode, 123, "Terrain sampler received wrong terrain node")
@@ -3631,7 +3713,7 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
     assertTrue(husbandryStage ~= nil and husbandryStageError == nil, "Husbandry parent-driven translation was not staged")
     wholeFenceEntry.fenceSegmentChainValid = false
     local rejectedStage, rejectedStageError = MPTFencePreview.stageFenceFromScene(wholeFenceEntry, sceneWrapper, false, true)
-    assertTrue(rejectedStage == nil and tostring(rejectedStageError):find("segment chain is invalid", 1, true) ~= nil, "Invalid normal-fence chain was translated")
+    assertTrue(rejectedStage == nil and tostring(rejectedStageError):find("segment coordinates are invalid", 1, true) ~= nil, "Invalid normal-fence coordinates were translated")
 
     local selectedFilterEntry = {runtimeKey = "placeable:selected", husbandryFenceControlPoints = {{index = 1}}}
     local unrelatedFilterEntry = {runtimeKey = "placeable:other", husbandryFenceControlPoints = {{index = 2}}}

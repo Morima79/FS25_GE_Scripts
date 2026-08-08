@@ -1222,17 +1222,25 @@ function ModPlaceableToolkit:jumpCameraToNode(node)
     end
 
     local ok, err = pcall(function()
-        local minX, minY, minZ, maxX, maxY, maxZ = recursiveBBox(EditorUtils.getBBoxWorld, node)
-        if minX == math.huge then
-            minX, minY, minZ = getWorldTranslation(node)
-            maxX, maxY, maxZ = minX, minY, minZ
+        local centerX, centerY, centerZ
+        local radius
+        if M79Utils.toBool(getUserAttribute(node, "mptFencePreview")) then
+            centerX, centerY, centerZ = getWorldTranslation(node)
+            radius = 5
+        else
+            local minX, minY, minZ, maxX, maxY, maxZ = recursiveBBox(EditorUtils.getBBoxWorld, node)
+            if minX == math.huge then
+                minX, minY, minZ = getWorldTranslation(node)
+                maxX, maxY, maxZ = minX, minY, minZ
+            end
+
+            centerX = (minX + maxX) * 0.5
+            centerY = (minY + maxY) * 0.5
+            centerZ = (minZ + maxZ) * 0.5
+            local sizeX, sizeY, sizeZ = maxX - minX, maxY - minY, maxZ - minZ
+            radius = math.max(math.sqrt(sizeX * sizeX + sizeY * sizeY + sizeZ * sizeZ) * 0.5, 1)
         end
 
-        local centerX = (minX + maxX) * 0.5
-        local centerY = (minY + maxY) * 0.5
-        local centerZ = (minZ + maxZ) * 0.5
-        local sizeX, sizeY, sizeZ = maxX - minX, maxY - minY, maxZ - minZ
-        local radius = math.max(math.sqrt(sizeX * sizeX + sizeY * sizeY + sizeZ * sizeZ) * 0.5, 1)
         local camera = getCamera()
         local distance = (radius / math.tan(getFovY(camera) * 0.5)) * 1.3
         local forwardX, forwardY, forwardZ = localDirectionToWorld(camera, 0, 0, -1)

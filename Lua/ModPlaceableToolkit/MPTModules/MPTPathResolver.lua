@@ -143,8 +143,20 @@ function MPTPathResolver.resolveFile(rawFilename, context)
             addCandidate(candidates, seen, resolvedFilename, "gameDataHelper")
         end
     elseif string.startsWith(string.lower(raw), "data/") or string.startsWith(string.lower(raw), "datas/") then
-        local gameBasePath = context.gamePath or EditorUtils.getGameBasePath()
-        addCandidate(candidates, seen, M79Utils.joinPath(gameBasePath, raw), "gameData")
+        if context.sourceType == "basegame" then
+            local gameBasePath = context.gamePath or EditorUtils.getGameBasePath()
+            addCandidate(candidates, seen, M79Utils.joinPath(gameBasePath, raw), "gameData")
+        else
+            -- Unprefixed data/ paths inside map and mod XML files are relative
+            -- to that source root. Only explicit $data paths address the game.
+            local sourceRoot = MPTPathResolver.resolveSourceRoot(modName, context)
+            if not isBlank(sourceRoot) then
+                addCandidate(candidates, seen, M79Utils.joinPath(sourceRoot, raw), "sourceRoot")
+            end
+            if not isBlank(context.relativeBaseDirectory) then
+                addCandidate(candidates, seen, M79Utils.joinPath(context.relativeBaseDirectory, raw), "relativeBaseDirectory")
+            end
+        end
     elseif not M79Utils.isAbsolutePath(raw) then
         if not isBlank(context.relativeBaseDirectory) then
             addCandidate(candidates, seen, M79Utils.joinPath(context.relativeBaseDirectory, raw), "relativeBaseDirectory")
