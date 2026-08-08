@@ -72,13 +72,16 @@ $temporaryZipPath = $null
 
 try {
   $scriptDirectory = Split-Path -Parent $PSCommandPath
-  $defaultProjectPath = Split-Path -Parent $scriptDirectory
+  $powerShellDirectory = Split-Path -Parent $scriptDirectory
+  $defaultProjectPath = Split-Path -Parent $powerShellDirectory
 
   if ([string]::IsNullOrWhiteSpace($ModFolderPath)) {
     $ModFolderPath = Join-Path -Path $defaultProjectPath -ChildPath 'mod'
   }
 
-  $resolvedModPath = Resolve-FullPath -Path $ModFolderPath -BasePath $scriptDirectory
+  $resolvedModPath = Resolve-FullPath `
+    -Path $ModFolderPath `
+    -BasePath $powerShellDirectory
 
   if (-not (Test-Path -LiteralPath $resolvedModPath -PathType Container)) {
     throw "Der Mod-Ordner wurde nicht gefunden: '$resolvedModPath'"
@@ -100,7 +103,9 @@ try {
     $OutputFolderPath = Join-Path -Path $projectDirectory.FullName -ChildPath 'build\package'
   }
 
-  $resolvedOutputPath = Resolve-FullPath -Path $OutputFolderPath -BasePath $scriptDirectory
+  $resolvedOutputPath = Resolve-FullPath `
+    -Path $OutputFolderPath `
+    -BasePath $powerShellDirectory
   [System.IO.Directory]::CreateDirectory($resolvedOutputPath) | Out-Null
 
   $packageName = $projectDirectory.Name

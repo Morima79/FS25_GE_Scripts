@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param(
-  [string]$ToolkitPath = (Join-Path $PSScriptRoot "..\Lua\ModPlaceableToolkit"),
-  [string]$ReferenceRoot = (Join-Path $PSScriptRoot "..\Lua")
+  [string]$ToolkitPath = (Join-Path $PSScriptRoot "..\..\Lua\ModPlaceableToolkit"),
+  [string]$ReferenceRoot = (Join-Path $PSScriptRoot "..\..\Lua")
 )
 
 Set-StrictMode -Version Latest
