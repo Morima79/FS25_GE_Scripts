@@ -646,16 +646,35 @@ function MPTXmlTransaction.addMissingUniqueIds(toolkit, filename, entries)
     return true, {added = #entries, backupFilename = transaction.backupFilename, uniqueIds = assignedIds}
 end
 
-function MPTXmlTransaction.appendPendingPreplaced(toolkit, filename, uniqueIds)
-    uniqueIds = uniqueIds or {}
-    if #uniqueIds == 0 then return true, {added = 0, backupFilename = nil} end
+function MPTXmlTransaction.appendPendingPreplaced(toolkit, filename, pendingEntries)
+    pendingEntries = pendingEntries or {}
+    if #pendingEntries == 0 then return true, {added = 0, backupFilename = nil} end
+    local requests = {}
+    for _, pendingEntry in ipairs(pendingEntries) do
+        if type(pendingEntry) == "table" then
+            table.insert(requests, {
+                uniqueId = pendingEntry.uniqueId,
+                values = pendingEntry.values
+            })
+        else
+            table.insert(requests, {uniqueId = pendingEntry})
+        end
+    end
     local beforeCount = 0
     local function inspect(handleName)
         local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, handleName)
         if state == nil then return false, stateError end
-        for _, uniqueId in ipairs(uniqueIds) do
-            if state.entriesByUniqueId[uniqueId] ~= nil then
-                return false, "Pending uniqueId already exists in placeables.xml: " .. tostring(uniqueId)
+        local requestedUniqueIds = {}
+        for _, request in ipairs(requests) do
+            if isBlank(request.uniqueId) then
+                return false, "Pending preplaced entry has no uniqueId"
+            end
+            if requestedUniqueIds[request.uniqueId] then
+                return false, "Pending uniqueId was requested more than once: " .. tostring(request.uniqueId)
+            end
+            requestedUniqueIds[request.uniqueId] = true
+            if state.entriesByUniqueId[request.uniqueId] ~= nil then
+                return false, "Pending uniqueId already exists in placeables.xml: " .. tostring(request.uniqueId)
             end
         end
         return true, state
@@ -677,39 +696,68 @@ function MPTXmlTransaction.appendPendingPreplaced(toolkit, filename, uniqueIds)
             local xmlFile = XMLFile.load("mptAppendPendingPreplaced", filename)
             if xmlFile == nil then return false, "Could not load map placeables XML" end
             local ok, writeError = pcall(function()
-                for offset, uniqueId in ipairs(uniqueIds) do
+                for offset, request in ipairs(requests) do
                     local key = string.format("placeables.placeable(%d)", #currentState.entries + offset - 1)
                     xmlFile:setBool(key .. "#isPreplaced", true)
-                    xmlFile:setString(key .. "#uniqueId", uniqueId)
+                    xmlFile:setString(key .. "#uniqueId", request.uniqueId)
+                    if request.values ~= nil then
+                        MPTPlaceableMetadata.writeXml(xmlFile, key, request.values)
+                    end
                 end
                 local saveResult = xmlFile:save()
                 if saveResult == false then error("XMLFile.save returned false") end
             end)
             xmlFile:delete()
             if not ok then return false, writeError end
-            return true, #uniqueIds
+            return true, #requests
         end,
         verify = function(beforeState)
             local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, "mptPendingPreplacedResult")
             if state == nil then return false, stateError end
-            if #state.entries ~= beforeCount + #uniqueIds then return false, "Pending preplaced append changed the placeable count unexpectedly" end
+            if #state.entries ~= beforeCount + #requests then return false, "Pending preplaced append changed the placeable count unexpectedly" end
             for index, beforeEntry in ipairs(beforeState.entries) do
                 if state.entries[index] == nil or state.entries[index].snapshot ~= beforeEntry.snapshot then
                     return false, string.format("Pending preplaced append changed placeable %d", index - 1)
                 end
             end
-            for _, uniqueId in ipairs(uniqueIds) do
-                local entryValue, entryError = getUniqueStateEntry(state, uniqueId)
-                if entryValue == nil then return false, entryError end
-                if not entryValue.isPreplaced or entryValue.position ~= nil or entryValue.rotation ~= nil then
-                    return false, "Pending preplaced entry could not be verified: " .. tostring(uniqueId)
+            local verifyFile = XMLFile.load("mptPendingPreplacedValuesResult", filename)
+            if verifyFile == nil then return false, "Could not verify pending preplaced metadata" end
+            for _, request in ipairs(requests) do
+                local entryValue, entryError = getUniqueStateEntry(state, request.uniqueId)
+                if entryValue == nil then
+                    verifyFile:delete()
+                    return false, entryError
+                end
+                if not entryValue.isPreplaced
+                    or entryValue.modName ~= nil
+                    or entryValue.filename ~= nil
+                    or entryValue.position ~= nil
+                    or entryValue.rotation ~= nil then
+                    verifyFile:delete()
+                    return false, "Pending preplaced entry could not be verified: " .. tostring(request.uniqueId)
+                end
+                if request.values ~= nil then
+                    local metadataOk, metadataField = MPTPlaceableMetadata.matchesXmlValues(
+                        verifyFile,
+                        entryValue.key,
+                        request.values
+                    )
+                    if not metadataOk then
+                        verifyFile:delete()
+                        return false, string.format(
+                            "Pending preplaced metadata could not be verified for %s: %s",
+                            tostring(request.uniqueId),
+                            tostring(metadataField)
+                        )
+                    end
                 end
             end
+            verifyFile:delete()
             return true, state
         end
     })
     if not transactionOk then return false, transaction end
-    return true, {added = #uniqueIds, backupFilename = transaction.backupFilename}
+    return true, {added = #requests, backupFilename = transaction.backupFilename}
 end
 
 local function verifyFenceEntryIdentity(xmlFile, entry)

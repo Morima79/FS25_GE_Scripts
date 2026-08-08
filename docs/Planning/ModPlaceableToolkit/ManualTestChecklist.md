@@ -1428,6 +1428,47 @@ Ergebnis:
 
 ________________________________________________________________________________
 
+## T50 – Preplaced-Synchronisation vor dem Savegame-Import
+
+Status: [x] bestanden  [ ] fehlgeschlagen
+
+- [x] Auf einer Arbeitskopie sicherstellen, dass alle echten Preplaced-Scenegraph-Objekte und alle `isPreplaced`-Einträge in `placeables.xml` dieselbe vollständige `uniqueId` besitzen; `Validate Data` darf keinen `PREPLACED_*`-Befund melden.
+- [x] Ein echtes `Placeable.onCreate`-Objekt mit einer nicht in der XML vorhandenen `uniqueId` sowie gesetztem `boughtWithFarmlandOverwrite`, explizitem `canBeDeletedOverwrite="false"` und `customImageFilename` erzeugen; `Validate Data` meldet `PREPLACED_SCENE_WITHOUT_XML` und bietet die Rekonstruktion an.
+- [x] Die Rekonstruktion mit `Yes` bestätigen. Genau ein Backup und ein `isPreplaced="true"`-Eintrag mit derselben `uniqueId` sowie denselben unterstützten Metadaten werden erstellt; `filename`, `position` und `rotation` fehlen weiterhin.
+- [x] Den Scenegraph-ohne-XML-Fall wiederholen und `No` wählen. Das Scenegraph-Objekt und seine Kinder werden gelöscht, die XML bleibt unverändert und der Dialog weist auf das erforderliche Speichern der Map hin.
+- [x] Einen `isPreplaced`-XML-Eintrag ohne passendes Scenegraph-Objekt erzeugen; `Validate Data` meldet `PREPLACED_XML_WITHOUT_SCENE` und erklärt, dass eine Rekonstruktion mangels Geometrie und Transform nicht möglich ist.
+- [x] Die Löschabfrage zuerst mit `No` ablehnen; XML und Backups bleiben unverändert. Danach erneut validieren und mit `Yes` löschen; genau ein Backup entsteht und nur der verwaiste XML-Eintrag wird entfernt.
+- [x] Am Testobjekt die `uniqueId` entfernen; `Validate Data` meldet `PREPLACED_SCENE_MISSING_UNIQUE_ID` mit dem Scenegraph-Namen.
+- [x] Zwei echte Preplaced-Testobjekte mit derselben `uniqueId` versehen; `Validate Data` meldet `DUPLICATE_PREPLACED_SCENE_UNIQUE_ID`.
+- [x] Für jeden der vier Fehlerzustände `Import Savegame` starten; der Import wird vor dem Bestätigungsdialog mit den vier Befundanzahlen abgebrochen und verändert weder XML noch Scenegraph noch Backups.
+- [x] Im synchronen Ausgangszustand `Import Savegame` erneut ausführen; Vorschau, Bestätigung, Backup, Import, Dependency-Abgleich und Reload funktionieren unverändert.
+- [x] Zwischen Importvorschau und Bestätigung einen Preplaced-Synchronisationsfehler erzeugen; die zweite Prüfung bricht vor dem Schreiben ab.
+- [x] `Lua/Testing/Test.lua` ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
+- [x] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
+
+Ergebnis:
+
+- Am 2026-08-08 vollständig bestanden. Der Benutzer bestätigte alle dokumentierten Befunde, die XML-Rekonstruktion aus den Scenegraph-Benutzerattributen, beide Löschrichtungen und die Import-Sperren. Das Log zeigt die erwarteten `PREPLACED_*`-Codes, erfolgreiche Backups und Reparaturen, einen erfolgreichen Savegame-Import sowie den gezielten Abbruch bei einer nach der Importvorschau geänderten XML. Der abschliessende Smoke-Test bestand mit `32 bestanden, 0 fehlgeschlagen, 0 übersprungen`; in dessen Logabschnitt traten keine Lua-Laufzeitfehler auf.
+
+________________________________________________________________________________
+
+## T51 – Automatischer XML-Cache-Refresh vor Validate
+
+Status: [x] bestanden  [ ] fehlgeschlagen
+
+- [x] Einen `isPreplaced`-Eintrag extern aus der geöffneten Map-`placeables.xml` entfernen, ohne `Reload XML Data` anzuklicken.
+- [x] Direkt `Validate Data` ausführen; `PREPLACED_SCENE_WITHOUT_XML` wird beim ersten Lauf erkannt und die korrekte Reparatur angeboten.
+- [x] Den XML-Eintrag wieder extern ergänzen oder einen verwaisten `isPreplaced`-Eintrag hinzufügen und erneut direkt validieren; der aktuelle externe Zustand wird ohne manuellen Reload erkannt.
+- [x] Prüfen, dass vorhandene Preview-Nodes dabei weder neu aufgebaut noch gelöscht werden und ungespeicherte Preview-Transforms erhalten bleiben.
+- [x] `Lua/Testing/Test.lua` ausführen; alle `32` Smoke-Tests bestehen ohne ungeklärte Übersprünge.
+- [x] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
+
+Ergebnis:
+
+- Am 2026-08-08 vollständig bestanden. Der Benutzer bestätigte, dass externe Änderungen der geöffneten `placeables.xml` beim direkten Aufruf von `Validate Data` ohne vorgängigen manuellen Reload erkannt werden. Der anschliessende Smoke-Test bestand mit `32 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im zugehörigen Logabschnitt traten keine Lua-Laufzeitfehler auf.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich

@@ -85,6 +85,103 @@ function MPTValidation.shouldWarnMissingPreview(entry, temporaryRootPresent)
     return entry ~= nil and (entry.isPreplaced or temporaryRootPresent)
 end
 
+local function collectPreplacedSceneEntries(rootNode)
+    local sceneEntries = {}
+    local function visit(node)
+        if node == nil or node == 0 or M79Utils.toBool(getUserAttribute(node, "mptTemporary")) then
+            return
+        end
+        if getHasClassId(node, ClassIds.TRANSFORM_GROUP) then
+            if getUserAttribute(node, "onCreate") == "Placeable.onCreate" then
+                table.insert(sceneEntries, {
+                    node = node,
+                    name = getName(node),
+                    uniqueId = getUserAttribute(node, "uniqueId"),
+                    xmlFilename = getUserAttribute(node, "xmlFilename")
+                })
+            end
+            for index = 0, getNumOfChildren(node) - 1 do
+                visit(getChildAt(node, index))
+            end
+        end
+    end
+    visit(rootNode or getRootNode())
+    return sceneEntries
+end
+
+function MPTValidation.scanPreplacedSynchronization(toolkit, options)
+    options = options or {}
+    local result = {
+        matched = {},
+        xmlWithoutScene = {},
+        sceneWithoutXml = {},
+        sceneMissingUniqueId = {},
+        duplicateSceneUniqueIds = {},
+        blockingCount = 0,
+        isSynchronized = true
+    }
+    local sceneEntries = options.sceneEntries or collectPreplacedSceneEntries(options.rootNode)
+    local sceneEntriesByUniqueId = {}
+    for _, sceneEntry in ipairs(sceneEntries) do
+        if isBlank(sceneEntry.uniqueId) then
+            table.insert(result.sceneMissingUniqueId, sceneEntry)
+        else
+            local entries = sceneEntriesByUniqueId[sceneEntry.uniqueId]
+            if entries == nil then
+                entries = {}
+                sceneEntriesByUniqueId[sceneEntry.uniqueId] = entries
+            end
+            table.insert(entries, sceneEntry)
+        end
+    end
+
+    local preplacedByUniqueId = {}
+    local xmlPreplacedUniqueIds = {}
+    for _, entry in ipairs(toolkit.placeablesCache or {}) do
+        if entry.isPreplaced and not isBlank(entry.uniqueId) then
+            xmlPreplacedUniqueIds[entry.uniqueId] = true
+            if not (entry.status or {}).duplicateUniqueId then
+                preplacedByUniqueId[entry.uniqueId] = entry
+                local sceneMatches = sceneEntriesByUniqueId[entry.uniqueId]
+                if sceneMatches == nil then
+                    table.insert(result.xmlWithoutScene, entry)
+                elseif #sceneMatches == 1 then
+                    table.insert(result.matched, {entry = entry, sceneEntry = sceneMatches[1]})
+                end
+            end
+        end
+    end
+
+    for uniqueId, entries in pairs(sceneEntriesByUniqueId) do
+        if #entries > 1 then
+            table.insert(result.duplicateSceneUniqueIds, {
+                uniqueId = uniqueId,
+                sceneEntries = entries,
+                entry = preplacedByUniqueId[uniqueId]
+            })
+        elseif not xmlPreplacedUniqueIds[uniqueId] then
+            table.insert(result.sceneWithoutXml, entries[1])
+        end
+    end
+
+    result.blockingCount = #result.xmlWithoutScene
+        + #result.sceneWithoutXml
+        + #result.sceneMissingUniqueId
+        + #result.duplicateSceneUniqueIds
+    result.isSynchronized = result.blockingCount == 0
+    return result
+end
+
+function MPTValidation.formatPreplacedSynchronizationSummary(result)
+    return string.format(
+        "Preplaced Scenegraph and map XML are not synchronized: XML without Scenegraph=%d, Scenegraph without XML=%d, Scenegraph without uniqueId=%d, duplicate Scenegraph uniqueIds=%d",
+        #(result.xmlWithoutScene or {}),
+        #(result.sceneWithoutXml or {}),
+        #(result.sceneMissingUniqueId or {}),
+        #(result.duplicateSceneUniqueIds or {})
+    )
+end
+
 local function scanDependencies(toolkit, result)
     local modDescFilename = toolkit.settings.modDescFilename
     if isBlank(modDescFilename) or not fileExists(modDescFilename) then return end
@@ -126,15 +223,16 @@ end
 function MPTValidation.scan(toolkit)
     local result = {issues = {}, errors = 0, warnings = 0}
     local knownIssues = {}
-    local function getIssueKey(code, entry, issue)
+    local function getIssueKey(code, entry, issue, node)
         local identity = entry ~= nil and (entry.runtimeKey or entry.uniqueId or entry.index) or nil
         if identity == nil and issue ~= nil then
             identity = issue.runtimeKey or issue.uniqueId or issue.index
         end
+        if identity == nil and node ~= nil then identity = node end
         return tostring(code or "UNKNOWN") .. ":" .. tostring(identity or "")
     end
     local function addIssueOnce(severity, code, message, entry, node, sourceIssue)
-        local key = getIssueKey(code, entry, sourceIssue)
+        local key = getIssueKey(code, entry, sourceIssue, node)
         if knownIssues[key] then
             return false
         end
@@ -160,7 +258,7 @@ function MPTValidation.scan(toolkit)
         if status.missingUniqueId then addIssueOnce("warning", "MISSING_UNIQUE_ID", "Entry has no uniqueId", entry) end
         if status.duplicateUniqueId then addIssueOnce("error", "DUPLICATE_UNIQUE_ID", "Entry uses a duplicate uniqueId", entry) end
         if status.missingMod then addIssueOnce("error", "MISSING_MOD", "Extracted mod directory is missing", entry) end
-        if not status.previewLoaded and MPTValidation.shouldWarnMissingPreview(entry, temporaryRootPresent) then
+        if not entry.isPreplaced and not status.previewLoaded and MPTValidation.shouldWarnMissingPreview(entry, temporaryRootPresent) then
             addIssue(result, "warning", "MISSING_PREVIEW", "Placeable is not loaded in the Scenegraph", entry)
         end
         if not entry.isFence and not entry.isRiceField and status.previewLoaded and entry.sceneNode ~= nil and entityExists(entry.sceneNode) then
@@ -180,6 +278,49 @@ function MPTValidation.scan(toolkit)
                 )
                 addIssue(result, "warning", "TRANSFORM_CHANGED", message, entry, entry.sceneNode)
             end
+        end
+    end
+
+    local preplacedSynchronization = MPTValidation.scanPreplacedSynchronization(toolkit)
+    result.preplacedSynchronization = preplacedSynchronization
+    for _, entry in ipairs(preplacedSynchronization.xmlWithoutScene) do
+        addIssueOnce(
+            "error",
+            "PREPLACED_XML_WITHOUT_SCENE",
+            "Preplaced XML entry has no matching Scenegraph object: " .. tostring(entry.uniqueId),
+            entry
+        )
+    end
+    for _, sceneEntry in ipairs(preplacedSynchronization.sceneWithoutXml) do
+        addIssueOnce(
+            "error",
+            "PREPLACED_SCENE_WITHOUT_XML",
+            "Preplaced Scenegraph object has no matching isPreplaced XML entry: " .. tostring(sceneEntry.uniqueId),
+            nil,
+            sceneEntry.node,
+            sceneEntry
+        )
+    end
+    for _, sceneEntry in ipairs(preplacedSynchronization.sceneMissingUniqueId) do
+        addIssueOnce(
+            "error",
+            "PREPLACED_SCENE_MISSING_UNIQUE_ID",
+            "Preplaced Scenegraph object has no uniqueId: " .. tostring(sceneEntry.name or sceneEntry.node),
+            nil,
+            sceneEntry.node,
+            sceneEntry
+        )
+    end
+    for _, duplicate in ipairs(preplacedSynchronization.duplicateSceneUniqueIds) do
+        for _, sceneEntry in ipairs(duplicate.sceneEntries) do
+            addIssueOnce(
+                "error",
+                "DUPLICATE_PREPLACED_SCENE_UNIQUE_ID",
+                "Preplaced Scenegraph uniqueId is used by multiple objects: " .. tostring(duplicate.uniqueId),
+                duplicate.entry,
+                sceneEntry.node,
+                {uniqueId = duplicate.uniqueId, node = sceneEntry.node}
+            )
         end
     end
 
