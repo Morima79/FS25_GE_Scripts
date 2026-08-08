@@ -66,46 +66,34 @@ function MPTTest:run(name, callback)
     end
 end
 
-function MPTTest:testSaveWithoutPendingIds(toolkit)
-    local originalPending = toolkit.pendingUniqueIds
+function MPTTest:testAppendPreplacedWithoutEntries(toolkit)
     local originalLoad = XMLFile.load
     local loadCalls = 0
 
-    toolkit.pendingUniqueIds = {}
     XMLFile.load = function(...)
         loadCalls = loadCalls + 1
         return originalLoad(...)
     end
 
     local ok, err = pcall(function()
-        toolkit:saveToXML()
-        assertEqual(loadCalls, 0, "saveToXML performed XML I/O without pending IDs")
+        local appended, result = MPTXmlTransaction.appendPreplacedEntries(toolkit, "unused.xml", {})
+        assertTrue(appended, "Empty preplaced append failed")
+        assertEqual(result.added, 0, "Empty preplaced append reported added entries")
+        assertEqual(loadCalls, 0, "Empty preplaced append performed XML I/O")
     end)
 
     XMLFile.load = originalLoad
-    toolkit.pendingUniqueIds = originalPending
 
     if not ok then
         error(err, 0)
     end
 end
 
-function MPTTest:testPendingIdDeduplication(toolkit)
-    local originalPending = toolkit.pendingUniqueIds
-    toolkit.pendingUniqueIds = {}
-
-    local ok, err = pcall(function()
-        toolkit:addPendingConfigEntry("mptTestDuplicateId")
-        toolkit:addPendingConfigEntry("mptTestDuplicateId")
-        assertEqual(#toolkit.pendingUniqueIds, 1, "Duplicate pending ID was inserted")
-        assertEqual(toolkit.pendingUniqueIds[1], "mptTestDuplicateId", "Unexpected pending ID")
-    end)
-
-    toolkit.pendingUniqueIds = originalPending
-
-    if not ok then
-        error(err, 0)
-    end
+function MPTTest:testLegacyPendingSaveHookRemoved(toolkit)
+    assertTrue(toolkit.pendingUniqueIds == nil, "Legacy pending unique-ID queue is still initialized")
+    assertTrue(toolkit.saveListener == nil, "Legacy map-save listener is still registered")
+    assertTrue(toolkit.onSave == nil, "Legacy map-save callback is still available")
+    assertTrue(toolkit.saveToXML == nil, "Legacy pending save method is still available")
 end
 
 function MPTTest:testUIErrorReporting(toolkit)
@@ -184,13 +172,11 @@ function MPTTest:testDialogTextWrapping()
 end
 
 function MPTTest:testUniqueIdUsesOccupiedSceneIds(toolkit)
-    local originalPending = toolkit.pendingUniqueIds
     local originalFillPreplacedNodes = toolkit.fillPreplacedNodes
     local occupiedIds = {}
     local firstNode = createTransformGroup("MPT_Test_UniqueId")
     local secondNode = createTransformGroup("MPT_Test_UniqueId")
 
-    toolkit.pendingUniqueIds = {}
     toolkit.fillPreplacedNodes = function(_, _, preplacedNodes)
         for uniqueId, entry in pairs(occupiedIds) do
             preplacedNodes[uniqueId] = entry
@@ -208,7 +194,6 @@ function MPTTest:testUniqueIdUsesOccupiedSceneIds(toolkit)
     end)
 
     toolkit.fillPreplacedNodes = originalFillPreplacedNodes
-    toolkit.pendingUniqueIds = originalPending
     delete(firstNode)
     delete(secondNode)
 
@@ -509,7 +494,7 @@ function MPTTest:testPreplacedScenegraphIndex(toolkit)
         assertTrue(M79Utils.toBool(getUserAttribute(node, "boughtWithFarmlandOverwrite")), "Missing official preplaced boolean was not loaded from XML")
         assertTrue(getUserAttribute(node, "canBeDeletedOverwrite") == nil, "Optional preplaced canBeDeletedOverwrite was added without an XML attribute")
         assertEqual(getUserAttribute(node, "xmlFilename"), "$mapdir$/mptRuntimeTest.xml", "GIANTS preplaced xmlFilename was renamed")
-        assertTrue(getUserAttribute(node, MPTPlaceableMetadata.getUserAttributeName("customImageFilename")) == nil, "GIANTS preplaced customImageFilename received a toolkit prefix")
+        assertTrue(getUserAttribute(node, MPTPlaceableMetadata.getScenegraphUserAttributeName("customImageFilename", false)) == nil, "GIANTS preplaced customImageFilename received a toolkit prefix")
 
         entry.xmlMetadata = {
             boughtWithFarmlandOverwrite = true,
@@ -2194,18 +2179,18 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         assertTrue(M79Utils.toBool(getUserAttribute(preview, "mptTemporary")), "Preview is not marked temporary")
         assertTrue(M79Utils.toBool(getUserAttribute(preview, "mptPreviewOnly")), "Preview is not marked preview-only")
         assertEqual(MPTPreviewManager.getPreviewAttribute(preview, "sourceType"), "mod", "Preview source type differs")
-        assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("customImageFilename")), "$mapdir$/textures/mptPreviewTest.dds", "Preview customImage filename differs")
-        assertTrue(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("boughtWithFarmlandOverwrite")) == nil, "Optional boughtWithFarmlandOverwrite was added without an XML attribute")
+        assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getScenegraphUserAttributeName("customImageFilename", false)), "$mapdir$/textures/mptPreviewTest.dds", "Preview customImage filename differs")
+        assertTrue(getUserAttribute(preview, MPTPlaceableMetadata.getScenegraphUserAttributeName("boughtWithFarmlandOverwrite", false)) == nil, "Optional boughtWithFarmlandOverwrite was added without an XML attribute")
         assertTrue(not MPTPlaceableMetadata.differsFromEntry({
             sourceType = "mod",
             xmlMetadata = {
                 customImageFilename = "$mapdir$/textures/mptPreviewTest.dds"
             }
         }, preview), "Absent optional metadata was reported as a user change")
-        assertTrue(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("canBeDeletedOverwrite")) == nil, "Optional canBeDeletedOverwrite was added without an XML attribute")
-        assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("farmId")), -1, "Mod preview has no default farmId user attribute")
-        assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("displayName")), "", "Mod preview has no empty displayName user attribute")
-        assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("nameL10nKey")), "", "Mod preview has no empty nameL10nKey user attribute")
+        assertTrue(getUserAttribute(preview, MPTPlaceableMetadata.getScenegraphUserAttributeName("canBeDeletedOverwrite", false)) == nil, "Optional canBeDeletedOverwrite was added without an XML attribute")
+        assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getScenegraphUserAttributeName("farmId", false)), -1, "Mod preview has no default farmId user attribute")
+        assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getScenegraphUserAttributeName("displayName", false)), "", "Mod preview has no empty displayName user attribute")
+        assertEqual(getUserAttribute(preview, MPTPlaceableMetadata.getScenegraphUserAttributeName("nameL10nKey", false)), "", "Mod preview has no empty nameL10nKey user attribute")
         assertTrue(getUserAttribute(preview, "uniqueId") == nil, "Unprefixed preview identity attribute was retained")
         assertTrue(getUserAttribute(preview, "customImageFilename") == nil, "Unprefixed preview metadata attribute was retained")
         assertEqual(getUserAttribute(preview, "mpt02_uniqueId"), "mptLifecycleTest", "Prefixed preview identity attribute is missing")
@@ -2218,8 +2203,8 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
                 boughtWithFarmlandOverwriteExists = true
             }
         })
-        assertTrue(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("boughtWithFarmlandOverwrite")) ~= nil, "Explicit false boughtWithFarmlandOverwrite was not added to the preview")
-        assertTrue(not M79Utils.toBool(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("boughtWithFarmlandOverwrite"))), "Explicit false boughtWithFarmlandOverwrite was overwritten")
+        assertTrue(getUserAttribute(preview, MPTPlaceableMetadata.getScenegraphUserAttributeName("boughtWithFarmlandOverwrite", false)) ~= nil, "Explicit false boughtWithFarmlandOverwrite was not added to the preview")
+        assertTrue(not M79Utils.toBool(getUserAttribute(preview, MPTPlaceableMetadata.getScenegraphUserAttributeName("boughtWithFarmlandOverwrite", false))), "Explicit false boughtWithFarmlandOverwrite was overwritten")
         assertTrue(not MPTPlaceableMetadata.differsFromEntry({
             sourceType = "mod",
             xmlMetadata = {
@@ -2228,7 +2213,7 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
             }
         }, preview), "Explicit false boughtWithFarmlandOverwrite differs from the matching XML value")
         assertTrue(MPTPlaceableMetadata.differsFromEntry({sourceType = "mod", xmlMetadata = {}}, preview), "Explicit false boughtWithFarmlandOverwrite did not differ from an absent XML attribute")
-        setUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("boughtWithFarmlandOverwrite"), UserAttributeType.BOOLEAN, true)
+        setUserAttribute(preview, MPTPlaceableMetadata.getScenegraphUserAttributeName("boughtWithFarmlandOverwrite", false), UserAttributeType.BOOLEAN, true)
         assertTrue(MPTPlaceableMetadata.differsFromEntry({
             sourceType = "mod",
             xmlMetadata = {
@@ -2243,11 +2228,11 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
                 canBeDeletedOverwriteExists = true
             }
         })
-        assertTrue(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("boughtWithFarmlandOverwrite")) == nil, "Absent boughtWithFarmlandOverwrite remained in the preview")
-        assertTrue(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("canBeDeletedOverwrite")) ~= nil, "Explicit false canBeDeletedOverwrite was not added to the preview")
-        assertTrue(not M79Utils.toBool(getUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("canBeDeletedOverwrite"))), "Explicit false canBeDeletedOverwrite changed value in the preview")
+        assertTrue(getUserAttribute(preview, MPTPlaceableMetadata.getScenegraphUserAttributeName("boughtWithFarmlandOverwrite", false)) == nil, "Absent boughtWithFarmlandOverwrite remained in the preview")
+        assertTrue(getUserAttribute(preview, MPTPlaceableMetadata.getScenegraphUserAttributeName("canBeDeletedOverwrite", false)) ~= nil, "Explicit false canBeDeletedOverwrite was not added to the preview")
+        assertTrue(not M79Utils.toBool(getUserAttribute(preview, MPTPlaceableMetadata.getScenegraphUserAttributeName("canBeDeletedOverwrite", false))), "Explicit false canBeDeletedOverwrite changed value in the preview")
         assertTrue(MPTPlaceableMetadata.differsFromEntry({sourceType = "mod", xmlMetadata = {}}, preview), "Explicit false canBeDeletedOverwrite did not differ from an absent XML attribute")
-        setUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("canBeDeletedOverwrite"), UserAttributeType.BOOLEAN, true)
+        setUserAttribute(preview, MPTPlaceableMetadata.getScenegraphUserAttributeName("canBeDeletedOverwrite", false), UserAttributeType.BOOLEAN, true)
         assertTrue(MPTPlaceableMetadata.differsFromEntry({
             sourceType = "mod",
             xmlMetadata = {
@@ -2255,8 +2240,8 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
                 canBeDeletedOverwriteExists = true
             }
         }, preview), "Changed existing canBeDeletedOverwrite was not detected")
-        removeUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("canBeDeletedOverwrite"))
-        setUserAttribute(preview, MPTPlaceableMetadata.getUserAttributeName("displayName"), UserAttributeType.STRING, "Changed")
+        removeUserAttribute(preview, MPTPlaceableMetadata.getScenegraphUserAttributeName("canBeDeletedOverwrite", false))
+        setUserAttribute(preview, MPTPlaceableMetadata.getScenegraphUserAttributeName("displayName", false), UserAttributeType.STRING, "Changed")
         assertTrue(MPTPlaceableMetadata.differsFromEntry({sourceType = "mod", xmlMetadata = {}}, preview), "Changed metadata was not detected")
 
         local root = MPTPreviewManager.getTemporaryRoot()
@@ -3932,11 +3917,11 @@ function MPTTest:start()
     self.failed = 0
     self.skipped = 0
 
-    self:run("T01 save without pending IDs performs no XML I/O", function()
-        self:testSaveWithoutPendingIds(toolkit)
+    self:run("T01 empty preplaced append performs no XML I/O", function()
+        self:testAppendPreplacedWithoutEntries(toolkit)
     end)
-    self:run("T02 pending IDs are deduplicated", function()
-        self:testPendingIdDeduplication(toolkit)
+    self:run("T02 legacy pending map-save hook is absent", function()
+        self:testLegacyPendingSaveHookRemoved(toolkit)
     end)
     self:run("T03 unique IDs include occupied Scenegraph IDs", function()
         self:testUniqueIdUsesOccupiedSceneIds(toolkit)

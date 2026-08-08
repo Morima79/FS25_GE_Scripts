@@ -174,7 +174,6 @@ local function initializeToolkitState(self, isHeadless)
         windowHeight = ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT
     }
     self.mapSettingsProfiles = {}
-    self.pendingUniqueIds = {}
     self.placeablesCache = {}
     self.placeablesByUniqueId = {}
     self.placeablesByRuntimeKey = {}
@@ -352,7 +351,6 @@ function ModPlaceableToolkit.new()
 
     g_currentPlaceableToolkitDialog = self
 
-    self.saveListener = addEventListener(HookType.ON_SAVE, self.onSave, self)
     self.selectionSyncDrawListener = addDrawListener("mptScenegraphSelectionSync", self, self.updateSelectionFromScenegraph)
     self:updateSelectionFromScenegraph()
 
@@ -619,21 +617,7 @@ function ModPlaceableToolkit:onClose()
         end
     end
 
-    if #self.pendingUniqueIds > 0 then
-        MPTDialog.showYesNo("Unsaved preplaced placeables?", string.format("Do you want to save them to '%s'?", self.settings.placeablesConfigFilename), function(yes)
-            if yes then
-                self:saveToXML()
-            end
-            promptPreviewSave()
-        end)
-    else
-        promptPreviewSave()
-    end
-
-    if self.saveListener ~= nil then
-        removeEventListener(HookType.ON_SAVE, self.saveListener)
-        self.saveListener = nil
-    end
+    promptPreviewSave()
     if self.selectionSyncDrawListener ~= nil then
         removeDrawListener(self.selectionSyncDrawListener)
         self.selectionSyncDrawListener = nil
@@ -864,7 +848,7 @@ function ModPlaceableToolkit:repairPreplacedSceneXmlEntry(sceneEntry)
     end
     local values = MPTPlaceableMetadata.readPreplacedUserAttributes(node, {isPreplaced = true})
     if values == nil then return false, "Preplaced Scenegraph user attributes could not be read" end
-    return MPTXmlTransaction.appendPendingPreplaced(
+    return MPTXmlTransaction.appendPreplacedEntries(
         self,
         self.settings.placeablesConfigFilename,
         {{uniqueId = uniqueId, values = values}}
@@ -1925,10 +1909,6 @@ end
 
 function ModPlaceableToolkit:createNewUniqueId(node)
     local existingUniqueIds = self:getPreplacedConfigEntries()
-    for _, pendingUniqueId in ipairs(self.pendingUniqueIds) do
-        existingUniqueIds[pendingUniqueId] = true
-    end
-
     local sceneNodes = {}
     local duplicateNodes = {}
     local missingNodes = {}
@@ -1948,44 +1928,10 @@ function ModPlaceableToolkit:createNewUniqueId(node)
     if not string.startsWith(name, "preplaced_") then
         name = string.format("preplaced_%s", name)
     end
-    local uniqueId = Utils.getUniqueId(rootName, existingUniqueIds, name .. "_" .. #self.pendingUniqueIds)
+    local uniqueId = Utils.getUniqueId(rootName, existingUniqueIds, name .. "_0")
     setUserAttribute(node, "uniqueId", UserAttributeType.STRING, uniqueId)
 
     return uniqueId
-end
-
-function ModPlaceableToolkit:addPendingConfigEntry(uniqueId)
-    if table.find(self.pendingUniqueIds, uniqueId) ~= nil then
-        return
-    end
-
-    table.insert(self.pendingUniqueIds, uniqueId)
-end
-
-function ModPlaceableToolkit:onSave()
-    self:saveToXML()
-end
-
-function ModPlaceableToolkit:saveToXML()
-    if #self.pendingUniqueIds == 0 then
-        return
-    end
-    local pendingUniqueIds = {}
-    for _, uniqueId in ipairs(self.pendingUniqueIds) do table.insert(pendingUniqueIds, uniqueId) end
-    local saved, result = MPTXmlTransaction.appendPendingPreplaced(
-        self,
-        self.settings.placeablesConfigFilename,
-        pendingUniqueIds
-    )
-    if not saved then
-        printError("ModPlaceableToolkit: pending preplaced save aborted: " .. tostring(result))
-        return
-    end
-    for _, pendingUniqueId in ipairs(pendingUniqueIds) do
-        print(string.format("    ModPlaceableToolkit: saved preplaced placeable '%s' to map config file", pendingUniqueId))
-    end
-    table.clear(self.pendingUniqueIds)
-    self:loadPlaceablesCache()
 end
 
 function ModPlaceableToolkit:getPreplacedConfigEntries()

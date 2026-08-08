@@ -10,7 +10,6 @@ $ErrorActionPreference = "Stop"
 # These functions are invoked by GE listeners or UI callbacks. Keep this list
 # explicit so a dynamic entry point is never mistaken for dead public code.
 $dynamicReferenceAllowlist = [ordered]@{
-  "ModPlaceableToolkit.onSave"                        = "GIANTS Editor HookType.ON_SAVE callback"
   "ModPlaceableToolkit.updateSelectionFromScenegraph" = "GIANTS Editor draw-listener callback"
   "ModPlaceableToolkit.onClose"                       = "UIWindow close callback"
   "MPTUI.onSourceChanged"                             = "UIList change callback"
@@ -25,8 +24,6 @@ $dynamicReferenceAllowlist = [ordered]@{
 # public functions alive.
 $testReferenceAllowlist = [ordered]@{
   "ModPlaceableToolkit.newHeadless"                  = "Windowless GE smoke-test context"
-  "ModPlaceableToolkit.addPendingConfigEntry"        = "Legacy pending-ID smoke-test seam"
-  "MPTPlaceableMetadata.getUserAttributeName"        = "Metadata smoke-test helper"
   "MPTValidation.transformsDiffer"                   = "Transform precision smoke-test helper"
   "MPTFencePreview.readFenceData"                    = "Fence XML smoke-test helper"
   "MPTFencePreview.resolveTerrainHeight"             = "Terrain sampling smoke-test helper"

@@ -546,41 +546,6 @@ end
 
 MPTFencePreview.buildControlPoints = buildControlPoints
 
-local function translatePosition(value, move)
-    local x, y, z = M79Utils.parseVec3(value)
-    if x == nil then
-        return nil
-    end
-    return M79Utils.fmtPos(x + move.x, y + move.y, z + move.z)
-end
-
-local function transformPosition(value, move)
-    if move.originalX == nil or move.observedX == nil
-        or move.originalRotationY == nil or move.observedRotationY == nil then
-        return translatePosition(value, move)
-    end
-    local localX, localY, localZ = toWrapperLocalPosition(
-        value,
-        move.originalX,
-        move.originalY,
-        move.originalZ,
-        move.originalRotationY
-    )
-    if localX == nil then
-        return nil
-    end
-    local worldX, worldY, worldZ = toWorldPosition(
-        localX,
-        localY,
-        localZ,
-        move.observedX,
-        move.observedY,
-        move.observedZ,
-        move.observedRotationY
-    )
-    return M79Utils.fmtPos(worldX, worldY, worldZ)
-end
-
 function MPTFencePreview.stageFenceFromScene(entry, wrapper, auxiliary, includeLocked)
     if entry == nil or wrapper == nil or wrapper == 0 or not entityExists(wrapper) then
         return nil, "Fence entry or preview root is missing"
