@@ -4,6 +4,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-08
 
+- **Fixed:** Der statische Referenzcheck trennt Produktionsaufrufe von ausdrücklich freigegebenen Testexporten, erfasst auch exportierte lokale Helfer und meldet korrekte Quelldateizeilen.
 - **Added:** Die linke Toolbar zeigt den aktuellen Mapnamen ohne Präfix und fett direkt über `Data`, damit parallel geöffnete Toolkit-Fenster eindeutig unterscheidbar sind.
 - **Fixed:** Die Testfixtures legen verschachtelte Mod-Verzeichnisse stufenweise an und vergleichen abwesende optionale Metadaten bei ansonsten identischen Werten. Extern gelöschte optionale Preplaced-Metadaten werden auch dann aus dem Scenegraph entfernt, wenn im Cache noch ein älterer Direktwert vorhanden ist.
 - **Changed:** Sämtliche Einstellungen einschliesslich Fensterposition/-grösse, Dialogposition und `Jump to` werden pro Map gespeichert. Fenstergeometrie und Dialogposition bleiben dabei kompakte XML-Attribute. Vor jedem Schreiben wird der aktuelle Profilbestand erneut eingelesen, sodass zwei GE-Instanzen beim Speichern verschiedener Maps nicht mit veralteten Profillisten arbeiten.
