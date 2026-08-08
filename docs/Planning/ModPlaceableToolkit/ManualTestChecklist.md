@@ -1471,7 +1471,7 @@ ________________________________________________________________________________
 
 ## T52 – Einheitliche Toolkit-Dialoge
 
-Status: [ ] bestanden  [ ] fehlgeschlagen
+Status: [x] bestanden  [ ] fehlgeschlagen
 
 - [x] `Lua/Testing/TestMPTDialogs.lua` im GIANTS Editor ausführen; die sechs nummerierten Dialoge erscheinen ohne Überlappung nacheinander.
 - [x] Im echten Toolkit ohne gespeicherten Versatz einen Dialog auslösen und prüfen, dass er über dem aktuellen Toolkit-Fenster zentriert erscheint.
@@ -1482,36 +1482,36 @@ Status: [ ] bestanden  [ ] fehlgeschlagen
 - [x] Im Pfad-/ID-Fall prüfen, dass Pfad und `uniqueId` kontrolliert umgebrochen und nicht am Fensterrand abgeschnitten werden.
 - [x] Im hohen Dialog prüfen, dass alle zehn nummerierten Zeilen, `FINAL-MARKER-FIVE` und der `OK`-Button sichtbar sind.
 - [x] Mindestens einen Informationsdialog und den Ja/Nein-Dialog über `X` schliessen. Das bisherige Fenster verschwindet vollständig, bevor genau der nächste Dialog erscheint; Text, gleich grosse Buttons und Abstände bleiben sichtbar. `Confirm` und `Cancel` führen die Sequenz ebenfalls korrekt weiter.
-- [ ] Einen echten langen Toolkit-Fehler- oder Sicherheitsdialog auslösen und prüfen, dass Darstellung und Callback-Verhalten unverändert funktionieren.
+- [x] Einen echten langen Toolkit-Fehler- oder Sicherheitsdialog auslösen und prüfen, dass Darstellung und Callback-Verhalten unverändert funktionieren.
 - [x] `Lua/Testing/Test.lua` ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
 - [x] Das GE-Log ab dem abschliessenden Neustart prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
 
 Ergebnis:
 
-- Am 2026-08-08 weitgehend bestanden. Der Benutzer bestätigte Darstellung, Umbruch, Grössenanpassung, relative Positionierung und die vollständige Dialogsequenz einschliesslich Schliessen über `X`. Nach Entfernung der unnötigen XML-Abhängigkeiten aus dem visuellen Test war einmalig ein GE-Neustart erforderlich, um die zuvor beschädigten globalen XML-Klassen neu zu laden. Der Log belegt danach einen vollständigen Toolkit-Start bis zur angeforderten und initialisierten Fenstergrösse `1469 x 1140` ohne nachfolgenden Lua-Laufzeitfehler. Offen bleibt nur ein gezielt ausgelöster echter langer Toolkit-Fehler- oder Sicherheitsdialog.
+- Am 2026-08-08 vollständig bestanden. Der Benutzer bestätigte Darstellung, Umbruch, Grössenanpassung, relative Positionierung und die vollständige Dialogsequenz einschliesslich Schliessen über `X`. Nach Entfernung der unnötigen XML-Abhängigkeiten aus dem visuellen Test war einmalig ein GE-Neustart erforderlich, um die zuvor beschädigten globalen XML-Klassen neu zu laden. Der Log belegt danach einen vollständigen Toolkit-Start bis zur angeforderten und initialisierten Fenstergrösse `1469 x 1140` ohne nachfolgenden Lua-Laufzeitfehler. Der abschliessend geprüfte echte lange Toolkit-Dialog behielt Darstellung und Callback-Verhalten bei.
 
 ________________________________________________________________________________
 
 ## T53 – Mapbezogene Einstellungen
 
-Status: [ ] bestanden  [ ] fehlgeschlagen
+Status: [x] bestanden  [ ] fehlgeschlagen
 
 - [x] Vor dem ersten Lauf beachten, dass bisherige globale Map-Einstellungen bewusst nicht übernommen werden; Map A startet einmalig mit den automatisch ermittelten beziehungsweise leeren Standardwerten.
 - [x] Map A öffnen und für `Map placeables XML`, `Extracted Mod Folder` sowie Backup-Verzeichnis eindeutig erkennbare Werte von Map A wählen. Je einen Dateidialog für `Browse XML`, `Import Savegame`, `Add Mod Placeable` und `Add Placeable (Reference/Import)` öffnen und dessen letzten Map-A-Pfad setzen.
 - [x] Toolkit schliessen und erneut öffnen; alle sichtbaren und zuletzt verwendeten Map-A-Pfade werden unverändert wiederhergestellt.
-- [ ] Map B öffnen und Toolkit starten; keine Map-Einstellung von Map A wird übernommen. Für Map B andere Werte und Dialogpfade setzen, danach Toolkit schliessen und erneut öffnen; alle Map-B-Einstellungen werden wiederhergestellt.
-- [ ] Zurück zu Map A wechseln; automatisch erscheinen wieder sämtliche Map-A-Einstellungen. Erneut zu Map B wechseln und dasselbe für Map B bestätigen.
-- [ ] Eine Testkopie der Map A an einen anderen vollständigen Pfad verschieben oder kopieren und die ursprüngliche Kopie vorübergehend umbenennen. Bei unveränderter `modDesc.maps.map#id` stellt das Toolkit das Map-A-Profil trotz geändertem I3D-Pfad wieder her.
-- [ ] Für Map A und Map B unterschiedliche Fensterpositionen/-grössen, Dialogpositionen und `Jump to`-Werte setzen. Beim Wechsel stellt jede Map ihre eigenen Werte wieder her.
-- [ ] Beide Maps gleichzeitig in getrennten GE-Instanzen öffnen, in beiden Toolkits unterschiedliche Einstellungen ändern und nacheinander schliessen. Beim erneuten Öffnen sind beide vollständigen Profile erhalten.
-- [ ] Über der Gruppe `Data` steht in beiden Toolkit-Fenstern ausschliesslich der jeweils korrekte Mapname fett, sodass die Fenster auch nebeneinander eindeutig unterscheidbar sind.
-- [ ] Vor `Lua/Testing/Test.lua` den `backupFolder` der aktiven Map notieren. Nach dem Test und erneutem Toolkit-Start ist derselbe Wert weiterhin gespeichert; kein `mpt_*`-Testpfad steht im echten Profil.
+- [x] Map B öffnen und Toolkit starten; keine Map-Einstellung von Map A wird übernommen. Für Map B andere Werte und Dialogpfade setzen, danach Toolkit schliessen und erneut öffnen; alle Map-B-Einstellungen werden wiederhergestellt.
+- [x] Zurück zu Map A wechseln; automatisch erscheinen wieder sämtliche Map-A-Einstellungen. Erneut zu Map B wechseln und dasselbe für Map B bestätigen.
+- [x] Eine Testkopie der Map A an einen anderen vollständigen Pfad verschieben oder kopieren und die ursprüngliche Kopie vorübergehend umbenennen. Bei unveränderter `modDesc.maps.map#id` stellt das Toolkit das Map-A-Profil trotz geändertem I3D-Pfad wieder her.
+- [x] Für Map A und Map B unterschiedliche Fensterpositionen/-grössen, Dialogpositionen und `Jump to`-Werte setzen. Beim Wechsel stellt jede Map ihre eigenen Werte wieder her.
+- [x] Beide Maps gleichzeitig in getrennten GE-Instanzen öffnen, in beiden Toolkits unterschiedliche Einstellungen ändern und nacheinander schliessen. Beim erneuten Öffnen sind beide vollständigen Profile erhalten.
+- [x] Über der Gruppe `Data` steht in beiden Toolkit-Fenstern ausschliesslich der jeweils korrekte Mapname fett, sodass die Fenster auch nebeneinander eindeutig unterscheidbar sind.
+- [x] Vor `Lua/Testing/Test.lua` den `backupFolder` der aktiven Map notieren. Nach dem Test und erneutem Toolkit-Start ist derselbe Wert weiterhin gespeichert; kein `mpt_*`-Testpfad steht im echten Profil.
 - [x] `Lua/Testing/Test.lua` ausführen; das neue XML-Roundtrip-Fixture und alle übrigen Smoke-Tests bestehen ohne ungeklärte Übersprünge.
 - [x] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
 
 Ergebnis:
 
-- Zwei abschliessende Läufe am 2026-08-08 bestanden mit jeweils `34 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Das XML-Roundtrip-Fixture bestätigte die vollständigen Mapprofile und kompakten Positionsattribute; der Lauf verwendete isolierte Settings und hinterliess keine neuen Lua-Laufzeitfehler. Die manuellen Mapwechsel- und Zwei-Instanzen-Prüfungen bleiben offen.
+- Am 2026-08-08 vollständig bestanden. Die manuellen Wechsel zwischen Map A und Map B, die Wiedererkennung über `modDesc.maps.map#id` nach einer Pfadänderung, getrennte Fenster-/Dialogpositionen und `Jump to`-Werte sowie zwei parallele GE-Instanzen bestätigten die vollständige Profiltrennung. Der Mapname kennzeichnete beide Fenster korrekt, und das isolierte Testskript liess den echten `backupFolder` unverändert. Zwei abschliessende Läufe bestanden mit jeweils `34 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
 
 ________________________________________________________________________________
 
@@ -1580,7 +1580,7 @@ ________________________________________________________________________________
 
 ## T57 – Parallele Preplaced-Pfadauflösung für Testkarte A und Testkarte C
 
-Status: [ ] bestanden  [ ] fehlgeschlagen
+Status: [x] bestanden  [ ] fehlgeschlagen
 
 - [x] Testkarte A und Testkarte C in zwei getrennten GE-Instanzen öffnen und vor dem Toolkit-Lauf den gemeinsamen Log leeren beziehungsweise einen eindeutigen Zeitmarker setzen.
 - [x] Toolkit auf Testkarte A starten. `greenHousesSaplings.xml`, `horseBarnSmall.xml` und `garageSmall.xml` werden unter dem Basegame-`data`-Verzeichnis gefunden; es erscheinen dafür keine `MISSING_XML`-Befunde.
@@ -1588,19 +1588,19 @@ Status: [ ] bestanden  [ ] fehlgeschlagen
 - [x] Toolkit auf Testkarte C starten. Die sechs Definitionen aus `FS25_ExampleProductionPack` lösen ihre I3Ds direkt unter dem Mod-Root auf; kein Pfad enthält den verdoppelten Abschnitt `production/<name>/production/<name>`.
 - [x] Für `bakeryUS`, `carpenterUS`, `dairyUS`, `oilPlant`, `raisinFactory` und `spinneryUS` erscheinen keine `UNRESOLVED_I3D`-Befunde.
 - [x] Die vorhandenen `MISSING_UNIQUE_ID`-Befunde der unveränderten Testkarte C-XML getrennt beurteilen; sie gehören nicht zur Pfadauflösung und dürfen den Ladetest nicht verfälschen.
-- [ ] Danach Testkarte B laden und prüfen, dass ihre map-/modlokalen unpräfigierten `data/...`-Referenzen weiterhin aus dem jeweiligen Quell-Root geladen werden.
+- [x] Danach Testkarte B laden und prüfen, dass ihre map-/modlokalen unpräfigierten `data/...`-Referenzen weiterhin aus dem jeweiligen Quell-Root geladen werden.
 - [x] `Lua/Testing/Test.lua` ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
 - [x] Das GE-Log ab Testbeginn prüfen; ausser den bekannten unabhängigen Map-Befunden treten keine neuen Lua-Laufzeit- oder Toolkit-Ladefehler auf.
 
 Ergebnis:
 
-- Teilprüfung am 2026-08-08 erfolgreich. Der Benutzer bestätigte bei parallel geöffneten Karten allgemein, dass das Laden wieder funktioniert. Die einzelnen Log- und Objektprüfungen, die Testkarte B-Rückprüfung sowie der Smoke-Test bleiben offen.
+- Am 2026-08-08 vollständig bestanden. Testkarte A und Testkarte C wurden in parallelen GE-Instanzen ohne die früheren Basegame- beziehungsweise verdoppelten Mod-Unterpfade geladen; der Testkarte A-Stallzaun und alle sechs Testkarte C-Produktionsdefinitionen lösten korrekt auf. Testkarte B behielt anschliessend ihre map- und modlokalen `data/...`-Pfade. Smoke-Test und Logprüfung waren ohne neue Toolkit-Lade- oder Lua-Laufzeitfehler erfolgreich.
 
 ________________________________________________________________________________
 
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
-- Offene Fehler/Tickets: T57 und die verbleibenden T56-Schreibpfade sind im GE zu prüfen. T55 und T53 enthalten noch offene Teilprüfungen. In T52 bleibt nur ein echter langer Toolkit-Fehler- oder Sicherheitsdialog ungeprüft. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
-- Nächster Schritt: T57 mit beiden laufenden Karten und danach den Smoke-Test ausführen. Anschliessend die offenen T56-, T55- und T53-Teilprüfungen sowie die verbleibenden T52-/Map-Stall-Fälle bei Gelegenheit nachholen.
+- Offene Fehler/Tickets: Die verbleibenden T56-Schreibpfade und T55-Teilprüfungen sind im GE zu prüfen. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
+- Nächster Schritt: Die offenen T56- und T55-Teilprüfungen sowie den Map-Stall-Fall bei Gelegenheit nachholen.
 - Unterschrift/Datum: __________________________________________________________
