@@ -752,8 +752,8 @@ function ModPlaceableToolkit:loadPlaceablesCache(options)
                 })
                 if resolvedXml ~= nil then
                     cachedTitle = MPTPathResolver.resolveModDescTitleFromSource(resolvedXml)
-                    modTitleCache[entry.modName] = cachedTitle or false
                 end
+                modTitleCache[entry.modName] = cachedTitle or false
             end
             entry.fallbackDisplayName = cachedTitle ~= false and cachedTitle or nil
         end
@@ -1645,7 +1645,6 @@ function ModPlaceableToolkit:syncSelectedFromUI()
     end
     M79Utils.selectAndRefresh(node)
     local result, err, _, savedMessage = self:updateSelectedModPlaceableInXml()
-    self:loadPlaceablesCache()
     if err == nil then
         self:setUIStatus(savedMessage or "Selected preview synchronized")
     else
@@ -1731,9 +1730,31 @@ function ModPlaceableToolkit:promptAddMissingUniqueIds(messagePrefix)
     return true
 end
 
-function ModPlaceableToolkit:indexPreplacedSceneNodes(options)
+local function getPreplacedSceneEntry(node, insideTemporary)
+    if node == nil or node == 0 or insideTemporary
+        or not getHasClassId(node, ClassIds.TRANSFORM_GROUP) then
+        return nil
+    end
+    local callback = getUserAttribute(node, "onCreate")
+    local uniqueId = getUserAttribute(node, "uniqueId")
+    local xmlFilename = getUserAttribute(node, "xmlFilename")
+    if callback ~= "Placeable.onCreate"
+        and string.isNilOrWhitespace(uniqueId)
+        and string.isNilOrWhitespace(xmlFilename) then
+        return nil
+    end
+    return {
+        node = node,
+        callback = callback,
+        uniqueId = uniqueId,
+        xmlFilename = xmlFilename
+    }
+end
+
+function ModPlaceableToolkit:indexPreplacedSceneNodes(options, sceneEntries)
     options = options or {}
-    local sceneEntries = {}
+    local hasCollectedSceneEntries = sceneEntries ~= nil
+    sceneEntries = sceneEntries or {}
     local sceneEntriesByUniqueId = {}
     local sceneEntriesByFilename = {}
     local nextUniqueIdCandidate = {}
@@ -1763,27 +1784,15 @@ function ModPlaceableToolkit:indexPreplacedSceneNodes(options)
     end
     local function visit(node)
         if node == nil or node == 0 or M79Utils.toBool(getUserAttribute(node, "mptTemporary")) then return end
-        if getHasClassId(node, ClassIds.TRANSFORM_GROUP) then
-            local callback = getUserAttribute(node, "onCreate")
-            local uniqueId = getUserAttribute(node, "uniqueId")
-            local xmlFilename = getUserAttribute(node, "xmlFilename")
-            if callback == "Placeable.onCreate"
-                or not string.isNilOrWhitespace(uniqueId)
-                or not string.isNilOrWhitespace(xmlFilename) then
-                local sceneEntry = {
-                    node = node,
-                    callback = callback,
-                    uniqueId = uniqueId,
-                    xmlFilename = xmlFilename
-                }
-                table.insert(sceneEntries, sceneEntry)
-                appendIndexed(sceneEntriesByUniqueId, uniqueId, sceneEntry)
-                appendIndexed(sceneEntriesByFilename, getFilenameKey(xmlFilename), sceneEntry)
-            end
-        end
+        local sceneEntry = getPreplacedSceneEntry(node, false)
+        if sceneEntry ~= nil then table.insert(sceneEntries, sceneEntry) end
         for i = 0, getNumOfChildren(node) - 1 do visit(getChildAt(node, i)) end
     end
-    visit(getRootNode())
+    if not hasCollectedSceneEntries then visit(getRootNode()) end
+    for _, sceneEntry in ipairs(sceneEntries) do
+        appendIndexed(sceneEntriesByUniqueId, sceneEntry.uniqueId, sceneEntry)
+        appendIndexed(sceneEntriesByFilename, getFilenameKey(sceneEntry.xmlFilename), sceneEntry)
+    end
 
     local usedNodes = {}
     for _, entry in ipairs(self.placeablesCache or {}) do
@@ -1841,7 +1850,11 @@ function ModPlaceableToolkit:refreshPreviewNodeIndex(options)
         entry.status.previewLoaded = false
         entry.sceneNode = nil
     end
-    local previewNodes = MPTPreviewManager.collectPreviewNodes()
+    local sceneEntries = {}
+    local previewNodes = MPTPreviewManager.collectPreviewNodes(function(node, insideTemporary)
+        local sceneEntry = getPreplacedSceneEntry(node, insideTemporary)
+        if sceneEntry ~= nil then table.insert(sceneEntries, sceneEntry) end
+    end)
     MPTPreviewManager.remapPreviewRuntimeKeys(self.placeablesByUniqueId, previewNodes)
     for _, preview in ipairs(previewNodes) do
         local node = preview.node
@@ -1877,7 +1890,7 @@ function ModPlaceableToolkit:refreshPreviewNodeIndex(options)
             end
         end
     end
-    self:indexPreplacedSceneNodes(options)
+    self:indexPreplacedSceneNodes(options, sceneEntries)
     MPTDebugRenderer.invalidate(self)
 end
 
