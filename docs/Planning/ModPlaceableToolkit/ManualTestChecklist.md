@@ -1512,9 +1512,28 @@ Ergebnis:
 
 ________________________________________________________________________________
 
+## T54 – Zugeklappte Zaun-Nodes im Toolkit-Tree
+
+Status: [x] bestanden  [ ] fehlgeschlagen
+
+- [x] Eine Map mit normalen Zäunen und mindestens einem Stallzaun öffnen und das Toolkit starten.
+- [x] Prüfen, dass jeder normale `[FENCE]`-Eintrag initial zugeklappt ist und seine Fencepoints erst nach manuellem Aufklappen sichtbar werden.
+- [x] Prüfen, dass jeder vollständige `[STALL]`-Eintrag mit Stallzaun initial zugeklappt ist; nach dem Aufklappen bleibt sein untergeordneter `Fence`-Node normal erreichbar.
+- [x] Einen normalen Zaun und einen Stallzaun manuell aufklappen; Fencepoints lassen sich weiterhin auswählen und synchronisieren korrekt mit dem Scenegraph.
+- [x] Einen reinen Tree-Refresh und danach `Reload XML Data` auslösen: Der Tree-Refresh kann den Joint-Punkt wiederherstellen; nach dem vollständigen Preview-Neuaufbau selektiert `Reload XML Data` bewusst nur den zugehörigen Zaun beziehungsweise Stall.
+- [x] Auf der grossen Map kontrollieren, dass die über 300 Placeables ohne automatisch aufgeklappte Zaunpunkte übersichtlich geladen werden.
+- [x] `Lua/Testing/Test.lua` ausführen; das Tree-Fixture und alle übrigen Smoke-Tests bestehen ohne ungeklärte Übersprünge.
+- [x] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
+
+Ergebnis:
+
+- Am 2026-08-08 vollständig bestanden. Normale Zäune und vollständige Stall-Nodes werden auf der Map mit über 300 Placeables korrekt zugeklappt. Auswahl und Scenegraph-Synchronisierung funktionieren; der sichere Rückfall auf Zaun beziehungsweise Stall nach `Reload XML Data` wurde als beabsichtigt bestätigt. Smoke-Test und GE-Log waren erfolgreich. Die zusätzlich beobachteten Fehler standen laut Benutzer nicht mit den zu- oder aufgeklappten Nodes in Zusammenhang.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
 - Offene Fehler/Tickets: T53 ist noch mit zwei Maps und einer verschobenen Map-Testkopie zu prüfen. In T52 bleibt nur ein echter langer Toolkit-Fehler- oder Sicherheitsdialog ungeprüft. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
-- Nächster Schritt: T53 vollständig und danach den Smoke-Test ausführen. Den verbleibenden echten T52-Toolkit-Dialog und den Map-Stall-Fall nachholen, sobald sich geeignete Testfälle ergeben.
+- Nächster Schritt: T53 vollständig prüfen. Den verbleibenden echten T52-Toolkit-Dialog und den Map-Stall-Fall nachholen, sobald sich geeignete Testfälle ergeben.
 - Unterschrift/Datum: __________________________________________________________
