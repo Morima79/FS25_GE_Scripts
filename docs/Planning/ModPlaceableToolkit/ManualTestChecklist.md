@@ -1469,9 +1469,32 @@ Ergebnis:
 
 ________________________________________________________________________________
 
+## T52 – Einheitliche Toolkit-Dialoge
+
+Status: [ ] bestanden  [ ] fehlgeschlagen
+
+- [x] `Lua/Testing/TestMPTDialogs.lua` im GIANTS Editor ausführen; die sechs nummerierten Dialoge erscheinen ohne Überlappung nacheinander.
+- [x] Im echten Toolkit ohne gespeicherten Versatz einen Dialog auslösen und prüfen, dass er über dem aktuellen Toolkit-Fenster zentriert erscheint.
+- [x] Im visuellen Test den ersten Dialog verschieben; alle weiteren Dialoge der Sequenz öffnen mit demselben relativen Versatz zum simulierten Toolkit-Fenster.
+- [x] Danach das Toolkit-Skript neu starten, dessen Hauptfenster verschieben und prüfen, dass der nächste echte Toolkit-Dialog mit dem gespeicherten Versatz über dem aktuellen Hauptfenster erscheint.
+- [x] Prüfen, dass alle Informationsdialoge dieselbe Breite verwenden und ihre Höhe passend zum Inhalt wächst.
+- [x] In den Fällen mit Absätzen und langem Fliesstext prüfen, dass sämtliche Zeilen einschliesslich der genannten Abschlussmarkierungen sichtbar bleiben.
+- [x] Im Pfad-/ID-Fall prüfen, dass Pfad und `uniqueId` kontrolliert umgebrochen und nicht am Fensterrand abgeschnitten werden.
+- [x] Im hohen Dialog prüfen, dass alle zehn nummerierten Zeilen, `FINAL-MARKER-FIVE` und der `OK`-Button sichtbar sind.
+- [x] Mindestens einen Informationsdialog und den Ja/Nein-Dialog über `X` schliessen. Das bisherige Fenster verschwindet vollständig, bevor genau der nächste Dialog erscheint; Text, gleich grosse Buttons und Abstände bleiben sichtbar. `Confirm` und `Cancel` führen die Sequenz ebenfalls korrekt weiter.
+- [ ] Einen echten langen Toolkit-Fehler- oder Sicherheitsdialog auslösen und prüfen, dass Darstellung und Callback-Verhalten unverändert funktionieren.
+- [x] `Lua/Testing/Test.lua` ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
+- [x] Das GE-Log ab dem abschliessenden Neustart prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
+
+Ergebnis:
+
+- Am 2026-08-08 weitgehend bestanden. Der Benutzer bestätigte Darstellung, Umbruch, Grössenanpassung, relative Positionierung und die vollständige Dialogsequenz einschliesslich Schliessen über `X`. Nach Entfernung der unnötigen XML-Abhängigkeiten aus dem visuellen Test war einmalig ein GE-Neustart erforderlich, um die zuvor beschädigten globalen XML-Klassen neu zu laden. Der Log belegt danach einen vollständigen Toolkit-Start bis zur angeforderten und initialisierten Fenstergrösse `1469 x 1140` ohne nachfolgenden Lua-Laufzeitfehler. Offen bleibt nur ein gezielt ausgelöster echter langer Toolkit-Fehler- oder Sicherheitsdialog.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Keine bekannten funktionalen Fehler; ausschliesslich der Map-Stall-Fall ist mangels Testobjekt noch ungeprüft.
-- Nächster Schritt: Den Map-Stall-Fall nachholen, sobald ein geeignetes Testobjekt verfügbar ist.
+- Offene Fehler/Tickets: Keine bekannten funktionalen Fehler; in T52 bleibt nur ein echter langer Toolkit-Fehler- oder Sicherheitsdialog ungeprüft. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
+- Nächster Schritt: Den verbleibenden echten T52-Toolkit-Dialog und den Map-Stall-Fall nachholen, sobald sich geeignete Testfälle ergeben.
 - Unterschrift/Datum: __________________________________________________________
