@@ -4,6 +4,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-08
 
+- **Changed:** Der reale GE-Nachtest bestätigte die Totcode-Bereinigung, gemeinsame Preview-/Preplaced-Indexierung und T56 mit `34 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im relevanten Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
 - **Changed:** Preview- und Preplaced-Neuindexierung teilen einen vollständigen Scenegraph-Durchlauf. Ausserdem entfallen ein doppelter Cache-Reload nach `Sync Selected` und wiederholte fehlgeschlagene Modtitel-Auflösungen für denselben Mod.
 - **Removed:** Nicht mehr erreichbare Zaun-Transformhelfer sowie die seit dem atomaren Sofortspeichern unbenutzte Pending-ID-Queue mit Map-Save-Hook wurden entfernt. Der weiterhin aktive atomare Preplaced-Reparaturpfad erhielt eine neutrale Bezeichnung.
 - **Fixed:** Der statische Referenzcheck trennt Produktionsaufrufe von ausdrücklich freigegebenen Testexporten, erfasst auch exportierte lokale Helfer und meldet korrekte Quelldateizeilen.

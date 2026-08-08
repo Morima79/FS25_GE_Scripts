@@ -1560,21 +1560,21 @@ ________________________________________________________________________________
 
 ## T56 – boughtWithFarmlandOverwrite über die Toolbar verwalten
 
-Status: [ ] bestanden  [ ] fehlgeschlagen
+Status: [x] bestanden  [ ] fehlgeschlagen
 
 - [x] Toolkit öffnen und prüfen, dass der Abschnitt `boughtWithFarmlandOverwrite` direkt zwischen `Delete Selected Object` und `canBeDeletedOverwrite` erscheint; keine Schaltfläche oder Beschriftung ist abgeschnitten.
-- [ ] Je ein normales und ein echtes Preplaced-Placeable ohne `boughtWithFarmlandOverwrite` auswählen. Die Checkbox zeigt keinen erfundenen XML-Standardwert; erst `Add / Update Attribute` erzeugt das Attribut.
-- [ ] Bei beiden Placeables nacheinander explizites `false` und `true` mit `Add / Update Attribute` speichern. XML und korrekt präfigiertes beziehungsweise unpräfigiertes Scenegraph-Benutzerattribut enthalten denselben Wert.
-- [ ] Bei beiden Placeables `Delete Attribute` ausführen. Das Attribut fehlt danach vollständig in XML und Scenegraph; andere Metadaten bleiben erhalten.
-- [ ] Beim echten Preplaced-Placeable prüfen, dass keine `position` oder `rotation` erzeugt beziehungsweise verändert wird.
-- [ ] Für jede schreibende Aktion werden Backup, Statuszeile und Konsolenausgabe erzeugt; Fehlermeldungen erscheinen höchstens einmal.
+- [x] Je ein normales und ein echtes Preplaced-Placeable ohne `boughtWithFarmlandOverwrite` auswählen. Die Checkbox zeigt keinen erfundenen XML-Standardwert; erst `Add / Update Attribute` erzeugt das Attribut.
+- [x] Bei beiden Placeables nacheinander explizites `false` und `true` mit `Add / Update Attribute` speichern. XML und korrekt präfigiertes beziehungsweise unpräfigiertes Scenegraph-Benutzerattribut enthalten denselben Wert.
+- [x] Bei beiden Placeables `Delete Attribute` ausführen. Das Attribut fehlt danach vollständig in XML und Scenegraph; andere Metadaten bleiben erhalten.
+- [x] Beim echten Preplaced-Placeable prüfen, dass keine `position` oder `rotation` erzeugt beziehungsweise verändert wird.
+- [x] Für jede schreibende Aktion werden Backup, Statuszeile und Konsolenausgabe erzeugt; Fehlermeldungen erscheinen höchstens einmal.
 - [x] Toolkit mehrmals schliessen und öffnen. Angeforderte und initialisierte Fenstergrösse bleiben identisch, und der zusätzliche Abschnitt verursacht keine fortlaufende Vergrösserung.
-- [ ] `Lua/Testing/Test.lua` ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
-- [ ] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
+- [x] `Lua/Testing/Test.lua` ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
+- [x] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
 
 Ergebnis:
 
-- Offen. Implementierung und automatisiertes Fixture sind vorbereitet; die visuelle und reale GE-Prüfung steht noch aus.
+- Am 2026-08-08 vollständig bestanden. Fehlendes Attribut, explizites `false` und `true` sowie vollständiges Entfernen wurden bei einem normalen und einem echten Preplaced-Placeable bestätigt. XML- und Scenegraph-Werte, Preplaced-Transformschutz, Backups, Status und Konsolenausgabe waren korrekt; Fenstergrösse und Toolbar blieben stabil. Der abschliessende Smoke-Test bestand mit `34 bestanden, 0 fehlgeschlagen, 0 übersprungen`, und im relevanten GE-Log traten keine neuen Lua-Laufzeitfehler auf.
 
 ________________________________________________________________________________
 
@@ -1601,6 +1601,6 @@ ________________________________________________________________________________
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Die verbleibenden T56-Schreibpfade und T55-Teilprüfungen sind im GE zu prüfen. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
-- Nächster Schritt: Die offenen T56- und T55-Teilprüfungen sowie den Map-Stall-Fall bei Gelegenheit nachholen.
+- Offene Fehler/Tickets: Die verbleibenden T55-Teilprüfungen sind im GE zu prüfen. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
+- Nächster Schritt: Die offenen T55-Teilprüfungen sowie den Map-Stall-Fall bei Gelegenheit nachholen.
 - Unterschrift/Datum: __________________________________________________________
