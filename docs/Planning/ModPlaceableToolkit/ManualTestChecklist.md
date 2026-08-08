@@ -1539,9 +1539,9 @@ Status: [ ] bestanden  [ ] fehlgeschlagen
 - [x] `Reload XML Data` ausführen und prüfen, dass die zuvor 41 fehlgeschlagenen Mod-Placeables geladen werden; insbesondere `farmStableDE`, `farmShedDE02`, `agrariaHall` und `bunkerSilo` kontrollieren.
 - [x] Prüfen, dass die beiden Stallzäune der zuvor fehlgeschlagenen `farmStableDE`-Placeables ebenfalls geladen werden.
 - [x] `Validate Data` ausführen; es erscheinen keine `UNRESOLVED_I3D`, `MISSING_PREVIEW`, `FENCE_SEGMENT_CHAIN_BROKEN` oder `HUSBANDRY_FENCE_SEGMENT_CHAIN_BROKEN` aus dem bisherigen Lauf.
-- [ ] Im Ladebericht erscheinen für `hedges01.xml` und `hedges02.xml` keine Meldungen `has no panels`; die Hecken-Geometrie ist sichtbar.
-- [ ] `Validate Data` meldet für die unveränderten Placeables 158 und 302–305 keine nur durch ±90-Grad-Rundung ausgelösten `TRANSFORM_CHANGED`-Warnungen.
-- [ ] Die grossen Hecken-, Wiesen- und Stallzäune im Toolkit-Tree stichprobenweise aufklappen; getrennte Läufe besitzen getrennte gesperrte Randpunkte, während echte Verbindungen weiterhin als Joint bearbeitbar sind.
+- [x] Im Ladebericht erscheinen für `hedges01.xml` und `hedges02.xml` keine Meldungen `has no panels`; die Hecken-Geometrie ist sichtbar.
+- [x] `Validate Data` meldet für die unveränderten Placeables 158 und 302–305 keine nur durch ±90-Grad-Rundung ausgelösten `TRANSFORM_CHANGED`-Warnungen.
+- [x] Die grossen Hecken-, Wiesen- und Stallzäune im Toolkit-Tree stichprobenweise aufklappen; getrennte Läufe besitzen getrennte gesperrte Randpunkte, während echte Verbindungen weiterhin als Joint bearbeitbar sind.
 - [ ] Einen normalen zusammenhängenden Joint verschieben, die Vorschau aktualisieren und die Änderung wieder zurücksetzen; das bestehende Zaunverhalten bleibt erhalten.
 - [x] Ohne eigene Änderungen `Reload XML Data` erneut ausführen; es erscheint keine Abfrage mit `48 changed metadata set(s)`.
 - [ ] Stichprobenweise je einen XML-Eintrag ohne, mit `boughtWithFarmlandOverwrite="false"` und mit `boughtWithFarmlandOverwrite="true"` prüfen: Im Scenegraph fehlt das Attribut beziehungsweise ist ausdrücklich `false` oder `true`.
@@ -1555,9 +1555,29 @@ Ergebnis:
 
 ________________________________________________________________________________
 
+## T56 – boughtWithFarmlandOverwrite über die Toolbar verwalten
+
+Status: [ ] bestanden  [ ] fehlgeschlagen
+
+- [x] Toolkit öffnen und prüfen, dass der Abschnitt `boughtWithFarmlandOverwrite` direkt zwischen `Delete Selected Object` und `canBeDeletedOverwrite` erscheint; keine Schaltfläche oder Beschriftung ist abgeschnitten.
+- [ ] Je ein normales und ein echtes Preplaced-Placeable ohne `boughtWithFarmlandOverwrite` auswählen. Die Checkbox zeigt keinen erfundenen XML-Standardwert; erst `Add / Update Attribute` erzeugt das Attribut.
+- [ ] Bei beiden Placeables nacheinander explizites `false` und `true` mit `Add / Update Attribute` speichern. XML und korrekt präfigiertes beziehungsweise unpräfigiertes Scenegraph-Benutzerattribut enthalten denselben Wert.
+- [ ] Bei beiden Placeables `Delete Attribute` ausführen. Das Attribut fehlt danach vollständig in XML und Scenegraph; andere Metadaten bleiben erhalten.
+- [ ] Beim echten Preplaced-Placeable prüfen, dass keine `position` oder `rotation` erzeugt beziehungsweise verändert wird.
+- [ ] Für jede schreibende Aktion werden Backup, Statuszeile und Konsolenausgabe erzeugt; Fehlermeldungen erscheinen höchstens einmal.
+- [x] Toolkit mehrmals schliessen und öffnen. Angeforderte und initialisierte Fenstergrösse bleiben identisch, und der zusätzliche Abschnitt verursacht keine fortlaufende Vergrösserung.
+- [ ] `Lua/Testing/Test.lua` ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
+- [ ] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
+
+Ergebnis:
+
+- Offen. Implementierung und automatisiertes Fixture sind vorbereitet; die visuelle und reale GE-Prüfung steht noch aus.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
-- Offene Fehler/Tickets: T55 ist auf Mindenerwald im GE zu prüfen. T53 ist noch mit zwei Maps und einer verschobenen Map-Testkopie zu prüfen. In T52 bleibt nur ein echter langer Toolkit-Fehler- oder Sicherheitsdialog ungeprüft. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
-- Nächster Schritt: T55 auf Mindenerwald ausführen. Danach T53 vollständig prüfen und die verbleibenden T52-/Map-Stall-Fälle bei Gelegenheit nachholen.
+- Offene Fehler/Tickets: T56 ist im GE zu prüfen. T55 und T53 enthalten noch offene Teilprüfungen. In T52 bleibt nur ein echter langer Toolkit-Fehler- oder Sicherheitsdialog ungeprüft. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
+- Nächster Schritt: T56 im GE ausführen. Danach die offenen T55- und T53-Teilprüfungen sowie die verbleibenden T52-/Map-Stall-Fälle bei Gelegenheit nachholen.
 - Unterschrift/Datum: __________________________________________________________

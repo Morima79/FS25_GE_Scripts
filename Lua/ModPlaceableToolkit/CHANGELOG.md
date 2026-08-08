@@ -4,6 +4,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-08
 
+- **Added:** Eigener Toolbar-Abschnitt für `boughtWithFarmlandOverwrite` direkt zwischen `Delete Selected Object` und `canBeDeletedOverwrite`. Checkbox sowie `Add / Update Attribute` und `Delete Attribute` verwalten den optionalen Drei-Zustandswert transaktional an Scenegraph-Node und XML-Eintrag.
+- **Changed:** Die Toolbar ist breit genug für die vollständige Bezeichnung `boughtWithFarmlandOverwrite`; die Mindestbreite der Pfadfelder bleibt unverändert geschützt.
 - **Fixed:** `Jump to` fokussiert bei einem Zaun- oder Hecken-Preview-Root dessen Anker am ersten Segmentstart statt der Bounding-Box aller Segmente. Dadurch springt die Kamera bei über die ganze Map verteilten Heckenläufen nicht mehr zur weit entfernten Gesamtmitte.
 - **Changed:** `boughtWithFarmlandOverwrite` verwendet wie `canBeDeletedOverwrite` einen optionalen Drei-Zustands-Wert. Fehlt das XML-Attribut, wird beim Laden kein Scenegraph-Benutzerattribut und insbesondere kein angenommener Standardwert `true` erzeugt; explizites `false` und `true` bleiben erhalten.
 - **Fixed:** Unveränderte Mindenerwald-Vorschauen ohne `boughtWithFarmlandOverwrite` werden beim Reload nicht mehr fälschlich als geänderte Metadatensätze erkannt.
