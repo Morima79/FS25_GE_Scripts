@@ -1555,6 +1555,7 @@ Status: [ ] bestanden  [ ] fehlgeschlagen
 Ergebnis:
 
 - Teilprüfung am 2026-08-08 erfolgreich. Der Log bestätigt `375 geladen, 0 vorhanden, 0 fehlgeschlagen`, `8` geladene Stallzäune ohne Fehler und `137` dynamische Teile ohne Fehler. Die alten Segmentkettenbefunde fehlen. Der Smoke-Test bestand mit `33 bestanden, 0 fehlgeschlagen, 1` erwartetem Skip, weil die Benutzer-Vorschauen geladen blieben. Der anschliessende Reload bestätigte zudem, dass die falsche Meldung über 48 geänderte Metadatensätze nicht mehr erscheint. `Jump to` fokussierte beide über die Map verteilten Hecken-Previews korrekt an ihrem ersten Segmentstart. Offen ist der Nachlauf für die fünf Rundungswarnungen der Transformvalidierung und die stichprobenweise Kontrolle der drei optionalen `boughtWithFarmlandOverwrite`-Zustände.
+- Die damals erwarteten gesperrten Randpunkte getrennter normaler Zaunläufe werden durch T58 gezielt abgelöst. Stallzaun-Randpunkte bleiben weiterhin gesperrt.
 
 ________________________________________________________________________________
 
@@ -1595,6 +1596,52 @@ Status: [x] bestanden  [ ] fehlgeschlagen
 Ergebnis:
 
 - Am 2026-08-08 vollständig bestanden. BigFarmOnZielonka und Elmcreek wurden in parallelen GE-Instanzen ohne die früheren Basegame- beziehungsweise verdoppelten Mod-Unterpfade geladen; der BigFarm-Stallzaun und alle sechs Elmcreek-Produktionsdefinitionen lösten korrekt auf. Mindenerwald behielt anschliessend ihre map- und modlokalen `data/...`-Pfade. Smoke-Test und Logprüfung waren ohne neue Toolkit-Lade- oder Lua-Laufzeitfehler erfolgreich.
+
+________________________________________________________________________________
+
+## T58 – Gates an getrennten normalen Zaunzügen
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+- [x] Mindenerwald laden und für `placeablec171c323edc4bbd30a201730f8a9d47a` die normale Zaunvorschau neu aufbauen.
+- [x] `gate_024` (`GATE_1_5m`) am Ende seines Zaunzugs und das räumlich isolierte `gate_025` (`GATE_2m`) jeweils als vollständige Einheit auswählen. `gate_013` und `gate_047` dienen als bereits beidseitig verbundene Vergleichsfälle.
+- [x] Im Toolkit-Tree prüfen, dass jedes editierbare Gate genau einmal als `gate_###` erscheint und seine beiden räumlich überlappenden `gatePoint_*` dort nicht zusätzlich angeboten werden.
+- [x] `gate_024` und `gate_025` abwechselnd im Toolkit-Tree und im Scenegraph auswählen; die Gegenstelle folgt jeweils demselben vollständigen Gate. Einen reinen Tree-Refresh ausführen und die Gate-Auswahl erneut kontrollieren.
+- [x] Beide Gates nacheinander verschieben und um Y drehen; `Update Fence Preview` ausführen und prüfen, dass Geometrie und beide Endpunkte starr zusammenbleiben.
+- [x] Skalierung, X-/Z-Neigung und die Änderung nur eines Gate-Endpunkts versuchen; die bestehenden Schutzpfade müssen weiterhin greifen.
+- [x] Einen normalen offenen Endpunkt an einer inneren Lücke verschieben und prüfen, dass nur die zugehörige Segmentseite aktualisiert wird.
+- [-] Bei einem Stallzaun mit getrennten Läufen prüfen, dass dessen Lückengrenzen weiterhin gesperrt bleiben.
+- [x] `Save Selected Changes` für eines der Gates ausführen, XML-Diff und Backup kontrollieren und danach `Reload XML Data` ausführen.
+- [x] `Lua/Testing/Test.lua` ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
+- [x] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
+
+Ergebnis:
+
+- Am 2026-08-08 vollständig bestanden. Getrennte normale Zaunzüge, offene Endpunkte, isolierte und angebundene Gates, Tree-/Scenegraph-Synchronisierung, starre Gate-Transformationen, Schutzpfade, atomarer Save, Backup und Reload wurden auf Mindenerwald bestätigt. Der abschliessende Smoke-Test bestand nach vollständigem Toolkit-Neustart mit `34 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im relevanten Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
+
+________________________________________________________________________________
+
+## T59 – Bewegliche Gates in Stallzäunen
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+- [x] Mindenerwald laden und `placeable360210cb082e36b695fa7ec0f897835a` neu aufbauen. Dessen räumlich abgesetztes `GATE_4m`-Segment muss im Toolkit-Tree genau einmal als vollständiges `gate_001` erscheinen, nicht als zwei gesperrte oder überlappende `gatePoint_*`.
+- [x] `placeableeff6e01b78f032571f46e517b065e8f6` neu aufbauen. Dessen `GATE4m` endet nur 1 mm vor dem Folgesegment und muss innerhalb der 1-cm-Topologietoleranz genau einmal als vollständiges `gate_002` erscheinen.
+- [x] Auch die übrigen realen Stallzaun-Gates kontrollieren: `gate_006` und `gate_052` von `placeabledbdae37d5bdcf69b4ec6f5c80126bbb2` sowie `gate_017` von `placeable533d8cb13d064c5c3ffae0835ebec659` erscheinen jeweils genau einmal als vollständige Gate-Einheit.
+- [x] Das Gate im Toolkit-Tree und im Scenegraph abwechselnd auswählen; beide Ansichten folgen derselben vollständigen Gate-Einheit.
+- [x] Das Gate verschieben und um Y drehen; beide Gatepunkte bleiben starr zusammen, Breite und Höhe bleiben erhalten.
+- [x] Skalierung sowie X-/Z-Neigung versuchen; die bestehenden Schutzpfade setzen beziehungsweise verwerfen diese Änderungen.
+- [x] Einen reinen Stallzaun-Start- oder -Endpunkt verschieben; er wird auf seine gespeicherte Position zurückgesetzt.
+- [x] Die übrigen räumlich getrennten Stallzaun-Laufgrenzen bleiben gesperrt; nur das vollständige Gate ist trotz seiner Lücke beweglich.
+- [x] Den internen Stallzaun-Root verschieben; er wird zurückgesetzt. Anschliessend das Stallgebäude verschieben und bestätigen, dass der gesamte Stallzaun einschliesslich Gate mitfolgt.
+- [x] `Update Fence Preview`, `Save Selected Changes` und `Reload XML Data` ausführen; Gatepositionen werden atomar gespeichert und nach dem Reload identisch wiederhergestellt.
+- [x] An einem toleriert verbundenen Gate Änderungen offen lassen, danach einen anderen Stall speichern und anschliessend Reload beziehungsweise Clear ausführen. Ohne echte externe XML-Änderung darf nicht mehr `Fence point coordinates changed externally; reload before saving` erscheinen.
+- [x] `Lua/Testing/Test.lua` ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
+- [x] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
+
+Ergebnis:
+
+- Am 2026-08-08 vollständig bestanden. Alle fünf realen Stallzaun-Gates, Auswahl, starre Verschiebung/Y-Rotation, Schutzpfade, gesperrte Laufgrenzen, Stall-Root und stallgebundene Gesamtbewegung wurden bestätigt. Die erste offene Änderung konnte vor dem Löschen erfolgreich gespeichert werden; der korrigierte Konfliktschutz erzeugte keine falsche Meldung über extern geänderte Koordinaten. Der abschliessende Smoke-Test bestand nach vollständigem Toolkit-Neustart mit `34 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im relevanten Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
 
 ________________________________________________________________________________
 

@@ -196,6 +196,15 @@ local function positionsMatch(a, b)
         and math.abs(az - bz) < 0.001
 end
 
+local function topologyPositionsMatch(a, b)
+    local ax, ay, az = M79Utils.parseVec3(a)
+    local bx, by, bz = M79Utils.parseVec3(b)
+    return ax ~= nil and bx ~= nil
+        and math.abs(ax - bx) < 0.01
+        and math.abs(ay - by) < 0.01
+        and math.abs(az - bz) < 0.01
+end
+
 local function vectorMatches(ax, ay, az, bx, by, bz)
     return ax ~= nil and bx ~= nil
         and math.abs(ax - bx) < 0.001
@@ -421,26 +430,26 @@ function MPTFencePreview.getWholeFenceMove(wrapper, auxiliary, segmentChainValid
     }, nil
 end
 
-local function positionKey(value)
-    local x, y, z = M79Utils.parseVec3(value)
-    if x == nil then
-        return nil
-    end
-    return string.format("%.3f|%.3f|%.3f", x, y, z)
-end
-
 local function buildControlPoints(segments, fenceData, runtimeKey, options)
     options = options or {}
     local allowOpenEnds = options.allowOpenEnds == true
     local allowGatePoints = options.allowGatePoints == true
-    local endpointCounts = {}
+    local endpoints = {}
     for _, segment in ipairs(segments) do
         for _, value in ipairs({segment.start, segment["end"]}) do
-            local key = positionKey(value)
-            if key ~= nil then
-                endpointCounts[key] = (endpointCounts[key] or 0) + 1
+            if M79Utils.parseVec3(value) ~= nil then
+                table.insert(endpoints, value)
             end
         end
+    end
+    local function getEndpointCount(value)
+        local count = 0
+        for _, endpoint in ipairs(endpoints) do
+            if topologyPositionsMatch(value, endpoint) then
+                count = count + 1
+            end
+        end
+        return count
     end
 
     local points = {}
@@ -453,6 +462,8 @@ local function buildControlPoints(segments, fenceData, runtimeKey, options)
             isGatePoint = isGatePoint == true,
             position = value,
             xmlPosition = value,
+            beforeXmlPosition = beforeIndex ~= nil and segments[beforeIndex]["end"] or nil,
+            afterXmlPosition = afterIndex ~= nil and segments[afterIndex].start or nil,
             beforeSegmentIndex = beforeIndex,
             afterSegmentIndex = afterIndex,
             editable = editable == true,
@@ -462,30 +473,43 @@ local function buildControlPoints(segments, fenceData, runtimeKey, options)
 
     if #segments > 0 then
         local firstData = fenceData[segments[1].id]
-        addPoint("start", segments[1].start, nil, 1, allowOpenEnds, firstData ~= nil and firstData.class == "FenceGate")
+        local firstIsGate = firstData ~= nil and firstData.class == "FenceGate"
+        addPoint("start", segments[1].start, nil, 1, allowOpenEnds or allowGatePoints and firstIsGate, firstIsGate)
     end
     for segmentIndex = 1, #segments - 1 do
         local segment = segments[segmentIndex]
         local nextSegment = segments[segmentIndex + 1]
         local data = fenceData[segment.id]
         local nextData = fenceData[nextSegment.id]
-        local connected = positionsMatch(segment["end"], nextSegment.start)
-        local key = positionKey(segment["end"])
-        local isGatePoint = (data ~= nil and data.class == "FenceGate") or (nextData ~= nil and nextData.class == "FenceGate")
+        local connected = topologyPositionsMatch(segment["end"], nextSegment.start)
+        local endPointCount = getEndpointCount(segment["end"])
+        local startPointCount = getEndpointCount(nextSegment.start)
+        local endIsGate = data ~= nil and data.class == "FenceGate"
+        local nextIsGate = nextData ~= nil and nextData.class == "FenceGate"
+        local isGatePoint = endIsGate or connected and nextIsGate
         local editable = connected
-            and key ~= nil
-            and endpointCounts[key] == 2
+            and endPointCount == 2
             and data ~= nil
             and nextData ~= nil
             and (allowGatePoints or not isGatePoint)
-        addPoint(editable and "joint" or "locked", segment["end"], segmentIndex, connected and segmentIndex + 1 or nil, editable, isGatePoint)
+        -- One XML block may contain several disconnected fence runs. For a
+        -- normal fence, every unambiguous run boundary is another open end.
+        local endEditable = editable or (not connected
+            and endPointCount == 1
+            and data ~= nil
+            and (endIsGate and allowGatePoints or not endIsGate and allowOpenEnds))
+        addPoint(endEditable and (connected and "joint" or "end") or "locked", segment["end"], segmentIndex, connected and segmentIndex + 1 or nil, endEditable, isGatePoint)
         if not connected then
-            addPoint("start", nextSegment.start, nil, segmentIndex + 1, false, nextData ~= nil and nextData.class == "FenceGate")
+            local startEditable = startPointCount == 1
+                and nextData ~= nil
+                and (nextIsGate and allowGatePoints or not nextIsGate and allowOpenEnds)
+            addPoint(startEditable and "start" or "locked", nextSegment.start, nil, segmentIndex + 1, startEditable, nextIsGate)
         end
     end
     if #segments > 0 then
         local lastData = fenceData[segments[#segments].id]
-        addPoint("end", segments[#segments]["end"], #segments, nil, allowOpenEnds, lastData ~= nil and lastData.class == "FenceGate")
+        local lastIsGate = lastData ~= nil and lastData.class == "FenceGate"
+        addPoint("end", segments[#segments]["end"], #segments, nil, allowOpenEnds or allowGatePoints and lastIsGate, lastIsGate)
     end
 
     if allowGatePoints then
@@ -802,6 +826,12 @@ local function createControlPointNodes(wrapper, points, segments, fenceData, def
         MPTPreviewManager.setPreviewAttribute(pointNode, "runtimeKey", point.runtimeKey)
         setUserAttribute(pointNode, "mptFenceOriginalPosition", UserAttributeType.STRING, point.position)
         setUserAttribute(pointNode, "mptFenceXmlPosition", UserAttributeType.STRING, point.xmlPosition)
+        if point.beforeXmlPosition ~= nil then
+            setUserAttribute(pointNode, "mptFenceBeforeXmlPosition", UserAttributeType.STRING, point.beforeXmlPosition)
+        end
+        if point.afterXmlPosition ~= nil then
+            setUserAttribute(pointNode, "mptFenceAfterXmlPosition", UserAttributeType.STRING, point.afterXmlPosition)
+        end
         if point.beforeSegmentIndex ~= nil then
             setUserAttribute(pointNode, "mptFenceSegmentBefore", UserAttributeType.INTEGER, point.beforeSegmentIndex)
         end
@@ -1251,7 +1281,7 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
 
     local controlPoints = buildControlPoints(segments, fenceData, runtimeKey, {
         allowOpenEnds = not options.auxiliary,
-        allowGatePoints = not options.auxiliary
+        allowGatePoints = true
     })
     createControlPointNodes(wrapper, controlPoints, segments, fenceData, definition)
     if options.auxiliary then
@@ -1506,6 +1536,8 @@ function MPTFencePreview.restoreControlPoints(entry, wrapper, auxiliary)
                 isGatePoint = getName(node):sub(1, 10) == "gatePoint_",
                 position = originalPosition,
                 xmlPosition = xmlPosition,
+                beforeXmlPosition = getUserAttribute(node, "mptFenceBeforeXmlPosition") or xmlPosition,
+                afterXmlPosition = getUserAttribute(node, "mptFenceAfterXmlPosition") or xmlPosition,
                 beforeSegmentIndex = getUserAttribute(node, "mptFenceSegmentBefore"),
                 afterSegmentIndex = getUserAttribute(node, "mptFenceSegmentAfter"),
                 gateSegmentIndex = getUserAttribute(node, "mptFenceGateSegment"),
@@ -1643,9 +1675,17 @@ end
 function MPTFencePreview.markPointsSaved(points)
     for _, point in ipairs(points or {}) do
         point.xmlPosition = point.position
+        if point.beforeSegmentIndex ~= nil then point.beforeXmlPosition = point.position end
+        if point.afterSegmentIndex ~= nil then point.afterXmlPosition = point.position end
         point.wholeFenceMovePending = false
         if point.node ~= nil and entityExists(point.node) then
             setUserAttribute(point.node, "mptFenceXmlPosition", UserAttributeType.STRING, point.xmlPosition)
+            if point.beforeSegmentIndex ~= nil then
+                setUserAttribute(point.node, "mptFenceBeforeXmlPosition", UserAttributeType.STRING, point.beforeXmlPosition)
+            end
+            if point.afterSegmentIndex ~= nil then
+                setUserAttribute(point.node, "mptFenceAfterXmlPosition", UserAttributeType.STRING, point.afterXmlPosition)
+            end
             setUserAttribute(point.node, "mptFenceWholeMovePending", UserAttributeType.BOOLEAN, false)
         end
     end

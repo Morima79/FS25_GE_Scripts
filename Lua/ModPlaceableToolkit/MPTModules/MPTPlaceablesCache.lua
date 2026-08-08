@@ -34,8 +34,8 @@ end
 
 local function validateFenceSegments(result, entry, segments, label, code)
     -- A single XML block may contain several spatially separate fence runs.
-    -- Their boundaries are handled as locked points by MPTFencePreview; only
-    -- malformed coordinates make the segment data unsafe to transform.
+    -- Their boundaries are handled by MPTFencePreview; only malformed
+    -- coordinates make the segment data unsafe to transform.
     local valid = true
     for segmentIndex, segment in ipairs(segments) do
         local startX = M79Utils.parseVec3(segment.start)

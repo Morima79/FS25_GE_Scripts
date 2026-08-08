@@ -1562,7 +1562,7 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(0)#start", "10 0 0")
         xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(0)#end", "12 0 0")
         xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(0)#id", "panel")
-        xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(1)#start", "12 0 0")
+        xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(1)#start", "12.001 0 0")
         xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(1)#end", "14 0 0")
         xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(1)#id", "panel")
         local wholeFenceKey = "placeables.placeable(2)"
@@ -1621,6 +1621,13 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         husbandryEntry.husbandryFenceControlPoints = MPTFencePreview.buildControlPoints(husbandryEntry.husbandryFenceSegments, {
             panel = {class = "FenceSegment"}
         }, husbandryEntry.runtimeKey .. ":husbandryFence")
+        assertTrue(
+            husbandryEntry.husbandryFenceControlPoints[2].beforeXmlPosition ~= nil
+                and husbandryEntry.husbandryFenceControlPoints[2].afterXmlPosition ~= nil,
+            "Loaded MPTFencePreview predates side-specific XML origins; restart the toolkit script before testing"
+        )
+        assertEqual(husbandryEntry.husbandryFenceControlPoints[2].beforeXmlPosition, "12 0 0", "Husbandry point lost the preceding XML coordinate")
+        assertEqual(husbandryEntry.husbandryFenceControlPoints[2].afterXmlPosition, "12.001 0 0", "Husbandry point lost the following XML coordinate")
         husbandryEntry.husbandryFenceControlPoints[2].position = "12.500 0.000 0.000"
         local husbandrySaved, husbandryResult = toolkit:saveFencePointsToXml(husbandryEntry, true)
         assertTrue(husbandrySaved, "Husbandry fence-point save failed: " .. tostring(husbandryResult))
@@ -2899,8 +2906,8 @@ function MPTTest:testPhase4UIModel(toolkit)
         end
         self.children[tostring(item)] = nil
     end
-    function tree:appendItem(_, parent)
-        local item = {id = self.nextId}
+    function tree:appendItem(label, parent)
+        local item = {id = self.nextId, label = label}
         self.nextId = self.nextId + 1
         local parentKey = tostring(parent)
         self.children[parentKey] = self.children[parentKey] or {}
@@ -2955,7 +2962,41 @@ function MPTTest:testPhase4UIModel(toolkit)
     local restoredPoint = ui.itemToFencePoint[tostring(tree.selectedItem)]
     assertTrue(restoredPoint ~= nil, "Tree refresh restored no selected fence point")
     assertEqual(restoredPoint.index, 1, "Tree refresh restored the wrong fence point")
+    assertTrue(ui:selectFromScenegraph("placeable:3", "placeable:3", 1), "Scenegraph fencepoint could not be selected in the toolkit tree")
+    assertEqual(tree.selectedItem, ui.fencePointItems["placeable:3#1"], "Scenegraph selection marked the wrong fencepoint item")
     delete(fencePointNode)
+
+    local fenceGateNode = createTransformGroup("gate_024")
+    local fenceGateStart = createTransformGroup("gatePoint_025_joint")
+    local fenceGateEnd = createTransformGroup("gatePoint_026_end")
+    link(fenceGateNode, fenceGateStart)
+    link(fenceGateNode, fenceGateEnd)
+    setUserAttribute(fenceGateNode, "mptFenceGateControl", UserAttributeType.BOOLEAN, true)
+    setUserAttribute(fenceGateNode, "mptFenceGateSegment", UserAttributeType.INTEGER, 24)
+    MPTPreviewManager.setPreviewAttribute(fenceGateNode, "runtimeKey", "placeable:3:husbandryFence")
+    for pointIndex, pointNode in ipairs({fenceGateStart, fenceGateEnd}) do
+        setUserAttribute(pointNode, "mptFencePoint", UserAttributeType.BOOLEAN, true)
+        setUserAttribute(pointNode, "mptFencePointIndex", UserAttributeType.INTEGER, pointIndex + 24)
+        setUserAttribute(pointNode, "mptFenceGateSegment", UserAttributeType.INTEGER, 24)
+        MPTPreviewManager.setPreviewAttribute(pointNode, "runtimeKey", "placeable:3:husbandryFence")
+    end
+    owner.placeablesCache[4].fenceControlPoints = {
+        {runtimeKey = "placeable:3:husbandryFence", index = 25, name = "gatePoint_025_joint", editable = true, node = fenceGateStart, gateNode = fenceGateNode, gateSegmentIndex = 24, gatePartnerPointIndex = 26},
+        {runtimeKey = "placeable:3:husbandryFence", index = 26, name = "gatePoint_026_end", editable = true, node = fenceGateEnd, gateNode = fenceGateNode, gateSegmentIndex = 24, gatePartnerPointIndex = 25}
+    }
+    ui.selectedRuntimeKey = "placeable:3"
+    ui.selectedFencePointRuntimeKey = nil
+    ui.selectedFencePointIndex = nil
+    ui.selectedFenceGateRuntimeKey = "placeable:3"
+    ui.selectedFenceGateSegmentIndex = 24
+    ui:refreshWidgets(false, true)
+    local fenceGateItem = ui.fenceGateItems["placeable:3#gate#24"]
+    assertTrue(fenceGateItem ~= nil, "Complete gate was not added to the toolkit tree")
+    assertEqual(fenceGateItem.label, "gate_024", "Toolkit gate label differs from the Scenegraph gate")
+    assertEqual(#tree.children[tostring(ui.entryRootItems["placeable:3"])], 1, "Toolkit tree still exposes both overlapping gate points")
+    assertEqual(tree.selectedItem, fenceGateItem, "Tree refresh did not restore the complete gate selection")
+    ui:onPlaceableChanged()
+    assertEqual(owner.restoredScenegraphNode, fenceGateNode, "Toolkit gate selection did not select the complete Scenegraph gate")
 
     local preplacedParent = createTransformGroup("MPT_UI_PreplacedParent")
     local preplacedA = createTransformGroup("MPT_UI_PreplacedA")
@@ -3012,8 +3053,6 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertEqual(tree.selectedItem, ui.entryRootItems["placeable:5"], "Scenegraph selection marked the wrong toolkit entry")
     assertTrue(not ui.boughtWithFarmlandOverwriteCheckbox:getValue(), "boughtWithFarmlandOverwrite checkbox did not reflect the selected Scenegraph attribute")
     assertTrue(ui.canBeDeletedOverwriteCheckbox:getValue(), "canBeDeletedOverwrite checkbox did not reflect the selected Scenegraph attribute")
-    assertTrue(ui:selectFromScenegraph("placeable:3", "placeable:3", 1), "Scenegraph fencepoint could not be selected in the toolkit tree")
-    assertEqual(tree.selectedItem, ui.fencePointItems["placeable:3#1"], "Scenegraph selection marked the wrong fencepoint item")
     assertTrue(ui:selectFromScenegraph(nil, nil, nil, preplacedParent), "Scenegraph parent could not be selected in the toolkit tree")
     assertEqual(tree.selectedItem, parentItem, "Scenegraph parent selection marked the wrong toolkit group")
 
@@ -3043,6 +3082,11 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertEqual(resolvedFenceRuntimeKey, "placeable:3", "Fencepoint selection resolved the wrong toolkit entry")
     assertEqual(resolvedPointRuntimeKey, "placeable:3", "Fencepoint selection lost its runtime key")
     assertEqual(resolvedPointIndex, 7, "Fencepoint selection lost its point index")
+    local resolvedGateRuntimeKey, _, _, resolvedGateSegmentIndex = toolkit.getToolkitSelectionTarget(selectionContext, fenceGateStart)
+    assertEqual(resolvedGateRuntimeKey, "placeable:3", "Gate-point selection resolved the wrong toolkit entry")
+    assertEqual(resolvedGateSegmentIndex, 24, "Gate-point selection did not resolve the complete gate")
+    assertTrue(ui:selectFromScenegraph("placeable:3", nil, nil, nil, 24), "Scenegraph gate could not be selected in the toolkit tree")
+    assertEqual(tree.selectedItem, ui.fenceGateItems["placeable:3#gate#24"], "Scenegraph gate selection marked the wrong toolkit item")
 
     ui.selectedUniqueId = "fenceSelection"
     ui.selectedRuntimeKey = "placeable:3"
@@ -3053,9 +3097,11 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertTrue(selectionContext.selectedPlaceableRuntimeKey == nil, "Cleared GE selection retained the blue fence selection")
     assertTrue(ui.selectedRuntimeKey == nil, "Cleared GE selection retained the UI placeable selection")
     assertTrue(ui.selectedFencePointRuntimeKey == nil and ui.selectedFencePointIndex == nil, "Cleared GE selection retained the fence-point selection")
+    assertTrue(ui.selectedFenceGateRuntimeKey == nil and ui.selectedFenceGateSegmentIndex == nil, "Cleared GE selection retained the fence-gate selection")
 
     delete(previewWrapper)
     delete(fencePoint)
+    delete(fenceGateNode)
     delete(preplacedParent)
 end
 
@@ -3711,11 +3757,47 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
         {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
         {id = "panel", start = "2 0 0", ["end"] = "4 0 0"},
         {id = "gate", start = "4 0 0", ["end"] = "6 0 0"}
-    }, fenceData, "placeable:husbandryFence")
+    }, fenceData, "placeable:husbandryFence", {
+        allowGatePoints = true
+    })
     assertTrue(not husbandryPoints[1].editable, "Husbandry-fence start point must remain locked")
     assertTrue(husbandryPoints[2].editable, "Husbandry inner panel junction should remain editable")
-    assertTrue(not husbandryPoints[3].editable, "Husbandry gate junction must remain locked")
-    assertTrue(not husbandryPoints[4].editable, "Husbandry-fence end point must remain locked")
+    assertTrue(husbandryPoints[3].editable, "Husbandry gate junction should be editable as part of the complete gate")
+    assertTrue(husbandryPoints[4].editable, "Husbandry gate endpoint should be editable as part of the complete gate")
+    assertEqual(husbandryPoints[3].gateSegmentIndex, 3, "Husbandry gate start has no complete-gate link")
+    assertEqual(husbandryPoints[4].gateSegmentIndex, 3, "Husbandry gate end has no complete-gate link")
+    local husbandryOnlyGatePoints = MPTFencePreview.buildControlPoints({
+        {id = "gate", start = "0 0 0", ["end"] = "2 0 0"}
+    }, fenceData, "placeable:husbandryOnlyGate", {
+        allowGatePoints = true
+    })
+    assertTrue(husbandryOnlyGatePoints[1].editable and husbandryOnlyGatePoints[2].editable, "Complete husbandry gate inherited the fence-boundary lock")
+    assertEqual(husbandryOnlyGatePoints[1].gateSegmentIndex, 1, "Complete husbandry gate start has no gate link")
+    assertEqual(husbandryOnlyGatePoints[2].gateSegmentIndex, 1, "Complete husbandry gate end has no gate link")
+    local disconnectedHusbandryGatePoints = MPTFencePreview.buildControlPoints({
+        {id = "gate", start = "0 0 0", ["end"] = "4 0 0"},
+        {id = "panel", start = "4.344 0 0", ["end"] = "8 0 0"},
+        {id = "panel", start = "8 0 0", ["end"] = "10 0 0"}
+    }, fenceData, "placeable:disconnectedHusbandryGate", {
+        allowGatePoints = true
+    })
+    assertTrue(disconnectedHusbandryGatePoints[1].editable and disconnectedHusbandryGatePoints[2].editable, "Disconnected husbandry gate was locked")
+    assertEqual(disconnectedHusbandryGatePoints[1].gateSegmentIndex, 1, "Disconnected husbandry gate start has no gate link")
+    assertEqual(disconnectedHusbandryGatePoints[2].gateSegmentIndex, 1, "Disconnected husbandry gate end has no gate link")
+    assertTrue(not disconnectedHusbandryGatePoints[3].editable, "Non-gate husbandry run boundary became editable")
+    assertTrue(disconnectedHusbandryGatePoints[4].editable, "Connected husbandry panel junction became locked")
+    assertTrue(not disconnectedHusbandryGatePoints[5].editable, "Husbandry fence end became editable")
+    local tolerantHusbandryGatePoints = MPTFencePreview.buildControlPoints({
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "gate", start = "2 0 0", ["end"] = "6 0 0"},
+        {id = "panel", start = "6.001 0 0", ["end"] = "8 0 0"}
+    }, fenceData, "placeable:tolerantHusbandryGate", {
+        allowGatePoints = true
+    })
+    assertEqual(#tolerantHusbandryGatePoints, 4, "One-millimetre husbandry gate transition created a separate run")
+    assertTrue(tolerantHusbandryGatePoints[2].editable and tolerantHusbandryGatePoints[3].editable, "One-millimetre husbandry gate transition was locked")
+    assertEqual(tolerantHusbandryGatePoints[2].gateSegmentIndex, 2, "Tolerant husbandry gate start has no gate link")
+    assertEqual(tolerantHusbandryGatePoints[3].gateSegmentIndex, 2, "Tolerant husbandry gate end has no gate link")
     local husbandryWrapper = createTransformGroup("MPT_HusbandryLockedPointResetWrapper")
     local husbandryStartNode = createTransformGroup("MPT_HusbandryLockedStart")
     link(husbandryWrapper, husbandryStartNode)
@@ -3740,8 +3822,29 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
         allowOpenEnds = true,
         allowGatePoints = true
     })
-    assertEqual(#interrupted, 4, "Interrupted fence must expose both locked boundary points")
-    assertTrue(not interrupted[2].editable and not interrupted[3].editable, "Interrupted fence boundaries must remain locked")
+    assertEqual(#interrupted, 4, "Interrupted fence must expose both run boundary points")
+    assertTrue(interrupted[2].editable and interrupted[3].editable, "Normal-fence run boundaries must remain editable open ends")
+    assertEqual(interrupted[2].name, "fencePoint_002_end", "First interrupted run did not receive an end point")
+    assertEqual(interrupted[3].name, "fencePoint_003_start", "Second interrupted run did not receive a start point")
+
+    local interruptedGatePoints = MPTFencePreview.buildControlPoints({
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "gate", start = "2 0 0", ["end"] = "4 0 0"},
+        {id = "panel", start = "8 0 0", ["end"] = "9 0 0"},
+        {id = "gate", start = "10 0 0", ["end"] = "12 0 0"},
+        {id = "panel", start = "20 0 0", ["end"] = "22 0 0"}
+    }, fenceData, "placeable:interruptedGates", {
+        allowOpenEnds = true,
+        allowGatePoints = true
+    })
+    assertEqual(#interruptedGatePoints, 9, "Interrupted gate fixture has an unexpected control-point count")
+    assertTrue(interruptedGatePoints[2].editable and interruptedGatePoints[3].editable, "Gate at a run end was not kept editable")
+    assertEqual(interruptedGatePoints[2].gateSegmentIndex, 2, "Run-end gate start has no gate-segment link")
+    assertEqual(interruptedGatePoints[3].gatePartnerPointIndex, 2, "Run-end gate end has the wrong partner")
+    assertEqual(interruptedGatePoints[5].name, "fencePoint_005_end", "Run end before an isolated gate was misclassified as a gate point")
+    assertTrue(interruptedGatePoints[6].editable and interruptedGatePoints[7].editable, "Isolated gate was not kept editable")
+    assertEqual(interruptedGatePoints[6].gatePartnerPointIndex, 7, "Isolated gate start has the wrong partner")
+    assertEqual(interruptedGatePoints[7].gatePartnerPointIndex, 6, "Isolated gate end has the wrong partner")
 
     local anchor = MPTFencePreview.getFenceAnchor({
         {id = "panel", start = "20 1 30", ["end"] = "22 1 30"}

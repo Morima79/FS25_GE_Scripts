@@ -803,7 +803,7 @@ function MPTXmlTransaction.verifyFenceGroups(xmlFile, groups, persisted)
                 if not xmlFile:hasProperty(key) or xmlFile:getString(key .. "#id") ~= beforeSegment.id then
                     return false, tostring(group.entry.runtimeKey) .. ": The previous fence segment changed"
                 end
-                local expected = persisted and point.position or point.xmlPosition
+                local expected = persisted and point.position or point.beforeXmlPosition or point.xmlPosition
                 if xmlFile:getString(key .. "#end") ~= expected then
                     return false, tostring(group.entry.runtimeKey) .. (persisted and ": Saved fence point verification failed" or ": Fence point coordinates changed externally; reload before saving")
                 end
@@ -813,7 +813,7 @@ function MPTXmlTransaction.verifyFenceGroups(xmlFile, groups, persisted)
                 if not xmlFile:hasProperty(key) or xmlFile:getString(key .. "#id") ~= afterSegment.id then
                     return false, tostring(group.entry.runtimeKey) .. ": The next fence segment changed"
                 end
-                local expected = persisted and point.position or point.xmlPosition
+                local expected = persisted and point.position or point.afterXmlPosition or point.xmlPosition
                 if xmlFile:getString(key .. "#start") ~= expected then
                     return false, tostring(group.entry.runtimeKey) .. (persisted and ": Saved fence point verification failed" or ": Fence point coordinates changed externally; reload before saving")
                 end
