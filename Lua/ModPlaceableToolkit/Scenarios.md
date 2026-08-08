@@ -51,25 +51,25 @@ Fencepoint-Speicherabnahme vom 2026-07-23: Zwei zuvor verschobene und in der Vor
 
 Multi-Fence-Speicherabnahme vom 2026-07-25: Rohe Fencepoint-Bewegungen wurden ohne vorgängiges `Update Fence Preview` und unabhängig von der aktuellen Scenegraph-Auswahl direkt gespeichert. Zwei Läufe schrieben jeweils zwei Fencepoints aus zwei verschiedenen Zäunen mit einem gemeinsamen Fencepoint-Backup; Konsole und Status meldeten `0 placeable transform(s), 2 fence point(s)`. Der anschliessende Smoke-Test endete mit 17 bestandenen, 0 fehlgeschlagenen und 1 erwartungsgemäss übersprungenen Test. Im aktuellen GE-Log traten keine Lua-Fehler auf.
 
-### T01: Save ohne Pending-IDs
+### T01: Leerer Preplaced-Append
 
-- Vorbereitung: Toolkit öffnen, keine neuen Preplaced-Nodes erzeugen, Hash oder Git-Diff der `placeables.xml` festhalten.
-- Aktion: Map im GIANTS Editor speichern.
-- Erwartung: `saveToXML()` beendet sich vor dem XML-Laden; die Datei bleibt unverändert.
-- Ergebnis: bestanden.
+- Vorbereitung: Toolkit öffnen und den Smoke-Test mit der isolierten Testkonfiguration starten.
+- Aktion: Der Test ruft den atomaren Preplaced-Append mit einer leeren Eintragsliste auf.
+- Erwartung: Der Aufruf meldet null ergänzte Einträge und führt kein XML-I/O aus.
+- Ergebnis: automatisiert vorbereitet; GE-Nachtest offen.
 
-### T02: Doppelte Pending-ID
+### T02: Veralteter Map-Save-Hook entfernt
 
-- Vorbereitung: Im Lua-Debugger oder temporären Testaufruf dieselbe ID zweimal an `addPendingConfigEntry` übergeben.
-- Aktion: Map speichern.
-- Erwartung: In `pendingUniqueIds` und anschließend in der XML existiert die ID genau einmal.
-- Ergebnis: bestanden.
+- Vorbereitung: Toolkit öffnen und den Smoke-Test starten.
+- Aktion: Der Test kontrolliert den Toolkit-Zustand und dessen Methodenauflösung.
+- Erwartung: Pending-ID-Queue, zugehöriger Save-Listener, Map-Save-Callback und alte Save-Methode sind nicht vorhanden.
+- Ergebnis: automatisiert vorbereitet; GE-Nachtest offen.
 
 ### T03: Gleich benannte Preplaced-Nodes
 
 - Vorbereitung: Zwei echte Preplaced-Nodes mit demselben Node-Namen und ohne `uniqueId` anlegen.
 - Aktion: Validierung ausführen und beiden Nodes eine ID zuweisen.
-- Erwartung: Beide IDs unterscheiden sich; XML-, Pending- und Scenegraph-IDs werden bei der Erzeugung berücksichtigt.
+- Erwartung: Beide IDs unterscheiden sich; XML- und Scenegraph-IDs werden bei der Erzeugung berücksichtigt.
 - Ergebnis: bestanden.
 
 ### T04: Vollständige Cache-Klassifikation

@@ -62,15 +62,6 @@ MPTPlaceableMetadata.DEFINITIONS = {
     }
 }
 
-function MPTPlaceableMetadata.getUserAttributeName(field)
-    for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
-        if definition.field == field then
-            return definition.userAttribute
-        end
-    end
-    return nil
-end
-
 local function getDefinition(field)
     for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
         if definition.field == field then

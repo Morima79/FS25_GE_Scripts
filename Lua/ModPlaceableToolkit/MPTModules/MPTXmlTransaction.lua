@@ -647,18 +647,18 @@ function MPTXmlTransaction.addMissingUniqueIds(toolkit, filename, entries)
     return true, {added = #entries, backupFilename = transaction.backupFilename, uniqueIds = assignedIds}
 end
 
-function MPTXmlTransaction.appendPendingPreplaced(toolkit, filename, pendingEntries)
-    pendingEntries = pendingEntries or {}
-    if #pendingEntries == 0 then return true, {added = 0, backupFilename = nil} end
+function MPTXmlTransaction.appendPreplacedEntries(toolkit, filename, entries)
+    entries = entries or {}
+    if #entries == 0 then return true, {added = 0, backupFilename = nil} end
     local requests = {}
-    for _, pendingEntry in ipairs(pendingEntries) do
-        if type(pendingEntry) == "table" then
+    for _, entry in ipairs(entries) do
+        if type(entry) == "table" then
             table.insert(requests, {
-                uniqueId = pendingEntry.uniqueId,
-                values = pendingEntry.values
+                uniqueId = entry.uniqueId,
+                values = entry.values
             })
         else
-            table.insert(requests, {uniqueId = pendingEntry})
+            table.insert(requests, {uniqueId = entry})
         end
     end
     local beforeCount = 0
@@ -668,14 +668,14 @@ function MPTXmlTransaction.appendPendingPreplaced(toolkit, filename, pendingEntr
         local requestedUniqueIds = {}
         for _, request in ipairs(requests) do
             if isBlank(request.uniqueId) then
-                return false, "Pending preplaced entry has no uniqueId"
+                return false, "Preplaced append entry has no uniqueId"
             end
             if requestedUniqueIds[request.uniqueId] then
-                return false, "Pending uniqueId was requested more than once: " .. tostring(request.uniqueId)
+                return false, "Preplaced uniqueId was requested more than once: " .. tostring(request.uniqueId)
             end
             requestedUniqueIds[request.uniqueId] = true
             if state.entriesByUniqueId[request.uniqueId] ~= nil then
-                return false, "Pending uniqueId already exists in placeables.xml: " .. tostring(request.uniqueId)
+                return false, "Preplaced uniqueId already exists in placeables.xml: " .. tostring(request.uniqueId)
             end
         end
         return true, state
@@ -683,12 +683,12 @@ function MPTXmlTransaction.appendPendingPreplaced(toolkit, filename, pendingEntr
     local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
         filename = filename,
         preflight = function()
-            local valid, state = inspect("mptPendingPreplacedBefore")
+            local valid, state = inspect("mptAppendPreplacedBefore")
             if valid then beforeCount = #state.entries end
             return valid, state
         end,
         revalidate = function(beforeState)
-            local valid, state = inspect("mptPendingPreplacedAfterBackup")
+            local valid, state = inspect("mptAppendPreplacedAfterBackup")
             if not valid then return false, state end
             if state.snapshot ~= beforeState.snapshot then return false, "Map placeables XML changed while the backup was created" end
             return true, state
@@ -713,16 +713,16 @@ function MPTXmlTransaction.appendPendingPreplaced(toolkit, filename, pendingEntr
             return true, #requests
         end,
         verify = function(beforeState)
-            local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, "mptPendingPreplacedResult")
+            local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, "mptAppendPreplacedResult")
             if state == nil then return false, stateError end
-            if #state.entries ~= beforeCount + #requests then return false, "Pending preplaced append changed the placeable count unexpectedly" end
+            if #state.entries ~= beforeCount + #requests then return false, "Preplaced append changed the placeable count unexpectedly" end
             for index, beforeEntry in ipairs(beforeState.entries) do
                 if state.entries[index] == nil or state.entries[index].snapshot ~= beforeEntry.snapshot then
-                    return false, string.format("Pending preplaced append changed placeable %d", index - 1)
+                    return false, string.format("Preplaced append changed placeable %d", index - 1)
                 end
             end
-            local verifyFile = XMLFile.load("mptPendingPreplacedValuesResult", filename)
-            if verifyFile == nil then return false, "Could not verify pending preplaced metadata" end
+            local verifyFile = XMLFile.load("mptAppendPreplacedValuesResult", filename)
+            if verifyFile == nil then return false, "Could not verify appended preplaced metadata" end
             for _, request in ipairs(requests) do
                 local entryValue, entryError = getUniqueStateEntry(state, request.uniqueId)
                 if entryValue == nil then
@@ -735,7 +735,7 @@ function MPTXmlTransaction.appendPendingPreplaced(toolkit, filename, pendingEntr
                     or entryValue.position ~= nil
                     or entryValue.rotation ~= nil then
                     verifyFile:delete()
-                    return false, "Pending preplaced entry could not be verified: " .. tostring(request.uniqueId)
+                    return false, "Preplaced append entry could not be verified: " .. tostring(request.uniqueId)
                 end
                 if request.values ~= nil then
                     local metadataOk, metadataField = MPTPlaceableMetadata.matchesXmlValues(
@@ -746,7 +746,7 @@ function MPTXmlTransaction.appendPendingPreplaced(toolkit, filename, pendingEntr
                     if not metadataOk then
                         verifyFile:delete()
                         return false, string.format(
-                            "Pending preplaced metadata could not be verified for %s: %s",
+                            "Preplaced append metadata could not be verified for %s: %s",
                             tostring(request.uniqueId),
                             tostring(metadataField)
                         )
