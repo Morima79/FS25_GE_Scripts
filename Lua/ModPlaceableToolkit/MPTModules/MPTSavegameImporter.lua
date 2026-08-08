@@ -116,7 +116,7 @@ function MPTSavegameImporter.analyze(sourceFilename, targetFilename)
     end
     if #target.missingUniqueIds > 0 then
         return nil, string.format(
-            "Map XML contains %d placeable(s) without uniqueId; use Add Missing Unique IDs before importing",
+            "Map XML contains %d placeable(s) without uniqueId; use Add Missing Unique IDs, save the map and create a new savegame before importing",
             #target.missingUniqueIds
         )
     end

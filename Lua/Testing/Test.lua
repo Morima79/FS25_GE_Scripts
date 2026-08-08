@@ -600,6 +600,90 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
     assertTrue(MPTValidation.shouldWarnMissingPreview({isPreplaced = true}, false), "Missing real preplaced node is no longer reported")
     assertEqual(codes.MISSING_PREVIEW == true, MPTPreviewManager.getTemporaryRoot() ~= nil, "MISSING_PREVIEW did not follow temporary-root state")
 
+    local synchronizedEntry = {
+        runtimeKey = "placeable:sync",
+        uniqueId = "mptPreplacedSynchronized",
+        isPreplaced = true,
+        status = {}
+    }
+    local missingSceneEntry = {
+        runtimeKey = "placeable:missingScene",
+        uniqueId = "mptPreplacedMissingScene",
+        isPreplaced = true,
+        status = {}
+    }
+    local synchronization = MPTValidation.scanPreplacedSynchronization({
+        placeablesCache = {synchronizedEntry, missingSceneEntry}
+    }, {
+        sceneEntries = {
+            {node = 1001, uniqueId = synchronizedEntry.uniqueId},
+            {node = 1002, uniqueId = "mptPreplacedMissingXml"},
+            {node = 1003, uniqueId = ""},
+            {node = 1004, uniqueId = "mptPreplacedDuplicateScene"},
+            {node = 1005, uniqueId = "mptPreplacedDuplicateScene"}
+        }
+    })
+    assertTrue(not synchronization.isSynchronized, "Preplaced synchronization accepted blocking mismatches")
+    assertEqual(#synchronization.matched, 1, "Synchronized preplaced pair was not matched")
+    assertEqual(#synchronization.xmlWithoutScene, 1, "Missing preplaced Scenegraph object was not detected")
+    assertEqual(#synchronization.sceneWithoutXml, 1, "Missing preplaced XML entry was not detected")
+    assertEqual(#synchronization.sceneMissingUniqueId, 1, "Missing Scenegraph uniqueId was not detected")
+    assertEqual(#synchronization.duplicateSceneUniqueIds, 1, "Duplicate Scenegraph uniqueId was not detected")
+    assertEqual(synchronization.blockingCount, 4, "Preplaced synchronization blocking count differs")
+    assertTrue(
+        string.find(MPTValidation.formatPreplacedSynchronizationSummary(synchronization), "XML without Scenegraph=1", 1, true) ~= nil,
+        "Preplaced synchronization summary omits the XML mismatch count"
+    )
+    local duplicateXmlSynchronization = MPTValidation.scanPreplacedSynchronization({
+        placeablesCache = {
+            {uniqueId = "mptDuplicateXmlPreplaced", isPreplaced = true, status = {duplicateUniqueId = true}},
+            {uniqueId = "mptDuplicateXmlPreplaced", isPreplaced = true, status = {duplicateUniqueId = true}}
+        }
+    }, {
+        sceneEntries = {{node = 1006, uniqueId = "mptDuplicateXmlPreplaced"}}
+    })
+    assertEqual(#duplicateXmlSynchronization.sceneWithoutXml, 0, "Duplicate XML uniqueId produced a false missing-XML Scenegraph issue")
+
+    local originalLoadPlaceablesCache = toolkit.loadPlaceablesCache
+    local originalValidationScan = MPTValidation.scan
+    local originalSetUIStatus = toolkit.setUIStatus
+    local originalGetMissingUniqueIdCount = toolkit.getMissingUniqueIdCount
+    local originalPromptRepair = toolkit.promptRepairPreplacedSynchronization
+    local originalValidationResult = toolkit.validationResult
+    local reloadCount = 0
+    local repairPromptCount = 0
+    local reloadOk, reloadError = pcall(function()
+        toolkit.loadPlaceablesCache = function()
+            reloadCount = reloadCount + 1
+            return true
+        end
+        MPTValidation.scan = function()
+            assertEqual(reloadCount, 1, "Validate Data scanned before reloading the XML cache")
+            return {
+                issues = {},
+                errors = 0,
+                warnings = 0,
+                preplacedSynchronization = {isSynchronized = true}
+            }
+        end
+        toolkit.setUIStatus = function() end
+        toolkit.getMissingUniqueIdCount = function() return 0 end
+        toolkit.promptRepairPreplacedSynchronization = function()
+            repairPromptCount = repairPromptCount + 1
+            return false
+        end
+        toolkit:runReadOnlyValidation()
+        assertEqual(reloadCount, 1, "Validate Data did not reload the XML cache exactly once")
+        assertEqual(repairPromptCount, 1, "Validate Data did not continue after the successful cache reload")
+    end)
+    toolkit.loadPlaceablesCache = originalLoadPlaceablesCache
+    MPTValidation.scan = originalValidationScan
+    toolkit.setUIStatus = originalSetUIStatus
+    toolkit.getMissingUniqueIdCount = originalGetMissingUniqueIdCount
+    toolkit.promptRepairPreplacedSynchronization = originalPromptRepair
+    toolkit.validationResult = originalValidationResult
+    if not reloadOk then error(reloadError, 0) end
+
     local transformNode = createTransformGroup("MPT_EquivalentRotationValidation")
     link(getRootNode(), transformNode)
     local transformOk, transformError = pcall(function()
@@ -894,6 +978,81 @@ local function deleteAllAppDataTestFolders()
         deleted = deleted + 1
     end
     return true, deleted
+end
+
+function MPTTest:testPreplacedSynchronizationRepair(toolkit)
+    local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    local testRoot = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_preplaced_repair_" .. suffix)
+    local filename = testRoot .. "placeables.xml"
+    local backupFolder = testRoot .. "backups/"
+    local node = createTransformGroup("MPT_Preplaced_Repair_Test")
+    local originalFilename = toolkit.settings.placeablesConfigFilename
+    local originalBackupFolder = toolkit.settings.backupFolder
+    createFolder(testRoot)
+    createFolder(backupFolder)
+
+    local ok, err = pcall(function()
+        local xmlFile = XMLFile.create("mptPreplacedRepairFixture", filename, "placeables")
+        assertTrue(xmlFile ~= nil, "Could not create preplaced repair fixture")
+        xmlFile:setString("placeables.placeable(0)#uniqueId", "mptPreplacedRepairUntouched")
+        xmlFile:setString("placeables.placeable(0)#filename", "$mapdir$/untouched.xml")
+        xmlFile:save()
+        xmlFile:delete()
+
+        link(getRootNode(), node)
+        setUserAttribute(node, "onCreate", UserAttributeType.CALLBACK, "Placeable.onCreate")
+        setUserAttribute(node, "xmlFilename", UserAttributeType.STRING, "$mapdir$/preplacedRepair.xml")
+        setUserAttribute(node, "uniqueId", UserAttributeType.STRING, "mptPreplacedRepair")
+        setUserAttribute(node, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, true)
+        setUserAttribute(node, "canBeDeletedOverwrite", UserAttributeType.BOOLEAN, false)
+        setUserAttribute(node, "customImageFilename", UserAttributeType.STRING, "$mapdir$/textures/preplacedRepair.dds")
+
+        toolkit.settings.placeablesConfigFilename = filename
+        toolkit.settings.backupFolder = backupFolder
+        local repaired, repairResult = toolkit:repairPreplacedSceneXmlEntry({
+            node = node,
+            name = getName(node),
+            uniqueId = "mptPreplacedRepair"
+        })
+        assertTrue(repaired, "Preplaced XML repair failed: " .. tostring(repairResult))
+        assertTrue(repairResult.backupFilename ~= nil and fileExists(repairResult.backupFilename), "Preplaced XML repair created no backup")
+
+        local verify = XMLFile.load("mptPreplacedRepairResult", filename)
+        assertTrue(verify ~= nil, "Could not verify repaired preplaced XML")
+        assertEqual(verify:getNumOfElements("placeables.placeable"), 2, "Preplaced XML repair changed the entry count unexpectedly")
+        local repairedKey = "placeables.placeable(1)"
+        assertTrue(verify:getBool(repairedKey .. "#isPreplaced", false), "Repaired XML entry is not preplaced")
+        assertEqual(verify:getString(repairedKey .. "#uniqueId"), "mptPreplacedRepair", "Repaired XML uniqueId differs")
+        assertTrue(verify:getBool(repairedKey .. "#boughtWithFarmlandOverwrite", false), "Repaired XML lost boughtWithFarmlandOverwrite")
+        assertTrue(verify:hasProperty(repairedKey .. "#canBeDeletedOverwrite"), "Repaired XML lost explicit canBeDeletedOverwrite")
+        assertTrue(not verify:getBool(repairedKey .. "#canBeDeletedOverwrite", true), "Repaired XML changed canBeDeletedOverwrite")
+        assertEqual(verify:getString(repairedKey .. ".customImage#filename"), "$mapdir$/textures/preplacedRepair.dds", "Repaired XML lost customImage")
+        assertTrue(not verify:hasProperty(repairedKey .. "#filename"), "Repaired preplaced XML contains a filename")
+        assertTrue(not verify:hasProperty(repairedKey .. "#position"), "Repaired preplaced XML contains a position")
+        assertTrue(not verify:hasProperty(repairedKey .. "#rotation"), "Repaired preplaced XML contains a rotation")
+        verify:delete()
+
+        local removed, removeResult = toolkit:deleteOrphanPreplacedXmlEntry({uniqueId = "mptPreplacedRepair"})
+        assertTrue(removed, "Orphan preplaced XML deletion failed: " .. tostring(removeResult))
+        assertTrue(removeResult.backupFilename ~= nil and fileExists(removeResult.backupFilename), "Orphan XML deletion created no backup")
+        local afterDelete = XMLFile.load("mptPreplacedRepairAfterDelete", filename)
+        assertTrue(afterDelete ~= nil, "Could not verify orphan XML deletion")
+        assertEqual(afterDelete:getNumOfElements("placeables.placeable"), 1, "Orphan XML deletion changed the wrong number of entries")
+        assertEqual(afterDelete:getString("placeables.placeable(0)#uniqueId"), "mptPreplacedRepairUntouched", "Orphan XML deletion changed the unrelated entry")
+        afterDelete:delete()
+
+        local sceneDeleted, sceneDeleteResult = toolkit:deleteOrphanPreplacedSceneNode({
+            node = node,
+            uniqueId = "mptPreplacedRepair"
+        })
+        assertTrue(sceneDeleted, "Orphan Scenegraph deletion failed: " .. tostring(sceneDeleteResult))
+    end)
+
+    toolkit.settings.placeablesConfigFilename = originalFilename
+    toolkit.settings.backupFolder = originalBackupFolder
+    if entityExists(node) then delete(node) end
+    deleteTestFolder(testRoot)
+    if not ok then error(err, 0) end
 end
 
 function MPTTest:testPreplacedTransformSyncIsBlocked(toolkit)
@@ -3397,6 +3556,9 @@ function MPTTest:start()
     end)
     self:run("Phase 5 read-only validation and XML safety", function()
         return self:testPhase5ValidationAndXmlSafety(toolkit)
+    end)
+    self:run("Preplaced synchronization repairs XML and removes orphan counterparts", function()
+        return self:testPreplacedSynchronizationRepair(toolkit)
     end)
     self:run("Preplaced sync updates metadata but not transforms", function()
         return self:testPreplacedTransformSyncIsBlocked(toolkit)

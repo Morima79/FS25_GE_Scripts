@@ -1,6 +1,6 @@
 # ModPlaceableToolkit – Implementations-Statusbericht
 
-Stand: 2026-08-07
+Stand: 2026-08-08
 
 ## Kurzfazit
 
@@ -11,6 +11,10 @@ Der Feinschliff vom 2026-08-07 ergänzt die Konvertierung einfacher Basegame- un
 Die anschliessende Freigabe für Basegame- und Map-Ställe mit `husbandryFence` wurde im GE für einen Basegame-Stall bestätigt: Stall und XML-Unterbaum blieben bei der Konvertierung korrekt erhalten, und der korrigierte Konvertierungspfad lud den Stallzaun danach gezielt mit 7 Segmenten unter dem neuen Preplaced-Stall nach. Der Map-Stall bleibt mangels Testobjekt offen. Mod-Ställe bleiben durch die Quellenprüfung ausgeschlossen, normale Zäune und Reisfelder weiterhin gesperrt.
 
 Der Savegame-Import normalisiert neu map-lokale `$moddir$`-Placeables: Existiert der relative Quelldateipfad innerhalb des aktuellen Map-Mod-Roots, wird `modName` entfernt und `filename` map-relativ gespeichert. Der reale Nachtest bestätigte das map-eigene `nl1622_2000`-Silo als Map-Placeable, den vollständigen Erhalt seines Silo-Unterbaums, einen unveränderten echten externen Mod sowie den Dependency-Abgleich ohne Abhängigkeit zur eigenen Map.
+
+Die Validierung gleicht neu echte `Placeable.onCreate`-Objekte und `isPreplaced`-XML-Einträge bidirektional über die vollständige `uniqueId` ab. Fehlende Gegenstücke, fehlende Scenegraph-IDs und doppelte Scenegraph-IDs erhalten getrennte Fehlercodes. Ein fehlender XML-Eintrag kann nach einer Abfrage mit Backup aus den Benutzerattributen des vorhandenen Scenegraph-Objekts rekonstruiert werden; bei Ablehnung wird das verwaiste Scenegraph-Objekt gelöscht. Fehlt umgekehrt das Scenegraph-Objekt, bietet das Toolkit nur das gesicherte Löschen des XML-Eintrags an, weil dieser weder Geometrie noch Position oder Rotation enthält. `Import Savegame` lädt den Map-Cache vor der Analyse neu und bricht bei einem verbleibenden Befund sowohl vor der Vorschau als auch unmittelbar vor dem Schreiben ab. T50 wurde vollständig bestätigt: Der Log belegt sämtliche Befunde und Reparaturrichtungen, funktionierende Import-Sperren sowie `32 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne Lua-Laufzeitfehler im abschliessenden Testabschnitt.
+
+Als T50-UX-Nacharbeit lädt nun auch `Validate Data` den aktuellen XML-Cache vor dem Scan automatisch neu, ohne die Preview-Nodes neu aufzubauen oder zu löschen. Damit entfällt der beim Test störende manuelle Zwischenschritt über `Reload XML Data`. Die automatisierte Fixture prüft die Aufrufreihenfolge; T51 bestätigte zusätzlich im GIANTS Editor, dass externe XML-Änderungen ohne manuellen Reload direkt erkannt werden.
 
 Die geplanten manuellen Tests T11–T34 und der abschliessende Real-Map-Regressionstest sind bestanden. Der Real-Map-Lauf vom 2026-07-30 bestätigte Basegame-, Map-, Mod-, Parent- und echte Preplaced-Placeables, `deletedNodes`, terrainadaptive Zäune, Mehrfachspeicherung mit Backups, Fehlerisolation, Clear, Map-Save, GE-Neustart, Abschlussvalidierung und einen sauberen XML-Diff. Die GE-Nachtests vom 2026-07-31 bestätigten zusätzlich die atomare XML-Transaktion aus den Optimierungen A und B sowie die anschliessenden kleinen Lade- und UX-Anpassungen. Die Nachtests vom 2026-08-01 bestätigten pro `field`-Block eine eigene RiceField-Pumpe, Bounding-Boxes ausschliesslich aus dem direkten `placeable`-Teilbaum sowie die spielkonforme Transformpräzision ohne Scheinspeicherungen nach Öffnen oder Reload.
 
@@ -46,10 +50,10 @@ Der verbleibende kleine UX-/Robustheitsumfang ist umgesetzt und mit T47 vollstä
 | M2 – Daten und Lifecycle | abgeschlossen | vollständiger Cache, Runtime-Keys, Preview-Gruppen, Markierung und sicheres Clear vorhanden |
 | M3 – robustes Laden | abgeschlossen | absolute, Map-, Mod-, relative und Basegame-Pfade sowie Parent/deletedNodes umgesetzt |
 | M4 – bedienbarer Workflow | weitgehend abgeschlossen | Listen, Filter, Auswahl, Preview, Savegame-Import, sicheres Löschen, Einzel-/Batch-Sync, Clear, Validate und Dependencies vorhanden |
-| M5 – release-tauglich | weitgehend abgeschlossen | Read-only-Scan, Backup, verifizierter Savegame-Import, sicherer Transform-Sync und abschliessender Real-Map-Regressionstest bestanden; zusätzliche Reparatur-UX bleibt offen |
+| M5 – release-tauglich | weitgehend abgeschlossen | Validierung mit Preplaced-Abgleich und gerichteter Reparatur, Backup, verifizierter Savegame-Import, sicherer Transform-Sync und abschliessender Real-Map-Regressionstest vorhanden; T50 und T51 bestanden |
 | M6 – Komfort | abgeschlossen | OBBs für normale und echte Preplaced-Gebäude, kontrastreich hinterlegte Placeable-Namenslabels, segmentbasierte Fence-Umrandung, Debug-Draw-Aktion und Kamera-`Jump to` mit T15/T29 bestanden |
 
-Einordnung: Der implementierte Kernumfang M1–M5 und die geplanten GE-Regressionstests sind nachgewiesen. Noch offene M5-Punkte betreffen zusätzliche Reparatur-UX.
+Einordnung: Der bisherige Kernumfang M1–M5 und die bisherigen GE-Regressionstests sind nachgewiesen. Der Preplaced-Abgleich mit gerichteter Reparatur und der automatische Cache-Refresh vor `Validate Data` sind durch T50 und T51 bestätigt.
 
 ## Implementierter Funktionsumfang
 
@@ -104,7 +108,7 @@ Einordnung: Der implementierte Kernumfang M1–M5 und die geplanten GE-Regressio
 - Das ausgewählte Placeable kann nach Bestätigung und Backup anhand seiner eindeutigen `uniqueId` aus der Map-XML entfernt werden. Alle verbleibenden XML-Teilbäume werden nach dem Schreiben verifiziert; bei Mod-Placeables folgt ein Dependency-Abgleich, bei Preplaced-Placeables wird zusätzlich der echte Scenegraph-Node gelöscht. Der Löschpfad entfernt nur die betroffenen Preview-Nodes und ordnet die erhaltenen Vorschauen nach verschobenen XML-Indizes über `uniqueId` neu zu, sodass deren ungespeicherte Transforms bestehen bleiben. Danach wird im Toolkit-Tree der nächste sichtbare Nachbareintrag beziehungsweise beim Listenende der vorherige ausgewählt.
 - `Save All Changes` schreibt alle erkannten Placeable- und Fencepoint-Änderungen einschliesslich offizieller Preplaced-Metadaten über genau einen Schreib-Handle und einen Save, verifiziert das Gesamtergebnis und markiert Fencepoints erst danach als gespeichert. Preplaced-Transforms bleiben dabei abwesend beziehungsweise unverändert.
 - Batch-Sync zählt `updated`, `unchanged`, `skipped` und `failed`.
-- Die Validierung ist read-only und meldet unter anderem fehlende/doppelte IDs, fehlende Mods, fehlende Previews, Transformabweichungen, verwaiste Vorschauen, temporäre Release-Nodes und Dependency-Probleme.
+- Die Scan-Phase der Validierung ist read-only und meldet unter anderem fehlende/doppelte IDs, fehlende Mods, fehlende Previews, Transformabweichungen, verwaiste Vorschauen, temporäre Release-Nodes, Preplaced-Asynchronitäten und Dependency-Probleme. Erst einzeln bestätigte Reparaturdialoge dürfen danach XML oder Scenegraph ändern.
 - Fehlende Placeable- und Fahrzeug-Dependencies werden anhand von `placeables.xml` und der benachbarten `vehicles.xml` ergänzt. Sonstige unbekannte bestehende Dependencies bleiben konservativ erhalten. Entfernt werden Duplikate, die eigene Map-Mod-Dependency und nach einer Placeable-Löschung nur die explizit identifizierte Dependency, sofern weder ein verbleibendes Placeable noch ein Fahrzeug sie benötigt.
 
 ## Test- und Nachweisstand
@@ -187,7 +191,7 @@ Stand der im Implementationsplan geforderten Release-/Regressionstests:
 
 ### Priorität B – UX und Robustheit
 
-- Keine offenen Implementierungspunkte. Clear-Ergebnis und Mod-Root-Anforderung sind umgesetzt; die zusätzliche Dependency-Bestätigung ist nicht erforderlich.
+- Keine offenen Implementierungspunkte. Die gerichtete Reparatur und der automatische XML-Cache-Refresh vor `Validate Data` sind mit T50 und T51 bestätigt; ein verwaister `isPreplaced`-XML-Eintrag kann mangels Geometrie und Transform weiterhin nur gelöscht werden. Die zusätzliche Dependency-Bestätigung ist nicht erforderlich.
 
 ### Priorität C – optionaler Komfort
 

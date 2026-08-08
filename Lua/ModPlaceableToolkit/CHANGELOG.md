@@ -2,6 +2,15 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-08
+
+- **Added:** `Validate Data` gleicht echte Preplaced-Scenegraph-Objekte und `isPreplaced`-Einträge der Map-`placeables.xml` bidirektional über die vollständige `uniqueId` ab. Eigene Fehlercodes unterscheiden fehlende Scenegraph-Objekte, fehlende XML-Einträge, fehlende Scenegraph-IDs und doppelte Scenegraph-IDs.
+- **Added:** Fehlt zu einem echten Preplaced-Scenegraph-Objekt der XML-Eintrag, kann `Validate Data` ihn mit Backup aus `uniqueId` und den unterstützten Benutzerattributen rekonstruieren. `No` löscht stattdessen das verwaiste Scenegraph-Objekt. Fehlt umgekehrt das Scenegraph-Objekt, wird nur das gesicherte Löschen des nicht rekonstruierbaren XML-Eintrags angeboten.
+- **Changed:** `Import Savegame` lädt den Map-Cache vor der Analyse neu und sperrt den Import bei einer Preplaced-Asynchronität. Der Abgleich wird unmittelbar vor dem Schreiben wiederholt; die vorhandenen Prüfungen auf fehlende und doppelte XML-`uniqueId`s bleiben vorgeschaltet.
+- **Changed:** `Validate Data` lädt den XML-Cache vor jedem Scan automatisch neu. Externe Änderungen werden dadurch ohne vorgängigen Klick auf `Reload XML Data` erkannt; vorhandene Preview-Nodes werden dabei nicht neu aufgebaut oder gelöscht.
+- **Added:** Die Smoke-Fixtures prüfen alle vier blockierenden Preplaced-Synchronisationsfälle, einen korrekt zugeordneten Eintrag, die XML-Rekonstruktion mit Metadaten und Backup, beide sicheren Löschrichtungen und den automatischen Cache-Refresh vor dem Scan.
+- **Changed:** Die realen T50- und T51-Abnahmen bestätigten sämtliche Preplaced-Befunde, beide Reparaturrichtungen, Import-Sperren und die Erkennung externer XML-Änderungen ohne manuellen Reload. Der abschliessende Smoke-Test bestand mit `32 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im zugehörigen Logabschnitt traten keine Lua-Laufzeitfehler auf.
+
 ## 2026-08-07
 
 - **Changed:** Der reale GE-Nachtest bestätigt den gezielten Stallzaun-Reload, die korrekte Map-Klassifikation des importierten `nl1622_2000`-Silos, den unveränderten Import echter externer Mods sowie den Dependency-Abgleich. Der Smoke-Test bestand mit `31 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im relevanten GE-Log traten keine neuen Lua-Laufzeitfehler auf.

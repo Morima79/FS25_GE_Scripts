@@ -592,6 +592,7 @@ function ModPlaceableToolkit:printUIIssues()
 end
 
 function ModPlaceableToolkit:runReadOnlyValidation()
+    local cacheLoaded = self:loadPlaceablesCache()
     local result = MPTValidation.scan(self)
     self.validationResult = result
     for _, issue in ipairs(result.issues) do
@@ -600,10 +601,181 @@ function ModPlaceableToolkit:runReadOnlyValidation()
     end
     local summary = string.format("Validation finished: %d errors, %d warnings", result.errors, result.warnings)
     self:setUIStatus(summary)
-    if self:getMissingUniqueIdCount() > 0 then
+    if not cacheLoaded then
+        return result
+    elseif self:getMissingUniqueIdCount() > 0 then
         self:promptAddMissingUniqueIds(summary .. "\n\n")
+    elseif result.preplacedSynchronization ~= nil then
+        self:promptRepairPreplacedSynchronization(result.preplacedSynchronization)
     end
     return result
+end
+
+function ModPlaceableToolkit:repairPreplacedSceneXmlEntry(sceneEntry)
+    local node = sceneEntry ~= nil and sceneEntry.node or nil
+    if node == nil or node == 0 or not entityExists(node) then
+        return false, "Preplaced Scenegraph object is no longer available"
+    end
+    if getUserAttribute(node, "onCreate") ~= "Placeable.onCreate" then
+        return false, "Scenegraph object is no longer a preplaced Placeable.onCreate object"
+    end
+    local uniqueId = getUserAttribute(node, "uniqueId")
+    if string.isNilOrWhitespace(uniqueId) or uniqueId ~= sceneEntry.uniqueId then
+        return false, "Preplaced Scenegraph uniqueId changed after validation"
+    end
+    local values = MPTPlaceableMetadata.readPreplacedUserAttributes(node, {isPreplaced = true})
+    if values == nil then return false, "Preplaced Scenegraph user attributes could not be read" end
+    return MPTXmlTransaction.appendPendingPreplaced(
+        self,
+        self.settings.placeablesConfigFilename,
+        {{uniqueId = uniqueId, values = values}}
+    )
+end
+
+function ModPlaceableToolkit:deleteOrphanPreplacedSceneNode(sceneEntry)
+    local node = sceneEntry ~= nil and sceneEntry.node or nil
+    if node == nil or node == 0 or not entityExists(node) then
+        return false, "Preplaced Scenegraph object is no longer available"
+    end
+    if getUserAttribute(node, "onCreate") ~= "Placeable.onCreate"
+        or getUserAttribute(node, "uniqueId") ~= sceneEntry.uniqueId then
+        return false, "Preplaced Scenegraph object changed after validation"
+    end
+    self.syncingSelectionFromToolkit = true
+    clearSelection()
+    self.syncingSelectionFromToolkit = false
+    local ok, deleteError = pcall(delete, node)
+    if not ok then return false, tostring(deleteError) end
+    if entityExists(node) then return false, "Preplaced Scenegraph object still exists after deletion" end
+    MPTDebugRenderer.invalidate(self)
+    return true, {removed = 1}
+end
+
+function ModPlaceableToolkit:deleteOrphanPreplacedXmlEntry(entry)
+    if entry == nil or string.isNilOrWhitespace(entry.uniqueId) then
+        return false, "Preplaced XML entry has no uniqueId"
+    end
+    local plan, planError = MPTPlaceableDeleter.analyze(
+        self.settings.placeablesConfigFilename,
+        entry.uniqueId
+    )
+    if plan == nil then return false, planError end
+    if not plan.targetEntry.isPreplaced then
+        return false, "Validated XML entry is no longer marked as preplaced"
+    end
+    return MPTPlaceableDeleter.execute(self, plan)
+end
+
+function ModPlaceableToolkit:promptRepairPreplacedSynchronization(synchronization)
+    local repairs = {}
+    for _, sceneEntry in ipairs(synchronization.sceneWithoutXml or {}) do
+        table.insert(repairs, {kind = "sceneWithoutXml", sceneEntry = sceneEntry})
+    end
+    for _, entry in ipairs(synchronization.xmlWithoutScene or {}) do
+        table.insert(repairs, {kind = "xmlWithoutScene", entry = entry})
+    end
+    if #repairs == 0 then return false end
+
+    local repairIndex = 0
+    local function reportFailure(message)
+        self:setUIError("Preplaced synchronization repair failed: " .. tostring(message))
+        if MessageBox ~= nil then MessageBox.show("Preplaced repair failed", tostring(message)) end
+    end
+    local function finishRepairs()
+        self:loadPlaceablesCache()
+        local remaining = MPTValidation.scanPreplacedSynchronization(self)
+        if remaining.isSynchronized then
+            self:setUIStatus("Preplaced Scenegraph and map XML are synchronized")
+        else
+            self:setUIStatus(MPTValidation.formatPreplacedSynchronizationSummary(remaining))
+        end
+    end
+    local processNext
+    processNext = function()
+        repairIndex = repairIndex + 1
+        local repair = repairs[repairIndex]
+        if repair == nil then
+            finishRepairs()
+            return
+        end
+
+        if repair.kind == "sceneWithoutXml" then
+            local sceneEntry = repair.sceneEntry
+            YesNoDialog.show(
+                "Repair missing preplaced XML entry?",
+                string.format(
+                    "The Scenegraph object '%s' has no matching isPreplaced entry in placeables.xml.\n\nUniqueId: %s\n\nYes: create the XML entry from the Scenegraph user attributes.\nNo: delete the Scenegraph object and all its children. Save the map to persist a deletion.",
+                    tostring(sceneEntry.name or sceneEntry.node),
+                    tostring(sceneEntry.uniqueId)
+                ),
+                function(addXmlEntry)
+                    local ok, result
+                    if addXmlEntry == true then
+                        ok, result = self:repairPreplacedSceneXmlEntry(sceneEntry)
+                        if ok then
+                            print(string.format(
+                                "ModPlaceableToolkit: repaired preplaced XML entry '%s'; backup: %s",
+                                tostring(sceneEntry.uniqueId),
+                                tostring(result.backupFilename)
+                            ))
+                        end
+                    elseif addXmlEntry == false then
+                        ok, result = self:deleteOrphanPreplacedSceneNode(sceneEntry)
+                        if ok then
+                            printWarning(string.format(
+                                "ModPlaceableToolkit: deleted orphan preplaced Scenegraph object '%s'; save the map to persist this change",
+                                tostring(sceneEntry.uniqueId)
+                            ))
+                        end
+                    else
+                        processNext()
+                        return
+                    end
+                    if not ok then
+                        reportFailure(result)
+                        finishRepairs()
+                        return
+                    end
+                    processNext()
+                end
+            )
+            return
+        end
+
+        local entry = repair.entry
+        YesNoDialog.show(
+            "Delete orphan preplaced XML entry?",
+            string.format(
+                "The isPreplaced XML entry '%s' has no matching Scenegraph object. It cannot be reconstructed because its geometry and transform are not stored in placeables.xml.\n\nDelete this XML entry? A backup is created before writing.",
+                tostring(entry.uniqueId)
+            ),
+            function(deleteXmlEntry)
+                if deleteXmlEntry then
+                    local ok, result = self:deleteOrphanPreplacedXmlEntry(entry)
+                    if ok then
+                        print(string.format(
+                            "ModPlaceableToolkit: deleted orphan preplaced XML entry '%s'; backup: %s",
+                            tostring(entry.uniqueId),
+                            tostring(result.backupFilename)
+                        ))
+                    else
+                        reportFailure(result)
+                        finishRepairs()
+                        return
+                    end
+                end
+                processNext()
+            end
+        )
+    end
+    processNext()
+    return true
+end
+
+function ModPlaceableToolkit:validatePreplacedSynchronizationForImport()
+    local result = MPTValidation.scanPreplacedSynchronization(self)
+    if result.isSynchronized then return true, result end
+    return false, MPTValidation.formatPreplacedSynchronizationSummary(result) .. ". Run Validate Data to repair or remove orphan entries.", result
 end
 
 local function removePreviewDrawListeners(toolkit)
@@ -779,10 +951,22 @@ function ModPlaceableToolkit:importSavegamePlaceablesFromUI()
     self.settings.lastSavegamePlaceablesConfig = MPTPlaceableCreator.getDialogDirectory(sourceFilename)
     self:saveSettings()
 
+    if not self:loadPlaceablesCache() then
+        self:setUIError("Import Savegame failed: Map placeables XML could not be reloaded")
+        if MessageBox ~= nil then MessageBox.show("Import Savegame failed", "Map placeables XML could not be reloaded") end
+        return false
+    end
+
     local plan, planError = MPTSavegameImporter.analyze(sourceFilename, targetFilename)
     if plan == nil then
         self:setUIError("Import Savegame failed: " .. tostring(planError))
         if MessageBox ~= nil then MessageBox.show("Import Savegame failed", tostring(planError)) end
+        return false
+    end
+    local synchronized, synchronizationError = self:validatePreplacedSynchronizationForImport()
+    if not synchronized then
+        self:setUIError("Import Savegame failed: " .. synchronizationError)
+        if MessageBox ~= nil then MessageBox.show("Import Savegame failed", synchronizationError) end
         return false
     end
     if plan.missingCount == 0 then
@@ -803,6 +987,12 @@ function ModPlaceableToolkit:importSavegamePlaceablesFromUI()
         overlapWarning
     ), function(yes)
         if not yes then return end
+        local stillSynchronized, currentSynchronizationError = self:validatePreplacedSynchronizationForImport()
+        if not stillSynchronized then
+            self:setUIError("Import Savegame failed: " .. currentSynchronizationError)
+            if MessageBox ~= nil then MessageBox.show("Import Savegame failed", currentSynchronizationError) end
+            return
+        end
         local ok, result = MPTSavegameImporter.execute(self, plan)
         if not ok then
             self:setUIError("Import Savegame failed: " .. tostring(result))
