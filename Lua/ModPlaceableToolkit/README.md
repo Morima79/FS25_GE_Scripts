@@ -237,6 +237,11 @@ Vom Repository-Root ausführen:
 
 Die visuelle GE-Prüfung der Informations- und Bestätigungsdialoge erfolgt mit `Lua/Testing/TestMPTDialogs.lua`. Das Skript öffnet sechs unterschiedliche Dialogfälle nacheinander und beendet die Folge mit einer Abschlussmeldung.
 
+## Offene Folgearbeiten
+
+- **Zaunsegment-Sortierung:** Die reihenfolgeunabhängige Erkennung im Cache bleibt bestehen. Zusätzlich ist eine separate, ausdrücklich ausgelöste Sortierkorrektur für die Segmentreihenfolge in der XML offen. Zusammenhängende Zaunläufe sollen dabei nachvollziehbar geordnet werden, während echte grosse Lücken weiterhin als getrennte Läufe erkennbar bleiben.
+- **Toolbar-Optimierung:** Für weitere Aktionen, insbesondere den späteren Sortier-Button, ist eine platzsparendere Toolbar-Struktur offen. Einklappbare Gruppen oder Tabs sowie eine angepasste Mindestgrösse des Hauptfensters müssen noch bewertet und als eigenes UI-Thema umgesetzt werden.
+
 ## Hinweise für die Veröffentlichung der Map
 
 - `ModPlaceableToolkit_Temporary` dient nur als Editor-Vorschau und wird mit `excludeFromSave` geschützt.
