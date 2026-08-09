@@ -155,3 +155,10 @@ Hinweis zur Nummerierung: Ein früher möglicherweise vorgesehener ZIP-Extraktio
 - Aktion: Prüfen, dass die zuvor als `fencePoint_320_locked` und `fencePoint_416_locked` angezeigten räumlichen Verbindungen als editierbare Joints erscheinen; ihre Punktnummer darf sich durch die topologische Cache-Reihenfolge ändern. Einen solchen Joint verschieben und speichern sowie Einfügen und Löschen an einem nicht direkt benachbarten XML-Segmentpaar prüfen.
 - Erwartung: Zusammenhängende Segmente bilden unabhängig von ihrer XML-Reihenfolge einen gemeinsamen Joint. Grosse räumliche Lücken bleiben getrennte Start-/Endpunkte. Die Aktionen ändern nur die adressierten Segmentseiten beziehungsweise Segmente und sortieren die XML nicht um; Vorschau, Toolkit-Unterbaum und Auswahl werden partiell aktualisiert.
 - Ergebnis: am 2026-08-09 vollständig bestanden.
+
+### T63: Stallzaun-Kontrollpunkte auf Terrainhöhe
+
+- Vorbereitung: Toolkit beziehungsweise GIANTS Editor nach der Lua-Änderung vollständig neu starten und auf der Testkarte B einen Stall laden, dessen rohe Zaun-Y-Koordinate sichtbar von der Terrainhöhe abweicht.
+- Aktion: Den internen Stallzaun-Root, den ersten Nicht-Gate-Kontrollpunkt und dessen sichtbaren Pfosten vergleichen. Danach ohne Bewegung nach geänderten Zaunpunkten suchen, den Punkt kontrolliert verschieben und die Änderung speichern. Zusätzlich den Stall als Ganzes verschieben und den Stallzaun speichern. Abschliessend ein Gate um einen seiner unveränderten Endpunkte drehen und speichern.
+- Erwartung: Root, Kontrollpunkt und sichtbarer Pfosten liegen gemeinsam auf Terrainhöhe. Die reine Vorschauprojektion erzeugt keine ungespeicherte XML-Änderung. Punkt- und Stallbewegungen behalten ihren vollständigen räumlichen Versatz und werden weiterhin atomar gespeichert. Eine Gate-Drehung mit positionsgleichem Drehpunkt speichert den bewegten Partner bei unveränderter Torbreite; normale Zäune verhalten sich unverändert.
+- Ergebnis: am 2026-08-09 vollständig bestanden.

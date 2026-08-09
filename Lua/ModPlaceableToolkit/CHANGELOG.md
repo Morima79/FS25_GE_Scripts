@@ -4,6 +4,9 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-09
 
+- **Changed:** Die reale Testkarte B-Abnahme T63 für terrainausgerichtete Stallzaun-Roots und Kontrollpunkte, unveränderte XML-Höhen, Punkt- und Stallbewegungen sowie Gate-Drehungen um einen positionsgleichen Endpunkt ist vollständig bestanden.
+- **Fixed:** Ein Gate kann um einen unveränderten Endpunkt gedreht und gespeichert werden. Die Gate-Prüfung validiert weiterhin das vollständige Partnerpaar und seine konstante Breite, verlangt aber nicht mehr fälschlich, dass der positionsgleiche Drehpunkt selbst als geändert gespeichert wird.
+- **Fixed:** Der interne Preview-Root eines Stallzauns und seine Nicht-Gate-Kontrollpunkte liegen in der Vorschau auf Terrainhöhe statt auf einer abweichenden rohen XML-Y-Höhe. Eine gespeicherte XML-Koordinate wird dadurch allein nicht verändert; echte Punkt- und Stallbewegungen werden als Delta zur visuellen Ausgangsposition übertragen.
 - **Changed:** Die reale Testkarte B-Abnahme T62 für reihenfolgeunabhängige Zauntopologie, getrennte grosse Lücken sowie Segmentbearbeitung an nicht aufeinanderfolgenden XML-Segmenten ist vollständig bestanden.
 - **Fixed:** Die Zauntopologie wird unabhängig von der Reihenfolge der Segmentelemente in der XML aus räumlich passenden Start-/Endseiten aufgebaut. Der Cache ordnet zusammenhängende Läufe topologisch, behält aber die originalen XML-Indizes für Speichern sowie Segmentbearbeitung; echte grosse Lücken bleiben getrennte editierbare Laufgrenzen und mehrdeutige Verzweigungen gesperrt.
 - **Changed:** Einfügen und Löschen unterstützen auch Joints, deren angrenzende Segmente in der XML nicht direkt aufeinanderfolgen. Die Auswahlwiederherstellung verwendet dafür die räumliche Zielposition statt einer angenommenen Listenposition.
