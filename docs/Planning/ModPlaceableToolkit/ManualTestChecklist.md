@@ -1651,7 +1651,7 @@ ________________________________________________________________________________
 Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 - [x] Einen normalen Zaun mit mindestens drei gleichartigen, zusammenhängenden Nicht-Gate-Segmenten laden und einen inneren `fencePoint_*_joint` auswählen.
-- [x] `Insert Segment at Point` am Joint ausführen. Das nachfolgende Segment wird am Mittelpunkt geteilt, der Zaun besitzt genau ein Segment und einen Joint mehr, und der neue Joint bleibt in Toolkit-Tree sowie Scenegraph ausgewählt.
+- [x] `Insert Segment at Point` am Joint ausführen. Das angrenzende Segment wird am Mittelpunkt geteilt, der Zaun besitzt genau ein Segment und einen Joint mehr, und der neue Joint bleibt in Toolkit-Tree sowie Scenegraph ausgewählt.
 - [x] XML-Diff und Backup prüfen: Beide Teilsegmente besitzen dieselbe Segment-ID und dieselben unbekannten Attribute beziehungsweise Unterelemente wie das ursprüngliche Segment; nur `start` und `end` teilen die bisherige Strecke.
 - [x] Den neu erzeugten Joint verschieben, `Save Selected Changes` ausführen und nach `Reload XML Data` prüfen, dass beide angrenzenden Segmentseiten dieselbe gespeicherte Position verwenden.
 - [x] Den neuen Joint erneut auswählen und `Delete Segment at Point` ausführen. Die beiden Teilsegmente werden zu einem Segment zusammengeführt, der nächstgelegene verbleibende Steuerpunkt wird ausgewählt und der ursprüngliche Streckenverlauf ist hergestellt.
@@ -1676,16 +1676,17 @@ Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 - [x] Auf der Mindenerwald mehrere normale und eingebettete Stallzaun-Vorschauen laden. An einer unbeteiligten Vorschau eine erkennbare ungespeicherte Änderung offen lassen.
 - [x] An einem normalen Zaun ein Segment einfügen und wieder löschen. Nur Geometrie und Kontrollpunkte dieses Zauns werden neu aufgebaut; die unbeteiligten Preview-Nodes und deren ungespeicherte Änderung bleiben unverändert bestehen.
-- [ ] Dieselbe Sequenz an einem eingebetteten Stallzaun durchführen. Stallgebäude, Stallzaun-Parentbeziehung und alle anderen Vorschauen bleiben unverändert.
-- [ ] Prüfen, dass der neue beziehungsweise nächstgelegene verbleibende Fencepoint nach jeder Strukturänderung weiterhin im Toolkit-Tree und Scenegraph ausgewählt ist.
-- [ ] `Insert Segment at Point` an einem offenen Startpunkt ausführen. Das erste Segment wird am Mittelpunkt geteilt und der neue Joint wird ausgewählt. Den symmetrischen Endfall am letzten Segment ebenfalls prüfen.
-- [ ] Im GE-Log erscheint pro Aktion `Partially rebuilt fence preview '<runtimeKey>'; other previews were retained`. Es erscheint dabei weder `Reload removed ... previews` noch ein vollständiger Ladeblock aller Placeable- und Stallzaun-Vorschauen.
-- [ ] Einen Fencepoint verschieben und `Update Fence Preview` ausführen. Punktanzahl, aufgeklappter Tree-Zustand und Auswahl bleiben erhalten; der Toolkit-Tree wird nicht neu aufgebaut. Vorhandene `gate_###`-Einträge wählen nach dem Geometrieaufbau weiterhin den aktuellen Gate-Node statt eines gelöschten Vorgängers aus.
-- [ ] `Jump to` bei bereits ausgewähltem Placeable aktivieren. Die Kamera springt sofort zu diesem Objekt. Danach `Jump Fence Points` deaktivieren: Placeables, Gates und Parent-Gruppen springen weiterhin, einzelne Fencepoints nicht. Beide Einstellungen nach einem Toolkit-Neustart kontrollieren.
-- [ ] Die Toolbar enthält die eigene Gruppe `Fence Editing` mit hellbraunen Buttons für `Update Fence Preview`, `Insert Segment at Point` und `Delete Segment at Point`. Diese Aktionen erscheinen nicht mehr unter `Selected Placeable`.
-- [ ] Toolkit mehrmals öffnen und schliessen. Im GE-Log stimmen `requested window size` und `initialized to` überein; alle Toolbar-Gruppen und unteren Buttons bleiben vollständig sichtbar.
-- [ ] `Lua/Testing/Test.lua` nach einem vollständigen Toolkit-Script-Neustart ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
-- [ ] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
+- [x] Dieselbe Sequenz an einem eingebetteten Stallzaun durchführen. Stallgebäude, Stallzaun-Parentbeziehung und alle anderen Vorschauen bleiben unverändert.
+- [x] Prüfen, dass der neue beziehungsweise nächstgelegene verbleibende Fencepoint nach jeder Strukturänderung weiterhin im Toolkit-Tree und Scenegraph ausgewählt ist.
+- [x] `Insert Segment at Point` an einem offenen Startpunkt ausführen. Das erste Segment wird am Mittelpunkt geteilt und der neue Joint wird ausgewählt. Den symmetrischen Endfall am letzten Segment ebenfalls prüfen.
+- [x] Bei einem Zaun mit `gate_002` vor `fencePoint_004_joint` den Punkt `fencePoint_004_joint` auswählen und `Insert Segment at Point` ausführen. Das Segment zwischen Gate und Punkt 004 wird geteilt und der neue Joint wird ausgewählt.
+- [x] Im GE-Log erscheint pro Aktion `Partially rebuilt fence preview '<runtimeKey>'; other previews were retained`. Es erscheint dabei weder `Reload removed ... previews` noch ein vollständiger Ladeblock aller Placeable- und Stallzaun-Vorschauen.
+- [x] Einen Fencepoint verschieben und `Update Fence Preview` ausführen. Punktanzahl, aufgeklappter Tree-Zustand und Auswahl bleiben erhalten; der Toolkit-Tree wird nicht neu aufgebaut. Vorhandene `gate_###`-Einträge wählen nach dem Geometrieaufbau weiterhin den aktuellen Gate-Node statt eines gelöschten Vorgängers aus.
+- [x] `Jump to` bei bereits ausgewähltem Placeable aktivieren. Die Kamera springt sofort zu diesem Objekt. Danach `Jump Fence Points` deaktivieren: Placeables und Parent-Gruppen springen weiterhin, Fencepoints und Gates nicht. `Jump Fence Points` bei ausgewähltem Gate wieder aktivieren und den sofortigen Kamerasprung prüfen. Beide Einstellungen nach einem Toolkit-Neustart kontrollieren.
+- [x] Die Toolbar enthält die eigene Gruppe `Fence Editing` mit hellbraunen Buttons für `Update Fence Preview`, `Insert Segment at Point` und `Delete Segment at Point`. Diese Aktionen erscheinen nicht mehr unter `Selected Placeable`. Fence-Roots, Stallzaun-Untergruppe, Fencepoints und Gates besitzen im Toolkit-Tree exakt dieselbe hellbraune Farbe.
+- [x] Toolkit mehrmals öffnen und schliessen. Im GE-Log stimmen `requested window size` und `initialized to` überein; alle Toolbar-Gruppen und unteren Buttons bleiben vollständig sichtbar.
+- [!] `Lua/Testing/Test.lua` nach einem vollständigen Toolkit-Script-Neustart ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
+- [x] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
 
 Ergebnis:
 

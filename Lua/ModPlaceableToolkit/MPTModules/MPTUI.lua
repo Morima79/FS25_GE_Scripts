@@ -31,9 +31,14 @@ MPTUI.BUTTON_GROUP_COLORS = {
 }
 MPTUI.DELETE_BUTTON_TOP_SPACING = 8
 
-MPTUI.FENCE_ROW_COLOR = {0.78, 0.88, 1}
+MPTUI.FENCE_ROW_COLOR = MPTUI.BUTTON_GROUP_COLORS.fence
 
 local isBlank = M79Utils.isBlank
+
+local function setFenceItemBackgroundColor(list, item)
+    local color = MPTUI.FENCE_ROW_COLOR
+    list:setItemBackgroundColor(item, color[1], color[2], color[3])
+end
 
 local function getFencePointItemKey(runtimeKey, pointIndex)
     return tostring(runtimeKey) .. "#" .. tostring(pointIndex)
@@ -227,13 +232,18 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
                 itemToRestore = itemId
             end
             local severity = self:getEntryStatus(entry)
-            local color = (entry.isFence or entry.hasHusbandryFence) and severity == "ready" and MPTUI.FENCE_ROW_COLOR or MPTUI.STATUS_COLORS[severity]
-            self.placeableList:setItemBackgroundColor(itemId, color[1], color[2], color[3])
+            if entry.isFence or entry.hasHusbandryFence then
+                setFenceItemBackgroundColor(self.placeableList, itemId)
+            else
+                local color = MPTUI.STATUS_COLORS[severity]
+                self.placeableList:setItemBackgroundColor(itemId, color[1], color[2], color[3])
+            end
 
             local pointParent = itemId
             if entry.hasHusbandryFence and entry.husbandryFenceControlPoints ~= nil then
                 pointParent = self.placeableList:appendItem("Fence", itemId)
                 self.itemToEntry[tostring(pointParent)] = entry
+                setFenceItemBackgroundColor(self.placeableList, pointParent)
             end
             local points = entry.isFence and entry.fenceControlPoints or entry.husbandryFenceControlPoints
             for _, point in ipairs(points or {}) do
@@ -250,6 +260,7 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
                         self.itemToEntry[tostring(gateItem)] = entry
                         self.itemToFenceGate[tostring(gateItem)] = gate
                         self.fenceGateItems[gateKey] = gateItem
+                        setFenceItemBackgroundColor(self.placeableList, gateItem)
                         if restoreEntry
                             and entry.runtimeKey == fenceGateRuntimeKeyToRestore
                             and point.gateSegmentIndex == fenceGateSegmentIndexToRestore then
@@ -262,6 +273,7 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
                     self.itemToEntry[tostring(pointItem)] = entry
                     self.itemToFencePoint[tostring(pointItem)] = point
                     self.fencePointItems[getFencePointItemKey(point.runtimeKey, point.index)] = pointItem
+                    setFenceItemBackgroundColor(self.placeableList, pointItem)
                     if restoreEntry
                         and not isBlank(fencePointRuntimeKeyToRestore)
                         and point.runtimeKey == fencePointRuntimeKeyToRestore
