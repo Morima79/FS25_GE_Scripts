@@ -9,6 +9,7 @@
 
 -- includes
 source("editorUtils.lua")
+source("ui/ProgressDialog.lua")
 local gamePath = EditorUtils.getGameBasePath()
 if gamePath == nil then
     return
@@ -352,7 +353,6 @@ function ModPlaceableToolkit.new()
     self:configureDialogPosition()
     self:autoDetectPlaceablesConfigFilename()
     self:loadPlaceablesCache({syncScenegraphMetadata = true})
-    self:loadAllPlaceablePreviews({skipInitialIndexRefresh = true})
 
     self:generateUI()
 
@@ -360,6 +360,24 @@ function ModPlaceableToolkit.new()
 
     self.selectionSyncDrawListener = addDrawListener("mptScenegraphSelectionSync", self, self.updateSelectionFromScenegraph)
     self:updateSelectionFromScenegraph()
+
+    local backgroundStarted, backgroundError = self:startPlaceablePreviewLoad({
+        skipInitialIndexRefresh = true,
+        title = "Loading Placeable Previews"
+    })
+    if not backgroundStarted then
+        printWarning("ModPlaceableToolkit: Background loading is unavailable; loading previews synchronously: " .. tostring(backgroundError))
+        local summary = self:loadAllPlaceablePreviews({skipInitialIndexRefresh = true})
+        if self.ui ~= nil then self.ui:refreshWidgets(nil, true) end
+        self:printUIIssues()
+        local husbandry = summary.husbandryFences
+        self:setUIStatusSilent(string.format(
+            "Previews loaded: %d placeables, %d husbandry fences, %d failed",
+            summary.loaded,
+            husbandry.loaded,
+            summary.failed + husbandry.failed
+        ))
+    end
 
     return self
 end
@@ -591,6 +609,10 @@ function ModPlaceableToolkit:close()
 end
 
 function ModPlaceableToolkit:onClose()
+    if self.previewLoadTask ~= nil then
+        MPTDialog.cancelProgressTask(self.previewLoadTask)
+        self.previewLoadTask = nil
+    end
     if not self.skipWindowGeometrySave then
         self:saveWindowGeometry()
     end
@@ -2977,71 +2999,205 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
     return true, wrapper
 end
 
-function ModPlaceableToolkit:loadAllPlaceablePreviews(options)
-    options = options or {}
-    if not options.skipInitialIndexRefresh then
-        self:refreshPreviewNodeIndex()
+local function createPreviewLoadSummary()
+    return {
+        loaded = 0,
+        alreadyLoaded = 0,
+        failed = 0,
+        husbandryFences = {loaded = 0, alreadyLoaded = 0, failed = 0},
+        dynamicallyLoadedParts = {loaded = 0, alreadyLoaded = 0, filtered = 0, failed = 0}
+    }
+end
+
+local function addPreviewLoadSummary(target, source)
+    for key in pairs(target) do
+        target[key] = target[key] + (source[key] or 0)
     end
-    local loaded = 0
-    local alreadyLoaded = 0
-    local failed = 0
-    for _, entry in ipairs(self.placeablesCache or {}) do
+end
+
+local function processDynamicPartsForEntry(toolkit, entry, summary)
+    if entry.loadedDynamicPartSummary ~= nil then
+        addPreviewLoadSummary(summary.dynamicallyLoadedParts, entry.loadedDynamicPartSummary)
+        entry.loadedDynamicPartSummary = nil
+        return
+    end
+    if entry.sceneNode == nil or not entityExists(entry.sceneNode) then return end
+
+    local definitionEntry = entry
+    if entry.isPreplaced then
+        local sceneXmlFilename = getUserAttribute(entry.sceneNode, "xmlFilename")
+        if not string.isNilOrWhitespace(sceneXmlFilename) then
+            definitionEntry = MPTPathResolver.createEntryForSourceFilename(entry, sceneXmlFilename)
+        end
+    end
+    if not string.isNilOrWhitespace(definitionEntry.filename) then
+        local definition = definitionEntry == entry and entry.resolvedDefinition or nil
+        local resolvedXml = definitionEntry == entry and entry.resolvedXmlFilename or nil
+        if definition == nil or string.isNilOrWhitespace(resolvedXml) then
+            definition, resolvedXml = resolveEntryDefinition(toolkit, definitionEntry, nil, nil)
+            if definitionEntry == entry then
+                entry.resolvedDefinition = definition
+                entry.resolvedXmlFilename = resolvedXml
+            end
+        end
+        if definition ~= nil then
+            if entry.isRiceField then
+                local pumpLoaded, pumpError = MPTRiceFieldPreview.ensurePumpPreview(entry.sceneNode, definition, entry)
+                if not pumpLoaded then
+                    printWarning("ModPlaceableToolkit: RiceField pump preview could not be loaded: " .. tostring(pumpError))
+                end
+            end
+            addPreviewLoadSummary(
+                summary.dynamicallyLoadedParts,
+                MPTPreviewManager.loadDynamicallyLoadedParts(entry.sceneNode, definition, resolvedXml)
+            )
+        end
+    end
+    MPTPreviewManager.hideAuxiliaryNodes(entry.sceneNode)
+end
+
+function ModPlaceableToolkit:createPlaceablePreviewLoadState(options)
+    options = options or {}
+    if not options.skipInitialIndexRefresh then self:refreshPreviewNodeIndex() end
+    local entries = self.placeablesCache or {}
+    local husbandryEntries = {}
+    for _, entry in ipairs(entries) do
+        if entry.hasHusbandryFence then table.insert(husbandryEntries, entry) end
+    end
+    return {
+        entries = entries,
+        husbandryEntries = husbandryEntries,
+        phase = "placeables",
+        index = 1,
+        summary = createPreviewLoadSummary(),
+        totalUnits = #entries * 2 + #husbandryEntries + 1
+    }
+end
+
+function ModPlaceableToolkit:stepPlaceablePreviewLoad(state)
+    local entries = state.entries
+    if state.phase == "placeables" then
+        local entry = entries[state.index]
+        if entry == nil then
+            state.phase = "dynamicParts"
+            state.index = 1
+            return self:stepPlaceablePreviewLoad(state)
+        end
         if entry.status.previewLoaded then
-            alreadyLoaded = alreadyLoaded + 1
+            state.summary.alreadyLoaded = state.summary.alreadyLoaded + 1
         else
             local ok, err = self:recreateModPlaceableNodeFromConfig(entry)
-            if ok then loaded = loaded + 1 else failed = failed + 1; printError(string.format("ModPlaceableToolkit: [%s] %s", entry.runtimeKey, tostring(err))) end
-        end
-    end
-    local dynamicallyLoadedParts = {loaded = 0, alreadyLoaded = 0, filtered = 0, failed = 0}
-    local function addDynamicPartSummary(partSummary)
-        dynamicallyLoadedParts.loaded = dynamicallyLoadedParts.loaded + partSummary.loaded
-        dynamicallyLoadedParts.alreadyLoaded = dynamicallyLoadedParts.alreadyLoaded + partSummary.alreadyLoaded
-        dynamicallyLoadedParts.filtered = dynamicallyLoadedParts.filtered + partSummary.filtered
-        dynamicallyLoadedParts.failed = dynamicallyLoadedParts.failed + partSummary.failed
-    end
-    for _, entry in ipairs(self.placeablesCache or {}) do
-        if entry.loadedDynamicPartSummary ~= nil then
-            addDynamicPartSummary(entry.loadedDynamicPartSummary)
-            entry.loadedDynamicPartSummary = nil
-        elseif entry.sceneNode ~= nil and entityExists(entry.sceneNode) then
-            local definitionEntry = entry
-            if entry.isPreplaced then
-                local sceneXmlFilename = getUserAttribute(entry.sceneNode, "xmlFilename")
-                if not string.isNilOrWhitespace(sceneXmlFilename) then
-                    definitionEntry = MPTPathResolver.createEntryForSourceFilename(entry, sceneXmlFilename)
-                end
+            if ok then
+                state.summary.loaded = state.summary.loaded + 1
+            else
+                state.summary.failed = state.summary.failed + 1
+                printError(string.format("ModPlaceableToolkit: [%s] %s", entry.runtimeKey, tostring(err)))
             end
-            if not string.isNilOrWhitespace(definitionEntry.filename) then
-                local definition = definitionEntry == entry and entry.resolvedDefinition or nil
-                local resolvedXml = definitionEntry == entry and entry.resolvedXmlFilename or nil
-                if definition == nil or string.isNilOrWhitespace(resolvedXml) then
-                    definition, resolvedXml = resolveEntryDefinition(self, definitionEntry, nil, nil)
-                    if definitionEntry == entry then
-                        entry.resolvedDefinition = definition
-                        entry.resolvedXmlFilename = resolvedXml
-                    end
-                end
-                if definition ~= nil then
-                    if entry.isRiceField then
-                        local pumpLoaded, pumpError = MPTRiceFieldPreview.ensurePumpPreview(entry.sceneNode, definition, entry)
-                        if not pumpLoaded then
-                            printWarning("ModPlaceableToolkit: RiceField pump preview could not be loaded: " .. tostring(pumpError))
-                        end
-                    end
-                    local partSummary = MPTPreviewManager.loadDynamicallyLoadedParts(entry.sceneNode, definition, resolvedXml)
-                    addDynamicPartSummary(partSummary)
-                end
-            end
-            MPTPreviewManager.hideAuxiliaryNodes(entry.sceneNode)
         end
+        local current = state.index
+        state.index = state.index + 1
+        return {
+            completed = 1,
+            text = string.format("Loading placeable previews %d / %d (%s)", current, #entries, tostring(entry.runtimeKey))
+        }
     end
-    local husbandryFences = self:loadHusbandryFencePreviews()
+
+    if state.phase == "dynamicParts" then
+        local firstIndex = state.index
+        local processed = 0
+        while state.index <= #entries and processed < 5 do
+            processDynamicPartsForEntry(self, entries[state.index], state.summary)
+            state.index = state.index + 1
+            processed = processed + 1
+        end
+        if processed == 0 then
+            state.phase = "husbandryFences"
+            state.index = 1
+            return self:stepPlaceablePreviewLoad(state)
+        end
+        return {
+            completed = processed,
+            text = string.format("Loading dynamic parts %d / %d", math.min(firstIndex + processed - 1, #entries), #entries)
+        }
+    end
+
+    if state.phase == "husbandryFences" then
+        local entry = state.husbandryEntries[state.index]
+        if entry == nil then
+            state.phase = "finalize"
+            return self:stepPlaceablePreviewLoad(state)
+        end
+        addPreviewLoadSummary(state.summary.husbandryFences, self:loadHusbandryFencePreviews({entry}))
+        local current = state.index
+        state.index = state.index + 1
+        return {
+            completed = 1,
+            text = string.format("Loading husbandry fences %d / %d", current, #state.husbandryEntries)
+        }
+    end
+
     self:refreshPreviewNodeIndex()
-    print(string.format("ModPlaceableToolkit: startup load finished: %d loaded, %d existing, %d failed", loaded, alreadyLoaded, failed))
-    print(string.format("ModPlaceableToolkit: husbandry fences: %d loaded, %d existing, %d failed", husbandryFences.loaded, husbandryFences.alreadyLoaded, husbandryFences.failed))
-    print(string.format("ModPlaceableToolkit: dynamically loaded parts: %d loaded, %d existing, %d filtered, %d failed", dynamicallyLoadedParts.loaded, dynamicallyLoadedParts.alreadyLoaded, dynamicallyLoadedParts.filtered, dynamicallyLoadedParts.failed))
-    return {loaded = loaded, alreadyLoaded = alreadyLoaded, failed = failed, husbandryFences = husbandryFences, dynamicallyLoadedParts = dynamicallyLoadedParts}
+    local summary = state.summary
+    print(string.format("ModPlaceableToolkit: startup load finished: %d loaded, %d existing, %d failed", summary.loaded, summary.alreadyLoaded, summary.failed))
+    print(string.format("ModPlaceableToolkit: husbandry fences: %d loaded, %d existing, %d failed", summary.husbandryFences.loaded, summary.husbandryFences.alreadyLoaded, summary.husbandryFences.failed))
+    print(string.format("ModPlaceableToolkit: dynamically loaded parts: %d loaded, %d existing, %d filtered, %d failed", summary.dynamicallyLoadedParts.loaded, summary.dynamicallyLoadedParts.alreadyLoaded, summary.dynamicallyLoadedParts.filtered, summary.dynamicallyLoadedParts.failed))
+    state.phase = "done"
+    return {completed = 1, text = "Placeable previews loaded", done = true, result = summary}
+end
+
+function ModPlaceableToolkit:loadAllPlaceablePreviews(options)
+    local state = self:createPlaceablePreviewLoadState(options)
+    while state.phase ~= "done" do
+        local stepResult = self:stepPlaceablePreviewLoad(state)
+        if stepResult.done then return stepResult.result end
+    end
+    return state.summary
+end
+
+function ModPlaceableToolkit:startPlaceablePreviewLoad(options)
+    options = options or {}
+    local state = self:createPlaceablePreviewLoadState(options)
+    self.rebuildingPreviews = true
+    local task, taskError = MPTDialog.runProgressTask({
+        title = options.title or "Loading Placeable Previews",
+        total = state.totalUnits,
+        text = "Preparing placeable previews...",
+        delayUpdates = 2,
+        step = function()
+            return self:stepPlaceablePreviewLoad(state)
+        end,
+        onComplete = function(summary)
+            self.previewLoadTask = nil
+            self.rebuildingPreviews = false
+            if self.ui ~= nil then self.ui:refreshWidgets(nil, true) end
+            self:printUIIssues()
+            refreshViewport(true)
+            local husbandry = summary.husbandryFences
+            self:setUIStatusSilent(string.format(
+                "Previews loaded: %d placeables, %d husbandry fences, %d failed",
+                summary.loaded,
+                husbandry.loaded,
+                summary.failed + husbandry.failed
+            ))
+            if options.onComplete ~= nil then options.onComplete(summary) end
+        end,
+        onError = function(message)
+            self.previewLoadTask = nil
+            self.rebuildingPreviews = false
+            self:refreshPreviewNodeIndex()
+            if self.ui ~= nil then self.ui:refreshWidgets(nil, true) end
+            printError("ModPlaceableToolkit: Background preview load failed: " .. tostring(message))
+            self:setUIStatusSilent("Preview loading failed; see console")
+            refreshViewport(true)
+            if options.onError ~= nil then options.onError(message) end
+        end
+    })
+    if task == nil then
+        self.rebuildingPreviews = false
+        return false, taskError
+    end
+    self.previewLoadTask = task
+    return true, task
 end
 
 function ModPlaceableToolkit:collectUnsavedPreviewChanges()

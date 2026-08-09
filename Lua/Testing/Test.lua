@@ -4552,6 +4552,50 @@ function MPTTest:testAppDataFolderCleanup()
     print(string.format("[MPT TEST] Removed %d GE AppData mpt* test folder(s)", result))
 end
 
+function MPTTest:testIncrementalPreviewLoadState(toolkitClass)
+    local entries = {
+        {runtimeKey = "placeable:progressExisting", filename = "existing.xml", status = {previewLoaded = true}},
+        {runtimeKey = "placeable:progressLoaded", filename = "loaded.xml", status = {previewLoaded = false}, hasHusbandryFence = true},
+        {runtimeKey = "placeable:progressSecond", filename = "second.xml", status = {previewLoaded = false}}
+    }
+    local previewIndexRefreshes = 0
+    local loadedRuntimeKeys = {}
+    local fixture = setmetatable({placeablesCache = entries}, {__index = toolkitClass})
+    fixture.refreshPreviewNodeIndex = function()
+        previewIndexRefreshes = previewIndexRefreshes + 1
+    end
+    fixture.recreateModPlaceableNodeFromConfig = function(_, entry)
+        table.insert(loadedRuntimeKeys, entry.runtimeKey)
+        return true
+    end
+    fixture.loadHusbandryFencePreviews = function(_, husbandryEntries)
+        assertEqual(#husbandryEntries, 1, "Progress fixture batched multiple husbandry fences")
+        assertEqual(husbandryEntries[1].runtimeKey, "placeable:progressLoaded", "Progress fixture loaded the wrong husbandry fence")
+        return {loaded = 1, alreadyLoaded = 0, failed = 0}
+    end
+
+    local state = fixture:createPlaceablePreviewLoadState({skipInitialIndexRefresh = true})
+    assertEqual(state.totalUnits, 8, "Incremental preview progress total differs")
+    local completedUnits = 0
+    local finalResult = nil
+    local stepCount = 0
+    while finalResult == nil and stepCount < 20 do
+        local stepResult = fixture:stepPlaceablePreviewLoad(state)
+        completedUnits = completedUnits + (stepResult.completed or 0)
+        stepCount = stepCount + 1
+        if stepResult.done then finalResult = stepResult.result end
+    end
+
+    assertTrue(finalResult ~= nil, "Incremental preview load did not finish")
+    assertEqual(completedUnits, state.totalUnits, "Incremental preview progress did not reach its total")
+    assertEqual(#loadedRuntimeKeys, 2, "Incremental preview load recreated the wrong number of placeables")
+    assertEqual(finalResult.loaded, 2, "Incremental preview load success count differs")
+    assertEqual(finalResult.alreadyLoaded, 1, "Incremental preview existing count differs")
+    assertEqual(finalResult.failed, 0, "Incremental preview failure count differs")
+    assertEqual(finalResult.husbandryFences.loaded, 1, "Incremental husbandry-fence count differs")
+    assertEqual(previewIndexRefreshes, 1, "Incremental preview load refreshed its final index more than once")
+end
+
 function MPTTest:start()
     print("\n[MPT TEST] Starting ModPlaceableToolkit smoke tests")
 
@@ -4703,6 +4747,9 @@ function MPTTest:start()
     end)
     self:run("Debug geometry uses only the placeable subtree", function()
         return self:testDebugGeometryRoot()
+    end)
+    self:run("Placeable previews load incrementally with complete progress accounting", function()
+        return self:testIncrementalPreviewLoadState(toolkitClass)
     end)
     self:run("GE AppData mpt* test folders are removed", function()
         return self:testAppDataFolderCleanup()

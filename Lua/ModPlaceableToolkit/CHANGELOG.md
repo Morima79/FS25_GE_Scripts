@@ -4,6 +4,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-09
 
+- **Changed:** Die reale Mindenerwald-Abnahme T66 für das inkrementelle Hintergrund-Laden ist vollständig bestanden. Hauptfenster und Fortschrittsdialog wurden korrekt angezeigt; 375 Placeables, 8 Stallzäune und 137 dynamische Teile luden ohne Fehler, anschliessend bestand der bereinigte Smoke-Test mit `36 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- **Changed:** Das Toolkit-Hauptfenster erscheint vor dem initialen Vorschauaufbau. Placeables, dynamische Teile und Stallzäune werden danach in kleinen Paketen über den GE-Update-Loop geladen und in einem nativen Fortschrittsdialog angezeigt; der generische Fortschritts-Task kann auch von weiteren längeren Aktionen verwendet werden.
 - **Changed:** Die reale Mindenerwald-Abnahme für den präzisen Stallzaun-Reset ist erfolgreich: Nach dem automatischen Root-Reset wurden keine Kontrollpunkte mehr als geändert erkannt und `Clear All Previews` zeigte keinen unnötigen Speicherdialog.
 - **Fixed:** Das Zurücksetzen eines intern verschobenen oder gedrehten Stallzaun-Roots bewahrt seinen Vorschau-Transform mit hoher interner Genauigkeit. Dadurch werden entfernte Kontrollpunkte nach dem Reset nicht mehr durch Rundungsabweichungen als verschoben übernommen und `Clear All Previews` fragt nicht fälschlich nach deren Speicherung.
 - **Changed:** Die reale Mindenerwald-Abnahme T64 für das automatische Zurücksetzen sämtlicher gesperrter Zaun-Transforms ist vollständig bestanden.
