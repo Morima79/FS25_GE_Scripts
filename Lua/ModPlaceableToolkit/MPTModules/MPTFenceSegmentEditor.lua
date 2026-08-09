@@ -88,10 +88,6 @@ local function readPlan(filename, entry, auxiliary, point, operation)
             tostring(point.gateSegmentIndex)
         )
     end
-    if operation == "insert" and pointKind ~= "joint" then
-        return nil, "A segment can only be inserted at a joint connecting two consecutive segments"
-    end
-
     local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, "mptFenceSegmentEditState")
     if state == nil then return nil, stateError end
     local xmlId = loadXMLFile("mptFenceSegmentEditAnalyze", filename)
@@ -144,10 +140,12 @@ local function readPlan(filename, entry, auxiliary, point, operation)
         end
 
         if operation == "insert" then
-            local sx, sy, sz = M79Utils.parseVec3(afterSegment.start)
-            local ex, ey, ez = M79Utils.parseVec3(afterSegment["end"])
+            local splitIndex = pointKind == "end" and beforeIndex or afterIndex
+            local splitSegment = segments[splitIndex]
+            local sx, sy, sz = M79Utils.parseVec3(splitSegment.start)
+            local ex, ey, ez = M79Utils.parseVec3(splitSegment["end"])
             if sx == nil or ex == nil then
-                error("The following fence segment has invalid coordinates")
+                error("The adjacent fence segment has invalid coordinates")
             end
             local length = math.sqrt((ex - sx)^2 + (ey - sy)^2 + (ez - sz)^2)
             if length < 0.004 then
@@ -155,8 +153,9 @@ local function readPlan(filename, entry, auxiliary, point, operation)
             end
             local midpoint = M79Utils.fmtPos((sx + ex) * 0.5, (sy + ey) * 0.5, (sz + ez) * 0.5)
             return createPlan({
+                splitIndex = splitIndex,
                 midpoint = midpoint,
-                selectionPointIndex = point.index + 1
+                selectionPointIndex = pointKind == "end" and point.index or point.index + 1
             })
         end
 
@@ -258,7 +257,7 @@ local function writePlan(plan)
         local targetIndex = 0
         for sourceIndex = 1, plan.segmentCount do
             local sourceKey = string.format("%s(%d)", plan.segmentRoot, sourceIndex - 1)
-            if plan.operation == "insert" and sourceIndex == plan.afterIndex then
+            if plan.operation == "insert" and sourceIndex == plan.splitIndex then
                 local firstKey = string.format("%s(%d)", plan.segmentRoot, targetIndex)
                 copyElement(sourceId, sourceKey, targetId, firstKey)
                 setXMLString(targetId, firstKey .. "#end", plan.midpoint)
@@ -289,6 +288,23 @@ local function writePlan(plan)
     return true, result
 end
 
+local function buildExpectedSegments(plan)
+    local expected = {}
+    for sourceIndex, segment in ipairs(plan.segments) do
+        if plan.operation == "insert" and sourceIndex == plan.splitIndex then
+            table.insert(expected, {id = segment.id, start = segment.start, ["end"] = plan.midpoint, payload = segment.payload})
+            table.insert(expected, {id = segment.id, start = plan.midpoint, ["end"] = segment["end"], payload = segment.payload})
+        elseif not (plan.operation == "delete" and sourceIndex == plan.removeIndex) then
+            local expectedStart = plan.operation == "delete" and sourceIndex == plan.extendIndex
+                and plan.extendAttribute == "start" and plan.extendValue or segment.start
+            local expectedEnd = plan.operation == "delete" and sourceIndex == plan.extendIndex
+                and plan.extendAttribute == "end" and plan.extendValue or segment["end"]
+            table.insert(expected, {id = segment.id, start = expectedStart, ["end"] = expectedEnd, payload = segment.payload})
+        end
+    end
+    return expected
+end
+
 local function verifyPlan(plan)
     local xmlId = loadXMLFile("mptFenceSegmentEditVerify", plan.filename)
     if xmlId == nil or xmlId == 0 then
@@ -301,19 +317,7 @@ local function verifyPlan(plan)
             error("Edited fence has an unexpected segment count")
         end
 
-        local expected = {}
-        for sourceIndex, segment in ipairs(plan.segments) do
-            if plan.operation == "insert" and sourceIndex == plan.afterIndex then
-                table.insert(expected, {id = segment.id, start = segment.start, ["end"] = plan.midpoint, payload = segment.payload})
-                table.insert(expected, {id = segment.id, start = plan.midpoint, ["end"] = segment["end"], payload = segment.payload})
-            elseif not (plan.operation == "delete" and sourceIndex == plan.removeIndex) then
-                local expectedStart = plan.operation == "delete" and sourceIndex == plan.extendIndex
-                    and plan.extendAttribute == "start" and plan.extendValue or segment.start
-                local expectedEnd = plan.operation == "delete" and sourceIndex == plan.extendIndex
-                    and plan.extendAttribute == "end" and plan.extendValue or segment["end"]
-                table.insert(expected, {id = segment.id, start = expectedStart, ["end"] = expectedEnd, payload = segment.payload})
-            end
-        end
+        local expected = buildExpectedSegments(plan)
         for index, segment in ipairs(expected) do
             local key = string.format("%s(%d)", plan.segmentRoot, index - 1)
             if getXMLString(xmlId, key .. "#id") ~= segment.id
@@ -323,7 +327,10 @@ local function verifyPlan(plan)
                 error(string.format("Edited fence segment(%d) could not be verified", index - 1))
             end
         end
-        return expectedCount
+        return {
+            segmentCount = expectedCount,
+            segments = expected
+        }
     end)
     closeXml(xmlId)
     if not ok then return false, result end
@@ -355,7 +362,8 @@ function MPTFenceSegmentEditor.execute(toolkit, plan)
     if not transactionOk then return false, transaction end
     return true, {
         backupFilename = transaction.backupFilename,
-        segmentCount = transaction.verificationResult,
+        segmentCount = transaction.verificationResult.segmentCount,
+        segments = transaction.verificationResult.segments,
         selectionPointIndex = plan.selectionPointIndex
     }
 end

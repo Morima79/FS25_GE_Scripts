@@ -124,7 +124,7 @@ ModPlaceableToolkit.DEFAULT_WINDOW_X = -1
 ModPlaceableToolkit.DEFAULT_WINDOW_Y = -1
 ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH = 1166
 ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT = 1059
-ModPlaceableToolkit.MAP_SETTINGS_VERSION = 3
+ModPlaceableToolkit.MAP_SETTINGS_VERSION = 4
 ModPlaceableToolkit.MAP_SETTING_NAMES = {
     "modExtractFolder",
     "placeablesConfigFilename",
@@ -135,6 +135,7 @@ ModPlaceableToolkit.MAP_SETTING_NAMES = {
     "lastPreplacedPlaceableConfig",
     "modDescFilename",
     "autoJump",
+    "autoJumpFencePoints",
     "dialogOffsetX",
     "dialogOffsetY",
     "windowX",
@@ -144,6 +145,7 @@ ModPlaceableToolkit.MAP_SETTING_NAMES = {
 }
 ModPlaceableToolkit.MAP_SETTING_TYPES = {
     autoJump = "bool",
+    autoJumpFencePoints = "bool",
     dialogOffsetX = "int",
     dialogOffsetY = "int",
     windowX = "int",
@@ -169,6 +171,7 @@ local function initializeToolkitState(self, isHeadless)
         lastPreplacedPlaceableConfig = "",
         modDescFilename = "",
         autoJump = false,
+        autoJumpFencePoints = true,
         dialogOffsetX = nil,
         dialogOffsetY = nil,
         windowX = ModPlaceableToolkit.DEFAULT_WINDOW_X,
@@ -189,6 +192,7 @@ end
 local function getDefaultMapSetting(settingName)
     if settingName == "modExtractFolder" then return getAppDataPath() .. "GE_ModCache/" end
     if settingName == "autoJump" then return false end
+    if settingName == "autoJumpFencePoints" then return true end
     if settingName == "windowX" then return ModPlaceableToolkit.DEFAULT_WINDOW_X end
     if settingName == "windowY" then return ModPlaceableToolkit.DEFAULT_WINDOW_Y end
     if settingName == "windowWidth" then return ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH end
@@ -1323,9 +1327,35 @@ function ModPlaceableToolkit:jumpCameraToNode(node)
     return true
 end
 
+function ModPlaceableToolkit:jumpCameraToNodeIfEnabled(node)
+    if self.settings.autoJump ~= true then return false end
+    if node ~= nil and node ~= 0 and entityExists(node)
+        and M79Utils.toBool(getUserAttribute(node, "mptFencePoint"))
+        and self.settings.autoJumpFencePoints == false then
+        return false
+    end
+    return self:jumpCameraToNode(node)
+end
+
 function ModPlaceableToolkit:setAutoJump(enabled)
     self.settings.autoJump = enabled == true
     self:saveSettings()
+    if self.settings.autoJump then
+        local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
+        self:jumpCameraToNodeIfEnabled(selectedNode)
+    end
+end
+
+function ModPlaceableToolkit:setAutoJumpFencePoints(enabled)
+    self.settings.autoJumpFencePoints = enabled == true
+    self:saveSettings()
+    if self.settings.autoJump and self.settings.autoJumpFencePoints then
+        local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
+        if selectedNode ~= nil and selectedNode ~= 0
+            and M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint")) then
+            self:jumpCameraToNode(selectedNode)
+        end
+    end
 end
 
 function ModPlaceableToolkit:toggleDebugDraw()
@@ -2287,9 +2317,7 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     for _, warning in ipairs(result or {}) do
         printWarning(string.format("ModPlaceableToolkit: %s (%s)", warning, tostring(fenceXml)))
     end
-    if self.ui ~= nil then
-        self.ui:refreshWidgets(false)
-    end
+    if self.ui ~= nil then self.ui:refreshFenceNodeReferences(entry, isAuxiliary) end
     self:setUIStatus(string.format("Fence preview updated from %d moved point(s); XML is unchanged", changedPointCount or 0))
     return true
 end
@@ -2346,13 +2374,45 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
 
     self.selectedPlaceableUniqueId = entry.uniqueId
     self.selectedPlaceableRuntimeKey = entryRuntimeKey
-    local reloaded = self:reloadFromUI({skipUnsavedCheck = true})
-    if not reloaded then
-        self:setUIError("Fence XML was edited, but its preview could not be reloaded; reload XML data manually")
+    if auxiliary then
+        entry.husbandryFenceSegments = result.segments
+    else
+        entry.fenceSegments = result.segments
+    end
+    local refreshedEntry = entry
+
+    local wrapper, fenceXml, definition, rebuildOptions, resolveError = resolveFencePreviewEditContext(
+        self,
+        refreshedEntry,
+        auxiliary
+    )
+    if wrapper == nil then
+        self:setUIError("Fence XML was edited, but its preview could not be resolved: " .. tostring(resolveError))
         return false
     end
+    rebuildOptions.rebuildControlPoints = true
+    self.rebuildingPreviews = true
+    self.syncingSelectionFromToolkit = true
+    clearSelection()
+    self.syncingSelectionFromToolkit = false
+    local rebuildCallOk, rebuilt, rebuildResult = pcall(
+        MPTFencePreview.rebuildFromModel,
+        refreshedEntry,
+        wrapper,
+        fenceXml,
+        definition,
+        rebuildOptions
+    )
+    self.rebuildingPreviews = false
+    if not rebuildCallOk or not rebuilt then
+        if not rebuildCallOk then rebuildResult = rebuilt end
+        self:setUIError("Fence XML was edited, but its preview could not be rebuilt: " .. tostring(rebuildResult))
+        return false
+    end
+    for _, warning in ipairs(rebuildResult or {}) do
+        printWarning(string.format("ModPlaceableToolkit: %s (%s)", warning, tostring(fenceXml)))
+    end
 
-    local refreshedEntry = self.placeablesByRuntimeKey[entryRuntimeKey]
     local refreshedPoints = refreshedEntry ~= nil
         and (auxiliary and refreshedEntry.husbandryFenceControlPoints or refreshedEntry.fenceControlPoints)
         or nil
@@ -2360,6 +2420,12 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
         and math.min(result.selectionPointIndex, #refreshedPoints)
         or result.selectionPointIndex
     local refreshedPoint = refreshedPoints ~= nil and refreshedPoints[selectionPointIndex] or nil
+    if self.ui ~= nil then
+        self.ui.selectedRuntimeKey = entryRuntimeKey
+        self.ui.selectedFencePointRuntimeKey = auxiliary and (entryRuntimeKey .. auxiliarySuffix) or entryRuntimeKey
+        self.ui.selectedFencePointIndex = selectionPointIndex
+        self.ui:refreshWidgets(false, true)
+    end
     if refreshedPoint ~= nil and refreshedPoint.node ~= nil and entityExists(refreshedPoint.node) then
         if self.ui ~= nil then
             self.ui:selectFromScenegraph(
@@ -2371,13 +2437,17 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
         self:selectScenegraphNodeFromUI(refreshedPoint.node)
     end
 
-    local action = operation == "insert" and "inserted at joint"
+    local action = operation == "insert" and ("inserted at " .. tostring(plan.pointKind) .. " point")
         or ("deleted at " .. tostring(plan.pointKind) .. " point")
     self:setUIStatus(string.format(
         "Fence segment %s; %d segment(s); backup: %s",
         action,
         result.segmentCount,
         tostring(result.backupFilename)
+    ))
+    print(string.format(
+        "ModPlaceableToolkit: Partially rebuilt fence preview '%s'; other previews were retained",
+        auxiliary and (entryRuntimeKey .. auxiliarySuffix) or entryRuntimeKey
     ))
     return true
 end
