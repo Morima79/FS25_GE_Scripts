@@ -104,6 +104,9 @@ end
 if not sourceToolkitFile("MPTModules/MPTXmlTransaction.lua") then
     return
 end
+if not sourceToolkitFile("MPTModules/MPTFenceSegmentEditor.lua") then
+    return
+end
 if not sourceToolkitFile("MPTModules/MPTPlaceableCreator.lua") then
     return
 end
@@ -2288,6 +2291,94 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
         self.ui:refreshWidgets(false)
     end
     self:setUIStatus(string.format("Fence preview updated from %d moved point(s); XML is unchanged", changedPointCount or 0))
+    return true
+end
+
+function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
+    local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
+    if selectedNode == nil or selectedNode == 0
+        or not M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint")) then
+        self:setUIError("Select one editable fence control point first")
+        return false
+    end
+
+    local pointRuntimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
+    local auxiliarySuffix = ":husbandryFence"
+    local auxiliary = not string.isNilOrWhitespace(pointRuntimeKey)
+        and string.endsWith(pointRuntimeKey, auxiliarySuffix)
+    local entryRuntimeKey = auxiliary
+        and string.sub(pointRuntimeKey, 1, #pointRuntimeKey - #auxiliarySuffix)
+        or pointRuntimeKey
+    local entry = not string.isNilOrWhitespace(entryRuntimeKey)
+        and self.placeablesByRuntimeKey[entryRuntimeKey]
+        or nil
+    if entry == nil then
+        self:setUIError("Fence entry could not be found")
+        return false
+    end
+
+    local points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
+    local pointIndex = tonumber(getUserAttribute(selectedNode, "mptFencePointIndex"))
+    local point = pointIndex ~= nil and points ~= nil and points[pointIndex] or nil
+    if point == nil or point.node ~= selectedNode then
+        self:setUIError("Selected fence point no longer matches the loaded preview; reload XML data")
+        return false
+    end
+
+    local changes = self:filterUnsavedPreviewChanges(self:collectUnsavedPreviewChanges(), entry)
+    local unsavedCount = #changes.transforms + #changes.metadata + changes.fencePointChangeCount
+    if unsavedCount > 0 or #changes.fenceTransformErrors > 0 then
+        self:setUIError("Save or discard the selected placeable changes before editing fence segments")
+        return false
+    end
+
+    local filename = self.settings.placeablesConfigFilename
+    local plan, analyzeError = MPTFenceSegmentEditor.analyze(filename, entry, auxiliary, point, operation)
+    if plan == nil then
+        self:setUIError("Fence segment edit failed: " .. tostring(analyzeError))
+        return false
+    end
+    local edited, result = MPTFenceSegmentEditor.execute(self, plan)
+    if not edited then
+        self:setUIError("Fence segment edit failed: " .. tostring(result))
+        return false
+    end
+
+    self.selectedPlaceableUniqueId = entry.uniqueId
+    self.selectedPlaceableRuntimeKey = entryRuntimeKey
+    local reloaded = self:reloadFromUI({skipUnsavedCheck = true})
+    if not reloaded then
+        self:setUIError("Fence XML was edited, but its preview could not be reloaded; reload XML data manually")
+        return false
+    end
+
+    local refreshedEntry = self.placeablesByRuntimeKey[entryRuntimeKey]
+    local refreshedPoints = refreshedEntry ~= nil
+        and (auxiliary and refreshedEntry.husbandryFenceControlPoints or refreshedEntry.fenceControlPoints)
+        or nil
+    local selectionPointIndex = refreshedPoints ~= nil
+        and math.min(result.selectionPointIndex, #refreshedPoints)
+        or result.selectionPointIndex
+    local refreshedPoint = refreshedPoints ~= nil and refreshedPoints[selectionPointIndex] or nil
+    if refreshedPoint ~= nil and refreshedPoint.node ~= nil and entityExists(refreshedPoint.node) then
+        if self.ui ~= nil then
+            self.ui:selectFromScenegraph(
+                entryRuntimeKey,
+                auxiliary and (entryRuntimeKey .. auxiliarySuffix) or entryRuntimeKey,
+                refreshedPoint.index
+            )
+        end
+        self:selectScenegraphNodeFromUI(refreshedPoint.node)
+    end
+
+    local action = operation == "insert" and "inserted at joint"
+        or ("deleted at " .. tostring(plan.pointKind) .. " point")
+    self:setUIStatus(string.format(
+        "Fence segment %s; %d segment(s); backup: %s",
+        action,
+        result.segmentCount,
+        tostring(result.backupFilename)
+    ))
     return true
 end
 
