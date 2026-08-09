@@ -162,3 +162,9 @@ Hinweis zur Nummerierung: Ein früher möglicherweise vorgesehener ZIP-Extraktio
 - Aktion: Den internen Stallzaun-Root, den ersten Nicht-Gate-Kontrollpunkt und dessen sichtbaren Pfosten vergleichen. Danach ohne Bewegung nach geänderten Zaunpunkten suchen, den Punkt kontrolliert verschieben und die Änderung speichern. Zusätzlich den Stall als Ganzes verschieben und den Stallzaun speichern. Abschliessend ein Gate um einen seiner unveränderten Endpunkte drehen und speichern.
 - Erwartung: Root, Kontrollpunkt und sichtbarer Pfosten liegen gemeinsam auf Terrainhöhe. Die reine Vorschauprojektion erzeugt keine ungespeicherte XML-Änderung. Punkt- und Stallbewegungen behalten ihren vollständigen räumlichen Versatz und werden weiterhin atomar gespeichert. Eine Gate-Drehung mit positionsgleichem Drehpunkt speichert den bewegten Partner bei unveränderter Torbreite; normale Zäune verhalten sich unverändert.
 - Ergebnis: am 2026-08-09 vollständig bestanden.
+
+### T64: Gesperrte Zaun-Transforms automatisch zurücksetzen
+
+- Aktion: Nacheinander die Breite eines Gates verändern, einen Gate-Endpunkt einzeln verziehen, Gate und normalen Zaun skalieren, Gate beziehungsweise Zaun um X/Z neigen sowie einen Zaun mit ungültiger Segmentkette als Ganzes verschieben. Dazwischen jeweils eine gültige Translation oder Y-Rotation mit einem ungültigen Transformanteil kombinieren.
+- Erwartung: Jeder gesperrte Transformanteil wird unmittelbar auf den letzten gültigen Vorschauzustand zurückgesetzt. Eine ungültige Gate-Breite stellt Gate-Root und beide Endpunkte wieder her und beendet `Update Fence Preview` danach nicht als fehlgeschlagen; eine unzulässige Ganzzaunbewegung bei ungültiger Segmentkette stellt den vollständigen Root-Transform wieder her. Bei isolierter Skalierung oder X-/Z-Neigung bleiben gültige Translation und Y-Rotation erhalten. Gesperrte Stallzaun-Roots und Kontrollpunkte verhalten sich weiterhin gleich.
+- Ergebnis: am 2026-08-09 vollständig bestanden.
