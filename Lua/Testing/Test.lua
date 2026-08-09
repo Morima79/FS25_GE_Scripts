@@ -1747,6 +1747,15 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         xmlFile:setString("placeables.placeable(1)#uniqueId", "unrelatedPlaceable")
         xmlFile:setString("placeables.placeable(1)#filename", "$data/placeables/unrelated.xml")
         xmlFile:setString("placeables.placeable(1).customData#value", "unchanged")
+        xmlFile:setString("placeables.placeable(1).newFence.segment(0)#id", "panel")
+        xmlFile:setString("placeables.placeable(1).newFence.segment(0)#start", "20.000 0.000 0.000")
+        xmlFile:setString("placeables.placeable(1).newFence.segment(0)#end", "22.000 0.000 0.000")
+        xmlFile:setString("placeables.placeable(1).newFence.segment(1)#id", "panel")
+        xmlFile:setString("placeables.placeable(1).newFence.segment(1)#start", "50.000 0.000 0.000")
+        xmlFile:setString("placeables.placeable(1).newFence.segment(1)#end", "52.000 0.000 0.000")
+        xmlFile:setString("placeables.placeable(1).newFence.segment(2)#id", "panel")
+        xmlFile:setString("placeables.placeable(1).newFence.segment(2)#start", "22.000 0.000 0.000")
+        xmlFile:setString("placeables.placeable(1).newFence.segment(2)#end", "26.000 0.000 0.000")
         local husbandryKey = "placeables.placeable(2)"
         xmlFile:setString(husbandryKey .. "#uniqueId", "husbandryFenceSegmentEdit")
         xmlFile:setString(husbandryKey .. "#filename", "$data/placeables/husbandry.xml")
@@ -1767,6 +1776,43 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         entry.fenceControlPoints = MPTFencePreview.buildControlPoints(entry.fenceSegments, {
             panel = {class = "FenceSegment"}
         }, entry.runtimeKey, {allowOpenEnds = true})
+
+        local unorderedEntry = cache.placeablesCache[2]
+        unorderedEntry.fenceControlPoints = MPTFencePreview.buildControlPoints(unorderedEntry.fenceSegments, {
+            panel = {class = "FenceSegment"}
+        }, unorderedEntry.runtimeKey, {allowOpenEnds = true})
+        assertEqual(#unorderedEntry.fenceControlPoints, 5, "Disconnected unordered fence runs have the wrong point count")
+        local unorderedJoint = MPTFencePreview.findControlPointByPosition(
+            unorderedEntry.fenceControlPoints,
+            "22.000 0.000 0.000"
+        )
+        assertTrue(unorderedJoint ~= nil and unorderedJoint.editable, "Non-consecutive XML segments did not produce an editable joint")
+        assertEqual(unorderedJoint.beforeSegmentIndex, 1, "Unordered joint references the wrong preceding XML segment")
+        assertEqual(unorderedJoint.afterSegmentIndex, 3, "Unordered joint references the wrong following XML segment")
+        assertEqual(unorderedEntry.fenceControlPoints[3].position, "26.000 0.000 0.000", "Cached topology did not keep the connected run together")
+        assertEqual(unorderedEntry.fenceControlPoints[4].position, "50.000 0.000 0.000", "Large fence gap was not preserved as a separate run")
+
+        local unorderedInsertPlan, unorderedInsertError = MPTFenceSegmentEditor.analyze(
+            filename, unorderedEntry, false, unorderedJoint, "insert"
+        )
+        assertTrue(unorderedInsertPlan ~= nil, "Unordered joint insert analysis failed: " .. tostring(unorderedInsertError))
+        assertEqual(unorderedInsertPlan.splitIndex, 1, "Unordered joint insert selected the wrong XML segment")
+        local unorderedDeletePlan, unorderedDeleteError = MPTFenceSegmentEditor.analyze(
+            filename, unorderedEntry, false, unorderedJoint, "delete"
+        )
+        assertTrue(unorderedDeletePlan ~= nil, "Unordered joint delete analysis failed: " .. tostring(unorderedDeleteError))
+        assertEqual(unorderedDeletePlan.removeIndex, 3, "Unordered joint delete selected the wrong XML segment")
+        assertEqual(unorderedDeletePlan.extendIndex, 1, "Unordered joint delete selected the wrong extension segment")
+        local unorderedStartPlan, unorderedStartError = MPTFenceSegmentEditor.analyze(
+            filename, unorderedEntry, false, unorderedEntry.fenceControlPoints[1], "delete"
+        )
+        assertTrue(unorderedStartPlan ~= nil, "Unordered start delete analysis failed: " .. tostring(unorderedStartError))
+        assertEqual(unorderedStartPlan.extendIndex, 3, "Unordered start delete did not find the connected following segment")
+        local unorderedEndPlan, unorderedEndError = MPTFenceSegmentEditor.analyze(
+            filename, unorderedEntry, false, unorderedEntry.fenceControlPoints[3], "delete"
+        )
+        assertTrue(unorderedEndPlan ~= nil, "Unordered end delete analysis failed: " .. tostring(unorderedEndError))
+        assertEqual(unorderedEndPlan.extendIndex, 1, "Unordered end delete did not find the connected preceding segment")
 
         local insertPlan, insertError = MPTFenceSegmentEditor.analyze(
             filename,
@@ -4033,6 +4079,23 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
     assertTrue(points[4].editable, "Normal-fence gate end point is not editable")
     assertEqual(points[4].gateSegmentIndex, 3, "Gate end point has no gate-segment link")
     assertEqual(points[4].gatePartnerPointIndex, 3, "Gate end point has wrong partner")
+
+    local unorderedPoints = MPTFencePreview.buildControlPoints({
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "10 0 0", ["end"] = "12 0 0"},
+        {id = "panel", start = "2 0 0", ["end"] = "4 0 0"}
+    }, fenceData, "placeable:unordered", {
+        allowOpenEnds = true,
+        allowGatePoints = true
+    })
+    assertEqual(#unorderedPoints, 5, "Unordered fence topology created a duplicate joint")
+    assertEqual(unorderedPoints[1].position, "0 0 0", "Unordered fence run has the wrong cached start")
+    assertEqual(unorderedPoints[3].position, "4 0 0", "Unordered fence run was not kept together in the cache")
+    assertEqual(unorderedPoints[4].position, "10 0 0", "Large unordered fence gap was not kept as a separate run")
+    local unorderedPoint = MPTFencePreview.findControlPointByPosition(unorderedPoints, "2 0 0")
+    assertTrue(unorderedPoint ~= nil and unorderedPoint.editable, "Unordered fence connection remained locked")
+    assertEqual(unorderedPoint.beforeSegmentIndex, 1, "Unordered fence joint has the wrong preceding segment")
+    assertEqual(unorderedPoint.afterSegmentIndex, 3, "Unordered fence joint has the wrong following segment")
 
     local rotatedGatePoints = MPTFencePreview.buildControlPoints({
         {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},

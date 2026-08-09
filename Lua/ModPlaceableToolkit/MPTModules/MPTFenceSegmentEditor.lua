@@ -75,7 +75,7 @@ local function readPlan(filename, entry, auxiliary, point, operation)
     end
     local beforeIndex = tonumber(point.beforeSegmentIndex)
     local afterIndex = tonumber(point.afterSegmentIndex)
-    local pointKind = beforeIndex ~= nil and afterIndex ~= nil and afterIndex == beforeIndex + 1 and "joint"
+    local pointKind = beforeIndex ~= nil and afterIndex ~= nil and "joint"
         or (beforeIndex == nil and afterIndex ~= nil and "start"
         or (beforeIndex ~= nil and afterIndex == nil and "end" or nil))
     if not point.editable or point.gateSegmentIndex ~= nil or pointKind == nil then
@@ -139,6 +139,20 @@ local function readPlan(filename, entry, auxiliary, point, operation)
             return values
         end
 
+        local function findUniqueConnectedSegment(side, value, excludedIndex)
+            local matchIndex = nil
+            for segmentIndex, segment in ipairs(segments) do
+                local candidate = side == "start" and segment.start or segment["end"]
+                if segmentIndex ~= excludedIndex and topologyPositionsMatch(value, candidate) then
+                    if matchIndex ~= nil then
+                        return nil
+                    end
+                    matchIndex = segmentIndex
+                end
+            end
+            return matchIndex
+        end
+
         if operation == "insert" then
             local splitIndex = pointKind == "start" and afterIndex or beforeIndex
             local splitSegment = segments[splitIndex]
@@ -155,7 +169,8 @@ local function readPlan(filename, entry, auxiliary, point, operation)
             return createPlan({
                 splitIndex = splitIndex,
                 midpoint = midpoint,
-                selectionPointIndex = pointKind == "start" and point.index + 1 or point.index
+                selectionPointIndex = pointKind == "start" and point.index + 1 or point.index,
+                selectionPosition = midpoint
             })
         end
 
@@ -163,8 +178,9 @@ local function readPlan(filename, entry, auxiliary, point, operation)
             error("The last remaining fence segment cannot be deleted")
         end
         if pointKind == "start" then
-            local nextSegment = segments[afterIndex + 1]
-            if nextSegment == nil or not topologyPositionsMatch(afterSegment["end"], nextSegment.start) then
+            local nextIndex = findUniqueConnectedSegment("start", afterSegment["end"], afterIndex)
+            local nextSegment = nextIndex ~= nil and segments[nextIndex] or nil
+            if nextSegment == nil then
                 error("The selected start point has no connected following segment to merge")
             end
             if afterSegment.payload ~= nextSegment.payload then
@@ -173,14 +189,16 @@ local function readPlan(filename, entry, auxiliary, point, operation)
             return createPlan({
                 deletionMode = "startMerge",
                 removeIndex = afterIndex,
-                extendIndex = afterIndex + 1,
+                extendIndex = nextIndex,
                 extendAttribute = "start",
                 extendValue = afterSegment.start,
-                selectionPointIndex = point.index
+                selectionPointIndex = point.index,
+                selectionPosition = afterSegment.start
             })
         elseif pointKind == "end" then
-            local previousSegment = segments[beforeIndex - 1]
-            if previousSegment == nil or not topologyPositionsMatch(previousSegment["end"], beforeSegment.start) then
+            local previousIndex = findUniqueConnectedSegment("end", beforeSegment.start, beforeIndex)
+            local previousSegment = previousIndex ~= nil and segments[previousIndex] or nil
+            if previousSegment == nil then
                 error("The selected end point has no connected previous segment to merge")
             end
             if previousSegment.payload ~= beforeSegment.payload then
@@ -189,10 +207,11 @@ local function readPlan(filename, entry, auxiliary, point, operation)
             return createPlan({
                 deletionMode = "endMerge",
                 removeIndex = beforeIndex,
-                extendIndex = beforeIndex - 1,
+                extendIndex = previousIndex,
                 extendAttribute = "end",
                 extendValue = beforeSegment["end"],
-                selectionPointIndex = math.max(1, point.index - 1)
+                selectionPointIndex = math.max(1, point.index - 1),
+                selectionPosition = beforeSegment["end"]
             })
         end
 
@@ -209,6 +228,7 @@ local function readPlan(filename, entry, auxiliary, point, operation)
             extendAttribute = "end",
             extendValue = afterSegment["end"],
             selectionPointIndex = math.max(1, point.index - 1),
+            selectionPosition = beforeSegment.start
         })
     end)
     closeXml(xmlId)
@@ -364,6 +384,7 @@ function MPTFenceSegmentEditor.execute(toolkit, plan)
         backupFilename = transaction.backupFilename,
         segmentCount = transaction.verificationResult.segmentCount,
         segments = transaction.verificationResult.segments,
-        selectionPointIndex = plan.selectionPointIndex
+        selectionPointIndex = plan.selectionPointIndex,
+        selectionPosition = plan.selectionPosition
     }
 end

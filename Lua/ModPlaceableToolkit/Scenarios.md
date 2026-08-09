@@ -148,3 +148,10 @@ Hinweis zur Nummerierung: Ein früher möglicherweise vorgesehener ZIP-Extraktio
 - Erwartung: Das Aktivieren von `Jump to` bewegt die Kamera sofort zur aktuellen Auswahl. Danach bewegt die Kamera nur die aktive Objekt-Checkbox; `Jump Fence Points` kann Fencepoints und Gates gemeinsam ausschliessen. Scenegraph-Auswahl und bidirektionale Auswahlsynchronisierung bleiben in allen Zuständen unverändert.
 - Ergebnis: am 2026-07-29 vollständig bestanden.
 - Erweiterung um sofortigen Sprung und separaten Fencepoint-Schalter: reale GE-Nachprüfung in T61 offen.
+
+### T62: Reihenfolgeunabhängige Zauntopologie
+
+- Vorbereitung: Toolkit beziehungsweise GIANTS Editor nach der Lua-Änderung vollständig neu starten und auf der Mindenerwald den MeadowFence `placeable:13` laden.
+- Aktion: Prüfen, dass die zuvor als `fencePoint_320_locked` und `fencePoint_416_locked` angezeigten räumlichen Verbindungen als editierbare Joints erscheinen; ihre Punktnummer darf sich durch die topologische Cache-Reihenfolge ändern. Einen solchen Joint verschieben und speichern sowie Einfügen und Löschen an einem nicht direkt benachbarten XML-Segmentpaar prüfen.
+- Erwartung: Zusammenhängende Segmente bilden unabhängig von ihrer XML-Reihenfolge einen gemeinsamen Joint. Grosse räumliche Lücken bleiben getrennte Start-/Endpunkte. Die Aktionen ändern nur die adressierten Segmentseiten beziehungsweise Segmente und sortieren die XML nicht um; Vorschau, Toolkit-Unterbaum und Auswahl werden partiell aktualisiert.
+- Ergebnis: am 2026-08-09 vollständig bestanden.

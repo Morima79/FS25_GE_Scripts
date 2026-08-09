@@ -196,13 +196,17 @@ local function positionsMatch(a, b)
         and math.abs(az - bz) < 0.001
 end
 
-local function topologyPositionsMatch(a, b)
-    local ax, ay, az = M79Utils.parseVec3(a)
-    local bx, by, bz = M79Utils.parseVec3(b)
+local function topologyVectorsMatch(ax, ay, az, bx, by, bz)
     return ax ~= nil and bx ~= nil
         and math.abs(ax - bx) < 0.01
         and math.abs(ay - by) < 0.01
         and math.abs(az - bz) < 0.01
+end
+
+local function topologyPositionsMatch(a, b)
+    local ax, ay, az = M79Utils.parseVec3(a)
+    local bx, by, bz = M79Utils.parseVec3(b)
+    return topologyVectorsMatch(ax, ay, az, bx, by, bz)
 end
 
 local function vectorMatches(ax, ay, az, bx, by, bz)
@@ -434,24 +438,6 @@ local function buildControlPoints(segments, fenceData, runtimeKey, options)
     options = options or {}
     local allowOpenEnds = options.allowOpenEnds == true
     local allowGatePoints = options.allowGatePoints == true
-    local endpoints = {}
-    for _, segment in ipairs(segments) do
-        for _, value in ipairs({segment.start, segment["end"]}) do
-            if M79Utils.parseVec3(value) ~= nil then
-                table.insert(endpoints, value)
-            end
-        end
-    end
-    local function getEndpointCount(value)
-        local count = 0
-        for _, endpoint in ipairs(endpoints) do
-            if topologyPositionsMatch(value, endpoint) then
-                count = count + 1
-            end
-        end
-        return count
-    end
-
     local points = {}
     local function addPoint(kind, value, beforeIndex, afterIndex, editable, isGatePoint)
         local pointIndex = #points + 1
@@ -471,45 +457,145 @@ local function buildControlPoints(segments, fenceData, runtimeKey, options)
         })
     end
 
-    if #segments > 0 then
-        local firstData = fenceData[segments[1].id]
-        local firstIsGate = firstData ~= nil and firstData.class == "FenceGate"
-        addPoint("start", segments[1].start, nil, 1, allowOpenEnds or allowGatePoints and firstIsGate, firstIsGate)
+    -- Build one topology node per spatial endpoint cluster. XML segment order
+    -- is not a topology guarantee: manually authored fences may place the two
+    -- sides of one joint hundreds of segment elements apart.
+    local clusters = {}
+    local clustersByBucket = {}
+    local segmentClusters = {}
+    local function getBucketKey(bucketX, bucketY, bucketZ)
+        return string.format("%d:%d:%d", bucketX, bucketY, bucketZ)
     end
-    for segmentIndex = 1, #segments - 1 do
-        local segment = segments[segmentIndex]
-        local nextSegment = segments[segmentIndex + 1]
-        local data = fenceData[segment.id]
-        local nextData = fenceData[nextSegment.id]
-        local connected = topologyPositionsMatch(segment["end"], nextSegment.start)
-        local endPointCount = getEndpointCount(segment["end"])
-        local startPointCount = getEndpointCount(nextSegment.start)
-        local endIsGate = data ~= nil and data.class == "FenceGate"
-        local nextIsGate = nextData ~= nil and nextData.class == "FenceGate"
-        local isGatePoint = endIsGate or connected and nextIsGate
-        local editable = connected
-            and endPointCount == 2
-            and data ~= nil
-            and nextData ~= nil
-            and (allowGatePoints or not isGatePoint)
-        -- One XML block may contain several disconnected fence runs. For a
-        -- normal fence, every unambiguous run boundary is another open end.
-        local endEditable = editable or (not connected
-            and endPointCount == 1
-            and data ~= nil
-            and (endIsGate and allowGatePoints or not endIsGate and allowOpenEnds))
-        addPoint(endEditable and (connected and "joint" or "end") or "locked", segment["end"], segmentIndex, connected and segmentIndex + 1 or nil, endEditable, isGatePoint)
-        if not connected then
-            local startEditable = startPointCount == 1
-                and nextData ~= nil
-                and (nextIsGate and allowGatePoints or not nextIsGate and allowOpenEnds)
-            addPoint(startEditable and "start" or "locked", nextSegment.start, nil, segmentIndex + 1, startEditable, nextIsGate)
+    local function getCluster(value)
+        local x, y, z = M79Utils.parseVec3(value)
+        if x ~= nil then
+            local bucketX = math.floor(x / 0.01)
+            local bucketY = math.floor(y / 0.01)
+            local bucketZ = math.floor(z / 0.01)
+            for offsetX = -1, 1 do
+                for offsetY = -1, 1 do
+                    for offsetZ = -1, 1 do
+                        local key = getBucketKey(bucketX + offsetX, bucketY + offsetY, bucketZ + offsetZ)
+                        for _, cluster in ipairs(clustersByBucket[key] or {}) do
+                            if topologyVectorsMatch(cluster.x, cluster.y, cluster.z, x, y, z) then
+                                return cluster
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        local cluster = {
+            value = value,
+            valid = x ~= nil,
+            x = x,
+            y = y,
+            z = z,
+            uses = {}
+        }
+        table.insert(clusters, cluster)
+        if x ~= nil then
+            local key = getBucketKey(math.floor(x / 0.01), math.floor(y / 0.01), math.floor(z / 0.01))
+            clustersByBucket[key] = clustersByBucket[key] or {}
+            table.insert(clustersByBucket[key], cluster)
+        end
+        return cluster
+    end
+    for segmentIndex, segment in ipairs(segments) do
+        segmentClusters[segmentIndex] = {}
+        for _, side in ipairs({"start", "end"}) do
+            local value = side == "start" and segment.start or segment["end"]
+            local cluster = getCluster(value)
+            segmentClusters[segmentIndex][side] = cluster
+            table.insert(cluster.uses, {
+                segmentIndex = segmentIndex,
+                side = side,
+                value = value,
+                data = fenceData[segment.id]
+            })
         end
     end
-    if #segments > 0 then
-        local lastData = fenceData[segments[#segments].id]
-        local lastIsGate = lastData ~= nil and lastData.class == "FenceGate"
-        addPoint("end", segments[#segments]["end"], #segments, nil, allowOpenEnds or allowGatePoints and lastIsGate, lastIsGate)
+
+    -- Sort only the cached topology view. Each disconnected run starts at its
+    -- directional start when possible, so large gaps remain separate runs.
+    -- Segment indices continue to reference the unchanged XML order.
+    local orderedClusters = {}
+    local visitedClusters = {}
+    local visitedSegments = {}
+    local function appendRun(firstCluster)
+        local cluster = firstCluster
+        while cluster ~= nil and not visitedClusters[cluster] do
+            visitedClusters[cluster] = true
+            table.insert(orderedClusters, cluster)
+            local nextCluster = nil
+            for _, use in ipairs(cluster.uses) do
+                if not visitedSegments[use.segmentIndex] then
+                    visitedSegments[use.segmentIndex] = true
+                    local pair = segmentClusters[use.segmentIndex]
+                    nextCluster = use.side == "start" and pair["end"] or pair.start
+                    break
+                end
+            end
+            cluster = nextCluster
+        end
+    end
+    for _, cluster in ipairs(clusters) do
+        if #cluster.uses == 1 and cluster.uses[1].side == "start" then appendRun(cluster) end
+    end
+    for _, cluster in ipairs(clusters) do
+        if #cluster.uses == 1 then appendRun(cluster) end
+    end
+    for _, cluster in ipairs(clusters) do appendRun(cluster) end
+
+    for _, cluster in ipairs(orderedClusters) do
+        local startUse = nil
+        local endUse = nil
+        for _, use in ipairs(cluster.uses) do
+            if use.side == "start" then startUse = startUse or use else endUse = endUse or use end
+        end
+        if cluster.valid and #cluster.uses == 1 then
+            local use = cluster.uses[1]
+            local isGatePoint = use.data ~= nil and use.data.class == "FenceGate"
+            local editable = use.data ~= nil
+                and (isGatePoint and allowGatePoints or not isGatePoint and allowOpenEnds)
+            addPoint(
+                editable and use.side or "locked",
+                use.value,
+                use.side == "end" and use.segmentIndex or nil,
+                use.side == "start" and use.segmentIndex or nil,
+                editable,
+                isGatePoint
+            )
+        elseif cluster.valid and #cluster.uses == 2 and startUse ~= nil and endUse ~= nil then
+            local isGatePoint = startUse.data ~= nil and startUse.data.class == "FenceGate"
+                or endUse.data ~= nil and endUse.data.class == "FenceGate"
+            local editable = startUse.data ~= nil
+                and endUse.data ~= nil
+                and (allowGatePoints or not isGatePoint)
+            addPoint(
+                editable and "joint" or "locked",
+                cluster.value,
+                endUse.segmentIndex,
+                startUse.segmentIndex,
+                editable,
+                isGatePoint
+            )
+        else
+            -- Branches, duplicate orientations and invalid coordinates cannot
+            -- be represented by the two-sided point model. Keep every source
+            -- side visible and locked instead of silently discarding it.
+            for _, use in ipairs(cluster.uses) do
+                local isGatePoint = use.data ~= nil and use.data.class == "FenceGate"
+                addPoint(
+                    "locked",
+                    use.value,
+                    use.side == "end" and use.segmentIndex or nil,
+                    use.side == "start" and use.segmentIndex or nil,
+                    false,
+                    isGatePoint
+                )
+            end
+        end
     end
 
     if allowGatePoints then
@@ -569,6 +655,13 @@ local function buildControlPoints(segments, fenceData, runtimeKey, options)
 end
 
 MPTFencePreview.buildControlPoints = buildControlPoints
+
+function MPTFencePreview.findControlPointByPosition(points, position)
+    for _, point in ipairs(points or {}) do
+        if topologyPositionsMatch(point.position, position) then return point end
+    end
+    return nil
+end
 
 local function buildPreviewControlPoints(segments, fenceData, runtimeKey)
     return buildControlPoints(segments, fenceData, runtimeKey, {

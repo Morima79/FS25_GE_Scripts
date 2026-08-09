@@ -4,6 +4,9 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-09
 
+- **Changed:** Die reale Mindenerwald-Abnahme T62 für reihenfolgeunabhängige Zauntopologie, getrennte grosse Lücken sowie Segmentbearbeitung an nicht aufeinanderfolgenden XML-Segmenten ist vollständig bestanden.
+- **Fixed:** Die Zauntopologie wird unabhängig von der Reihenfolge der Segmentelemente in der XML aus räumlich passenden Start-/Endseiten aufgebaut. Der Cache ordnet zusammenhängende Läufe topologisch, behält aber die originalen XML-Indizes für Speichern sowie Segmentbearbeitung; echte grosse Lücken bleiben getrennte editierbare Laufgrenzen und mehrdeutige Verzweigungen gesperrt.
+- **Changed:** Einfügen und Löschen unterstützen auch Joints, deren angrenzende Segmente in der XML nicht direkt aufeinanderfolgen. Die Auswahlwiederherstellung verwendet dafür die räumliche Zielposition statt einer angenommenen Listenposition.
 - **Changed:** Die reale Mindenerwald-Abnahme T61 ist vollständig bestanden. Partieller Preview- und Toolkit-Tree-Neuaufbau, Auswahl, Gate-Jump, Statusfarben sowie Clear-, Load-, Save-, Boolean- und Segmentaktionen funktionierten wie vorgesehen. Der abschliessende Smoke-Test bestand mit `35 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
 - **Changed:** `Clear All Previews` aktualisiert nach Speichern oder Verwerfen nur die vorhandenen Tree-Roots und entfernt gezielt deren Zaun-Unterbäume. Ein vollständiger Toolkit-Tree-Neuaufbau entfällt im Erfolgsfall.
 - **Changed:** `Load Selected Preview`, `Save Selected Changes` und die optionalen Boolean-Aktionen aktualisieren den betroffenen Tree-Eintrag partiell. Konvertieren und Löschen behalten wegen ihrer tatsächlichen Root-, Parent- und Indexänderungen den strukturellen Neuaufbau.
