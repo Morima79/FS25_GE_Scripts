@@ -168,3 +168,10 @@ Hinweis zur Nummerierung: Ein früher möglicherweise vorgesehener ZIP-Extraktio
 - Aktion: Nacheinander die Breite eines Gates verändern, einen Gate-Endpunkt einzeln verziehen, Gate und normalen Zaun skalieren, Gate beziehungsweise Zaun um X/Z neigen sowie einen Zaun mit ungültiger Segmentkette als Ganzes verschieben. Dazwischen jeweils eine gültige Translation oder Y-Rotation mit einem ungültigen Transformanteil kombinieren.
 - Erwartung: Jeder gesperrte Transformanteil wird unmittelbar auf den letzten gültigen Vorschauzustand zurückgesetzt. Eine ungültige Gate-Breite stellt Gate-Root und beide Endpunkte wieder her und beendet `Update Fence Preview` danach nicht als fehlgeschlagen; eine unzulässige Ganzzaunbewegung bei ungültiger Segmentkette stellt den vollständigen Root-Transform wieder her. Bei isolierter Skalierung oder X-/Z-Neigung bleiben gültige Translation und Y-Rotation erhalten. Gesperrte Stallzaun-Roots und Kontrollpunkte verhalten sich weiterhin gleich.
 - Ergebnis: am 2026-08-09 vollständig bestanden.
+
+### T65: Stallzaun-Reset ohne falsche Punktänderungen
+
+- Vorbereitung: Toolkit beziehungsweise GIANTS Editor nach der Lua-Änderung vollständig neu starten und auf der Testkarte B einen Stallzaun mit vielen Kontrollpunkten laden.
+- Aktion: Nur den internen Stallzaun-Root verschieben oder um Y drehen und `Update Fence Preview` ausführen. Danach ohne weitere Änderung `Clear All Previews` ausführen.
+- Erwartung: Der gesperrte Root-Transform wird exakt zurückgesetzt. `Update Fence Preview` übernimmt keine Kontrollpunkte als verschoben und `Clear All Previews` entfernt die Vorschauen direkt, ohne nach dem Speichern der Stallzaunpunkte zu fragen.
+- Ergebnis: am 2026-08-09 erfolgreich bestanden.

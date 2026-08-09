@@ -4,6 +4,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-09
 
+- **Changed:** Die reale Testkarte B-Abnahme für den präzisen Stallzaun-Reset ist erfolgreich: Nach dem automatischen Root-Reset wurden keine Kontrollpunkte mehr als geändert erkannt und `Clear All Previews` zeigte keinen unnötigen Speicherdialog.
+- **Fixed:** Das Zurücksetzen eines intern verschobenen oder gedrehten Stallzaun-Roots bewahrt seinen Vorschau-Transform mit hoher interner Genauigkeit. Dadurch werden entfernte Kontrollpunkte nach dem Reset nicht mehr durch Rundungsabweichungen als verschoben übernommen und `Clear All Previews` fragt nicht fälschlich nach deren Speicherung.
 - **Changed:** Die reale Testkarte B-Abnahme T64 für das automatische Zurücksetzen sämtlicher gesperrter Zaun-Transforms ist vollständig bestanden.
 - **Changed:** Abgelehnte Zaun-Transforms werden automatisch auf den letzten gültigen Vorschauzustand zurückgesetzt. Gate-Breitenänderungen, verzogene Gate-Endpunkte, Gate- und Zaun-Skalierungen sowie Ganzzaunbewegungen bei ungültiger Segmentkette bleiben nicht mehr im Scenegraph stehen; zulässige Translation und Y-Rotation bleiben bei einer isolierten Skalierungs- oder Neigungskorrektur erhalten. Eine erfolgreich restaurierte Gate-Breite oder -Skalierung wird als Warnung gemeldet und lässt `Update Fence Preview` weiterlaufen, statt den bereits korrigierten Vorgang fälschlich als Fehler zu beenden.
 - **Changed:** Die reale Testkarte B-Abnahme T63 für terrainausgerichtete Stallzaun-Roots und Kontrollpunkte, unveränderte XML-Höhen, Punkt- und Stallbewegungen sowie Gate-Drehungen um einen positionsgleichen Endpunkt ist vollständig bestanden.
