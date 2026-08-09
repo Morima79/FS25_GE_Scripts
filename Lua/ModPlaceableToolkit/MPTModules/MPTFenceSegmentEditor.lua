@@ -140,7 +140,7 @@ local function readPlan(filename, entry, auxiliary, point, operation)
         end
 
         if operation == "insert" then
-            local splitIndex = pointKind == "end" and beforeIndex or afterIndex
+            local splitIndex = pointKind == "start" and afterIndex or beforeIndex
             local splitSegment = segments[splitIndex]
             local sx, sy, sz = M79Utils.parseVec3(splitSegment.start)
             local ex, ey, ez = M79Utils.parseVec3(splitSegment["end"])
@@ -149,13 +149,13 @@ local function readPlan(filename, entry, auxiliary, point, operation)
             end
             local length = math.sqrt((ex - sx)^2 + (ey - sy)^2 + (ez - sz)^2)
             if length < 0.004 then
-                error("The following fence segment is too short to split safely")
+                error("The adjacent fence segment is too short to split safely")
             end
             local midpoint = M79Utils.fmtPos((sx + ex) * 0.5, (sy + ey) * 0.5, (sz + ez) * 0.5)
             return createPlan({
                 splitIndex = splitIndex,
                 midpoint = midpoint,
-                selectionPointIndex = pointKind == "end" and point.index or point.index + 1
+                selectionPointIndex = pointKind == "start" and point.index + 1 or point.index
             })
         end
 

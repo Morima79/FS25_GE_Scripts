@@ -1327,11 +1327,15 @@ function ModPlaceableToolkit:jumpCameraToNode(node)
     return true
 end
 
+local function isFenceJumpNode(node)
+    return node ~= nil and node ~= 0 and entityExists(node)
+        and (M79Utils.toBool(getUserAttribute(node, "mptFencePoint"))
+            or M79Utils.toBool(getUserAttribute(node, "mptFenceGateControl")))
+end
+
 function ModPlaceableToolkit:jumpCameraToNodeIfEnabled(node)
     if self.settings.autoJump ~= true then return false end
-    if node ~= nil and node ~= 0 and entityExists(node)
-        and M79Utils.toBool(getUserAttribute(node, "mptFencePoint"))
-        and self.settings.autoJumpFencePoints == false then
+    if isFenceJumpNode(node) and self.settings.autoJumpFencePoints == false then
         return false
     end
     return self:jumpCameraToNode(node)
@@ -1351,8 +1355,7 @@ function ModPlaceableToolkit:setAutoJumpFencePoints(enabled)
     self:saveSettings()
     if self.settings.autoJump and self.settings.autoJumpFencePoints then
         local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
-        if selectedNode ~= nil and selectedNode ~= 0
-            and M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint")) then
+        if isFenceJumpNode(selectedNode) then
             self:jumpCameraToNode(selectedNode)
         end
     end

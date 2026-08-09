@@ -145,6 +145,6 @@ Hinweis zur Nummerierung: Ein früher möglicherweise vorgesehener ZIP-Extraktio
 ### T29: Jump to bewegt nur die Kamera
 
 - Aktion: Ein Toolkit-Objekt auswählen, `Jump to` aktivieren und danach Placeables, Gates und Fencepoints mit aktivem beziehungsweise inaktivem `Jump Fence Points` auswählen.
-- Erwartung: Das Aktivieren von `Jump to` bewegt die Kamera sofort zur aktuellen Auswahl. Danach bewegt die Kamera nur die aktive Objekt-Checkbox; `Jump Fence Points` kann einzelne Zaunpunkte separat ausschliessen. Scenegraph-Auswahl und bidirektionale Auswahlsynchronisierung bleiben in allen Zuständen unverändert.
+- Erwartung: Das Aktivieren von `Jump to` bewegt die Kamera sofort zur aktuellen Auswahl. Danach bewegt die Kamera nur die aktive Objekt-Checkbox; `Jump Fence Points` kann Fencepoints und Gates gemeinsam ausschliessen. Scenegraph-Auswahl und bidirektionale Auswahlsynchronisierung bleiben in allen Zuständen unverändert.
 - Ergebnis: am 2026-07-29 vollständig bestanden.
 - Erweiterung um sofortigen Sprung und separaten Fencepoint-Schalter: reale GE-Nachprüfung in T61 offen.
