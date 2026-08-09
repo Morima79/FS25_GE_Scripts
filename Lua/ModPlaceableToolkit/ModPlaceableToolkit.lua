@@ -2244,7 +2244,7 @@ local function resetFenceControlPointTilts(entry, auxiliary)
     local gateResetCount = MPTFencePreview.resetGateTilts(entry, auxiliary)
     if gateResetCount > 0 then
         printWarning(string.format(
-            "ModPlaceableToolkit: Reset unsupported X/Z rotation on %d complete gate(s)",
+            "ModPlaceableToolkit: Reset unsupported rotation or scale on %d complete gate(s)",
             gateResetCount
         ))
     end
@@ -3205,21 +3205,28 @@ end
 function ModPlaceableToolkit:adoptMovedFencePoints(changes)
     local adoptedPointCount = 0
     for _, group in ipairs(changes.movedFenceGroups or {}) do
-        local wrapper, _, _, _, resolveError = resolveFencePreviewEditContext(self, group.entry, group.auxiliary)
+        local wrapper, fenceXml, definition, options, resolveError = resolveFencePreviewEditContext(self, group.entry, group.auxiliary)
         if wrapper == nil then
             return false, string.format("%s: %s", tostring(group.entry.runtimeKey), tostring(resolveError))
         end
         sanitizeFenceWrapperTransform(wrapper, group.auxiliary)
         resetFenceControlPointTilts(group.entry, group.auxiliary)
         MPTFencePreview.resetLockedControlPoints(group.entry, wrapper, group.auxiliary)
-        local staged, stageError = MPTFencePreview.stageFenceFromScene(group.entry, wrapper, group.auxiliary, false)
-        if staged == nil then
-            return false, string.format("%s: %s", tostring(group.entry.runtimeKey), tostring(stageError))
+        local adopted, warnings, changedPointCount = MPTFencePreview.adoptMovedPoints(
+            self,
+            group.entry,
+            wrapper,
+            fenceXml,
+            definition,
+            options
+        )
+        if not adopted then
+            return false, string.format("%s: %s", tostring(group.entry.runtimeKey), tostring(warnings))
         end
-        if not MPTFencePreview.applyFenceSceneModel(group.entry, staged, group.auxiliary) then
-            return false, string.format("%s: Fence Scenegraph positions could not be applied to the model", tostring(group.entry.runtimeKey))
+        for _, warning in ipairs(warnings or {}) do
+            printWarning(string.format("ModPlaceableToolkit: %s (%s)", warning, tostring(fenceXml)))
         end
-        adoptedPointCount = adoptedPointCount + #staged.points
+        adoptedPointCount = adoptedPointCount + (changedPointCount or 0)
     end
     return true, adoptedPointCount
 end

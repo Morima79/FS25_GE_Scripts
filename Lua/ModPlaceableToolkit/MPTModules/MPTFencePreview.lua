@@ -397,9 +397,22 @@ function MPTFencePreview.sanitizeWrapperTransform(wrapper, auxiliary)
         return true, "Unsupported husbandry-fence preview movement or rotation was reset"
     end
 
+    local normalReset = false
     if tiltChanged then
         setRotation(wrapper, 0, currentYaw, 0)
+        normalReset = true
+    end
+    if scaleChanged and originalSx ~= nil then
+        setScale(wrapper, originalSx, originalSy, originalSz)
+        normalReset = true
+    end
+    if normalReset then
         refreshViewport(true)
+        if tiltChanged and scaleChanged then
+            return true, "Unsupported fence X/Z rotation and scale were reset; position and Y rotation were preserved"
+        elseif scaleChanged then
+            return true, "Unsupported fence scale was reset; position and rotation were preserved"
+        end
         return true, "Unsupported fence X/Z rotation was reset; position and Y rotation were preserved"
     end
     return false, nil
@@ -437,6 +450,10 @@ function MPTFencePreview.getWholeFenceMove(wrapper, auxiliary, segmentChainValid
         return nil, "A complete fence may only be rotated around the Y axis"
     end
     if segmentChainValid == false then
+        setWorldTranslation(wrapper, originalX, originalY, originalZ)
+        setWorldRotation(wrapper, originalRx, originalRy, originalRz)
+        setScale(wrapper, originalSx, originalSy, originalSz)
+        refreshViewport(true)
         return nil, "The complete fence cannot be moved because its segment coordinates are invalid"
     end
     return {
@@ -882,11 +899,21 @@ function MPTFencePreview.resetGateTilts(entry, auxiliary)
                 and not visited[gateNode]
                 and M79Utils.toBool(getUserAttribute(gateNode, "mptFenceGateControl")) then
                 visited[gateNode] = true
+                local gateReset = false
                 local upX, upY, upZ = localDirectionToWorld(gateNode, 0, 1, 0)
                 if math.abs(upX) >= 0.001 or math.abs(upY - 1) >= 0.001 or math.abs(upZ) >= 0.001 then
                     setWorldRotation(gateNode, 0, getNodeYaw(gateNode), 0)
-                    resetCount = resetCount + 1
+                    gateReset = true
                 end
+                local expectedSx, expectedSy, expectedSz = M79Utils.parseVec3(
+                    getUserAttribute(gateNode, "mptFenceExpectedScale")
+                )
+                local sx, sy, sz = getScale(gateNode)
+                if expectedSx ~= nil and not vectorMatches(sx, sy, sz, expectedSx, expectedSy, expectedSz) then
+                    MPTFencePreview.resetGateTransform(gateNode, nil, true)
+                    gateReset = true
+                end
+                if gateReset then resetCount = resetCount + 1 end
             end
         end
     end
@@ -894,6 +921,45 @@ function MPTFencePreview.resetGateTilts(entry, auxiliary)
         refreshViewport(true)
     end
     return resetCount
+end
+
+local function captureGateTransform(gateNode)
+    if string.isNilOrWhitespace(getUserAttribute(gateNode, "mptFenceExpectedTranslation")) then
+        local x, y, z = getTranslation(gateNode)
+        local rx, ry, rz = getRotation(gateNode)
+        local sx, sy, sz = getScale(gateNode)
+        setUserAttribute(gateNode, "mptFenceExpectedTranslation", UserAttributeType.STRING, M79Utils.fmtPos(x, y, z))
+        setUserAttribute(gateNode, "mptFenceExpectedRotation", UserAttributeType.STRING, M79Utils.fmtPos(rx, ry, rz))
+        setUserAttribute(gateNode, "mptFenceExpectedScale", UserAttributeType.STRING, M79Utils.fmtPos(sx, sy, sz))
+    end
+end
+
+function MPTFencePreview.resetGateTransform(gateNode, gatePoints, preserveTranslationAndRotation)
+    if gateNode == nil or gateNode == 0 or not entityExists(gateNode) then
+        return false
+    end
+    local x, y, z = M79Utils.parseVec3(getUserAttribute(gateNode, "mptFenceExpectedTranslation"))
+    local rx, ry, rz = M79Utils.parseVec3(getUserAttribute(gateNode, "mptFenceExpectedRotation"))
+    local sx, sy, sz = M79Utils.parseVec3(getUserAttribute(gateNode, "mptFenceExpectedScale"))
+    if x == nil or rx == nil or sx == nil then
+        return false
+    end
+    if not preserveTranslationAndRotation then
+        setTranslation(gateNode, x, y, z)
+        setRotation(gateNode, rx, ry, rz)
+    end
+    setScale(gateNode, sx, sy, sz)
+    for _, gatePoint in ipairs(gatePoints or {}) do
+        local pointNode = gatePoint.point ~= nil and gatePoint.point.node or gatePoint.node
+        if pointNode ~= nil and pointNode ~= 0 and entityExists(pointNode) then
+            local pointX, pointY, pointZ = M79Utils.parseVec3(getUserAttribute(pointNode, "mptFenceExpectedTranslation"))
+            local pointRx, pointRy, pointRz = M79Utils.parseVec3(getUserAttribute(pointNode, "mptFenceExpectedRotation"))
+            if pointX ~= nil then setTranslation(pointNode, pointX, pointY, pointZ) end
+            if pointRx ~= nil then setRotation(pointNode, pointRx, pointRy, pointRz) end
+        end
+    end
+    refreshViewport(true)
+    return true
 end
 
 local function attachGateControlPoints(wrapper, points)
@@ -921,6 +987,7 @@ local function attachGateControlPoints(wrapper, points)
                 setUserAttribute(point.node, "mptFenceExpectedTranslation", UserAttributeType.STRING, M79Utils.fmtPos(localX, localY, localZ))
                 setUserAttribute(point.node, "mptFenceExpectedRotation", UserAttributeType.STRING, M79Utils.fmtPos(localRx, localRy, localRz))
                 point.gateNode = gateNode
+                captureGateTransform(gateNode)
             end
         end
     end
@@ -1495,6 +1562,7 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
     end
 
     local changedPoints = {}
+    local warnings = {}
     local gateGroups = {}
     for _, point in ipairs(points or {}) do
         if point.editable and point.node ~= nil and entityExists(point.node) then
@@ -1506,6 +1574,22 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
                 table.insert(changedPoints, {point = point, position = position})
             end
         end
+    end
+
+    local function refreshGatePointPositions(gatePoints)
+        local changed = false
+        for _, gatePoint in ipairs(gatePoints) do
+            gatePoint.observedPosition = getObservedPointPosition(gatePoint.point)
+            if not positionsMatch(gatePoint.observedPosition, gatePoint.point.position) then
+                local x = M79Utils.parseVec3(gatePoint.observedPosition)
+                local originalX = M79Utils.parseVec3(gatePoint.point.position)
+                if x == nil or originalX == nil then
+                    return nil, "A gate control point has invalid coordinates"
+                end
+                changed = true
+            end
+        end
+        return changed, nil
     end
 
     for _, gatePoints in pairs(gateGroups) do
@@ -1522,23 +1606,17 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
         end
         local gateSx, gateSy, gateSz = getScale(gateNode)
         if not vectorMatches(gateSx, gateSy, gateSz, 1, 1, 1) then
-            return false, "A gate may be translated and rotated; scale must remain unchanged"
+            if not MPTFencePreview.resetGateTransform(gateNode, nil, true) then
+                return false, "A gate scale change could not be reset; reload the fence preview"
+            end
+            table.insert(warnings, "Blocked gate scale change was reset")
         end
         local gateUpX, gateUpY, gateUpZ = localDirectionToWorld(gateNode, 0, 1, 0)
         if math.abs(gateUpX) >= 0.001 or math.abs(gateUpY - 1) >= 0.001 or math.abs(gateUpZ) >= 0.001 then
             return false, "A gate may only be rotated around the Y axis"
         end
-        local gateChanged = false
-        for _, gatePoint in ipairs(gatePoints) do
-            if not positionsMatch(gatePoint.observedPosition, gatePoint.point.position) then
-                local x, y, z = M79Utils.parseVec3(gatePoint.observedPosition)
-                local originalX, originalY, originalZ = M79Utils.parseVec3(gatePoint.point.position)
-                if x == nil or originalX == nil then
-                    return false, "A gate control point has invalid coordinates"
-                end
-                gateChanged = true
-            end
-        end
+        local gateChanged, gatePositionError = refreshGatePointPositions(gatePoints)
+        if gateChanged == nil then return false, gatePositionError end
         if gateChanged then
             local first = gatePoints[1]
             local second = gatePoints[2]
@@ -1549,10 +1627,17 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
             local currentLength = math.sqrt((secondX-firstX)^2 + (secondY-firstY)^2 + (secondZ-firstZ)^2)
             local originalLength = math.sqrt((originalSecondX-originalFirstX)^2 + (originalSecondY-originalFirstY)^2 + (originalSecondZ-originalFirstZ)^2)
             if math.abs(currentLength - originalLength) >= 0.002 then
-                return false, "A gate transform changed its width"
+                if not MPTFencePreview.resetGateTransform(gateNode, gatePoints, true) then
+                    return false, "A gate width change could not be reset; reload the fence preview"
+                end
+                table.insert(warnings, "Blocked gate width change was reset")
+                gateChanged, gatePositionError = refreshGatePointPositions(gatePoints)
+                if gateChanged == nil then return false, gatePositionError end
             end
-            table.insert(changedPoints, {point = first.point, position = first.observedPosition})
-            table.insert(changedPoints, {point = second.point, position = second.observedPosition})
+            if gateChanged then
+                table.insert(changedPoints, {point = first.point, position = first.observedPosition})
+                table.insert(changedPoints, {point = second.point, position = second.observedPosition})
+            end
         end
     end
 
@@ -1561,7 +1646,8 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
         if not rebuilt then
             return false, rebuildResult
         end
-        return true, rebuildResult, 0
+        for _, warning in ipairs(rebuildResult or {}) do table.insert(warnings, warning) end
+        return true, warnings, 0
     end
 
     for _, changed in ipairs(changedPoints) do
@@ -1596,7 +1682,6 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
         and entityExists(options.selectionNode)
         and getUserAttribute(options.selectionNode, "mptFenceGateSegment")
         or nil
-    local warnings = {}
     if not rebuildGeometry(wrapper, stagedSegments, fenceData, definition, warnings, previewAnchor) then
         return false, "Fence geometry could not be rebuilt"
     end
