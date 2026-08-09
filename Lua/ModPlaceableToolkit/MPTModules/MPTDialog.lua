@@ -20,6 +20,8 @@ MPTDialog.offsetY = nil
 MPTDialog.anchorProvider = nil
 MPTDialog.savePositionCallback = nil
 MPTDialog.deferredCallbackIndex = 0
+MPTDialog.progressTaskIndex = 0
+MPTDialog.activeProgressTask = nil
 
 function MPTDialog.configurePosition(offsetX, offsetY, anchorProvider, savePositionCallback)
     MPTDialog.offsetX = offsetX
@@ -132,6 +134,122 @@ function MPTDialog.resolvePosition(wrappedText, windowX, windowY)
     local centeredX = anchorX + math.max(20, ((anchorWidth or MPTDialog.CONTENT_WIDTH) - MPTDialog.CONTENT_WIDTH) * 0.5)
     local centeredY = anchorY + math.max(20, ((anchorHeight or estimatedHeight) - estimatedHeight) * 0.5)
     return centeredX, centeredY
+end
+
+local function resolveProgressPosition()
+    local anchorX, anchorY, anchorWidth, anchorHeight = getAnchorGeometry()
+    if anchorX == nil then return -1, -1 end
+    return anchorX + math.max(20, ((anchorWidth or 400) - 400) * 0.5),
+        anchorY + math.max(20, ((anchorHeight or 110) - 110) * 0.5)
+end
+
+local function closeProgressTask(task, succeeded, result)
+    if task == nil or task.completed then return end
+    task.completed = true
+    if task.listener ~= nil then
+        removeUpdateListener(task.listener)
+        task.listener = nil
+    end
+    if task.dialog ~= nil then
+        task.closingDialog = true
+        task.dialog:close()
+        task.dialog = nil
+        task.closingDialog = false
+    end
+    if task.startedUpdateLoop and getIsUpdateLoopPlaying() then
+        stopUpdateLoop()
+    end
+    if MPTDialog.activeProgressTask == task then
+        MPTDialog.activeProgressTask = nil
+    end
+    local callback = succeeded and task.onComplete or task.onError
+    if callback ~= nil then callback(result) end
+end
+
+function MPTDialog.runProgressTask(options)
+    options = options or {}
+    if MPTDialog.activeProgressTask ~= nil then
+        return nil, "Another progress task is already running"
+    end
+    if type(options.step) ~= "function" then
+        return nil, "Progress task has no step callback"
+    end
+
+    local x, y = resolveProgressPosition()
+    local dialog = ProgressDialog.show(options.title or "Mod-Placeable Toolkit", x, y)
+    local task = {
+        dialog = dialog,
+        total = math.max(tonumber(options.total) or 1, 1),
+        completedUnits = 0,
+        remainingDelayUpdates = math.max(tonumber(options.delayUpdates) or 2, 0),
+        step = options.step,
+        onComplete = options.onComplete,
+        onError = options.onError,
+        listener = nil,
+        completed = false,
+        closingDialog = false,
+        pendingCompletionResult = nil,
+        startedUpdateLoop = not getIsUpdateLoopPlaying()
+    }
+    dialog:setProgress(0, options.text or "Preparing...")
+    if dialog.window ~= nil then
+        dialog.window:setOnCloseCallback(function()
+            if not task.closingDialog then
+                task.dialog = nil
+                closeProgressTask(task, false, "Progress task was cancelled")
+            end
+        end)
+    end
+
+    task.update = function(self)
+        if self.completed then return end
+        if self.pendingCompletionResult ~= nil then
+            closeProgressTask(self, true, self.pendingCompletionResult)
+            return
+        end
+        if self.remainingDelayUpdates > 0 then
+            self.remainingDelayUpdates = self.remainingDelayUpdates - 1
+            return
+        end
+        local ok, stepResult = pcall(self.step)
+        if not ok then
+            closeProgressTask(self, false, stepResult)
+            return
+        end
+        if stepResult == nil then stepResult = {} end
+        if type(stepResult) ~= "table" then
+            closeProgressTask(self, false, "Progress step returned an invalid result")
+            return
+        end
+        self.completedUnits = math.min(self.total, self.completedUnits + math.max(tonumber(stepResult.completed) or 0, 0))
+        local percent = self.completedUnits / self.total * 100
+        self.dialog:setProgress(stepResult.done and 100 or percent, stepResult.text)
+        if stepResult.done then
+            self.pendingCompletionResult = stepResult.result or {}
+        end
+    end
+
+    MPTDialog.progressTaskIndex = MPTDialog.progressTaskIndex + 1
+    task.listener = addUpdateListener(
+        "mptProgressTask" .. tostring(MPTDialog.progressTaskIndex),
+        task,
+        task.update
+    )
+    if task.listener == nil then
+        task.closingDialog = true
+        dialog:close()
+        return nil, "GIANTS Editor could not create the progress update listener"
+    end
+    MPTDialog.activeProgressTask = task
+    if task.startedUpdateLoop then startUpdateLoop() end
+    return task, nil
+end
+
+function MPTDialog.cancelProgressTask(task)
+    task = task or MPTDialog.activeProgressTask
+    if task == nil or task.completed then return false end
+    closeProgressTask(task, false, "Progress task was cancelled")
+    return true
 end
 
 local function createDialog(title, text, buttons, closeValue, callback, windowX, windowY)

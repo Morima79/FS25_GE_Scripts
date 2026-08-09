@@ -175,3 +175,10 @@ Hinweis zur Nummerierung: Ein früher möglicherweise vorgesehener ZIP-Extraktio
 - Aktion: Nur den internen Stallzaun-Root verschieben oder um Y drehen und `Update Fence Preview` ausführen. Danach ohne weitere Änderung `Clear All Previews` ausführen.
 - Erwartung: Der gesperrte Root-Transform wird exakt zurückgesetzt. `Update Fence Preview` übernimmt keine Kontrollpunkte als verschoben und `Clear All Previews` entfernt die Vorschauen direkt, ohne nach dem Speichern der Stallzaunpunkte zu fragen.
 - Ergebnis: am 2026-08-09 erfolgreich bestanden.
+
+### T66: Fortschrittsdialog beim initialen Vorschau-Laden
+
+- Vorbereitung: Toolkit beziehungsweise GIANTS Editor vollständig neu starten und die Testkarte B mit ihren ungefähr 400 Placeable-Einträgen öffnen.
+- Aktion: Das Toolkit starten und den vollständigen initialen Ladevorgang beobachten. Währenddessen Hauptfenster, Fortschrittsfenster, Fortschrittstext und Editor-Reaktion prüfen. Nach Abschluss den Toolkit-Tree und mehrere normale Placeables, Zäune sowie Stallzäune kontrollieren. Anschliessend den vollständigen Smoke-Test ausführen.
+- Erwartung: Das Hauptfenster erscheint vor dem Vorschau-Laden. Darüber zeigt ein Fortschrittsdialog nacheinander Placeable-Vorschauen, dynamische Teile und Stallzäune mit fortlaufendem Zähler und Prozentwert. Der Editor aktualisiert die Fenster zwischen den Ladepaketen. Nach 100 Prozent schliesst der Dialog selbständig; Tree, Vorschauen und Ladezusammenfassung entsprechen dem bisherigen synchronen Ergebnis.
+- Ergebnis: am 2026-08-09 vollständig bestanden. Hauptfenster und Fortschrittsdialog wurden korrekt angezeigt; 375 Placeables, 8 Stallzäune und 137 dynamische Teile luden ohne Fehler. Der bereinigte Smoke-Test bestand anschliessend mit `36 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
