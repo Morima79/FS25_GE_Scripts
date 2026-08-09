@@ -4,6 +4,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-09
 
+- **Fixed:** Die initiale UI-Auswertung meldet geladene Testkarte A-Objekte nicht mehr vorzeitig als `MISSING_PREVIEW`. Validierungswarnungen werden erst nach Abschluss des Hintergrund-Ladevorgangs beziehungsweise des synchronen Fallbacks ausgegeben; die reale Abnahme T67 ist erfolgreich bestanden.
 - **Docs:** Die separate XML-Sortierkorrektur für Zaunsegmente und eine platzsparendere Toolbar-Struktur mit noch zu bewertenden einklappbaren Gruppen oder Tabs sind als offene Folgearbeiten festgehalten.
 - **Changed:** Die reale Testkarte B-Abnahme T66 für das inkrementelle Hintergrund-Laden ist vollständig bestanden. Hauptfenster und Fortschrittsdialog wurden korrekt angezeigt; 375 Placeables, 8 Stallzäune und 137 dynamische Teile luden ohne Fehler, anschliessend bestand der bereinigte Smoke-Test mit `36 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 - **Changed:** Das Toolkit-Hauptfenster erscheint vor dem initialen Vorschauaufbau. Placeables, dynamische Teile und Stallzäune werden danach in kleinen Paketen über den GE-Update-Loop geladen und in einem nativen Fortschrittsdialog angezeigt; der generische Fortschritts-Task kann auch von weiteren längeren Aktionen verwendet werden.

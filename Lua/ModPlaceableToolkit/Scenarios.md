@@ -182,3 +182,10 @@ Hinweis zur Nummerierung: Ein früher möglicherweise vorgesehener ZIP-Extraktio
 - Aktion: Das Toolkit starten und den vollständigen initialen Ladevorgang beobachten. Währenddessen Hauptfenster, Fortschrittsfenster, Fortschrittstext und Editor-Reaktion prüfen. Nach Abschluss den Toolkit-Tree und mehrere normale Placeables, Zäune sowie Stallzäune kontrollieren. Anschliessend den vollständigen Smoke-Test ausführen.
 - Erwartung: Das Hauptfenster erscheint vor dem Vorschau-Laden. Darüber zeigt ein Fortschrittsdialog nacheinander Placeable-Vorschauen, dynamische Teile und Stallzäune mit fortlaufendem Zähler und Prozentwert. Der Editor aktualisiert die Fenster zwischen den Ladepaketen. Nach 100 Prozent schliesst der Dialog selbständig; Tree, Vorschauen und Ladezusammenfassung entsprechen dem bisherigen synchronen Ergebnis.
 - Ergebnis: am 2026-08-09 vollständig bestanden. Hauptfenster und Fortschrittsdialog wurden korrekt angezeigt; 375 Placeables, 8 Stallzäune und 137 dynamische Teile luden ohne Fehler. Der bereinigte Smoke-Test bestand anschliessend mit `36 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+
+### T67: Warnungen erst nach dem initialen Vorschau-Laden
+
+- Vorbereitung: Toolkit beziehungsweise GIANTS Editor vollständig neu starten und die Testkarte A öffnen.
+- Aktion: Das Toolkit starten und die Konsole vom Aufbau des Hauptfensters bis zum Abschluss des Hintergrund-Ladevorgangs beobachten.
+- Erwartung: Während des laufenden Hintergrund-Ladens erscheinen keine vorzeitigen `MISSING_PREVIEW`-Warnungen für Objekte, die durch denselben Vorgang noch geladen werden. Erst nach dessen Abschluss werden echte weiterhin ungelöste Validierungsprobleme ausgegeben. Ladefortschritt, Toolkit-Tree und abschliessende Ladezusammenfassung bleiben unverändert.
+- Ergebnis: am 2026-08-09 auf der Testkarte A erfolgreich bestanden; während des Ladens erschienen keine falschen Warnungen mehr.
