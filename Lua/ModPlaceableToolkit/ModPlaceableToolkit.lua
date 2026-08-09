@@ -601,7 +601,6 @@ end
 function ModPlaceableToolkit:generateUI()
     self.ui = MPTUI.new(self)
     self.ui:buildWindow()
-    self:printUIIssues()
 end
 
 function ModPlaceableToolkit:close()
