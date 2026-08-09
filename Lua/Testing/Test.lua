@@ -4423,6 +4423,41 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
     local husbandryRx, husbandryRy, husbandryRz = getRotation(wrapper)
     assertEqual(M79Utils.fmtPos(husbandryX, husbandryY, husbandryZ), "20.000 0.000 30.000", "Husbandry preview translation was not restored")
     assertTrue(math.abs(husbandryRx) < 0.001 and math.abs(husbandryRy - anchor.rotationY) < 0.001 and math.abs(husbandryRz) < 0.001, "Husbandry preview rotation was not restored")
+    local preciseHusbandryWrapper = createTransformGroup("MPT_PreciseHusbandryReset")
+    setTranslation(preciseHusbandryWrapper, 20.123456789, 0, 30.987654321)
+    setRotation(preciseHusbandryWrapper, 0, 0.123456789, 0)
+    local preciseHusbandryPointNode = createTransformGroup("MPT_PreciseHusbandryResetPoint")
+    link(preciseHusbandryWrapper, preciseHusbandryPointNode)
+    setTranslation(preciseHusbandryPointNode, 100, 0, 0)
+    local precisePointX, precisePointY, precisePointZ = getWorldTranslation(preciseHusbandryPointNode)
+    local precisePointPosition = M79Utils.fmtPos(precisePointX, precisePointY, precisePointZ)
+    setUserAttribute(preciseHusbandryPointNode, "mptFenceScenePosition", UserAttributeType.STRING,
+        string.format("%.9f %.9f %.9f", precisePointX, precisePointY, precisePointZ))
+    local preciseHusbandryPoint = {
+        node = preciseHusbandryPointNode,
+        position = precisePointPosition,
+        editable = true,
+        afterSegmentIndex = 1
+    }
+    local preciseHusbandryEntry = {
+        husbandryFenceSegments = {{id = "panel", start = precisePointPosition, ["end"] = precisePointPosition}},
+        husbandryFenceControlPoints = {preciseHusbandryPoint}
+    }
+    assertTrue(MPTFencePreview.getWholeFenceMove(preciseHusbandryWrapper, true, true) == nil,
+        "Precise husbandry wrapper transform was not captured")
+    setRotation(preciseHusbandryWrapper, 0, 0.5, 0)
+    local preciseReset, preciseResetWarning = MPTFencePreview.sanitizeWrapperTransform(preciseHusbandryWrapper, true)
+    assertTrue(preciseReset and preciseResetWarning ~= nil, "Precise husbandry wrapper rotation was not reset")
+    local preciseStage, preciseStageError = MPTFencePreview.stageFenceFromScene(
+        preciseHusbandryEntry,
+        preciseHusbandryWrapper,
+        true,
+        false
+    )
+    assertTrue(preciseStage ~= nil and preciseStageError == nil, "Reset husbandry point could not be staged")
+    assertEqual(preciseStage.points[1].position, precisePointPosition,
+        "Reset husbandry wrapper rotation created a false fence-point movement")
+    delete(preciseHusbandryWrapper)
     local husbandryParent = createTransformGroup("MPT_HusbandryParentTransform")
     local husbandryChild = createTransformGroup("MPT_HusbandryChildPreview")
     link(husbandryParent, husbandryChild)

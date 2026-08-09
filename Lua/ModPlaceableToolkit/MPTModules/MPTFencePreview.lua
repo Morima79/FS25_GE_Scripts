@@ -229,6 +229,10 @@ local function getNodeYaw(node)
     return math.atan2(directionX, directionZ)
 end
 
+local function formatPreciseVector(x, y, z)
+    return string.format("%.9f %.9f %.9f", x, y, z)
+end
+
 local function getWrapperOriginalYaw(wrapper)
     local yaw = tonumber(getUserAttribute(wrapper, "mptFenceOriginalYaw"))
     if yaw ~= nil then
@@ -246,16 +250,16 @@ local function captureWrapperTransform(wrapper, auxiliary)
         local x, y, z = getWorldTranslation(wrapper)
         local rx, ry, rz = getWorldRotation(wrapper)
         local sx, sy, sz = getScale(wrapper)
-        setUserAttribute(wrapper, "mptFenceOriginalTranslation", UserAttributeType.STRING, M79Utils.fmtPos(x, y, z))
-        setUserAttribute(wrapper, "mptFenceOriginalRotation", UserAttributeType.STRING, M79Utils.fmtPos(rx, ry, rz))
-        setUserAttribute(wrapper, "mptFenceOriginalScale", UserAttributeType.STRING, M79Utils.fmtPos(sx, sy, sz))
+        setUserAttribute(wrapper, "mptFenceOriginalTranslation", UserAttributeType.STRING, formatPreciseVector(x, y, z))
+        setUserAttribute(wrapper, "mptFenceOriginalRotation", UserAttributeType.STRING, formatPreciseVector(rx, ry, rz))
+        setUserAttribute(wrapper, "mptFenceOriginalScale", UserAttributeType.STRING, formatPreciseVector(sx, sy, sz))
         setUserAttribute(wrapper, "mptFenceOriginalYaw", UserAttributeType.FLOAT, getNodeYaw(wrapper))
     end
     if isBlank(getUserAttribute(wrapper, "mptFenceOriginalLocalTranslation")) then
         local localX, localY, localZ = getTranslation(wrapper)
         local localRx, localRy, localRz = getRotation(wrapper)
-        setUserAttribute(wrapper, "mptFenceOriginalLocalTranslation", UserAttributeType.STRING, M79Utils.fmtPos(localX, localY, localZ))
-        setUserAttribute(wrapper, "mptFenceOriginalLocalRotation", UserAttributeType.STRING, M79Utils.fmtPos(localRx, localRy, localRz))
+        setUserAttribute(wrapper, "mptFenceOriginalLocalTranslation", UserAttributeType.STRING, formatPreciseVector(localX, localY, localZ))
+        setUserAttribute(wrapper, "mptFenceOriginalLocalRotation", UserAttributeType.STRING, formatPreciseVector(localRx, localRy, localRz))
     end
     setUserAttribute(wrapper, "mptFenceWholeMoveAllowed", UserAttributeType.BOOLEAN, auxiliary ~= true)
     return true
@@ -273,11 +277,11 @@ local function getWrapperOriginalTranslation(wrapper)
 end
 
 local function setWrapperOriginalTranslation(wrapper, x, y, z)
-    setUserAttribute(wrapper, "mptFenceOriginalTranslation", UserAttributeType.STRING, M79Utils.fmtPos(x, y, z))
+    setUserAttribute(wrapper, "mptFenceOriginalTranslation", UserAttributeType.STRING, formatPreciseVector(x, y, z))
 end
 
 local function setWrapperOriginalRotation(wrapper, x, y, z)
-    setUserAttribute(wrapper, "mptFenceOriginalRotation", UserAttributeType.STRING, M79Utils.fmtPos(x, y, z))
+    setUserAttribute(wrapper, "mptFenceOriginalRotation", UserAttributeType.STRING, formatPreciseVector(x, y, z))
     setUserAttribute(wrapper, "mptFenceOriginalYaw", UserAttributeType.FLOAT, y)
 end
 
@@ -324,7 +328,7 @@ end
 MPTFencePreview.toWorldPosition = toWorldPosition
 
 local function setPointScenePosition(pointNode, x, y, z)
-    setUserAttribute(pointNode, "mptFenceScenePosition", UserAttributeType.STRING, string.format("%.9f %.9f %.9f", x, y, z))
+    setUserAttribute(pointNode, "mptFenceScenePosition", UserAttributeType.STRING, formatPreciseVector(x, y, z))
 end
 
 local function getObservedPointPosition(point)
