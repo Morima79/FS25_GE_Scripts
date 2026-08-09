@@ -1646,18 +1646,18 @@ Ergebnis:
 
 ________________________________________________________________________________
 
-## T60 – Zaunsegmente an einem Joint einfügen und löschen
+## T60 – Zaunsegmente an einem Punkt einfügen und löschen
 
 Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 - [x] Einen normalen Zaun mit mindestens drei gleichartigen, zusammenhängenden Nicht-Gate-Segmenten laden und einen inneren `fencePoint_*_joint` auswählen.
-- [x] `Insert Segment at Joint` ausführen. Das nachfolgende Segment wird am Mittelpunkt geteilt, der Zaun besitzt genau ein Segment und einen Joint mehr, und der neue Joint bleibt in Toolkit-Tree sowie Scenegraph ausgewählt.
+- [x] `Insert Segment at Point` am Joint ausführen. Das nachfolgende Segment wird am Mittelpunkt geteilt, der Zaun besitzt genau ein Segment und einen Joint mehr, und der neue Joint bleibt in Toolkit-Tree sowie Scenegraph ausgewählt.
 - [x] XML-Diff und Backup prüfen: Beide Teilsegmente besitzen dieselbe Segment-ID und dieselben unbekannten Attribute beziehungsweise Unterelemente wie das ursprüngliche Segment; nur `start` und `end` teilen die bisherige Strecke.
 - [x] Den neu erzeugten Joint verschieben, `Save Selected Changes` ausführen und nach `Reload XML Data` prüfen, dass beide angrenzenden Segmentseiten dieselbe gespeicherte Position verwenden.
 - [x] Den neuen Joint erneut auswählen und `Delete Segment at Point` ausführen. Die beiden Teilsegmente werden zu einem Segment zusammengeführt, der nächstgelegene verbleibende Steuerpunkt wird ausgewählt und der ursprüngliche Streckenverlauf ist hergestellt.
 - [x] Beim gezeigten Pferdestall `fencePoint_014_end` mit `Delete Segment at Point` entfernen. Das letzte Segment verschwindet vollständig; `fencePoint_013_joint` übernimmt Position und Höhe von `fencePoint_014_end` und wird nach dem Neuaufbau zu `fencePoint_013_end`. Das neue letzte Segment reicht dadurch bis zur bisherigen Aussenposition.
 - [x] Den symmetrischen Startfall prüfen: Der folgende Joint übernimmt die Position des gelöschten Startpunkts und wird zum neuen Startpunkt. Ein einzelnes verbleibendes Segment sowie ein isolierter Einzelsegment-Zaunzug werden verständlich und ohne XML-Änderung abgelehnt.
-- [x] Einen Joint zwischen unterschiedlichen Segment-IDs, einen Gate-Punkt, einen offenen beziehungsweise gesperrten Punkt und einen Joint mit ungespeicherten Änderungen prüfen. Jede Aktion wird ohne XML-Änderung mit einer verständlichen Status-/Konsolenmeldung abgelehnt.
+- [x] Einen Joint zwischen unterschiedlichen Segment-IDs, einen Gate-Punkt, einen gesperrten Punkt und einen Joint mit ungespeicherten Änderungen prüfen. Jede unzulässige Aktion wird ohne XML-Änderung mit einer verständlichen Status-/Konsolenmeldung abgelehnt; editierbare offene Start- und Endpunkte bleiben für die Randsegmentbearbeitung zulässig.
 - [x] Bei `placeable:157` prüfen, dass die Unterbruchpaare `003/005`, `006/007` und `008/010` als editierbare `end`-/`start`-Punkte statt als `[LOCKED]` erscheinen; die verbundenen Joints `004` und `009` bleiben editierbar.
 - [x] Dieselbe Einfüge-/Löschsequenz an einem editierbaren inneren Stallzaun-Joint prüfen; Stall-Root und Gate-Schutz bleiben unverändert.
 - [x] `Lua/Testing/Test.lua` ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
@@ -1670,9 +1670,33 @@ Ergebnis:
 
 ________________________________________________________________________________
 
+## T61 – Partieller Zaun-Neuaufbau und Toolbar-Gruppe
+
+Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+- [x] Auf der Testkarte B mehrere normale und eingebettete Stallzaun-Vorschauen laden. An einer unbeteiligten Vorschau eine erkennbare ungespeicherte Änderung offen lassen.
+- [x] An einem normalen Zaun ein Segment einfügen und wieder löschen. Nur Geometrie und Kontrollpunkte dieses Zauns werden neu aufgebaut; die unbeteiligten Preview-Nodes und deren ungespeicherte Änderung bleiben unverändert bestehen.
+- [ ] Dieselbe Sequenz an einem eingebetteten Stallzaun durchführen. Stallgebäude, Stallzaun-Parentbeziehung und alle anderen Vorschauen bleiben unverändert.
+- [ ] Prüfen, dass der neue beziehungsweise nächstgelegene verbleibende Fencepoint nach jeder Strukturänderung weiterhin im Toolkit-Tree und Scenegraph ausgewählt ist.
+- [ ] `Insert Segment at Point` an einem offenen Startpunkt ausführen. Das erste Segment wird am Mittelpunkt geteilt und der neue Joint wird ausgewählt. Den symmetrischen Endfall am letzten Segment ebenfalls prüfen.
+- [ ] Im GE-Log erscheint pro Aktion `Partially rebuilt fence preview '<runtimeKey>'; other previews were retained`. Es erscheint dabei weder `Reload removed ... previews` noch ein vollständiger Ladeblock aller Placeable- und Stallzaun-Vorschauen.
+- [ ] Einen Fencepoint verschieben und `Update Fence Preview` ausführen. Punktanzahl, aufgeklappter Tree-Zustand und Auswahl bleiben erhalten; der Toolkit-Tree wird nicht neu aufgebaut. Vorhandene `gate_###`-Einträge wählen nach dem Geometrieaufbau weiterhin den aktuellen Gate-Node statt eines gelöschten Vorgängers aus.
+- [ ] `Jump to` bei bereits ausgewähltem Placeable aktivieren. Die Kamera springt sofort zu diesem Objekt. Danach `Jump Fence Points` deaktivieren: Placeables, Gates und Parent-Gruppen springen weiterhin, einzelne Fencepoints nicht. Beide Einstellungen nach einem Toolkit-Neustart kontrollieren.
+- [ ] Die Toolbar enthält die eigene Gruppe `Fence Editing` mit hellbraunen Buttons für `Update Fence Preview`, `Insert Segment at Point` und `Delete Segment at Point`. Diese Aktionen erscheinen nicht mehr unter `Selected Placeable`.
+- [ ] Toolkit mehrmals öffnen und schliessen. Im GE-Log stimmen `requested window size` und `initialized to` überein; alle Toolbar-Gruppen und unteren Buttons bleiben vollständig sichtbar.
+- [ ] `Lua/Testing/Test.lua` nach einem vollständigen Toolkit-Script-Neustart ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
+- [ ] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
+
+Ergebnis:
+
+- Die erste Testkarte B-Zwischenprüfung bestätigte eine deutlich bessere Performance des partiellen Zaun-Neuaufbaus.
+- Offen. Implementierung und statische Prüfungen sind vorhanden; die reale GE-Abnahme steht noch aus.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Die verbleibenden T55-Teilprüfungen sind im GE zu prüfen. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
-- Nächster Schritt: Die offenen T55-Teilprüfungen sowie den Map-Stall-Fall bei Gelegenheit nachholen.
+- Offene Fehler/Tickets: T61 und die verbleibenden T55-Teilprüfungen sind im GE zu prüfen. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
+- Nächster Schritt: T61 auf der Testkarte B abnehmen und die offenen T55-Teilprüfungen sowie den Map-Stall-Fall bei Gelegenheit nachholen.
 - Unterschrift/Datum: __________________________________________________________

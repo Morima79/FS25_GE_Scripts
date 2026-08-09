@@ -570,6 +570,13 @@ end
 
 MPTFencePreview.buildControlPoints = buildControlPoints
 
+local function buildPreviewControlPoints(segments, fenceData, runtimeKey)
+    return buildControlPoints(segments, fenceData, runtimeKey, {
+        allowOpenEnds = true,
+        allowGatePoints = true
+    })
+end
+
 function MPTFencePreview.stageFenceFromScene(entry, wrapper, auxiliary, includeLocked)
     if entry == nil or wrapper == nil or wrapper == 0 or not entityExists(wrapper) then
         return nil, "Fence entry or preview root is missing"
@@ -980,6 +987,22 @@ local function rebuildGeometry(wrapper, segments, fenceData, definition, warning
     return true
 end
 
+local function removeControlPointNodes(node)
+    for childIndex = getNumOfChildren(node) - 1, 0, -1 do
+        local child = getChildAt(node, childIndex)
+        if M79Utils.toBool(getUserAttribute(child, "mptFencePoint")) then
+            delete(child)
+        elseif M79Utils.toBool(getUserAttribute(child, "mptFenceGateControl")) then
+            for gateChildIndex = getNumOfChildren(child) - 1, 0, -1 do
+                local gateChild = getChildAt(child, gateChildIndex)
+                if M79Utils.toBool(getUserAttribute(gateChild, "mptFencePoint")) then
+                    delete(gateChild)
+                end
+            end
+        end
+    end
+end
+
 function MPTFencePreview.rebuildFromModel(entry, wrapper, resolvedXmlFilename, definition, options)
     options = options or {}
     local segments = options.segments or (options.auxiliary and entry.husbandryFenceSegments or entry.fenceSegments) or {}
@@ -1002,6 +1025,17 @@ function MPTFencePreview.rebuildFromModel(entry, wrapper, resolvedXmlFilename, d
     local warnings = {}
     if not rebuildGeometry(wrapper, segments, fenceData, definition, warnings) then
         return false, "Fence geometry could not be rebuilt"
+    end
+    if options.rebuildControlPoints then
+        removeControlPointNodes(wrapper)
+        local runtimeKey = options.runtimeKey or entry.runtimeKey
+        local controlPoints = buildPreviewControlPoints(segments, fenceData, runtimeKey)
+        createControlPointNodes(wrapper, controlPoints, segments, fenceData, definition)
+        if options.auxiliary then
+            entry.husbandryFenceControlPoints = controlPoints
+        else
+            entry.fenceControlPoints = controlPoints
+        end
     end
     if selectedGateSegment ~= nil then
         local rebuiltGate = getChild(wrapper, string.format("gate_%03d", selectedGateSegment))
@@ -1279,10 +1313,7 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
         return nil, {"Fence I3D could not be loaded: " .. tostring(definition.i3dFilename)}
     end
 
-    local controlPoints = buildControlPoints(segments, fenceData, runtimeKey, {
-        allowOpenEnds = true,
-        allowGatePoints = true
-    })
+    local controlPoints = buildPreviewControlPoints(segments, fenceData, runtimeKey)
     createControlPointNodes(wrapper, controlPoints, segments, fenceData, definition)
     if options.auxiliary then
         entry.husbandryFenceControlPoints = controlPoints

@@ -1780,6 +1780,8 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         local inserted, insertResult = MPTFenceSegmentEditor.execute(toolkit, insertPlan)
         assertTrue(inserted, "Fence segment insert failed: " .. tostring(insertResult))
         assertEqual(insertResult.segmentCount, 3, "Fence segment insert count is wrong")
+        assertEqual(#insertResult.segments, 3, "Fence segment insert did not return the verified partial model")
+        assertEqual(insertResult.segments[2]["end"], "4.000 0.000 0.000", "Verified partial fence model has the wrong midpoint")
         assertEqual(insertResult.selectionPointIndex, 3, "Inserted joint selection index is wrong")
         assertTrue(fileExists(insertResult.backupFilename), "Fence segment insert backup is missing")
         table.insert(filesToDelete, insertResult.backupFilename)
@@ -1888,6 +1890,23 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         }, entry.runtimeKey, {allowOpenEnds = true})
         assertEqual(entry.fenceControlPoints[2].kind, "end", "Previous joint was not rebuilt as the new endpoint")
         assertEqual(entry.fenceControlPoints[2].position, "6.000 0.000 0.000", "New endpoint did not retain the deleted endpoint position")
+        local endInsertPlan, endInsertError = MPTFenceSegmentEditor.analyze(
+            filename,
+            entry,
+            false,
+            entry.fenceControlPoints[2],
+            "insert"
+        )
+        assertTrue(endInsertPlan ~= nil, "Fence end-point insert analysis failed: " .. tostring(endInsertError))
+        assertEqual(endInsertPlan.splitIndex, 1, "Fence end-point insert selected the wrong segment")
+        assertEqual(endInsertPlan.selectionPointIndex, 2, "Fence end-point insert selected the wrong new joint")
+        local endInserted, endInsertResult = MPTFenceSegmentEditor.execute(toolkit, endInsertPlan)
+        assertTrue(endInserted, "Fence end-point insert failed: " .. tostring(endInsertResult))
+        assertEqual(endInsertResult.segmentCount, 2, "Fence end-point insert left the wrong segment count")
+        assertEqual(endInsertResult.segments[1]["end"], "3.000 0.000 0.000", "Fence end-point insert has the wrong midpoint")
+        assertEqual(endInsertResult.segments[2].start, "3.000 0.000 0.000", "Fence end-point insert did not create a connected joint")
+        assertTrue(fileExists(endInsertResult.backupFilename), "Fence end-point insert backup is missing")
+        table.insert(filesToDelete, endInsertResult.backupFilename)
 
         cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
         assertTrue(loaded, "Could not reload cache for husbandry fence segment edit")
@@ -1952,6 +1971,34 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(0)#start"), "10.000 0.000 0.000", "Following joint did not adopt the deleted start-point position")
         assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(0)#end"), "14.000 0.000 0.000", "Extended husbandry start segment has the wrong end")
         resultXml:delete()
+
+        cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
+        assertTrue(loaded, "Could not reload cache before inserting at a husbandry fence start point")
+        husbandryEntry = cache.placeablesCache[3]
+        husbandryEntry.husbandryFenceControlPoints = MPTFencePreview.buildControlPoints(
+            husbandryEntry.husbandryFenceSegments,
+            {panel = {class = "FenceSegment"}},
+            husbandryEntry.runtimeKey .. ":husbandryFence",
+            {allowOpenEnds = true}
+        )
+        startPoint = husbandryEntry.husbandryFenceControlPoints[1]
+        local startInsertPlan, startInsertError = MPTFenceSegmentEditor.analyze(
+            filename,
+            husbandryEntry,
+            true,
+            startPoint,
+            "insert"
+        )
+        assertTrue(startInsertPlan ~= nil, "Husbandry fence start-point insert analysis failed: " .. tostring(startInsertError))
+        assertEqual(startInsertPlan.splitIndex, 1, "Husbandry start-point insert selected the wrong segment")
+        assertEqual(startInsertPlan.selectionPointIndex, 2, "Husbandry start-point insert selected the wrong new joint")
+        local startInserted, startInsertResult = MPTFenceSegmentEditor.execute(toolkit, startInsertPlan)
+        assertTrue(startInserted, "Husbandry fence start-point insert failed: " .. tostring(startInsertResult))
+        assertEqual(startInsertResult.segmentCount, 3, "Husbandry start-point insert left the wrong segment count")
+        assertEqual(startInsertResult.segments[1]["end"], "12.000 0.000 0.000", "Husbandry start-point insert has the wrong midpoint")
+        assertEqual(startInsertResult.segments[2].start, "12.000 0.000 0.000", "Husbandry start-point insert did not create a connected joint")
+        assertTrue(fileExists(startInsertResult.backupFilename), "Husbandry start-point insert backup is missing")
+        table.insert(filesToDelete, startInsertResult.backupFilename)
     end)
 
     toolkit.settings.placeablesConfigFilename = originalFilename
@@ -2210,6 +2257,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         end
         settings.modExtractFolder = defaultModFolder
         settings.autoJump = false
+        settings.autoJumpFencePoints = true
         settings.dialogOffsetX = nil
         settings.dialogOffsetY = nil
         settings.windowX = toolkitClass.DEFAULT_WINDOW_X
@@ -2234,6 +2282,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         context.settings.lastPreplacedPlaceableConfig = prefix .. "/preplaced/"
         context.settings.modDescFilename = prefix .. "/modDesc.xml"
         context.settings.autoJump = seed % 2 == 0
+        context.settings.autoJumpFencePoints = seed % 3 == 0
         context.settings.dialogOffsetX = seed + 1
         context.settings.dialogOffsetY = seed + 2
         context.settings.windowX = seed + 3
@@ -2252,6 +2301,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         assertEqual(context.settings.lastPreplacedPlaceableConfig, prefix .. "/preplaced/", messagePrefix .. " preplaced directory differs")
         assertEqual(context.settings.modDescFilename, prefix .. "/modDesc.xml", messagePrefix .. " modDesc filename differs")
         assertEqual(context.settings.autoJump, seed % 2 == 0, messagePrefix .. " Jump to differs")
+        assertEqual(context.settings.autoJumpFencePoints, seed % 3 == 0, messagePrefix .. " fence-point Jump to differs")
         assertEqual(context.settings.dialogOffsetX, seed + 1, messagePrefix .. " dialog X offset differs")
         assertEqual(context.settings.dialogOffsetY, seed + 2, messagePrefix .. " dialog Y offset differs")
         assertEqual(context.settings.windowX, seed + 3, messagePrefix .. " window X differs")
@@ -2286,6 +2336,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         assertEqual(mapAContext.settings.backupFolder, "", "Legacy global backup folder was migrated unexpectedly")
         assertEqual(mapAContext.settings.lastPlaceableConfig, "", "Legacy global dialog path was migrated unexpectedly")
         assertTrue(not mapAContext.settings.autoJump, "Legacy global Jump to setting was migrated unexpectedly")
+        assertTrue(mapAContext.settings.autoJumpFencePoints, "Legacy settings disabled fence-point Jump to unexpectedly")
         assertTrue(mapAContext.settings.dialogOffsetX == nil and mapAContext.settings.dialogOffsetY == nil, "Legacy global dialog position was migrated unexpectedly")
         assertEqual(mapAContext.settings.windowX, toolkitClass.DEFAULT_WINDOW_X, "Legacy global window X was migrated unexpectedly")
         assertEqual(mapAContext.settings.windowY, toolkitClass.DEFAULT_WINDOW_Y, "Legacy global window Y was migrated unexpectedly")
@@ -2308,6 +2359,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
 
         assertEqual(mapBContext.settings.backupFolder, "", "New map inherited another map's backup folder")
         assertTrue(not mapBContext.settings.autoJump, "New map inherited another map's Jump to setting")
+        assertTrue(mapBContext.settings.autoJumpFencePoints, "New map did not use the default fence-point Jump to setting")
         assertTrue(mapBContext.settings.dialogOffsetX == nil and mapBContext.settings.dialogOffsetY == nil, "New map inherited another map's dialog position")
         assertEqual(mapBContext.settings.windowWidth, toolkitClass.DEFAULT_WINDOW_WIDTH, "New map inherited another map's window width")
         setMapValues(mapBContext, "D:/MPT_Test/MapB", 202)
@@ -2333,6 +2385,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         local hasLegacyModFolder = verifyXml:hasProperty("settings.modExtractFolder")
         local hasLegacyDialogPath = verifyXml:hasProperty("settings.lastPlaceableConfig")
         local hasGlobalAutoJump = verifyXml:hasProperty("settings.autoJump")
+        local hasGlobalFencePointAutoJump = verifyXml:hasProperty("settings.autoJumpFencePoints")
         local hasGlobalDialogPosition = verifyXml:hasProperty("settings.dialog#offsetX") and verifyXml:hasProperty("settings.dialog#offsetY")
         local hasGlobalWindowGeometry = verifyXml:hasProperty("settings.window#x") and verifyXml:hasProperty("settings.window#width")
         local hasCompactMapDialogPosition = false
@@ -2354,6 +2407,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         assertTrue(not hasLegacyModFolder, "Map-specific mod folder was still written globally")
         assertTrue(not hasLegacyDialogPath, "Map-specific file-dialog path was still written globally")
         assertTrue(not hasGlobalAutoJump, "Map-specific Jump to setting was still written globally")
+        assertTrue(not hasGlobalFencePointAutoJump, "Map-specific fence-point Jump to setting was still written globally")
         assertTrue(not hasGlobalDialogPosition, "Map-specific dialog position was still written globally")
         assertTrue(not hasGlobalWindowGeometry, "Map-specific window geometry was still written globally")
         assertTrue(hasCompactMapDialogPosition, "Map-specific dialog position was not written as compact attributes")
@@ -3073,6 +3127,11 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertTrue(MPTUI ~= nil, "MPTUI is not loaded")
     assertEqual(MPTUI.MOD_EXTRACT_FOLDER_LABEL, "Extracted Mod Folder", "Extracted mod folder is not communicated in the UI")
     assertTrue(MPTUI.BUTTON_GROUP_COLORS.delete ~= nil, "Delete button has no dedicated warning color")
+    assertTrue(MPTUI.BUTTON_GROUP_COLORS.fence ~= nil, "Fence editing buttons have no dedicated group color")
+    assertTrue(
+        MPTUI.BUTTON_GROUP_COLORS.fence[1] > MPTUI.BUTTON_GROUP_COLORS.fence[3],
+        "Fence editing button color is not brown"
+    )
     assertTrue(MPTUI.DELETE_BUTTON_TOP_SPACING > 0, "Delete button has no top spacing")
     local owner = {
         modNames = {"FS25_ModA", "FS25_ModB"},
@@ -3178,6 +3237,10 @@ function MPTTest:testPhase4UIModel(toolkit)
         return true
     end
     owner.setUIStatus = function() end
+    owner.jumpCameraToNodeIfEnabled = function(_, node)
+        owner.lastJumpCandidate = node
+        return true
+    end
     owner.placeablesByRuntimeKey = {}
     for _, entry in ipairs(owner.placeablesCache) do
         owner.placeablesByRuntimeKey[entry.runtimeKey] = entry
@@ -3240,6 +3303,19 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertEqual(tree.selectedItem, fenceGateItem, "Tree refresh did not restore the complete gate selection")
     ui:onPlaceableChanged()
     assertEqual(owner.restoredScenegraphNode, fenceGateNode, "Toolkit gate selection did not select the complete Scenegraph gate")
+    assertEqual(owner.lastJumpCandidate, fenceGateNode, "Toolkit selection did not pass the current node to Jump to")
+    local replacementGateNode = createTransformGroup("gate_024_rebuilt")
+    setUserAttribute(replacementGateNode, "mptFenceGateControl", UserAttributeType.BOOLEAN, true)
+    setUserAttribute(replacementGateNode, "mptFenceGateSegment", UserAttributeType.INTEGER, 24)
+    MPTPreviewManager.setPreviewAttribute(replacementGateNode, "runtimeKey", "placeable:3:husbandryFence")
+    link(replacementGateNode, fenceGateStart)
+    link(replacementGateNode, fenceGateEnd)
+    delete(fenceGateNode)
+    assertEqual(ui:refreshFenceNodeReferences(owner.placeablesCache[4], false), 1, "Targeted gate reference refresh found the wrong number of gates")
+    assertEqual(ui.itemToFenceGate[tostring(fenceGateItem)].node, replacementGateNode, "Targeted gate reference refresh retained the deleted gate node")
+    assertEqual(owner.placeablesCache[4].fenceControlPoints[1].gateNode, replacementGateNode, "First gate point retained the deleted gate node")
+    assertEqual(owner.placeablesCache[4].fenceControlPoints[2].gateNode, replacementGateNode, "Second gate point retained the deleted gate node")
+    fenceGateNode = replacementGateNode
 
     local preplacedParent = createTransformGroup("MPT_UI_PreplacedParent")
     local preplacedA = createTransformGroup("MPT_UI_PreplacedA")
@@ -3809,6 +3885,26 @@ end
 
 function MPTTest:testFenceControlPointModel(toolkitClass)
     assertTrue(MPTFencePreview ~= nil, "MPTFencePreview is not loaded")
+    local jumpPointNode = createTransformGroup("MPT_JumpFencePoint")
+    local jumpObjectNode = createTransformGroup("MPT_JumpObject")
+    setUserAttribute(jumpPointNode, "mptFencePoint", UserAttributeType.BOOLEAN, true)
+    local jumpedNode = nil
+    local jumpContext = setmetatable({
+        settings = {autoJump = true, autoJumpFencePoints = false},
+        jumpCameraToNode = function(_, node)
+            jumpedNode = node
+            return true
+        end
+    }, {__index = toolkitClass})
+    assertTrue(not jumpContext:jumpCameraToNodeIfEnabled(jumpPointNode), "Disabled fence-point Jump to still moved the camera")
+    assertTrue(jumpedNode == nil, "Disabled fence-point Jump to called the camera helper")
+    assertTrue(jumpContext:jumpCameraToNodeIfEnabled(jumpObjectNode), "Object Jump to was disabled together with fence points")
+    assertEqual(jumpedNode, jumpObjectNode, "Object Jump to targeted the wrong node")
+    jumpContext.settings.autoJumpFencePoints = true
+    assertTrue(jumpContext:jumpCameraToNodeIfEnabled(jumpPointNode), "Enabled fence-point Jump to did not move the camera")
+    assertEqual(jumpedNode, jumpPointNode, "Fence-point Jump to targeted the wrong node")
+    delete(jumpPointNode)
+    delete(jumpObjectNode)
     local directPathSuffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
     local directPathFilename = getAppDataPath() .. "mpt_fence_direct_paths_test_" .. directPathSuffix .. ".xml"
     if fileExists(directPathFilename) then deleteFile(directPathFilename) end

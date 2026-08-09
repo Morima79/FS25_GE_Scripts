@@ -25,6 +25,7 @@ MPTUI.STATUS_COLORS = {
 MPTUI.BUTTON_GROUP_COLORS = {
     data = {0.86, 0.92, 1},
     selected = {0.86, 0.96, 0.86},
+    fence = {0.88, 0.78, 0.62},
     all = {1, 0.93, 0.82},
     delete = {1, 0.7, 0.32}
 }
@@ -362,6 +363,31 @@ function MPTUI:selectFromScenegraph(runtimeKey, fencePointRuntimeKey, fencePoint
     return true
 end
 
+function MPTUI:refreshFenceNodeReferences(entry, auxiliary)
+    if entry == nil then return 0 end
+    local refreshed = 0
+    local visitedSegments = {}
+    local points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
+    for _, point in ipairs(points or {}) do
+        if point.gateSegmentIndex ~= nil then
+            local gateNode = resolveFenceGateNode(point)
+            if gateNode ~= nil then point.gateNode = gateNode end
+            if not visitedSegments[point.gateSegmentIndex] then
+                visitedSegments[point.gateSegmentIndex] = true
+                local itemId = self.fenceGateItems ~= nil
+                    and self.fenceGateItems[getFenceGateItemKey(entry.runtimeKey, point.gateSegmentIndex)]
+                    or nil
+                local gate = itemId ~= nil and self.itemToFenceGate[tostring(itemId)] or nil
+                if gate ~= nil and gateNode ~= nil then
+                    gate.node = gateNode
+                    refreshed = refreshed + 1
+                end
+            end
+        end
+    end
+    return refreshed
+end
+
 function MPTUI:selectPlaceableByUniqueId(uniqueId)
     if isBlank(uniqueId) then
         return false
@@ -434,11 +460,7 @@ function MPTUI:onPlaceableChanged()
         end
     end
     self:updateOptionalBooleanControls(entry, attributeNode)
-    if selectedNode ~= nil
-        and self.jumpToCheckbox ~= nil
-        and self.jumpToCheckbox:getValue() then
-        self.toolkit:jumpCameraToNode(selectedNode)
-    end
+    self.toolkit:jumpCameraToNodeIfEnabled(selectedNode)
 end
 
 function MPTUI:updateOptionalBooleanControl(field, checkbox, entry, node)
@@ -530,9 +552,6 @@ function MPTUI:buildWindow()
     }, BorderDirection.BOTTOM)
     addButtonGroup("Selected Placeable", MPTUI.BUTTON_GROUP_COLORS.selected, {
         {label = "Load Selected Preview", callback = function() owner:loadSelectedPreviewFromUI() end},
-        {label = "Update Fence Preview", callback = function() owner:updateSelectedFencePreviewFromUI() end},
-        {label = "Insert Segment at Joint", callback = function() owner:editSelectedFencePointFromUI("insert") end},
-        {label = "Delete Segment at Point", callback = function() owner:editSelectedFencePointFromUI("delete") end},
         {label = "Convert Placeable", callback = function() owner:convertSelectedPlaceableFromUI() end},
         {label = "Save Selected Changes", callback = function() owner:saveSelectedChangesFromUI() end},
         {
@@ -541,6 +560,11 @@ function MPTUI:buildWindow()
             color = MPTUI.BUTTON_GROUP_COLORS.delete,
             spacingBefore = MPTUI.DELETE_BUTTON_TOP_SPACING
         }
+    }, BorderDirection.BOTTOM)
+    addButtonGroup("Fence Editing", MPTUI.BUTTON_GROUP_COLORS.fence, {
+        {label = "Update Fence Preview", callback = function() owner:updateSelectedFencePreviewFromUI() end},
+        {label = "Insert Segment at Point", callback = function() owner:editSelectedFencePointFromUI("insert") end},
+        {label = "Delete Segment at Point", callback = function() owner:editSelectedFencePointFromUI("delete") end}
     }, BorderDirection.BOTTOM)
     local function addOptionalBooleanGroup(title, checkboxField, setCallback, deleteCallback)
         local group = UIRowLayoutSizer.new()
@@ -623,6 +647,14 @@ function MPTUI:buildWindow()
     self.jumpToCheckbox:setValue(owner.settings.autoJump == true)
     self.jumpToCheckbox:setOnChangeCallback(function()
         owner:setAutoJump(self.jumpToCheckbox:getValue())
+    end)
+    local fencePointJumpSizer = UIRowLayoutSizer.new()
+    local fencePointJumpPanel = UIPanel.new(placeableHeader, fencePointJumpSizer, -1, -1, 155, -1, BorderDirection.ALL, 3)
+    fencePointJumpPanel:setBackgroundColor(0.88, 0.78, 0.62, 1)
+    self.fencePointJumpCheckbox = UICheckBox.new(fencePointJumpSizer, "Jump Fence Points", -1, -1, -1, -1)
+    self.fencePointJumpCheckbox:setValue(owner.settings.autoJumpFencePoints ~= false)
+    self.fencePointJumpCheckbox:setOnChangeCallback(function()
+        owner:setAutoJumpFencePoints(self.fencePointJumpCheckbox:getValue())
     end)
     self.placeableList = UITree.new(placeableColumn, "Placeables", -1, -1, -1, -1, BorderDirection.NONE, 1, 1)
     self.sourceList:setOnChangeCallback(function() self:onSourceChanged() end, self)
