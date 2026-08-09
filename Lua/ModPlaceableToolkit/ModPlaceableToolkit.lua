@@ -2427,10 +2427,13 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
     local refreshedPoints = refreshedEntry ~= nil
         and (auxiliary and refreshedEntry.husbandryFenceControlPoints or refreshedEntry.fenceControlPoints)
         or nil
-    local selectionPointIndex = refreshedPoints ~= nil
-        and math.min(result.selectionPointIndex, #refreshedPoints)
-        or result.selectionPointIndex
-    local refreshedPoint = refreshedPoints ~= nil and refreshedPoints[selectionPointIndex] or nil
+    local refreshedPoint = refreshedPoints ~= nil
+        and MPTFencePreview.findControlPointByPosition(refreshedPoints, result.selectionPosition)
+        or nil
+    local selectionPointIndex = refreshedPoint ~= nil and refreshedPoint.index
+        or (refreshedPoints ~= nil and math.min(result.selectionPointIndex, #refreshedPoints)
+        or result.selectionPointIndex)
+    refreshedPoint = refreshedPoint or (refreshedPoints ~= nil and refreshedPoints[selectionPointIndex] or nil)
     if self.ui ~= nil then
         self.ui.selectedRuntimeKey = entryRuntimeKey
         self.ui.selectedFencePointRuntimeKey = auxiliary and (entryRuntimeKey .. auxiliarySuffix) or entryRuntimeKey
