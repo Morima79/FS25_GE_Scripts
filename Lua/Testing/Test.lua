@@ -1795,8 +1795,8 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         setUserAttribute(restoredNode, "mptFencePointEditable", UserAttributeType.BOOLEAN, true)
         setUserAttribute(restoredNode, "mptFenceSegmentBefore", UserAttributeType.INTEGER, 1)
         setUserAttribute(restoredNode, "mptFenceSegmentAfter", UserAttributeType.INTEGER, 2)
-        setUserAttribute(restoredNode, "mptFenceOriginalPosition", UserAttributeType.STRING, "2.000 0.000 0.000")
-        setUserAttribute(restoredNode, "mptFenceXmlPosition", UserAttributeType.STRING, "2.000 0.000 0.000")
+        setUserAttribute(restoredNode, "mptFenceOriginalPosition", UserAttributeType.STRING, "1.000 0.000 0.000")
+        setUserAttribute(restoredNode, "mptFenceXmlPosition", UserAttributeType.STRING, "1.000 0.000 0.000")
         local restoredPoints = MPTFencePreview.restoreControlPoints({}, restoredWrapper, false)
         assertEqual(restoredPoints[2].kind, "joint", "Restored Scenegraph joint lost its point kind")
         local restoredPlan, restoredError = MPTFenceSegmentEditor.analyze(
@@ -3225,6 +3225,9 @@ function MPTTest:testPhase4UIModel(toolkit)
         self.children[tostring(item)] = {}
         return item
     end
+    function tree:setItemText(item, label)
+        item.label = label
+    end
     function tree:setItemBackgroundColor(item, red, green, blue)
         self.backgroundColors[tostring(item)] = {red, green, blue}
     end
@@ -3266,17 +3269,32 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertTrue(tree.collapsedItems[tostring(ui.fenceRootItems["placeable:3"])] == true, "Normal fence tree node was not collapsed after refresh")
     assertEqual(ui.fenceRootItems["placeable:stallFence"], ui.entryRootItems["placeable:stallFence"], "Stall collapse target was not the complete stall node")
     assertTrue(tree.collapsedItems[tostring(ui.entryRootItems["placeable:stallFence"])] == true, "Stall tree node was not collapsed after refresh")
-    local fenceColor = MPTUI.BUTTON_GROUP_COLORS.fence
-    local function assertFenceItemColor(item, message)
+    local function assertItemColor(item, expectedColor, message)
         local color = tree.backgroundColors[tostring(item)]
         assertTrue(color ~= nil, message .. " has no background color")
-        assertEqual(color[1], fenceColor[1], message .. " has the wrong red component")
-        assertEqual(color[2], fenceColor[2], message .. " has the wrong green component")
-        assertEqual(color[3], fenceColor[3], message .. " has the wrong blue component")
+        assertEqual(color[1], expectedColor[1], message .. " has the wrong red component")
+        assertEqual(color[2], expectedColor[2], message .. " has the wrong green component")
+        assertEqual(color[3], expectedColor[3], message .. " has the wrong blue component")
+    end
+    local function assertFenceItemColor(item, message)
+        assertItemColor(item, MPTUI.BUTTON_GROUP_COLORS.fence, message)
     end
     assertFenceItemColor(ui.entryRootItems["placeable:3"], "Normal fence root")
-    assertFenceItemColor(ui.entryRootItems["placeable:stallFence"], "Stall fence root")
+    assertItemColor(ui.entryRootItems["placeable:stallFence"], MPTUI.STATUS_COLORS.ready, "Stall root")
     assertFenceItemColor(tree.children[tostring(ui.entryRootItems["placeable:stallFence"])][1], "Stall fence subgroup")
+    local normalFenceRoot = ui.entryRootItems["placeable:3"]
+    local unrelatedRoot = ui.entryRootItems["placeable:0"]
+    owner.placeablesCache[4].status.previewLoaded = false
+    owner.placeablesCache[4].fenceControlPoints = nil
+    assertTrue(ui:refreshEntry(owner.placeablesCache[4], true), "Partial fence status refresh failed")
+    assertEqual(ui.entryRootItems["placeable:3"], normalFenceRoot, "Partial fence status refresh replaced the root item")
+    assertEqual(ui.entryRootItems["placeable:0"], unrelatedRoot, "Partial fence status refresh replaced an unrelated root item")
+    assertItemColor(normalFenceRoot, MPTUI.STATUS_COLORS.warning, "Unloaded fence root")
+    assertTrue(normalFenceRoot.label:find("NOT LOADED", 1, true) ~= nil, "Unloaded fence root retained its ready label")
+    assertTrue(ui:refreshAllEntries(true), "Partial all-entry refresh failed")
+    assertEqual(ui.entryRootItems["placeable:3"], normalFenceRoot, "Partial all-entry refresh replaced the fence root")
+    assertEqual(ui.entryRootItems["placeable:0"], unrelatedRoot, "Partial all-entry refresh replaced an unrelated root")
+    owner.placeablesCache[4].status.previewLoaded = true
 
     local fencePointNode = createTransformGroup("MPT_UI_RestoreFencePoint")
     owner.placeablesCache[4].fenceControlPoints = {

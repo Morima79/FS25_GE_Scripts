@@ -1672,7 +1672,7 @@ ________________________________________________________________________________
 
 ## T61 – Partieller Zaun-Neuaufbau und Toolbar-Gruppe
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 - [x] Auf der Mindenerwald mehrere normale und eingebettete Stallzaun-Vorschauen laden. An einer unbeteiligten Vorschau eine erkennbare ungespeicherte Änderung offen lassen.
 - [x] An einem normalen Zaun ein Segment einfügen und wieder löschen. Nur Geometrie und Kontrollpunkte dieses Zauns werden neu aufgebaut; die unbeteiligten Preview-Nodes und deren ungespeicherte Änderung bleiben unverändert bestehen.
@@ -1683,21 +1683,24 @@ Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 - [x] Im GE-Log erscheint pro Aktion `Partially rebuilt fence preview '<runtimeKey>'; other previews were retained`. Es erscheint dabei weder `Reload removed ... previews` noch ein vollständiger Ladeblock aller Placeable- und Stallzaun-Vorschauen.
 - [x] Einen Fencepoint verschieben und `Update Fence Preview` ausführen. Punktanzahl, aufgeklappter Tree-Zustand und Auswahl bleiben erhalten; der Toolkit-Tree wird nicht neu aufgebaut. Vorhandene `gate_###`-Einträge wählen nach dem Geometrieaufbau weiterhin den aktuellen Gate-Node statt eines gelöschten Vorgängers aus.
 - [x] `Jump to` bei bereits ausgewähltem Placeable aktivieren. Die Kamera springt sofort zu diesem Objekt. Danach `Jump Fence Points` deaktivieren: Placeables und Parent-Gruppen springen weiterhin, Fencepoints und Gates nicht. `Jump Fence Points` bei ausgewähltem Gate wieder aktivieren und den sofortigen Kamerasprung prüfen. Beide Einstellungen nach einem Toolkit-Neustart kontrollieren.
-- [x] Die Toolbar enthält die eigene Gruppe `Fence Editing` mit hellbraunen Buttons für `Update Fence Preview`, `Insert Segment at Point` und `Delete Segment at Point`. Diese Aktionen erscheinen nicht mehr unter `Selected Placeable`. Fence-Roots, Stallzaun-Untergruppe, Fencepoints und Gates besitzen im Toolkit-Tree exakt dieselbe hellbraune Farbe.
+- [x] Die Toolbar enthält die eigene Gruppe `Fence Editing` mit hellbraunen Buttons für `Update Fence Preview`, `Insert Segment at Point` und `Delete Segment at Point`. Diese Aktionen erscheinen nicht mehr unter `Selected Placeable`. Geladene normale Fence-Roots, Stallzaun-Untergruppe, Fencepoints und Gates besitzen im Toolkit-Tree exakt dieselbe hellbraune Farbe; der Stall-Root bleibt wie andere geladene Objekt-Roots grün.
+- [x] `Clear All Previews` einmal mit Speichern und einmal mit Verwerfen beantworten. Die bestehenden Placeable-Root-Items bleiben erhalten, Zaun-Unterknoten verschwinden gezielt, und normale nicht geladene Zäune wechseln von Braun auf dieselbe gelbe Warnfarbe wie andere nicht geladene Objekte.
+- [x] `Load Selected Preview`, `Save Selected Changes` sowie beide optionalen Boolean-Aktionen prüfen. Nur Text, Farbe und bei einem Zaun dessen Unterbaum werden aktualisiert; der gesamte Toolkit-Tree bleibt bestehen. Konvertieren und Löschen dürfen wegen ihrer strukturellen Parent-, Root- und Indexänderungen weiterhin vollständig aktualisieren.
+- [x] Nach `Insert Segment at Point` und `Delete Segment at Point` prüfen, dass nur der betroffene Fence-Unterbaum neue Tree-Items erhält. Alle Placeable-Roots und unbeteiligten Fence-Unterbäume behalten ihre Identität und ihren Zustand.
 - [x] Toolkit mehrmals öffnen und schliessen. Im GE-Log stimmen `requested window size` und `initialized to` überein; alle Toolbar-Gruppen und unteren Buttons bleiben vollständig sichtbar.
-- [!] `Lua/Testing/Test.lua` nach einem vollständigen Toolkit-Script-Neustart ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
+- [x] `Lua/Testing/Test.lua` nach einem vollständigen Toolkit-Script-Neustart ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
 - [x] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
 
 Ergebnis:
 
 - Die erste Mindenerwald-Zwischenprüfung bestätigte eine deutlich bessere Performance des partiellen Zaun-Neuaufbaus.
-- Offen. Implementierung und statische Prüfungen sind vorhanden; die reale GE-Abnahme steht noch aus.
+- Am 2026-08-09 auf der Mindenerwald vollständig bestanden. Partieller Preview- und Tree-Neuaufbau, Auswahlwiederherstellung, Gate-Jump, Toolbar-Farben, grüne Stall-Roots, gelbe ungeladene Fence-Roots sowie die gezielten Clear-, Load-, Save-, Boolean- und Segmentaktionen verhielten sich wie vorgesehen. Der korrigierte Nachtest bestand mit `35 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im relevanten GE-Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
 
 ________________________________________________________________________________
 
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
-- Offene Fehler/Tickets: T61 und die verbleibenden T55-Teilprüfungen sind im GE zu prüfen. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
-- Nächster Schritt: T61 auf der Mindenerwald abnehmen und die offenen T55-Teilprüfungen sowie den Map-Stall-Fall bei Gelegenheit nachholen.
+- Offene Fehler/Tickets: Die verbleibenden T55-Teilprüfungen sind im GE zu prüfen. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
+- Nächster Schritt: Die offenen T55-Teilprüfungen sowie den Map-Stall-Fall bei Gelegenheit nachholen.
 - Unterschrift/Datum: __________________________________________________________
