@@ -1280,7 +1280,7 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
     end
 
     local controlPoints = buildControlPoints(segments, fenceData, runtimeKey, {
-        allowOpenEnds = not options.auxiliary,
+        allowOpenEnds = true,
         allowGatePoints = true
     })
     createControlPointNodes(wrapper, controlPoints, segments, fenceData, definition)
@@ -1521,6 +1521,8 @@ function MPTFencePreview.restoreControlPoints(entry, wrapper, auxiliary)
     local function visit(node)
         if M79Utils.toBool(getUserAttribute(node, "mptFencePoint")) then
             local pointIndex = getUserAttribute(node, "mptFencePointIndex")
+            local pointName = getName(node)
+            local pointKind = pointName:match("_([^_]+)$")
             local originalPosition = getUserAttribute(node, "mptFenceOriginalPosition")
             if string.isNilOrWhitespace(originalPosition) then
                 local worldX, worldY, worldZ = getWorldTranslation(node)
@@ -1532,8 +1534,9 @@ function MPTFencePreview.restoreControlPoints(entry, wrapper, auxiliary)
             end
             points[pointIndex] = {
                 index = pointIndex,
-                name = getName(node),
-                isGatePoint = getName(node):sub(1, 10) == "gatePoint_",
+                name = pointName,
+                kind = pointKind,
+                isGatePoint = pointName:sub(1, 10) == "gatePoint_",
                 position = originalPosition,
                 xmlPosition = xmlPosition,
                 beforeXmlPosition = getUserAttribute(node, "mptFenceBeforeXmlPosition") or xmlPosition,

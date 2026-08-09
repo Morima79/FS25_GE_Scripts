@@ -531,6 +531,8 @@ function MPTUI:buildWindow()
     addButtonGroup("Selected Placeable", MPTUI.BUTTON_GROUP_COLORS.selected, {
         {label = "Load Selected Preview", callback = function() owner:loadSelectedPreviewFromUI() end},
         {label = "Update Fence Preview", callback = function() owner:updateSelectedFencePreviewFromUI() end},
+        {label = "Insert Segment at Joint", callback = function() owner:editSelectedFencePointFromUI("insert") end},
+        {label = "Delete Segment at Point", callback = function() owner:editSelectedFencePointFromUI("delete") end},
         {label = "Convert Placeable", callback = function() owner:convertSelectedPlaceableFromUI() end},
         {label = "Save Selected Changes", callback = function() owner:saveSelectedChangesFromUI() end},
         {

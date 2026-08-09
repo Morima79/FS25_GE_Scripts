@@ -2,6 +2,15 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-09
+
+- **Changed:** Die reale Testkarte B-Abnahme T60 ist vollständig bestanden. Einfügen und Löschen von Segmenten an inneren Joints sowie offenen Start- und Endpunkten funktionierte bei normalen und eingebetteten Stallzäunen einschliesslich Backups, Preview-Neuaufbau und Auswahlwiederherstellung. Der letzte Joint übernahm beim Löschen eines Endpunkts wie vorgesehen dessen bisherige Aussenposition und wurde zum neuen Endpunkt; der symmetrische Startfall verhielt sich entsprechend. Der abschliessende Smoke-Test bestand mit `35 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
+- **Added:** `Delete Segment at Point` führt auch die beiden verbundenen Randsegmente an einem editierbaren Start- oder Endpunkt zusammen. Der angrenzende Joint übernimmt die Position des gelöschten äusseren Punkts und wird beim Preview-Neuaufbau zum neuen Start- beziehungsweise Endpunkt; einzelne beziehungsweise isolierte Randsegmente bleiben geschützt.
+- **Changed:** Stallzäune verwenden für eindeutige offene Start-, End- und Unterbruchpunkte dieselbe editierbare Punktlogik wie normale Zäune. Die Stallzaun-Sonderbehandlung sperrt weiterhin den internen Preview-Root und eine unabhängige Ganzzaunbewegung, nicht mehr jedoch einzelne eindeutige Segmentenden.
+- **Fixed:** Nach der Scenegraph-Neuindexierung behalten normale und Stallzaun-Joints ihre Punktart. Die Segmentaktionen erkennen einen editierbaren Nicht-Gate-Joint zusätzlich über seine beiden aufeinanderfolgenden Segmentseiten und lehnen ihn nicht mehr wegen eines zuvor verlorenen internen `kind`-Werts ab.
+- **Added:** An einem selektierten editierbaren Nicht-Gate-Joint kann das nachfolgende Segment atomar am Mittelpunkt geteilt oder der Joint durch Zusammenführen zweier gleichartiger Segmente entfernt werden. Beide Aktionen erstellen ein XML-Backup, erhalten unbekannte Segmentattribute und Unterelemente, bauen die Vorschauen neu auf und selektieren den neuen beziehungsweise nächstgelegenen verbleibenden Steuerpunkt.
+- **Changed:** Strukturelle Zaunbearbeitungen werden bei ungespeicherten Änderungen, Gates, offenen oder gesperrten Punkten sowie unterschiedlichen Segmentdefinitionen sicher abgelehnt.
+
 ## 2026-08-08
 
 - **Changed:** Die realen Testkarte B-Abnahmen T58 und T59 sind vollständig bestanden. Normale und Stallzaun-Gates, getrennte Läufe, Auswahl, Transformationen, Schutzpfade, atomarer Save, Konfliktschutz und Reload wurden bestätigt; der abschliessende Smoke-Test bestand mit `34 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.

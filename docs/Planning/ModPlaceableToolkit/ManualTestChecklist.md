@@ -1,6 +1,6 @@
 # ModPlaceableToolkit – manuelle Testcheckliste
 
-Stand: 2026-07-31
+Stand: 2026-08-09
 
 Diese Checkliste enthält die Tests, die im GIANTS Editor manuell durchgeführt oder abschließend manuell bestätigt werden sollen. Automatisierte Smoke-Tests T01–T10 bleiben in `Lua/Testing/Test.lua` und `Lua/ModPlaceableToolkit/Scenarios.md` dokumentiert.
 
@@ -1642,6 +1642,31 @@ Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 Ergebnis:
 
 - Am 2026-08-08 vollständig bestanden. Alle fünf realen Stallzaun-Gates, Auswahl, starre Verschiebung/Y-Rotation, Schutzpfade, gesperrte Laufgrenzen, Stall-Root und stallgebundene Gesamtbewegung wurden bestätigt. Die erste offene Änderung konnte vor dem Löschen erfolgreich gespeichert werden; der korrigierte Konfliktschutz erzeugte keine falsche Meldung über extern geänderte Koordinaten. Der abschliessende Smoke-Test bestand nach vollständigem Toolkit-Neustart mit `34 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im relevanten Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
+- Die damals bestätigte Sperre eindeutiger Stallzaun-Laufgrenzen wird durch T60 gezielt abgelöst. Der Stallzaun-Root und die unabhängige Ganzzaunbewegung bleiben weiterhin gesperrt.
+
+________________________________________________________________________________
+
+## T60 – Zaunsegmente an einem Joint einfügen und löschen
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+- [x] Einen normalen Zaun mit mindestens drei gleichartigen, zusammenhängenden Nicht-Gate-Segmenten laden und einen inneren `fencePoint_*_joint` auswählen.
+- [x] `Insert Segment at Joint` ausführen. Das nachfolgende Segment wird am Mittelpunkt geteilt, der Zaun besitzt genau ein Segment und einen Joint mehr, und der neue Joint bleibt in Toolkit-Tree sowie Scenegraph ausgewählt.
+- [x] XML-Diff und Backup prüfen: Beide Teilsegmente besitzen dieselbe Segment-ID und dieselben unbekannten Attribute beziehungsweise Unterelemente wie das ursprüngliche Segment; nur `start` und `end` teilen die bisherige Strecke.
+- [x] Den neu erzeugten Joint verschieben, `Save Selected Changes` ausführen und nach `Reload XML Data` prüfen, dass beide angrenzenden Segmentseiten dieselbe gespeicherte Position verwenden.
+- [x] Den neuen Joint erneut auswählen und `Delete Segment at Point` ausführen. Die beiden Teilsegmente werden zu einem Segment zusammengeführt, der nächstgelegene verbleibende Steuerpunkt wird ausgewählt und der ursprüngliche Streckenverlauf ist hergestellt.
+- [x] Beim gezeigten Pferdestall `fencePoint_014_end` mit `Delete Segment at Point` entfernen. Das letzte Segment verschwindet vollständig; `fencePoint_013_joint` übernimmt Position und Höhe von `fencePoint_014_end` und wird nach dem Neuaufbau zu `fencePoint_013_end`. Das neue letzte Segment reicht dadurch bis zur bisherigen Aussenposition.
+- [x] Den symmetrischen Startfall prüfen: Der folgende Joint übernimmt die Position des gelöschten Startpunkts und wird zum neuen Startpunkt. Ein einzelnes verbleibendes Segment sowie ein isolierter Einzelsegment-Zaunzug werden verständlich und ohne XML-Änderung abgelehnt.
+- [x] Einen Joint zwischen unterschiedlichen Segment-IDs, einen Gate-Punkt, einen offenen beziehungsweise gesperrten Punkt und einen Joint mit ungespeicherten Änderungen prüfen. Jede Aktion wird ohne XML-Änderung mit einer verständlichen Status-/Konsolenmeldung abgelehnt.
+- [x] Bei `placeable:157` prüfen, dass die Unterbruchpaare `003/005`, `006/007` und `008/010` als editierbare `end`-/`start`-Punkte statt als `[LOCKED]` erscheinen; die verbundenen Joints `004` und `009` bleiben editierbar.
+- [x] Dieselbe Einfüge-/Löschsequenz an einem editierbaren inneren Stallzaun-Joint prüfen; Stall-Root und Gate-Schutz bleiben unverändert.
+- [x] `Lua/Testing/Test.lua` ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
+- [x] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
+
+Ergebnis:
+
+- Am 2026-08-09 auf der Testkarte B vollständig bestanden. Einfügen und Löschen wurden an normalen und eingebetteten Stallzäunen für innere Joints sowie offene Start- und Endpunkte bestätigt. Beim Pferdestall wurde `fencePoint_014_end` entfernt; `fencePoint_013_joint` übernahm dessen Position und wurde wie erwartet zu `fencePoint_013_end`. Der symmetrische Startfall, Schutzpfade, Backups, Preview-Neuaufbau und Auswahlwiederherstellung funktionierten ebenfalls wie vorgesehen.
+- Der abschliessende Smoke-Test bestand mit `35 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im relevanten GE-Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
 
 ________________________________________________________________________________
 

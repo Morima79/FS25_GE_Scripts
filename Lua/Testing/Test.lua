@@ -1718,6 +1718,249 @@ function MPTTest:testFencePointXmlSafety(toolkit)
     if not ok then error(err, 0) end
 end
 
+function MPTTest:testFenceSegmentJointEditing(toolkit)
+    assertTrue(MPTFenceSegmentEditor ~= nil, "MPTFenceSegmentEditor is not loaded")
+    local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    local filename = getAppDataPath() .. "mpt_fence_segment_edit_" .. suffix .. ".xml"
+    local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_fence_segment_edit_backups_" .. suffix)
+    local filesToDelete = {filename}
+    local originalFilename = toolkit.settings.placeablesConfigFilename
+    local originalBackupFolder = toolkit.settings.backupFolder
+    createFolder(backupFolder)
+
+    local ok, err = pcall(function()
+        local xmlFile = XMLFile.create("mptFenceSegmentEditFixture", filename, "placeables")
+        assertTrue(xmlFile ~= nil, "Could not create fence-segment edit fixture")
+        local entryKey = "placeables.placeable(0)"
+        xmlFile:setString(entryKey .. "#uniqueId", "fenceSegmentEdit")
+        xmlFile:setString(entryKey .. "#filename", "$data/placeables/fence.xml")
+        xmlFile:setString(entryKey .. ".newFence.segment(0)#id", "panel")
+        xmlFile:setString(entryKey .. ".newFence.segment(0)#start", "0.000 0.000 0.000")
+        xmlFile:setString(entryKey .. ".newFence.segment(0)#end", "2.000 0.000 0.000")
+        xmlFile:setString(entryKey .. ".newFence.segment(0).animatedObject(0)#id", "keepAnimation")
+        xmlFile:setFloat(entryKey .. ".newFence.segment(0).animatedObject(0)#time", 0.5)
+        xmlFile:setString(entryKey .. ".newFence.segment(1)#id", "panel")
+        xmlFile:setString(entryKey .. ".newFence.segment(1)#start", "2.000 0.000 0.000")
+        xmlFile:setString(entryKey .. ".newFence.segment(1)#end", "6.000 0.000 0.000")
+        xmlFile:setString(entryKey .. ".newFence.segment(1).animatedObject(0)#id", "keepAnimation")
+        xmlFile:setFloat(entryKey .. ".newFence.segment(1).animatedObject(0)#time", 0.5)
+        xmlFile:setString("placeables.placeable(1)#uniqueId", "unrelatedPlaceable")
+        xmlFile:setString("placeables.placeable(1)#filename", "$data/placeables/unrelated.xml")
+        xmlFile:setString("placeables.placeable(1).customData#value", "unchanged")
+        local husbandryKey = "placeables.placeable(2)"
+        xmlFile:setString(husbandryKey .. "#uniqueId", "husbandryFenceSegmentEdit")
+        xmlFile:setString(husbandryKey .. "#filename", "$data/placeables/husbandry.xml")
+        xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(0)#id", "panel")
+        xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(0)#start", "10.000 0.000 0.000")
+        xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(0)#end", "12.000 0.000 0.000")
+        xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(1)#id", "panel")
+        xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(1)#start", "12.000 0.000 0.000")
+        xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(1)#end", "16.000 0.000 0.000")
+        xmlFile:save()
+        xmlFile:delete()
+
+        toolkit.settings.placeablesConfigFilename = filename
+        toolkit.settings.backupFolder = backupFolder
+        local cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
+        assertTrue(loaded, "Could not load fence-segment edit cache")
+        local entry = cache.placeablesCache[1]
+        entry.fenceControlPoints = MPTFencePreview.buildControlPoints(entry.fenceSegments, {
+            panel = {class = "FenceSegment"}
+        }, entry.runtimeKey, {allowOpenEnds = true})
+
+        local insertPlan, insertError = MPTFenceSegmentEditor.analyze(
+            filename,
+            entry,
+            false,
+            entry.fenceControlPoints[2],
+            "insert"
+        )
+        assertTrue(insertPlan ~= nil, "Fence segment insert analysis failed: " .. tostring(insertError))
+        assertEqual(insertPlan.midpoint, "4.000 0.000 0.000", "Fence segment midpoint is wrong")
+        local inserted, insertResult = MPTFenceSegmentEditor.execute(toolkit, insertPlan)
+        assertTrue(inserted, "Fence segment insert failed: " .. tostring(insertResult))
+        assertEqual(insertResult.segmentCount, 3, "Fence segment insert count is wrong")
+        assertEqual(insertResult.selectionPointIndex, 3, "Inserted joint selection index is wrong")
+        assertTrue(fileExists(insertResult.backupFilename), "Fence segment insert backup is missing")
+        table.insert(filesToDelete, insertResult.backupFilename)
+
+        local restoredWrapper = createTransformGroup("MPT_FenceSegmentRestoredWrapper")
+        local restoredNode = createTransformGroup("fencePoint_002_joint")
+        link(restoredWrapper, restoredNode)
+        setUserAttribute(restoredNode, "mptFencePoint", UserAttributeType.BOOLEAN, true)
+        setUserAttribute(restoredNode, "mptFencePointIndex", UserAttributeType.INTEGER, 2)
+        setUserAttribute(restoredNode, "mptFencePointEditable", UserAttributeType.BOOLEAN, true)
+        setUserAttribute(restoredNode, "mptFenceSegmentBefore", UserAttributeType.INTEGER, 1)
+        setUserAttribute(restoredNode, "mptFenceSegmentAfter", UserAttributeType.INTEGER, 2)
+        setUserAttribute(restoredNode, "mptFenceOriginalPosition", UserAttributeType.STRING, "2.000 0.000 0.000")
+        setUserAttribute(restoredNode, "mptFenceXmlPosition", UserAttributeType.STRING, "2.000 0.000 0.000")
+        local restoredPoints = MPTFencePreview.restoreControlPoints({}, restoredWrapper, false)
+        assertEqual(restoredPoints[2].kind, "joint", "Restored Scenegraph joint lost its point kind")
+        local restoredPlan, restoredError = MPTFenceSegmentEditor.analyze(
+            filename,
+            entry,
+            false,
+            restoredPoints[2],
+            "insert"
+        )
+        assertTrue(restoredPlan ~= nil, "Restored Scenegraph joint was rejected: " .. tostring(restoredError))
+        delete(restoredWrapper)
+
+        local resultXml = XMLFile.load("mptFenceSegmentInsertResult", filename)
+        assertTrue(resultXml ~= nil, "Could not reload inserted fence segments")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(1)#start"), "2.000 0.000 0.000", "First split segment start changed")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(1)#end"), "4.000 0.000 0.000", "First split segment end is wrong")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(2)#start"), "4.000 0.000 0.000", "Second split segment start is wrong")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(2)#end"), "6.000 0.000 0.000", "Second split segment end changed")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(1).animatedObject(0)#id"), "keepAnimation", "First split segment lost nested data")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(2).animatedObject(0)#id"), "keepAnimation", "Second split segment lost nested data")
+        assertEqual(resultXml:getString("placeables.placeable(1).customData#value"), "unchanged", "Unrelated XML data changed during insert")
+        resultXml:delete()
+
+        cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
+        assertTrue(loaded, "Could not reload cache after fence segment insert")
+        entry = cache.placeablesCache[1]
+        entry.fenceControlPoints = MPTFencePreview.buildControlPoints(entry.fenceSegments, {
+            panel = {class = "FenceSegment"}
+        }, entry.runtimeKey, {allowOpenEnds = true})
+        local deletePlan, deleteError = MPTFenceSegmentEditor.analyze(
+            filename,
+            entry,
+            false,
+            entry.fenceControlPoints[3],
+            "delete"
+        )
+        assertTrue(deletePlan ~= nil, "Fence segment delete analysis failed: " .. tostring(deleteError))
+        local deleted, deleteResult = MPTFenceSegmentEditor.execute(toolkit, deletePlan)
+        assertTrue(deleted, "Fence segment delete failed: " .. tostring(deleteResult))
+        assertEqual(deleteResult.segmentCount, 2, "Fence segment delete count is wrong")
+        assertEqual(deleteResult.selectionPointIndex, 2, "Remaining joint selection index is wrong")
+        assertTrue(fileExists(deleteResult.backupFilename), "Fence segment delete backup is missing")
+        table.insert(filesToDelete, deleteResult.backupFilename)
+
+        resultXml = XMLFile.load("mptFenceSegmentDeleteResult", filename)
+        assertTrue(resultXml ~= nil, "Could not reload merged fence segments")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(1)#start"), "2.000 0.000 0.000", "Merged segment start changed")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(1)#end"), "6.000 0.000 0.000", "Merged segment end is wrong")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(1).animatedObject(0)#id"), "keepAnimation", "Merged segment lost nested data")
+        assertTrue(not resultXml:hasProperty(entryKey .. ".newFence.segment(2)"), "Deleted fence segment remains in XML")
+        assertEqual(resultXml:getString("placeables.placeable(1).customData#value"), "unchanged", "Unrelated XML data changed during delete")
+        resultXml:delete()
+
+        cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
+        assertTrue(loaded, "Could not reload cache before deleting a fence endpoint")
+        entry = cache.placeablesCache[1]
+        entry.fenceControlPoints = MPTFencePreview.buildControlPoints(entry.fenceSegments, {
+            panel = {class = "FenceSegment"}
+        }, entry.runtimeKey, {allowOpenEnds = true})
+        local endPoint = entry.fenceControlPoints[#entry.fenceControlPoints]
+        assertEqual(endPoint.kind, "end", "Fence fixture has no removable endpoint")
+        local endpointPlan, endpointError = MPTFenceSegmentEditor.analyze(
+            filename,
+            entry,
+            false,
+            endPoint,
+            "delete"
+        )
+        assertTrue(endpointPlan ~= nil, "Fence endpoint delete analysis failed: " .. tostring(endpointError))
+        assertEqual(endpointPlan.removeIndex, 2, "Fence endpoint selected the wrong segment for deletion")
+        assertEqual(endpointPlan.extendIndex, 1, "Fence endpoint selected the wrong segment for extension")
+        assertEqual(endpointPlan.extendValue, "6.000 0.000 0.000", "Fence endpoint position was not retained")
+        local endpointDeleted, endpointResult = MPTFenceSegmentEditor.execute(toolkit, endpointPlan)
+        assertTrue(endpointDeleted, "Fence endpoint delete failed: " .. tostring(endpointResult))
+        assertEqual(endpointResult.segmentCount, 1, "Fence endpoint deletion left the wrong segment count")
+        assertEqual(endpointResult.selectionPointIndex, 2, "Previous joint was not targeted as the new endpoint")
+        assertTrue(fileExists(endpointResult.backupFilename), "Fence endpoint delete backup is missing")
+        table.insert(filesToDelete, endpointResult.backupFilename)
+
+        resultXml = XMLFile.load("mptFenceEndpointDeleteResult", filename)
+        assertTrue(resultXml ~= nil, "Could not reload fence after endpoint deletion")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(0)#end"), "6.000 0.000 0.000", "Previous joint did not adopt the deleted endpoint position")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(0).animatedObject(0)#id"), "keepAnimation", "Extended endpoint segment lost nested data")
+        assertTrue(not resultXml:hasProperty(entryKey .. ".newFence.segment(1)"), "Endpoint segment remains in XML")
+        resultXml:delete()
+
+        cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
+        assertTrue(loaded, "Could not reload endpoint-deletion result")
+        entry = cache.placeablesCache[1]
+        entry.fenceControlPoints = MPTFencePreview.buildControlPoints(entry.fenceSegments, {
+            panel = {class = "FenceSegment"}
+        }, entry.runtimeKey, {allowOpenEnds = true})
+        assertEqual(entry.fenceControlPoints[2].kind, "end", "Previous joint was not rebuilt as the new endpoint")
+        assertEqual(entry.fenceControlPoints[2].position, "6.000 0.000 0.000", "New endpoint did not retain the deleted endpoint position")
+
+        cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
+        assertTrue(loaded, "Could not reload cache for husbandry fence segment edit")
+        local husbandryEntry = cache.placeablesCache[3]
+        husbandryEntry.husbandryFenceControlPoints = MPTFencePreview.buildControlPoints(
+            husbandryEntry.husbandryFenceSegments,
+            {panel = {class = "FenceSegment"}},
+            husbandryEntry.runtimeKey .. ":husbandryFence"
+        )
+        local husbandryPoint = husbandryEntry.husbandryFenceControlPoints[2]
+        assertEqual(husbandryPoint.kind, "joint", "Husbandry fence connection was not classified as a joint")
+        local husbandryPlan, husbandryError = MPTFenceSegmentEditor.analyze(
+            filename,
+            husbandryEntry,
+            true,
+            husbandryPoint,
+            "insert"
+        )
+        assertTrue(husbandryPlan ~= nil, "Husbandry fence joint insert analysis failed: " .. tostring(husbandryError))
+        local husbandryInserted, husbandryResult = MPTFenceSegmentEditor.execute(toolkit, husbandryPlan)
+        assertTrue(husbandryInserted, "Husbandry fence segment insert failed: " .. tostring(husbandryResult))
+        assertEqual(husbandryResult.segmentCount, 3, "Husbandry fence segment insert count is wrong")
+        assertTrue(fileExists(husbandryResult.backupFilename), "Husbandry fence segment insert backup is missing")
+        table.insert(filesToDelete, husbandryResult.backupFilename)
+
+        resultXml = XMLFile.load("mptHusbandryFenceSegmentInsertResult", filename)
+        assertTrue(resultXml ~= nil, "Could not reload inserted husbandry fence segments")
+        assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(1)#end"), "14.000 0.000 0.000", "Husbandry split midpoint is wrong")
+        assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(2)#start"), "14.000 0.000 0.000", "Husbandry split connection is wrong")
+        resultXml:delete()
+
+        cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
+        assertTrue(loaded, "Could not reload cache before deleting a husbandry fence start point")
+        husbandryEntry = cache.placeablesCache[3]
+        husbandryEntry.husbandryFenceControlPoints = MPTFencePreview.buildControlPoints(
+            husbandryEntry.husbandryFenceSegments,
+            {panel = {class = "FenceSegment"}},
+            husbandryEntry.runtimeKey .. ":husbandryFence",
+            {allowOpenEnds = true}
+        )
+        local startPoint = husbandryEntry.husbandryFenceControlPoints[1]
+        assertEqual(startPoint.kind, "start", "Husbandry fence fixture has no removable start point")
+        local startPlan, startError = MPTFenceSegmentEditor.analyze(
+            filename,
+            husbandryEntry,
+            true,
+            startPoint,
+            "delete"
+        )
+        assertTrue(startPlan ~= nil, "Husbandry fence start-point delete analysis failed: " .. tostring(startError))
+        assertEqual(startPlan.removeIndex, 1, "Husbandry start point selected the wrong segment for deletion")
+        assertEqual(startPlan.extendIndex, 2, "Husbandry start point selected the wrong segment for extension")
+        assertEqual(startPlan.extendValue, "10.000 0.000 0.000", "Husbandry start-point position was not retained")
+        local startDeleted, startResult = MPTFenceSegmentEditor.execute(toolkit, startPlan)
+        assertTrue(startDeleted, "Husbandry fence start-point delete failed: " .. tostring(startResult))
+        assertEqual(startResult.segmentCount, 2, "Husbandry start-point deletion left the wrong segment count")
+        assertTrue(fileExists(startResult.backupFilename), "Husbandry start-point delete backup is missing")
+        table.insert(filesToDelete, startResult.backupFilename)
+
+        resultXml = XMLFile.load("mptHusbandryFenceStartDeleteResult", filename)
+        assertTrue(resultXml ~= nil, "Could not reload husbandry fence after start-point deletion")
+        assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(0)#start"), "10.000 0.000 0.000", "Following joint did not adopt the deleted start-point position")
+        assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(0)#end"), "14.000 0.000 0.000", "Extended husbandry start segment has the wrong end")
+        resultXml:delete()
+    end)
+
+    toolkit.settings.placeablesConfigFilename = originalFilename
+    toolkit.settings.backupFolder = originalBackupFolder
+    deleteTestFiles(filesToDelete)
+    deleteTestFolder(backupFolder)
+    if not ok then error(err, 0) end
+end
+
 function MPTTest:testAtomicXmlTransaction(toolkit)
     assertTrue(MPTXmlTransaction ~= nil, "MPTXmlTransaction is not loaded")
     local testSuffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
@@ -3758,9 +4001,10 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
         {id = "panel", start = "2 0 0", ["end"] = "4 0 0"},
         {id = "gate", start = "4 0 0", ["end"] = "6 0 0"}
     }, fenceData, "placeable:husbandryFence", {
+        allowOpenEnds = true,
         allowGatePoints = true
     })
-    assertTrue(not husbandryPoints[1].editable, "Husbandry-fence start point must remain locked")
+    assertTrue(husbandryPoints[1].editable, "Husbandry-fence start point should be an editable open end")
     assertTrue(husbandryPoints[2].editable, "Husbandry inner panel junction should remain editable")
     assertTrue(husbandryPoints[3].editable, "Husbandry gate junction should be editable as part of the complete gate")
     assertTrue(husbandryPoints[4].editable, "Husbandry gate endpoint should be editable as part of the complete gate")
@@ -3769,6 +4013,7 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
     local husbandryOnlyGatePoints = MPTFencePreview.buildControlPoints({
         {id = "gate", start = "0 0 0", ["end"] = "2 0 0"}
     }, fenceData, "placeable:husbandryOnlyGate", {
+        allowOpenEnds = true,
         allowGatePoints = true
     })
     assertTrue(husbandryOnlyGatePoints[1].editable and husbandryOnlyGatePoints[2].editable, "Complete husbandry gate inherited the fence-boundary lock")
@@ -3779,19 +4024,21 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
         {id = "panel", start = "4.344 0 0", ["end"] = "8 0 0"},
         {id = "panel", start = "8 0 0", ["end"] = "10 0 0"}
     }, fenceData, "placeable:disconnectedHusbandryGate", {
+        allowOpenEnds = true,
         allowGatePoints = true
     })
     assertTrue(disconnectedHusbandryGatePoints[1].editable and disconnectedHusbandryGatePoints[2].editable, "Disconnected husbandry gate was locked")
     assertEqual(disconnectedHusbandryGatePoints[1].gateSegmentIndex, 1, "Disconnected husbandry gate start has no gate link")
     assertEqual(disconnectedHusbandryGatePoints[2].gateSegmentIndex, 1, "Disconnected husbandry gate end has no gate link")
-    assertTrue(not disconnectedHusbandryGatePoints[3].editable, "Non-gate husbandry run boundary became editable")
+    assertTrue(disconnectedHusbandryGatePoints[3].editable, "Non-gate husbandry run start remained locked")
     assertTrue(disconnectedHusbandryGatePoints[4].editable, "Connected husbandry panel junction became locked")
-    assertTrue(not disconnectedHusbandryGatePoints[5].editable, "Husbandry fence end became editable")
+    assertTrue(disconnectedHusbandryGatePoints[5].editable, "Husbandry fence end remained locked")
     local tolerantHusbandryGatePoints = MPTFencePreview.buildControlPoints({
         {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
         {id = "gate", start = "2 0 0", ["end"] = "6 0 0"},
         {id = "panel", start = "6.001 0 0", ["end"] = "8 0 0"}
     }, fenceData, "placeable:tolerantHusbandryGate", {
+        allowOpenEnds = true,
         allowGatePoints = true
     })
     assertEqual(#tolerantHusbandryGatePoints, 4, "One-millimetre husbandry gate transition created a separate run")
@@ -3801,19 +4048,21 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
     local husbandryWrapper = createTransformGroup("MPT_HusbandryLockedPointResetWrapper")
     local husbandryStartNode = createTransformGroup("MPT_HusbandryLockedStart")
     link(husbandryWrapper, husbandryStartNode)
-    husbandryPoints[1].node = husbandryStartNode
+    local lockedHusbandryPoint = {
+        editable = false,
+        node = husbandryStartNode
+    }
     setUserAttribute(husbandryStartNode, "mptFenceExpectedTranslation", UserAttributeType.STRING, "0.000 0.000 0.000")
     setUserAttribute(husbandryStartNode, "mptFenceExpectedRotation", UserAttributeType.STRING, "0.000 0.250 0.000")
     setTranslation(husbandryStartNode, 4, 5, 6)
     setRotation(husbandryStartNode, 0.4, 0.5, 0.6)
-    local husbandryEntry = {husbandryFenceControlPoints = husbandryPoints}
+    local husbandryEntry = {husbandryFenceControlPoints = {lockedHusbandryPoint}}
     assertEqual(MPTFencePreview.resetLockedControlPoints(husbandryEntry, husbandryWrapper, true), 1, "Moved husbandry boundary point was not reset")
     local resetX, resetY, resetZ = getTranslation(husbandryStartNode)
     local resetRx, resetRy, resetRz = getRotation(husbandryStartNode)
     assertEqual(M79Utils.fmtPos(resetX, resetY, resetZ), "0.000 0.000 0.000", "Husbandry boundary position was not restored")
     assertEqual(M79Utils.fmtPos(resetRx, resetRy, resetRz), "0.000 0.250 0.000", "Husbandry boundary rotation was not restored")
     delete(husbandryWrapper)
-    husbandryPoints[1].node = nil
 
     local interrupted = MPTFencePreview.buildControlPoints({
         {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
@@ -4106,6 +4355,9 @@ function MPTTest:start()
     end)
     self:run("Save fence points with backup and XML conflict checks", function()
         return self:testFencePointXmlSafety(toolkit)
+    end)
+    self:run("Fence control points insert and delete complete XML segments atomically", function()
+        return self:testFenceSegmentJointEditing(toolkit)
     end)
     self:run("Atomic XML transaction saves once and rolls back verification failures", function()
         return self:testAtomicXmlTransaction(toolkit)

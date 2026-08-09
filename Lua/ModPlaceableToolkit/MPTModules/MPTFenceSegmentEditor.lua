@@ -1,0 +1,361 @@
+-- Name: MPTFenceSegmentEditor
+-- Description: Atomic insertion and removal of fence segments at selected control points
+-- Hide: yes
+-- Version: 1.0.0
+
+MPTFenceSegmentEditor = {}
+
+local isBlank = M79Utils.isBlank
+
+local function closeXml(xmlId)
+    MPTXmlTransaction.closeXml(xmlId)
+end
+local function getSegmentRoot(entry, auxiliary)
+    return entry.key .. (auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment")
+end
+
+local function topologyPositionsMatch(a, b)
+    local ax, ay, az = M79Utils.parseVec3(a)
+    local bx, by, bz = M79Utils.parseVec3(b)
+    return ax ~= nil and bx ~= nil
+        and math.abs(ax - bx) < 0.01
+        and math.abs(ay - by) < 0.01
+        and math.abs(az - bz) < 0.01
+end
+
+local function getSegmentPayloadSnapshot(xmlId, key)
+    return MPTXmlTransaction.readElementSnapshot(xmlId, key, {
+        transformAttribute = function(attributeName, value)
+            if attributeName == "start" or attributeName == "end" then
+                return "<coordinate>"
+            end
+            return value
+        end
+    }, true)
+end
+
+local function copyElement(sourceId, sourcePath, targetId, targetPath)
+    local numAttributes = getXMLNumOfAttributes(sourceId, sourcePath) or 0
+    local numChildren = getXMLNumOfChildren(sourceId, sourcePath) or 0
+    if numAttributes == 0 and numChildren == 0 then
+        setXMLString(targetId, targetPath, getXMLString(sourceId, sourcePath) or "")
+        return
+    end
+
+    for index = 0, numAttributes - 1 do
+        local attributeName = getXMLAttributeName(sourceId, sourcePath, index)
+        setXMLString(
+            targetId,
+            targetPath .. "#" .. attributeName,
+            getXMLString(sourceId, sourcePath .. "#" .. attributeName) or ""
+        )
+    end
+
+    local childCounts = {}
+    for index = 0, numChildren - 1 do
+        local sourceChild = sourcePath .. ".*(" .. index .. ")"
+        local childName = getXMLElementName(sourceId, sourceChild)
+        local childIndex = childCounts[childName] or 0
+        childCounts[childName] = childIndex + 1
+        copyElement(
+            sourceId,
+            sourceChild,
+            targetId,
+            string.format("%s.%s(%d)", targetPath, childName, childIndex)
+        )
+    end
+end
+
+local function readPlan(filename, entry, auxiliary, point, operation)
+    if entry == nil or point == nil or isBlank(entry.key) then
+        return nil, "Fence control-point context is incomplete"
+    end
+    if operation ~= "insert" and operation ~= "delete" then
+        return nil, "Unknown fence segment operation"
+    end
+    local beforeIndex = tonumber(point.beforeSegmentIndex)
+    local afterIndex = tonumber(point.afterSegmentIndex)
+    local pointKind = beforeIndex ~= nil and afterIndex ~= nil and afterIndex == beforeIndex + 1 and "joint"
+        or (beforeIndex == nil and afterIndex ~= nil and "start"
+        or (beforeIndex ~= nil and afterIndex == nil and "end" or nil))
+    if not point.editable or point.gateSegmentIndex ~= nil or pointKind == nil then
+        return nil, string.format(
+            "Selected point '%s' is not an editable non-gate start, joint or end point (editable=%s, before=%s, after=%s, gate=%s)",
+            tostring(point.name),
+            tostring(point.editable),
+            tostring(point.beforeSegmentIndex),
+            tostring(point.afterSegmentIndex),
+            tostring(point.gateSegmentIndex)
+        )
+    end
+    if operation == "insert" and pointKind ~= "joint" then
+        return nil, "A segment can only be inserted at a joint connecting two consecutive segments"
+    end
+
+    local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, "mptFenceSegmentEditState")
+    if state == nil then return nil, stateError end
+    local xmlId = loadXMLFile("mptFenceSegmentEditAnalyze", filename)
+    if xmlId == nil or xmlId == 0 then
+        return nil, "Could not inspect map placeables XML for fence segment editing"
+    end
+
+    local ok, result = pcall(function()
+        local segmentRoot = getSegmentRoot(entry, auxiliary)
+        local segmentCount = getXMLNumOfElements(xmlId, segmentRoot) or 0
+        if beforeIndex ~= nil and (beforeIndex < 1 or beforeIndex > segmentCount)
+            or afterIndex ~= nil and (afterIndex < 1 or afterIndex > segmentCount) then
+            error("The selected fence point references a missing segment")
+        end
+
+        local segments = {}
+        for index = 1, segmentCount do
+            local key = string.format("%s(%d)", segmentRoot, index - 1)
+            table.insert(segments, {
+                id = getXMLString(xmlId, key .. "#id"),
+                start = getXMLString(xmlId, key .. "#start"),
+                ["end"] = getXMLString(xmlId, key .. "#end"),
+                payload = getSegmentPayloadSnapshot(xmlId, key)
+            })
+        end
+        local beforeSegment = beforeIndex ~= nil and segments[beforeIndex] or nil
+        local afterSegment = afterIndex ~= nil and segments[afterIndex] or nil
+        if beforeSegment ~= nil and beforeSegment["end"] ~= point.beforeXmlPosition
+            or afterSegment ~= nil and afterSegment.start ~= point.afterXmlPosition then
+            error("Fence point coordinates changed externally; reload before editing segments")
+        end
+
+        local function createPlan(values)
+            values = values or {}
+            values.filename = filename
+            values.sourceSnapshot = state.snapshot
+            values.entry = entry
+            values.auxiliary = auxiliary == true
+            values.operation = operation
+            values.segmentRoot = segmentRoot
+            values.segmentCount = segmentCount
+            values.pointIndex = point.index
+            values.pointKind = pointKind
+            values.beforeIndex = beforeIndex
+            values.afterIndex = afterIndex
+            values.beforeXmlPosition = point.beforeXmlPosition
+            values.afterXmlPosition = point.afterXmlPosition
+            values.segments = segments
+            return values
+        end
+
+        if operation == "insert" then
+            local sx, sy, sz = M79Utils.parseVec3(afterSegment.start)
+            local ex, ey, ez = M79Utils.parseVec3(afterSegment["end"])
+            if sx == nil or ex == nil then
+                error("The following fence segment has invalid coordinates")
+            end
+            local length = math.sqrt((ex - sx)^2 + (ey - sy)^2 + (ez - sz)^2)
+            if length < 0.004 then
+                error("The following fence segment is too short to split safely")
+            end
+            local midpoint = M79Utils.fmtPos((sx + ex) * 0.5, (sy + ey) * 0.5, (sz + ez) * 0.5)
+            return createPlan({
+                midpoint = midpoint,
+                selectionPointIndex = point.index + 1
+            })
+        end
+
+        if segmentCount <= 1 then
+            error("The last remaining fence segment cannot be deleted")
+        end
+        if pointKind == "start" then
+            local nextSegment = segments[afterIndex + 1]
+            if nextSegment == nil or not topologyPositionsMatch(afterSegment["end"], nextSegment.start) then
+                error("The selected start point has no connected following segment to merge")
+            end
+            if afterSegment.payload ~= nextSegment.payload then
+                error("The first two connected segments contain different attributes or child elements and cannot be merged safely")
+            end
+            return createPlan({
+                deletionMode = "startMerge",
+                removeIndex = afterIndex,
+                extendIndex = afterIndex + 1,
+                extendAttribute = "start",
+                extendValue = afterSegment.start,
+                selectionPointIndex = point.index
+            })
+        elseif pointKind == "end" then
+            local previousSegment = segments[beforeIndex - 1]
+            if previousSegment == nil or not topologyPositionsMatch(previousSegment["end"], beforeSegment.start) then
+                error("The selected end point has no connected previous segment to merge")
+            end
+            if previousSegment.payload ~= beforeSegment.payload then
+                error("The last two connected segments contain different attributes or child elements and cannot be merged safely")
+            end
+            return createPlan({
+                deletionMode = "endMerge",
+                removeIndex = beforeIndex,
+                extendIndex = beforeIndex - 1,
+                extendAttribute = "end",
+                extendValue = beforeSegment["end"],
+                selectionPointIndex = math.max(1, point.index - 1)
+            })
+        end
+
+        if beforeSegment.id ~= afterSegment.id then
+            error("Adjacent segments use different definitions and cannot be merged safely")
+        end
+        if beforeSegment.payload ~= afterSegment.payload then
+            error("Adjacent segments contain different attributes or child elements and cannot be merged safely")
+        end
+        return createPlan({
+            deletionMode = "merge",
+            removeIndex = afterIndex,
+            extendIndex = beforeIndex,
+            extendAttribute = "end",
+            extendValue = afterSegment["end"],
+            selectionPointIndex = math.max(1, point.index - 1),
+        })
+    end)
+    closeXml(xmlId)
+    if not ok then return nil, tostring(result) end
+    return result, nil
+end
+
+MPTFenceSegmentEditor.analyze = readPlan
+
+local function planStillMatches(plan)
+    local current, currentError = readPlan(
+        plan.filename,
+        plan.entry,
+        plan.auxiliary,
+        {
+            editable = true,
+            index = plan.pointIndex,
+            beforeSegmentIndex = plan.beforeIndex,
+            afterSegmentIndex = plan.afterIndex,
+            beforeXmlPosition = plan.beforeXmlPosition,
+            afterXmlPosition = plan.afterXmlPosition
+        },
+        plan.operation
+    )
+    if current == nil then return false, currentError end
+    if current.sourceSnapshot ~= plan.sourceSnapshot then
+        return false, "Map placeables XML changed before the fence segment edit"
+    end
+    return true, current
+end
+
+local function writePlan(plan)
+    local sourceId = loadXMLFile("mptFenceSegmentEditSource", plan.filename)
+    local targetId = loadXMLFile("mptFenceSegmentEditTarget", plan.filename)
+    if sourceId == nil or sourceId == 0 or targetId == nil or targetId == 0 then
+        closeXml(sourceId)
+        closeXml(targetId)
+        return false, "Could not reopen map placeables XML for fence segment editing"
+    end
+
+    local ok, result = pcall(function()
+        for index = plan.segmentCount - 1, 0, -1 do
+            removeXMLProperty(targetId, string.format("%s(%d)", plan.segmentRoot, index))
+        end
+
+        local targetIndex = 0
+        for sourceIndex = 1, plan.segmentCount do
+            local sourceKey = string.format("%s(%d)", plan.segmentRoot, sourceIndex - 1)
+            if plan.operation == "insert" and sourceIndex == plan.afterIndex then
+                local firstKey = string.format("%s(%d)", plan.segmentRoot, targetIndex)
+                copyElement(sourceId, sourceKey, targetId, firstKey)
+                setXMLString(targetId, firstKey .. "#end", plan.midpoint)
+                targetIndex = targetIndex + 1
+                local secondKey = string.format("%s(%d)", plan.segmentRoot, targetIndex)
+                copyElement(sourceId, sourceKey, targetId, secondKey)
+                setXMLString(targetId, secondKey .. "#start", plan.midpoint)
+                targetIndex = targetIndex + 1
+            elseif plan.operation == "delete" and sourceIndex == plan.removeIndex then
+                -- The selected endpoint segment is removed, or the following
+                -- segment is absorbed into the previous segment at a joint.
+            else
+                local targetKey = string.format("%s(%d)", plan.segmentRoot, targetIndex)
+                copyElement(sourceId, sourceKey, targetId, targetKey)
+                if plan.operation == "delete" and sourceIndex == plan.extendIndex then
+                    setXMLString(targetId, targetKey .. "#" .. plan.extendAttribute, plan.extendValue)
+                end
+                targetIndex = targetIndex + 1
+            end
+        end
+        local saveResult = saveXMLFile(targetId)
+        if saveResult == false then error("Could not save map placeables XML") end
+        return targetIndex
+    end)
+    closeXml(sourceId)
+    closeXml(targetId)
+    if not ok then return false, result end
+    return true, result
+end
+
+local function verifyPlan(plan)
+    local xmlId = loadXMLFile("mptFenceSegmentEditVerify", plan.filename)
+    if xmlId == nil or xmlId == 0 then
+        return false, "Could not verify edited fence segments"
+    end
+    local ok, result = pcall(function()
+        local expectedCount = plan.segmentCount + (plan.operation == "insert" and 1 or -1)
+        local actualCount = getXMLNumOfElements(xmlId, plan.segmentRoot) or 0
+        if actualCount ~= expectedCount then
+            error("Edited fence has an unexpected segment count")
+        end
+
+        local expected = {}
+        for sourceIndex, segment in ipairs(plan.segments) do
+            if plan.operation == "insert" and sourceIndex == plan.afterIndex then
+                table.insert(expected, {id = segment.id, start = segment.start, ["end"] = plan.midpoint, payload = segment.payload})
+                table.insert(expected, {id = segment.id, start = plan.midpoint, ["end"] = segment["end"], payload = segment.payload})
+            elseif not (plan.operation == "delete" and sourceIndex == plan.removeIndex) then
+                local expectedStart = plan.operation == "delete" and sourceIndex == plan.extendIndex
+                    and plan.extendAttribute == "start" and plan.extendValue or segment.start
+                local expectedEnd = plan.operation == "delete" and sourceIndex == plan.extendIndex
+                    and plan.extendAttribute == "end" and plan.extendValue or segment["end"]
+                table.insert(expected, {id = segment.id, start = expectedStart, ["end"] = expectedEnd, payload = segment.payload})
+            end
+        end
+        for index, segment in ipairs(expected) do
+            local key = string.format("%s(%d)", plan.segmentRoot, index - 1)
+            if getXMLString(xmlId, key .. "#id") ~= segment.id
+                or getXMLString(xmlId, key .. "#start") ~= segment.start
+                or getXMLString(xmlId, key .. "#end") ~= segment["end"]
+                or getSegmentPayloadSnapshot(xmlId, key) ~= segment.payload then
+                error(string.format("Edited fence segment(%d) could not be verified", index - 1))
+            end
+        end
+        return expectedCount
+    end)
+    closeXml(xmlId)
+    if not ok then return false, result end
+    return true, result
+end
+
+function MPTFenceSegmentEditor.execute(toolkit, plan)
+    if toolkit == nil or plan == nil then
+        return false, "Fence segment edit plan is missing"
+    end
+    local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
+        filename = plan.filename,
+        backupErrorPrefix = "Could not create map placeables XML backup: ",
+        preflight = function()
+            return planStillMatches(plan)
+        end,
+        revalidate = function()
+            return planStillMatches(plan)
+        end,
+        write = function()
+            return writePlan(plan)
+        end,
+        writeErrorPrefix = "Fence segment edit failed: ",
+        verify = function()
+            return verifyPlan(plan)
+        end,
+        restoredSuffix = "; the original map XML was restored from backup"
+    })
+    if not transactionOk then return false, transaction end
+    return true, {
+        backupFilename = transaction.backupFilename,
+        segmentCount = transaction.verificationResult,
+        selectionPointIndex = plan.selectionPointIndex
+    }
+end
