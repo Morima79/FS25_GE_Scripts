@@ -4,9 +4,15 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-09
 
+- **Changed:** Die reale Testkarte B-Abnahme T61 ist vollständig bestanden. Partieller Preview- und Toolkit-Tree-Neuaufbau, Auswahl, Gate-Jump, Statusfarben sowie Clear-, Load-, Save-, Boolean- und Segmentaktionen funktionierten wie vorgesehen. Der abschliessende Smoke-Test bestand mit `35 bestanden, 0 fehlgeschlagen, 0 übersprungen` ohne neue Lua-Laufzeitfehler.
+- **Changed:** `Clear All Previews` aktualisiert nach Speichern oder Verwerfen nur die vorhandenen Tree-Roots und entfernt gezielt deren Zaun-Unterbäume. Ein vollständiger Toolkit-Tree-Neuaufbau entfällt im Erfolgsfall.
+- **Changed:** `Load Selected Preview`, `Save Selected Changes` und die optionalen Boolean-Aktionen aktualisieren den betroffenen Tree-Eintrag partiell. Konvertieren und Löschen behalten wegen ihrer tatsächlichen Root-, Parent- und Indexänderungen den strukturellen Neuaufbau.
+- **Changed:** Segment-Einfügen und -Löschen ersetzen im Toolkit-Tree nur noch den Unterbaum des betroffenen normalen oder eingebetteten Stallzauns und stellen danach die Fencepoint-Auswahl wieder her.
+- **Fixed:** Stall-Roots verwenden wieder die normale grüne Objekt-Statusfarbe. Nur geladene normale Zaun-Roots und Zaun-Unterknoten sind braun; nach `Clear All Previews` werden nicht geladene normale Zäune wie andere ungeladene Objekte gelb.
+- **Fixed:** Das Segment-Smoke-Fixture verwendet für einen restaurierten Joint die durch die neue Vorgänger-Semantik tatsächlich entstandene Mittelpunktposition. Der produktive XML-Konfliktschutz bleibt unverändert streng.
 - **Changed:** `Jump Fence Points` steuert neben einzelnen Fencepoints nun auch Gates, da beide zur Zaunbearbeitung gehören. Beim Aktivieren gilt der sofortige Kamerasprung ebenfalls für ein bereits ausgewähltes Gate.
 - **Changed:** `Insert Segment at Point` teilt an einem inneren Joint das davorliegende Segment. Dadurch lässt sich beispielsweise zwischen `gate_002` und `fencePoint_004_joint` ein Punkt einfügen, indem `fencePoint_004_joint` ausgewählt wird; Startpunkte teilen weiterhin das erste und Endpunkte das letzte Segment.
-- **Changed:** Fence-Roots, die Stallzaun-Untergruppe `Fence`, Fencepoints und Gates verwenden im Toolkit-Tree exakt dasselbe helle Braun wie die Buttons der Gruppe `Fence Editing`.
+- **Changed:** Geladene normale Fence-Roots, die Stallzaun-Untergruppe `Fence`, Fencepoints und Gates verwenden im Toolkit-Tree exakt dasselbe helle Braun wie die Buttons der Gruppe `Fence Editing`.
 - **Changed:** `Update Fence Preview` baut den Toolkit-Tree bei unveränderter Punktstruktur nicht mehr neu auf. Nach dem gezielten Geometrieaufbau werden nur die ersetzten `gate_###`-Node-Referenzen im bestehenden Tree aktualisiert.
 - **Added:** `Jump to` springt beim Aktivieren sofort zur aktuellen Auswahl. Der neue pro Map gespeicherte Schalter `Jump Fence Points` kann Kamerasprünge für Zaunelemente separat deaktivieren, während Placeables und Parent-Gruppen weiterhin automatisch eingerahmt werden.
 - **Changed:** `Insert Segment at Point` unterstützt neben inneren Joints auch offene Start- und Endpunkte. Es teilt dort das erste beziehungsweise letzte Segment am Mittelpunkt und selektiert den neu entstandenen Joint.

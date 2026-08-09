@@ -1523,7 +1523,9 @@ function ModPlaceableToolkit:loadSelectedPreviewFromUI()
     end
     local ok, result = self:recreateModPlaceableNodeFromConfig(entry)
     self:refreshPreviewNodeIndex()
-    if self.ui ~= nil then self.ui:refreshWidgets() end
+    if self.ui ~= nil then
+        self.ui:refreshEntry(entry, ok and (entry.isFence or entry.hasHusbandryFence))
+    end
     if ok then
         self:setUIStatus("Preview loaded: " .. tostring(entry.uniqueId))
     else
@@ -1667,7 +1669,8 @@ function ModPlaceableToolkit:getSelectedPreplacedEntry(node)
     return nil
 end
 
-function ModPlaceableToolkit:syncSelectedPreplacedMetadata(entry, node)
+function ModPlaceableToolkit:syncSelectedPreplacedMetadata(entry, node, options)
+    options = options or {}
     if entry == nil or string.isNilOrWhitespace(entry.uniqueId) then
         return false, "Selected preplaced placeable has no uniqueId"
     end
@@ -1686,7 +1689,7 @@ function ModPlaceableToolkit:syncSelectedPreplacedMetadata(entry, node)
         values
     )
     if not saved then return false, result end
-    if result.changed then self:loadPlaceablesCache() end
+    if result.changed then self:loadPlaceablesCache({suppressUIRefresh = options.suppressUIRefresh}) end
     return true, nil, result.changed, result.backupFilename
 end
 
@@ -1697,7 +1700,12 @@ function ModPlaceableToolkit:syncSelectedFromUI()
         return false
     end
     M79Utils.selectAndRefresh(node)
-    local result, err, _, savedMessage = self:updateSelectedModPlaceableInXml()
+    local runtimeKey = self.selectedPlaceableRuntimeKey
+    local result, err, _, savedMessage = self:updateSelectedModPlaceableInXml({suppressUIRefresh = true})
+    if err == nil and self.ui ~= nil then
+        local refreshedEntry = self.placeablesByRuntimeKey[runtimeKey]
+        self.ui:refreshEntry(refreshedEntry, refreshedEntry ~= nil and (refreshedEntry.isFence or refreshedEntry.hasHusbandryFence))
+    end
     if err == nil then
         self:setUIStatus(savedMessage or "Selected preview synchronized")
     else
@@ -2427,7 +2435,7 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
         self.ui.selectedRuntimeKey = entryRuntimeKey
         self.ui.selectedFencePointRuntimeKey = auxiliary and (entryRuntimeKey .. auxiliarySuffix) or entryRuntimeKey
         self.ui.selectedFencePointIndex = selectionPointIndex
-        self.ui:refreshWidgets(false, true)
+        self.ui:refreshEntry(refreshedEntry, true)
     end
     if refreshedPoint ~= nil and refreshedPoint.node ~= nil and entityExists(refreshedPoint.node) then
         if self.ui ~= nil then
@@ -2587,7 +2595,11 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
         self:setUIError("Fence point save failed: " .. tostring(result))
         return false
     end
-    self:loadPlaceablesCache()
+    self:loadPlaceablesCache({suppressUIRefresh = true})
+    if self.ui ~= nil then
+        local refreshedEntry = self.placeablesByRuntimeKey[entryRuntimeKey]
+        self.ui:refreshEntry(refreshedEntry, refreshedEntry ~= nil and (refreshedEntry.isFence or refreshedEntry.hasHusbandryFence))
+    end
     self:setUIStatus(string.format("Saved %d fence point(s) to placeables.xml", result.saved))
     print(string.format("ModPlaceableToolkit: Fence point backup: %s", tostring(result.backupFilename)))
     return true
@@ -2606,7 +2618,10 @@ function ModPlaceableToolkit:saveSelectedChangesFromUI()
         local changes = self:filterUnsavedPreviewChanges(self:collectUnsavedPreviewChanges(), entry)
         if #changes.transforms > 0 or #changes.metadata > 0
             or changes.fencePointChangeCount > 0 or #changes.fenceTransformErrors > 0 then
-            local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {runtimeKeyFilter = entry.runtimeKey})
+            local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {
+                runtimeKeyFilter = entry.runtimeKey,
+                suppressUIRefresh = true
+            })
             if not saved then
                 self:setUIError("Save selected stall changes failed: " .. tostring(saveResult))
                 return false
@@ -2617,6 +2632,10 @@ function ModPlaceableToolkit:saveSelectedChangesFromUI()
                 saveResult.metadata or 0,
                 saveResult.fencePoints or 0
             ))
+            if self.ui ~= nil then
+                local refreshedEntry = self.placeablesByRuntimeKey[entry.runtimeKey]
+                self.ui:refreshEntry(refreshedEntry, refreshedEntry ~= nil and refreshedEntry.hasHusbandryFence)
+            end
             return true
         end
     end
@@ -2691,7 +2710,12 @@ function ModPlaceableToolkit:updateSelectedOptionalBooleanAttribute(field, prese
     end
 
     if xmlChanged then
-        self:loadPlaceablesCache()
+        self:loadPlaceablesCache({suppressUIRefresh = true})
+        if self.ui ~= nil then
+            local refreshedEntry = self.placeablesByRuntimeKey[entry.runtimeKey]
+            self.ui:refreshEntry(refreshedEntry, refreshedEntry ~= nil and (refreshedEntry.isFence or refreshedEntry.hasHusbandryFence))
+            self.ui:updateOptionalBooleanControls(refreshedEntry, node)
+        end
     elseif self.ui ~= nil then
         self.ui:updateOptionalBooleanControls(entry, node)
     end
@@ -2799,7 +2823,9 @@ function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs, options)
         return false
     end
 
-    if not options.skipReload then self:loadPlaceablesCache() end
+    if not options.skipReload then
+        self:loadPlaceablesCache({suppressUIRefresh = options.suppressUIRefresh})
+    end
     return true, result.changed, result.normalizedTransforms, result.metadataChanged
 end
 
@@ -3403,8 +3429,8 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation, onC
             refreshViewport(true)
             return finish(false, message)
         end
-        if self.ui ~= nil then
-            self.ui:refreshWidgets()
+        if self.ui ~= nil and not self.ui:refreshAllEntries(true) then
+            self.ui:refreshWidgets(nil, true)
         end
         self.rebuildingPreviews = false
         refreshViewport(true)
@@ -3416,7 +3442,7 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation, onC
     local changes = self:collectUnsavedPreviewChanges()
 
     local saveChangesAndClear = function()
-        local saved, saveError = self:saveUnsavedPreviewChanges(changes)
+        local saved, saveError = self:saveUnsavedPreviewChanges(changes, {suppressUIRefresh = true})
         if not saved then
             local message = "Clear cancelled: " .. tostring(saveError)
             self:setUIError(message)
@@ -3450,7 +3476,8 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation, onC
     return clearNodes()
 end
 
-function ModPlaceableToolkit:updateSelectedModPlaceableInXml()
+function ModPlaceableToolkit:updateSelectedModPlaceableInXml(options)
+    options = options or {}
     local selNode = getSelection(0)
     if selNode == 0 or selNode == nil then
         printError("No node selected")
@@ -3458,7 +3485,7 @@ function ModPlaceableToolkit:updateSelectedModPlaceableInXml()
     end
     local preplacedEntry = self:getSelectedPreplacedEntry(selNode)
     if preplacedEntry ~= nil then
-        local ok, syncError, changed, backupFilename = self:syncSelectedPreplacedMetadata(preplacedEntry, selNode)
+        local ok, syncError, changed, backupFilename = self:syncSelectedPreplacedMetadata(preplacedEntry, selNode, options)
         if not ok then
             printError("ModPlaceableToolkit: Preplaced metadata sync failed: " .. tostring(syncError))
             return false, syncError
@@ -3486,7 +3513,8 @@ function ModPlaceableToolkit:updateSelectedModPlaceableInXml()
         end
         local ok, changed, normalizedEntryCount, metadataChanged = self:upsertPlaceableByUniqueIdXML(attrs, {
             existingOnly = true,
-            syncMetadata = true
+            syncMetadata = true,
+            suppressUIRefresh = options.suppressUIRefresh
         })
         if ok then
             print("ModPlaceableToolkit: XML backup created: " .. backupFilename)

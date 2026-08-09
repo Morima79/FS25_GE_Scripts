@@ -65,6 +65,11 @@ local function resolveFenceGateNode(point)
     return nil
 end
 
+local function setStatusItemBackgroundColor(list, item, severity)
+    local color = MPTUI.STATUS_COLORS[severity]
+    list:setItemBackgroundColor(item, color[1], color[2], color[3])
+end
+
 function MPTUI.new(toolkit)
     local self = setmetatable({}, MPTUI)
     self.toolkit = toolkit
@@ -176,6 +181,133 @@ function MPTUI:matchesRestoreTarget(entry, uniqueId, runtimeKey)
     return not isBlank(runtimeKey) and entry.runtimeKey == runtimeKey
 end
 
+local function updateEntryItemAppearance(self, item, entry)
+    self.placeableList:setItemText(item, self:formatEntry(entry))
+    local severity = self:getEntryStatus(entry)
+    if entry.isFence and severity == "ready" then
+        setFenceItemBackgroundColor(self.placeableList, item)
+    else
+        setStatusItemBackgroundColor(self.placeableList, item, severity)
+    end
+end
+
+local clearFenceChildMappings
+clearFenceChildMappings = function(self, item)
+    local itemKey = tostring(item)
+    for childIndex = self.placeableList:getNumOfChildItems(item) - 1, 0, -1 do
+        clearFenceChildMappings(self, self.placeableList:getChildItemAt(item, childIndex))
+    end
+    local point = self.itemToFencePoint[itemKey]
+    if point ~= nil then
+        self.fencePointItems[getFencePointItemKey(point.runtimeKey, point.index)] = nil
+    end
+    local gate = self.itemToFenceGate[itemKey]
+    if gate ~= nil then
+        self.fenceGateItems[getFenceGateItemKey(gate.runtimeKey, gate.segmentIndex)] = nil
+    end
+    self.itemToEntry[itemKey] = nil
+    self.itemToFencePoint[itemKey] = nil
+    self.itemToFenceGate[itemKey] = nil
+end
+
+local function appendFenceItems(self, entry, itemId, restore)
+    local pointParent = itemId
+    if entry.hasHusbandryFence and entry.husbandryFenceControlPoints ~= nil then
+        pointParent = self.placeableList:appendItem("Fence", itemId)
+        self.itemToEntry[tostring(pointParent)] = entry
+        setFenceItemBackgroundColor(self.placeableList, pointParent)
+    end
+    if entry.isFence or pointParent ~= itemId then
+        self.fencePointParents[entry.runtimeKey] = pointParent
+    end
+    local points = entry.isFence and entry.fenceControlPoints or entry.husbandryFenceControlPoints
+    local itemToRestore = nil
+    for _, point in ipairs(points or {}) do
+        local gateNode = point.gateSegmentIndex ~= nil and resolveFenceGateNode(point) or nil
+        if gateNode ~= nil then
+            local gateKey = getFenceGateItemKey(entry.runtimeKey, point.gateSegmentIndex)
+            if self.fenceGateItems[gateKey] == nil then
+                local gateItem = self.placeableList:appendItem(string.format("gate_%03d", point.gateSegmentIndex), pointParent)
+                local gate = {
+                    runtimeKey = entry.runtimeKey,
+                    segmentIndex = point.gateSegmentIndex,
+                    node = gateNode
+                }
+                self.itemToEntry[tostring(gateItem)] = entry
+                self.itemToFenceGate[tostring(gateItem)] = gate
+                self.fenceGateItems[gateKey] = gateItem
+                setFenceItemBackgroundColor(self.placeableList, gateItem)
+                if restore ~= nil
+                    and restore.entry
+                    and entry.runtimeKey == restore.gateRuntimeKey
+                    and point.gateSegmentIndex == restore.gateSegmentIndex then
+                    itemToRestore = gateItem
+                end
+            end
+        else
+            local label = point.editable and point.name or (point.name .. " [LOCKED]")
+            local pointItem = self.placeableList:appendItem(label, pointParent)
+            self.itemToEntry[tostring(pointItem)] = entry
+            self.itemToFencePoint[tostring(pointItem)] = point
+            self.fencePointItems[getFencePointItemKey(point.runtimeKey, point.index)] = pointItem
+            setFenceItemBackgroundColor(self.placeableList, pointItem)
+            if restore ~= nil
+                and restore.entry
+                and not isBlank(restore.pointRuntimeKey)
+                and point.runtimeKey == restore.pointRuntimeKey
+                and point.index == restore.pointIndex then
+                itemToRestore = pointItem
+            end
+        end
+    end
+    return pointParent, itemToRestore
+end
+
+function MPTUI:refreshEntry(entry, rebuildFenceItems, modelIsCurrent, deferLabels)
+    if entry == nil or self.placeableList == nil then return false end
+    self.fencePointParents = self.fencePointParents or {}
+    if not modelIsCurrent then self:rebuildModel() end
+    local itemId = self.entryRootItems ~= nil and self.entryRootItems[entry.runtimeKey] or nil
+    if itemId == nil or not self:matchesFilter(entry) then return false end
+
+    self.rebuildingWidgets = true
+    self.itemToEntry[tostring(itemId)] = entry
+    updateEntryItemAppearance(self, itemId, entry)
+    if rebuildFenceItems then
+        local pointParent = self.fencePointParents[entry.runtimeKey]
+        if pointParent == itemId then
+            for childIndex = self.placeableList:getNumOfChildItems(itemId) - 1, 0, -1 do
+                local childItem = self.placeableList:getChildItemAt(itemId, childIndex)
+                clearFenceChildMappings(self, childItem)
+                self.placeableList:removeItem(childItem)
+            end
+        elseif pointParent ~= nil then
+            clearFenceChildMappings(self, pointParent)
+            self.placeableList:removeItem(pointParent)
+        end
+        self.fencePointParents[entry.runtimeKey] = nil
+        appendFenceItems(self, entry, itemId)
+    end
+    if not deferLabels then
+        if self.statusLabel ~= nil then self.statusLabel:setText(self:getSummary()) end
+        if self.placeableListLabel ~= nil then self.placeableListLabel:setText(self:getPlaceableListTitle()) end
+    end
+    self.rebuildingWidgets = false
+    return true
+end
+
+function MPTUI:refreshAllEntries(rebuildFenceItems)
+    self:rebuildModel()
+    for _, entry in ipairs(self.visibleEntries) do
+        if not self:refreshEntry(entry, rebuildFenceItems and (entry.isFence or entry.hasHusbandryFence), true, true) then
+            return false
+        end
+    end
+    if self.statusLabel ~= nil then self.statusLabel:setText(self:getSummary()) end
+    if self.placeableListLabel ~= nil then self.placeableListLabel:setText(self:getPlaceableListTitle()) end
+    return true
+end
+
 function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
     self.rebuildingWidgets = true
     self:rebuildModel()
@@ -206,6 +338,7 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
         self.itemToParentNode = {}
         self.entryRootItems = {}
         self.fenceRootItems = {}
+        self.fencePointParents = {}
         self.parentNodeItems = {}
         for _, entry in ipairs(self.visibleEntries) do
             local itemParent = root
@@ -231,57 +364,15 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
             if restoreEntry then
                 itemToRestore = itemId
             end
-            local severity = self:getEntryStatus(entry)
-            if entry.isFence or entry.hasHusbandryFence then
-                setFenceItemBackgroundColor(self.placeableList, itemId)
-            else
-                local color = MPTUI.STATUS_COLORS[severity]
-                self.placeableList:setItemBackgroundColor(itemId, color[1], color[2], color[3])
-            end
-
-            local pointParent = itemId
-            if entry.hasHusbandryFence and entry.husbandryFenceControlPoints ~= nil then
-                pointParent = self.placeableList:appendItem("Fence", itemId)
-                self.itemToEntry[tostring(pointParent)] = entry
-                setFenceItemBackgroundColor(self.placeableList, pointParent)
-            end
-            local points = entry.isFence and entry.fenceControlPoints or entry.husbandryFenceControlPoints
-            for _, point in ipairs(points or {}) do
-                local gateNode = point.gateSegmentIndex ~= nil and resolveFenceGateNode(point) or nil
-                if gateNode ~= nil then
-                    local gateKey = getFenceGateItemKey(entry.runtimeKey, point.gateSegmentIndex)
-                    if self.fenceGateItems[gateKey] == nil then
-                        local gateItem = self.placeableList:appendItem(string.format("gate_%03d", point.gateSegmentIndex), pointParent)
-                        local gate = {
-                            runtimeKey = entry.runtimeKey,
-                            segmentIndex = point.gateSegmentIndex,
-                            node = gateNode
-                        }
-                        self.itemToEntry[tostring(gateItem)] = entry
-                        self.itemToFenceGate[tostring(gateItem)] = gate
-                        self.fenceGateItems[gateKey] = gateItem
-                        setFenceItemBackgroundColor(self.placeableList, gateItem)
-                        if restoreEntry
-                            and entry.runtimeKey == fenceGateRuntimeKeyToRestore
-                            and point.gateSegmentIndex == fenceGateSegmentIndexToRestore then
-                            itemToRestore = gateItem
-                        end
-                    end
-                else
-                    local label = point.editable and point.name or (point.name .. " [LOCKED]")
-                    local pointItem = self.placeableList:appendItem(label, pointParent)
-                    self.itemToEntry[tostring(pointItem)] = entry
-                    self.itemToFencePoint[tostring(pointItem)] = point
-                    self.fencePointItems[getFencePointItemKey(point.runtimeKey, point.index)] = pointItem
-                    setFenceItemBackgroundColor(self.placeableList, pointItem)
-                    if restoreEntry
-                        and not isBlank(fencePointRuntimeKeyToRestore)
-                        and point.runtimeKey == fencePointRuntimeKeyToRestore
-                        and point.index == fencePointIndexToRestore then
-                        itemToRestore = pointItem
-                    end
-                end
-            end
+            updateEntryItemAppearance(self, itemId, entry)
+            local pointParent, restoredFenceItem = appendFenceItems(self, entry, itemId, {
+                entry = restoreEntry,
+                pointRuntimeKey = fencePointRuntimeKeyToRestore,
+                pointIndex = fencePointIndexToRestore,
+                gateRuntimeKey = fenceGateRuntimeKeyToRestore,
+                gateSegmentIndex = fenceGateSegmentIndexToRestore
+            })
+            if restoredFenceItem ~= nil then itemToRestore = restoredFenceItem end
             if entry.isFence or entry.hasHusbandryFence then
                 local collapseItem = entry.hasHusbandryFence and itemId or pointParent
                 self.fenceRootItems[entry.runtimeKey] = collapseItem
