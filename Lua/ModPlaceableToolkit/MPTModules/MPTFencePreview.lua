@@ -281,7 +281,7 @@ local function setWrapperOriginalRotation(wrapper, x, y, z)
     setUserAttribute(wrapper, "mptFenceOriginalYaw", UserAttributeType.FLOAT, y)
 end
 
-local function getFenceAnchor(segments)
+local function getFenceAnchor(segments, terrainNode, alignToTerrain, sampler)
     local firstSegment = segments ~= nil and segments[1] or nil
     if firstSegment == nil then
         return nil
@@ -290,6 +290,9 @@ local function getFenceAnchor(segments)
     local endX, _, endZ = M79Utils.parseVec3(firstSegment["end"])
     if x == nil or endX == nil then
         return nil
+    end
+    if alignToTerrain then
+        y = resolveTerrainHeight(terrainNode, x, z, y, sampler)
     end
     return {
         x = x,
@@ -319,6 +322,24 @@ local function toWorldPosition(x, y, z, anchorX, anchorY, anchorZ, rotationY)
 end
 
 MPTFencePreview.toWorldPosition = toWorldPosition
+
+local function setPointScenePosition(pointNode, x, y, z)
+    setUserAttribute(pointNode, "mptFenceScenePosition", UserAttributeType.STRING, string.format("%.9f %.9f %.9f", x, y, z))
+end
+
+local function getObservedPointPosition(point)
+    local worldX, worldY, worldZ = getWorldTranslation(point.node)
+    local sceneX, sceneY, sceneZ = M79Utils.parseVec3(getUserAttribute(point.node, "mptFenceScenePosition"))
+    local originalX, originalY, originalZ = M79Utils.parseVec3(point.position)
+    if sceneX == nil or originalX == nil then
+        return M79Utils.fmtPos(worldX, worldY, worldZ)
+    end
+    return M79Utils.fmtPos(
+        originalX + worldX - sceneX,
+        originalY + worldY - sceneY,
+        originalZ + worldZ - sceneZ
+    )
+end
 
 function MPTFencePreview.sanitizeWrapperTransform(wrapper, auxiliary)
     if wrapper == nil or wrapper == 0 or not entityExists(wrapper) then
@@ -699,8 +720,7 @@ function MPTFencePreview.stageFenceFromScene(entry, wrapper, auxiliary, includeL
             if point.node == nil or point.node == 0 or not entityExists(point.node) then
                 return nil, string.format("Fence point %s has no Scenegraph node", tostring(point.index))
             end
-            local worldX, worldY, worldZ = getWorldTranslation(point.node)
-            local position = M79Utils.fmtPos(worldX, worldY, worldZ)
+            local position = getObservedPointPosition(point)
             local beforeSegment = point.beforeSegmentIndex ~= nil and stagedSegments[point.beforeSegmentIndex] or nil
             local afterSegment = point.afterSegmentIndex ~= nil and stagedSegments[point.afterSegmentIndex] or nil
             if beforeSegment == nil and afterSegment == nil then
@@ -906,7 +926,7 @@ local function attachGateControlPoints(wrapper, points)
     end
 end
 
-local function createControlPointNodes(wrapper, points, segments, fenceData, definition)
+local function createControlPointNodes(wrapper, points, segments, fenceData, definition, auxiliary)
     local markerCache = createFenceCache(definition.i3dFilename, wrapper)
     local terrainNode = getTerrainNode()
     local anchorX, anchorY, anchorZ = getWorldTranslation(wrapper)
@@ -915,10 +935,16 @@ local function createControlPointNodes(wrapper, points, segments, fenceData, def
         local pointNode = createTransformGroup(point.name)
         link(wrapper, pointNode)
         local x, y, z = M79Utils.parseVec3(point.position)
+        local sceneY = y
         if x ~= nil then
-            local localX, localY, localZ = toWrapperLocalPosition(point.position, anchorX, anchorY, anchorZ, rotationY)
+            if auxiliary and point.gateSegmentIndex == nil then
+                sceneY = resolveTerrainHeight(terrainNode, x, z, y)
+            end
+            local scenePosition = string.format("%.9f %.9f %.9f", x, sceneY, z)
+            local localX, localY, localZ = toWrapperLocalPosition(scenePosition, anchorX, anchorY, anchorZ, rotationY)
             setTranslation(pointNode, localX, localY, localZ)
             setUserAttribute(pointNode, "mptFenceExpectedTranslation", UserAttributeType.STRING, M79Utils.fmtPos(localX, localY, localZ))
+            setPointScenePosition(pointNode, x, sceneY, z)
         end
         setUserAttribute(pointNode, "mptFencePoint", UserAttributeType.BOOLEAN, true)
         setUserAttribute(pointNode, "mptFencePointEditable", UserAttributeType.BOOLEAN, point.editable)
@@ -950,8 +976,11 @@ local function createControlPointNodes(wrapper, points, segments, fenceData, def
             if pole ~= nil then
                 setName(pole, "pole")
                 if x ~= nil then
-                    local terrainY = resolveTerrainHeight(terrainNode, x, z, y)
-                    setTranslation(pole, 0, terrainY - y, 0)
+                    local terrainY = auxiliary and point.gateSegmentIndex == nil
+                        and sceneY
+                        or resolveTerrainHeight(terrainNode, x, z, y)
+                    local _, pointWorldY = getWorldTranslation(pointNode)
+                    setTranslation(pole, 0, terrainY - pointWorldY, 0)
                 else
                     setTranslation(pole, 0, 0, 0)
                 end
@@ -989,9 +1018,11 @@ function MPTFencePreview.applyFenceSceneModel(entry, staged, auxiliary)
         point.wholeFenceMovePending = staged.wholeFenceTransform == true or point.wholeFenceMovePending == true
         if point.node ~= nil and entityExists(point.node) then
             local localX, localY, localZ = getTranslation(point.node)
+            local worldX, worldY, worldZ = getWorldTranslation(point.node)
             setUserAttribute(point.node, "mptFenceOriginalPosition", UserAttributeType.STRING, point.position)
             setUserAttribute(point.node, "mptFenceWholeMovePending", UserAttributeType.BOOLEAN, point.wholeFenceMovePending)
             setUserAttribute(point.node, "mptFenceExpectedTranslation", UserAttributeType.STRING, M79Utils.fmtPos(localX, localY, localZ))
+            setPointScenePosition(point.node, worldX, worldY, worldZ)
         end
     end
     return true
@@ -1123,7 +1154,7 @@ function MPTFencePreview.rebuildFromModel(entry, wrapper, resolvedXmlFilename, d
         removeControlPointNodes(wrapper)
         local runtimeKey = options.runtimeKey or entry.runtimeKey
         local controlPoints = buildPreviewControlPoints(segments, fenceData, runtimeKey)
-        createControlPointNodes(wrapper, controlPoints, segments, fenceData, definition)
+        createControlPointNodes(wrapper, controlPoints, segments, fenceData, definition, options.auxiliary)
         if options.auxiliary then
             entry.husbandryFenceControlPoints = controlPoints
         else
@@ -1376,7 +1407,7 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
     local wrapperName = MPTPreviewManager.PREVIEW_PREFIX .. M79Utils.getPlaceableDisplayName(entry) .. (options.auxiliary and " Fence" or "")
     local wrapper = createTransformGroup(wrapperName)
     link(sourceGroup, wrapper)
-    local wrapperAnchor = getFenceAnchor(segments)
+    local wrapperAnchor = getFenceAnchor(segments, getTerrainNode(), options.auxiliary)
     if wrapperAnchor ~= nil then
         setWorldTranslation(wrapper, wrapperAnchor.x, wrapperAnchor.y, wrapperAnchor.z)
         setWorldRotation(wrapper, 0, wrapperAnchor.rotationY, 0)
@@ -1407,7 +1438,7 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
     end
 
     local controlPoints = buildPreviewControlPoints(segments, fenceData, runtimeKey)
-    createControlPointNodes(wrapper, controlPoints, segments, fenceData, definition)
+    createControlPointNodes(wrapper, controlPoints, segments, fenceData, definition, options.auxiliary)
     if options.auxiliary then
         entry.husbandryFenceControlPoints = controlPoints
     else
@@ -1467,8 +1498,7 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
     local gateGroups = {}
     for _, point in ipairs(points or {}) do
         if point.editable and point.node ~= nil and entityExists(point.node) then
-            local worldX, worldY, worldZ = getWorldTranslation(point.node)
-            local position = M79Utils.fmtPos(worldX, worldY, worldZ)
+            local position = getObservedPointPosition(point)
             if point.gateSegmentIndex ~= nil then
                 gateGroups[point.gateSegmentIndex] = gateGroups[point.gateSegmentIndex] or {}
                 table.insert(gateGroups[point.gateSegmentIndex], {point = point, observedPosition = position})
@@ -1557,7 +1587,7 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
         end
     end
 
-    local previewAnchor = getFenceAnchor(stagedSegments)
+    local previewAnchor = getFenceAnchor(stagedSegments, getTerrainNode(), options.auxiliary)
     if previewAnchor == nil then
         return false, "Fence preview anchor could not be calculated"
     end
@@ -1587,15 +1617,19 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
     for _, point in ipairs(points or {}) do
         if point.node ~= nil and entityExists(point.node) then
             local x, y, z = M79Utils.parseVec3(point.position)
+            local sceneY = options.auxiliary and point.gateSegmentIndex == nil
+                and resolveTerrainHeight(terrainNode, x, z, y)
+                or y
+            local scenePosition = string.format("%.9f %.9f %.9f", x, sceneY, z)
             local localX, localY, localZ = toWrapperLocalPosition(
-                point.position,
+                scenePosition,
                 previewAnchor.x,
                 previewAnchor.y,
                 previewAnchor.z,
                 previewAnchor.rotationY
             )
             if point.gateSegmentIndex ~= nil then
-                setWorldTranslation(point.node, x, y, z)
+                setWorldTranslation(point.node, x, sceneY, z)
                 local pointLocalX, pointLocalY, pointLocalZ = getTranslation(point.node)
                 setUserAttribute(point.node, "mptFenceExpectedTranslation", UserAttributeType.STRING, M79Utils.fmtPos(pointLocalX, pointLocalY, pointLocalZ))
             else
@@ -1604,9 +1638,12 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
             end
             local pole = getChild(point.node, "pole")
             if pole ~= nil and pole ~= 0 then
-                local terrainY = resolveTerrainHeight(terrainNode, x, z, y)
-                setTranslation(pole, 0, terrainY - y, 0)
+                local terrainY = options.auxiliary and point.gateSegmentIndex == nil
+                    and sceneY
+                    or resolveTerrainHeight(terrainNode, x, z, y)
+                setTranslation(pole, 0, terrainY - sceneY, 0)
             end
+            setPointScenePosition(point.node, x, sceneY, z)
             if point.gateSegmentIndex == nil then
                 MPTFencePreview.applyControlPointRotation(point.node, point, stagedSegments, fenceData, previewAnchor.rotationY)
             end
@@ -1717,8 +1754,7 @@ function MPTFencePreview.getMovedScenePoints(entry, auxiliary)
     for _, point in ipairs(points or {}) do
         if point.editable and point.node ~= nil and entityExists(point.node) then
             if point.gateSegmentIndex ~= nil then
-                local worldX, worldY, worldZ = getWorldTranslation(point.node)
-                local observedPosition = M79Utils.fmtPos(worldX, worldY, worldZ)
+                local observedPosition = getObservedPointPosition(point)
                 if not positionsMatch(observedPosition, point.position) then
                     table.insert(moved, {point = point, observedPosition = observedPosition})
                 end
@@ -1742,10 +1778,9 @@ function MPTFencePreview.getMovedScenePoints(entry, auxiliary)
                 end
             end
             if expectedX ~= nil and not vectorMatches(x, y, z, expectedX, expectedY, expectedZ) then
-                local worldX, worldY, worldZ = getWorldTranslation(point.node)
                 table.insert(moved, {
                     point = point,
-                    observedPosition = M79Utils.fmtPos(worldX, worldY, worldZ)
+                    observedPosition = getObservedPointPosition(point)
                 })
             end
             end
@@ -1756,17 +1791,13 @@ end
 
 function MPTFencePreview.validatePendingGateTranslations(entry, auxiliary, pendingPoints)
     local points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
-    local pendingByIndex = {}
-    for _, point in ipairs(pendingPoints or {}) do
-        pendingByIndex[point.index] = point
-    end
     for _, point in ipairs(pendingPoints or {}) do
         if point.gateSegmentIndex ~= nil then
             local partner = points ~= nil and points[point.gatePartnerPointIndex] or nil
             if partner == nil
                 or partner.gateSegmentIndex ~= point.gateSegmentIndex
                 or partner.gatePartnerPointIndex ~= point.index then
-                return false, "Both control points of a moved gate must be saved together"
+                return false, "A moved gate has no valid partner control point"
             end
             local x, y, z = M79Utils.parseVec3(point.position)
             local xmlX, xmlY, xmlZ = M79Utils.parseVec3(point.xmlPosition)
@@ -1789,9 +1820,6 @@ function MPTFencePreview.validatePendingGateTranslations(entry, auxiliary, pendi
                 local xmlLength = math.sqrt((partnerXmlX-xmlX)^2 + (partnerXmlY-xmlY)^2 + (partnerXmlZ-xmlZ)^2)
                 if math.abs(currentLength - xmlLength) >= 0.002 then
                     return false, "A moved or rotated gate must retain its width"
-                end
-                if pendingByIndex[partner.index] == nil then
-                    return false, "Both control points of a moved gate must be saved together"
                 end
             end
         end

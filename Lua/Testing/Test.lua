@@ -1611,6 +1611,18 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         assertEqual(resultXml:getString(entryKey .. "#uniqueId"), "fencePointSafety", "Fence save changed placeable metadata")
         resultXml:delete()
 
+        entry.fenceControlPoints[4].position = "5.000 0.000 2.000"
+        local gateRotationSaved, gateRotationResult = toolkit:saveFencePointsToXml(entry, false)
+        assertTrue(gateRotationSaved, "Gate rotation around one unchanged endpoint failed: " .. tostring(gateRotationResult))
+        assertEqual(gateRotationResult.saved, 1, "Gate rotation did not save only its moved endpoint")
+        assertTrue(not string.isNilOrWhitespace(gateRotationResult.backupFilename) and fileExists(gateRotationResult.backupFilename), "Gate-rotation backup was not created")
+        table.insert(filesToDelete, gateRotationResult.backupFilename)
+        resultXml = XMLFile.load("mptFenceGateRotationResult", filename)
+        assertTrue(resultXml ~= nil, "Could not reload rotated gate result XML")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(2)#start"), "5.000 0.000 0.000", "Gate rotation changed its stationary endpoint")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(2)#end"), "5.000 0.000 2.000", "Gate rotation did not save its moved endpoint")
+        resultXml:delete()
+
         entry.fenceControlPoints[3].position = "5.250 0.000 0.000"
         local gateWidthSaved, gateWidthError = toolkit:saveFencePointsToXml(entry, false)
         assertTrue(not gateWidthSaved, "Fence-point save accepted a changed gate width")
@@ -4124,6 +4136,14 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
         {rotatedGatePoints[3], rotatedGatePoints[4]}
     )
     assertTrue(rigidGateValid, "Rigid gate rotation did not preserve a valid gate: " .. tostring(rigidGateError))
+    rotatedGatePoints[3].position = rotatedGatePoints[3].xmlPosition
+    rotatedGatePoints[4].position = "4 0 2"
+    local pivotGateValid, pivotGateError = MPTFencePreview.validatePendingGateTranslations(
+        {fenceControlPoints = rotatedGatePoints},
+        false,
+        {rotatedGatePoints[4]}
+    )
+    assertTrue(pivotGateValid, "Gate rotation around an unchanged endpoint was rejected: " .. tostring(pivotGateError))
 
     local rotationSegments = {
         {id = "panel", start = "0 0 0", ["end"] = "0 0 2"},
@@ -4307,6 +4327,40 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
     })
     assertEqual(M79Utils.fmtPos(anchor.x, anchor.y, anchor.z), "20.000 1.000 30.000", "Fence wrapper anchor differs from the first segment start")
     assertTrue(math.abs(anchor.rotationY - math.pi * 0.5) < 0.000001, "Fence wrapper does not follow the first segment orientation")
+    local terrainAnchor = MPTFencePreview.getFenceAnchor({
+        {id = "panel", start = "20 5 30", ["end"] = "22 5 30"}
+    }, 123, true, function(terrainNode, x, y, z)
+        assertEqual(terrainNode, 123, "Husbandry-fence anchor used the wrong terrain node")
+        assertEqual(M79Utils.fmtPos(x, y, z), "20.000 0.000 30.000", "Husbandry-fence anchor sampled the wrong position")
+        return 1
+    end)
+    assertEqual(M79Utils.fmtPos(terrainAnchor.x, terrainAnchor.y, terrainAnchor.z), "20.000 1.000 30.000", "Husbandry-fence wrapper anchor was not projected onto terrain")
+    local terrainPointWrapper = createTransformGroup("MPT_HusbandryTerrainPointWrapper")
+    local terrainPointNode = createTransformGroup("MPT_HusbandryTerrainPoint")
+    link(terrainPointWrapper, terrainPointNode)
+    setTranslation(terrainPointNode, 20, 1, 30)
+    setUserAttribute(terrainPointNode, "mptFenceScenePosition", UserAttributeType.STRING, "20.000 1.000 30.000")
+    setUserAttribute(terrainPointNode, "mptFenceExpectedTranslation", UserAttributeType.STRING, "20.000 1.000 30.000")
+    local terrainPoint = {
+        node = terrainPointNode,
+        position = "20.000 5.000 30.000",
+        editable = true,
+        afterSegmentIndex = 1
+    }
+    local terrainPointEntry = {
+        fenceSegments = {{id = "panel", start = terrainPoint.position, ["end"] = "22.000 5.000 30.000"}},
+        fenceControlPoints = {terrainPoint}
+    }
+    assertEqual(#MPTFencePreview.getMovedScenePoints(terrainPointEntry, false), 0, "Untouched terrain-aligned point was reported as moved")
+    local stagedTerrainPoint = MPTFencePreview.stageFenceFromScene(terrainPointEntry, terrainPointWrapper, false, false)
+    assertEqual(stagedTerrainPoint.points[1].position, "20.000 5.000 30.000", "Terrain-aligned point changed its untouched XML position")
+    setTranslation(terrainPointNode, 22, 2, 29)
+    local movedTerrainPoints = MPTFencePreview.getMovedScenePoints(terrainPointEntry, false)
+    assertEqual(#movedTerrainPoints, 1, "Moved terrain-aligned point was not detected")
+    assertEqual(movedTerrainPoints[1].observedPosition, "22.000 6.000 29.000", "Moved terrain-aligned point has the wrong XML delta")
+    stagedTerrainPoint = MPTFencePreview.stageFenceFromScene(terrainPointEntry, terrainPointWrapper, false, false)
+    assertEqual(stagedTerrainPoint.points[1].position, "22.000 6.000 29.000", "Terrain-aligned point movement was not transferred as an XML-position delta")
+    delete(terrainPointWrapper)
     local localX, localY, localZ = MPTFencePreview.toWrapperLocalPosition("22 3 35", anchor.x, anchor.y, anchor.z, anchor.rotationY)
     assertEqual(M79Utils.fmtPos(localX, localY, localZ), "-5.000 2.000 2.000", "Fence point was not converted into preview-local coordinates")
     local worldX, worldY, worldZ = MPTFencePreview.toWorldPosition(localX, localY, localZ, anchor.x, anchor.y, anchor.z, anchor.rotationY)
