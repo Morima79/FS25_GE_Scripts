@@ -18,9 +18,18 @@ end
 source(gamePath .. "dataS/scripts/std.lua")
 source(gamePath .. "dataS/scripts/shared/class.lua")
 source(gamePath .. "dataS/scripts/misc/Logging.lua")
-source(gamePath .. "dataS/scripts/xml/XMLFile.lua")
-source(gamePath .. "dataS/scripts/xml/XMLManager.lua")
-source(gamePath .. "dataS/scripts/Files.lua")
+-- These GIANTS modules are not safe to source twice in the same GE Lua state.
+-- Re-sourcing can replace their global table before the module fails, leaving
+-- XMLFile.loadIfExists and related functions unavailable until GE restarts.
+if XMLFile == nil then
+    source(gamePath .. "dataS/scripts/xml/XMLFile.lua")
+end
+if XMLManager == nil then
+    source(gamePath .. "dataS/scripts/xml/XMLManager.lua")
+end
+if Files == nil then
+    source(gamePath .. "dataS/scripts/Files.lua")
+end
 source(gamePath .. "dataS/scripts/io.lua")
 source(gamePath .. "dataS/scripts/i3d/I3DManager.lua")
 source(gamePath .. "dataS/scripts/CollisionFlag.lua")
@@ -108,6 +117,12 @@ end
 if not sourceToolkitFile("MPTModules/MPTFenceSegmentEditor.lua") then
     return
 end
+if not sourceToolkitFile("MPTModules/MPTFenceGateCatalog.lua") then
+    return
+end
+if not sourceToolkitFile("MPTModules/MPTFenceGateEditor.lua") then
+    return
+end
 if not sourceToolkitFile("MPTModules/MPTPlaceableCreator.lua") then
     return
 end
@@ -162,6 +177,7 @@ ModPlaceableToolkit.PREVIEW_PREFIX = MPTPreviewManager.PREVIEW_PREFIX
 local function initializeToolkitState(self, isHeadless)
     self.window = nil
     self.isHeadless = isHeadless == true
+    self.gamePath = gamePath
     self.settings = {
         modExtractFolder = getAppDataPath() .. "GE_ModCache/",
         placeablesConfigFilename = "",
@@ -682,6 +698,7 @@ function ModPlaceableToolkit:saveWindowGeometry()
 end
 
 function ModPlaceableToolkit:setModExtractFolder(folder)
+    self.fenceGateCatalogCache = nil
     if string.isNilOrWhitespace(folder) then
         return
     end
@@ -756,6 +773,7 @@ end
 
 function ModPlaceableToolkit:loadPlaceablesCache(options)
     options = options or {}
+    self.fenceGateCatalogCache = nil
     local result, ok = MPTPlaceablesCache.load(self.settings.placeablesConfigFilename, {
         modExtractFolder = self.settings.modExtractFolder
     })
@@ -2484,6 +2502,178 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
         "ModPlaceableToolkit: Partially rebuilt fence preview '%s'; other previews were retained",
         auxiliary and (entryRuntimeKey .. auxiliarySuffix) or entryRuntimeKey
     ))
+    return true
+end
+
+function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
+    local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
+    if selectedNode == nil or selectedNode == 0
+        or not M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint")) then
+        self:setUIError("Select one editable fence control point first")
+        return false
+    end
+
+    local pointRuntimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
+    local auxiliarySuffix = ":husbandryFence"
+    local auxiliary = not string.isNilOrWhitespace(pointRuntimeKey)
+        and string.endsWith(pointRuntimeKey, auxiliarySuffix)
+    local entryRuntimeKey = auxiliary
+        and string.sub(pointRuntimeKey, 1, #pointRuntimeKey - #auxiliarySuffix)
+        or pointRuntimeKey
+    local entry = not string.isNilOrWhitespace(entryRuntimeKey)
+        and self.placeablesByRuntimeKey[entryRuntimeKey]
+        or nil
+    if entry == nil then
+        self:setUIError("Fence entry could not be found")
+        return false
+    end
+    local points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
+    local pointIndex = tonumber(getUserAttribute(selectedNode, "mptFencePointIndex"))
+    local point = pointIndex ~= nil and points ~= nil and points[pointIndex] or nil
+    if point == nil or point.node ~= selectedNode or not point.editable or point.gateSegmentIndex ~= nil then
+        self:setUIError("Select one editable non-gate fence control point first")
+        return false
+    end
+
+    local changes = self:filterUnsavedPreviewChanges(self:collectUnsavedPreviewChanges(), entry)
+    local unsavedCount = #changes.transforms + #changes.metadata + changes.fencePointChangeCount
+    if unsavedCount > 0 or #changes.fenceTransformErrors > 0 then
+        self:setUIError("Save or discard the selected placeable changes before inserting a gate")
+        return false
+    end
+
+    local wrapper, fenceXml, _, _, resolveError = resolveFencePreviewEditContext(self, entry, auxiliary)
+    if wrapper == nil then
+        self:setUIError("Fence gate catalog could not resolve the selected fence: " .. tostring(resolveError))
+        return false
+    end
+    local gates = MPTFenceGateCatalog.collect(self, entry, auxiliary, fenceXml)
+    if #gates == 0 then
+        self:setUIError("No compatible fence gates were found")
+        return false
+    end
+
+    local scopeText = auxiliary
+        and "Select a gate from the current husbandry-fence design."
+        or "Select a gate. The list includes the current fence, Basegame, map and extracted-mod fences."
+    MPTDialog.showChoice("Insert Gate at Point", scopeText, gates, function(gate)
+        if gate == nil then
+            self:setUIStatus("Gate insertion cancelled")
+            return
+        end
+        if getNumSelected() ~= 1 or getSelection(0) ~= selectedNode then
+            self:setUIError("Fence selection changed while the gate dialog was open; insert cancelled")
+            return
+        end
+        local plan, analyzeError = MPTFenceGateEditor.analyze(
+            self.settings.placeablesConfigFilename,
+            entry,
+            auxiliary,
+            point,
+            gate
+        )
+        if plan == nil then
+            self:setUIError("Fence gate insertion failed: " .. tostring(analyzeError))
+            return
+        end
+        local inserted, result = MPTFenceGateEditor.execute(self, plan)
+        if not inserted then
+            self:setUIError("Fence gate insertion failed: " .. tostring(result))
+            return
+        end
+
+        local dependencySummary, dependencyError = nil, nil
+        if gate.sourceType == "mod" and not gate.currentDesign then
+            local dependencyCallOk, dependencyResult = pcall(self.CheckDependencies, self, {suppressMessage = true})
+            if dependencyCallOk and dependencyResult ~= nil then
+                dependencySummary = dependencyResult
+            else
+                dependencyError = dependencyCallOk and "dependency update returned no result" or dependencyResult
+            end
+        end
+        if auxiliary then entry.husbandryFenceSegments = result.segments else entry.fenceSegments = result.segments end
+        local currentWrapper, currentFenceXml, currentDefinition, rebuildOptions, rebuildError = resolveFencePreviewEditContext(
+            self, entry, auxiliary
+        )
+        if currentWrapper == nil then
+            self:setUIError("Gate was inserted, but the edited fence preview could not be resolved: " .. tostring(rebuildError))
+            return
+        end
+        rebuildOptions.rebuildControlPoints = true
+        self.rebuildingPreviews = true
+        self.syncingSelectionFromToolkit = true
+        clearSelection()
+        self.syncingSelectionFromToolkit = false
+        local rebuildCallOk, rebuilt, rebuildResult = pcall(
+            MPTFencePreview.rebuildFromModel,
+            entry,
+            currentWrapper,
+            currentFenceXml,
+            currentDefinition,
+            rebuildOptions
+        )
+        self.rebuildingPreviews = false
+        if not rebuildCallOk or not rebuilt then
+            if not rebuildCallOk then rebuildResult = rebuilt end
+            self:setUIError("Gate was inserted, but the edited fence preview could not be rebuilt: " .. tostring(rebuildResult))
+            return
+        end
+
+        local selectedEntry = entry
+        if not gate.currentDesign then
+            local cacheResult, cacheOk = MPTPlaceablesCache.load(self.settings.placeablesConfigFilename, {
+                modExtractFolder = self.settings.modExtractFolder
+            })
+            local newEntry = cacheOk and cacheResult.placeablesByUniqueId[result.selectedUniqueId] or nil
+            if newEntry == nil then
+                self:setUIError("Foreign gate was inserted, but its new placeable cache entry could not be loaded")
+                return
+            end
+            table.insert(self.placeablesCache, newEntry)
+            self.placeablesByUniqueId[newEntry.uniqueId] = newEntry
+            self.placeablesByRuntimeKey[newEntry.runtimeKey] = newEntry
+            local previewLoaded, previewError = self:recreateModPlaceableNodeFromConfig(newEntry)
+            if not previewLoaded then
+                self:setUIError("Foreign gate was inserted, but its preview could not be loaded: " .. tostring(previewError))
+                return
+            end
+            selectedEntry = newEntry
+        end
+        self:refreshPreviewNodeIndex()
+        self.selectedPlaceableUniqueId = selectedEntry.uniqueId
+        self.selectedPlaceableRuntimeKey = selectedEntry.runtimeKey
+        if selectedEntry ~= nil and self.ui ~= nil then
+            self.ui.selectedRuntimeKey = selectedEntry.runtimeKey
+            self.ui.selectedFenceGateRuntimeKey = selectedEntry.runtimeKey
+            self.ui.selectedFenceGateSegmentIndex = result.gateSegmentIndex
+            self.ui:refreshWidgets(nil, true)
+            self.ui:selectFromScenegraph(selectedEntry.runtimeKey, nil, nil, nil, result.gateSegmentIndex)
+            local selectedGateNode = nil
+            local selectedGatePoints = auxiliary and gate.currentDesign
+                and selectedEntry.husbandryFenceControlPoints
+                or selectedEntry.fenceControlPoints
+            for _, gatePoint in ipairs(selectedGatePoints or {}) do
+                if gatePoint.gateSegmentIndex == result.gateSegmentIndex then
+                    selectedGateNode = gatePoint.gateNode
+                    break
+                end
+            end
+            if selectedGateNode ~= nil and entityExists(selectedGateNode) then
+                self:selectScenegraphNodeFromUI(selectedGateNode)
+            end
+        end
+        refreshViewport(true)
+        local dependencyText = dependencySummary ~= nil
+            and string.format("; dependencies added: %d", dependencySummary.added or 0)
+            or (dependencyError ~= nil and ("; dependency update failed: " .. tostring(dependencyError)) or "")
+        self:setUIStatus(string.format(
+            "Inserted gate %s from %s; backup: %s%s",
+            tostring(gate.id),
+            tostring(gate.origin),
+            tostring(result.backupFilename),
+            dependencyText
+        ))
+    end, "Insert", "Cancel")
     return true
 end
 

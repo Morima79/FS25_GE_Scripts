@@ -374,3 +374,64 @@ function MPTDialog.showYesNo(title, text, callback, yesText, noText, windowX, wi
         windowY
     )
 end
+
+function MPTDialog.showChoice(title, text, choices, callback, selectText, cancelText, windowX, windowY)
+    assert(type(choices) == "table")
+    assert(callback == nil or type(callback) == "function")
+    local wrappedText = MPTDialog.wrapText(text)
+    local initialX, initialY = MPTDialog.resolvePosition(wrappedText, windowX, windowY)
+    local frame = UIRowLayoutSizer.new()
+    local window = UIWindow.new(frame, title or "Mod-Placeable Toolkit", false, true, initialX, initialY)
+    local rows = UIRowLayoutSizer.new()
+    local panel = UIPanel.new(frame, rows, -1, -1, MPTDialog.CONTENT_WIDTH, -1, BorderDirection.NONE, 0, 1)
+    panel:setBackgroundColor(1, 1, 1, 1)
+    UILabel.new(rows, wrappedText, true, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1,
+        MPTDialog.TEXT_WIDTH, -1, BorderDirection.ALL, MPTDialog.CONTENT_PADDING, 0)
+    local list = UIList.new(rows, -1, -1, MPTDialog.TEXT_WIDTH, 280, BorderDirection.ALL, MPTDialog.CONTENT_PADDING, 1)
+    for _, choice in ipairs(choices) do
+        list:appendItem(tostring(choice.label or choice))
+    end
+    if #choices > 0 then list:setSelectedItem(0) end
+
+    local buttons = UIColumnLayoutSizer.new()
+    UIPanel.new(rows, buttons, -1, -1, MPTDialog.CONTENT_WIDTH, -1, BorderDirection.ALL, 10, 0)
+    UILabel.new(buttons, "", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1,
+        BorderDirection.NONE, 0, 1)
+    local completed = false
+    local function rememberPosition()
+        local currentX, currentY = window:getPosition()
+        local anchorX, anchorY = getAnchorGeometry()
+        if currentX ~= nil and currentY ~= nil and anchorX ~= nil and anchorY ~= nil then
+            MPTDialog.offsetX = currentX - anchorX
+            MPTDialog.offsetY = currentY - anchorY
+            if MPTDialog.savePositionCallback ~= nil then
+                MPTDialog.savePositionCallback(MPTDialog.offsetX, MPTDialog.offsetY)
+            end
+        end
+    end
+    local function complete(value)
+        if completed then return end
+        completed = true
+        rememberPosition()
+        window:close()
+        if callback ~= nil then callback(value) end
+    end
+    UIButton.new(buttons, selectText or "Select", function()
+        local index = list:getSelectedItem()
+        complete(index ~= nil and choices[index + 1] or nil)
+    end, nil, -1, -1, MPTDialog.BUTTON_WIDTH, MPTDialog.BUTTON_HEIGHT,
+        BorderDirection.RIGHT, MPTDialog.BUTTON_GAP, 0)
+    UIButton.new(buttons, cancelText or "Cancel", function() complete(nil) end, nil,
+        -1, -1, MPTDialog.BUTTON_WIDTH, MPTDialog.BUTTON_HEIGHT)
+    window:setOnCloseCallback(function()
+        if completed then return end
+        completed = true
+        rememberPosition()
+        window:close()
+        deferCallback(callback, nil)
+    end)
+    window:fit()
+    window:refresh()
+    window:showWindow()
+    return window
+end
