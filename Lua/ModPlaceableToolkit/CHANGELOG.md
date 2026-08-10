@@ -2,6 +2,18 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-10
+
+- **Fixed:** Vor dem Gate-Preview-Neuaufbau wird die Auswahl wie bei den stabilen Segmentaktionen geschützt geleert. Der anschliessend neu erzeugte `gate_###`-Node kann dadurch gezielt in Toolkit-Tree und Scenegraph ausgewählt werden, ohne dass der gelöschte frühere Fencepoint die Auswahl verzögert zurücksetzt.
+- **Fixed:** Die rekursive Map- und Mod-Suche verarbeitet die von `Files.getFilesRecursive` gelieferten GE-Dateieinträge über deren `path`-Feld und ignoriert Verzeichnisse. Der Katalog übergibt nicht mehr irrtümlich eine Eintragstabelle an `string.lower`.
+- **Fixed:** Native XML-Handles des Gate-Katalogs werden über den bestehenden `MPTXmlTransaction.closeXml`-Pfad freigegeben. Der in GE nicht vorhandene Aufruf `deleteXMLFile` bricht den Katalog nach dem ersten erfolgreich gelesenen Fence nicht mehr ab.
+- **Fixed:** Die rekursive Gate-Suche liest Fence-Kandidaten mit dem nativen XML-Handle, ohne die für Placeable-Vererbung vorgesehene `XMLFile`-Initialisierung auszulösen. Dadurch kann eine fremde XML mit `parentFile` und fehlendem GE-Basisverzeichnis den gesamten Gate-Katalog nicht mehr in `XMLFile.initInheritance` abbrechen.
+- **Fixed:** Toolkit und Smoke-Test laden die nicht mehrfach ausführbaren GIANTS-Kernmodule `XMLFile`, `XMLManager` und `Files` innerhalb derselben GE-Lua-Sitzung nur noch, wenn sie noch nicht vorhanden sind. Dadurch werden deren globale Tabellen bei einem erneuten Skriptstart nicht mehr durch einen abbrechenden zweiten `source`-Aufruf unvollständig überschrieben.
+- **Fixed:** Der Gate-Katalog löst `$dataS`, `$data`, `$mapdir$`, absolute und relative StoreItem-Pfade deterministisch mit dem beim Toolkit-Start gesicherten Basisverzeichnis auf. Er verwendet dafür nicht mehr das in diesem GE-Callback unzuverlässige `Utils.getFilename`; die wiederholten Abbrüche mit `attempt to concatenate nil with string` entfallen damit für den gesamten Katalogpfad.
+- **Added:** `Insert Gate at Point` zeigt die verfügbaren Tore des aktuellen Zauns sowie anderer Basegame-, Map- und extrahierter Mod-Zäune in einem abbrechbaren Auswahldialog mit klarer Herkunftskennzeichnung an.
+- **Added:** Ein ausgewähltes Tor ersetzt mit seiner fest definierten Breite den Anfang beziehungsweise das Ende des angrenzenden Segments. Tore des aktuellen Designs werden in den bestehenden Zaunzug eingefügt; fremde Tore entstehen als eigenes Einsegment-Fence-Placeable und ergänzen bei Mod-Quellen die erforderliche Abhängigkeit.
+- **Changed:** Stallzäune bieten beim Gate-Einfügen ausschliesslich Tore ihrer eigenen Fence-Definition an. Zu kurze Segmente, Gate-Punkte, ungespeicherte Änderungen, eine während des Dialogs geänderte Auswahl und externe XML-Änderungen werden vor dem Schreiben abgelehnt.
+
 ## 2026-08-09
 
 - **Fixed:** Die initiale UI-Auswertung meldet geladene Testkarte A-Objekte nicht mehr vorzeitig als `MISSING_PREVIEW`. Validierungswarnungen werden erst nach Abschluss des Hintergrund-Ladevorgangs beziehungsweise des synchronen Fallbacks ausgegeben; die reale Abnahme T67 ist erfolgreich bestanden.

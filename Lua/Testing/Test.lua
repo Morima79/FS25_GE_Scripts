@@ -14,9 +14,17 @@ end
 
 source(gamePath .. "dataS/scripts/std.lua")
 source(gamePath .. "dataS/scripts/misc/Logging.lua")
-source(gamePath .. "dataS/scripts/xml/XMLFile.lua")
-source(gamePath .. "dataS/scripts/xml/XMLManager.lua")
-source(gamePath .. "dataS/scripts/Files.lua")
+-- The toolkit may already have loaded these modules in the current GE state.
+-- They are not safe to source repeatedly and can otherwise become incomplete.
+if XMLFile == nil then
+    source(gamePath .. "dataS/scripts/xml/XMLFile.lua")
+end
+if XMLManager == nil then
+    source(gamePath .. "dataS/scripts/xml/XMLManager.lua")
+end
+if Files == nil then
+    source(gamePath .. "dataS/scripts/Files.lua")
+end
 source(gamePath .. "dataS/scripts/utils/Utils.lua")
 
 MPTTest = {
@@ -2067,6 +2075,131 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
 
     toolkit.settings.placeablesConfigFilename = originalFilename
     toolkit.settings.backupFolder = originalBackupFolder
+    deleteTestFiles(filesToDelete)
+    deleteTestFolder(backupFolder)
+    if not ok then error(err, 0) end
+end
+
+function MPTTest:testFenceGateInsertion(toolkit)
+    assertTrue(MPTFenceGateCatalog ~= nil, "MPTFenceGateCatalog is not loaded")
+    assertTrue(MPTFenceGateEditor ~= nil, "MPTFenceGateEditor is not loaded")
+    local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    local filename = getAppDataPath() .. "mpt_gate_insert_" .. suffix .. ".xml"
+    local fenceFilename = getAppDataPath() .. "mpt_gate_catalog_" .. suffix .. ".xml"
+    local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_gate_insert_backups_" .. suffix)
+    local filesToDelete = {filename, fenceFilename}
+    local originalFilename = toolkit.settings.placeablesConfigFilename
+    local originalBackupFolder = toolkit.settings.backupFolder
+    local originalGateCatalogCache = toolkit.fenceGateCatalogCache
+
+    local fenceXml = XMLFile.create("mptGateCatalogFixture", fenceFilename, "placeable")
+    assertTrue(fenceXml ~= nil, "Could not create gate catalog fixture")
+    fenceXml:setString("placeable.storeData.name.en", "Test Fence")
+    fenceXml:setString("placeable.base.filename", "$data/test.i3d")
+    fenceXml:setString("placeable.fence.segment(0)#id", "PANEL")
+    fenceXml:setString("placeable.fence.segment(0)#class", "FenceSegment")
+    fenceXml:setString("placeable.fence.segment(1)#id", "GATE_2M")
+    fenceXml:setString("placeable.fence.segment(1)#class", "FenceGate")
+    fenceXml:setFloat("placeable.fence.segment(1).gate#length", 2)
+    fenceXml:save()
+    fenceXml:delete()
+
+    local fixture = XMLFile.create("mptGateInsertFixture", filename, "placeables")
+    assertTrue(fixture ~= nil, "Could not create gate insertion fixture")
+    fixture:setString("placeables.placeable(0)#filename", fenceFilename)
+    fixture:setString("placeables.placeable(0)#uniqueId", "gateInsertionFence")
+    fixture:setString("placeables.placeable(0)#position", "0.000 -151.000 0.000")
+    fixture:setString("placeables.placeable(0)#rotation", "0.00 0.00 0.00")
+    fixture:setString("placeables.placeable(0).newFence.segment(0)#id", "PANEL")
+    fixture:setString("placeables.placeable(0).newFence.segment(0)#start", "0.000 0.000 0.000")
+    fixture:setString("placeables.placeable(0).newFence.segment(0)#end", "10.000 0.000 0.000")
+    fixture:setString("placeables.placeable(1)#filename", "$data/placeables/unchanged.xml")
+    fixture:setString("placeables.placeable(1)#uniqueId", "unchangedGateNeighbor")
+    fixture:setString("placeables.placeable(1).customData#value", "unchanged")
+    fixture:save()
+    fixture:delete()
+
+    toolkit.settings.placeablesConfigFilename = filename
+    toolkit.settings.backupFolder = backupFolder
+    local ok, err = pcall(function()
+        local entry = {
+            key = "placeables.placeable(0)", runtimeKey = "placeable:0", uniqueId = "gateInsertionFence",
+            filename = fenceFilename, sourceType = "map", position = "0.000 -151.000 0.000",
+            rotation = "0.00 0.00 0.00"
+        }
+        local gates = MPTFenceGateCatalog.collect(toolkit, entry, true, fenceFilename)
+        assertEqual(#gates, 1, "Husbandry gate catalog did not stay on the current design")
+        assertTrue(gates[1].currentDesign, "Current-design gate was not marked")
+        assertTrue(gates[1].label:find("[Current fence]", 1, true) ~= nil, "Gate origin is not visible")
+        local basegameResolved = MPTFenceGateCatalog.resolveStoreItemFilename("$dataS/storeItems.xml", toolkit.gamePath)
+        assertTrue(not string.isNilOrWhitespace(basegameResolved), "Basegame StoreItems path could not be resolved from the toolkit game path")
+        assertEqual(
+            basegameResolved,
+            M79Utils.joinPath(toolkit.gamePath, "dataS/storeItems.xml"),
+            "Basegame StoreItems path differs from the deterministic game-relative path"
+        )
+        assertTrue(MPTFenceGateCatalog.resolveStoreItemFilename("$dataS/storeItems.xml", nil) == nil, "Missing game path was not rejected safely")
+
+        local endPoint = {
+            editable = true, index = 2, beforeSegmentIndex = 1, afterSegmentIndex = nil,
+            beforeXmlPosition = "10.000 0.000 0.000"
+        }
+        local plan, planError = MPTFenceGateEditor.analyze(filename, entry, false, endPoint, gates[1])
+        assertTrue(plan ~= nil, "Current gate insertion analysis failed: " .. tostring(planError))
+        assertEqual(plan.gateStart, "8.000 0.000 0.000", "Current gate start is wrong")
+        assertEqual(plan.gateEnd, "10.000 0.000 0.000", "Current gate end is wrong")
+        local inserted, result = MPTFenceGateEditor.execute(toolkit, plan)
+        assertTrue(inserted, "Current gate insertion failed: " .. tostring(result))
+        assertEqual(result.gateSegmentIndex, 2, "Current gate segment index is wrong")
+        assertTrue(fileExists(result.backupFilename), "Current gate backup is missing")
+        table.insert(filesToDelete, result.backupFilename)
+
+        local verify = XMLFile.load("mptCurrentGateVerify", filename)
+        assertEqual(verify:getString("placeables.placeable(0).newFence.segment(0)#end"), "8.000 0.000 0.000", "Panel was not shortened")
+        assertEqual(verify:getString("placeables.placeable(0).newFence.segment(1)#id"), "GATE_2M", "Current gate id is wrong")
+        assertEqual(verify:getString("placeables.placeable(1).customData#value"), "unchanged", "Unrelated XML changed")
+        verify:delete()
+
+        local foreignGate = {
+            id = "FOREIGN_GATE", length = 2, currentDesign = false, sourceType = "mod",
+            modName = "FS25_ForeignFence", origin = "Mod: FS25_ForeignFence",
+            placeableFilename = "$moddir$FS25_ForeignFence/fence.xml"
+        }
+        local rejected = MPTFenceGateEditor.analyze(filename, entry, true, endPoint, foreignGate)
+        assertTrue(rejected == nil, "Husbandry fence accepted a foreign gate")
+        local startPoint = {
+            editable = true, index = 1, beforeSegmentIndex = nil, afterSegmentIndex = 1,
+            afterXmlPosition = "0.000 0.000 0.000"
+        }
+        local foreignPlan, foreignError = MPTFenceGateEditor.analyze(filename, entry, false, startPoint, foreignGate)
+        assertTrue(foreignPlan ~= nil, "Foreign gate insertion analysis failed: " .. tostring(foreignError))
+        local foreignInserted, foreignResult = MPTFenceGateEditor.execute(toolkit, foreignPlan)
+        assertTrue(foreignInserted, "Foreign gate insertion failed: " .. tostring(foreignResult))
+        assertTrue(not string.isNilOrWhitespace(foreignResult.selectedUniqueId), "Foreign gate uniqueId is missing")
+        assertTrue(fileExists(foreignResult.backupFilename), "Foreign gate backup is missing")
+        table.insert(filesToDelete, foreignResult.backupFilename)
+
+        verify = XMLFile.load("mptForeignGateVerify", filename)
+        assertEqual(verify:getString("placeables.placeable(0).newFence.segment(0)#start"), "2.000 0.000 0.000", "Foreign gate did not shorten the current fence")
+        assertEqual(verify:getString("placeables.placeable(2)#filename"), "$moddir$FS25_ForeignFence/fence.xml", "Foreign gate source is wrong")
+        assertEqual(verify:getString("placeables.placeable(2)#modName"), "FS25_ForeignFence", "Foreign gate modName is wrong")
+        assertEqual(verify:getString("placeables.placeable(2).newFence.segment(0)#id"), "FOREIGN_GATE", "Foreign gate id is wrong")
+        assertEqual(verify:getString("placeables.placeable(2).newFence.segment(0)#start"), "0.000 0.000 0.000", "Foreign gate start is wrong")
+        assertEqual(verify:getString("placeables.placeable(2).newFence.segment(0)#end"), "2.000 0.000 0.000", "Foreign gate end is wrong")
+        verify:delete()
+
+        local shortPoint = {
+            editable = true, index = 1, beforeSegmentIndex = nil, afterSegmentIndex = 1,
+            afterXmlPosition = "2.000 0.000 0.000"
+        }
+        local tooLarge = {id = "TOO_LARGE", length = 20, currentDesign = true}
+        local shortPlan = MPTFenceGateEditor.analyze(filename, entry, false, shortPoint, tooLarge)
+        assertTrue(shortPlan == nil, "Gate wider than the selected segment was accepted")
+    end)
+
+    toolkit.settings.placeablesConfigFilename = originalFilename
+    toolkit.settings.backupFolder = originalBackupFolder
+    toolkit.fenceGateCatalogCache = originalGateCatalogCache
     deleteTestFiles(filesToDelete)
     deleteTestFolder(backupFolder)
     if not ok then error(err, 0) end
@@ -4735,6 +4868,9 @@ function MPTTest:start()
     end)
     self:run("Fence control points insert and delete complete XML segments atomically", function()
         return self:testFenceSegmentJointEditing(toolkit)
+    end)
+    self:run("Fence gates are discovered and inserted atomically at selected points", function()
+        return self:testFenceGateInsertion(toolkit)
     end)
     self:run("Atomic XML transaction saves once and rolls back verification failures", function()
         return self:testAtomicXmlTransaction(toolkit)

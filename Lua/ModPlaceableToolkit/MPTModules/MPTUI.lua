@@ -667,6 +667,7 @@ function MPTUI:buildWindow()
     addButtonGroup("Fence Editing", MPTUI.BUTTON_GROUP_COLORS.fence, {
         {label = "Update Fence Preview", callback = function() owner:updateSelectedFencePreviewFromUI() end},
         {label = "Insert Segment at Point", callback = function() owner:editSelectedFencePointFromUI("insert") end},
+        {label = "Insert Gate at Point", callback = function() owner:insertGateAtSelectedPointFromUI() end},
         {label = "Delete Segment at Point", callback = function() owner:editSelectedFencePointFromUI("delete") end}
     }, BorderDirection.BOTTOM)
     local function addOptionalBooleanGroup(title, checkboxField, setCallback, deleteCallback)

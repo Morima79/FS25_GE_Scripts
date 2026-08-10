@@ -1698,6 +1698,39 @@ Ergebnis:
 
 ________________________________________________________________________________
 
+## T68 – Gates an selektierten Zaunpunkten einfügen
+
+Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+- [x] Einen normalen Basegame-Zaun mit Gate-Definition laden, einen editierbaren Startpunkt auswählen und `Insert Gate at Point` öffnen. Die Liste enthält Tore des aktuellen Designs und kennzeichnet sie mit `Current fence`.
+- [ ] Prüfen, dass zusätzlich Tore anderer Basegame- und Map-Zäune sowie aus dem konfigurierten `Extracted Mod Folder` erscheinen. Jede Zeile zeigt Herkunft, Gate-ID, Breite und Zaunname; doppelte Einträge erscheinen nur einmal.
+- [x] Den Dialog mit `Cancel` und über `X` schliessen. XML, Vorschauen und Auswahl bleiben unverändert.
+- [ ] Ein Tor des aktuellen Designs am Startpunkt einfügen. Das Tor beginnt am selektierten Punkt, besitzt exakt seine definierte Breite, verkürzt das folgende Segment und wird danach in Toolkit-Tree sowie Scenegraph ausgewählt.
+- [ ] Dasselbe an einem inneren Joint und an einem Endpunkt prüfen. Das Tor endet jeweils am selektierten Punkt und ersetzt das Ende des vorherigen Segments.
+- [ ] Ein fremdes Basegame- oder Map-Tor auswählen. Der ursprüngliche Zaun wird korrekt verkürzt; das Tor erscheint deckungsgleich als eigenes Einsegment-Fence-Placeable mit neuer eindeutiger `uniqueId` und bleibt auswählbar.
+- [ ] Ein Tor aus einem extrahierten Mod einfügen. Die fremde Fence-Datei wird über `$moddir$<Modname>/...` referenziert und die fehlende Mod-Abhängigkeit genau einmal ergänzt.
+- [ ] An einem Stallzaun `Insert Gate at Point` öffnen. Es erscheinen ausschliesslich Tore der eigenen Stallzaun-Fence-Definition; fremde Basegame-, Map- und Mod-Tore werden nicht angeboten.
+- [ ] Ein zu breites Tor, einen Gate-Punkt, einen gesperrten Punkt und einen Punkt mit ungespeicherten Änderungen prüfen. Jede Aktion wird ohne XML-Teiländerung verständlich abgelehnt.
+- [ ] Den Gate-Dialog öffnen, danach die Scenegraph-Auswahl ändern und erst dann `Insert` ausführen. Die Aktion wird ohne XML-Änderung abgebrochen.
+- [ ] An einer unbeteiligten Vorschau eine ungespeicherte Änderung offen lassen und danach ein Gate einfügen. Die fremde Vorschauänderung und ihr Preview-Node bleiben erhalten.
+- [ ] Backup, XML-Diff, neue Gate-ID, Koordinaten, unbekannte Daten der gekürzten Segmente, Auswahlwiederherstellung und gegebenenfalls Dependency-Diff prüfen. Anschliessend `Reload XML Data` und Map-Save ausführen.
+- [ ] `Lua/Testing/Test.lua` nach einem vollständigen Toolkit- oder GE-Neustart ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
+- [ ] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
+
+Ergebnis:
+
+- Noch offen. Statische Referenz- und Diff-Prüfungen ersetzen die reale Gate-, Dialog-, Quellen- und Reload-Abnahme nicht.
+- Die ersten drei Testkarte A-Tests vom 2026-08-10 brachen vor dem Auswahldialog in `Utils.getFilename` ab. Der Smoke-Test reproduzierte den Fehler mit `36 bestanden, 1 fehlgeschlagen, 0 übersprungen`. Da GIANTS `$dataS` in diesem späteren GE-Callback auch mit explizitem `baseDir` nicht zuverlässig auflöste, verwendet der Gate-Katalog `Utils.getFilename` nicht mehr. `$dataS`, `$data`, `$mapdir$`, absolute und relative StoreItem-Pfade werden nun deterministisch mit dem beim Toolkit-Start gesicherten Basisverzeichnis zusammengesetzt; der Nachtest benötigt erneut einen vollständigen Toolkit-Neustart.
+- Beim anschliessenden Skriptneustart wurden `XMLFile`, `XMLManager` und `Files` in derselben GE-Lua-Sitzung erneut ausgeführt. Diese GIANTS-Module brachen beim zweiten `source`-Aufruf ab und hinterliessen unter anderem `XMLFile.loadIfExists` undefiniert, weshalb das Toolkit nicht mehr startete. Toolkit und Smoke-Test überspringen diese drei Includes nun, sobald die Module bereits geladen sind. Die beschädigte laufende Lua-Sitzung benötigt einmalig einen vollständigen GE-Prozessneustart.
+- Nach dem vollständigen GE-Neustart öffnete das Toolkit wieder und lud die Karte samt Vorschauen fehlerfrei. Die Gate-Suche brach danach beim rekursiven Öffnen einer fremden Placeable-XML mit `parentFile` in `XMLFile.initInheritance` ab, weil GIANTS intern erneut `Utils.getFilename` ohne Basisverzeichnis aufrief. Fence-Kandidaten werden deshalb nun über native XML-Handles auf direkte Gate-Segmente geprüft; Placeable-Vererbung einer unbeteiligten XML wird bei der Katalogsuche nicht mehr initialisiert.
+- Der folgende Testkarte A-Nachtest erreichte erstmals das erfolgreiche native Lesen des aktuellen Fence, brach danach jedoch bei der Freigabe des Handles ab: `deleteXMLFile` existiert in dieser GE-Lua-Umgebung nicht. Der Katalog verwendet nun wie die übrigen nativen XML-Pfade den zentralen und bereits bewährten `MPTXmlTransaction.closeXml`-Helfer.
+- Der nächste Nachtest lief danach mehrere Sekunden bis zur rekursiven Map-Suche weiter. Dort zeigte sich, dass `Files.getFilesRecursive` in GE strukturierte Einträge mit `path`, `filename` und `isDirectory` statt Stringpfaden liefert. Beide rekursiven Katalogpfade normalisieren nun diese Einträge, überspringen Verzeichnisse und verarbeiten ausschliesslich den vollständigen `path` einer XML-Datei.
+- Der folgende Testkarte A-Lauf fügte erstmals erfolgreich `GATE_4m` des aktuellen `fence11`-Designs mit exakt 4,00 m XML-Breite ein. Der neue Gate-Node wurde danach jedoch nicht stabil selektiert, weil der zuvor ausgewählte und beim Neuaufbau gelöschte Fencepoint noch eine verzögerte Auswahländerung auslöste. Der Gate-Pfad leert und sperrt die Auswahl nun während des Neuaufbaus analog zur bereits abgenommenen Segmentbearbeitung.
+- Ein zweiter erfolgreicher Lauf fügte `GATE_postGate` aus dem aktuellen Basegame-`fence05` ein. Die sichtbare Breite von nur 0,30 m entspricht sowohl der originalen GIANTS-Definition `length="0.3"` als auch den geschriebenen Start-/Endkoordinaten und ist kein Skalierungs- oder Berechnungsfehler. Das technisch als `FenceGate` klassifizierte Pfostenelement bleibt mit seiner im Dialog sichtbaren Breite in der Auswahl.
+- Der abschliessende Smoke-Test vom 2026-08-10 endete mit `36 bestanden, 1 fehlgeschlagen, 0 übersprungen`. Offen ist das Fixture `Fence gates are discovered and inserted atomically at selected points`: Beim Erstellen des XML-Backups meldet es `Could not copy source XML: nil`. Dieser Testfehler sowie der reale Nachtest der korrigierten Gate-Auswahl werden im nächsten Lauf fortgesetzt.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
