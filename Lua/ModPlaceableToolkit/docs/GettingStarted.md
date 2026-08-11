@@ -1,0 +1,261 @@
+# Erste Schritte mit dem ModPlaceableToolkit
+
+Das **ModPlaceableToolkit** erweitert das GIANTS Placeable Toolkit für den **GIANTS Editor (FS25)**. Es unterstützt Dich dabei, Placeables einer Map zu laden, zu positionieren, zu prüfen und kontrolliert mit der `placeables.xml` zu synchronisieren.
+
+Dieses Kapitel beschreibt den grundlegenden Einstieg. Weiterführende Funktionen wie Preplaced-Placeables, Zaunbearbeitung, Savegame-Import, Validierung und Debug-Funktionen werden in separaten Dokumenten beschrieben.
+
+## Voraussetzungen
+
+Für die Verwendung benötigst Du:
+
+- Farming Simulator 25,
+- eine passende Version des GIANTS Editors,
+- eine Map, die Du im GIANTS Editor bearbeiten kannst,
+- Zugriff auf die zur Map gehörende `placeables.xml`,
+- für Mod-Placeables einen gemeinsamen Ordner mit entpackten Mods.
+
+Empfohlen wird zusätzlich eine Versionsverwaltung mit Git oder mindestens eine regelmässige Sicherung der Map-Dateien.
+
+> Das Toolkit erstellt vor schreibenden Änderungen an der `placeables.xml` automatisch ein Backup. Eine Versionsverwaltung ersetzt dies trotzdem nicht.
+
+## Installation
+
+Kopiere den vollständigen Ordner `ModPlaceableToolkit` in den Script-Ordner des GIANTS Editors.
+
+Die Verzeichnisstruktur muss erhalten bleiben:
+
+```text
+ModPlaceableToolkit/
+├─ ModPlaceableToolkit.lua
+└─ MPTModules/
+   └─ ...
+```
+
+`ModPlaceableToolkit.lua` lädt die benötigten Module aus `MPTModules`. Einzelne Dateien sollten deshalb nicht getrennt installiert oder verschoben werden.
+
+## Toolkit öffnen
+
+1. Öffne Deine Map im GIANTS Editor.
+2. Starte `ModPlaceableToolkit.lua` über das Script-Menü des Editors.
+3. Das Toolkit-Fenster wird geöffnet.
+
+Beim ersten Start für eine Map müssen die wichtigsten Pfade einmalig eingerichtet werden. Diese Einstellungen werden danach mapbezogen gespeichert und beim erneuten Öffnen der Map wiederhergestellt.
+
+## Grundlegende Map-Konfiguration
+
+Für den normalen Betrieb sind insbesondere drei Pfade relevant:
+
+- **Placeables XML**
+- **Extracted Mod Folder**
+- **Backup Folder**
+
+Je nach verwendeter Funktion kann zusätzlich die `modDesc.xml` der Map benötigt werden.
+
+### Placeables XML
+
+Wähle die `placeables.xml`, die zur aktuell geöffneten Map gehört.
+
+Beispiel:
+
+```text
+FS25_MyMap/
+├─ map/
+│  └─ map.i3d
+├─ config/
+│  └─ placeables.xml
+└─ modDesc.xml
+```
+
+Die tatsächliche Verzeichnisstruktur kann je nach Map abweichen. Entscheidend ist, dass die ausgewählte Datei die von der Map verwendete Placeable-Konfiguration ist.
+
+> Verwende hier **nicht** die `placeables.xml` eines Savegames. Der Savegame-Import ist ein eigener Workflow.
+
+### Extracted Mod Folder
+
+Für Mod-Placeables benötigt das Toolkit Zugriff auf die entpackten Mod-Dateien.
+
+Wähle als **Extracted Mod Folder** den gemeinsamen Root-Ordner, der die einzelnen entpackten Mods enthält.
+
+Beispiel:
+
+```text
+D:/FS25/ExtractedMods/
+├─ FS25_MachineBarn/
+│  └─ ...
+├─ FS25_FarmBuildings/
+│  └─ ...
+└─ FS25_OtherMod/
+   └─ ...
+```
+
+Die Einstellung muss also auf
+
+```text
+D:/FS25/ExtractedMods/
+```
+
+zeigen und **nicht** direkt auf
+
+```text
+D:/FS25/ExtractedMods/FS25_MachineBarn/
+```
+
+Innerhalb eines Mod-Ordners können die eigentlichen Placeable-XML-Dateien beliebig tiefer liegen, beispielsweise:
+
+```text
+D:/FS25/ExtractedMods/FS25_MachineBarn/placeables/machineBarn.xml
+```
+
+### Backup Folder
+
+Vor dem Schreiben in die `placeables.xml` erstellt das Toolkit automatisch ein Backup.
+
+Mit **Backup Folder** kannst Du festlegen, wo diese Sicherungen gespeichert werden.
+
+Ist kein eigener Backup-Ordner konfiguriert, verwendet das Toolkit das Verzeichnis der aktiven `placeables.xml`.
+
+Die Backup-Dateien folgen diesem Schema:
+
+```text
+placeables_bak_<timestamp>.xml
+```
+
+Pro Backup-Ordner werden die neuesten Toolkit-Backups aufbewahrt; ältere Toolkit-Backups werden automatisch bereinigt.
+
+## Erster Arbeitsablauf: Vorhandene Placeables laden
+
+Nach der Grundkonfiguration kannst Du die Placeables der Map in das Toolkit laden.
+
+1. Prüfe, dass die richtige **Placeables XML** ausgewählt ist.
+2. Lade beziehungsweise aktualisiere die XML-Daten im Toolkit.
+3. Das Toolkit liest die vorhandenen Einträge der `placeables.xml` ein und klassifiziert sie nach ihrer Herkunft.
+4. Wähle den gewünschten Eintrag in der Placeable-Liste beziehungsweise im Toolkit-Tree aus.
+5. Lade die zugehörige Vorschau, sofern für diesen Eintrag noch keine passende Darstellung im Scenegraph vorhanden ist.
+
+Temporär geladene Vorschauen werden unter folgendem Root im Scenegraph verwaltet:
+
+```text
+ModPlaceableToolkit_Temporary
+```
+
+Mod-Vorschauen werden darunter nach Mod gruppiert, beispielsweise:
+
+```text
+ModPlaceableToolkit_Temporary
+└─ Mods
+   └─ FS25_MachineBarn
+      └─ mptPreview_machineBarn
+```
+
+Diese Vorschauen dienen der Bearbeitung und gehören nicht dauerhaft zur Map.
+
+## Ein Placeable positionieren
+
+Wenn eine Vorschau geladen ist:
+
+1. Wähle das Placeable im Toolkit oder den zugehörigen Preview-Node im Scenegraph aus.
+2. Verschiebe oder rotiere das Objekt mit den normalen Werkzeugen des GIANTS Editors.
+3. Kontrolliere die Position in der 3D-Ansicht.
+
+Bei normalen Placeable-Vorschauen werden Position und Rotation beim Speichern mit dem zugeordneten Eintrag der `placeables.xml` abgeglichen.
+
+> Echte Preplaced-Placeables werden anders behandelt. Ihr Scenegraph-Transform gehört zur Map-I3D und wird nicht wie ein normaler Preview-Transform in die `placeables.xml` zurückgeschrieben.
+
+## Änderungen speichern
+
+Für das Speichern stehen zwei grundlegende Varianten zur Verfügung.
+
+### Save Selected Changes
+
+Verwende **Save Selected Changes**, wenn Du gezielt den aktuell ausgewählten Eintrag speichern möchtest.
+
+Das Toolkit:
+
+1. ermittelt den zugehörigen Eintrag in der `placeables.xml`,
+2. prüft die unterstützten Änderungen,
+3. erstellt bei Bedarf ein Backup,
+4. schreibt die freigegebenen Änderungen in die XML-Datei.
+
+Wenn keine relevante Änderung erkannt wurde, wird die XML nicht unnötig geändert.
+
+### Save All Changes
+
+Verwende **Save All Changes**, wenn mehrere Placeables oder Fencepoints bearbeitet wurden.
+
+Das Toolkit sucht nach allen erkannten Änderungen und speichert sie gemeinsam. Dadurch musst Du nicht jeden Eintrag einzeln auswählen und speichern.
+
+Auch hier wird vor dem eigentlichen Schreibvorgang ein Backup erstellt.
+
+## Neues Mod-Placeable hinzufügen
+
+Ein typischer nächster Schritt ist das Hinzufügen eines Placeables aus einem entpackten Mod.
+
+1. Stelle sicher, dass der Mod unterhalb des konfigurierten **Extracted Mod Folder** entpackt vorliegt.
+2. Wähle im Toolkit **Add Mod Placeable**.
+3. Wähle die gewünschte Placeable-XML des Mods aus.
+4. Das Toolkit legt den neuen Eintrag in der Map-`placeables.xml` an und lädt eine temporäre Vorschau in den Scenegraph.
+5. Positioniere und rotiere die Vorschau im GIANTS Editor.
+6. Speichere spätere Änderungen mit **Save Selected Changes** oder **Save All Changes**.
+
+Beispielstruktur:
+
+```text
+ExtractedMods/
+└─ FS25_MachineBarn/
+   └─ placeables/
+      └─ machineBarn.xml
+```
+
+Das Toolkit verwendet die XML-Datei des Placeables, um die zugehörige I3D-Datei zu ermitteln und als Vorschau zu laden.
+
+## Änderungen kontrollieren
+
+Nach einem Schreibvorgang solltest Du insbesondere bei grösseren Änderungen kontrollieren:
+
+- ob die gewünschte Position und Rotation in der `placeables.xml` gespeichert wurden,
+- ob keine unbeabsichtigten Einträge verändert wurden,
+- ob das Backup erfolgreich angelegt wurde,
+- ob der GIANTS Editor beziehungsweise das Toolkit Fehler oder Warnungen gemeldet hat.
+
+Bei Verwendung von Git empfiehlt sich zusätzlich ein Diff der geänderten `placeables.xml`.
+
+Das Toolkit versucht bestehende XML-Inhalte möglichst gezielt zu ändern. Unbekannte Attribute und vorhandene Sub-Elemente sollen bei normalen Aktualisierungen erhalten bleiben. Durch den GIANTS-XML-Writer können sich jedoch Formatierung, Leerzeilen oder die Darstellung der Datei ändern.
+
+## Temporäre Vorschauen entfernen
+
+Temporäre Preview-Nodes werden nur für die Arbeit im GIANTS Editor benötigt.
+
+Mit **Clear All Previews** kannst Du die vom Toolkit erzeugten temporären Vorschauen wieder entfernen.
+
+Echte Preplaced-Placeables werden dadurch nicht entfernt.
+
+Vor der Veröffentlichung einer Map empfiehlt es sich, temporäre Vorschauen zu entfernen und die Map-Dateien anschliessend nochmals zu kontrollieren.
+
+## Typischer Kurzablauf
+
+Für die meisten einfachen Arbeiten reicht folgender Ablauf:
+
+1. Map im GIANTS Editor öffnen.
+2. ModPlaceableToolkit starten.
+3. `placeables.xml` prüfen beziehungsweise auswählen.
+4. **Extracted Mod Folder** prüfen.
+5. Gewünschtes Placeable laden oder hinzufügen.
+6. Placeable im Scenegraph positionieren.
+7. **Save Selected Changes** oder **Save All Changes** ausführen.
+8. Ergebnis und Backup kontrollieren.
+9. Temporäre Vorschauen bei Bedarf mit **Clear All Previews** entfernen.
+10. Map speichern und Änderungen in Git prüfen.
+
+## Nächste Schritte
+
+Nach diesem Einstieg sind insbesondere folgende Themen relevant:
+
+- Benutzeroberfläche und Bedienelemente,
+- Arbeiten mit Preplaced-Placeables,
+- Placeables konvertieren,
+- Zäune und Stallzäune bearbeiten,
+- Savegame-Placeables importieren,
+- Validierung und Dependency-Prüfung,
+- Fehlerdiagnose und Debug-Funktionen.
+
+Diese Themen werden in den weiterführenden Kapiteln der Benutzerdokumentation beschrieben.
