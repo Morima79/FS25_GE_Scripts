@@ -1,0 +1,325 @@
+# Zaunzug-Modell für Zaunvorschauen
+
+## Status und Ziel
+
+Dieses Dokument beschreibt das Zielmodell für normale Zäune und Stallzäune im ModPlaceableToolkit. Es ersetzt die Annahme, dass alle Segmentseiten an derselben räumlichen Position automatisch einen gemeinsamen Kontrollpunkt bilden.
+
+Das Modell soll insbesondere folgende Fälle sicher behandeln:
+
+- mehrere unabhängige Zaunzüge mit identischen Endpunktkoordinaten,
+- `start/start`- und `end/end`-Berührungen,
+- echte Verzweigungen mit drei oder mehr Segmentseiten,
+- vollständig oder teilweise überlagerte Zaunsegmente,
+- Gates, die auf einem normalen Zaunsegment liegen,
+- gezieltes Verschieben eines einzelnen Zaunzugs zum Auflösen einer Überlagerung,
+- späteres Zusammenführen kompatibler Zaunzüge.
+
+Die zugrunde liegende Regel lautet:
+
+> Räumliche Übereinstimmung ist ein Hinweis auf eine mögliche Verbindung, aber kein Beweis für eine gemeinsame logische Topologie.
+
+## Begriffe
+
+### Segment
+
+Ein Segment ist ein einzelner XML-Eintrag mit `start`, `end` und `id`. Ein Gate ist ebenfalls ein Segment, besitzt aber zusätzliche Regeln für starre Bewegung, Breite, Neigung und Skalierung.
+
+### Segmentseite
+
+Jedes Segment besitzt genau zwei gerichtete Seiten:
+
+- `start`
+- `end`
+
+Die Seite bleibt auch dann erhalten, wenn ihre Koordinaten mit anderen Segmentseiten übereinstimmen.
+
+### Räumlicher Kontakt
+
+Zwei oder mehr Segmentseiten bilden einen räumlichen Kontakt, wenn ihre Positionen innerhalb der Topologietoleranz liegen. Der bestehende Richtwert von `1 cm` dient nur zur Erkennung möglicher Kontakte. XML-Konfliktprüfung und Speicherung bleiben davon getrennt und verwenden weiterhin die gespeicherten Originalwerte beziehungsweise die vorhandene Millimeterpräzision.
+
+Ein räumlicher Kontakt erzeugt nicht automatisch einen gemeinsamen Kontrollpunkt.
+
+### Zaunzug
+
+Ein Zaunzug ist eine gerichtete, zusammenhängende Serie von Segmenten. Jedes Segment gehört innerhalb einer Zaunvorschau genau einem Zaunzug.
+
+Ein Zaunzug besitzt:
+
+- einen eigenen Preview-Root,
+- eigene Start-, Joint-, Gate- und Endpunkte,
+- eine eigene Auswahl im Toolkit-Tree,
+- eine unabhängige Ganzzugbewegung,
+- eine klar begrenzte Menge zugeordneter XML-Segmentseiten.
+
+### Joint
+
+Ein Joint ist ausschliesslich eine eindeutige Verbindung innerhalb desselben Zaunzugs. Er verbindet genau eine `end`-Seite mit genau einer `start`-Seite.
+
+Ein Joint darf beide zugehörigen XML-Seiten gemeinsam bewegen und atomar speichern. Er darf niemals Segmentseiten eines anderen Zaunzugs mitziehen.
+
+### Berührung und Verzweigung
+
+Eine Berührung liegt vor, wenn unabhängige Zaunzüge dieselbe Position verwenden. Dazu gehören insbesondere:
+
+- `start/start`,
+- `end/end`,
+- ein `start` oder `end` auf einem fremden Segment,
+- drei oder mehr Segmentseiten an derselben Position.
+
+Jede beteiligte Zaunzugseite behält ihren eigenen Kontrollpunkt. Die Punkte dürfen dieselben Koordinaten besitzen, bleiben aber unabhängig auswählbar und bewegbar.
+
+### Überlagerung
+
+Eine Überlagerung liegt vor, wenn sich Teile von mindestens zwei Zaunzügen dieselbe Strecke teilen. Eine Überlagerung ändert weder die Zaunzugzugehörigkeit noch die XML-Struktur. Sie beeinflusst nur Diagnose, Darstellung und Auswahlhilfe.
+
+## Grundregeln
+
+1. Räumliche Koordinaten allein dürfen Segmentseiten nicht verschmelzen.
+2. Nur eine eindeutige gerichtete `end → start`-Beziehung darf Segmente automatisch demselben Zaunzug zuordnen.
+3. `start/start` und `end/end` bilden immer Zaunzuggrenzen.
+4. Bei einer mehrdeutigen Verzweigung endet jeder beteiligte Zaunzug an seinem eigenen Kontrollpunkt.
+5. Ein Kontrollpunkt gehört genau einem Zaunzug.
+6. Ein Kontrollpunkt verändert ausschliesslich die XML-Seite oder die beiden Joint-Seiten seines eigenen Zaunzugs.
+7. Zwei deckungsgleiche Kontrollpunkte dürfen unabhängig voneinander verschoben werden.
+8. Ein Zaunzug kann als Ganzes verschoben werden, ohne andere Zaunzüge desselben Placeables zu verändern.
+9. Ein Gate bleibt eine starre Einheit. Seine Zaunzugzugehörigkeit darf seine Breiten-, Neigungs- und Skalierungsschutzregeln nicht abschwächen.
+10. Eine spätere Zusammenführung von Zaunzügen ist eine ausdrückliche Modellaktion und keine Nebenwirkung räumlicher Nähe.
+
+## Ermittlung der Zaunzüge
+
+### 1. Segmente und Originalseiten erfassen
+
+Für jedes Segment werden folgende Daten unverändert erfasst:
+
+- XML-Segmentindex,
+- Segment-ID,
+- originale `start`-Position,
+- originale `end`-Position,
+- Segmentklasse wie normales Zaunsegment oder Gate.
+
+Die XML-Reihenfolge allein ist keine verlässliche Aussage über die Topologie.
+
+### 2. Überlagerte Gates vorab erkennen
+
+Ein Gate, dessen beide Endpunkte auf demselben fremden normalen Segment liegen, wird als eigener überlagerter Zaunzug behandelt. Seine Endpunkte nehmen nicht an der automatischen Verbindungssuche des Trägersegments teil.
+
+Dadurch kann beispielsweise das normale `end → start`-Joint unter einem kleinen überlagerten Gate erhalten bleiben, ohne das Gate mit diesem Joint zu verschmelzen.
+
+### 3. Gerichtete Verbindungskandidaten bilden
+
+Eine automatische Verbindung kommt nur zwischen einer `end`-Seite und einer `start`-Seite innerhalb der Topologietoleranz infrage.
+
+Eine Verbindung ist eindeutig, wenn:
+
+- die `end`-Seite genau einen passenden `start`-Kandidaten besitzt,
+- die `start`-Seite genau einen passenden `end`-Kandidaten besitzt,
+- keine Seite bereits einem anderen automatischen Joint zugeordnet ist,
+- kein erkannter Überlagerungs- oder Gate-Sonderfall dagegen spricht.
+
+Nur dann werden beide Segmente demselben Zaunzug zugeordnet und erhalten einen gemeinsamen Joint.
+
+### 4. Grenzen beibehalten
+
+In allen anderen Fällen bleiben die Segmentseiten getrennt. Dies gilt auch dann, wenn ihre Koordinaten exakt identisch sind.
+
+Beispiele:
+
+- zwei `start`-Seiten: zwei Zaunzüge und zwei Startpunkte,
+- zwei `end`-Seiten: zwei Zaunzüge und zwei Endpunkte,
+- eine `end`-Seite mit zwei möglichen `start`-Seiten: drei getrennte Grenzpunkte,
+- ein Gate-Endpunkt auf einem fremden Zaunzug: unabhängige Punkte,
+- ungültige Koordinaten: sichtbarer gesperrter Diagnosepunkt, aber keine erfundene Verbindung.
+
+### 5. Maximale gerichtete Serien bilden
+
+Aus den eindeutigen automatischen Joints werden maximale gerichtete Ketten gebildet. Jede Kette wird zu einem Zaunzug. Nicht verbundene Einzelsegmente bilden jeweils einen eigenen Zaunzug.
+
+Die resultierende Reihenfolge ist eine reine Cache- und Darstellungsreihenfolge. Die XML-Segmentindizes bleiben unverändert.
+
+## Kontrollpunkte
+
+Jeder Zaunzug erzeugt seine Kontrollpunkte unabhängig von allen anderen Zaunzügen:
+
+- `start`: eine XML-`start`-Seite am Beginn des Zaunzugs,
+- `joint`: eine eindeutige `end → start`-Verbindung innerhalb des Zaunzugs,
+- `end`: eine XML-`end`-Seite am Ende des Zaunzugs,
+- `gate`: die vollständige starre Gate-Einheit innerhalb oder als einziger Inhalt eines Zaunzugs,
+- `locked`: nur bei ungültigen Daten oder ausdrücklich nicht unterstützten Transformationen.
+
+Mehrere Kontrollpunkte dürfen dieselbe Weltposition besitzen. Sie werden nicht wegen der Koordinaten zusammengelegt oder gesperrt.
+
+Beim Speichern gilt:
+
+- ein Start- oder Endpunkt schreibt genau eine XML-Segmentseite,
+- ein Joint schreibt genau zwei Seiten desselben Zaunzugs,
+- ein Gate schreibt seine beiden eigenen Seiten und gegebenenfalls die eindeutig innerhalb desselben Zaunzugs angeschlossenen Nachbarseiten,
+- keine Aktion schreibt eine nur räumlich berührende Seite eines anderen Zaunzugs.
+
+## Ganzzugbewegung
+
+Jeder Zaunzug erhält unterhalb der Fence-Vorschau einen eigenen Root. Eine Transformation dieses Roots verschiebt beziehungsweise dreht nur die Segmente und Kontrollpunkte dieses Zaunzugs.
+
+Erlaubt sind:
+
+- Translation,
+- Y-Rotation,
+- die bestehenden automatischen Korrekturen unzulässiger X-/Z-Neigungen.
+
+Skalierung bleibt unzulässig. Gate-Regeln bleiben erhalten.
+
+Eine weiterhin angebotene Ganzzaunbewegung des übergeordneten Fence-Roots darf alle Zaunzüge gemeinsam bewegen. Sie ist von der neuen Ganzzugbewegung klar zu unterscheiden.
+
+## Toolkit-Tree und Scenegraph
+
+Die Zaunzüge werden als eigene Gruppen dargestellt. Ein mögliches Schema ist:
+
+```text
+placeable_052
+└─ newFence
+   ├─ fenceSeries_001
+   │  ├─ fencePoint_001_start
+   │  ├─ fencePoint_002_joint
+   │  └─ fencePoint_003_end
+   ├─ fenceSeries_002
+   │  ├─ gate_034
+   │  └─ fencePoint_002_end
+   └─ fenceSeries_003
+      └─ gate_038
+```
+
+Die endgültige sichtbare Bezeichnung kann deutsch als `Zaunzug 001` oder technisch als `fenceSeries_001` erfolgen. Die interne Identität darf nicht von einer veränderlichen laufenden Tree-Position abhängen, sondern muss aus stabilen Segmentzuordnungen wiederherstellbar sein.
+
+Die Gruppierung löst insbesondere die Auswahl mehrerer deckungsgleicher Kontrollpunkte: Auch wenn sie im Viewport am selben Ort liegen, bleiben sie im Toolkit-Tree einzeln erreichbar. Die Auswahl muss in beiden Richtungen zwischen Toolkit-Tree und Scenegraph eindeutig synchronisiert werden.
+
+## Darstellung von Überlagerungen
+
+Gelb bleibt der GE-Standardauswahl vorbehalten und wird nicht als normale Zaunfarbe verwendet.
+
+Darstellungsregeln:
+
+- nicht überlagerte Zaunabschnitte bleiben cyan,
+- nur überlagerte Abschnitte erhalten pro beteiligtem Zaunzug eine unterscheidbare Zusatzfarbe,
+- geeignete Zusatzfarben sind beispielsweise Magenta, Orange-Rot, Grün und Violett,
+- die Farbzuordnung bleibt während eines Preview-Laufs stabil,
+- unterschiedliche Breiten oder Höhen der Debug-Umrandungen halten vollständig deckungsgleiche Abschnitte gleichzeitig sichtbar,
+- die GE-Auswahlfarbe muss sich klar von allen normalen Darstellungsfarben unterscheiden.
+
+Die Farbe kennzeichnet die Zaunzugzugehörigkeit, verändert aber weder Auswahl noch Topologie.
+
+## Optionales Zusammenführen kompatibler Zaunzüge
+
+Das sichere Grundmodell hält getrennte Zaunzüge zunächst getrennt. Darauf kann später eine ausdrückliche Aktion `Merge Fence Series` beziehungsweise `Zaunzüge verbinden` aufbauen.
+
+Ein Zusammenführungskandidat liegt vor, wenn mindestens folgende Bedingungen erfüllt sind:
+
+- ein Endpunkt des ersten Zaunzugs trifft innerhalb der Topologietoleranz auf einen Startpunkt des zweiten Zaunzugs,
+- die lokalen Segmentrichtungen zeigen in dieselbe Fortsetzungsrichtung,
+- beide Zaunzüge gehören zum selben Fence-Placeable und zur kompatiblen Fence-Definition,
+- die Verbindung erzeugt keine Verzweigung oder Schleife mit unklarer Richtung,
+- keine ungespeicherten oder extern geänderten Koordinaten verhindern eine sichere Transaktion,
+- Gate- und Stallzaunregeln bleiben erfüllt.
+
+Das Zusammenführen bedeutet zunächst eine logische Vereinigung zu einem Zaunzug. Es löscht keine Segmente und fasst keine XML-Segmente geometrisch zusammen. Eine spätere Segmentvereinfachung wäre eine separate Funktion.
+
+Empfohlener Ausbau:
+
+1. kompatible Kandidaten nur erkennen und im Toolkit anzeigen,
+2. Zusammenführung ausschliesslich nach einer ausdrücklichen Benutzeraktion durchführen,
+3. Ergebnis vor dem Speichern als Vorschau zeigen,
+4. beide ursprünglichen Zaunzüge bei Abbruch unverändert erhalten,
+5. eine automatische Zusammenführung erst nach ausreichender Real-Map-Abnahme erwägen.
+
+Die genaue Winkeltoleranz für dieselbe Fortsetzungsrichtung bleibt eine Implementierungsentscheidung. Sie darf nicht mit der Positionstoleranz vermischt werden und muss anhand realer Maps geprüft werden.
+
+## Strukturaktionen
+
+`Insert Segment`, `Delete Segment` und `Insert Gate` arbeiten immer innerhalb des ausgewählten Zaunzugs.
+
+- An einem normalen Start- oder Endpunkt betrifft die Aktion nur dessen Zaunzug.
+- An einem Joint betrifft die Aktion nur die beiden innerhalb dieses Zaunzugs verbundenen Seiten.
+- Räumlich deckungsgleiche Punkte anderer Zaunzüge bleiben unverändert.
+- Eine Verbindung zweier Zaunzüge erfolgt nicht indirekt über eine Einfügeaktion, sondern über die eigene Zusammenführungsfunktion.
+
+## Mindenerwald-Referenzfälle
+
+### Kleines Gate 38
+
+Beim kleinen Gate 38 liegen drei XML-Seiten an derselben Position. Das Gate liegt zusätzlich auf einem Teil des normalen Segments 36.
+
+Erwartetes Modell:
+
+- Das überlagerte Gate 38 bildet einen eigenen Zaunzug.
+- Seine Gatepunkte werden nicht mit den Punkten des Trägerzauns verschmolzen.
+- Segment 36 und das passend gerichtete Folgesegment dürfen innerhalb ihres normalen Zaunzugs einen Joint bilden, sofern die Gate-Überlagerung als unabhängiger Zug ausgeschlossen wurde und die Verbindung danach eindeutig ist.
+- Gate und normaler Joint bleiben unabhängig auswählbar und bewegbar.
+- Beim Verschieben des Gates verändert sich das Trägersegment nicht.
+
+### Grosses Gate 34
+
+Gate 34 und Segment 36 besitzen am gemeinsamen Ort eine `start/start`-Berührung.
+
+Erwartetes Modell:
+
+- Beide Startseiten gehören nicht automatisch zu demselben Kontrollpunkt.
+- Jede Seite bleibt Teil ihres eigenen Zaunzugs.
+- Eine Bewegung des Gates oder seines Zaunzugs zieht Segment 36 nicht mit.
+- Eine eindeutige `end → start`-Fortsetzung an der anderen Gate-Seite darf innerhalb des Gate-Zaunzugs bestehen bleiben.
+
+### Echte Verzweigung
+
+Treffen drei normale Zaunzugseiten an derselben Position zusammen und ist keine eindeutige gegenseitige `end → start`-Zuordnung möglich, bleiben alle beteiligten Grenzpunkte getrennt und bewegbar. Sie werden nicht als ein gemeinsamer gesperrter Punkt dargestellt.
+
+## Migration vom bisherigen Punktmodell
+
+Folgende bereits begonnene Arbeiten bleiben fachlich verwendbar:
+
+- Erkennung und farbliche Darstellung überlagerter Abschnitte,
+- unterschiedliche Umrandungsbreiten für deckungsgleiche Geometrie,
+- stabilisierte Auswahl eines neu aufgebauten Gates,
+- Gate-Schutz für Breite, Skalierung und X-/Z-Neigung,
+- atomare XML-Transaktionen und exakte Konfliktprüfung.
+
+Folgende Ansätze werden durch dieses Modell ersetzt:
+
+- ein gemeinsamer Kontrollpunkt für `start/start`,
+- ein gemeinsamer Kontrollpunkt für `end/end`,
+- vollständige Sperre aller Seiten einer echten Dreiweg-Verzweigung,
+- atomare Mehrseiten-Speicherung über Zaunzuggrenzen hinweg,
+- die Annahme, dass ein räumlicher Cluster genau einem logischen Punkt entspricht.
+
+## Abnahmekriterien
+
+### Synthetische Tests
+
+- Eine eindeutige `end → start`-Kette bildet einen Zaunzug mit einem gemeinsamen Joint.
+- `start/start` erzeugt zwei unabhängig bewegliche Startpunkte.
+- `end/end` erzeugt zwei unabhängig bewegliche Endpunkte.
+- Eine mehrdeutige Dreiweg-Verzweigung erzeugt getrennte bewegliche Grenzpunkte.
+- Ein enthaltenes Gate bildet einen eigenen Zaunzug und verändert beim Verschieben sein Trägersegment nicht.
+- Die Ganzzugbewegung verändert ausschliesslich die XML-Seiten des ausgewählten Zaunzugs.
+- Eine Ganzzaunbewegung verändert weiterhin alle Zaunzüge gemeinsam.
+- Speichern, Reload und Konflikterkennung erhalten die Zaunzuggrenzen.
+- Zulässige und unzulässige Zusammenführungskandidaten werden eindeutig unterschieden.
+
+### Reale GE-Abnahme
+
+- Mindenerwald `placeable:52` zeigt Gate 38 und den normalen Trägerzaun als getrennte Zaunzüge.
+- Gate 34 und Segment 36 besitzen an der `start/start`-Position getrennte Punkte.
+- Jeder deckungsgleiche Punkt ist über den Toolkit-Tree gezielt auswählbar.
+- Auswahl im Toolkit-Tree und Scenegraph bleibt in beide Richtungen eindeutig.
+- Jeder Zaunzug lässt sich unabhängig verschieben und um Y drehen.
+- Überlagerungen lassen sich durch Verschieben eines einzelnen Zaunzugs auflösen.
+- Die Farbdarstellung verwendet kein Gelb und zeigt deckungsgleiche Abschnitte unterscheidbar.
+- `Save Selected Changes`, `Save All Changes`, `Reload XML Data` und Map-Save verändern keine unbeteiligten Zaunzüge.
+- Der Test erfolgt nach einem vollständigen Toolkit- oder GE-Neustart; `Reload XML Data` allein gilt nicht als Lua-Neustart.
+
+## Offene Entscheidungen
+
+- Sichtbare Bezeichnung `Zaunzug` oder `Fence Series`.
+- Stabile interne Serien-ID und Verhalten nach Segment-Einfügen oder -Löschen.
+- Genaue Winkeltoleranz für Zusammenführungskandidaten.
+- Endgültige Farbpalette ohne Gelb.
+- Bedienung der Ganzzugbewegung im Toolkit-Tree und Scenegraph.
+- Ob kompatible Zaunzüge zunächst nur vorgeschlagen oder bereits manuell zusammengeführt werden können.
+
+Bis diese Punkte entschieden und real getestet sind, darf keine automatische Zusammenführung XML-Daten oder Zaunzugzugehörigkeiten verändern.
