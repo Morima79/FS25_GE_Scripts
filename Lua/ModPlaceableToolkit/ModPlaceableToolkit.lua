@@ -204,6 +204,8 @@ local function initializeToolkitState(self, isHeadless)
     self.previewNodesByRuntimeKey = {}
     self.modNames = {}
     self.validationIssues = {}
+    self.pendingScenegraphSelectionNode = nil
+    self.pendingScenegraphSelectionFrames = 0
 end
 
 local function getDefaultMapSetting(settingName)
@@ -1591,6 +1593,17 @@ function ModPlaceableToolkit:selectScenegraphNodeFromUI(node)
     return true
 end
 
+function ModPlaceableToolkit:queueScenegraphNodeSelection(node)
+    if node == nil or node == 0 or not entityExists(node) then
+        self:setUIError("Scenegraph selection failed: node is not available")
+        return false
+    end
+
+    self.pendingScenegraphSelectionNode = node
+    self.pendingScenegraphSelectionFrames = 2
+    return true
+end
+
 function ModPlaceableToolkit:getToolkitSelectionTarget(node)
     local currentNode = node
     local depth = 0
@@ -1647,6 +1660,24 @@ end
 function ModPlaceableToolkit:updateSelectionFromScenegraph()
     if self.syncingSelectionFromToolkit or self.rebuildingPreviews or self.ui == nil or self.ui.rebuildingWidgets then
         return
+    end
+
+    local pendingNode = self.pendingScenegraphSelectionNode
+    if pendingNode ~= nil then
+        if pendingNode == 0 or not entityExists(pendingNode) then
+            self.pendingScenegraphSelectionNode = nil
+            self.pendingScenegraphSelectionFrames = 0
+        else
+            local selectionMatches = getNumSelected() == 1 and getSelection(0) == pendingNode
+            if not selectionMatches then
+                self:selectScenegraphNodeFromUI(pendingNode)
+            end
+            self.pendingScenegraphSelectionFrames = math.max(0, (self.pendingScenegraphSelectionFrames or 1) - 1)
+            if self.pendingScenegraphSelectionFrames == 0 then
+                self.pendingScenegraphSelectionNode = nil
+            end
+            return
+        end
     end
 
     local selectionCount = getNumSelected()
@@ -2659,7 +2690,7 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
                 end
             end
             if selectedGateNode ~= nil and entityExists(selectedGateNode) then
-                self:selectScenegraphNodeFromUI(selectedGateNode)
+                self:queueScenegraphNodeSelection(selectedGateNode)
             end
         end
         refreshViewport(true)
