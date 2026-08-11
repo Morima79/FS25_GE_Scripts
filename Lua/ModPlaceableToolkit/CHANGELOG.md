@@ -2,6 +2,10 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-11
+
+- **Docs:** Das neue Zaunzug-Zielmodell trennt räumliche Berührungen von logischen `end → start`-Verbindungen, definiert unabhängige Zaunzug-Roots und Kontrollpunkte sowie eine spätere ausdrückliche Zusammenführung kompatibler Zaunzüge.
+
 ## 2026-08-10
 
 - **Fixed:** Vor dem Gate-Preview-Neuaufbau wird die Auswahl wie bei den stabilen Segmentaktionen geschützt geleert. Der anschliessend neu erzeugte `gate_###`-Node kann dadurch gezielt in Toolkit-Tree und Scenegraph ausgewählt werden, ohne dass der gelöschte frühere Fencepoint die Auswahl verzögert zurücksetzt.
