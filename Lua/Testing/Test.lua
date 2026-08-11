@@ -2121,6 +2121,7 @@ function MPTTest:testFenceGateInsertion(toolkit)
 
     toolkit.settings.placeablesConfigFilename = filename
     toolkit.settings.backupFolder = backupFolder
+    createFolder(backupFolder)
     local ok, err = pcall(function()
         local entry = {
             key = "placeables.placeable(0)", runtimeKey = "placeable:0", uniqueId = "gateInsertionFence",
@@ -3638,6 +3639,17 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertEqual(resolvedGateSegmentIndex, 24, "Gate-point selection did not resolve the complete gate")
     assertTrue(ui:selectFromScenegraph("placeable:3", nil, nil, nil, 24), "Scenegraph gate could not be selected in the toolkit tree")
     assertEqual(tree.selectedItem, ui.fenceGateItems["placeable:3#gate#24"], "Scenegraph gate selection marked the wrong toolkit item")
+
+    selectionContext.selectScenegraphNodeFromUI = toolkit.selectScenegraphNodeFromUI
+    selectionContext.setUIError = function(_, message) error(message) end
+    clearSelection()
+    assertTrue(toolkit.queueScenegraphNodeSelection(selectionContext, fenceGateNode), "Deferred gate selection was not queued")
+    toolkit.updateSelectionFromScenegraph(selectionContext)
+    assertEqual(getSelection(0), fenceGateNode, "Deferred gate selection did not select the rebuilt gate")
+    clearSelection()
+    toolkit.updateSelectionFromScenegraph(selectionContext)
+    assertEqual(getSelection(0), fenceGateNode, "A delayed clear overrode the deferred gate selection")
+    assertTrue(selectionContext.pendingScenegraphSelectionNode == nil, "Deferred gate selection remained queued after confirmation")
 
     ui.selectedUniqueId = "fenceSelection"
     ui.selectedRuntimeKey = "placeable:3"

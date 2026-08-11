@@ -5,6 +5,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 ## 2026-08-11
 
 - **Docs:** Das neue Zaunzug-Zielmodell trennt räumliche Berührungen von logischen `end → start`-Verbindungen, definiert unabhängige Zaunzug-Roots und Kontrollpunkte sowie eine spätere ausdrückliche Zusammenführung kompatibler Zaunzüge.
+- **Changed:** Nach dem Gate-Neuaufbau versucht das Toolkit, den neuen `gate_###`-Node über zwei GE-Draw-Zyklen auszuwählen und gegen eine verspätete Leer-Auswahl zu bestätigen. Der reale Test vom 2026-08-11 zeigt, dass das eingefügte Gate damit noch nicht zuverlässig ausgewählt wird; der Auswahl-Nachlauf bleibt ein Zwischenstand für die weitere Diagnose.
+- **Fixed:** Das Gate-Smoke-Fixture erstellt seinen temporären Backup-Ordner vor der atomaren XML-Transaktion. Die Gate-Prüfung bricht dadurch nicht mehr vor ihrer eigentlichen Schreib- und Verifikationslogik mit `Could not copy source XML: nil` ab.
 
 ## 2026-08-10
 
