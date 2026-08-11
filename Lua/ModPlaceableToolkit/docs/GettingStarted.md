@@ -212,6 +212,8 @@ Ein typischer nächster Schritt ist das Hinzufügen eines Placeables aus einem e
 5. Positioniere und rotiere die Vorschau im GIANTS Editor.
 6. Speichere spätere Änderungen mit **Save Selected Changes** oder **Save All Changes**.
 
+> **Wichtig:** Beim direkten Hinzufügen eines Placeables über das Toolkit gibt es keine Konfigurationsauswahl wie beim Platzieren im Spiel. Das Placeable wird auf Basis seiner XML-Grundkonfiguration hinzugefügt. Wenn eine im Spiel gewählte Konfiguration übernommen werden soll, verwende stattdessen den **Savegame-Import-Workflow**. Dabei kann ein bereits im Spiel platziertes und konfiguriertes Placeable aus einem Savegame übernommen werden.
+
 Beispielstruktur:
 
 ```text
@@ -262,6 +264,8 @@ Für die meisten einfachen Arbeiten reicht folgender Ablauf:
 10. Map speichern und Änderungen in Git prüfen.
 
 Die **Placeables XML** muss dabei normalerweise nicht manuell ausgewählt werden. Der entsprechende Button ist nur für Ausnahmefälle vorgesehen.
+
+Sollen Konfigurationen eines im Spiel platzierten Placeables übernommen werden, verwende nicht **Add Mod Placeable**, sondern den **Savegame-Import-Workflow**.
 
 ## Nächste Schritte
 
