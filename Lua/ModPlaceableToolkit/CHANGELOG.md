@@ -2,6 +2,18 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-12
+
+- **Changed:** Der vollständige GE-Smoke-Test bestätigte die Zaunzug-Fixtures und die bereinigte Scenegraph-Auswahl mit `37 bestanden, 0 fehlgeschlagen, 0 übersprungen`; der vorherige native Absturz trat nicht mehr auf.
+- **Fixed:** Das neue Zaunzug-Tree-Fixture leert die GE-Auswahl, bevor es seinen ausgewählten synthetischen `fenceSeries_###`-Node löscht. Dadurch bleibt kein ungültiger nativer Auswahlverweis für den folgenden Fence-Test zurück, der GE zuvor mit `0xc0000005` zum Absturz brachte.
+- **Fixed:** Die Erkennung eines vollständig auf einem fremden Segment liegenden Gates übernimmt wieder alle drei Rückgabewerte von `parseVec3`. Der Hintergrundlader bricht dadurch nicht mehr bei der ersten Gate-Prüfung mit einer Subtraktion auf `nil` ab.
+- **Changed:** Die Zauntopologie bildet nur noch reziprok eindeutige gerichtete `end → start`-Verbindungen als Joint. `start/start`, `end/end`, mehrdeutige Verzweigungen und räumliche Berührungen bleiben als unabhängige editierbare Segmentseiten erhalten.
+- **Added:** Jeder maximale gerichtete Zaunzug besitzt einen eigenen `fenceSeries_###`-Preview-Root und erscheint im Toolkit-Tree als `Zaunzug ###`. Translation und Y-Rotation wirken ausschliesslich auf die zugeordneten Segmente; X-/Z-Neigung und Skalierung werden zurückgesetzt.
+- **Changed:** `Save Selected Changes` begrenzt Übernahme und XML-Schreibgruppe bei einem ausgewählten Zaunzug auf dessen eigene Kontrollpunkte; ungespeicherte Änderungen anderer Zaunzüge bleiben ausgenommen.
+- **Fixed:** Ein vollständig auf einem fremden normalen Segment liegendes Gate bildet einen eigenen Zaunzug. Seine starre Gate-Einheit und der darunterliegende normale Joint beeinflussen einander beim Verschieben und Speichern nicht.
+- **Changed:** Überlagerte Teilstrecken erhalten pro beteiligtem Zaunzug eine stabile Zusatzlinie in Magenta, Orange-Rot, Grün oder Violett auf leicht unterschiedlicher Höhe; Gelb bleibt der GE-Auswahl vorbehalten.
+- **Added:** Synthetische Topologie-Fixtures prüfen eindeutige Ketten, gleichgerichtete Endkontakte, Dreiweg-Verzweigungen, enthaltene Gates sowie serienbegrenzte Transformationen.
+
 ## 2026-08-11
 
 - **Docs:** Das neue Zaunzug-Zielmodell trennt räumliche Berührungen von logischen `end → start`-Verbindungen, definiert unabhängige Zaunzug-Roots und Kontrollpunkte sowie eine spätere ausdrückliche Zusammenführung kompatibler Zaunzüge.

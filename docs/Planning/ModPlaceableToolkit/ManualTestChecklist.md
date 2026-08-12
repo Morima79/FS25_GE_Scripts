@@ -1731,6 +1731,27 @@ Ergebnis:
 
 ________________________________________________________________________________
 
+## T69 – Gerichtete Zaunzüge und unabhängige Topologie
+
+- [x] Toolkit beziehungsweise GE vollständig neu starten; `Reload XML Data` allein genügt nach der Lua-Änderung nicht.
+- [x] Mindenerwald `placeable:52` laden. Gate 38 und den normalen Trägerzaun als getrennte Gruppen `Zaunzug ###` im Toolkit-Tree kontrollieren.
+- [x] Gate 34 und Segment 36 an ihrer `start/start`-Berührung prüfen. Beide deckungsgleichen Startpunkte müssen im Tree getrennt auswählbar sein.
+- [ ] Einen synthetischen oder realen Dreiweg-Kontakt prüfen. Jede Segmentseite bleibt als eigener beweglicher Grenzpunkt erhalten; kein gemeinsamer gesperrter Punkt entsteht.
+- [ ] Einen einzelnen `fenceSeries_###`-Root verschieben und um Y drehen. Nur seine Segmente und Kontrollpunkte bewegen sich; andere Zaunzüge desselben Placeables bleiben unverändert.
+- [ ] Am Serien-Root X-/Z-Neigung und Skalierung setzen. `Update Fence Preview` setzt die unzulässigen Werte zurück und erhält Translation sowie Y-Rotation.
+- [ ] Das enthaltene Gate 38 verschieben und speichern. Der Trägerzaun und dessen normaler Joint bleiben in Scenegraph und XML unverändert.
+- [ ] Überlagerte Teilstrecken zeigen pro Zaunzug eine stabile Zusatzfarbe und leicht abweichende Höhe. Keine normale Überlagerungsfarbe ist gelb.
+- [ ] Danach den übergeordneten Fence-Root bewegen. Weiterhin müssen alle Zaunzüge gemeinsam bewegt und gespeichert werden.
+- [ ] Auswahl in beiden Richtungen zwischen Toolkit-Tree und Scenegraph für Serien-Root, deckungsgleiche Punkte und Gates prüfen.
+- [ ] `Save Selected Changes`, `Save All Changes`, `Reload XML Data` und Map-Save prüfen. Kein unbeteiligter Zaunzug darf geschrieben werden.
+- [x] `Lua/Testing/Test.lua` ausführen und Ergebnis protokollieren; anschliessend den relevanten GE-Logabschnitt auf neue Lua-Laufzeitfehler prüfen.
+
+Ergebnis:
+
+- Teilweise bestanden. Der vollständige GE-Lauf vom 2026-08-12 erreichte den Sicherheitsmarker vor dem Fence-Test, bestand `Fence control-point model and locks` sowie alle übrigen Fixtures und endete mit `37 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Der vorherige native Absturz trat nicht mehr auf. Die noch nicht markierten manuellen Schritte bleiben offen.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich

@@ -3504,6 +3504,29 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertFenceItemColor(ui.fencePointItems["placeable:3#1"], "Fencepoint row")
     delete(fencePointNode)
 
+    local fenceSeriesNode = createTransformGroup("fenceSeries_001")
+    setUserAttribute(fenceSeriesNode, "mptFenceSeries", UserAttributeType.BOOLEAN, true)
+    setUserAttribute(fenceSeriesNode, "mptFenceSeriesIndex", UserAttributeType.INTEGER, 1)
+    MPTPreviewManager.setPreviewAttribute(fenceSeriesNode, "runtimeKey", "placeable:3")
+    local fenceSeriesPoints = {
+        {runtimeKey = "placeable:3", index = 1, name = "fencePoint_001_start", editable = true,
+            node = fenceSeriesNode, seriesIndex = 1}
+    }
+    fenceSeriesPoints.series = {{index = 1, key = "1:2", node = fenceSeriesNode, points = fenceSeriesPoints}}
+    owner.placeablesCache[4].fenceControlPoints = fenceSeriesPoints
+    ui:refreshWidgets(false, true)
+    local fenceSeriesItem = ui.fenceSeriesItems["placeable:3#series#1"]
+    assertTrue(fenceSeriesItem ~= nil, "Fence series was not added to the toolkit tree")
+    assertEqual(fenceSeriesItem.label, "Zaunzug 001", "Fence-series tree label is wrong")
+    assertTrue(ui:selectFromScenegraph("placeable:3", nil, nil, nil, nil, 1),
+        "Scenegraph fence series could not be selected in the toolkit tree")
+    assertEqual(tree.selectedItem, fenceSeriesItem, "Scenegraph selection marked the wrong fence-series item")
+    ui:onPlaceableChanged()
+    assertEqual(owner.restoredScenegraphNode, fenceSeriesNode, "Toolkit fence-series selection did not select its Scenegraph root")
+    clearSelection()
+    owner.restoredScenegraphNode = nil
+    delete(fenceSeriesNode)
+
     local fenceGateNode = createTransformGroup("gate_024")
     local fenceGateStart = createTransformGroup("gatePoint_025_joint")
     local fenceGateEnd = createTransformGroup("gatePoint_026_end")
@@ -3637,6 +3660,13 @@ function MPTTest:testPhase4UIModel(toolkit)
     local resolvedGateRuntimeKey, _, _, resolvedGateSegmentIndex = toolkit.getToolkitSelectionTarget(selectionContext, fenceGateStart)
     assertEqual(resolvedGateRuntimeKey, "placeable:3", "Gate-point selection resolved the wrong toolkit entry")
     assertEqual(resolvedGateSegmentIndex, 24, "Gate-point selection did not resolve the complete gate")
+    local selectionSeriesNode = createTransformGroup("MPT_UI_SelectionFenceSeries")
+    setUserAttribute(selectionSeriesNode, "mptFenceSeries", UserAttributeType.BOOLEAN, true)
+    setUserAttribute(selectionSeriesNode, "mptFenceSeriesIndex", UserAttributeType.INTEGER, 1)
+    MPTPreviewManager.setPreviewAttribute(selectionSeriesNode, "runtimeKey", "placeable:3")
+    local resolvedSeriesRuntimeKey, _, _, _, resolvedSeriesIndex = toolkit.getToolkitSelectionTarget(selectionContext, selectionSeriesNode)
+    assertEqual(resolvedSeriesRuntimeKey, "placeable:3", "Fence-series selection resolved the wrong toolkit entry")
+    assertEqual(resolvedSeriesIndex, 1, "Fence-series selection lost its series index")
     assertTrue(ui:selectFromScenegraph("placeable:3", nil, nil, nil, 24), "Scenegraph gate could not be selected in the toolkit tree")
     assertEqual(tree.selectedItem, ui.fenceGateItems["placeable:3#gate#24"], "Scenegraph gate selection marked the wrong toolkit item")
 
@@ -3655,15 +3685,19 @@ function MPTTest:testPhase4UIModel(toolkit)
     ui.selectedRuntimeKey = "placeable:3"
     ui.selectedFencePointRuntimeKey = "placeable:3"
     ui.selectedFencePointIndex = 7
+    ui.selectedFenceSeriesRuntimeKey = "placeable:3"
+    ui.selectedFenceSeriesIndex = 1
     toolkit.clearSelectionFromScenegraph(selectionContext)
     assertTrue(selectionContext.selectedPlaceableUniqueId == nil, "Cleared GE selection retained the toolkit uniqueId")
     assertTrue(selectionContext.selectedPlaceableRuntimeKey == nil, "Cleared GE selection retained the blue fence selection")
     assertTrue(ui.selectedRuntimeKey == nil, "Cleared GE selection retained the UI placeable selection")
     assertTrue(ui.selectedFencePointRuntimeKey == nil and ui.selectedFencePointIndex == nil, "Cleared GE selection retained the fence-point selection")
     assertTrue(ui.selectedFenceGateRuntimeKey == nil and ui.selectedFenceGateSegmentIndex == nil, "Cleared GE selection retained the fence-gate selection")
+    assertTrue(ui.selectedFenceSeriesRuntimeKey == nil and ui.selectedFenceSeriesIndex == nil, "Cleared GE selection retained the fence-series selection")
 
     delete(previewWrapper)
     delete(fencePoint)
+    delete(selectionSeriesNode)
     delete(fenceGateNode)
     delete(preplacedParent)
 end
@@ -4129,6 +4163,7 @@ end
 
 function MPTTest:testFenceControlPointModel(toolkitClass)
     assertTrue(MPTFencePreview ~= nil, "MPTFencePreview is not loaded")
+    print("[MPT TEST] Fence control-point model entered with safe Scenegraph selection")
     local jumpPointNode = createTransformGroup("MPT_JumpFencePoint")
     local jumpGateNode = createTransformGroup("MPT_JumpFenceGate")
     local jumpObjectNode = createTransformGroup("MPT_JumpObject")
@@ -4253,6 +4288,43 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
     assertTrue(unorderedPoint ~= nil and unorderedPoint.editable, "Unordered fence connection remained locked")
     assertEqual(unorderedPoint.beforeSegmentIndex, 1, "Unordered fence joint has the wrong preceding segment")
     assertEqual(unorderedPoint.afterSegmentIndex, 3, "Unordered fence joint has the wrong following segment")
+
+    local sameStartPoints = MPTFencePreview.buildControlPoints({
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "0 0 0", ["end"] = "0 0 2"}
+    }, fenceData, "placeable:sameStart", {allowOpenEnds = true, allowGatePoints = true})
+    assertEqual(#sameStartPoints.series, 2, "Start/start contact merged two fence series")
+    assertEqual(#sameStartPoints, 4, "Start/start contact did not retain both independent sides")
+    assertTrue(sameStartPoints[1].editable and sameStartPoints[3].editable, "Start/start contact locked an independent start point")
+    assertTrue(sameStartPoints[1].seriesIndex ~= sameStartPoints[3].seriesIndex, "Start/start points share one fence-series identity")
+
+    local sameEndPoints = MPTFencePreview.buildControlPoints({
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "4 0 0", ["end"] = "2 0 0"}
+    }, fenceData, "placeable:sameEnd", {allowOpenEnds = true, allowGatePoints = true})
+    assertEqual(#sameEndPoints.series, 2, "End/end contact merged two fence series")
+    assertEqual(#sameEndPoints, 4, "End/end contact did not retain both independent sides")
+    assertTrue(sameEndPoints[2].editable and sameEndPoints[4].editable, "End/end contact locked an independent end point")
+
+    local branchPoints = MPTFencePreview.buildControlPoints({
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "2 0 0", ["end"] = "4 0 0"},
+        {id = "panel", start = "2 0 0", ["end"] = "2 0 2"}
+    }, fenceData, "placeable:branch", {allowOpenEnds = true, allowGatePoints = true})
+    assertEqual(#branchPoints.series, 3, "Ambiguous three-way branch merged fence series")
+    assertEqual(#branchPoints, 6, "Ambiguous three-way branch discarded a segment side")
+    assertTrue(branchPoints[2].editable and branchPoints[3].editable and branchPoints[5].editable,
+        "Ambiguous three-way branch did not retain movable boundary points")
+
+    local overlappingGatePoints = MPTFencePreview.buildControlPoints({
+        {id = "panel", start = "0 0 0", ["end"] = "10 0 0"},
+        {id = "gate", start = "4 0 0", ["end"] = "6 0 0"}
+    }, fenceData, "placeable:overlappingGate", {allowOpenEnds = true, allowGatePoints = true})
+    assertEqual(#overlappingGatePoints.series, 2, "Contained gate was merged into its carrier series")
+    assertEqual(overlappingGatePoints[3].gateSegmentIndex, 2, "Contained gate start lost its rigid-gate identity")
+    assertEqual(overlappingGatePoints[4].gateSegmentIndex, 2, "Contained gate end lost its rigid-gate identity")
+    assertTrue(overlappingGatePoints[1].seriesIndex ~= overlappingGatePoints[3].seriesIndex,
+        "Contained gate and carrier share one fence-series identity")
 
     local rotatedGatePoints = MPTFencePreview.buildControlPoints({
         {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
@@ -4379,6 +4451,38 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
     assertEqual(#MPTFencePreview.getPendingXmlPoints(movedEntry, false), 0, "Raw Scenegraph movement unexpectedly required prior preview adoption")
     delete(movedPointWrapper)
     points[2].node = nil
+
+    local seriesMoveRoot = createTransformGroup("MPT_FenceSeriesMoveRoot")
+    local seriesMovePointA = createTransformGroup("MPT_FenceSeriesMovePointA")
+    local seriesMovePointB = createTransformGroup("MPT_FenceSeriesMovePointB")
+    link(seriesMoveRoot, seriesMovePointA)
+    link(seriesMoveRoot, seriesMovePointB)
+    setUserAttribute(seriesMoveRoot, "mptFenceSeries", UserAttributeType.BOOLEAN, true)
+    setTranslation(seriesMovePointA, 0, 0, 0)
+    setTranslation(seriesMovePointB, 2, 0, 0)
+    setUserAttribute(seriesMovePointA, "mptFenceScenePosition", UserAttributeType.STRING, "0.000 0.000 0.000")
+    setUserAttribute(seriesMovePointB, "mptFenceScenePosition", UserAttributeType.STRING, "2.000 0.000 0.000")
+    setUserAttribute(seriesMovePointA, "mptFenceExpectedTranslation", UserAttributeType.STRING, "0.000 0.000 0.000")
+    setUserAttribute(seriesMovePointB, "mptFenceExpectedTranslation", UserAttributeType.STRING, "2.000 0.000 0.000")
+    local seriesMoveEntry = {fenceControlPoints = {
+        {editable = true, node = seriesMovePointA, position = "0 0 0", seriesNode = seriesMoveRoot},
+        {editable = true, node = seriesMovePointB, position = "2 0 0", seriesNode = seriesMoveRoot}
+    }}
+    setTranslation(seriesMoveRoot, 3, 0, 4)
+    setRotation(seriesMoveRoot, 0, math.pi * 0.5, 0)
+    assertEqual(#MPTFencePreview.getMovedScenePoints(seriesMoveEntry, false), 2,
+        "Whole-series movement did not report exactly its assigned points")
+    setRotation(seriesMoveRoot, 0.2, math.pi * 0.5, -0.3)
+    setScale(seriesMoveRoot, 2, 1, 1)
+    assertTrue(MPTFencePreview.sanitizeSeriesTransforms(seriesMoveEntry, false),
+        "Unsupported fence-series tilt and scale were not reset")
+    local seriesRx, seriesRy, seriesRz = getRotation(seriesMoveRoot)
+    local seriesSx, seriesSy, seriesSz = getScale(seriesMoveRoot)
+    assertTrue(math.abs(seriesRx) < 0.001 and math.abs(seriesRy - math.pi * 0.5) < 0.001 and math.abs(seriesRz) < 0.001,
+        "Fence-series sanitization did not preserve Y rotation")
+    assertEqual(M79Utils.fmtPos(seriesSx, seriesSy, seriesSz), "1.000 1.000 1.000",
+        "Fence-series sanitization did not restore unit scale")
+    delete(seriesMoveRoot)
 
     local wrapperMovedPoint = createTransformGroup("MPT_FenceWrapperOnlyTransform")
     local wrapperMovedPointNode = createTransformGroup("MPT_FenceWrapperOnlyPoint")
