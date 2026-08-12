@@ -1371,7 +1371,8 @@ end
 local function isFenceJumpNode(node)
     return node ~= nil and node ~= 0 and entityExists(node)
         and (M79Utils.toBool(getUserAttribute(node, "mptFencePoint"))
-            or M79Utils.toBool(getUserAttribute(node, "mptFenceGateControl")))
+            or M79Utils.toBool(getUserAttribute(node, "mptFenceGateControl"))
+            or M79Utils.toBool(getUserAttribute(node, "mptFenceSeries")))
 end
 
 function ModPlaceableToolkit:jumpCameraToNodeIfEnabled(node)
@@ -1635,6 +1636,15 @@ function ModPlaceableToolkit:getToolkitSelectionTarget(node)
             end
         end
 
+        if M79Utils.toBool(getUserAttribute(currentNode, "mptFenceSeries")) and not string.isNilOrWhitespace(runtimeKey) then
+            local entryRuntimeKey = string.endsWith(runtimeKey, auxiliarySuffix)
+                and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix)
+                or runtimeKey
+            if self.placeablesByRuntimeKey[entryRuntimeKey] ~= nil then
+                return entryRuntimeKey, nil, nil, nil, getUserAttribute(currentNode, "mptFenceSeriesIndex")
+            end
+        end
+
         if not string.isNilOrWhitespace(runtimeKey) then
             local entryRuntimeKey = string.endsWith(runtimeKey, auxiliarySuffix)
                 and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix)
@@ -1698,9 +1708,9 @@ function ModPlaceableToolkit:updateSelectionFromScenegraph()
         return
     end
 
-    local runtimeKey, fencePointRuntimeKey, fencePointIndex, fenceGateSegmentIndex = self:getToolkitSelectionTarget(node)
+    local runtimeKey, fencePointRuntimeKey, fencePointIndex, fenceGateSegmentIndex, fenceSeriesIndex = self:getToolkitSelectionTarget(node)
     if not string.isNilOrWhitespace(runtimeKey) then
-        self.ui:selectFromScenegraph(runtimeKey, fencePointRuntimeKey, fencePointIndex, nil, fenceGateSegmentIndex)
+        self.ui:selectFromScenegraph(runtimeKey, fencePointRuntimeKey, fencePointIndex, nil, fenceGateSegmentIndex, fenceSeriesIndex)
     else
         local synchronized = self.ui:selectFromScenegraph(nil, nil, nil, node)
         if not synchronized then
@@ -1719,6 +1729,8 @@ function ModPlaceableToolkit:clearSelectionFromScenegraph()
         self.ui.selectedFencePointIndex = nil
         self.ui.selectedFenceGateRuntimeKey = nil
         self.ui.selectedFenceGateSegmentIndex = nil
+        self.ui.selectedFenceSeriesRuntimeKey = nil
+        self.ui.selectedFenceSeriesIndex = nil
         self.ui:updateOptionalBooleanControls(nil, nil)
     end
 end
@@ -2326,7 +2338,8 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     local selectedPoint = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint"))
     local selectedFence = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePreview"))
     local selectedGate = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFenceGateControl"))
-    if not selectedPoint and not selectedFence and not selectedGate then
+    local selectedSeries = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFenceSeries"))
+    if not selectedPoint and not selectedFence and not selectedGate and not selectedSeries then
         self:setUIStatus("Select one fence or fence control point first")
         return false
     end
@@ -2354,6 +2367,7 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
 
     options.selectionNode = selectedNode
     sanitizeFenceWrapperTransform(wrapper, isAuxiliary)
+    MPTFencePreview.sanitizeSeriesTransforms(entry, isAuxiliary)
     resetFenceControlPointTilts(entry, isAuxiliary)
     MPTFencePreview.resetLockedControlPoints(entry, wrapper, isAuxiliary)
     local wholeFenceMove, wholeFenceMoveError = MPTFencePreview.getWholeFenceMove(
@@ -2766,7 +2780,9 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
     local selectedPoint = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint"))
     local selectedFence = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePreview"))
     local selectedGate = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFenceGateControl"))
-    if not selectedPoint and not selectedFence and not selectedGate then
+    local selectedSeries = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFenceSeries"))
+    local selectedSeriesIndex = selectedSeries and getUserAttribute(selectedNode, "mptFenceSeriesIndex") or nil
+    if not selectedPoint and not selectedFence and not selectedGate and not selectedSeries then
         self:setUIStatus("Select one fence or fence control point first")
         return false
     end
@@ -2785,6 +2801,7 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
     end
     local wrapper = self.previewNodesByRuntimeKey[runtimeKey]
     sanitizeFenceWrapperTransform(wrapper, auxiliary)
+    MPTFencePreview.sanitizeSeriesTransforms(entry, auxiliary)
     resetFenceControlPointTilts(entry, auxiliary)
     MPTFencePreview.resetLockedControlPoints(entry, wrapper, auxiliary)
     local wholeFenceMove, wholeFenceMoveError = MPTFencePreview.getWholeFenceMove(
@@ -2798,6 +2815,18 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
     end
     local pendingPoints = MPTFencePreview.getPendingXmlPoints(entry, auxiliary)
     local movedPoints = wholeFenceMove == nil and MPTFencePreview.getMovedScenePoints(entry, auxiliary) or {}
+    if selectedSeriesIndex ~= nil and wholeFenceMove == nil then
+        local filteredPending = {}
+        for _, point in ipairs(pendingPoints) do
+            if point.seriesIndex == selectedSeriesIndex then table.insert(filteredPending, point) end
+        end
+        pendingPoints = filteredPending
+        local filteredMoved = {}
+        for _, moved in ipairs(movedPoints) do
+            if moved.point.seriesIndex == selectedSeriesIndex then table.insert(filteredMoved, moved) end
+        end
+        movedPoints = filteredMoved
+    end
     local changedPoints = {}
     for _, point in ipairs(pendingPoints) do changedPoints[point] = true end
     for _, moved in ipairs(movedPoints) do changedPoints[moved.point] = true end
@@ -2816,7 +2845,7 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
         local adopted, adoptError = self:adoptMovedFencePoints({
             movedScenePointCount = #movedPoints,
             movedFenceGroups = {
-                {entry = entry, auxiliary = auxiliary, movedPoints = movedPoints}
+                {entry = entry, auxiliary = auxiliary, movedPoints = movedPoints, seriesIndex = selectedSeriesIndex}
             }
         })
         if not adopted then
@@ -2835,7 +2864,18 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
             return false
         end
     end
-    local ok, result = self:saveFencePointsToXml(entry, auxiliary)
+    local ok, result
+    if selectedSeriesIndex ~= nil and wholeFenceMove == nil then
+        local selectedSeriesPoints = {}
+        for _, point in ipairs(MPTFencePreview.getPendingXmlPoints(entry, auxiliary)) do
+            if point.seriesIndex == selectedSeriesIndex then table.insert(selectedSeriesPoints, point) end
+        end
+        ok, result = self:saveFencePointGroupsToXml({
+            {entry = entry, auxiliary = auxiliary, points = selectedSeriesPoints}
+        })
+    else
+        ok, result = self:saveFencePointsToXml(entry, auxiliary)
+    end
     if not ok then
         self:setUIError("Fence point save failed: " .. tostring(result))
         return false
@@ -2855,7 +2895,8 @@ function ModPlaceableToolkit:saveSelectedChangesFromUI()
     if selectedNode ~= nil and selectedNode ~= 0
         and (M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint"))
             or M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePreview"))
-            or M79Utils.toBool(getUserAttribute(selectedNode, "mptFenceGateControl"))) then
+            or M79Utils.toBool(getUserAttribute(selectedNode, "mptFenceGateControl"))
+            or M79Utils.toBool(getUserAttribute(selectedNode, "mptFenceSeries"))) then
         return self:promptSaveSelectedFencePoints()
     end
     local entry = self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
@@ -3467,6 +3508,7 @@ function ModPlaceableToolkit:collectUnsavedPreviewChanges()
                 local variantRuntimeKey = variant.auxiliary and (entry.runtimeKey .. ":husbandryFence") or entry.runtimeKey
                 local wrapper = self.previewNodesByRuntimeKey[variantRuntimeKey]
                 sanitizeFenceWrapperTransform(wrapper, variant.auxiliary)
+                MPTFencePreview.sanitizeSeriesTransforms(entry, variant.auxiliary)
                 resetFenceControlPointTilts(entry, variant.auxiliary)
                 MPTFencePreview.resetLockedControlPoints(entry, wrapper, variant.auxiliary)
                 local wholeFenceMove, transformError = MPTFencePreview.getWholeFenceMove(
@@ -3586,6 +3628,7 @@ function ModPlaceableToolkit:adoptMovedFencePoints(changes)
             return false, string.format("%s: %s", tostring(group.entry.runtimeKey), tostring(resolveError))
         end
         sanitizeFenceWrapperTransform(wrapper, group.auxiliary)
+        options.seriesIndex = group.seriesIndex
         resetFenceControlPointTilts(group.entry, group.auxiliary)
         MPTFencePreview.resetLockedControlPoints(group.entry, wrapper, group.auxiliary)
         local adopted, warnings, changedPointCount = MPTFencePreview.adoptMovedPoints(

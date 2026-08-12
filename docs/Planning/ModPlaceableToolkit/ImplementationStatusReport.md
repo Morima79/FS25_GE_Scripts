@@ -1,12 +1,14 @@
 # ModPlaceableToolkit – Implementations-Statusbericht
 
-Stand: 2026-08-10
+Stand: 2026-08-12
 
 ## Kurzfazit
 
+Das in `FenceSeriesModel.md` definierte sichere Zaunzug-Grundmodell ist implementiert. Die Vorschau leitet maximale Serien ausschliesslich aus reziprok eindeutigen gerichteten `end → start`-Beziehungen ab; gleichgerichtete Kontakte, mehrdeutige Verzweigungen und enthaltene Gates bleiben getrennt. Jeder Zaunzug besitzt einen eigenen `fenceSeries_###`-Root und eine eigene Gruppe `Zaunzug ###` im Toolkit-Tree. Ganzzug-Translation und Y-Rotation werden auf die zugeordneten XML-Seiten begrenzt, während Skalierung und X-/Z-Neigung zurückgesetzt werden. Der vollständige GE-Smoke-Test bestätigt die synthetischen Abnahmekriterien mit `37 bestanden, 0 fehlgeschlagen, 0 übersprungen`; die noch nicht markierten manuellen Schritte von T69 bleiben offen. Eine automatische oder manuelle Zusammenführung wurde entsprechend den offenen Produktentscheidungen nicht implementiert.
+
 Das ModPlaceableToolkit ist als Arbeitswerkzeug für bestehende `placeables.xml`-Einträge bereits weitgehend implementiert. Cache, temporärer Preview-Lifecycle, Pfad- und Parent-Auflösung, zentrale GUI, Transform-Sync, Backup, Validierung und Dependency-Abgleich sind im aktuellen Code vorhanden.
 
-Das Gate-Einfügen ist implementiert und in der realen GE-Abnahme T68 teilweise bestätigt. `Insert Gate at Point` sammelt Tore aus der aktuellen Fence-Definition, Basegame- und Map-StoreItems, Map-Dateien, bereits verwendeten Fence-Placeables und dem extrahierten Mod-Ordner. Die Liste kennzeichnet aktuelle, fremde Basegame-/Map- und Mod-Tore eindeutig. Zwei Tore des jeweils aktuellen Basegame-Zauns wurden auf Testkarte A erfolgreich mit ihrer definierten Breite eingefügt; die Korrektur der anschliessenden Gate-Auswahl ist noch nicht nachgetestet. Fremde Gates, Mod-Gates, Stallzäune und die restlichen Schutzpfade bleiben offen. Der aktuelle Smoke-Test endet mit `36 bestanden, 1 fehlgeschlagen, 0 übersprungen`, weil das neue Gate-Fixture seine synthetische Quell-XML beim Backup nicht kopieren kann. Dieser Testfehler ist noch offen.
+Das Gate-Einfügen ist implementiert und in der realen GE-Abnahme T68 teilweise bestätigt. `Insert Gate at Point` sammelt Tore aus der aktuellen Fence-Definition, Basegame- und Map-StoreItems, Map-Dateien, bereits verwendeten Fence-Placeables und dem extrahierten Mod-Ordner. Die Liste kennzeichnet aktuelle, fremde Basegame-/Map- und Mod-Tore eindeutig. Zwei Tore des jeweils aktuellen Basegame-Zauns wurden auf Testkarte A erfolgreich mit ihrer definierten Breite eingefügt; die Korrektur der anschliessenden Gate-Auswahl ist noch nicht nachgetestet. Fremde Gates, Mod-Gates, Stallzäune und die restlichen Schutzpfade bleiben offen. Das zuvor am synthetischen XML-Backup gescheiterte Gate-Fixture besteht im aktuellen GE-Smoke-Test; die noch offenen realen T68-Nachweise werden dadurch nicht ersetzt.
 
 Der Feinschliff vom 2026-08-07 ergänzt die Konvertierung einfacher Basegame- und Map-Placeables sowie die orange Hervorhebung des Löschbuttons. Die durchgeführten T48-Prüfungen einschliesslich Basegame- und Map-Konvertierung, XML-/Scenegraph-Kontrolle, Sub-Element-Erhalt, Ablehnungsfällen, Map-Save, GE-Neustart, Löschbutton, Smoke-Test und GE-Log wurden vom Benutzer ohne Fehler bestätigt.
 
