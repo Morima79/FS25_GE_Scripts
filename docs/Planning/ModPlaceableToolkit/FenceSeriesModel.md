@@ -2,6 +2,8 @@
 
 ## Status und Ziel
 
+Implementierungsstand 2026-08-12: Das sichere Grundmodell mit gerichteten Serien, eigenen Preview-Roots, getrennten Berührungs- und Verzweigungspunkten sowie serienbegrenzter Bewegung ist umgesetzt. Die synthetischen Fixtures sind ergänzt; die reale GE-Abnahme gemäss T69 steht noch aus. Das optionale Zusammenführen kompatibler Zaunzüge bleibt bewusst eine spätere Funktion.
+
 Dieses Dokument beschreibt das Zielmodell für normale Zäune und Stallzäune im ModPlaceableToolkit. Es ersetzt die Annahme, dass alle Segmentseiten an derselben räumlichen Position automatisch einen gemeinsamen Kontrollpunkt bilden.
 
 Das Modell soll insbesondere folgende Fälle sicher behandeln:
