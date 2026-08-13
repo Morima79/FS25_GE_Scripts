@@ -1,4 +1,4 @@
-# Zaunzug-Modell für Zaunvorschauen
+# Zaunabschnitt-Modell für Zaunvorschauen
 
 ## Status und Ziel
 
@@ -41,11 +41,11 @@ Zwei oder mehr Segmentseiten bilden einen räumlichen Kontakt, wenn ihre Positio
 
 Ein räumlicher Kontakt erzeugt nicht automatisch einen gemeinsamen Kontrollpunkt.
 
-### Zaunzug
+### Zaunabschnitt
 
-Ein Zaunzug ist eine gerichtete, zusammenhängende Serie von Segmenten. Jedes Segment gehört innerhalb einer Zaunvorschau genau einem Zaunzug.
+Ein Zaunabschnitt ist eine gerichtete, zusammenhängende Serie von Segmenten. Der frühere sichtbare Begriff `Zaunzug` wird nicht mehr verwendet; die technische interne Identität bleibt `fenceSeries_###`. Jedes Segment gehört innerhalb einer Zaunvorschau genau einem Zaunabschnitt.
 
-Ein Zaunzug besitzt:
+Ein Zaunabschnitt besitzt:
 
 - einen eigenen Preview-Root,
 - eigene Start-, Joint-, Gate- und Endpunkte,
@@ -159,7 +159,7 @@ Beim Speichern gilt:
 
 ## Ganzzugbewegung
 
-Jeder Zaunzug erhält unterhalb der Fence-Vorschau einen eigenen Root. Eine Transformation dieses Roots verschiebt beziehungsweise dreht nur die Segmente und Kontrollpunkte dieses Zaunzugs.
+Jeder Zaunabschnitt erhält unterhalb der Fence-Vorschau einen eigenen Root. Dieser liegt am Startpunkt des Abschnitts und übernimmt die Y-Richtung seines ersten Segments. Eine Transformation dieses Roots verschiebt beziehungsweise dreht nur die Segmente und Kontrollpunkte dieses Zaunabschnitts.
 
 Erlaubt sind:
 
@@ -189,7 +189,7 @@ placeable_052
       └─ gate_038
 ```
 
-Die endgültige sichtbare Bezeichnung kann deutsch als `Zaunzug 001` oder technisch als `fenceSeries_001` erfolgen. Die interne Identität darf nicht von einer veränderlichen laufenden Tree-Position abhängen, sondern muss aus stabilen Segmentzuordnungen wiederherstellbar sein.
+Die sichtbare Bezeichnung lautet kompakt `Zaunabs. 001`; die technische Scenegraph-Identität bleibt `fenceSeries_001`. Die Abschnittsgruppen sind im Toolkit-Tree standardmässig eingeklappt. Die interne Identität darf nicht von einer veränderlichen laufenden Tree-Position abhängen, sondern muss aus stabilen Segmentzuordnungen wiederherstellbar sein.
 
 Die Gruppierung löst insbesondere die Auswahl mehrerer deckungsgleicher Kontrollpunkte: Auch wenn sie im Viewport am selben Ort liegen, bleiben sie im Toolkit-Tree einzeln erreichbar. Die Auswahl muss in beiden Richtungen zwischen Toolkit-Tree und Scenegraph eindeutig synchronisiert werden.
 
@@ -200,13 +200,13 @@ Gelb bleibt der GE-Standardauswahl vorbehalten und wird nicht als normale Zaunfa
 Darstellungsregeln:
 
 - nicht überlagerte Zaunabschnitte bleiben cyan,
-- nur überlagerte Abschnitte erhalten pro beteiligtem Zaunzug eine unterscheidbare Zusatzfarbe,
+- nur überlagerte Abschnitte erhalten pro beteiligtem Zaunabschnitt eine unterscheidbare Zusatzfarbe,
 - geeignete Zusatzfarben sind beispielsweise Magenta, Orange-Rot, Grün und Violett,
 - die Farbzuordnung bleibt während eines Preview-Laufs stabil,
-- unterschiedliche Breiten oder Höhen der Debug-Umrandungen halten vollständig deckungsgleiche Abschnitte gleichzeitig sichtbar,
+- rechteckige Debug-Umrandungen mit unterschiedlichen Breiten, Höhen und einem kleinen seitlichen Versatz halten vollständig deckungsgleiche Abschnitte gleichzeitig sichtbar,
 - die GE-Auswahlfarbe muss sich klar von allen normalen Darstellungsfarben unterscheiden.
 
-Die Farbe kennzeichnet die Zaunzugzugehörigkeit, verändert aber weder Auswahl noch Topologie.
+Die Farbe kennzeichnet die Zaunabschnittszugehörigkeit, verändert aber weder Auswahl noch Topologie.
 
 ## Optionales Zusammenführen kompatibler Zaunzüge
 
@@ -317,7 +317,7 @@ Folgende Ansätze werden durch dieses Modell ersetzt:
 
 ## Offene Entscheidungen
 
-- Sichtbare Bezeichnung `Zaunzug` oder `Fence Series`.
+- Sichtbare Bezeichnung: `Zaunabs. ###` im Toolkit-Tree und `fenceSeries_###` im Scenegraph.
 - Stabile interne Serien-ID und Verhalten nach Segment-Einfügen oder -Löschen.
 - Genaue Winkeltoleranz für Zusammenführungskandidaten.
 - Endgültige Farbpalette ohne Gelb.

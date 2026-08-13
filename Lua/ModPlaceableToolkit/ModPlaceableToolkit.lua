@@ -358,6 +358,32 @@ end
 -- the class globally accessible so Test.lua can create a windowless context.
 _G["g_modPlaceableToolkitClass"] = ModPlaceableToolkit
 
+local function getPreviewLoadSessionKey(toolkit)
+    local sceneFilename = toolkit:getSettingsSceneFilename()
+    local configFilename = toolkit.settings ~= nil and toolkit.settings.placeablesConfigFilename or ""
+    return string.lower(M79Utils.normalizeSlashes(tostring(sceneFilename or "")))
+        .. "\n" .. string.lower(M79Utils.normalizeSlashes(tostring(configFilename or "")))
+end
+
+local function hasCompletePreviewNodeSet(toolkit)
+    for _, entry in ipairs(toolkit.placeablesCache or {}) do
+        local status = entry.status or {}
+        local previewUnavailable = status.missingUniqueId or status.duplicateUniqueId
+            or status.missingMod or status.missingXml
+        if not status.previewLoaded and not previewUnavailable then
+            return false
+        end
+        if status.previewLoaded and entry.hasHusbandryFence then
+            local runtimeKey = entry.runtimeKey .. ":husbandryFence"
+            local node = toolkit.previewNodesByRuntimeKey[runtimeKey]
+            if node == nil or node == 0 or not entityExists(node) then
+                return false
+            end
+        end
+    end
+    return true
+end
+
 function ModPlaceableToolkit.new()
     local self = setmetatable({}, { __index = ModPlaceableToolkit })
 
@@ -379,13 +405,26 @@ function ModPlaceableToolkit.new()
     self.selectionSyncDrawListener = addDrawListener("mptScenegraphSelectionSync", self, self.updateSelectionFromScenegraph)
     self:updateSelectionFromScenegraph()
 
-    local backgroundStarted, backgroundError = self:startPlaceablePreviewLoad({
-        skipInitialIndexRefresh = true,
-        title = "Loading Placeable Previews"
-    })
-    if not backgroundStarted then
+    local previewLoadSessionKey = getPreviewLoadSessionKey(self)
+    local existingPreviewSession = _G["g_modPlaceableToolkitPreviewLoadSession"] == previewLoadSessionKey
+        and hasCompletePreviewNodeSet(self)
+    local backgroundStarted, backgroundError = false, nil
+    if existingPreviewSession then
+        print("ModPlaceableToolkit: Reusing the complete preview set already present in the Scenegraph")
+        self:setUIStatusSilent("Existing previews reused")
+    else
+        backgroundStarted, backgroundError = self:startPlaceablePreviewLoad({
+            skipInitialIndexRefresh = true,
+            title = "Loading Placeable Previews",
+            onComplete = function()
+                _G["g_modPlaceableToolkitPreviewLoadSession"] = previewLoadSessionKey
+            end
+        })
+    end
+    if not existingPreviewSession and not backgroundStarted then
         printWarning("ModPlaceableToolkit: Background loading is unavailable; loading previews synchronously: " .. tostring(backgroundError))
         local summary = self:loadAllPlaceablePreviews({skipInitialIndexRefresh = true})
+        _G["g_modPlaceableToolkitPreviewLoadSession"] = previewLoadSessionKey
         if self.ui ~= nil then self.ui:refreshWidgets(nil, true) end
         self:printUIIssues()
         local husbandry = summary.husbandryFences
@@ -2307,6 +2346,70 @@ local function refreshSavedFenceGroups(toolkit, groups)
     end
 end
 
+local function captureFenceSeriesSelection(toolkit)
+    local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
+    if selectedNode == nil or selectedNode == 0 or not entityExists(selectedNode)
+        or not M79Utils.toBool(getUserAttribute(selectedNode, "mptFenceSeries")) then
+        return nil
+    end
+    local variantRuntimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
+    local seriesIndex = tonumber(getUserAttribute(selectedNode, "mptFenceSeriesIndex"))
+    if string.isNilOrWhitespace(variantRuntimeKey) or seriesIndex == nil then
+        return nil
+    end
+    local auxiliarySuffix = ":husbandryFence"
+    local entryRuntimeKey = string.endsWith(variantRuntimeKey, auxiliarySuffix)
+        and string.sub(variantRuntimeKey, 1, #variantRuntimeKey - #auxiliarySuffix)
+        or variantRuntimeKey
+    if toolkit.placeablesByRuntimeKey[entryRuntimeKey] == nil then
+        return nil
+    end
+    return {
+        entryRuntimeKey = entryRuntimeKey,
+        variantRuntimeKey = variantRuntimeKey,
+        seriesIndex = seriesIndex,
+        auxiliary = string.endsWith(variantRuntimeKey, auxiliarySuffix)
+    }
+end
+
+local function restoreFenceSeriesSelection(toolkit, selection)
+    if selection == nil then return false end
+    local entry = toolkit.placeablesByRuntimeKey ~= nil
+        and toolkit.placeablesByRuntimeKey[selection.entryRuntimeKey]
+        or nil
+    local points = entry ~= nil
+        and (selection.auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints)
+        or nil
+    local seriesEntry = points ~= nil and points.series ~= nil and points.series[selection.seriesIndex] or nil
+    local seriesNode = seriesEntry ~= nil and seriesEntry.node or nil
+    if seriesNode == nil or seriesNode == 0 or not entityExists(seriesNode) then
+        printWarning(string.format(
+            "ModPlaceableToolkit: Saved fence-series selection could not be restored: %s / %s",
+            tostring(selection.variantRuntimeKey),
+            tostring(selection.seriesIndex)
+        ))
+        return false
+    end
+    if toolkit.ui ~= nil then
+        toolkit.ui:selectFromScenegraph(
+            selection.entryRuntimeKey,
+            nil,
+            nil,
+            nil,
+            nil,
+            selection.seriesIndex
+        )
+    end
+    toolkit:selectScenegraphNodeFromUI(seriesNode)
+    toolkit:queueScenegraphNodeSelection(seriesNode)
+    print(string.format(
+        "ModPlaceableToolkit: Restored fence-series selection: %s / fenceSeries_%03d",
+        tostring(selection.variantRuntimeKey),
+        selection.seriesIndex
+    ))
+    return true
+end
+
 local function sanitizeFenceWrapperTransform(wrapper, auxiliary)
     local reset, warning = MPTFencePreview.sanitizeWrapperTransform(wrapper, auxiliary)
     if reset and not string.isNilOrWhitespace(warning) then
@@ -2777,6 +2880,7 @@ end
 
 function ModPlaceableToolkit:promptSaveSelectedFencePoints()
     local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
+    local fenceSeriesSelection = captureFenceSeriesSelection(self)
     local selectedPoint = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint"))
     local selectedFence = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePreview"))
     local selectedGate = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFenceGateControl"))
@@ -2885,6 +2989,7 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
         local refreshedEntry = self.placeablesByRuntimeKey[entryRuntimeKey]
         self.ui:refreshEntry(refreshedEntry, refreshedEntry ~= nil and (refreshedEntry.isFence or refreshedEntry.hasHusbandryFence))
     end
+    restoreFenceSeriesSelection(self, fenceSeriesSelection)
     self:setUIStatus(string.format("Saved %d fence point(s) to placeables.xml", result.saved))
     print(string.format("ModPlaceableToolkit: Fence point backup: %s", tostring(result.backupFilename)))
     return true
@@ -3629,6 +3734,7 @@ function ModPlaceableToolkit:adoptMovedFencePoints(changes)
         end
         sanitizeFenceWrapperTransform(wrapper, group.auxiliary)
         options.seriesIndex = group.seriesIndex
+        options.movedPoints = group.movedPoints
         resetFenceControlPointTilts(group.entry, group.auxiliary)
         MPTFencePreview.resetLockedControlPoints(group.entry, wrapper, group.auxiliary)
         local adopted, warnings, changedPointCount = MPTFencePreview.adoptMovedPoints(
@@ -3641,6 +3747,25 @@ function ModPlaceableToolkit:adoptMovedFencePoints(changes)
         )
         if not adopted then
             return false, string.format("%s: %s", tostring(group.entry.runtimeKey), tostring(warnings))
+        end
+        local allowedPoints = {}
+        for _, moved in ipairs(group.movedPoints or {}) do
+            allowedPoints[moved.point] = true
+            if moved.point.gateSegmentIndex ~= nil then
+                local points = group.auxiliary and group.entry.husbandryFenceControlPoints or group.entry.fenceControlPoints
+                local partner = points ~= nil and points[moved.point.gatePartnerPointIndex] or nil
+                if partner ~= nil then allowedPoints[partner] = true end
+            end
+        end
+        local allowedPointCount = 0
+        for _ in pairs(allowedPoints) do allowedPointCount = allowedPointCount + 1 end
+        if (changedPointCount or 0) > allowedPointCount then
+            return false, string.format(
+                "%s: Refusing to adopt %d fence points from %d detected candidate(s)",
+                tostring(group.entry.runtimeKey),
+                changedPointCount or 0,
+                allowedPointCount
+            )
         end
         for _, warning in ipairs(warnings or {}) do
             printWarning(string.format("ModPlaceableToolkit: %s (%s)", warning, tostring(fenceXml)))
@@ -3680,6 +3805,7 @@ end
 
 function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     options = options or {}
+    local fenceSeriesSelection = captureFenceSeriesSelection(self)
     local function recollectChanges()
         local recollected = self:collectUnsavedPreviewChanges()
         if not string.isNilOrWhitespace(options.runtimeKeyFilter) then
@@ -3758,6 +3884,7 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
         return false, "Fence points could not be prepared: " .. tostring(prepareError)
     end
     if #placeableChanges == 0 and preparedFencePointCount == 0 then
+        restoreFenceSeriesSelection(self, fenceSeriesSelection)
         return true, {
             transforms = 0,
             metadata = 0,
@@ -3781,6 +3908,7 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     end
     refreshSavedFenceGroups(self, preparedFenceGroups)
     self:loadPlaceablesCache({suppressUIRefresh = options.suppressUIRefresh})
+    restoreFenceSeriesSelection(self, fenceSeriesSelection)
 
     local writeResult = transaction.writeResult or {}
     local savedTransforms = writeResult.transforms or 0
@@ -3840,6 +3968,8 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation, onC
             self:setUIError(message)
             return finish(false, message)
         end
+
+        _G["g_modPlaceableToolkitPreviewLoadSession"] = nil
 
         self.previewNodesByUniqueId = {}
         self.previewNodesByRuntimeKey = {}

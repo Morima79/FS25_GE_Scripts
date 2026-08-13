@@ -361,6 +361,13 @@ end
 
 function MPTDialog.showYesNo(title, text, callback, yesText, noText, windowX, windowY)
     assert(callback == nil or type(callback) == "function")
+    print(string.format(
+        "ModPlaceableToolkit: Question [%s] %s (%s / %s)",
+        tostring(title or "Mod-Placeable Toolkit"),
+        tostring(text),
+        tostring(yesText or "Yes"),
+        tostring(noText or "No")
+    ))
     return createDialog(
         title or "Mod-Placeable Toolkit",
         text,
@@ -378,6 +385,16 @@ end
 function MPTDialog.showChoice(title, text, choices, callback, selectText, cancelText, windowX, windowY)
     assert(type(choices) == "table")
     assert(callback == nil or type(callback) == "function")
+    local choiceLabels = {}
+    for _, choice in ipairs(choices) do
+        table.insert(choiceLabels, tostring(choice.label or choice))
+    end
+    print(string.format(
+        "ModPlaceableToolkit: Question [%s] %s (Choices: %s)",
+        tostring(title or "Mod-Placeable Toolkit"),
+        tostring(text),
+        table.concat(choiceLabels, "; ")
+    ))
     local wrappedText = MPTDialog.wrapText(text)
     local initialX, initialY = MPTDialog.resolvePosition(wrappedText, windowX, windowY)
     local frame = UIRowLayoutSizer.new()

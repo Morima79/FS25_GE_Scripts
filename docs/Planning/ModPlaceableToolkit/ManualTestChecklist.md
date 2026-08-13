@@ -1731,24 +1731,29 @@ Ergebnis:
 
 ________________________________________________________________________________
 
-## T69 – Gerichtete Zaunzüge und unabhängige Topologie
+## T69 – Gerichtete Zaunabschnitte und unabhängige Topologie
 
 - [x] Toolkit beziehungsweise GE vollständig neu starten; `Reload XML Data` allein genügt nach der Lua-Änderung nicht.
-- [x] Testkarte B `placeable:52` laden. Gate 38 und den normalen Trägerzaun als getrennte Gruppen `Zaunzug ###` im Toolkit-Tree kontrollieren.
+- [x] Testkarte B `placeable:52` laden. Gate 38 und den normalen Trägerzaun als getrennte Gruppen `Zaunabs. ###` im Toolkit-Tree kontrollieren.
+- [x] Prüfen, dass die Gruppen `Zaunabs. ###` nach dem Tree-Aufbau standardmässig eingeklappt sind. Nach dem Verschieben des Einklappens ans Ende des Gruppenaufbaus wurde dies am 2026-08-13 real bestätigt.
 - [x] Gate 34 und Segment 36 an ihrer `start/start`-Berührung prüfen. Beide deckungsgleichen Startpunkte müssen im Tree getrennt auswählbar sein.
-- [ ] Einen synthetischen oder realen Dreiweg-Kontakt prüfen. Jede Segmentseite bleibt als eigener beweglicher Grenzpunkt erhalten; kein gemeinsamer gesperrter Punkt entsteht.
-- [ ] Einen einzelnen `fenceSeries_###`-Root verschieben und um Y drehen. Nur seine Segmente und Kontrollpunkte bewegen sich; andere Zaunzüge desselben Placeables bleiben unverändert.
+- [x] Einen synthetischen oder realen Dreiweg-Kontakt prüfen. Jede Segmentseite bleibt als eigener beweglicher Grenzpunkt erhalten; kein gemeinsamer gesperrter Punkt entsteht.
+- [x] Prüfen, dass jeder `fenceSeries_###`-Root und sein Transform-Gizmo am Startpunkt des zugehörigen Zaunabschnitts liegen.
+- [x] Prüfen, dass Root und Transform-Gizmo entlang des ersten Abschnittssegments um Y gedreht sind. Die korrekte Y-Ausrichtung wurde am 2026-08-13 real bestätigt.
+- [ ] Den Abschnitts-Root verschieben und um Y drehen. Nur seine Segmente und Kontrollpunkte bewegen sich; andere Zaunabschnitte desselben Placeables bleiben unverändert.
 - [ ] Am Serien-Root X-/Z-Neigung und Skalierung setzen. `Update Fence Preview` setzt die unzulässigen Werte zurück und erhält Translation sowie Y-Rotation.
 - [ ] Das enthaltene Gate 38 verschieben und speichern. Der Trägerzaun und dessen normaler Joint bleiben in Scenegraph und XML unverändert.
-- [ ] Überlagerte Teilstrecken zeigen pro Zaunzug eine stabile Zusatzfarbe und leicht abweichende Höhe. Keine normale Überlagerungsfarbe ist gelb.
-- [ ] Danach den übergeordneten Fence-Root bewegen. Weiterhin müssen alle Zaunzüge gemeinsam bewegt und gespeichert werden.
+- [ ] Überlagerte Teilstrecken zeigen pro Zaunabschnitt eine rechteckige Farbumrandung mit stabiler Zusatzfarbe. Unterschiedliche Breiten sowie ein kleiner Höhen- und Seitenversatz halten beide Umrandungen sichtbar; keine Farbe ist gelb. Die früheren einzelnen Farbstriche waren im realen Test vom 2026-08-13 zu schlecht sichtbar.
+- [ ] Danach den übergeordneten Fence-Root bewegen. Weiterhin müssen alle Zaunabschnitte gemeinsam bewegt und gespeichert werden.
 - [ ] Auswahl in beiden Richtungen zwischen Toolkit-Tree und Scenegraph für Serien-Root, deckungsgleiche Punkte und Gates prüfen.
-- [ ] `Save Selected Changes`, `Save All Changes`, `Reload XML Data` und Map-Save prüfen. Kein unbeteiligter Zaunzug darf geschrieben werden.
+- [x] Einen ausgewählten `Zaunabs. ###` mit `Save All Changes` speichern. Nach Preview-Rebuild, Cache-Reload und Tree-Aktualisierung bleiben derselbe Zaunabschnitt im Toolkit-Tree und sein neuer `fenceSeries_###`-Node im Scenegraph ausgewählt. Am 2026-08-13 real bestätigt.
+- [x] Den gleichen Auswahltest mit `Save Selected Changes` durchführen. Der separate Zaun-Speicherpfad stellt die Abschnittsauswahl nach seiner partiellen Tree-Aktualisierung wieder her. Am 2026-08-13 real bestätigt.
+- [x] `Save Selected Changes`, `Save All Changes`, `Reload XML Data` und Map-Save prüfen. Kein unbeteiligter Zaunabschnitt darf geschrieben werden.
 - [x] `Lua/Testing/Test.lua` ausführen und Ergebnis protokollieren; anschliessend den relevanten GE-Logabschnitt auf neue Lua-Laufzeitfehler prüfen.
 
 Ergebnis:
 
-- Teilweise bestanden. Der vollständige GE-Lauf vom 2026-08-12 erreichte den Sicherheitsmarker vor dem Fence-Test, bestand `Fence control-point model and locks` sowie alle übrigen Fixtures und endete mit `37 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Der vorherige native Absturz trat nicht mehr auf. Die noch nicht markierten manuellen Schritte bleiben offen.
+- Teilweise bestanden. Eingeklappte Abschnittsgruppen sowie Position und Y-Ausrichtung des Gizmos wurden am 2026-08-13 real bestätigt. Nach Wiederherstellung der originalen `placeables.xml` aus dem ZIP trat beim unveränderten Schliessen keine Speichermeldung mehr auf; der vollständige GE-Lauf endete mit `37 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Die Auswahlwiederherstellung wurde für `Save All Changes` und `Save Selected Changes` real bestätigt. Die übrigen nicht markierten manuellen Schritte bleiben offen.
 
 ________________________________________________________________________________
 

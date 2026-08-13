@@ -2,6 +2,21 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-13
+
+- **Fixed:** Jeder `fenceSeries_###`-Root liegt im neutralen Zustand am Startpunkt seines Zaunabschnitts und ist entlang dessen erstem Segment um Y gedreht. Das Transform-Gizmo erscheint dadurch am bearbeiteten Abschnitt mit der passenden Orientierung statt am Start des gesamten Zauns.
+- **Changed:** Zaunabschnitte erscheinen im Toolkit-Tree kompakt als `Zaunabs. ###`. Das Einklappen erfolgt erst nach dem Anhängen ihrer Fencepoints und Gates, damit der echte GE-Tree die Gruppen nicht beim weiteren Aufbau wieder öffnet.
+- **Changed:** Die farbigen Zusatzlinien vollständig überlagerter Zaunabschnitte erhalten neben der bestehenden Höhentrennung einen seitlichen Versatz von je `4 cm`.
+- **Fixed:** Unveränderte startverankerte Abschnitts-Roots werden mit einer kleinen Transformtoleranz und normalisierter Y-Winkeldifferenz geprüft. Gleichwertige Euler-Winkel oder Rundungsabweichungen markieren nach dem Laden nicht mehr sämtliche Abschnittspunkte als geändert.
+- **Changed:** Überlagerungen werden statt einzelner Farbstriche als rechteckige Farbumrandungen mit unterschiedlicher Breite sowie Seiten- und Höhenversatz dargestellt.
+- **Fixed:** Das UI-Fixture leert die native GE-Auswahl, bevor es das zuvor ausgewählte synthetische Gate und seine Preview-Nodes löscht. Dadurch bleibt kein ungültiger Auswahlverweis für den folgenden Fence-Test zurück.
+- **Fixed:** Ein abweichender interner Sollwert des Abschnitts-Roots markiert nicht mehr pauschal alle zugeordneten Fencepoints als geändert. Entscheidend ist nun zusätzlich die effektiv beobachtete Weltposition jedes Punkts.
+- **Changed:** Beim erneuten Öffnen des Toolkits wird ein bereits vollständig geladener Preview-Satz derselben Szene und `placeables.xml` wiederverwendet, ohne den Ladefortschritt nochmals zu starten.
+- **Changed:** Ja-/Nein- und Auswahldialoge schreiben Titel, Fragetext und verfügbare Antworten zusätzlich in die GE-Konsole.
+- **Fixed:** Die neutralen Translationen und Y-Rotationen der Abschnitts-Roots werden mit neun statt drei Dezimalstellen gespeichert. Koordinatenumrechnungen erzeugen dadurch über lange Zaunabschnitte keinen scheinbaren Positionsversatz mehr.
+- **Fixed:** Beim Speichern werden nur noch die zuvor als bewegt erkannten Fencepoints übernommen. Eine Meldung über 21 Kandidaten kann dadurch nicht mehr nachträglich auf sämtliche 973 Punkte mehrerer Zäune anwachsen; bei Gates wird lediglich der notwendige Partnerpunkt ergänzt.
+- **Fixed:** Ist beim Speichern ein `fenceSeries_###`-Node ausgewählt, werden Runtime-Key und Abschnittsindex vor dem Preview-Rebuild gesichert. Nach Cache-Reload und Tree-Aufbau werden der neue Abschnitts-Node im Scenegraph und `Zaunabs. ###` im Toolkit-Tree wieder ausgewählt. Dies gilt sowohl für `Save All Changes` als auch für den separaten Zaunpfad von `Save Selected Changes`.
+
 ## 2026-08-12
 
 - **Changed:** Der vollständige GE-Smoke-Test bestätigte die Zaunzug-Fixtures und die bereinigte Scenegraph-Auswahl mit `37 bestanden, 0 fehlgeschlagen, 0 übersprungen`; der vorherige native Absturz trat nicht mehr auf.

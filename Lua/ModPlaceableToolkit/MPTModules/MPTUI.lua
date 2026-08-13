@@ -235,7 +235,7 @@ local function appendFenceItems(self, entry, itemId, restore)
     local itemToRestore = nil
     local seriesParents = {}
     for _, seriesEntry in ipairs(points ~= nil and points.series or {}) do
-        local seriesItem = self.placeableList:appendItem(string.format("Zaunzug %03d", seriesEntry.index), pointParent)
+        local seriesItem = self.placeableList:appendItem(string.format("Zaunabs. %03d", seriesEntry.index), pointParent)
         local mappedSeries = {
             runtimeKey = entry.runtimeKey,
             index = seriesEntry.index,
@@ -291,6 +291,9 @@ local function appendFenceItems(self, entry, itemId, restore)
                 itemToRestore = pointItem
             end
         end
+    end
+    for _, seriesItem in pairs(seriesParents) do
+        self.placeableList:collapseItem(seriesItem)
     end
     return pointParent, itemToRestore
 end
@@ -586,7 +589,7 @@ function MPTUI:onPlaceableChanged()
         self.selectedFenceSeriesIndex = fenceSeries.index
         self.toolkit:selectScenegraphNodeFromUI(fenceSeries.node)
         selectedNode = fenceSeries.node
-        self.toolkit:setUIStatus("Fence series selected: " .. string.format("fenceSeries_%03d", fenceSeries.index))
+        self.toolkit:setUIStatus("Zaunabschnitt ausgewählt: " .. string.format("fenceSeries_%03d", fenceSeries.index))
     elseif fenceGate ~= nil and fenceGate.node ~= nil and entityExists(fenceGate.node) then
         self.selectedFencePointRuntimeKey = nil
         self.selectedFencePointIndex = nil

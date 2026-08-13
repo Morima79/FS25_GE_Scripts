@@ -61,6 +61,10 @@ function MPTTest:run(name, callback)
     local ok, status, detail = xpcall(callback, function(err)
         return tostring(err)
     end)
+    -- Never carry a native GE selection into the next fixture. Several tests
+    -- delete their synthetic nodes during cleanup, and a dangling selection
+    -- can crash GE later without a Lua call stack.
+    pcall(clearSelection)
 
     if not ok then
         self.failed = self.failed + 1
@@ -3414,6 +3418,7 @@ function MPTTest:testPhase4UIModel(toolkit)
         local parentKey = tostring(parent)
         self.children[parentKey] = self.children[parentKey] or {}
         table.insert(self.children[parentKey], item)
+        self.collapsedItems[parentKey] = nil
         self.children[tostring(item)] = {}
         return item
     end
@@ -3517,7 +3522,8 @@ function MPTTest:testPhase4UIModel(toolkit)
     ui:refreshWidgets(false, true)
     local fenceSeriesItem = ui.fenceSeriesItems["placeable:3#series#1"]
     assertTrue(fenceSeriesItem ~= nil, "Fence series was not added to the toolkit tree")
-    assertEqual(fenceSeriesItem.label, "Zaunzug 001", "Fence-series tree label is wrong")
+    assertEqual(fenceSeriesItem.label, "Zaunabs. 001", "Fence-series tree label is wrong")
+    assertTrue(tree.collapsedItems[tostring(fenceSeriesItem)] == true, "Fence-series tree node was not collapsed after refresh")
     assertTrue(ui:selectFromScenegraph("placeable:3", nil, nil, nil, nil, 1),
         "Scenegraph fence series could not be selected in the toolkit tree")
     assertEqual(tree.selectedItem, fenceSeriesItem, "Scenegraph selection marked the wrong fence-series item")
@@ -3695,6 +3701,7 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertTrue(ui.selectedFenceGateRuntimeKey == nil and ui.selectedFenceGateSegmentIndex == nil, "Cleared GE selection retained the fence-gate selection")
     assertTrue(ui.selectedFenceSeriesRuntimeKey == nil and ui.selectedFenceSeriesIndex == nil, "Cleared GE selection retained the fence-series selection")
 
+    clearSelection()
     delete(previewWrapper)
     delete(fencePoint)
     delete(selectionSeriesNode)
@@ -4163,6 +4170,7 @@ end
 
 function MPTTest:testFenceControlPointModel(toolkitClass)
     assertTrue(MPTFencePreview ~= nil, "MPTFencePreview is not loaded")
+    clearSelection()
     print("[MPT TEST] Fence control-point model entered with safe Scenegraph selection")
     local jumpPointNode = createTransformGroup("MPT_JumpFencePoint")
     local jumpGateNode = createTransformGroup("MPT_JumpFenceGate")
@@ -4458,27 +4466,49 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
     link(seriesMoveRoot, seriesMovePointA)
     link(seriesMoveRoot, seriesMovePointB)
     setUserAttribute(seriesMoveRoot, "mptFenceSeries", UserAttributeType.BOOLEAN, true)
-    setTranslation(seriesMovePointA, 0, 0, 0)
-    setTranslation(seriesMovePointB, 2, 0, 0)
-    setUserAttribute(seriesMovePointA, "mptFenceScenePosition", UserAttributeType.STRING, "0.000 0.000 0.000")
-    setUserAttribute(seriesMovePointB, "mptFenceScenePosition", UserAttributeType.STRING, "2.000 0.000 0.000")
-    setUserAttribute(seriesMovePointA, "mptFenceExpectedTranslation", UserAttributeType.STRING, "0.000 0.000 0.000")
-    setUserAttribute(seriesMovePointB, "mptFenceExpectedTranslation", UserAttributeType.STRING, "2.000 0.000 0.000")
-    local seriesMoveEntry = {fenceControlPoints = {
-        {editable = true, node = seriesMovePointA, position = "0 0 0", seriesNode = seriesMoveRoot},
-        {editable = true, node = seriesMovePointB, position = "2 0 0", seriesNode = seriesMoveRoot}
-    }}
     setTranslation(seriesMoveRoot, 3, 0, 4)
     setRotation(seriesMoveRoot, 0, math.pi * 0.5, 0)
+    setUserAttribute(seriesMoveRoot, "mptFenceExpectedTranslation", UserAttributeType.STRING, "3.000 0.000 4.000")
+    setUserAttribute(seriesMoveRoot, "mptFenceExpectedRotation", UserAttributeType.STRING, M79Utils.fmtPos(0, math.pi * 0.5, 0))
+    setTranslation(seriesMovePointA, 0, 0, 0)
+    setTranslation(seriesMovePointB, 0, 0, 2)
+    setUserAttribute(seriesMovePointA, "mptFenceScenePosition", UserAttributeType.STRING, "3.000 0.000 4.000")
+    setUserAttribute(seriesMovePointB, "mptFenceScenePosition", UserAttributeType.STRING, "5.000 0.000 4.000")
+    setUserAttribute(seriesMovePointA, "mptFenceExpectedTranslation", UserAttributeType.STRING, "0.000 0.000 0.000")
+    setUserAttribute(seriesMovePointB, "mptFenceExpectedTranslation", UserAttributeType.STRING, "0.000 0.000 2.000")
+    local seriesMoveEntry = {fenceControlPoints = {
+        {editable = true, node = seriesMovePointA, position = "3 0 4", seriesNode = seriesMoveRoot},
+        {editable = true, node = seriesMovePointB, position = "5 0 4", seriesNode = seriesMoveRoot}
+    }}
+    local seriesAnchorX, seriesAnchorY, seriesAnchorZ = getWorldTranslation(seriesMoveRoot)
+    assertEqual(M79Utils.fmtPos(seriesAnchorX, seriesAnchorY, seriesAnchorZ), "3.000 0.000 4.000",
+        "Fence-series root is not positioned at its start point")
+    local _, seriesAnchorRotationY = getWorldRotation(seriesMoveRoot)
+    assertTrue(math.abs(seriesAnchorRotationY - math.pi * 0.5) < 0.001,
+        "Fence-series root is not Y-rotated along its first segment")
+    assertEqual(#MPTFencePreview.getMovedScenePoints(seriesMoveEntry, false), 0,
+        "Neutral start-anchored fence-series root was reported as moved")
+    setUserAttribute(seriesMoveRoot, "mptFenceExpectedRotation", UserAttributeType.STRING,
+        M79Utils.fmtPos(0, math.pi * 0.5 - math.pi * 2, 0))
+    assertEqual(#MPTFencePreview.getMovedScenePoints(seriesMoveEntry, false), 0,
+        "Equivalent wrapped fence-series Y rotation was reported as moved")
+    setUserAttribute(seriesMoveRoot, "mptFenceExpectedTranslation", UserAttributeType.STRING, "2.995 0.000 4.000")
+    assertEqual(#MPTFencePreview.getMovedScenePoints(seriesMoveEntry, false), 0,
+        "Unchanged world positions were reported as moved due to a stale fence-series baseline")
+    setUserAttribute(seriesMoveRoot, "mptFenceExpectedTranslation", UserAttributeType.STRING, "3.000 0.000 4.000")
+    setUserAttribute(seriesMoveRoot, "mptFenceExpectedRotation", UserAttributeType.STRING,
+        M79Utils.fmtPos(0, math.pi * 0.5, 0))
+    setTranslation(seriesMoveRoot, 6, 0, 8)
+    setRotation(seriesMoveRoot, 0, math.pi, 0)
     assertEqual(#MPTFencePreview.getMovedScenePoints(seriesMoveEntry, false), 2,
         "Whole-series movement did not report exactly its assigned points")
-    setRotation(seriesMoveRoot, 0.2, math.pi * 0.5, -0.3)
+    setRotation(seriesMoveRoot, 0.2, math.pi, -0.3)
     setScale(seriesMoveRoot, 2, 1, 1)
     assertTrue(MPTFencePreview.sanitizeSeriesTransforms(seriesMoveEntry, false),
         "Unsupported fence-series tilt and scale were not reset")
     local seriesRx, seriesRy, seriesRz = getRotation(seriesMoveRoot)
     local seriesSx, seriesSy, seriesSz = getScale(seriesMoveRoot)
-    assertTrue(math.abs(seriesRx) < 0.001 and math.abs(seriesRy - math.pi * 0.5) < 0.001 and math.abs(seriesRz) < 0.001,
+    assertTrue(math.abs(seriesRx) < 0.001 and math.abs(seriesRy - math.pi) < 0.001 and math.abs(seriesRz) < 0.001,
         "Fence-series sanitization did not preserve Y rotation")
     assertEqual(M79Utils.fmtPos(seriesSx, seriesSy, seriesSz), "1.000 1.000 1.000",
         "Fence-series sanitization did not restore unit scale")
