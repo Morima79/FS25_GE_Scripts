@@ -1789,6 +1789,21 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(1)#id", "panel")
         xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(1)#start", "12.000 0.000 0.000")
         xmlFile:setString(husbandryKey .. ".husbandryFence.fence.segment(1)#end", "16.000 0.000 0.000")
+        local elementKey = "placeables.placeable(3)"
+        xmlFile:setString(elementKey .. "#uniqueId", "fenceElementDelete")
+        xmlFile:setString(elementKey .. "#filename", "$data/placeables/fenceElements.xml")
+        xmlFile:setString(elementKey .. ".newFence.segment(0)#id", "panel")
+        xmlFile:setString(elementKey .. ".newFence.segment(0)#start", "0.000 0.000 10.000")
+        xmlFile:setString(elementKey .. ".newFence.segment(0)#end", "2.000 0.000 10.000")
+        xmlFile:setString(elementKey .. ".newFence.segment(1)#id", "gate")
+        xmlFile:setString(elementKey .. ".newFence.segment(1)#start", "10.000 0.000 10.000")
+        xmlFile:setString(elementKey .. ".newFence.segment(1)#end", "12.000 0.000 10.000")
+        xmlFile:setString(elementKey .. ".newFence.segment(2)#id", "panel")
+        xmlFile:setString(elementKey .. ".newFence.segment(2)#start", "20.000 0.000 10.000")
+        xmlFile:setString(elementKey .. ".newFence.segment(2)#end", "22.000 0.000 10.000")
+        xmlFile:setString(elementKey .. ".newFence.segment(3)#id", "panel")
+        xmlFile:setString(elementKey .. ".newFence.segment(3)#start", "22.000 0.000 10.000")
+        xmlFile:setString(elementKey .. ".newFence.segment(3)#end", "24.000 0.000 10.000")
         xmlFile:save()
         xmlFile:delete()
 
@@ -1831,12 +1846,12 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
             filename, unorderedEntry, false, unorderedEntry.fenceControlPoints[1], "delete"
         )
         assertTrue(unorderedStartPlan ~= nil, "Unordered start delete analysis failed: " .. tostring(unorderedStartError))
-        assertEqual(unorderedStartPlan.extendIndex, 3, "Unordered start delete did not find the connected following segment")
+        assertEqual(unorderedStartPlan.selectionPosition, "22.000 0.000 0.000", "Unordered start delete selected the wrong following point")
         local unorderedEndPlan, unorderedEndError = MPTFenceSegmentEditor.analyze(
             filename, unorderedEntry, false, unorderedEntry.fenceControlPoints[3], "delete"
         )
         assertTrue(unorderedEndPlan ~= nil, "Unordered end delete analysis failed: " .. tostring(unorderedEndError))
-        assertEqual(unorderedEndPlan.extendIndex, 1, "Unordered end delete did not find the connected preceding segment")
+        assertEqual(unorderedEndPlan.selectionPosition, "22.000 0.000 0.000", "Unordered end delete selected the wrong preceding point")
 
         local insertPlan, insertError = MPTFenceSegmentEditor.analyze(
             filename,
@@ -1942,8 +1957,7 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         )
         assertTrue(endpointPlan ~= nil, "Fence endpoint delete analysis failed: " .. tostring(endpointError))
         assertEqual(endpointPlan.removeIndex, 2, "Fence endpoint selected the wrong segment for deletion")
-        assertEqual(endpointPlan.extendIndex, 1, "Fence endpoint selected the wrong segment for extension")
-        assertEqual(endpointPlan.extendValue, "6.000 0.000 0.000", "Fence endpoint position was not retained")
+        assertEqual(endpointPlan.selectionPosition, "2.000 0.000 0.000", "Fence endpoint selected the wrong remaining point")
         local endpointDeleted, endpointResult = MPTFenceSegmentEditor.execute(toolkit, endpointPlan)
         assertTrue(endpointDeleted, "Fence endpoint delete failed: " .. tostring(endpointResult))
         assertEqual(endpointResult.segmentCount, 1, "Fence endpoint deletion left the wrong segment count")
@@ -1953,8 +1967,8 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
 
         resultXml = XMLFile.load("mptFenceEndpointDeleteResult", filename)
         assertTrue(resultXml ~= nil, "Could not reload fence after endpoint deletion")
-        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(0)#end"), "6.000 0.000 0.000", "Previous joint did not adopt the deleted endpoint position")
-        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(0).animatedObject(0)#id"), "keepAnimation", "Extended endpoint segment lost nested data")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(0)#end"), "2.000 0.000 0.000", "Deleted endpoint position was retained")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(0).animatedObject(0)#id"), "keepAnimation", "Remaining endpoint segment lost nested data")
         assertTrue(not resultXml:hasProperty(entryKey .. ".newFence.segment(1)"), "Endpoint segment remains in XML")
         resultXml:delete()
 
@@ -1965,7 +1979,7 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
             panel = {class = "FenceSegment"}
         }, entry.runtimeKey, {allowOpenEnds = true})
         assertEqual(entry.fenceControlPoints[2].kind, "end", "Previous joint was not rebuilt as the new endpoint")
-        assertEqual(entry.fenceControlPoints[2].position, "6.000 0.000 0.000", "New endpoint did not retain the deleted endpoint position")
+        assertEqual(entry.fenceControlPoints[2].position, "2.000 0.000 0.000", "New endpoint did not retain the neighbouring joint position")
         local endInsertPlan, endInsertError = MPTFenceSegmentEditor.analyze(
             filename,
             entry,
@@ -1979,8 +1993,8 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         local endInserted, endInsertResult = MPTFenceSegmentEditor.execute(toolkit, endInsertPlan)
         assertTrue(endInserted, "Fence end-point insert failed: " .. tostring(endInsertResult))
         assertEqual(endInsertResult.segmentCount, 2, "Fence end-point insert left the wrong segment count")
-        assertEqual(endInsertResult.segments[1]["end"], "3.000 0.000 0.000", "Fence end-point insert has the wrong midpoint")
-        assertEqual(endInsertResult.segments[2].start, "3.000 0.000 0.000", "Fence end-point insert did not create a connected joint")
+        assertEqual(endInsertResult.segments[1]["end"], "1.000 0.000 0.000", "Fence end-point insert has the wrong midpoint")
+        assertEqual(endInsertResult.segments[2].start, "1.000 0.000 0.000", "Fence end-point insert did not create a connected joint")
         assertTrue(fileExists(endInsertResult.backupFilename), "Fence end-point insert backup is missing")
         table.insert(filesToDelete, endInsertResult.backupFilename)
 
@@ -2034,8 +2048,7 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         )
         assertTrue(startPlan ~= nil, "Husbandry fence start-point delete analysis failed: " .. tostring(startError))
         assertEqual(startPlan.removeIndex, 1, "Husbandry start point selected the wrong segment for deletion")
-        assertEqual(startPlan.extendIndex, 2, "Husbandry start point selected the wrong segment for extension")
-        assertEqual(startPlan.extendValue, "10.000 0.000 0.000", "Husbandry start-point position was not retained")
+        assertEqual(startPlan.selectionPosition, "11.000 0.000 0.000", "Husbandry start point selected the wrong remaining point")
         local startDeleted, startResult = MPTFenceSegmentEditor.execute(toolkit, startPlan)
         assertTrue(startDeleted, "Husbandry fence start-point delete failed: " .. tostring(startResult))
         assertEqual(startResult.segmentCount, 2, "Husbandry start-point deletion left the wrong segment count")
@@ -2044,7 +2057,7 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
 
         resultXml = XMLFile.load("mptHusbandryFenceStartDeleteResult", filename)
         assertTrue(resultXml ~= nil, "Could not reload husbandry fence after start-point deletion")
-        assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(0)#start"), "10.000 0.000 0.000", "Following joint did not adopt the deleted start-point position")
+        assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(0)#start"), "11.000 0.000 0.000", "Deleted husbandry start-point position was retained")
         assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(0)#end"), "12.000 0.000 0.000", "Extended husbandry start segment has the wrong end")
         resultXml:delete()
 
@@ -2071,10 +2084,61 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         local startInserted, startInsertResult = MPTFenceSegmentEditor.execute(toolkit, startInsertPlan)
         assertTrue(startInserted, "Husbandry fence start-point insert failed: " .. tostring(startInsertResult))
         assertEqual(startInsertResult.segmentCount, 3, "Husbandry start-point insert left the wrong segment count")
-        assertEqual(startInsertResult.segments[1]["end"], "11.000 0.000 0.000", "Husbandry start-point insert has the wrong midpoint")
-        assertEqual(startInsertResult.segments[2].start, "11.000 0.000 0.000", "Husbandry start-point insert did not create a connected joint")
+        assertEqual(startInsertResult.segments[1]["end"], "11.500 0.000 0.000", "Husbandry start-point insert has the wrong midpoint")
+        assertEqual(startInsertResult.segments[2].start, "11.500 0.000 0.000", "Husbandry start-point insert did not create a connected joint")
         assertTrue(fileExists(startInsertResult.backupFilename), "Husbandry start-point insert backup is missing")
         table.insert(filesToDelete, startInsertResult.backupFilename)
+
+        cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
+        assertTrue(loaded, "Could not reload cache for selected fence-element deletion")
+        local elementEntry = cache.placeablesCache[4]
+        elementEntry.fenceControlPoints = MPTFencePreview.buildControlPoints(elementEntry.fenceSegments, {
+            panel = {class = "FenceSegment"},
+            gate = {class = "FenceGate"}
+        }, elementEntry.runtimeKey, {allowOpenEnds = true, allowGatePoints = true})
+        local gateDeletePlan, gateDeleteError = MPTFenceSegmentEditor.analyzeDeleteElement(
+            filename, elementEntry, false, {2}, "gate"
+        )
+        assertTrue(gateDeletePlan ~= nil, "Selected gate delete analysis failed: " .. tostring(gateDeleteError))
+        local gateDeleted, gateDeleteResult = MPTFenceSegmentEditor.execute(toolkit, gateDeletePlan)
+        assertTrue(gateDeleted, "Selected gate deletion failed: " .. tostring(gateDeleteResult))
+        assertEqual(gateDeleteResult.segmentCount, 3, "Selected gate deletion left the wrong segment count")
+        table.insert(filesToDelete, gateDeleteResult.backupFilename)
+
+        cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
+        elementEntry = cache.placeablesCache[4]
+        elementEntry.fenceControlPoints = MPTFencePreview.buildControlPoints(elementEntry.fenceSegments, {
+            panel = {class = "FenceSegment"}
+        }, elementEntry.runtimeKey, {allowOpenEnds = true})
+        local connectedSeries = elementEntry.fenceControlPoints.series[2]
+        assertEqual(#connectedSeries.segmentIndices, 2, "Selected fence-section fixture has the wrong segment count")
+        local seriesDeletePlan, seriesDeleteError = MPTFenceSegmentEditor.analyzeDeleteElement(
+            filename, elementEntry, false, connectedSeries.segmentIndices, "section"
+        )
+        assertTrue(seriesDeletePlan ~= nil, "Selected fence-section delete analysis failed: " .. tostring(seriesDeleteError))
+        local seriesDeleted, seriesDeleteResult = MPTFenceSegmentEditor.execute(toolkit, seriesDeletePlan)
+        assertTrue(seriesDeleted, "Selected fence-section deletion failed: " .. tostring(seriesDeleteResult))
+        assertEqual(seriesDeleteResult.segmentCount, 1, "Selected fence-section deletion changed another section")
+        table.insert(filesToDelete, seriesDeleteResult.backupFilename)
+
+        cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
+        elementEntry = cache.placeablesCache[4]
+        local lastSeriesPlan, lastSeriesError = MPTFenceSegmentEditor.analyzeDeleteElement(
+            filename, elementEntry, false, {1}, "section"
+        )
+        assertTrue(lastSeriesPlan == nil, "The last fence section was not protected")
+        assertTrue(string.find(tostring(lastSeriesError), "last fence section", 1, true) ~= nil,
+            "Last fence-section protection returned the wrong error")
+        local addSeriesPlan, addSeriesError = MPTFenceSegmentEditor.analyzeAddSeries(
+            filename, elementEntry, "panel", "30.000 0.000 10.000", "32.000 0.000 10.000"
+        )
+        assertTrue(addSeriesPlan ~= nil, "New fence-section analysis failed: " .. tostring(addSeriesError))
+        local seriesAdded, addSeriesResult = MPTFenceSegmentEditor.execute(toolkit, addSeriesPlan)
+        assertTrue(seriesAdded, "New fence-section insertion failed: " .. tostring(addSeriesResult))
+        assertEqual(addSeriesResult.segmentCount, 2, "New fence section did not add exactly one segment")
+        assertEqual(addSeriesResult.segments[2].start, "30.000 0.000 10.000", "New fence section has the wrong start")
+        assertEqual(addSeriesResult.segments[2]["end"], "32.000 0.000 10.000", "New fence section is not 2 m long")
+        table.insert(filesToDelete, addSeriesResult.backupFilename)
     end)
 
     toolkit.settings.placeablesConfigFilename = originalFilename
@@ -3396,6 +3460,7 @@ function MPTTest:testPhase4UIModel(toolkit)
         selectedItem = nil,
         children = {root = {}},
         collapsedItems = {},
+        expandedItems = {},
         backgroundColors = {}
     }
     function tree:getRootItem() return "root" end
@@ -3430,6 +3495,11 @@ function MPTTest:testPhase4UIModel(toolkit)
     end
     function tree:collapseItem(item)
         self.collapsedItems[tostring(item)] = true
+        self.expandedItems[tostring(item)] = nil
+    end
+    function tree:expandItem(item)
+        self.collapsedItems[tostring(item)] = nil
+        self.expandedItems[tostring(item)] = true
     end
     function tree:setSelectedItem(item)
         assertEqual(type(item), "table", "Tree selection did not preserve the opaque item pointer")
@@ -3527,6 +3597,8 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertTrue(ui:selectFromScenegraph("placeable:3", nil, nil, nil, nil, 1),
         "Scenegraph fence series could not be selected in the toolkit tree")
     assertEqual(tree.selectedItem, fenceSeriesItem, "Scenegraph selection marked the wrong fence-series item")
+    assertTrue(tree.expandedItems[tostring(ui.entryRootItems["placeable:3"])] == true,
+        "Selecting a fence series did not reveal it below the collapsed fence root")
     ui:onPlaceableChanged()
     assertEqual(owner.restoredScenegraphNode, fenceSeriesNode, "Toolkit fence-series selection did not select its Scenegraph root")
     clearSelection()
@@ -3563,6 +3635,11 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertFenceItemColor(fenceGateItem, "Gate row")
     assertEqual(#tree.children[tostring(ui.entryRootItems["placeable:3"])], 1, "Toolkit tree still exposes both overlapping gate points")
     assertEqual(tree.selectedItem, fenceGateItem, "Tree refresh did not restore the complete gate selection")
+    tree:collapseItem(ui.entryRootItems["placeable:3"])
+    assertTrue(ui:selectFromScenegraph("placeable:3", nil, nil, nil, 24),
+        "Scenegraph gate could not be reselected in the toolkit tree")
+    assertTrue(tree.expandedItems[tostring(ui.entryRootItems["placeable:3"])] == true,
+        "Selecting a gate did not reveal it below the collapsed fence root")
     ui:onPlaceableChanged()
     assertEqual(owner.restoredScenegraphNode, fenceGateNode, "Toolkit gate selection did not select the complete Scenegraph gate")
     assertEqual(owner.lastJumpCandidate, fenceGateNode, "Toolkit selection did not pass the current node to Jump to")
@@ -4199,6 +4276,44 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
     delete(jumpPointNode)
     delete(jumpGateNode)
     delete(jumpObjectNode)
+
+    local selectedUpdateNode = createTransformGroup("MPT_SelectedFencePointUpdate")
+    setUserAttribute(selectedUpdateNode, "mptFencePoint", UserAttributeType.BOOLEAN, true)
+    setUserAttribute(selectedUpdateNode, "mptFencePointIndex", UserAttributeType.INTEGER, 1)
+    MPTPreviewManager.setPreviewAttribute(selectedUpdateNode, "runtimeKey", "placeable:selectedUpdate")
+    setWorldTranslation(selectedUpdateNode, 3, 4, 5)
+    local selectedUpdatePoint = {
+        index = 1,
+        node = selectedUpdateNode,
+        position = "0.000 0.000 0.000",
+        editable = true
+    }
+    M79Utils.selectAndRefresh(selectedUpdateNode)
+    local capturedMovedPoints = nil
+    local originalAdoptMovedPoints = MPTFencePreview.adoptMovedPoints
+    MPTFencePreview.adoptMovedPoints = function(_, _, _, _, _, options)
+        capturedMovedPoints = options.movedPoints
+        return true, {}, #capturedMovedPoints
+    end
+    local selectedUpdateCallOk, selectedUpdateOk, selectedUpdateResult = pcall(
+        MPTFencePreview.updateSelectedPoint,
+        nil,
+        {runtimeKey = "placeable:selectedUpdate", fenceControlPoints = {selectedUpdatePoint}},
+        nil,
+        nil,
+        nil,
+        {runtimeKey = "placeable:selectedUpdate", auxiliary = false}
+    )
+    MPTFencePreview.adoptMovedPoints = originalAdoptMovedPoints
+    clearSelection()
+    delete(selectedUpdateNode)
+    assertTrue(selectedUpdateCallOk and selectedUpdateOk,
+        "Selected fence-point update failed: " .. tostring(selectedUpdateResult))
+    assertEqual(#(capturedMovedPoints or {}), 1,
+        "Selected fence-point update forwarded unrelated fence points")
+    assertTrue(capturedMovedPoints[1].point == selectedUpdatePoint,
+        "Selected fence-point update forwarded the wrong point")
+
     local directPathSuffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
     local directPathFilename = getAppDataPath() .. "mpt_fence_direct_paths_test_" .. directPathSuffix .. ".xml"
     if fileExists(directPathFilename) then deleteFile(directPathFilename) end
@@ -5012,7 +5127,7 @@ function MPTTest:start()
     self:run("Save fence points with backup and XML conflict checks", function()
         return self:testFencePointXmlSafety(toolkit)
     end)
-    self:run("Fence control points insert and delete complete XML segments atomically", function()
+    self:run("Fence points, gates and sections are edited atomically", function()
         return self:testFenceSegmentJointEditing(toolkit)
     end)
     self:run("Fence gates are discovered and inserted atomically at selected points", function()

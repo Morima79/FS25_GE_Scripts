@@ -2,6 +2,17 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-14
+
+- **Fixed:** Neu eingefügte Gates und Zaunabschnitte werden im Toolkit-Tree sichtbar gemacht, indem ihre eingeklappten Zaun- beziehungsweise Abschnittseltern vor der Auswahl geöffnet werden. Beide Strukturpfade kombinieren ausserdem die sofortige Scenegraph-Auswahl des funktionierenden Fencepoint-Ablaufs mit dem verzögerten Nachlauf gegen nachgelagerte GE-Auswahlereignisse.
+- **Fixed:** `Insert New Fence Section` verwendet jetzt denselben Kamera-/Terrain-Spawnpunkt wie `Add Placeable`, damit der neue 2-m-Zaunabschnitt im anvisierten sichtbaren Bereich statt am Ursprung des ausgewählten Abschnitts entsteht.
+- **Fixed:** `Update Fence Preview` übergibt bei einem ausgewählten Fencepoint nur noch genau diesen Punkt an die Übernahmelogik; bei einem Gate wird ausschliesslich der notwendige Partner ergänzt. Der Einzelpunktpfad kann dadurch nicht mehr alle sonstigen beobachteten Abweichungen desselben Zauns als beispielsweise `65 moved point(s)` übernehmen und anschliessend speichern.
+- **Changed:** Ein verschobener Fencepoint, ein Gate oder Zaunabschnitt kann direkt mit `Delete Segment at Point` entfernt werden. Änderungen, die ausschliesslich zum gelöschten Element gehören, werden nicht mehr unnötig vorab gespeichert; nur echte andere Änderungen desselben Placeables müssen vor dem partiellen Neuaufbau weiterhin gespeichert oder verworfen werden. `Insert Segment at Point` übernimmt vorhandene Änderungen weiterhin automatisch über den atomaren Backup-Pfad.
+- **Changed:** `Delete Segment at Point` verarbeitet neben Fencepoints auch ausgewählte vollständige Gates und `fenceSeries_###`-Zaunabschnitte. Ein innerer Fencepoint wird sicher verschmolzen; bei einem Start- oder Endpunkt verschwindet der ausgewählte Randpunkt samt Randsegment, ohne den Nachbarpunkt an die alte Aussenposition zu ziehen. Gate- und Abschnittsauswahl entfernen ausschliesslich die zugeordneten XML-Segmente in einer atomaren Transaktion.
+- **Added:** `Insert New Fence Section` erstellt im ausgewählten normalen Zaun einen unabhängigen Zaunabschnitt mit genau einem 2 m langen Standardsegment und selektiert dessen neuen Abschnitts-Root.
+- **Changed:** Wird über `Add Mod Placeable`, `Add Placeable (Reference)` oder `Add Placeable (Import)` eine Fence-Definition gewählt, entsteht ein normaler Fence-Eintrag mit einem ersten 2-m-Zaunabschnitt statt eines leeren beziehungsweise ungeeigneten Preplaced-Eintrags.
+- **Added:** Das GE-Smoke-Fixture prüft die atomare Löschung ausgewählter Gates und Zaunabschnitte sowie das Einfügen eines unabhängigen 2-m-Zaunabschnitts.
+
 ## 2026-08-13
 
 - **Fixed:** Jeder `fenceSeries_###`-Root liegt im neutralen Zustand am Startpunkt seines Zaunabschnitts und ist entlang dessen erstem Segment um Y gedreht. Das Transform-Gizmo erscheint dadurch am bearbeiteten Abschnitt mit der passenden Orientierung statt am Start des gesamten Zauns.

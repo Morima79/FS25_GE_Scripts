@@ -181,37 +181,25 @@ local function readPlan(filename, entry, auxiliary, point, operation)
             local nextIndex = findUniqueConnectedSegment("start", afterSegment["end"], afterIndex)
             local nextSegment = nextIndex ~= nil and segments[nextIndex] or nil
             if nextSegment == nil then
-                error("The selected start point has no connected following segment to merge")
-            end
-            if afterSegment.payload ~= nextSegment.payload then
-                error("The first two connected segments contain different attributes or child elements and cannot be merged safely")
+                error("The selected start point has no connected following segment")
             end
             return createPlan({
-                deletionMode = "startMerge",
+                deletionMode = "startRemove",
                 removeIndex = afterIndex,
-                extendIndex = nextIndex,
-                extendAttribute = "start",
-                extendValue = afterSegment.start,
                 selectionPointIndex = point.index,
-                selectionPosition = afterSegment.start
+                selectionPosition = nextSegment.start
             })
         elseif pointKind == "end" then
             local previousIndex = findUniqueConnectedSegment("end", beforeSegment.start, beforeIndex)
             local previousSegment = previousIndex ~= nil and segments[previousIndex] or nil
             if previousSegment == nil then
-                error("The selected end point has no connected previous segment to merge")
-            end
-            if previousSegment.payload ~= beforeSegment.payload then
-                error("The last two connected segments contain different attributes or child elements and cannot be merged safely")
+                error("The selected end point has no connected previous segment")
             end
             return createPlan({
-                deletionMode = "endMerge",
+                deletionMode = "endRemove",
                 removeIndex = beforeIndex,
-                extendIndex = previousIndex,
-                extendAttribute = "end",
-                extendValue = beforeSegment["end"],
                 selectionPointIndex = math.max(1, point.index - 1),
-                selectionPosition = beforeSegment["end"]
+                selectionPosition = previousSegment["end"]
             })
         end
 
@@ -238,7 +226,98 @@ end
 
 MPTFenceSegmentEditor.analyze = readPlan
 
+local function readStructurePlan(filename, entry, auxiliary, operation, values)
+    if entry == nil or isBlank(entry.key) then
+        return nil, "Fence context is incomplete"
+    end
+    local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, "mptFenceStructureEditState")
+    if state == nil then return nil, stateError end
+    local xmlId = loadXMLFile("mptFenceStructureEditAnalyze", filename)
+    if xmlId == nil or xmlId == 0 then
+        return nil, "Could not inspect map placeables XML for fence structure editing"
+    end
+    local ok, result = pcall(function()
+        local segmentRoot = getSegmentRoot(entry, auxiliary)
+        local segmentCount = getXMLNumOfElements(xmlId, segmentRoot) or 0
+        local segments = {}
+        for index = 1, segmentCount do
+            local key = string.format("%s(%d)", segmentRoot, index - 1)
+            table.insert(segments, {
+                id = getXMLString(xmlId, key .. "#id"),
+                start = getXMLString(xmlId, key .. "#start"),
+                ["end"] = getXMLString(xmlId, key .. "#end"),
+                payload = getSegmentPayloadSnapshot(xmlId, key)
+            })
+        end
+        local plan = values or {}
+        plan.filename = filename
+        plan.sourceSnapshot = state.snapshot
+        plan.entry = entry
+        plan.auxiliary = auxiliary == true
+        plan.operation = operation
+        plan.segmentRoot = segmentRoot
+        plan.segmentCount = segmentCount
+        plan.segments = segments
+        return plan
+    end)
+    closeXml(xmlId)
+    if not ok then return nil, tostring(result) end
+    return result, nil
+end
+
+function MPTFenceSegmentEditor.analyzeDeleteElement(filename, entry, auxiliary, segmentIndices, selectionKind)
+    local removeIndices = {}
+    for _, index in ipairs(segmentIndices or {}) do
+        index = tonumber(index)
+        if index ~= nil then removeIndices[index] = true end
+    end
+    local plan, planError = readStructurePlan(filename, entry, auxiliary, "deleteElement", {
+        removeIndices = removeIndices,
+        selectionKind = selectionKind
+    })
+    if plan == nil then return nil, planError end
+    local removeCount = 0
+    for index in pairs(removeIndices) do
+        if index < 1 or index > plan.segmentCount then
+            return nil, "Selected fence element references a missing segment"
+        end
+        removeCount = removeCount + 1
+    end
+    if removeCount == 0 then return nil, "Selected fence element contains no segments" end
+    if removeCount >= plan.segmentCount then
+        return nil, "The last fence section cannot be deleted; delete the fence placeable instead"
+    end
+    for index, segment in ipairs(plan.segments) do
+        if not removeIndices[index] then
+            plan.selectionPosition = segment.start
+            break
+        end
+    end
+    plan.selectionPointIndex = 1
+    plan.removeCount = removeCount
+    return plan, nil
+end
+
+function MPTFenceSegmentEditor.analyzeAddSeries(filename, entry, segmentId, startPosition, endPosition)
+    if isBlank(segmentId) or M79Utils.parseVec3(startPosition) == nil or M79Utils.parseVec3(endPosition) == nil then
+        return nil, "New fence section data is incomplete"
+    end
+    return readStructurePlan(filename, entry, false, "addSeries", {
+        addedSegment = {id = segmentId, start = startPosition, ["end"] = endPosition},
+        selectionPosition = startPosition,
+        selectionPointIndex = 1
+    })
+end
+
 local function planStillMatches(plan)
+    if plan.operation == "deleteElement" or plan.operation == "addSeries" then
+        local state, stateError = MPTXmlTransaction.readPlaceablesState(plan.filename, "mptFenceStructureEditRevalidate")
+        if state == nil then return false, stateError end
+        if state.snapshot ~= plan.sourceSnapshot then
+            return false, "Map placeables XML changed before the fence structure edit"
+        end
+        return true, state
+    end
     local current, currentError = readPlan(
         plan.filename,
         plan.entry,
@@ -286,7 +365,8 @@ local function writePlan(plan)
                 copyElement(sourceId, sourceKey, targetId, secondKey)
                 setXMLString(targetId, secondKey .. "#start", plan.midpoint)
                 targetIndex = targetIndex + 1
-            elseif plan.operation == "delete" and sourceIndex == plan.removeIndex then
+            elseif plan.operation == "delete" and sourceIndex == plan.removeIndex
+                or plan.operation == "deleteElement" and plan.removeIndices[sourceIndex] then
                 -- The selected endpoint segment is removed, or the following
                 -- segment is absorbed into the previous segment at a joint.
             else
@@ -297,6 +377,13 @@ local function writePlan(plan)
                 end
                 targetIndex = targetIndex + 1
             end
+        end
+        if plan.operation == "addSeries" then
+            local targetKey = string.format("%s(%d)", plan.segmentRoot, targetIndex)
+            setXMLString(targetId, targetKey .. "#id", plan.addedSegment.id)
+            setXMLString(targetId, targetKey .. "#start", plan.addedSegment.start)
+            setXMLString(targetId, targetKey .. "#end", plan.addedSegment["end"])
+            targetIndex = targetIndex + 1
         end
         local saveResult = saveXMLFile(targetId)
         if saveResult == false then error("Could not save map placeables XML") end
@@ -314,13 +401,17 @@ local function buildExpectedSegments(plan)
         if plan.operation == "insert" and sourceIndex == plan.splitIndex then
             table.insert(expected, {id = segment.id, start = segment.start, ["end"] = plan.midpoint, payload = segment.payload})
             table.insert(expected, {id = segment.id, start = plan.midpoint, ["end"] = segment["end"], payload = segment.payload})
-        elseif not (plan.operation == "delete" and sourceIndex == plan.removeIndex) then
+        elseif not (plan.operation == "delete" and sourceIndex == plan.removeIndex)
+            and not (plan.operation == "deleteElement" and plan.removeIndices[sourceIndex]) then
             local expectedStart = plan.operation == "delete" and sourceIndex == plan.extendIndex
                 and plan.extendAttribute == "start" and plan.extendValue or segment.start
             local expectedEnd = plan.operation == "delete" and sourceIndex == plan.extendIndex
                 and plan.extendAttribute == "end" and plan.extendValue or segment["end"]
             table.insert(expected, {id = segment.id, start = expectedStart, ["end"] = expectedEnd, payload = segment.payload})
         end
+    end
+    if plan.operation == "addSeries" then
+        table.insert(expected, plan.addedSegment)
     end
     return expected
 end
@@ -331,7 +422,11 @@ local function verifyPlan(plan)
         return false, "Could not verify edited fence segments"
     end
     local ok, result = pcall(function()
-        local expectedCount = plan.segmentCount + (plan.operation == "insert" and 1 or -1)
+        local expectedCount = plan.segmentCount
+            + (plan.operation == "insert" and 1 or 0)
+            + (plan.operation == "addSeries" and 1 or 0)
+            - (plan.operation == "delete" and 1 or 0)
+            - (plan.operation == "deleteElement" and plan.removeCount or 0)
         local actualCount = getXMLNumOfElements(xmlId, plan.segmentRoot) or 0
         if actualCount ~= expectedCount then
             error("Edited fence has an unexpected segment count")
@@ -343,7 +438,7 @@ local function verifyPlan(plan)
             if getXMLString(xmlId, key .. "#id") ~= segment.id
                 or getXMLString(xmlId, key .. "#start") ~= segment.start
                 or getXMLString(xmlId, key .. "#end") ~= segment["end"]
-                or getSegmentPayloadSnapshot(xmlId, key) ~= segment.payload then
+                or segment.payload ~= nil and getSegmentPayloadSnapshot(xmlId, key) ~= segment.payload then
                 error(string.format("Edited fence segment(%d) could not be verified", index - 1))
             end
         end

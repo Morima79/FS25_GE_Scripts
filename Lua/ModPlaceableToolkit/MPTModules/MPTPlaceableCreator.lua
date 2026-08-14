@@ -197,6 +197,8 @@ local function getTerrainSpawnPosition()
     return x, y, z
 end
 
+MPTPlaceableCreator.getTerrainSpawnPosition = getTerrainSpawnPosition
+
 local function resolveConversionDefinition(toolkit, entry)
     if entry.resolvedDefinition ~= nil then
         return entry.resolvedDefinition, nil
@@ -536,17 +538,23 @@ local function appendModPlaceable(toolkit, selected)
     end
 
     local definition, definitionError = MPTPathResolver.resolvePlaceableDefinition(selected.absoluteFilename, {
-        sourceType = "mod",
+        sourceType = selected.sourceType or "mod",
         modName = selected.modName,
         modRoot = selected.modRoot,
+        mapRoot = selected.mapRoot,
+        gamePath = selected.gamePath,
         modExtractFolder = toolkit.settings.modExtractFolder
     })
     if definition == nil then
         return false, definitionError
     end
+    local defaultFenceSegmentId = MPTFencePreview.getDefaultSegmentId(selected.absoluteFilename)
+    local isFence = defaultFenceSegmentId ~= nil
 
     local x, y, z = getTerrainSpawnPosition()
-    local position = M79Utils.fmtPos(x, y, z)
+    local position = isFence and M79Utils.fmtPos(0, -151, 0) or M79Utils.fmtPos(x, y, z)
+    local fenceStart = M79Utils.fmtPos(x, y, z)
+    local fenceEnd = M79Utils.fmtPos(x + 2, y, z)
     local rotation = M79Utils.fmtRotDeg(0, 0, 0)
     local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
         filename = mapFilename,
@@ -567,10 +575,12 @@ local function appendModPlaceable(toolkit, selected)
             local identity = table.concat({selected.gameFilename, position, rotation, tostring(#currentState.snapshot)}, "|")
             local uniqueId = Utils.getUniqueId(identity, currentState.existingUniqueIds, "placeable")
             local key = string.format("placeables.placeable(%d)", #currentState.snapshot)
-            local xmlFile = XMLFile.load("mptAddModPlaceable", mapFilename)
+            local xmlFile = XMLFile.load("mptAddRuntimePlaceable", mapFilename)
             if xmlFile == nil then return false, "Could not reopen map placeables XML" end
             local ok, writeError = pcall(function()
-                xmlFile:setString(key .. "#modName", selected.modName)
+                if not isBlank(selected.modName) then
+                    xmlFile:setString(key .. "#modName", selected.modName)
+                end
                 xmlFile:setString(key .. "#filename", selected.gameFilename)
                 xmlFile:setString(key .. "#uniqueId", uniqueId)
                 xmlFile:setString(key .. "#position", position)
@@ -578,6 +588,12 @@ local function appendModPlaceable(toolkit, selected)
                 MPTPlaceableMetadata.writeXml(xmlFile, key, {
                     boughtWithFarmlandOverwrite = true
                 })
+                if isFence then
+                    local segmentKey = key .. ".newFence.segment(0)"
+                    xmlFile:setString(segmentKey .. "#id", defaultFenceSegmentId)
+                    xmlFile:setString(segmentKey .. "#start", fenceStart)
+                    xmlFile:setString(segmentKey .. "#end", fenceEnd)
+                end
                 local saveResult = xmlFile:save()
                 if saveResult == false then error("XMLFile.save returned false") end
             end)
@@ -585,19 +601,24 @@ local function appendModPlaceable(toolkit, selected)
             if not ok then return false, writeError end
             return true, {key = key, uniqueId = uniqueId}
         end,
-        writeErrorPrefix = "Could not append the mod placeable: ",
+        writeErrorPrefix = "Could not append the placeable: ",
         verify = function(beforeState, currentState, writeResult)
-            local verifyFile = XMLFile.load("mptVerifyAddedModPlaceable", mapFilename)
+            local verifyFile = XMLFile.load("mptVerifyAddedRuntimePlaceable", mapFilename)
             if verifyFile == nil then return false, "Could not verify the new map placeables XML entry" end
             local key = writeResult.key
-            local verified = verifyFile:getString(key .. "#modName") == selected.modName
+            local verified = (isBlank(selected.modName)
+                    or verifyFile:getString(key .. "#modName") == selected.modName)
                 and verifyFile:getString(key .. "#filename") == selected.gameFilename
                 and verifyFile:getString(key .. "#uniqueId") == writeResult.uniqueId
                 and verifyFile:getString(key .. "#position") == position
                 and verifyFile:getString(key .. "#rotation") == rotation
                 and verifyFile:getBool(key .. "#boughtWithFarmlandOverwrite", false)
+                and (not isFence
+                    or verifyFile:getString(key .. ".newFence.segment(0)#id") == defaultFenceSegmentId
+                    and verifyFile:getString(key .. ".newFence.segment(0)#start") == fenceStart
+                    and verifyFile:getString(key .. ".newFence.segment(0)#end") == fenceEnd)
             verifyFile:delete()
-            if not verified then return false, "New mod placeable entry could not be verified" end
+            if not verified then return false, "New placeable entry could not be verified" end
             local finalSnapshot, _, snapshotError = snapshotPlaceablesXml(mapFilename)
             if finalSnapshot == nil then return false, snapshotError end
             if #finalSnapshot ~= #beforeState.snapshot + 1 then
@@ -618,11 +639,11 @@ local function appendModPlaceable(toolkit, selected)
     toolkit:loadPlaceablesCache()
     local entry = toolkit.placeablesByUniqueId[uniqueId]
     if entry == nil then
-        return false, "New mod placeable was saved but not found in the refreshed cache"
+        return false, "New placeable was saved but not found in the refreshed cache"
     end
     local loaded, previewOrError = toolkit:recreateModPlaceableNodeFromConfig(entry)
     if not loaded then
-        return false, "New mod placeable was saved but its preview failed: " .. tostring(previewOrError)
+        return false, "New placeable was saved but its preview failed: " .. tostring(previewOrError)
     end
     toolkit:refreshPreviewNodeIndex()
     if toolkit.ui ~= nil then
@@ -636,7 +657,8 @@ local function appendModPlaceable(toolkit, selected)
         dependencySummary = dependencySummary,
         uniqueId = uniqueId,
         entry = entry,
-        node = previewOrError
+        node = previewOrError,
+        isFence = isFence
     }
 end
 
@@ -665,9 +687,12 @@ function MPTPlaceableCreator.addModPlaceableFromUI(toolkit)
         reportCreatorError(toolkit, "Add Mod Placeable failed", result)
         return false
     end
-    toolkit:setUIStatusSilent("Added mod placeable " .. result.uniqueId)
+    toolkit:setUIStatusSilent(result.isFence
+        and "Added fence with initial 2 m section " .. result.uniqueId
+        or "Added mod placeable " .. result.uniqueId)
     print(string.format(
-        "ModPlaceableToolkit: added mod placeable '%s'; backup: %s",
+        "ModPlaceableToolkit: added %s '%s'; backup: %s",
+        result.isFence and "fence with initial 2 m section" or "mod placeable",
         result.uniqueId,
         result.backupFilename
     ))
@@ -709,6 +734,19 @@ local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
     })
     if definition == nil then
         return false, definitionError
+    end
+
+    local defaultFenceSegmentId = MPTFencePreview.getDefaultSegmentId(xmlFilename)
+    if defaultFenceSegmentId ~= nil then
+        local added, result = appendModPlaceable(toolkit, {
+            absoluteFilename = xmlFilename,
+            gameFilename = gameXmlFilename,
+            sourceType = sourceType,
+            mapRoot = mapModRoot,
+            gamePath = EditorUtils.getGameBasePath()
+        })
+        if not added then return false, result end
+        return true, result.node, result.uniqueId, result.backupFilename, true
     end
 
     local i3d
@@ -810,7 +848,7 @@ function MPTPlaceableCreator.promptAddPreplacedPlaceable(toolkit, isReferenced)
         tostring(nodePath)
     ), function(yes)
         if not yes then return end
-        local ok, nodeOrError, uniqueId, backupFilename = createPreplacedPlaceable(toolkit, isReferenced, parentNode)
+        local ok, nodeOrError, uniqueId, backupFilename, isFence = createPreplacedPlaceable(toolkit, isReferenced, parentNode)
         if ok == nil then
             return
         end
@@ -818,10 +856,12 @@ function MPTPlaceableCreator.promptAddPreplacedPlaceable(toolkit, isReferenced)
             reportCreatorError(toolkit, "Add Placeable failed", nodeOrError)
             return
         end
-        toolkit:setUIStatusSilent(string.format("Added preplaced %s (%s)", modeLabel, uniqueId))
+        toolkit:setUIStatusSilent(isFence
+            and string.format("Added fence with initial 2 m section (%s)", uniqueId)
+            or string.format("Added preplaced %s (%s)", modeLabel, uniqueId))
         print(string.format(
-            "ModPlaceableToolkit: added preplaced %s '%s'; backup: %s",
-            modeLabel,
+            "ModPlaceableToolkit: added %s '%s'; backup: %s",
+            isFence and "fence with initial 2 m section" or ("preplaced " .. modeLabel),
             uniqueId,
             backupFilename
         ))

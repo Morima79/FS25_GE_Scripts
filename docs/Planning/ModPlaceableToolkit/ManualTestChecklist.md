@@ -1757,6 +1757,32 @@ Ergebnis:
 
 ________________________________________________________________________________
 
+## T70 – Zaunelemente löschen und Zaunabschnitte erstellen
+
+Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+- [ ] Toolkit beziehungsweise GE vollständig neu starten; `Reload XML Data` allein lädt die geänderten Lua-Module nicht neu.
+- [ ] An einem normalen inneren Fencepoint `Delete Segment at Point` ausführen. Nur der ausgewählte Punkt verschwindet, die beiden kompatiblen Seiten werden wie bisher sicher verschmolzen und unbekannte Segmentdaten bleiben erhalten.
+- [ ] Einen normalen Startpunkt und einen Endpunkt löschen. Der ausgewählte Randpunkt samt Randsegment verschwindet; der vorhandene Nachbar-Joint wird an seiner unveränderten Position zum neuen Start beziehungsweise Ende.
+- [ ] Einen Fencepoint, ein Gate und einen Zaunabschnitt jeweils zuerst verschieben und danach ohne manuellen Zwischenspeicher direkt mit `Delete Segment at Point` löschen. Die Bewegung des ohnehin gelöschten Elements wird nicht vorab gespeichert; die atomare Löschtransaktion entfernt genau das ausgewählte Element. Eine zusätzliche echte Änderung ausserhalb des Löschziels muss den Neuaufbau weiterhin verständlich blockieren.
+- [ ] Bei einem Zaun mit vielen Punkten genau einen normalen Fencepoint verschieben und `Update Fence Preview` ausführen. Status und anschliessender Save melden genau einen Punkt; sonstige beobachtete Abweichungen desselben Zauns werden nicht als grosse Punktmenge übernommen. Bei einem Gate werden genau die beiden starren Gatepunkte verarbeitet.
+- [ ] Ein vollständiges normales Gate und ein vollständiges Stallzaun-Gate auswählen und jeweils `Delete Segment at Point` ausführen. Genau das ausgewählte Gate-Segment verschwindet; andere Zaunabschnitte bleiben unverändert.
+- [ ] Einen `Zaunabs. ###`-Root mit mehreren Segmenten auswählen und `Delete Segment at Point` ausführen. Sämtliche Segmente dieses Abschnitts verschwinden, räumlich berührende oder überlagerte andere Abschnitte bleiben unverändert.
+- [ ] Beim letzten verbleibenden Zaunabschnitt prüfen, dass die Aktion auf `Delete Selected Object` verweist und keine leere Fence-Struktur speichert.
+- [ ] In einem normalen Zaun ein Fence-Element auswählen, auf eine freie Terrainstelle im Kamerasichtbereich blicken und `Insert New Fence Section` ausführen. Ein unabhängiger neuer `Zaunabs. ###` mit genau einem 2 m langen Standardsegment entsteht am selben Kamera-/Terrain-Spawnpunkt wie bei `Add Placeable` und wird in Toolkit-Tree sowie Scenegraph selektiert.
+- [ ] Toolkit mehrfach öffnen und schliessen. Der zusätzliche Toolbar-Button bleibt vollständig sichtbar; im GE-Log stimmen `requested window size` und `initialized to` überein.
+- [ ] Den neuen Abschnitt verschieben und um Y drehen, danach `Save Selected Changes`, `Reload XML Data` und Map-Save ausführen. Länge, Position, Rotation und Abschnittstrennung bleiben erhalten.
+- [ ] Je eine Basegame-/Map-Fence-Definition über `Add Placeable (Reference)` und `Add Placeable (Import)` sowie eine Mod-Fence-Definition über `Add Mod Placeable` hinzufügen. Jeder neue Fence-Eintrag enthält sofort genau einen 2-m-Zaunabschnitt am Terrain-Spawnpunkt; normale Nicht-Fence-Placeables behalten ihren bisherigen Ablauf.
+- [ ] Bei allen Strukturaktionen Backup und XML-Diff prüfen. Unbeteiligte Placeables, Vorschauen und ungespeicherte Änderungen bleiben erhalten.
+- [ ] `Lua/Testing/Test.lua` nach dem vollständigen Neustart ausführen und Ergebnis protokollieren; anschliessend den relevanten GE-Logabschnitt auf neue Lua-Laufzeitfehler prüfen.
+
+Ergebnis:
+
+- GE-Smoke vor der Nacharbeit an der Gate-/Abschnittsauswahl: `37 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- Gezielte Wiederholungsprüfung noch offen: Nach Gate- und Abschnittseinfügung müssen die zuvor eingeklappten Tree-Eltern sichtbar geöffnet, der neue Eintrag im Toolkit-Tree markiert und der zugehörige Root im Scenegraph selektiert sein.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich

@@ -216,15 +216,18 @@ clearFenceChildMappings = function(self, item)
     self.itemToEntry[itemKey] = nil
     self.itemToFencePoint[itemKey] = nil
     self.itemToFenceGate[itemKey] = nil
+    if self.fenceItemParents ~= nil then self.fenceItemParents[itemKey] = nil end
     if self.itemToFenceSeries ~= nil then self.itemToFenceSeries[itemKey] = nil end
 end
 
 local function appendFenceItems(self, entry, itemId, restore)
     self.itemToFenceSeries = self.itemToFenceSeries or {}
     self.fenceSeriesItems = self.fenceSeriesItems or {}
+    self.fenceItemParents = self.fenceItemParents or {}
     local pointParent = itemId
     if entry.hasHusbandryFence and entry.husbandryFenceControlPoints ~= nil then
         pointParent = self.placeableList:appendItem("Fence", itemId)
+        self.fenceItemParents[tostring(pointParent)] = itemId
         self.itemToEntry[tostring(pointParent)] = entry
         setFenceItemBackgroundColor(self.placeableList, pointParent)
     end
@@ -245,6 +248,7 @@ local function appendFenceItems(self, entry, itemId, restore)
         self.itemToEntry[tostring(seriesItem)] = entry
         self.itemToFenceSeries[tostring(seriesItem)] = mappedSeries
         self.fenceSeriesItems[getFenceSeriesItemKey(entry.runtimeKey, seriesEntry.index)] = seriesItem
+        self.fenceItemParents[tostring(seriesItem)] = pointParent
         seriesParents[seriesEntry.index] = seriesItem
         setFenceItemBackgroundColor(self.placeableList, seriesItem)
         if restore ~= nil and restore.entry
@@ -268,6 +272,7 @@ local function appendFenceItems(self, entry, itemId, restore)
                 self.itemToEntry[tostring(gateItem)] = entry
                 self.itemToFenceGate[tostring(gateItem)] = gate
                 self.fenceGateItems[gateKey] = gateItem
+                self.fenceItemParents[tostring(gateItem)] = itemParent
                 setFenceItemBackgroundColor(self.placeableList, gateItem)
                 if restore ~= nil
                     and restore.entry
@@ -282,6 +287,7 @@ local function appendFenceItems(self, entry, itemId, restore)
             self.itemToEntry[tostring(pointItem)] = entry
             self.itemToFencePoint[tostring(pointItem)] = point
             self.fencePointItems[getFencePointItemKey(point.runtimeKey, point.index)] = pointItem
+            self.fenceItemParents[tostring(pointItem)] = itemParent
             setFenceItemBackgroundColor(self.placeableList, pointItem)
             if restore ~= nil
                 and restore.entry
@@ -374,6 +380,7 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
         self.fenceGateItems = {}
         self.itemToFenceSeries = {}
         self.fenceSeriesItems = {}
+        self.fenceItemParents = {}
         self.itemToParentNode = {}
         self.entryRootItems = {}
         self.fenceRootItems = {}
@@ -490,6 +497,11 @@ function MPTUI:selectFromScenegraph(runtimeKey, fencePointRuntimeKey, fencePoint
     end
 
     self.rebuildingWidgets = true
+    local parentItem = self.fenceItemParents ~= nil and self.fenceItemParents[tostring(itemToSelect)] or nil
+    while parentItem ~= nil do
+        self.placeableList:expandItem(parentItem)
+        parentItem = self.fenceItemParents[tostring(parentItem)]
+    end
     self.placeableList:setSelectedItem(itemToSelect)
     self.rebuildingWidgets = false
 
@@ -734,6 +746,7 @@ function MPTUI:buildWindow()
     }, BorderDirection.BOTTOM)
     addButtonGroup("Fence Editing", MPTUI.BUTTON_GROUP_COLORS.fence, {
         {label = "Update Fence Preview", callback = function() owner:updateSelectedFencePreviewFromUI() end},
+        {label = "Insert New Fence Section", callback = function() owner:insertNewFenceSeriesFromUI() end},
         {label = "Insert Segment at Point", callback = function() owner:editSelectedFencePointFromUI("insert") end},
         {label = "Insert Gate at Point", callback = function() owner:insertGateAtSelectedPointFromUI() end},
         {label = "Delete Segment at Point", callback = function() owner:editSelectedFencePointFromUI("delete") end}

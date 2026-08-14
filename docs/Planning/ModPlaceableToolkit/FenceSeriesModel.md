@@ -241,6 +241,9 @@ Die genaue Winkeltoleranz für dieselbe Fortsetzungsrichtung bleibt eine Impleme
 - An einem Joint betrifft die Aktion nur die beiden innerhalb dieses Zaunzugs verbundenen Seiten.
 - Räumlich deckungsgleiche Punkte anderer Zaunzüge bleiben unverändert.
 - Eine Verbindung zweier Zaunzüge erfolgt nicht indirekt über eine Einfügeaktion, sondern über die eigene Zusammenführungsfunktion.
+- `Insert New Fence Section` erzeugt bewusst einen neuen unabhängigen Zaunabschnitt mit einem 2 m langen Einzelsegment am selben Kamera-/Terrain-Spawnpunkt wie `Add Placeable`. Eine zufällig deckungsgleiche Startlage darf ihn nicht automatisch mit einem bestehenden Abschnitt verbinden.
+- `Delete Segment at Point` löscht abhängig von der Auswahl den inneren Fencepoint durch sichere Verschmelzung, einen Randpunkt samt Randsegment, ein vollständiges Gate-Segment oder sämtliche Segmente des ausgewählten Zaunabschnitts. Räumlich berührende andere Zaunabschnitte bleiben unverändert.
+- Der letzte verbleibende Zaunabschnitt wird nicht in eine leere Fence-Struktur umgewandelt; dafür wird das vollständige Fence-Placeable gelöscht.
 
 ## Testkarte B-Referenzfälle
 

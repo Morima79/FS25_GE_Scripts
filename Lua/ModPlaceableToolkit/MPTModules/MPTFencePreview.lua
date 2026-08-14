@@ -99,6 +99,31 @@ end
 
 MPTFencePreview.readFenceData = readFenceData
 
+function MPTFencePreview.getDefaultSegmentId(xmlFilename)
+    local xmlFile = XMLFile.load("mptFenceDefaultSegment", xmlFilename)
+    if xmlFile == nil then
+        return nil, "Could not load fence XML: " .. tostring(xmlFilename)
+    end
+    local result = nil
+    local index = 0
+    local key = string.format("placeable.fence.segment(%d)", index)
+    while xmlFile:hasProperty(key) do
+        local id = xmlFile:getString(key .. "#id")
+        local className = xmlFile:getString(key .. "#class") or "FenceSegment"
+        if not isBlank(id) and className ~= "FenceGate" then
+            result = id
+            break
+        end
+        index = index + 1
+        key = string.format("placeable.fence.segment(%d)", index)
+    end
+    xmlFile:delete()
+    if result == nil then
+        return nil, "Fence definition has no normal segment"
+    end
+    return result, nil
+end
+
 local function createFenceCache(i3dFilename, parent)
     local cache = createTransformGroup("mptFenceCache")
     link(parent, cache)
@@ -2127,7 +2152,19 @@ function MPTFencePreview.updateSelectedPoint(toolkit, entry, wrapper, resolvedXm
     if MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey") ~= (options.runtimeKey or entry.runtimeKey) then
         return false, "The selected fence point belongs to a different fence"
     end
+    local points = options.auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
+    local pointIndex = tonumber(getUserAttribute(selectedNode, "mptFencePointIndex"))
+    local selectedPoint = pointIndex ~= nil and points ~= nil and points[pointIndex] or nil
+    if selectedPoint == nil or selectedPoint.node ~= selectedNode then
+        return false, "The selected fence point no longer matches the loaded preview"
+    end
     options.selectionNode = selectedNode
+    options.movedPoints = {
+        {
+            point = selectedPoint,
+            observedPosition = getObservedPointPosition(selectedPoint)
+        }
+    }
     return MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFilename, definition, options)
 end
 
