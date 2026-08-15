@@ -2563,6 +2563,29 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     end
 
     options.selectionNode = selectedNode
+    if selectedSeries then
+        local selectedSeriesIndex = tonumber(getUserAttribute(selectedNode, "mptFenceSeriesIndex"))
+        local movedPoints = MPTFencePreview.getMovedScenePoints(entry, isAuxiliary)
+        local filteredMovedPoints = {}
+        for _, moved in ipairs(movedPoints) do
+            if moved.point.seriesIndex == selectedSeriesIndex then
+                table.insert(filteredMovedPoints, moved)
+            end
+        end
+        options.seriesIndex = selectedSeriesIndex
+        options.movedPoints = filteredMovedPoints
+    elseif selectedGate then
+        local selectedGateSegment = tonumber(getUserAttribute(selectedNode, "mptFenceGateSegment"))
+        local movedPoints = MPTFencePreview.getMovedScenePoints(entry, isAuxiliary)
+        local filteredMovedPoints = {}
+        for _, moved in ipairs(movedPoints) do
+            if moved.point.gateSegmentIndex == selectedGateSegment then
+                options.seriesIndex = options.seriesIndex or moved.point.seriesIndex
+                table.insert(filteredMovedPoints, moved)
+            end
+        end
+        options.movedPoints = filteredMovedPoints
+    end
     sanitizeFenceWrapperTransform(wrapper, isAuxiliary)
     MPTFencePreview.sanitizeSeriesTransforms(entry, isAuxiliary)
     resetFenceControlPointTilts(entry, isAuxiliary)
@@ -2916,6 +2939,7 @@ function ModPlaceableToolkit:insertNewFenceSeriesFromUI()
         return false
     end
     entry.fenceSegments = result.segments
+    rebuildOptions.segments = result.segments
     rebuildOptions.rebuildControlPoints = true
     self.rebuildingPreviews = true
     self.syncingSelectionFromToolkit = true
@@ -2989,6 +3013,7 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
         return false
     end
     local seriesKey = seriesEntry.key
+    local selectionSegmentIndex = seriesEntry.segmentIndices[1]
 
     local changes = self:filterUnsavedPreviewChanges(self:collectUnsavedPreviewChanges(), entry)
     if #changes.transforms + #changes.metadata + changes.fencePointChangeCount > 0
@@ -3013,18 +3038,6 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
         end
         if entry == nil or seriesEntry == nil then
             self:setUIError("Fence was saved, but the selected section could not be restored")
-            return false
-        end
-    end
-
-    local selectedSegments = {}
-    for _, segmentIndex in ipairs(seriesEntry.segmentIndices or {}) do
-        selectedSegments[segmentIndex] = true
-    end
-    for _, point in ipairs(points or {}) do
-        if point.seriesIndex == seriesIndex and point.gateSegmentIndex ~= nil
-            and selectedSegments[point.gateSegmentIndex] then
-            self:setUIError("Fence sections containing a gate cannot be reversed safely")
             return false
         end
     end
@@ -3056,6 +3069,7 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
     end
 
     entry.fenceSegments = result.segments
+    rebuildOptions.segments = result.segments
     rebuildOptions.rebuildControlPoints = true
     self.rebuildingPreviews = true
     self.syncingSelectionFromToolkit = true
@@ -3076,11 +3090,16 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
         return false
     end
 
-    local refreshedSeries = nil
-    for _, candidate in ipairs(entry.fenceControlPoints ~= nil and entry.fenceControlPoints.series or {}) do
-        if candidate.key == seriesKey or candidate.index == result.selectionSeriesIndex then
-            refreshedSeries = candidate
-            break
+    local refreshedSeries = entry.fenceControlPoints ~= nil
+        and entry.fenceControlPoints.segmentSeries ~= nil
+        and entry.fenceControlPoints.segmentSeries[selectionSegmentIndex]
+        or nil
+    if refreshedSeries == nil then
+        for _, candidate in ipairs(entry.fenceControlPoints ~= nil and entry.fenceControlPoints.series or {}) do
+            if candidate.key == seriesKey or candidate.index == result.selectionSeriesIndex then
+                refreshedSeries = candidate
+                break
+            end
         end
     end
     if self.ui ~= nil then
@@ -3285,11 +3304,20 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
             end
             self.ui:selectFromScenegraph(selectedEntry.runtimeKey, nil, nil, nil, result.gateSegmentIndex)
             local selectedGateNode = nil
+            local selectedGateItem = self.ui.placeableList ~= nil and self.ui.placeableList:getSelectedItem() or nil
+            local selectedGate = selectedGateItem ~= nil
+                and self.ui.itemToFenceGate[tostring(selectedGateItem)]
+                or nil
+            if selectedGate ~= nil
+                and tonumber(selectedGate.segmentIndex) == tonumber(result.gateSegmentIndex)
+                and selectedGate.node ~= nil and entityExists(selectedGate.node) then
+                selectedGateNode = selectedGate.node
+            end
             local selectedGatePoints = auxiliary and gate.currentDesign
                 and selectedEntry.husbandryFenceControlPoints
                 or selectedEntry.fenceControlPoints
-            for _, gatePoint in ipairs(selectedGatePoints or {}) do
-                if gatePoint.gateSegmentIndex == result.gateSegmentIndex then
+            for _, gatePoint in ipairs(selectedGateNode == nil and selectedGatePoints or {}) do
+                if tonumber(gatePoint.gateSegmentIndex) == tonumber(result.gateSegmentIndex) then
                     selectedGateNode = gatePoint.gateNode
                     break
                 end
@@ -3297,6 +3325,12 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
             if selectedGateNode ~= nil and entityExists(selectedGateNode) then
                 self:selectScenegraphNodeFromUI(selectedGateNode)
                 self:queueScenegraphNodeSelection(selectedGateNode)
+            else
+                self:setUIError(string.format(
+                    "Gate was inserted, but gate_%03d could not be selected in the rebuilt preview",
+                    tonumber(result.gateSegmentIndex) or 0
+                ))
+                return
             end
         end
         refreshViewport(true)

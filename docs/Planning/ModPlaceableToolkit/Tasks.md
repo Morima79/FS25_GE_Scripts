@@ -96,7 +96,8 @@ Im aktuellen Zaun-Workflow geprüfte Sperren:
 | Bewegung des unmittelbar zu löschenden Fencepoints, Gates oder Abschnitts | Wird nicht vorsorglich gespeichert, weil das Ziel in derselben atomaren Transaktion entfällt. Andere offene Änderungen desselben Placeables bleiben wegen des partiellen Neuaufbaus geschützt. |
 | Stallzaun-Root und starre Gate-Breite, X-/Z-Neigung sowie Skalierung | Bleibt bestehen. Stallzaun-Koordinaten hängen am Stall-Parent; Gate-Seiten bilden eine feste Einheit und dürfen nicht auseinandergezogen werden. |
 | Letzten verbleibenden Zaunabschnitt löschen | Bleibt bestehen. Eine leere Fence-Struktur wird nicht erzeugt; stattdessen ist das Fence-Placeable als Ganzes zu löschen. |
-| Abschnitt mit Gate oder mehrdeutiger Topologie umkehren | Bleibt bestehen. Der aktuelle atomare Richtungswechsel kann fremde Gate- beziehungsweise Verzweigungsbeziehungen nicht eindeutig erhalten. |
+| Abschnitt mit Gate umkehren | Als unnötige Bedienblockade entfernt. Das Gate bleibt dasselbe Segment; durch den atomaren Tausch seiner Start- und Endposition dreht es sich zusammen mit dem Abschnitt. |
+| Abschnitt mit unvollständiger oder mehrdeutiger Topologie umkehren | Bleibt bestehen. Ohne eine eindeutige gerichtete Segmentfolge wäre nicht sicher bestimmbar, welche Beziehungen umgekehrt werden müssen. |
 | Fehlende, geänderte oder nicht eindeutig zuordenbare Quelldaten | Bleibt bestehen. Backup, Snapshot-Konfliktschutz und eindeutige Runtime-/Segmentzuordnung verhindern Teiländerungen an der falschen XML-Struktur. |
 
 - [ ] Sämtliche fachlichen und technischen Restriktionen erfassen, die Aktionen,
@@ -167,14 +168,15 @@ Status: umgesetzt und durch Fixture abgedeckt, GE-Abnahme T71 offen.
 - [x] Die gerichtete Abschnittsfolge durch Tausch von Start und Ende aller
   zugeordneten Segmente umkehren, ohne XML-Indizes, Segment-IDs, unbekannte
   XML-Daten oder Geometrie zu verlieren.
-- [x] Gates und Verbindungen zu unabhängigen Abschnitten konservativ behandeln;
-  mehrdeutige oder nicht sicher umkehrbare Fälle ablehnen.
+- [x] Gates als Teil des ausgewählten Abschnitts mit umkehren und über ihre
+  vertauschte Segmentrichtung drehen; mehrdeutige oder unvollständige Fälle ablehnen.
 - [x] Nach der atomaren XML-Änderung Vorschau und Auswahl gezielt aktualisieren.
 
 Abnahme:
 
 - Der bisherige Startpunkt ist danach der Endpunkt und der bisherige Endpunkt der
-  Startpunkt; die sichtbare Zaungeometrie bleibt am selben Ort.
+  Startpunkt; die sichtbare Zaungeometrie bleibt am selben Ort und ein enthaltenes
+  Gate zeigt unmittelbar in die umgekehrte Richtung.
 - Backup, Reload und erneutes Speichern verändern keine unbeteiligten Abschnitte.
 
 ## Priorität 2 – Bedienoberfläche und Kataloge
@@ -206,8 +208,10 @@ Status: umgesetzt und durch UI-/Katalog-Fixtures abgedeckt, GE-Abnahme T71 offen
   zurückfallen.
 - [x] Pro Eintrag weiterhin Herkunft, Gate-ID, Breite und Zaunname eindeutig
   anzeigen.
-- [x] Das Store-Icon des ausgewählten Zauns im Dialog anzeigen, wenn es zuverlässig
-  aufgelöst werden kann; andernfalls einen klaren Text-Fallback beibehalten.
+- [x] Das Store-Icon des ausgewählten Zauns anzeigen. Eine vorhandene PNG direkt
+  im Dialog verwenden; DDS-only-Quellen wegen der PNG-Beschränkung der GE-Fenster
+  ohne externen Prozess über den nativen GE-Renderer im Viewport darstellen. Die
+  Mod- oder Map-Dateien nicht verändern und fehlerhafte Bildladeversuche vermeiden.
 
 Abnahme:
 

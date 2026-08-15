@@ -130,13 +130,13 @@ function MPTTest:testUIErrorReporting(toolkit)
         toolkit:setUIError("Synthetic action failure")
         assertEqual(toolkit.lastUIStatus, "Synthetic action failure", "UI error did not update lastUIStatus")
         assertEqual(displayedMessage, "Synthetic action failure", "UI error did not update the status label")
-        assertEqual(printedMessage, "ModPlaceableToolkit: Synthetic action failure", "UI error did not use printError")
+        assertEqual(printedMessage, "[MPT] Synthetic action failure", "UI error did not use printError")
 
         printedMessage = nil
         displayedMessage = nil
         assertTrue(not toolkit:selectScenegraphNodeFromUI(nil), "Invalid Scenegraph selection was accepted")
         assertEqual(displayedMessage, "Scenegraph selection failed: node is not available", "Scenegraph selection error did not update the status label")
-        assertEqual(printedMessage, "ModPlaceableToolkit: Scenegraph selection failed: node is not available", "Scenegraph selection error did not use printError")
+        assertEqual(printedMessage, "[MPT] Scenegraph selection failed: node is not available", "Scenegraph selection error did not use printError")
     end)
 
     toolkit.uiErrorPrinter = originalErrorPrinter
@@ -161,6 +161,39 @@ function MPTTest:testDialogTextWrapping()
     local wrappedToken = MPTDialog.wrapText(longToken, 40)
     assertEqual(string.gsub(wrappedToken, "\n", ""), longToken, "Dialog wrapping changed an unbroken token")
     assertEqual(MPTDialog.wrapText("First\r\n\r\nSecond", 40), "First\n\nSecond", "Dialog wrapping did not preserve paragraphs")
+
+    local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    local ddsFilename = getAppDataPath() .. "mpt_dialog_choice_icon_" .. suffix .. ".dds"
+    local pngFilename = getAppDataPath() .. "mpt_dialog_choice_icon_" .. suffix .. ".png"
+    local imageOk, imageError = pcall(function()
+        local ddsFixture = XMLFile.create("mptDialogChoiceDdsFixture", ddsFilename, "icon")
+        assertTrue(ddsFixture ~= nil, "Could not create dialog DDS choice-icon fixture")
+        ddsFixture:save()
+        ddsFixture:delete()
+        local pngFixture = XMLFile.create("mptDialogChoiceIconFixture", pngFilename, "icon")
+        assertTrue(pngFixture ~= nil, "Could not create dialog choice-icon fixture")
+        pngFixture:save()
+        pngFixture:delete()
+        assertEqual(
+            MPTDialog.resolveChoiceImageFilename(ddsFilename),
+            pngFilename,
+            "Dialog did not prefer the PNG companion of a DDS store icon"
+        )
+        assertEqual(
+            MPTDialog.resolveChoiceImageFilename(pngFilename),
+            pngFilename,
+            "Dialog rejected an existing PNG store icon"
+        )
+        deleteFile(pngFilename)
+        assertEqual(
+            MPTDialog.resolveChoiceImageFilename(ddsFilename),
+            nil,
+            "Dialog passed a DDS store icon to the PNG-only window widget"
+        )
+    end)
+    deleteFile(ddsFilename)
+    deleteFile(pngFilename)
+    if not imageOk then error(imageError, 0) end
 
     local positionCallback = function() end
     local anchorProvider = function() return 10, 20, 1000, 800 end
@@ -2096,6 +2129,34 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
             panel = {class = "FenceSegment"},
             gate = {class = "FenceGate"}
         }, elementEntry.runtimeKey, {allowOpenEnds = true, allowGatePoints = true})
+        local gateSeries = elementEntry.fenceControlPoints.segmentSeries[2]
+        assertTrue(gateSeries ~= nil, "Gate fixture has no reversible fence section")
+        assertEqual(#gateSeries.segmentIndices, 1, "Gate fixture has the wrong section size")
+        local gateReversePlan, gateReverseError = MPTFenceSegmentEditor.analyzeReverseSeries(
+            filename,
+            elementEntry,
+            false,
+            gateSeries.segmentIndices,
+            gateSeries.index
+        )
+        assertTrue(gateReversePlan ~= nil, "Gate-section reversal analysis failed: " .. tostring(gateReverseError))
+        local gateReversed, gateReverseResult = MPTFenceSegmentEditor.execute(toolkit, gateReversePlan)
+        assertTrue(gateReversed, "Gate-section reversal failed: " .. tostring(gateReverseResult))
+        assertEqual(gateReverseResult.segmentCount, 4, "Gate-section reversal changed the segment count")
+        assertEqual(gateReverseResult.segments[2].id, "gate", "Gate-section reversal changed the segment type")
+        assertEqual(gateReverseResult.segments[2].start, "12.000 0.000 10.000", "Reversed gate has the wrong start")
+        assertEqual(gateReverseResult.segments[2]["end"], "10.000 0.000 10.000", "Reversed gate has the wrong end")
+        assertTrue(fileExists(gateReverseResult.backupFilename), "Gate-section reversal backup is missing")
+        table.insert(filesToDelete, gateReverseResult.backupFilename)
+
+        cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
+        assertTrue(loaded, "Could not reload cache after gate-section reversal")
+        elementEntry = cache.placeablesCache[4]
+        elementEntry.fenceControlPoints = MPTFencePreview.buildControlPoints(elementEntry.fenceSegments, {
+            panel = {class = "FenceSegment"},
+            gate = {class = "FenceGate"}
+        }, elementEntry.runtimeKey, {allowOpenEnds = true, allowGatePoints = true})
+        assertTrue(elementEntry.fenceControlPoints.segmentSeries[2] ~= nil, "Reversed gate was not rebuilt as a fence section")
         local gateDeletePlan, gateDeleteError = MPTFenceSegmentEditor.analyzeDeleteElement(
             filename, elementEntry, false, {2}, "gate"
         )
@@ -3668,6 +3729,8 @@ function MPTTest:testPhase4UIModel(toolkit)
     local fenceGateItem = ui.fenceGateItems["placeable:3#gate#24"]
     assertTrue(fenceGateItem ~= nil, "Complete gate was not added to the toolkit tree")
     assertEqual(fenceGateItem.label, "gate_024", "Toolkit gate label differs from the Scenegraph gate")
+    assertEqual(ui.itemToFenceSeries[tostring(fenceGateItem)], nil,
+        "Toolkit gate retained a stale fence-series mapping")
     assertFenceItemColor(fenceGateItem, "Gate row")
     assertEqual(#tree.children[tostring(ui.entryRootItems["placeable:3"])], 1, "Toolkit tree still exposes both overlapping gate points")
     assertEqual(tree.selectedItem, fenceGateItem, "Tree refresh did not restore the complete gate selection")
@@ -3708,12 +3771,13 @@ function MPTTest:testPhase4UIModel(toolkit)
     ui.selectedRuntimeKey = appendedFenceEntry.runtimeKey
     ui.selectedFenceGateRuntimeKey = nil
     ui.selectedFenceGateSegmentIndex = nil
+    local fenceRootBeforeAppend = ui.entryRootItems["placeable:3"]
     assertTrue(ui:appendEntry(appendedFenceEntry), "Targeted fence entry insertion failed")
     assertTrue(ui.entryRootItems[appendedFenceEntry.runtimeKey] ~= nil,
         "Targeted fence entry insertion created no tree root")
     assertEqual(tree.selectedItem, ui.entryRootItems[appendedFenceEntry.runtimeKey],
         "Targeted fence entry insertion did not select the new root")
-    assertEqual(ui.entryRootItems["placeable:3"], fenceRootBeforePartialRefresh,
+    assertEqual(ui.entryRootItems["placeable:3"], fenceRootBeforeAppend,
         "Targeted fence entry insertion replaced an existing fence root")
 
     local preplacedParent = createTransformGroup("MPT_UI_PreplacedParent")

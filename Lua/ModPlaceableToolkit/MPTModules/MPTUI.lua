@@ -246,6 +246,8 @@ local function appendFenceItems(self, entry, itemId, restore)
             node = seriesEntry.node
         }
         self.itemToEntry[tostring(seriesItem)] = entry
+        self.itemToFencePoint[tostring(seriesItem)] = nil
+        self.itemToFenceGate[tostring(seriesItem)] = nil
         self.itemToFenceSeries[tostring(seriesItem)] = mappedSeries
         self.fenceSeriesItems[getFenceSeriesItemKey(entry.runtimeKey, seriesEntry.index)] = seriesItem
         self.fenceItemParents[tostring(seriesItem)] = pointParent
@@ -270,6 +272,8 @@ local function appendFenceItems(self, entry, itemId, restore)
                     node = gateNode
                 }
                 self.itemToEntry[tostring(gateItem)] = entry
+                self.itemToFencePoint[tostring(gateItem)] = nil
+                self.itemToFenceSeries[tostring(gateItem)] = nil
                 self.itemToFenceGate[tostring(gateItem)] = gate
                 self.fenceGateItems[gateKey] = gateItem
                 self.fenceItemParents[tostring(gateItem)] = itemParent
@@ -285,6 +289,8 @@ local function appendFenceItems(self, entry, itemId, restore)
             local label = point.editable and point.name or (point.name .. " [LOCKED]")
             local pointItem = self.placeableList:appendItem(label, itemParent)
             self.itemToEntry[tostring(pointItem)] = entry
+            self.itemToFenceGate[tostring(pointItem)] = nil
+            self.itemToFenceSeries[tostring(pointItem)] = nil
             self.itemToFencePoint[tostring(pointItem)] = point
             self.fencePointItems[getFencePointItemKey(point.runtimeKey, point.index)] = pointItem
             self.fenceItemParents[tostring(pointItem)] = itemParent
