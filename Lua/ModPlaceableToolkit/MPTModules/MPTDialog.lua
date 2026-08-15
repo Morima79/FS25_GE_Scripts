@@ -97,60 +97,31 @@ function MPTDialog.wrapText(text, maximumLength)
     return table.concat(wrapped, "\n")
 end
 
-function MPTDialog.resolveChoiceImageFilename(filename)
-    if M79Utils.isBlank(filename) then return nil end
-    local normalized = M79Utils.normalizeSlashes(filename)
-    local lower = string.lower(normalized)
-    if string.endsWith(lower, ".png") then
-        return fileExists(normalized) and normalized or nil
-    end
-    if string.endsWith(lower, ".dds") then
-        local pngFilename = string.sub(normalized, 1, #normalized - 4) .. ".png"
-        if fileExists(pngFilename) then return pngFilename end
-    end
-    return nil
-end
-
 local function canOfferChoiceImage(filename)
     if M79Utils.isBlank(filename) then return false end
     local normalized = M79Utils.normalizeSlashes(filename)
     local lower = string.lower(normalized)
-    if string.endsWith(lower, ".png") then return fileExists(normalized) end
-    if string.endsWith(lower, ".dds") and fileExists(normalized) then
-        local pngFilename = string.sub(normalized, 1, #normalized - 4) .. ".png"
-        return fileExists(pngFilename)
-            or (type(createImageOverlay) == "function"
-                and type(renderOverlay) == "function"
-                and type(addDrawListener) == "function")
-    end
-    return false
+    local supportedExtension = string.endsWith(lower, ".png") or string.endsWith(lower, ".dds")
+    return supportedExtension
+        and fileExists(normalized)
+        and type(createImageOverlay) == "function"
+        and type(renderOverlay) == "function"
+        and type(addDrawListener) == "function"
 end
 
-local function isDdsChoiceImage(filename)
-    return not M79Utils.isBlank(filename)
-        and string.endsWith(string.lower(M79Utils.normalizeSlashes(filename)), ".dds")
-        and fileExists(filename)
-end
-
-local function createDdsChoicePreview(filename)
-    if not isDdsChoiceImage(filename) or type(createImageOverlay) ~= "function"
-        or type(renderOverlay) ~= "function" or type(addDrawListener) ~= "function" then
-        return nil
-    end
+local function createChoiceImagePreview(filename)
+    if not canOfferChoiceImage(filename) then return nil end
     local overlay = createImageOverlay(M79Utils.normalizeSlashes(filename))
     if overlay == nil or overlay == 0 then return nil end
 
     local function createBackgroundOverlay(red, green, blue, alpha)
-        if type(getEditorDirectory) ~= "function" or type(setOverlayUVs) ~= "function"
-            or type(setOverlayColor) ~= "function" then
+        if type(setOverlayColor) ~= "function" then
             return nil
         end
-        local textureFilename = M79Utils.normalizeSlashes(
-            getEditorDirectory() .. "/shared/blueNoise/hdr_r_64x64_0.dds"
-        )
-        local background = createImageOverlay(textureFilename)
+        -- GIANTS uses this neutral pixel texture for tinted debug overlays.
+        -- Unlike the old single-red-channel noise texture it stays truly white.
+        local background = createImageOverlay("dataS/menu/base/graph_pixel.png")
         if background == nil or background == 0 then return nil end
-        setOverlayUVs(background, 0.5, 0.16, 0.5, 0.16, 0.5, 0.16, 0.5, 0.16)
         setOverlayColor(background, red, green, blue, alpha)
         return background
     end
@@ -159,7 +130,7 @@ local function createDdsChoicePreview(filename)
     local state = {
         overlay = overlay,
         borderOverlay = createBackgroundOverlay(0.05, 0.05, 0.05, 0.95),
-        backgroundOverlay = createBackgroundOverlay(0.88, 0.88, 0.88, 0.95),
+        backgroundOverlay = createBackgroundOverlay(1, 1, 1, 1),
         listener = nil
     }
     state.draw = function(self)
@@ -188,7 +159,7 @@ local function createDdsChoicePreview(filename)
         renderOverlay(self.overlay, x, y, width, height)
     end
     state.listener = addDrawListener(
-        "mptChoiceDdsPreview" .. tostring(MPTDialog.choicePreviewIndex),
+        "mptChoiceImagePreview" .. tostring(MPTDialog.choicePreviewIndex),
         state,
         state.draw
     )
@@ -201,7 +172,7 @@ local function createDdsChoicePreview(filename)
     return state
 end
 
-local function deleteDdsChoicePreview(state)
+local function deleteChoiceImagePreview(state)
     if state == nil then return end
     if state.listener ~= nil then
         removeDrawListener(state.listener)
@@ -532,7 +503,7 @@ function MPTDialog.showChoice(title, text, choices, callback, selectText, cancel
     local initialX, initialY = MPTDialog.resolvePosition(wrappedText, windowX, windowY)
     local frame = UIRowLayoutSizer.new()
     -- The choice window must stay non-modal so GE keeps executing draw listeners.
-    -- DDS store icons are rendered through the engine viewport while this window is open.
+    -- PNG and DDS store icons use the same engine viewport renderer.
     local window = UIWindow.new(frame, title or "Mod-Placeable Toolkit", false, false, initialX, initialY)
     local rows = UIRowLayoutSizer.new()
     local panel = UIPanel.new(frame, rows, -1, -1, MPTDialog.CONTENT_WIDTH, -1, BorderDirection.NONE, 0, 1)
@@ -549,47 +520,36 @@ function MPTDialog.showChoice(title, text, choices, callback, selectText, cancel
     local choiceSizer = UIColumnLayoutSizer.new()
     UIPanel.new(rows, choiceSizer, -1, -1, MPTDialog.TEXT_WIDTH, -1,
         BorderDirection.ALL, MPTDialog.CONTENT_PADDING, 1)
-    local imageButton = nil
-    local ddsImageHint = nil
+    local imageHint = nil
     local listWidth = MPTDialog.TEXT_WIDTH
     if hasChoiceImages then
-        imageButton = UIButton.new(choiceSizer, "", function() end, nil, -1, -1,
-            MPTDialog.CHOICE_IMAGE_SIZE, MPTDialog.CHOICE_IMAGE_SIZE,
-            BorderDirection.RIGHT, MPTDialog.CHOICE_IMAGE_GAP)
-        ddsImageHint = UILabel.new(choiceSizer, "DDS preview is shown in the viewport.", true,
+        imageHint = UILabel.new(choiceSizer, "Store icon is shown in the viewport.", true,
             TextAlignment.CENTER, VerticalAlignment.CENTER, -1, -1,
             MPTDialog.CHOICE_IMAGE_SIZE, MPTDialog.CHOICE_IMAGE_SIZE,
             BorderDirection.RIGHT, MPTDialog.CHOICE_IMAGE_GAP)
-        imageButton:setVisible(false)
-        ddsImageHint:setVisible(false)
         listWidth = MPTDialog.TEXT_WIDTH - MPTDialog.CHOICE_IMAGE_SIZE - MPTDialog.CHOICE_IMAGE_GAP
     end
     local list = UIList.new(choiceSizer, -1, -1, listWidth, MPTDialog.CHOICE_LIST_HEIGHT)
     for _, choice in ipairs(choices) do
         list:appendItem(tostring(choice.label or choice))
     end
-    local ddsPreview = nil
+    local imagePreview = nil
     local function updateChoiceImage()
-        if imageButton == nil then return end
-        deleteDdsChoicePreview(ddsPreview)
-        ddsPreview = nil
+        if imageHint == nil then return end
+        deleteChoiceImagePreview(imagePreview)
+        imagePreview = nil
         local index = list:getSelectedItem()
         local choice = choices[(index or -1) + 1]
         local sourceFilename = type(choice) == "table" and choice.imageFilename or nil
-        local pngFilename = MPTDialog.resolveChoiceImageFilename(sourceFilename)
-        imageButton:setVisible(pngFilename ~= nil)
-        ddsImageHint:setVisible(false)
-        if pngFilename ~= nil then
-            imageButton:setImage(pngFilename, MPTDialog.CHOICE_IMAGE_SIZE, MPTDialog.CHOICE_IMAGE_SIZE)
-        elseif isDdsChoiceImage(sourceFilename) then
-            ddsPreview = createDdsChoicePreview(sourceFilename)
-            ddsImageHint:setVisible(ddsPreview ~= nil)
-            if ddsPreview == nil then
-                printWarning(string.format(
-                    "[MPT] DDS store icon could not be shown in the viewport (%s)",
-                    tostring(sourceFilename)
-                ))
-            end
+        imagePreview = createChoiceImagePreview(sourceFilename)
+        imageHint:setText(imagePreview ~= nil
+            and "Store icon is shown in the viewport."
+            or "No store icon is available for this gate.")
+        if canOfferChoiceImage(sourceFilename) and imagePreview == nil then
+            printWarning(string.format(
+                "[MPT] Store icon could not be shown in the viewport (%s)",
+                tostring(sourceFilename)
+            ))
         end
         window:refresh()
     end
@@ -618,8 +578,8 @@ function MPTDialog.showChoice(title, text, choices, callback, selectText, cancel
     local function complete(value)
         if completed then return end
         completed = true
-        deleteDdsChoicePreview(ddsPreview)
-        ddsPreview = nil
+        deleteChoiceImagePreview(imagePreview)
+        imagePreview = nil
         rememberPosition()
         if MPTDialog.activeChoiceWindow == window then MPTDialog.activeChoiceWindow = nil end
         window:close()
@@ -635,8 +595,8 @@ function MPTDialog.showChoice(title, text, choices, callback, selectText, cancel
     window:setOnCloseCallback(function()
         if completed then return end
         completed = true
-        deleteDdsChoicePreview(ddsPreview)
-        ddsPreview = nil
+        deleteChoiceImagePreview(imagePreview)
+        imagePreview = nil
         rememberPosition()
         if MPTDialog.activeChoiceWindow == window then MPTDialog.activeChoiceWindow = nil end
         window:close()

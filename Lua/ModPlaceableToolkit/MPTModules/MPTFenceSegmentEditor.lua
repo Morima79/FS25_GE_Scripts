@@ -287,12 +287,71 @@ function MPTFenceSegmentEditor.analyzeDeleteElement(filename, entry, auxiliary, 
     if removeCount >= plan.segmentCount then
         return nil, "The last fence section cannot be deleted; delete the fence placeable instead"
     end
-    for index, segment in ipairs(plan.segments) do
-        if not removeIndices[index] then
-            plan.selectionPosition = segment.start
-            break
+    local predecessorCandidates = {}
+    local successorCandidates = {}
+    for removedIndex in pairs(removeIndices) do
+        local removedSegment = plan.segments[removedIndex]
+        for candidateIndex, candidate in ipairs(plan.segments) do
+            if not removeIndices[candidateIndex] then
+                if topologyPositionsMatch(candidate["end"], removedSegment.start) then
+                    predecessorCandidates[candidateIndex] = true
+                end
+                if topologyPositionsMatch(removedSegment["end"], candidate.start) then
+                    successorCandidates[candidateIndex] = true
+                end
+            end
         end
     end
+
+    local function getUniqueCandidate(candidates)
+        local result = nil
+        for index in pairs(candidates) do
+            if result ~= nil then return nil end
+            result = index
+        end
+        return result
+    end
+
+    -- Prefer a unique directed neighbour. Independent sections have no such
+    -- relationship, so their nearest surviving XML neighbour is the fallback.
+    local selectionSourceSegmentIndex = getUniqueCandidate(predecessorCandidates)
+    local selectAtEnd = selectionSourceSegmentIndex ~= nil
+    if selectionSourceSegmentIndex == nil then
+        selectionSourceSegmentIndex = getUniqueCandidate(successorCandidates)
+    end
+    if selectionSourceSegmentIndex == nil then
+        for distance = 1, plan.segmentCount - 1 do
+            for removedIndex = 1, plan.segmentCount do
+                local candidateIndex = removedIndex - distance
+                if removeIndices[removedIndex]
+                    and candidateIndex >= 1 and not removeIndices[candidateIndex] then
+                    selectionSourceSegmentIndex = candidateIndex
+                    selectAtEnd = true
+                    break
+                end
+            end
+            if selectionSourceSegmentIndex ~= nil then break end
+            for removedIndex = 1, plan.segmentCount do
+                local candidateIndex = removedIndex + distance
+                if removeIndices[removedIndex]
+                    and candidateIndex <= plan.segmentCount and not removeIndices[candidateIndex] then
+                    selectionSourceSegmentIndex = candidateIndex
+                    break
+                end
+            end
+            if selectionSourceSegmentIndex ~= nil then
+                break
+            end
+        end
+    end
+
+    local selectionSegmentIndex = 0
+    for index = 1, selectionSourceSegmentIndex do
+        if not removeIndices[index] then selectionSegmentIndex = selectionSegmentIndex + 1 end
+    end
+    local selectionSegment = plan.segments[selectionSourceSegmentIndex]
+    plan.selectionPosition = selectAtEnd and selectionSegment["end"] or selectionSegment.start
+    plan.selectionSegmentIndex = selectionSegmentIndex
     plan.selectionPointIndex = 1
     plan.removeCount = removeCount
     return plan, nil
@@ -510,6 +569,7 @@ function MPTFenceSegmentEditor.execute(toolkit, plan)
         segments = transaction.verificationResult.segments,
         selectionPointIndex = plan.selectionPointIndex,
         selectionPosition = plan.selectionPosition,
+        selectionSegmentIndex = plan.selectionSegmentIndex,
         selectionSeriesIndex = plan.selectionSeriesIndex
     }
 end

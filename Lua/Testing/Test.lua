@@ -162,39 +162,6 @@ function MPTTest:testDialogTextWrapping()
     assertEqual(string.gsub(wrappedToken, "\n", ""), longToken, "Dialog wrapping changed an unbroken token")
     assertEqual(MPTDialog.wrapText("First\r\n\r\nSecond", 40), "First\n\nSecond", "Dialog wrapping did not preserve paragraphs")
 
-    local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
-    local ddsFilename = getAppDataPath() .. "mpt_dialog_choice_icon_" .. suffix .. ".dds"
-    local pngFilename = getAppDataPath() .. "mpt_dialog_choice_icon_" .. suffix .. ".png"
-    local imageOk, imageError = pcall(function()
-        local ddsFixture = XMLFile.create("mptDialogChoiceDdsFixture", ddsFilename, "icon")
-        assertTrue(ddsFixture ~= nil, "Could not create dialog DDS choice-icon fixture")
-        ddsFixture:save()
-        ddsFixture:delete()
-        local pngFixture = XMLFile.create("mptDialogChoiceIconFixture", pngFilename, "icon")
-        assertTrue(pngFixture ~= nil, "Could not create dialog choice-icon fixture")
-        pngFixture:save()
-        pngFixture:delete()
-        assertEqual(
-            MPTDialog.resolveChoiceImageFilename(ddsFilename),
-            pngFilename,
-            "Dialog did not prefer the PNG companion of a DDS store icon"
-        )
-        assertEqual(
-            MPTDialog.resolveChoiceImageFilename(pngFilename),
-            pngFilename,
-            "Dialog rejected an existing PNG store icon"
-        )
-        deleteFile(pngFilename)
-        assertEqual(
-            MPTDialog.resolveChoiceImageFilename(ddsFilename),
-            nil,
-            "Dialog passed a DDS store icon to the PNG-only window widget"
-        )
-    end)
-    deleteFile(ddsFilename)
-    deleteFile(pngFilename)
-    if not imageOk then error(imageError, 0) end
-
     local positionCallback = function() end
     local anchorProvider = function() return 10, 20, 1000, 800 end
     local positionOk, positionError = pcall(function()
@@ -1864,6 +1831,19 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         assertEqual(unorderedEntry.fenceControlPoints[3].position, "26.000 0.000 0.000", "Cached topology did not keep the connected run together")
         assertEqual(unorderedEntry.fenceControlPoints[4].position, "50.000 0.000 0.000", "Large fence gap was not preserved as a separate run")
 
+        local unorderedSeries = unorderedEntry.fenceControlPoints.series[1]
+        assertEqual(unorderedSeries.segmentIndices[1], 1, "Unordered section starts with the wrong XML segment")
+        assertEqual(unorderedSeries.segmentIndices[2], 3, "Unordered section lost its non-consecutive XML segment")
+        local unorderedSeriesDeletePlan, unorderedSeriesDeleteError = MPTFenceSegmentEditor.analyzeDeleteElement(
+            filename, unorderedEntry, false, unorderedSeries.segmentIndices, "section"
+        )
+        assertTrue(unorderedSeriesDeletePlan ~= nil,
+            "Unordered section delete analysis failed: " .. tostring(unorderedSeriesDeleteError))
+        assertEqual(unorderedSeriesDeletePlan.selectionSegmentIndex, 1,
+            "Unordered section deletion did not target the remaining XML neighbour")
+        assertEqual(unorderedSeriesDeletePlan.selectionPosition, "52.000 0.000 0.000",
+            "Unordered section deletion selected the wrong side of its XML neighbour")
+
         local unorderedInsertPlan, unorderedInsertError = MPTFenceSegmentEditor.analyze(
             filename, unorderedEntry, false, unorderedJoint, "insert"
         )
@@ -2161,9 +2141,11 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
             filename, elementEntry, false, {2}, "gate"
         )
         assertTrue(gateDeletePlan ~= nil, "Selected gate delete analysis failed: " .. tostring(gateDeleteError))
+        assertEqual(gateDeletePlan.selectionSegmentIndex, 1, "Gate deletion did not target the preceding fence element")
         local gateDeleted, gateDeleteResult = MPTFenceSegmentEditor.execute(toolkit, gateDeletePlan)
         assertTrue(gateDeleted, "Selected gate deletion failed: " .. tostring(gateDeleteResult))
         assertEqual(gateDeleteResult.segmentCount, 3, "Selected gate deletion left the wrong segment count")
+        assertEqual(gateDeleteResult.selectionSegmentIndex, 1, "Gate deletion lost its neighbouring selection target")
         table.insert(filesToDelete, gateDeleteResult.backupFilename)
 
         cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
@@ -2202,9 +2184,11 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
             filename, elementEntry, false, connectedSeries.segmentIndices, "section"
         )
         assertTrue(seriesDeletePlan ~= nil, "Selected fence-section delete analysis failed: " .. tostring(seriesDeleteError))
+        assertEqual(seriesDeletePlan.selectionSegmentIndex, 1, "Section deletion did not target the nearest remaining section")
         local seriesDeleted, seriesDeleteResult = MPTFenceSegmentEditor.execute(toolkit, seriesDeletePlan)
         assertTrue(seriesDeleted, "Selected fence-section deletion failed: " .. tostring(seriesDeleteResult))
         assertEqual(seriesDeleteResult.segmentCount, 1, "Selected fence-section deletion changed another section")
+        assertEqual(seriesDeleteResult.selectionSegmentIndex, 1, "Section deletion lost its neighbouring selection target")
         table.insert(filesToDelete, seriesDeleteResult.backupFilename)
 
         cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})

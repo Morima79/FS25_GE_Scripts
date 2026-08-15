@@ -1698,9 +1698,15 @@ Ergebnis:
 
 ________________________________________________________________________________
 
-## T68 – Gates an selektierten Zaunpunkten einfügen
+## T68-T71 – Gebündelter Zaunworkflow
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [ ] bestanden  [x] fehlgeschlagen  [ ] nicht anwendbar
+
+T68 bis T71 bilden einen einzigen manuellen Testlauf. Die bisherigen Themen bleiben
+als Teilbereiche erhalten, benötigen aber nur einen GE-Neustart, einen Smoke-Lauf,
+einen gemeinsamen XML-Diff und eine abschliessende Logprüfung.
+
+### Gate-Einfügen und Gate-Katalog
 
 - [x] Einen normalen Basegame-Zaun mit Gate-Definition laden, einen editierbaren Startpunkt auswählen und `Insert Gate at Point` öffnen. Die Liste enthält Tore des aktuellen Designs und kennzeichnet sie mit `Current fence`.
 - [ ] Prüfen, dass zusätzlich Tore anderer Basegame- und Map-Zäune sowie aus dem konfigurierten `Extracted Mod Folder` erscheinen. Jede Zeile zeigt Herkunft, Gate-ID, Breite und Zaunname; doppelte Einträge erscheinen nur einmal.
@@ -1714,8 +1720,6 @@ Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 - [ ] Den Gate-Dialog öffnen, danach die Scenegraph-Auswahl ändern und erst dann `Insert` ausführen. Die Aktion wird ohne XML-Änderung abgebrochen.
 - [ ] An einer unbeteiligten Vorschau eine ungespeicherte Änderung offen lassen und danach ein Gate einfügen. Die fremde Vorschauänderung und ihr Preview-Node bleiben erhalten.
 - [ ] Backup, XML-Diff, neue Gate-ID, Koordinaten, unbekannte Daten der gekürzten Segmente, Auswahlwiederherstellung und gegebenenfalls Dependency-Diff prüfen. Anschliessend `Reload XML Data` und Map-Save ausführen.
-- [ ] `Lua/Testing/Test.lua` nach einem vollständigen Toolkit- oder GE-Neustart ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
-- [ ] Das GE-Log ab Testbeginn prüfen; es treten keine neuen Lua-Laufzeitfehler auf.
 
 Ergebnis:
 
@@ -1731,9 +1735,8 @@ Ergebnis:
 
 ________________________________________________________________________________
 
-## T69 – Gerichtete Zaunabschnitte und unabhängige Topologie
+### Gerichtete Zaunabschnitte und unabhängige Topologie
 
-- [x] Toolkit beziehungsweise GE vollständig neu starten; `Reload XML Data` allein genügt nach der Lua-Änderung nicht.
 - [x] Testkarte B `placeable:52` laden. Gate 38 und den normalen Trägerzaun als getrennte Gruppen `Zaunabs. ###` im Toolkit-Tree kontrollieren.
 - [x] Prüfen, dass die Gruppen `Zaunabs. ###` nach dem Tree-Aufbau standardmässig eingeklappt sind. Nach dem Verschieben des Einklappens ans Ende des Gruppenaufbaus wurde dies am 2026-08-13 real bestätigt.
 - [x] Gate 34 und Segment 36 an ihrer `start/start`-Berührung prüfen. Beide deckungsgleichen Startpunkte müssen im Tree getrennt auswählbar sein.
@@ -1749,7 +1752,6 @@ ________________________________________________________________________________
 - [x] Einen ausgewählten `Zaunabs. ###` mit `Save All Changes` speichern. Nach Preview-Rebuild, Cache-Reload und Tree-Aktualisierung bleiben derselbe Zaunabschnitt im Toolkit-Tree und sein neuer `fenceSeries_###`-Node im Scenegraph ausgewählt. Am 2026-08-13 real bestätigt.
 - [x] Den gleichen Auswahltest mit `Save Selected Changes` durchführen. Der separate Zaun-Speicherpfad stellt die Abschnittsauswahl nach seiner partiellen Tree-Aktualisierung wieder her. Am 2026-08-13 real bestätigt.
 - [x] `Save Selected Changes`, `Save All Changes`, `Reload XML Data` und Map-Save prüfen. Kein unbeteiligter Zaunabschnitt darf geschrieben werden.
-- [x] `Lua/Testing/Test.lua` ausführen und Ergebnis protokollieren; anschliessend den relevanten GE-Logabschnitt auf neue Lua-Laufzeitfehler prüfen.
 
 Ergebnis:
 
@@ -1757,24 +1759,22 @@ Ergebnis:
 
 ________________________________________________________________________________
 
-## T70 – Zaunelemente löschen und Zaunabschnitte erstellen
+### Zaunelemente löschen und Zaunabschnitte erstellen
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
-
-- [x] Toolkit beziehungsweise GE vollständig neu starten; `Reload XML Data` allein lädt die geänderten Lua-Module nicht neu.
 - [x] An einem normalen inneren Fencepoint `Delete Segment at Point` ausführen. Nur der ausgewählte Punkt verschwindet, die beiden kompatiblen Seiten werden wie bisher sicher verschmolzen und unbekannte Segmentdaten bleiben erhalten.
 - [ ] Einen normalen Startpunkt und einen Endpunkt löschen. Der ausgewählte Randpunkt samt Randsegment verschwindet; der vorhandene Nachbar-Joint wird an seiner unveränderten Position zum neuen Start beziehungsweise Ende.
 - [x] Einen Fencepoint, ein Gate und einen Zaunabschnitt jeweils zuerst verschieben und danach ohne manuellen Zwischenspeicher direkt mit `Delete Segment at Point` löschen. Die Bewegung des ohnehin gelöschten Elements wird nicht vorab gespeichert; die atomare Löschtransaktion entfernt genau das ausgewählte Element. Eine zusätzliche echte Änderung ausserhalb des Löschziels muss den Neuaufbau weiterhin verständlich blockieren.
 - [ ] Bei einem Zaun mit vielen Punkten genau einen normalen Fencepoint verschieben und `Update Fence Preview` ausführen. Status und anschliessender Save melden genau einen Punkt; sonstige beobachtete Abweichungen desselben Zauns werden nicht als grosse Punktmenge übernommen. Bei einem Gate werden genau die beiden starren Gatepunkte verarbeitet.
 - [ ] Ein vollständiges normales Gate und ein vollständiges Stallzaun-Gate auswählen und jeweils `Delete Segment at Point` ausführen. Genau das ausgewählte Gate-Segment verschwindet; andere Zaunabschnitte bleiben unverändert.
 - [ ] Einen `Zaunabs. ###`-Root mit mehreren Segmenten auswählen und `Delete Segment at Point` ausführen. Sämtliche Segmente dieses Abschnitts verschwinden, räumlich berührende oder überlagerte andere Abschnitte bleiben unverändert.
+- [ ] Nach dem Löschen eines Fencepoints, Gates und Zaunabschnitts jeweils die Auswahl prüfen. Statt des Fence-Roots ist der tatsächlich benachbarte verbleibende Fencepoint, das Gate oder `Zaunabs. ###` in Toolkit-Tree und Scenegraph ausgewählt und sein Tree-Pfad sichtbar aufgeklappt.
+- [!] Ein Gate löschen und die angrenzenden normalen Zaunsegmente prüfen. Das Gate-Segment muss durch Verlängern der beim Einfügen verkürzten Segmentseite geschlossen werden; es darf weder eine Lücke noch ein neuer unabhängiger Zaunabschnitt entstehen.
 - [ ] Beim letzten verbleibenden Zaunabschnitt prüfen, dass die Aktion auf `Delete Selected Object` verweist und keine leere Fence-Struktur speichert.
 - [ ] In einem normalen Zaun ein Fence-Element auswählen, auf eine freie Terrainstelle im Kamerasichtbereich blicken und `Insert New Fence Section` ausführen. Ein unabhängiger neuer `Zaunabs. ###` mit genau einem 2 m langen Standardsegment entsteht am selben Kamera-/Terrain-Spawnpunkt wie bei `Add Placeable` und wird in Toolkit-Tree sowie Scenegraph selektiert.
 - [ ] Toolkit mehrfach öffnen und schliessen. Der zusätzliche Toolbar-Button bleibt vollständig sichtbar; im GE-Log stimmen `requested window size` und `initialized to` überein.
 - [ ] Den neuen Abschnitt verschieben und um Y drehen, danach `Save Selected Changes`, `Reload XML Data` und Map-Save ausführen. Länge, Position, Rotation und Abschnittstrennung bleiben erhalten.
 - [ ] Je eine Basegame-/Map-Fence-Definition über `Add Placeable (Reference)` und `Add Placeable (Import)` sowie eine Mod-Fence-Definition über `Add Mod Placeable` hinzufügen. Jeder neue Fence-Eintrag enthält sofort genau einen 2-m-Zaunabschnitt am Terrain-Spawnpunkt; normale Nicht-Fence-Placeables behalten ihren bisherigen Ablauf.
 - [ ] Bei allen Strukturaktionen Backup und XML-Diff prüfen. Unbeteiligte Placeables, Vorschauen und ungespeicherte Änderungen bleiben erhalten.
-- [ ] `Lua/Testing/Test.lua` nach dem vollständigen Neustart ausführen und Ergebnis protokollieren; anschliessend den relevanten GE-Logabschnitt auf neue Lua-Laufzeitfehler prüfen.
 
 Ergebnis:
 
@@ -1783,26 +1783,29 @@ Ergebnis:
 
 ________________________________________________________________________________
 
-## T71 – Gebündelte Abnahme für Zaun-Workflow und Dialog
-
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+### Gemeinsamer Abschlusslauf
 
 - [x] GE vollständig neu starten, Toolkit öffnen und `Lua/Testing/Test.lua` genau einmal ausführen. Ergebnis und den relevanten Logabschnitt festhalten; neue Toolkit-Meldungen beginnen mit `[MPT]`, und es treten keine neuen Lua-Laufzeitfehler auf.
 - [ ] An einem normalen Zaun in einem zusammenhängenden Arbeitslauf einen Fencepoint, ein Gate, einen `Zaunabs. ###` mit genau drei Punkten und den Fence-Root zulässig verschieben beziehungsweise um Y drehen. Jeweils kurz warten: Die Geometrie aktualisiert sich ohne `Update Fence Preview` und ohne XML-Schreibzugriff; beim Drei-Punkt-Abschnitt meldet das Toolkit höchstens `3 moved point(s)` und übernimmt keine anderen Abschnitte. Ein Klick auf erzeugte Zaungeometrie wählt den gesperrten `mptPreview_*`-Root; Fencepoints und Abschnitts-Roots bleiben direkt auswählbar. Danach einen Abschnitt mit enthaltenem Gate über `Reverse Fence Section` umkehren. Die Vorschau wird ohne Reload sofort neu aufgebaut, das Gate zeigt in die umgekehrte Richtung und derselbe Abschnitt ist in Toolkit-Tree sowie Scenegraph ausgewählt. Abschliessend speichern und neu laden; Lage, Gate-Richtung und Nutzdaten bleiben erhalten, Start und Ende sind vertauscht.
 - [ ] Mit einer ungespeicherten zulässigen Änderung nacheinander `Insert New Fence Section` und `Insert Gate at Point` ausführen. Die offene Änderung wird automatisch über den Backup-Pfad gespeichert; nur der betroffene Fence-Unterbaum wird aktualisiert, unbeteiligte Tree-Zweige und Vorschauen bleiben unverändert. Der neue Abschnitt beziehungsweise das neue Gate wird in beiden Ansichten ausgewählt. Während eines verzögerten Auswahl-Nachlaufs bewusst ein anderes Objekt wählen und prüfen, dass diese Benutzerauswahl nicht überschrieben wird.
-- [ ] Den Gate-Dialog einmal für einen normalen Zaun und einmal für einen Stallzaun öffnen. Höhe, vollständige Herkunftszeilen, aufgelöste Anzeigenamen und Store-Icons prüfen. Beim Wechsel zwischen aktuellem Zaun, Basegame-, Map- und Mod-Einträgen muss jedes vorhandene Store-Icon aktualisiert werden; PNG erscheint direkt im Dialog. Beim Markieren eines Gates aus `FS25_ExampleFence` muss das DDS-only-Icon `store_fence01.dds` ohne externen Prozess auf hellem Hintergrund mit dunklem Rahmen oben rechts im Viewport erscheinen und beim Wechseln oder Schliessen wieder verschwinden; die Mod-Dateien bleiben unverändert. Der nicht-modale Dialog darf den Viewport nicht anhalten. Eine zwischenzeitlich geänderte Scenegraph-Auswahl muss das Einfügen beim Bestätigen sicher abbrechen. Es dürfen weder `This is not a PNG file` noch ein modaler Editor-Fehler auftreten. Beim normalen Zaun ein aktuelles und ein fremdes Gate einfügen; der neue `gate_###`-Node muss danach direkt in Toolkit-Tree und Scenegraph ausgewählt sein und seine Eltern müssen geöffnet sein. Beim Stallzaun sicherstellen, dass nur das eigene Design angeboten wird. Abschliessend `Retry Selected Preview` an einer bereits geladenen sowie wenn verfügbar an einer fehlgeschlagenen Quelle, danach `Save Selected Changes`, `Reload XML Data`, Toolkit-Schliessen/-Öffnen und Map-Save gemeinsam prüfen; alle Toolbar-Elemente bleiben sichtbar.
+- [ ] Den Gate-Dialog einmal für einen normalen Zaun und einmal für einen Stallzaun öffnen. Höhe, vollständige Herkunftszeilen, aufgelöste Anzeigenamen und Store-Icons prüfen. Beim Wechsel zwischen aktuellem Zaun, Basegame-, Map- und Mod-Einträgen muss jedes vorhandene PNG- oder DDS-Store-Icon über denselben Viewport-Renderer aktualisiert werden. Das Icon besitzt einen weissen Hintergrund mit dunklem Rahmen oben rechts im Viewport und verschwindet beim Wechseln oder Schliessen; die Mod-Dateien bleiben unverändert. Der nicht-modale Dialog darf den Viewport nicht anhalten. Eine zwischenzeitlich geänderte Scenegraph-Auswahl muss das Einfügen beim Bestätigen sicher abbrechen. Es dürfen weder `This is not a PNG file` noch ein modaler Editor-Fehler auftreten. Beim normalen Zaun ein aktuelles und ein fremdes Gate einfügen; der neue `gate_###`-Node muss danach direkt in Toolkit-Tree und Scenegraph ausgewählt sein und seine Eltern müssen geöffnet sein. Beim Stallzaun sicherstellen, dass nur das eigene Design angeboten wird. Danach je einen Fencepoint, ein Gate und einen `Zaunabs. ###` löschen: Statt des Fence-Roots wird jeweils der tatsächlich benachbarte verbleibende Fencepoint, das Gate oder der Zaunabschnitt in Toolkit-Tree und Scenegraph ausgewählt. Abschliessend `Retry Selected Preview` an einer bereits geladenen sowie wenn verfügbar an einer fehlgeschlagenen Quelle, danach `Save Selected Changes`, `Reload XML Data`, Toolkit-Schliessen/-Öffnen und Map-Save gemeinsam prüfen; alle Toolbar-Elemente bleiben sichtbar.
+- [!] Einen Start-, Joint- und Endpunkt verschiedener Zaunabschnitte im Scenegraph auswählen. Die für das Zaunmodell massgebende Position muss direkt kopierbar sein, damit sich beispielsweise der Startpunkt eines Abschnitts exakt auf den Endpunkt eines anderen setzen lässt. Lokale `0/0/0`-Werte am Serien-Startpunkt ohne eine gleichwertige sichtbare und editierbare Modellposition genügen nicht.
 
 Ergebnis:
 
 - Smoke-Test vom 2026-08-15: `37 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 - Das neu eingefügte Gate wurde danach erstmals korrekt in Toolkit-Tree und Scenegraph selektiert.
-- Die DDS-Vorschau erscheint, benötigt jedoch einen weissen Hintergrund. Beim Wechsel auf andere Katalogeinträge bleibt die jeweilige Icon-Vorschau noch aus. Nach dem Löschen wird ausserdem der Zaun-Root statt des vorgesehenen benachbarten Fencepoints, Gates oder Zaunabschnitts selektiert. T71 bleibt deshalb offen.
+- Nachtest vom 2026-08-15 fehlgeschlagen: Beim Löschen von `gate_084` wurde die Transaktion mit `88 segment(s)` korrekt gespeichert und der verbleibende getrennte Lauf als zusätzlicher Zaunabschnitt erkannt. Fachlich ist das falsch, weil die beim Gate-Einfügen verkürzte normale Segmentseite nicht wieder bis zur gegenüberliegenden Gate-Position verlängert wurde und deshalb eine Lücke blieb.
+- Der Gate-Dialog zeigte weiterhin nur das Icon des aktuellen Zauns. Hintergrund und Rahmen fehlten. Der Log belegt wiederholt `Missing png file 'dataS/menu/base/graph_pixel.png'` und `Can't load resource 'dataS/menu/base/graph_pixel.png'`; der für die gemeinsame Hintergrundfläche verwendete Spielpfad ist im GE nicht auflösbar.
+- Beim erneuten Öffnen des Gate-Dialogs trat zusätzlich `Function 'isVisible' called with invalid number of arguments. 1 instead of 2` in `MPTDialog.lua:488` auf.
+- Ein `fencePoint_###_start` liegt als Kind am bereits auf den Abschnittsstart positionierten `fenceSeries_###`-Root und zeigt deshalb lokal `0/0/0`. Die Modellposition ist nur intern beziehungsweise über Benutzerattribute vorhanden und kann im Transformfeld nicht direkt auf einen Punkt eines anderen Abschnitts kopiert werden. Für die exakte Ausrichtung fehlt damit ein brauchbarer sichtbarer und editierbarer Positionswert.
+- Für diesen Nachtest wurde kein neuer Smoke-Lauf gemeldet. Das Resultat `37/0/0` gehört weiterhin zum vorherigen Stand vor diesen fehlgeschlagenen Laufzeitprüfungen.
 
 ________________________________________________________________________________
 
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
-- Offene Fehler/Tickets: T71 sowie die verbleibenden älteren Teilprüfungen sind im GE offen. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
-- Nächster Schritt: T71 als einen zusammenhängenden GE-Lauf ausführen; ältere Restfälle nur bei passendem Testobjekt ergänzen.
+- Offene Fehler/Tickets: Der gemeinsame Zaunworkflow-Test T68-T71 sowie die verbleibenden älteren Teilprüfungen sind im GE offen. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
+- Nächster Schritt: T68-T71 als einen zusammenhängenden GE-Lauf ausführen; ältere Restfälle nur bei passendem Testobjekt ergänzen.
 - Unterschrift/Datum: __________________________________________________________

@@ -5,9 +5,12 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 ## 2026-08-15
 
 - **Fixed:** Der Store-Icon-Wechsel liest die aktuelle Gate-Auswahl direkt aus der GE-Liste, statt einen nicht dokumentierten Callback-Parameter als Index zu behandeln.
-- **Changed:** Der Gate-Auswahldialog übergibt Store-Icons nicht mehr direkt als DDS an den PNG-only-Loader der GE-Fenster. Eine vorhandene PNG erscheint weiterhin im Dialog; DDS-only-Icons werden ohne externen Prozess über den nativen GE-Renderer im Viewport angezeigt und beim Wechseln oder Schliessen zuverlässig freigegeben. Mod- und Map-Dateien bleiben unverändert.
+- **Changed:** PNG- und DDS-Store-Icons verwenden im Gate-Auswahldialog genau denselben nativen Viewport-Renderer. Beim Wechseln oder Schliessen wird die vorherige Vorschau zuverlässig freigegeben; Mod- und Map-Dateien bleiben unverändert.
 - **Fixed:** Der Gate-Auswahldialog ist für die DDS-Vorschau nicht-modal. Dadurch führt GE den benötigten Viewport-Draw-Listener auch bei geöffnetem Dialog weiter aus; eine zwischenzeitlich geänderte Scenegraph-Auswahl bleibt durch die bestehende Abschlussprüfung geschützt.
-- **Fixed:** Die DDS-Vorschau besitzt einen hellen Hintergrund mit dunklem Rahmen. PNG-Icons aller Katalogquellen werden nach einem Listenwechsel durch ein explizites Fenster-Refresh sichtbar; die Vorschau ist nicht auf den aktuellen Zaun beschränkt.
+- **Known issue:** Der GE-Nachtest löst `dataS/menu/base/graph_pixel.png` nicht auf. Hintergrund und Rahmen fehlen deshalb, beim Listenwechsel bleibt nur das Icon des aktuellen Zauns sichtbar, und ein erneutes Öffnen des Dialogs ruft `isVisible` mit der falschen GE-Signatur auf.
+- **Fixed:** Nach dem Löschen eines Fencepoints, Gates oder Zaunabschnitts wird der topologisch beziehungsweise in der XML benachbarte verbleibende Fencepoint, das Gate oder der Zaunabschnitt in Toolkit-Tree und Scenegraph ausgewählt, statt auf den Fence-Root zurückzufallen.
+- **Known issue:** Das Löschen eines Gates entfernt bislang nur das Gate-Segment. Die beim Einfügen verkürzte normale Segmentseite wird nicht wieder verlängert; dadurch bleiben eine Lücke und ein zusätzlicher Zaunabschnitt zurück.
+- **Known issue:** Ein Serien-Startpunkt besitzt als Kind des bereits positionierten `fenceSeries_###`-Roots lokal `0/0/0`. Die massgebende Modellposition ist im normalen Transformfeld nicht direkt kopierbar, wodurch eine exakte Ausrichtung zwischen getrennten Zaunabschnitten unnötig erschwert wird.
 - **Fixed:** Nach dem Gate-Einfügen wird der sichtbare neue `gate_###`-Tree-Eintrag als direkte Quelle für den zugehörigen Scenegraph-Node verwendet. Wiederverwendete Tree-IDs verlieren beim Aufbau vorsorglich alle konkurrierenden Punkt-, Gate- und Abschnittszuordnungen, sodass ein Gate nicht mehr als alter Zaunabschnitt behandelt und eingeklappt wird.
 - **Fixed:** `Reverse Fence Section` baut die sichtbare Vorschau unmittelbar aus dem verifizierten Transaktionsergebnis neu auf. Dasselbe korrigierte Modell wird beim Einfügen eines neuen Zaunabschnitts verwendet.
 - **Changed:** Eindeutig gerichtete Zaunabschnitte mit Gates dürfen umgekehrt werden. Start und Ende des Gate-Segments werden atomar vertauscht, wodurch sich das Gate zusammen mit dem Abschnitt dreht; nur unvollständige oder mehrdeutige Topologien bleiben geschützt.
@@ -19,7 +22,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 - **Changed:** Der Gate-Dialog ist mindestens 560 Pixel hoch, löst verfügbare `$l10n_...`-Store-Namen auf und zeigt nach Möglichkeit das Store-Icon des gewählten Zauns mit Text-Fallback.
 - **Changed:** `Load Selected Preview` heisst nun `Retry Selected Preview` und beschreibt damit seinen verbleibenden Zweck als gezielter Wiederherstellungspfad für fehlgeschlagene oder wieder verfügbare Quellen. Die partielle Tree-Aktualisierung bleibt erhalten.
 - **Changed:** Toolkit-eigene Konsolenausgaben verwenden einheitlich das Präfix `[MPT]`.
-- **Docs:** Aufgabenstand, README und die gebündelte manuelle GE-Abnahme T71 wurden aktualisiert.
+- **Docs:** Aufgabenstand, README und die bisher getrennten Zaunprüfungen T68 bis T71 wurden zu einem gemeinsamen manuellen Zaunworkflow-Test zusammengefasst.
 
 ## 2026-08-14
 

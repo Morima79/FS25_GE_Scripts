@@ -3,7 +3,7 @@
 Diese Datei enthält offene Implementierungen und noch nicht im GIANTS Editor
 abgenommene Änderungen. `[x]` belegt die Umsetzung beziehungsweise statische
 Prüfung, aber keinen bestandenen GE-Lauf. Die gebündelte Laufzeitabnahme steht in
-`ManualTestChecklist.md` unter T71.
+`ManualTestChecklist.md` unter dem gemeinsamen Zaunworkflow-Test T68-T71.
 
 ## Prüfergebnis zum aktuellen Stand
 
@@ -12,16 +12,18 @@ Verhalten im GIANTS Editor muss bei der Umsetzung erneut geprüft werden.
 
 | Aktion | Aktueller Stand | Sollzustand |
 | ------ | --------------- | ----------- |
-| Auswahl und Tree | Stabile fachliche Schlüssel, gezielte Fence-Unterbaum-Aktualisierung und Abbruch veralteter Auswahlaufträge sind umgesetzt. | Gemeinsam in T71 im realen GE abnehmen. |
-| `Insert New Fence Section` | Preview-Modell, Runtime-Zuordnung und Abschnittsauswahl werden nach dem partiellen Neuaufbau ausdrücklich wiederhergestellt. | Sichtbarkeit, Auswahl, Save und Reload in T71 bestätigen. |
-| `Insert Gate at Point` | Der vollständige Tree-Neuaufbau wurde durch gezielte Aktualisierung des betroffenen und gegebenenfalls neu erzeugten Eintrags ersetzt. | Aktuelle und fremde Gates sowie Auswahl in T71 bestätigen. |
-| Tor-Auswahldialog | Die Liste ist 560 Pixel hoch, löst verfügbare `$l10n_...`-Namen auf und zeigt nach Möglichkeit das Store-Icon. | Basegame-, Map-, Mod- und Stallzaun-Fälle in T71 bestätigen. |
+| Auswahl und Tree | Stabile fachliche Schlüssel, gezielte Fence-Unterbaum-Aktualisierung und Abbruch veralteter Auswahlaufträge sind umgesetzt. | Gemeinsam in T68-T71 im realen GE abnehmen. |
+| `Insert New Fence Section` | Preview-Modell, Runtime-Zuordnung und Abschnittsauswahl werden nach dem partiellen Neuaufbau ausdrücklich wiederhergestellt. | Sichtbarkeit, Auswahl, Save und Reload in T68-T71 bestätigen. |
+| `Insert Gate at Point` | Der vollständige Tree-Neuaufbau wurde durch gezielte Aktualisierung der betroffenen und gegebenenfalls neu erzeugten Einträge ersetzt. | Aktuelle und fremde Gates sowie Auswahl in T68-T71 bestätigen. |
+| Gate löschen | Das Gate-Segment wird atomar entfernt und der getrennte Rest korrekt als neuer Zaunabschnitt erkannt. | Die beim Gate-Einfügen verkürzte normale Segmentseite bis zur gegenüberliegenden Gate-Position verlängern, sodass keine Lücke und kein zusätzlicher Zaunabschnitt entstehen. |
+| Tor-Auswahldialog | PNG und DDS laufen durch denselben Renderer, aber der Hintergrundpfad `dataS/menu/base/graph_pixel.png` ist im GE ungültig. Beim erneuten Öffnen wird `isVisible` ausserdem mit der falschen Signatur aufgerufen. | Für alle Katalogquellen das jeweils selektierte Icon mit weissem Hintergrund und dunklem Rahmen ohne Logfehler anzeigen. |
+| Fencepoint-Koordinaten | Der Startpunkt einer Serie ist Kind des bereits positionierten Serien-Roots und zeigt deshalb lokal `0/0/0`; die Modellposition steckt nur intern beziehungsweise in Benutzerattributen. | Die massgebende Zaunposition sichtbar und direkt kopierbar/editierbar machen, damit Punkte verschiedener Abschnitte exakt aufeinander ausgerichtet werden können. |
 
 ## Priorität 0 – Fehler und gemeinsame Grundlagen
 
 ### 1. Auswahl nach jeder Aktion zuverlässig erhalten
 
-Status: umgesetzt, gebündelte GE-Abnahme T71 offen.
+Status: umgesetzt, gebündelte GE-Abnahme T68-T71 offen.
 
 - [x] Vor jeder Aktion das ausgewählte Placeable, den Zaunabschnitt, den Fencepoint
   oder das Gate über stabile fachliche Schlüssel erfassen.
@@ -42,7 +44,7 @@ Abnahme:
 
 ### 2. Vorschau und Auswahl nach einem neuen Zaunabschnitt korrigieren
 
-Status: statisch umgesetzt; Reproduktion und GE-Abnahme T71 offen.
+Status: statisch umgesetzt; Reproduktion und GE-Abnahme T68-T71 offen.
 
 - [ ] Mit vollständig neu gestartetem Toolkit beziehungsweise GE reproduzieren,
   weshalb der geschriebene Abschnitt nicht zuverlässig als Vorschau erscheint.
@@ -62,7 +64,7 @@ Abnahme:
 
 ### 3. Doppelte und vollständige Tree-Neuaufbauten entfernen
 
-Status: umgesetzt, sichtbare GE-Abnahme T71 offen.
+Status: umgesetzt, sichtbare GE-Abnahme T68-T71 offen.
 
 - [x] Den allgemeinen Ladebutton als `Retry Selected Preview` auf seinen
   verbleibenden gezielten Wiederherstellungszweck begrenzen.
@@ -125,7 +127,7 @@ Abnahme:
 
 ### 5. Vorschau nach dem Verschieben automatisch aktualisieren
 
-Status: umgesetzt, GE-Abnahme T71 offen.
+Status: umgesetzt, GE-Abnahme T68-T71 offen.
 
 - [x] Einen sicheren GE-Callback oder eine kontrollierte Änderungserkennung für
   verschobene Fencepoints, Zaunabschnitte und Gates bestimmen.
@@ -143,7 +145,7 @@ Abnahme:
 
 ### 6. Scenegraph-Auswahl der Zaunvorschau verbessern
 
-Status: umgesetzt, GE-Abnahme T71 offen.
+Status: umgesetzt, GE-Abnahme T68-T71 offen.
 
 - [x] Die `mptPreview_*`-Transformgruppen unter `Fences` sperren, damit beim
   Anklicken der Zaunvorschau wie bei Placeables die gesperrte Root-Gruppe anstelle
@@ -161,7 +163,7 @@ Abnahme:
 
 ### 7. Richtung eines Zaunabschnitts umkehren
 
-Status: umgesetzt und durch Fixture abgedeckt, GE-Abnahme T71 offen.
+Status: umgesetzt und durch Fixture abgedeckt, GE-Abnahme T68-T71 offen.
 
 - [x] Eine Aktion `Reverse Fence Section` für einen ausgewählten `Zaunabs. ###`
   ergänzen.
@@ -199,7 +201,7 @@ Abnahme:
 
 ### 9. Tor-Auswahldialog lesbarer machen
 
-Status: umgesetzt und durch UI-/Katalog-Fixtures abgedeckt, GE-Abnahme T71 offen.
+Status: Laufzeit-Nachtest fehlgeschlagen; Hintergrundpfad, Icon-Wechsel und erneutes Öffnen korrigieren.
 
 - [x] Die Listenhöhe von derzeit 280 Pixeln auf mindestens 560 Pixel erhöhen oder
   dynamisch an die verfügbare Fensterhöhe anpassen.
@@ -208,10 +210,16 @@ Status: umgesetzt und durch UI-/Katalog-Fixtures abgedeckt, GE-Abnahme T71 offen
   zurückfallen.
 - [x] Pro Eintrag weiterhin Herkunft, Gate-ID, Breite und Zaunname eindeutig
   anzeigen.
-- [x] Das Store-Icon des ausgewählten Zauns anzeigen. Eine vorhandene PNG direkt
-  im Dialog verwenden; DDS-only-Quellen wegen der PNG-Beschränkung der GE-Fenster
-  ohne externen Prozess über den nativen GE-Renderer im Viewport darstellen. Die
-  Mod- oder Map-Dateien nicht verändern und fehlerhafte Bildladeversuche vermeiden.
+- [x] Das Store-Icon des ausgewählten Zauns anzeigen. PNG- und DDS-Quellen ohne
+  externen Prozess über denselben nativen GE-Renderer im Viewport darstellen. Einen
+  weissen Hintergrund mit dunklem Rahmen verwenden, Mod- oder Map-Dateien nicht
+  verändern und fehlerhafte Bildladeversuche vermeiden.
+- [ ] Einen in GE tatsächlich auflösbaren neutralen Hintergrund verwenden; der
+  Spielpfad `dataS/menu/base/graph_pixel.png` erzeugt wiederholte Ladefehler.
+- [ ] Beim Listenwechsel sicherstellen, dass nicht nur das Icon des aktuellen Zauns,
+  sondern auch Basegame-, Map- und Mod-Icons den gemeinsamen Renderer erreichen.
+- [ ] Die Sichtbarkeitsprüfung des bereits geöffneten Choice-Fensters an die echte
+  GE-Signatur anpassen oder ohne den fehlerhaften `isVisible`-Aufruf lösen.
 
 Abnahme:
 
@@ -237,7 +245,7 @@ Abnahme:
 
 ### 11. Zweck von `Load Selected Preview` überprüfen
 
-Status: Zweck geklärt und umbenannt, Regression in T71 offen.
+Status: Zweck geklärt und umbenannt, Regression in T68-T71 offen.
 
 - [x] Sämtliche Fälle dokumentieren, in denen eine ausgewählte Vorschau bewusst
   nicht automatisch geladen wird oder manuell neu erzeugt werden muss.
@@ -253,7 +261,7 @@ Abnahme:
 
 ### 12. Präfix der Konsolenausgaben vereinheitlichen
 
-Status: umgesetzt und statisch geprüft, GE-Logprüfung T71 offen.
+Status: umgesetzt und statisch geprüft, GE-Logprüfung T68-T71 offen.
 
 - [x] Das Präfix `ModPlaceableToolkit:` in eigenen Konsolenausgaben durch `[MPT]`
   ersetzen.
@@ -267,7 +275,7 @@ Abnahme:
 
 ## Empfohlene Umsetzungsreihenfolge
 
-1. T71 nach einem vollständigen GE-Neustart als einen zusammenhängenden Lauf
+1. T68-T71 nach einem vollständigen GE-Neustart als einen zusammenhängenden Zaunworkflow-Lauf
    durchführen und Laufzeitabweichungen gezielt korrigieren.
 2. Das vollständige Restriktionsinventar abschliessen; nur nachgewiesen unnötige
    Sperren weiter reduzieren.

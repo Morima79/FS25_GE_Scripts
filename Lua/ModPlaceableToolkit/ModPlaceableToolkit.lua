@@ -2842,21 +2842,73 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
         or (refreshedPoints ~= nil and math.min(result.selectionPointIndex, #refreshedPoints)
         or result.selectionPointIndex)
     refreshedPoint = refreshedPoint or (refreshedPoints ~= nil and refreshedPoints[selectionPointIndex] or nil)
+
+    local selectionRuntimeKey = auxiliary and (entryRuntimeKey .. auxiliarySuffix) or entryRuntimeKey
+    local selectedGateSegmentIndex = nil
+    local selectedGateNode = nil
+    local selectedSeries = nil
+    if plan.selectionKind ~= nil and result.selectionSegmentIndex ~= nil and refreshedPoints ~= nil then
+        for _, candidate in ipairs(refreshedPoints) do
+            if candidate.gateSegmentIndex == result.selectionSegmentIndex then
+                selectedGateSegmentIndex = result.selectionSegmentIndex
+                selectedGateNode = candidate.gateNode
+                if (selectedGateNode == nil or selectedGateNode == 0 or not entityExists(selectedGateNode))
+                    and candidate.node ~= nil and candidate.node ~= 0 and entityExists(candidate.node) then
+                    local parent = getParent(candidate.node)
+                    if parent ~= nil and parent ~= 0 and entityExists(parent)
+                        and M79Utils.toBool(getUserAttribute(parent, "mptFenceGateControl")) then
+                        selectedGateNode = parent
+                    end
+                end
+                if selectedGateNode ~= nil and selectedGateNode ~= 0 and entityExists(selectedGateNode) then
+                    break
+                end
+            end
+        end
+        if selectedGateNode == nil or selectedGateNode == 0 or not entityExists(selectedGateNode) then
+            selectedGateSegmentIndex = nil
+            selectedGateNode = nil
+            selectedSeries = refreshedPoints.segmentSeries ~= nil
+                and refreshedPoints.segmentSeries[result.selectionSegmentIndex]
+                or nil
+        end
+    end
+
+    local selectedNode = selectedGateNode
+    if selectedNode == nil and selectedSeries ~= nil
+        and selectedSeries.node ~= nil and entityExists(selectedSeries.node) then
+        selectedNode = selectedSeries.node
+    end
+    if selectedNode == nil and refreshedPoint ~= nil
+        and refreshedPoint.node ~= nil and entityExists(refreshedPoint.node) then
+        selectedNode = refreshedPoint.node
+    end
+
     if self.ui ~= nil then
         self.ui.selectedRuntimeKey = entryRuntimeKey
-        self.ui.selectedFencePointRuntimeKey = auxiliary and (entryRuntimeKey .. auxiliarySuffix) or entryRuntimeKey
-        self.ui.selectedFencePointIndex = selectionPointIndex
+        self.ui.selectedFencePointRuntimeKey = selectedGateSegmentIndex == nil and selectedSeries == nil
+            and selectionRuntimeKey or nil
+        self.ui.selectedFencePointIndex = selectedGateSegmentIndex == nil and selectedSeries == nil
+            and selectionPointIndex or nil
+        self.ui.selectedFenceGateRuntimeKey = selectedGateSegmentIndex ~= nil and entryRuntimeKey or nil
+        self.ui.selectedFenceGateSegmentIndex = selectedGateSegmentIndex
+        self.ui.selectedFenceSeriesRuntimeKey = selectedSeries ~= nil and entryRuntimeKey or nil
+        self.ui.selectedFenceSeriesIndex = selectedSeries ~= nil and selectedSeries.index or nil
         self.ui:refreshEntry(refreshedEntry, true)
     end
-    if refreshedPoint ~= nil and refreshedPoint.node ~= nil and entityExists(refreshedPoint.node) then
+    if selectedNode ~= nil then
         if self.ui ~= nil then
             self.ui:selectFromScenegraph(
                 entryRuntimeKey,
-                auxiliary and (entryRuntimeKey .. auxiliarySuffix) or entryRuntimeKey,
-                refreshedPoint.index
+                selectedGateSegmentIndex == nil and selectedSeries == nil and selectionRuntimeKey or nil,
+                selectedGateSegmentIndex == nil and selectedSeries == nil and selectionPointIndex or nil,
+                nil,
+                selectedGateSegmentIndex,
+                selectedSeries ~= nil and selectedSeries.index or nil
             )
         end
-        self:selectScenegraphNodeFromUI(refreshedPoint.node)
+        self:selectScenegraphNodeFromUI(selectedNode)
+        self:queueScenegraphNodeSelection(selectedNode)
     end
 
     local action = operation == "insert" and ("inserted at " .. tostring(plan.pointKind) .. " point")
