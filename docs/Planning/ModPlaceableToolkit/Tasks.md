@@ -1,8 +1,9 @@
 # Aufgaben – Mod-Placeable Toolkit
 
-Diese Datei enthält ausschliesslich offene Arbeiten. Die Reihenfolge berücksichtigt
-Fehlerauswirkung, gemeinsame technische Ursachen und Abhängigkeiten zwischen den
-Aufgaben.
+Diese Datei enthält offene Implementierungen und noch nicht im GIANTS Editor
+abgenommene Änderungen. `[x]` belegt die Umsetzung beziehungsweise statische
+Prüfung, aber keinen bestandenen GE-Lauf. Die gebündelte Laufzeitabnahme steht in
+`ManualTestChecklist.md` unter T71.
 
 ## Prüfergebnis zum aktuellen Stand
 
@@ -11,24 +12,26 @@ Verhalten im GIANTS Editor muss bei der Umsetzung erneut geprüft werden.
 
 | Aktion | Aktueller Stand | Sollzustand |
 | ------ | --------------- | ----------- |
-| `Load Selected Preview` | Lädt die gewählte Vorschau neu und aktualisiert den betroffenen Tree-Eintrag partiell. Im GE wirkt die Aktualisierung dennoch wie zwei aufeinanderfolgende Neuaufbauten. | Ursache des zweiten sichtbaren Aufbaus ermitteln und genau eine gezielte Aktualisierung ausführen. |
-| `Insert New Fence Section` | Schreibt einen neuen 2-m-Abschnitt, baut dessen Zaunvorschau neu auf und versucht danach, Toolkit-Tree und Scenegraph auf den neuen Abschnitt zu setzen. Im GE wird die Vorschau nicht zuverlässig sichtbar beziehungsweise ausgewählt. | Vorschau unmittelbar laden und den neuen `Zaunabs. ###` in beiden Ansichten auswählen. |
-| `Insert Gate at Point` | Baut die Zaunvorschau neu auf, ruft danach aber `refreshWidgets(...)` für den vollständigen Toolkit-Tree auf. Die verzögerte Scenegraph-Auswahl ist im realen GE weiterhin nicht zuverlässig. | Nur strukturell betroffene Einträge aktualisieren und das neue `gate_###` zuverlässig im Scenegraph auswählen. |
-| Tor-Auswahldialog | Verwendet eine Textliste mit fester Höhe von 280 Pixeln. Der Katalog liest bereits `placeable.storeData.name`, fällt bei nicht aufgelösten `$l10n_...`-Werten jedoch auf den XML-Dateinamen zurück. | Höhere, verständliche Auswahlliste mit aufgelöstem Spiel-Anzeigenamen und eindeutiger Herkunft. |
+| Auswahl und Tree | Stabile fachliche Schlüssel, gezielte Fence-Unterbaum-Aktualisierung und Abbruch veralteter Auswahlaufträge sind umgesetzt. | Gemeinsam in T71 im realen GE abnehmen. |
+| `Insert New Fence Section` | Preview-Modell, Runtime-Zuordnung und Abschnittsauswahl werden nach dem partiellen Neuaufbau ausdrücklich wiederhergestellt. | Sichtbarkeit, Auswahl, Save und Reload in T71 bestätigen. |
+| `Insert Gate at Point` | Der vollständige Tree-Neuaufbau wurde durch gezielte Aktualisierung des betroffenen und gegebenenfalls neu erzeugten Eintrags ersetzt. | Aktuelle und fremde Gates sowie Auswahl in T71 bestätigen. |
+| Tor-Auswahldialog | Die Liste ist 560 Pixel hoch, löst verfügbare `$l10n_...`-Namen auf und zeigt nach Möglichkeit das Store-Icon. | Basegame-, Map-, Mod- und Stallzaun-Fälle in T71 bestätigen. |
 
 ## Priorität 0 – Fehler und gemeinsame Grundlagen
 
 ### 1. Auswahl nach jeder Aktion zuverlässig erhalten
 
-- [ ] Vor jeder Aktion das ausgewählte Placeable, den Zaunabschnitt, den Fencepoint
+Status: umgesetzt, gebündelte GE-Abnahme T71 offen.
+
+- [x] Vor jeder Aktion das ausgewählte Placeable, den Zaunabschnitt, den Fencepoint
   oder das Gate über stabile fachliche Schlüssel erfassen.
-- [ ] Nach partiellen und vollständigen Aktualisierungen die Auswahl im Toolkit-Tree
+- [x] Nach partiellen und vollständigen Aktualisierungen die Auswahl im Toolkit-Tree
   und im Scenegraph wiederherstellen.
-- [ ] Bei neu erzeugten Nodes zuerst den endgültigen Ersatz-Node bestimmen und erst
+- [x] Bei neu erzeugten Nodes zuerst den endgültigen Ersatz-Node bestimmen und erst
   danach die Auswahl setzen.
-- [ ] Auswahlwechsel durch den Benutzer nicht mit einer verspäteten automatischen
+- [x] Auswahlwechsel durch den Benutzer nicht mit einer verspäteten automatischen
   Auswahl überschreiben.
-- [ ] Den Auswahlvertrag für Laden, Speichern, Einfügen, Löschen, Aktualisieren,
+- [x] Den Auswahlvertrag für Laden, Speichern, Einfügen, Löschen, Aktualisieren,
   Konvertieren und Neuladen in einem gemeinsamen Ablauf verwenden.
 
 Abnahme:
@@ -39,13 +42,15 @@ Abnahme:
 
 ### 2. Vorschau und Auswahl nach einem neuen Zaunabschnitt korrigieren
 
+Status: statisch umgesetzt; Reproduktion und GE-Abnahme T71 offen.
+
 - [ ] Mit vollständig neu gestartetem Toolkit beziehungsweise GE reproduzieren,
   weshalb der geschriebene Abschnitt nicht zuverlässig als Vorschau erscheint.
-- [ ] Prüfen, ob Modell, Preview-Node, Sichtbarkeit, Tree-Zuordnung oder Auswahl erst
+- [x] Prüfen, ob Modell, Preview-Node, Sichtbarkeit, Tree-Zuordnung oder Auswahl erst
   nach dem partiellen Neuaufbau veraltet sind.
-- [ ] Nur den betroffenen Zaun neu aufbauen; andere Vorschauen und ungespeicherte
+- [x] Nur den betroffenen Zaun neu aufbauen; andere Vorschauen und ungespeicherte
   Änderungen müssen erhalten bleiben.
-- [ ] Den neuen `Zaunabs. ###` im Toolkit-Tree sichtbar aufklappen und im Scenegraph
+- [x] Den neuen `Zaunabs. ###` im Toolkit-Tree sichtbar aufklappen und im Scenegraph
   auswählen.
 
 Abnahme:
@@ -57,20 +62,23 @@ Abnahme:
 
 ### 3. Doppelte und vollständige Tree-Neuaufbauten entfernen
 
-- [ ] Beim Laden einer Vorschau die Ursache der zweiten sichtbaren Aktualisierung
-  ermitteln. Dabei insbesondere den Rückweg der Scenegraph-Auswahl in den
-  Toolkit-Tree prüfen.
-- [ ] Beim Einfügen eines Gates `refreshWidgets(...)` durch eine gezielte
+Status: umgesetzt, sichtbare GE-Abnahme T71 offen.
+
+- [x] Den allgemeinen Ladebutton als `Retry Selected Preview` auf seinen
+  verbleibenden gezielten Wiederherstellungszweck begrenzen.
+- [x] Beim Einfügen eines Gates `refreshWidgets(...)` durch eine gezielte
   Aktualisierung der tatsächlich geänderten beziehungsweise neu hinzugefügten
   Einträge ersetzen.
-- [ ] Einen vollständigen Tree-Neuaufbau nur bei echten globalen Strukturänderungen
+- [x] Einen vollständigen Tree-Neuaufbau nur bei echten globalen Strukturänderungen
   verwenden.
-- [ ] Auswahl, Scrollposition sowie aufgeklappte und eingeklappte Gruppen bei jeder
+- [x] Auswahl sowie aufgeklappte und eingeklappte Gruppen bei jeder
   partiellen Aktualisierung erhalten.
+- [ ] Scrollposition bei partiellen Aktualisierungen im realen GE beobachten und
+  nur bei einer tatsächlichen Abweichung zusätzlich speichern und wiederherstellen.
 
 Abnahme:
 
-- `Load Selected Preview`, `Insert New Fence Section` und `Insert Gate at Point`
+- `Retry Selected Preview`, `Insert New Fence Section` und `Insert Gate at Point`
   verursachen jeweils höchstens eine sichtbare Tree-Aktualisierung.
 - Nicht betroffene Tree-Zweige flackern nicht und behalten ihren Zustand.
 
@@ -78,11 +86,26 @@ Abnahme:
 
 ### 4. Restriktionen und gesperrte Aktionen überprüfen
 
+Status: Teilprüfung umgesetzt; vollständiges Schutzinventar und GE-Nachweis offen.
+
+Im aktuellen Zaun-Workflow geprüfte Sperren:
+
+| Sperre | Entscheid und Schutzgrund |
+| ------ | ------------------------- |
+| Offene zulässige Änderungen vor Einfügen oder Umkehren | Als unnötige Bedienblockade entfernt. Der betroffene Zaun wird zuerst atomar mit Backup gespeichert und danach über stabile Segmentseiten beziehungsweise Abschnittsschlüssel wiedergefunden. |
+| Bewegung des unmittelbar zu löschenden Fencepoints, Gates oder Abschnitts | Wird nicht vorsorglich gespeichert, weil das Ziel in derselben atomaren Transaktion entfällt. Andere offene Änderungen desselben Placeables bleiben wegen des partiellen Neuaufbaus geschützt. |
+| Stallzaun-Root und starre Gate-Breite, X-/Z-Neigung sowie Skalierung | Bleibt bestehen. Stallzaun-Koordinaten hängen am Stall-Parent; Gate-Seiten bilden eine feste Einheit und dürfen nicht auseinandergezogen werden. |
+| Letzten verbleibenden Zaunabschnitt löschen | Bleibt bestehen. Eine leere Fence-Struktur wird nicht erzeugt; stattdessen ist das Fence-Placeable als Ganzes zu löschen. |
+| Abschnitt mit Gate oder mehrdeutiger Topologie umkehren | Bleibt bestehen. Der aktuelle atomare Richtungswechsel kann fremde Gate- beziehungsweise Verzweigungsbeziehungen nicht eindeutig erhalten. |
+| Fehlende, geänderte oder nicht eindeutig zuordenbare Quelldaten | Bleibt bestehen. Backup, Snapshot-Konfliktschutz und eindeutige Runtime-/Segmentzuordnung verhindern Teiländerungen an der falschen XML-Struktur. |
+
 - [ ] Sämtliche fachlichen und technischen Restriktionen erfassen, die Aktionen,
   Transformationen oder Auswahlmöglichkeiten sperren beziehungsweise abbrechen.
-- [ ] Für jede Sperre dokumentieren, welches konkrete Risiko sie verhindert und ob
+- [ ] Für jede noch nicht erfasste Sperre dokumentieren, welches konkrete Risiko sie verhindert und ob
   dieses Risiko im aktuellen Bearbeitungs- und Speicherablauf noch besteht.
-- [ ] Unnötige, zu weit gefasste oder nur historisch begründete Sperren entfernen
+- [x] Die unnötige Sperre von Einfüge- und Umkehraufgaben bei zulässigen offenen
+  Änderungen durch ein automatisches atomisches Vorspeichern ersetzen.
+- [ ] Weitere unnötige, zu weit gefasste oder nur historisch begründete Sperren entfernen
   beziehungsweise auf den tatsächlich gefährlichen Fall begrenzen.
 - [ ] Berechtigte Schutzregeln beibehalten, aber verständlich melden, weshalb eine
   Aktion nicht verfügbar ist und welcher Arbeitsschritt sie wieder ermöglicht.
@@ -101,13 +124,15 @@ Abnahme:
 
 ### 5. Vorschau nach dem Verschieben automatisch aktualisieren
 
-- [ ] Einen sicheren GE-Callback oder eine kontrollierte Änderungserkennung für
+Status: umgesetzt, GE-Abnahme T71 offen.
+
+- [x] Einen sicheren GE-Callback oder eine kontrollierte Änderungserkennung für
   verschobene Fencepoints, Zaunabschnitte und Gates bestimmen.
-- [ ] Die Geometrie nach abgeschlossener Transformation automatisch aktualisieren,
+- [x] Die Geometrie nach abgeschlossener Transformation automatisch aktualisieren,
   ohne dabei XML zu speichern.
-- [ ] Gates weiterhin als starre Einheit behandeln und nur ihre beiden zugehörigen
+- [x] Gates weiterhin als starre Einheit behandeln und nur ihre beiden zugehörigen
   Punkte gemeinsam übernehmen.
-- [ ] Rückkopplungen, wiederholte Neuaufbauten und Auswahlverlust verhindern.
+- [x] Rückkopplungen, wiederholte Neuaufbauten und Auswahlverlust verhindern.
 
 Abnahme:
 
@@ -117,12 +142,14 @@ Abnahme:
 
 ### 6. Scenegraph-Auswahl der Zaunvorschau verbessern
 
-- [ ] Die `mptPreview_*`-Transformgruppen unter `Fences` sperren, damit beim
+Status: umgesetzt, GE-Abnahme T71 offen.
+
+- [x] Die `mptPreview_*`-Transformgruppen unter `Fences` sperren, damit beim
   Anklicken der Zaunvorschau wie bei Placeables die gesperrte Root-Gruppe anstelle
   von `fenceGeometry` ausgewählt wird.
-- [ ] Interne Geometriegruppen gegen direkte Bearbeitung sperren, sofern dies mit
-  den GE-Transformgruppen zuverlässig möglich ist.
-- [ ] Die vorgesehenen bearbeitbaren Roots und Fencepoints weiterhin direkt
+- [x] Interne Geometriegruppen über den gesperrten Preview-Gruppenrahmen gegen
+  direkte Auswahl abschirmen.
+- [x] Die vorgesehenen bearbeitbaren Roots und Fencepoints weiterhin direkt
   auswählbar halten.
 
 Abnahme:
@@ -133,13 +160,16 @@ Abnahme:
 
 ### 7. Richtung eines Zaunabschnitts umkehren
 
-- [ ] Eine Aktion `Reverse Fence Section` für einen ausgewählten `Zaunabs. ###`
+Status: umgesetzt und durch Fixture abgedeckt, GE-Abnahme T71 offen.
+
+- [x] Eine Aktion `Reverse Fence Section` für einen ausgewählten `Zaunabs. ###`
   ergänzen.
-- [ ] Segmentreihenfolge umkehren und bei jedem Segment Start und Ende tauschen,
-  ohne Segment-IDs, unbekannte XML-Daten oder Geometrie zu verlieren.
-- [ ] Gates und Verbindungen zu unabhängigen Abschnitten konservativ behandeln;
+- [x] Die gerichtete Abschnittsfolge durch Tausch von Start und Ende aller
+  zugeordneten Segmente umkehren, ohne XML-Indizes, Segment-IDs, unbekannte
+  XML-Daten oder Geometrie zu verlieren.
+- [x] Gates und Verbindungen zu unabhängigen Abschnitten konservativ behandeln;
   mehrdeutige oder nicht sicher umkehrbare Fälle ablehnen.
-- [ ] Nach der atomaren XML-Änderung Vorschau und Auswahl gezielt aktualisieren.
+- [x] Nach der atomaren XML-Änderung Vorschau und Auswahl gezielt aktualisieren.
 
 Abnahme:
 
@@ -167,16 +197,17 @@ Abnahme:
 
 ### 9. Tor-Auswahldialog lesbarer machen
 
-- [ ] Die Listenhöhe von derzeit 280 Pixeln auf mindestens 560 Pixel erhöhen oder
+Status: umgesetzt und durch UI-/Katalog-Fixtures abgedeckt, GE-Abnahme T71 offen.
+
+- [x] Die Listenhöhe von derzeit 280 Pixeln auf mindestens 560 Pixel erhöhen oder
   dynamisch an die verfügbare Fensterhöhe anpassen.
-- [ ] `$l10n_...`-Namen aus Basegame, Map und Mods zum tatsächlichen Anzeigenamen
+- [x] `$l10n_...`-Namen aus Basegame, Map und Mods zum tatsächlichen Anzeigenamen
   auflösen; nur bei fehlender Lokalisierung auf einen technischen Namen
   zurückfallen.
-- [ ] Pro Eintrag weiterhin Herkunft, Gate-ID, Breite und Zaunname eindeutig
+- [x] Pro Eintrag weiterhin Herkunft, Gate-ID, Breite und Zaunname eindeutig
   anzeigen.
-- [ ] Prüfen, ob das Store-Icon des ausgewählten Zauns im Dialog angezeigt werden
-  kann. Falls die GE-UI dies nicht zuverlässig unterstützt, einen klaren
-  Text-Fallback beibehalten.
+- [x] Das Store-Icon des ausgewählten Zauns im Dialog anzeigen, wenn es zuverlässig
+  aufgelöst werden kann; andernfalls einen klaren Text-Fallback beibehalten.
 
 Abnahme:
 
@@ -202,12 +233,14 @@ Abnahme:
 
 ### 11. Zweck von `Load Selected Preview` überprüfen
 
-- [ ] Sämtliche Fälle dokumentieren, in denen eine ausgewählte Vorschau bewusst
+Status: Zweck geklärt und umbenannt, Regression in T71 offen.
+
+- [x] Sämtliche Fälle dokumentieren, in denen eine ausgewählte Vorschau bewusst
   nicht automatisch geladen wird oder manuell neu erzeugt werden muss.
-- [ ] Den Button nur entfernen, wenn automatisches Laden und Fehlerwiederherstellung
-  alle bisherigen Anwendungsfälle abdecken.
-- [ ] Falls die Aktion erforderlich bleibt, Bezeichnung und Platzierung an ihren
-  tatsächlichen Zweck anpassen.
+- [x] Den Button als `Retry Selected Preview` beibehalten, weil er eine einzelne
+  nach dem Start fehlgeschlagene Quelle ohne globalen Reload erneut laden kann.
+- [x] `Update Fence Preview` als gezielten visuellen Wiederherstellungspfad
+  beibehalten.
 
 Abnahme:
 
@@ -216,11 +249,13 @@ Abnahme:
 
 ### 12. Präfix der Konsolenausgaben vereinheitlichen
 
-- [ ] Das Präfix `ModPlaceableToolkit:` in eigenen Konsolenausgaben durch `[MPT]`
+Status: umgesetzt und statisch geprüft, GE-Logprüfung T71 offen.
+
+- [x] Das Präfix `ModPlaceableToolkit:` in eigenen Konsolenausgaben durch `[MPT]`
   ersetzen.
-- [ ] `print`, `printWarning`, `printError` und Dialog-Protokollierung gemeinsam
+- [x] `print`, `printWarning`, `printError` und Dialog-Protokollierung gemeinsam
   prüfen; fremde Meldungen und fachliche Statuszeilen nicht verändern.
-- [ ] Sicherstellen, dass keine eigenen Ausgaben mit dem alten Präfix verbleiben.
+- [x] Sicherstellen, dass keine eigenen Ausgaben mit dem alten Präfix verbleiben.
 
 Abnahme:
 
@@ -228,11 +263,9 @@ Abnahme:
 
 ## Empfohlene Umsetzungsreihenfolge
 
-1. Auswahlvertrag und gezielte Tree-Aktualisierung gemeinsam korrigieren.
-2. Den offenen T70-Nachtest für neue Zaunabschnitte und Gates vollständig im GE
-   abschliessen.
-3. Restriktionen prüfen und danach automatische Vorschauaktualisierung sowie
-   Scenegraph-Auswahl umsetzen.
-4. Den Fence-Tab festlegen und danach Toolbar sowie Katalogdialoge überarbeiten.
-5. Richtungswechsel, neuen Fence-Katalog und Konsolenpräfix als getrennte,
-   reviewbare Änderungen umsetzen.
+1. T71 nach einem vollständigen GE-Neustart als einen zusammenhängenden Lauf
+   durchführen und Laufzeitabweichungen gezielt korrigieren.
+2. Das vollständige Restriktionsinventar abschliessen; nur nachgewiesen unnötige
+   Sperren weiter reduzieren.
+3. Den Fence-Tab festlegen und danach Toolbar sowie neuen Fence-Katalog gemeinsam
+   als nächsten UI-Block umsetzen.

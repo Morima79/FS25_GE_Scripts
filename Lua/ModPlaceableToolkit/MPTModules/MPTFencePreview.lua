@@ -1859,7 +1859,9 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
     if options.auxiliary then setUserAttribute(wrapper, "mptAuxiliaryPreview", UserAttributeType.BOOLEAN, true) end
     if options.auxiliary and type(excludeFromSave) == "function" then excludeFromSave(wrapper, true) end
     captureWrapperTransform(wrapper, options.auxiliary)
-    setLockedGroup(wrapper, false)
+    -- Match normal placeable previews: clicking generated geometry selects the
+    -- preview boundary, while Toolkit-Tree actions can still target its children.
+    setLockedGroup(wrapper, true)
 
     local controlPoints = buildPreviewControlPoints(segments, fenceData, runtimeKey)
     createFenceSeriesRoots(wrapper, controlPoints, runtimeKey, segments, fenceData, options.auxiliary)

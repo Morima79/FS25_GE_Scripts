@@ -51,14 +51,52 @@ local function getRecursiveFilePath(file)
     return nil
 end
 
-local function getDisplayName(xmlId, filename)
-    local name = getXMLString(xmlId, "placeable.storeData.name.de")
+local function resolveLocalizedName(name, customEnvironment)
+    if isBlank(name) or not string.startsWith(name, "$l10n_") then return name end
+    local key = name:sub(7)
+    if g_i18n ~= nil and type(g_i18n.hasText) == "function" and type(g_i18n.getText) == "function" then
+        local ok, hasText = pcall(g_i18n.hasText, g_i18n, key, customEnvironment)
+        if ok and hasText then
+            local textOk, text = pcall(g_i18n.getText, g_i18n, key, customEnvironment)
+            if textOk and not isBlank(text) then return text end
+        end
+        ok, hasText = pcall(g_i18n.hasText, g_i18n, key)
+        if ok and hasText then
+            local textOk, text = pcall(g_i18n.getText, g_i18n, key)
+            if textOk and not isBlank(text) then return text end
+        end
+    end
+    return nil
+end
+
+local function getDisplayName(xmlId, filename, customEnvironment)
+    local name = resolveLocalizedName(
+        getXMLString(xmlId, "placeable.storeData.name"),
+        customEnvironment
+    ) or getXMLString(xmlId, "placeable.storeData.name.de")
         or getXMLString(xmlId, "placeable.storeData.name.en")
-        or getXMLString(xmlId, "placeable.storeData.name")
-    if isBlank(name) or string.startsWith(name, "$l10n_") then
+    if isBlank(name) then
         name = M79Utils.normalizeSlashes(filename):match("([^/]+)%.xml$") or "Fence"
     end
     return name
+end
+
+local function getImageFilename(xmlId, candidate)
+    local raw = getXMLString(xmlId, "placeable.storeData.image")
+    if isBlank(raw) then return nil end
+    local normalized = M79Utils.normalizeSlashes(raw)
+    if M79Utils.isAbsolutePath(normalized) then
+        return fileExists(normalized) and normalized or nil
+    end
+    local baseDirectory = candidate.assetRoot
+    if isBlank(baseDirectory) then baseDirectory = Utils.getDirectory(candidate.resolvedFilename) end
+    local _, modRelative = M79Utils.parseModDirFilename(normalized)
+    local lower = string.lower(normalized)
+    local resolved = not isBlank(modRelative) and M79Utils.joinPath(baseDirectory, modRelative)
+        or (string.startsWith(lower, "$data")
+        and MPTFenceGateCatalog.resolveStoreItemFilename(normalized, EditorUtils.getGameBasePath())
+        or MPTFenceGateCatalog.resolveStoreItemFilename(normalized, baseDirectory))
+    return not isBlank(resolved) and fileExists(resolved) and resolved or nil
 end
 
 local function addFenceFile(result, seen, candidate, currentXml)
@@ -70,7 +108,8 @@ local function addFenceFile(result, seen, candidate, currentXml)
         MPTXmlTransaction.closeXml(xmlId)
         return
     end
-    local fenceName = getDisplayName(xmlId, candidate.resolvedFilename)
+    local fenceName = getDisplayName(xmlId, candidate.resolvedFilename, candidate.modName)
+    local imageFilename = getImageFilename(xmlId, candidate)
     local isCurrent = normalizedKey(candidate.resolvedFilename) == normalizedKey(currentXml)
     local segmentIndex = 0
     while hasXMLProperty(xmlId, string.format("placeable.fence.segment(%d)", segmentIndex)) do
@@ -93,6 +132,7 @@ local function addFenceFile(result, seen, candidate, currentXml)
                         placeableFilename = candidate.placeableFilename,
                         sourceType = candidate.sourceType,
                         modName = candidate.modName,
+                        imageFilename = imageFilename,
                         label = string.format("[%s] %s (%.2f m) - %s", origin, id, length, fenceName)
                     })
                 end
@@ -118,7 +158,8 @@ local function addRecursive(result, seen, root, sourceType, origin, modName, cur
                 placeableFilename = placeableFilename,
                 sourceType = sourceType,
                 origin = origin,
-                modName = modName
+                modName = modName,
+                assetRoot = root
             }, currentXml)
         end
     end
@@ -147,7 +188,8 @@ local function addStoreItems(result, seen, filename, baseDirectory, origin, sour
                 resolvedFilename = resolved,
                 placeableFilename = placeableFilename,
                 sourceType = candidateSourceType,
-                origin = candidateOrigin
+                origin = candidateOrigin,
+                assetRoot = baseDirectory
             }, currentXml)
         end
     end
@@ -196,12 +238,21 @@ function MPTFenceGateCatalog.collect(toolkit, entry, auxiliary, currentXml)
         return toolkit.fenceGateCatalogCache[cacheKey]
     end
     local result, seen = {}, {}
+    local mapRoot = not isBlank(toolkit.settings.modDescFilename)
+        and Utils.getDirectory(toolkit.settings.modDescFilename)
+        or nil
+    local currentModName = entry.modName
+    if isBlank(currentModName) then currentModName = M79Utils.parseModDirFilename(entry.filename) end
+    local currentAssetRoot = entry.sourceType == "basegame" and toolkit.gamePath
+        or (entry.sourceType == "mod" and not isBlank(toolkit.settings.modExtractFolder) and not isBlank(currentModName)
+        and M79Utils.joinPath(toolkit.settings.modExtractFolder, currentModName) or mapRoot)
     addFenceFile(result, seen, {
         resolvedFilename = currentXml,
         placeableFilename = entry.filename,
         sourceType = entry.sourceType,
         origin = "Current fence",
-        modName = entry.modName
+        modName = currentModName,
+        assetRoot = currentAssetRoot
     }, currentXml)
     if auxiliary then
         toolkit.fenceGateCatalogCache[cacheKey] = result
@@ -212,7 +263,7 @@ function MPTFenceGateCatalog.collect(toolkit, entry, auxiliary, currentXml)
         gamePath = toolkit.gamePath,
         modExtractFolder = toolkit.settings.modExtractFolder,
         modDescFilename = toolkit.settings.modDescFilename,
-        mapRoot = not isBlank(toolkit.settings.modDescFilename) and Utils.getDirectory(toolkit.settings.modDescFilename) or nil
+        mapRoot = mapRoot
     }
     for _, otherEntry in ipairs(toolkit.placeablesCache or {}) do
         if otherEntry.isFence then
@@ -225,7 +276,10 @@ function MPTFenceGateCatalog.collect(toolkit, entry, auxiliary, currentXml)
                 sourceType = otherEntry.sourceType,
                 origin = otherEntry.sourceType == "basegame" and "Basegame"
                     or (otherEntry.sourceType == "mod" and ("Mod: " .. tostring(otherModName or "unknown")) or "Map"),
-                modName = otherModName
+                modName = otherModName,
+                assetRoot = otherEntry.sourceType == "basegame" and toolkit.gamePath
+                    or (otherEntry.sourceType == "mod" and not isBlank(otherModName)
+                    and M79Utils.joinPath(toolkit.settings.modExtractFolder, otherModName) or mapRoot)
             }, currentXml)
         end
     end
@@ -235,7 +289,7 @@ function MPTFenceGateCatalog.collect(toolkit, entry, auxiliary, currentXml)
     if not isBlank(basegameStoreItems) then
         addStoreItems(result, seen, basegameStoreItems, gameRoot, "Basegame", "basegame", currentXml)
     end
-    local mapRoot = context.mapRoot
+    mapRoot = context.mapRoot
     if not isBlank(mapRoot) then
         addMapStoreItems(result, seen, toolkit, mapRoot, currentXml)
         addRecursive(result, seen, mapRoot, "map", "Map", nil, currentXml)
@@ -256,7 +310,8 @@ function MPTFenceGateCatalog.collect(toolkit, entry, auxiliary, currentXml)
                         placeableFilename = makeModFilename(filename, modRoot, modName),
                         sourceType = "mod",
                         origin = "Mod: " .. tostring(modName or "unknown"),
-                        modName = modName
+                        modName = modName,
+                        assetRoot = modRoot
                     }, currentXml)
                 end
             end

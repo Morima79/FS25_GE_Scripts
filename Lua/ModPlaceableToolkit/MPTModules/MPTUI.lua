@@ -311,6 +311,18 @@ function MPTUI:refreshEntry(entry, rebuildFenceItems, modelIsCurrent, deferLabel
     local itemId = self.entryRootItems ~= nil and self.entryRootItems[entry.runtimeKey] or nil
     if itemId == nil or not self:matchesFilter(entry) then return false end
 
+    local restoreEntry = self.selectedRuntimeKey == entry.runtimeKey
+    local restore = {
+        entry = restoreEntry,
+        pointRuntimeKey = self.selectedFencePointRuntimeKey,
+        pointIndex = self.selectedFencePointIndex,
+        gateRuntimeKey = self.selectedFenceGateRuntimeKey,
+        gateSegmentIndex = self.selectedFenceGateSegmentIndex,
+        seriesRuntimeKey = self.selectedFenceSeriesRuntimeKey,
+        seriesIndex = self.selectedFenceSeriesIndex
+    }
+    local itemToRestore = restoreEntry and itemId or nil
+
     self.rebuildingWidgets = true
     self.itemToEntry[tostring(itemId)] = entry
     updateEntryItemAppearance(self, itemId, entry)
@@ -327,12 +339,77 @@ function MPTUI:refreshEntry(entry, rebuildFenceItems, modelIsCurrent, deferLabel
             self.placeableList:removeItem(pointParent)
         end
         self.fencePointParents[entry.runtimeKey] = nil
-        appendFenceItems(self, entry, itemId)
+        local _, restoredFenceItem = appendFenceItems(self, entry, itemId, restore)
+        if restoredFenceItem ~= nil then itemToRestore = restoredFenceItem end
+    end
+    if itemToRestore ~= nil then
+        local parentItem = self.fenceItemParents ~= nil and self.fenceItemParents[tostring(itemToRestore)] or nil
+        while parentItem ~= nil do
+            self.placeableList:expandItem(parentItem)
+            parentItem = self.fenceItemParents[tostring(parentItem)]
+        end
+        self.placeableList:setSelectedItem(itemToRestore)
     end
     if not deferLabels then
         if self.statusLabel ~= nil then self.statusLabel:setText(self:getSummary()) end
         if self.placeableListLabel ~= nil then self.placeableListLabel:setText(self:getPlaceableListTitle()) end
     end
+    self.rebuildingWidgets = false
+    return true
+end
+
+function MPTUI:appendEntry(entry)
+    if entry == nil or self.placeableList == nil or entry.isPreplaced then return false end
+    if self.entryRootItems ~= nil and self.entryRootItems[entry.runtimeKey] ~= nil then
+        return self:refreshEntry(entry, entry.isFence or entry.hasHusbandryFence)
+    end
+
+    self:rebuildModel()
+    if not self:matchesFilter(entry) then return false end
+    self.rebuildingWidgets = true
+    self.itemToEntry = self.itemToEntry or {}
+    self.itemToFencePoint = self.itemToFencePoint or {}
+    self.fencePointItems = self.fencePointItems or {}
+    self.itemToFenceGate = self.itemToFenceGate or {}
+    self.fenceGateItems = self.fenceGateItems or {}
+    self.itemToFenceSeries = self.itemToFenceSeries or {}
+    self.fenceSeriesItems = self.fenceSeriesItems or {}
+    self.fenceItemParents = self.fenceItemParents or {}
+    self.entryRootItems = self.entryRootItems or {}
+    self.fenceRootItems = self.fenceRootItems or {}
+    self.fencePointParents = self.fencePointParents or {}
+
+    local root = self.placeableList:getRootItem()
+    local itemId = self.placeableList:appendItem(self:formatEntry(entry), root)
+    self.itemToEntry[tostring(itemId)] = entry
+    self.entryRootItems[entry.runtimeKey] = itemId
+    updateEntryItemAppearance(self, itemId, entry)
+    local pointParent, restoredFenceItem = appendFenceItems(self, entry, itemId, {
+        entry = self.selectedRuntimeKey == entry.runtimeKey,
+        pointRuntimeKey = self.selectedFencePointRuntimeKey,
+        pointIndex = self.selectedFencePointIndex,
+        gateRuntimeKey = self.selectedFenceGateRuntimeKey,
+        gateSegmentIndex = self.selectedFenceGateSegmentIndex,
+        seriesRuntimeKey = self.selectedFenceSeriesRuntimeKey,
+        seriesIndex = self.selectedFenceSeriesIndex
+    })
+    if entry.isFence or entry.hasHusbandryFence then
+        local collapseItem = entry.hasHusbandryFence and itemId or pointParent
+        self.fenceRootItems[entry.runtimeKey] = collapseItem
+        self.placeableList:collapseItem(collapseItem)
+    end
+    if restoredFenceItem ~= nil then
+        local parentItem = self.fenceItemParents[tostring(restoredFenceItem)]
+        while parentItem ~= nil do
+            self.placeableList:expandItem(parentItem)
+            parentItem = self.fenceItemParents[tostring(parentItem)]
+        end
+        self.placeableList:setSelectedItem(restoredFenceItem)
+    elseif self.selectedRuntimeKey == entry.runtimeKey then
+        self.placeableList:setSelectedItem(itemId)
+    end
+    if self.statusLabel ~= nil then self.statusLabel:setText(self:getSummary()) end
+    if self.placeableListLabel ~= nil then self.placeableListLabel:setText(self:getPlaceableListTitle()) end
     self.rebuildingWidgets = false
     return true
 end
@@ -734,7 +811,7 @@ function MPTUI:buildWindow()
         {label = "Import Savegame", callback = function() owner:importSavegamePlaceablesFromUI() end}
     }, BorderDirection.BOTTOM)
     addButtonGroup("Selected Placeable", MPTUI.BUTTON_GROUP_COLORS.selected, {
-        {label = "Load Selected Preview", callback = function() owner:loadSelectedPreviewFromUI() end},
+        {label = "Retry Selected Preview", callback = function() owner:retrySelectedPreviewFromUI() end},
         {label = "Convert Placeable", callback = function() owner:convertSelectedPlaceableFromUI() end},
         {label = "Save Selected Changes", callback = function() owner:saveSelectedChangesFromUI() end},
         {
@@ -747,6 +824,7 @@ function MPTUI:buildWindow()
     addButtonGroup("Fence Editing", MPTUI.BUTTON_GROUP_COLORS.fence, {
         {label = "Update Fence Preview", callback = function() owner:updateSelectedFencePreviewFromUI() end},
         {label = "Insert New Fence Section", callback = function() owner:insertNewFenceSeriesFromUI() end},
+        {label = "Reverse Fence Section", callback = function() owner:reverseSelectedFenceSeriesFromUI() end},
         {label = "Insert Segment at Point", callback = function() owner:editSelectedFencePointFromUI("insert") end},
         {label = "Insert Gate at Point", callback = function() owner:insertGateAtSelectedPointFromUI() end},
         {label = "Delete Segment at Point", callback = function() owner:editSelectedFencePointFromUI("delete") end}
@@ -852,5 +930,5 @@ function MPTUI:buildWindow()
     owner.window:setOnCloseCallback(function() owner:onClose() end)
     owner.window:showWindow()
     local actualWidth, actualHeight = owner.window:getSize()
-    print(string.format("ModPlaceableToolkit: requested window size %d x %d; initialized to %d x %d", owner.settings.windowWidth, owner.settings.windowHeight, actualWidth, actualHeight))
+    print(string.format("[MPT] requested window size %d x %d; initialized to %d x %d", owner.settings.windowWidth, owner.settings.windowHeight, actualWidth, actualHeight))
 end

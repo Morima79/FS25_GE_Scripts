@@ -26,7 +26,7 @@ local function reportCreatorError(toolkit, title, message)
     if toolkit ~= nil and type(toolkit.setUIError) == "function" then
         toolkit:setUIError(statusMessage)
     else
-        printError("ModPlaceableToolkit: " .. statusMessage)
+        printError("[MPT] " .. statusMessage)
     end
     MPTDialog.showMessage(title, errorMessage)
 end
@@ -267,7 +267,7 @@ local function createConvertedPreplacedNode(toolkit, entry, uniqueId, position, 
         return nil, nil, false, "Placeable I3D could not be loaded: " .. tostring(definition.i3dFilename)
     end
     for _, warning in ipairs(MPTPathResolver.applyDeletedNodes(i3d, definition.deletedNodes, definition.i3dMappings)) do
-        printWarning("ModPlaceableToolkit: " .. warning)
+        printWarning("[MPT] " .. warning)
     end
 
     local parentNode, parentWasCreated, parentError = getOrCreateConvertedParent()
@@ -396,7 +396,7 @@ function MPTPlaceableCreator.convertSelectedPlaceable(toolkit, entry)
         husbandryFenceSummary = toolkit:loadHusbandryFencePreviews({convertedEntry})
         if husbandryFenceSummary.failed > 0 then
             printWarning(string.format(
-                "ModPlaceableToolkit: converted stall '%s', but its husbandry fence preview could not be reloaded",
+                "[MPT] converted stall '%s', but its husbandry fence preview could not be reloaded",
                 tostring(uniqueId)
             ))
         end
@@ -437,7 +437,7 @@ function MPTPlaceableCreator.promptConvertSelectedPlaceable(toolkit)
         end
         toolkit:setUIStatusSilent(string.format("Converted placeable '%s'", result.uniqueId))
         print(string.format(
-            "ModPlaceableToolkit: converted placeable '%s'; removed %d preview node(s); backup: %s",
+            "[MPT] converted placeable '%s'; removed %d preview node(s); backup: %s",
             result.uniqueId,
             result.previewsDeleted,
             result.backupFilename
@@ -691,7 +691,7 @@ function MPTPlaceableCreator.addModPlaceableFromUI(toolkit)
         and "Added fence with initial 2 m section " .. result.uniqueId
         or "Added mod placeable " .. result.uniqueId)
     print(string.format(
-        "ModPlaceableToolkit: added %s '%s'; backup: %s",
+        "[MPT] added %s '%s'; backup: %s",
         result.isFence and "fence with initial 2 m section" or "mod placeable",
         result.uniqueId,
         result.backupFilename
@@ -765,7 +765,7 @@ local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
     end
 
     for _, warning in ipairs(MPTPathResolver.applyDeletedNodes(i3d, definition.deletedNodes, definition.i3dMappings)) do
-        printWarning("ModPlaceableToolkit: " .. warning)
+        printWarning("[MPT] " .. warning)
     end
 
     local rootName = getName(i3d)
@@ -860,7 +860,7 @@ function MPTPlaceableCreator.promptAddPreplacedPlaceable(toolkit, isReferenced)
             and string.format("Added fence with initial 2 m section (%s)", uniqueId)
             or string.format("Added preplaced %s (%s)", modeLabel, uniqueId))
         print(string.format(
-            "ModPlaceableToolkit: added %s '%s'; backup: %s",
+            "[MPT] added %s '%s'; backup: %s",
             isFence and "fence with initial 2 m section" or ("preplaced " .. modeLabel),
             uniqueId,
             backupFilename

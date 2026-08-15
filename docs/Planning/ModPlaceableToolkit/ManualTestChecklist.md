@@ -1783,9 +1783,24 @@ Ergebnis:
 
 ________________________________________________________________________________
 
+## T71 – Gebündelte Abnahme für Zaun-Workflow und Dialog
+
+Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+- [ ] GE vollständig neu starten, Toolkit öffnen und `Lua/Testing/Test.lua` genau einmal ausführen. Ergebnis und den relevanten Logabschnitt festhalten; neue Toolkit-Meldungen beginnen mit `[MPT]`, und es treten keine neuen Lua-Laufzeitfehler auf.
+- [ ] An einem normalen Zaun in einem zusammenhängenden Arbeitslauf einen Fencepoint, ein Gate, einen `Zaunabs. ###` und den Fence-Root zulässig verschieben beziehungsweise um Y drehen. Jeweils kurz warten: Die Geometrie aktualisiert sich ohne `Update Fence Preview` und ohne XML-Schreibzugriff. Ein Klick auf erzeugte Zaungeometrie wählt den gesperrten `mptPreview_*`-Root; Fencepoints und Abschnitts-Roots bleiben direkt auswählbar. Danach einen Abschnitt mit `Reverse Fence Section` umkehren, speichern und neu laden. Lage und Nutzdaten bleiben erhalten, Start und Ende sind vertauscht und derselbe Abschnitt ist in Toolkit-Tree sowie Scenegraph ausgewählt.
+- [ ] Mit einer ungespeicherten zulässigen Änderung nacheinander `Insert New Fence Section` und `Insert Gate at Point` ausführen. Die offene Änderung wird automatisch über den Backup-Pfad gespeichert; nur der betroffene Fence-Unterbaum wird aktualisiert, unbeteiligte Tree-Zweige und Vorschauen bleiben unverändert. Der neue Abschnitt beziehungsweise das neue Gate wird in beiden Ansichten ausgewählt. Während eines verzögerten Auswahl-Nachlaufs bewusst ein anderes Objekt wählen und prüfen, dass diese Benutzerauswahl nicht überschrieben wird.
+- [ ] Den Gate-Dialog einmal für einen normalen Zaun und einmal für einen Stallzaun öffnen. Höhe, vollständige Herkunftszeilen, aufgelöste Anzeigenamen und vorhandene Store-Icons prüfen; fehlende Icons müssen als Textliste funktionieren. Beim normalen Zaun ein aktuelles und ein fremdes Gate einfügen, beim Stallzaun sicherstellen, dass nur das eigene Design angeboten wird. Abschliessend `Retry Selected Preview` an einer bereits geladenen sowie wenn verfügbar an einer fehlgeschlagenen Quelle, danach `Save Selected Changes`, `Reload XML Data`, Toolkit-Schliessen/-Öffnen und Map-Save gemeinsam prüfen; alle Toolbar-Elemente bleiben sichtbar.
+
+Ergebnis:
+
+- Offen. Diese vier Schritte bündeln die Laufzeitabnahme der Aufgaben 1 bis 7, 9, 11 und 12; statische Prüfungen ersetzen diesen GE-Lauf nicht.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Die verbleibenden T55-Teilprüfungen sind im GE zu prüfen. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
-- Nächster Schritt: Die offenen T55-Teilprüfungen sowie den Map-Stall-Fall bei Gelegenheit nachholen.
+- Offene Fehler/Tickets: T71 sowie die verbleibenden älteren Teilprüfungen sind im GE offen. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
+- Nächster Schritt: T71 als einen zusammenhängenden GE-Lauf ausführen; ältere Restfälle nur bei passendem Testobjekt ergänzen.
 - Unterschrift/Datum: __________________________________________________________

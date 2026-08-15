@@ -15,6 +15,9 @@ MPTDialog.BUTTON_HEIGHT = 24
 MPTDialog.BUTTON_GAP = 10
 MPTDialog.LINE_HEIGHT = 18
 MPTDialog.WINDOW_VERTICAL_OVERHEAD = 90
+MPTDialog.CHOICE_LIST_HEIGHT = 560
+MPTDialog.CHOICE_IMAGE_SIZE = 180
+MPTDialog.CHOICE_IMAGE_GAP = 10
 MPTDialog.offsetX = nil
 MPTDialog.offsetY = nil
 MPTDialog.anchorProvider = nil
@@ -362,7 +365,7 @@ end
 function MPTDialog.showYesNo(title, text, callback, yesText, noText, windowX, windowY)
     assert(callback == nil or type(callback) == "function")
     print(string.format(
-        "ModPlaceableToolkit: Question [%s] %s (%s / %s)",
+        "[MPT] Question [%s] %s (%s / %s)",
         tostring(title or "Mod-Placeable Toolkit"),
         tostring(text),
         tostring(yesText or "Yes"),
@@ -390,7 +393,7 @@ function MPTDialog.showChoice(title, text, choices, callback, selectText, cancel
         table.insert(choiceLabels, tostring(choice.label or choice))
     end
     print(string.format(
-        "ModPlaceableToolkit: Question [%s] %s (Choices: %s)",
+        "[MPT] Question [%s] %s (Choices: %s)",
         tostring(title or "Mod-Placeable Toolkit"),
         tostring(text),
         table.concat(choiceLabels, "; ")
@@ -404,11 +407,41 @@ function MPTDialog.showChoice(title, text, choices, callback, selectText, cancel
     panel:setBackgroundColor(1, 1, 1, 1)
     UILabel.new(rows, wrappedText, true, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1,
         MPTDialog.TEXT_WIDTH, -1, BorderDirection.ALL, MPTDialog.CONTENT_PADDING, 0)
-    local list = UIList.new(rows, -1, -1, MPTDialog.TEXT_WIDTH, 280, BorderDirection.ALL, MPTDialog.CONTENT_PADDING, 1)
+    local hasChoiceImages = false
+    for _, choice in ipairs(choices) do
+        if type(choice) == "table" and not M79Utils.isBlank(choice.imageFilename) then
+            hasChoiceImages = true
+            break
+        end
+    end
+    local choiceSizer = UIColumnLayoutSizer.new()
+    UIPanel.new(rows, choiceSizer, -1, -1, MPTDialog.TEXT_WIDTH, -1,
+        BorderDirection.ALL, MPTDialog.CONTENT_PADDING, 1)
+    local imageButton = nil
+    local listWidth = MPTDialog.TEXT_WIDTH
+    if hasChoiceImages then
+        imageButton = UIButton.new(choiceSizer, "", function() end, nil, -1, -1,
+            MPTDialog.CHOICE_IMAGE_SIZE, MPTDialog.CHOICE_IMAGE_SIZE,
+            BorderDirection.RIGHT, MPTDialog.CHOICE_IMAGE_GAP)
+        listWidth = MPTDialog.TEXT_WIDTH - MPTDialog.CHOICE_IMAGE_SIZE - MPTDialog.CHOICE_IMAGE_GAP
+    end
+    local list = UIList.new(choiceSizer, -1, -1, listWidth, MPTDialog.CHOICE_LIST_HEIGHT)
     for _, choice in ipairs(choices) do
         list:appendItem(tostring(choice.label or choice))
     end
-    if #choices > 0 then list:setSelectedItem(0) end
+    local function updateChoiceImage(index)
+        if imageButton == nil then return end
+        local choice = choices[(index or -1) + 1]
+        local filename = type(choice) == "table" and choice.imageFilename or nil
+        local available = not M79Utils.isBlank(filename) and fileExists(filename)
+        imageButton:setVisible(available)
+        if available then imageButton:setImage(filename, MPTDialog.CHOICE_IMAGE_SIZE, MPTDialog.CHOICE_IMAGE_SIZE) end
+    end
+    list:setOnChangeCallback(updateChoiceImage)
+    if #choices > 0 then
+        list:setSelectedItem(0)
+        updateChoiceImage(0)
+    end
 
     local buttons = UIColumnLayoutSizer.new()
     UIPanel.new(rows, buttons, -1, -1, MPTDialog.CONTENT_WIDTH, -1, BorderDirection.ALL, 10, 0)

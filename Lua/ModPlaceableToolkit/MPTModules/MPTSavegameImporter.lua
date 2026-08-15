@@ -309,7 +309,7 @@ function MPTSavegameImporter.execute(toolkit, plan)
             end
         else
             dependencyError = tostring(dependencyResult)
-            printError("ModPlaceableToolkit: Savegame dependency update failed: " .. dependencyError)
+            printError("[MPT] Savegame dependency update failed: " .. dependencyError)
         end
     else
         dependencyError = "Dependency update is not available"

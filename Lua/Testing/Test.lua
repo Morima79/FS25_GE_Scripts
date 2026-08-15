@@ -2112,6 +2112,31 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         }, elementEntry.runtimeKey, {allowOpenEnds = true})
         local connectedSeries = elementEntry.fenceControlPoints.series[2]
         assertEqual(#connectedSeries.segmentIndices, 2, "Selected fence-section fixture has the wrong segment count")
+        local reversePlan, reverseError = MPTFenceSegmentEditor.analyzeReverseSeries(
+            filename,
+            elementEntry,
+            false,
+            connectedSeries.segmentIndices,
+            connectedSeries.index
+        )
+        assertTrue(reversePlan ~= nil, "Fence-section reversal analysis failed: " .. tostring(reverseError))
+        local reversed, reverseResult = MPTFenceSegmentEditor.execute(toolkit, reversePlan)
+        assertTrue(reversed, "Fence-section reversal failed: " .. tostring(reverseResult))
+        assertEqual(reverseResult.segmentCount, 3, "Fence-section reversal changed the segment count")
+        assertEqual(reverseResult.selectionSeriesIndex, connectedSeries.index, "Fence-section reversal lost its selection target")
+        assertEqual(reverseResult.segments[2].start, "22.000 0.000 10.000", "Reversed first segment has the wrong start")
+        assertEqual(reverseResult.segments[2]["end"], "20.000 0.000 10.000", "Reversed first segment has the wrong end")
+        assertEqual(reverseResult.segments[3].start, "24.000 0.000 10.000", "Reversed second segment has the wrong start")
+        assertEqual(reverseResult.segments[3]["end"], "22.000 0.000 10.000", "Reversed second segment has the wrong end")
+        table.insert(filesToDelete, reverseResult.backupFilename)
+
+        cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
+        elementEntry = cache.placeablesCache[4]
+        elementEntry.fenceControlPoints = MPTFencePreview.buildControlPoints(elementEntry.fenceSegments, {
+            panel = {class = "FenceSegment"}
+        }, elementEntry.runtimeKey, {allowOpenEnds = true})
+        connectedSeries = elementEntry.fenceControlPoints.series[2]
+        assertEqual(#connectedSeries.segmentIndices, 2, "Reversed fence section was not kept as one directed run")
         local seriesDeletePlan, seriesDeleteError = MPTFenceSegmentEditor.analyzeDeleteElement(
             filename, elementEntry, false, connectedSeries.segmentIndices, "section"
         )
@@ -2163,6 +2188,7 @@ function MPTTest:testFenceGateInsertion(toolkit)
     local fenceXml = XMLFile.create("mptGateCatalogFixture", fenceFilename, "placeable")
     assertTrue(fenceXml ~= nil, "Could not create gate catalog fixture")
     fenceXml:setString("placeable.storeData.name.en", "Test Fence")
+    fenceXml:setString("placeable.storeData.image", fenceFilename)
     fenceXml:setString("placeable.base.filename", "$data/test.i3d")
     fenceXml:setString("placeable.fence.segment(0)#id", "PANEL")
     fenceXml:setString("placeable.fence.segment(0)#class", "FenceSegment")
@@ -2200,6 +2226,8 @@ function MPTTest:testFenceGateInsertion(toolkit)
         assertEqual(#gates, 1, "Husbandry gate catalog did not stay on the current design")
         assertTrue(gates[1].currentDesign, "Current-design gate was not marked")
         assertTrue(gates[1].label:find("[Current fence]", 1, true) ~= nil, "Gate origin is not visible")
+        assertTrue(gates[1].label:find("Test Fence", 1, true) ~= nil, "Gate label omitted the store display name")
+        assertEqual(gates[1].imageFilename, fenceFilename, "Gate catalog did not retain the resolved store image")
         local basegameResolved = MPTFenceGateCatalog.resolveStoreItemFilename("$dataS/storeItems.xml", toolkit.gamePath)
         assertTrue(not string.isNilOrWhitespace(basegameResolved), "Basegame StoreItems path could not be resolved from the toolkit game path")
         assertEqual(
@@ -3391,6 +3419,7 @@ end
 
 function MPTTest:testPhase4UIModel(toolkit)
     assertTrue(MPTUI ~= nil, "MPTUI is not loaded")
+    assertTrue(MPTDialog.CHOICE_LIST_HEIGHT >= 560, "Choice dialogs are still too low")
     assertEqual(MPTUI.MOD_EXTRACT_FOLDER_LABEL, "Extracted Mod Folder", "Extracted mod folder is not communicated in the UI")
     assertTrue(MPTUI.BUTTON_GROUP_COLORS.delete ~= nil, "Delete button has no dedicated warning color")
     assertTrue(MPTUI.BUTTON_GROUP_COLORS.fence ~= nil, "Fence editing buttons have no dedicated group color")
@@ -3599,6 +3628,13 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertEqual(tree.selectedItem, fenceSeriesItem, "Scenegraph selection marked the wrong fence-series item")
     assertTrue(tree.expandedItems[tostring(ui.entryRootItems["placeable:3"])] == true,
         "Selecting a fence series did not reveal it below the collapsed fence root")
+    local fenceRootBeforePartialRefresh = ui.entryRootItems["placeable:3"]
+    assertTrue(ui:refreshEntry(owner.placeablesCache[4], true), "Partial fence-series refresh failed")
+    fenceSeriesItem = ui.fenceSeriesItems["placeable:3#series#1"]
+    assertEqual(ui.entryRootItems["placeable:3"], fenceRootBeforePartialRefresh,
+        "Partial fence-series refresh replaced the fence root")
+    assertEqual(tree.selectedItem, fenceSeriesItem,
+        "Partial fence-series refresh did not preserve the selected section")
     ui:onPlaceableChanged()
     assertEqual(owner.restoredScenegraphNode, fenceSeriesNode, "Toolkit fence-series selection did not select its Scenegraph root")
     clearSelection()
@@ -3655,6 +3691,30 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertEqual(owner.placeablesCache[4].fenceControlPoints[1].gateNode, replacementGateNode, "First gate point retained the deleted gate node")
     assertEqual(owner.placeablesCache[4].fenceControlPoints[2].gateNode, replacementGateNode, "Second gate point retained the deleted gate node")
     fenceGateNode = replacementGateNode
+
+    local appendedFenceEntry = {
+        index = 6,
+        runtimeKey = "placeable:appendedFence",
+        uniqueId = "appendedFence",
+        filename = "$data/placeables/appendedFence.xml",
+        displayName = "Appended Fence",
+        sourceType = "basegame",
+        isFence = true,
+        fenceControlPoints = {},
+        status = {previewLoaded = true}
+    }
+    table.insert(owner.placeablesCache, appendedFenceEntry)
+    owner.placeablesByRuntimeKey[appendedFenceEntry.runtimeKey] = appendedFenceEntry
+    ui.selectedRuntimeKey = appendedFenceEntry.runtimeKey
+    ui.selectedFenceGateRuntimeKey = nil
+    ui.selectedFenceGateSegmentIndex = nil
+    assertTrue(ui:appendEntry(appendedFenceEntry), "Targeted fence entry insertion failed")
+    assertTrue(ui.entryRootItems[appendedFenceEntry.runtimeKey] ~= nil,
+        "Targeted fence entry insertion created no tree root")
+    assertEqual(tree.selectedItem, ui.entryRootItems[appendedFenceEntry.runtimeKey],
+        "Targeted fence entry insertion did not select the new root")
+    assertEqual(ui.entryRootItems["placeable:3"], fenceRootBeforePartialRefresh,
+        "Targeted fence entry insertion replaced an existing fence root")
 
     local preplacedParent = createTransformGroup("MPT_UI_PreplacedParent")
     local preplacedA = createTransformGroup("MPT_UI_PreplacedA")
@@ -3754,6 +3814,7 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertEqual(tree.selectedItem, ui.fenceGateItems["placeable:3#gate#24"], "Scenegraph gate selection marked the wrong toolkit item")
 
     selectionContext.selectScenegraphNodeFromUI = toolkit.selectScenegraphNodeFromUI
+    selectionContext.getToolkitSelectionTarget = toolkit.getToolkitSelectionTarget
     selectionContext.setUIError = function(_, message) error(message) end
     clearSelection()
     assertTrue(toolkit.queueScenegraphNodeSelection(selectionContext, fenceGateNode), "Deferred gate selection was not queued")
@@ -3763,6 +3824,12 @@ function MPTTest:testPhase4UIModel(toolkit)
     toolkit.updateSelectionFromScenegraph(selectionContext)
     assertEqual(getSelection(0), fenceGateNode, "A delayed clear overrode the deferred gate selection")
     assertTrue(selectionContext.pendingScenegraphSelectionNode == nil, "Deferred gate selection remained queued after confirmation")
+
+    assertTrue(toolkit.queueScenegraphNodeSelection(selectionContext, fenceGateNode), "Second deferred gate selection was not queued")
+    M79Utils.selectAndRefresh(previewGeometry)
+    toolkit.updateSelectionFromScenegraph(selectionContext)
+    assertEqual(getSelection(0), previewGeometry, "Deferred gate selection overrode a later user selection")
+    assertTrue(selectionContext.pendingScenegraphSelectionNode == nil, "Obsolete deferred gate selection was not cancelled")
 
     ui.selectedUniqueId = "fenceSelection"
     ui.selectedRuntimeKey = "placeable:3"

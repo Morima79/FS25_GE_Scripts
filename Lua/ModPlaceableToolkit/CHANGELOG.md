@@ -2,6 +2,17 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-15
+
+- **Changed:** Fencepoints, Gates, Zaunabschnitte und normale Fence-Roots aktualisieren ihre Vorschaugeometrie nach einem stabilen Transformzustand automatisch, ohne die XML zu speichern. Strukturaktionen übernehmen offene Änderungen desselben Zauns vorab über den atomaren Speicherpfad, statt die zulässige Bearbeitung pauschal zu blockieren.
+- **Added:** `Reverse Fence Section` kehrt einen eindeutig gerichteten normalen Zaunabschnitt atomar um, erhält Segmentindizes und unbekannte XML-Daten und stellt Vorschau sowie Auswahl gezielt wieder her. Abschnitte mit Gates oder mehrdeutiger Topologie bleiben geschützt.
+- **Fixed:** Partielle Fence-Tree-Aktualisierungen erhalten die Auswahl von Placeable, Fencepoint, Gate oder Zaunabschnitt. Gate- und Abschnittseinfügungen aktualisieren nur betroffene Einträge; ein verspäteter Auswahlauftrag überschreibt keinen zwischenzeitlichen Benutzerwechsel mehr.
+- **Changed:** Fence-Preview-Roots sind wie normale Placeable-Vorschauen gesperrt, damit ein Klick auf erzeugte Geometrie den fachlichen `mptPreview_*`-Root statt einer internen Geometriegruppe auswählt.
+- **Changed:** Der Gate-Dialog ist mindestens 560 Pixel hoch, löst verfügbare `$l10n_...`-Store-Namen auf und zeigt nach Möglichkeit das Store-Icon des gewählten Zauns mit Text-Fallback.
+- **Changed:** `Load Selected Preview` heisst nun `Retry Selected Preview` und beschreibt damit seinen verbleibenden Zweck als gezielter Wiederherstellungspfad für fehlgeschlagene oder wieder verfügbare Quellen. Die partielle Tree-Aktualisierung bleibt erhalten.
+- **Changed:** Toolkit-eigene Konsolenausgaben verwenden einheitlich das Präfix `[MPT]`.
+- **Docs:** Aufgabenstand, README und die gebündelte manuelle GE-Abnahme T71 wurden aktualisiert.
+
 ## 2026-08-14
 
 - **Fixed:** Neu eingefügte Gates und Zaunabschnitte werden im Toolkit-Tree sichtbar gemacht, indem ihre eingeklappten Zaun- beziehungsweise Abschnittseltern vor der Auswahl geöffnet werden. Beide Strukturpfade kombinieren ausserdem die sofortige Scenegraph-Auswahl des funktionierenden Fencepoint-Ablaufs mit dem verzögerten Nachlauf gegen nachgelagerte GE-Auswahlereignisse.

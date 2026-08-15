@@ -261,7 +261,7 @@ function MPTDebugRenderer.draw(toolkit)
         end
     end)
     if not ok then
-        printWarning("ModPlaceableToolkit: Debug Draw disabled after a render error: " .. tostring(err))
+        printWarning("[MPT] Debug Draw disabled after a render error: " .. tostring(err))
         MPTDebugRenderer.disable(toolkit)
     end
 end
@@ -273,7 +273,7 @@ function MPTDebugRenderer.disable(toolkit)
         toolkit.debugDrawListener = nil
         local removed, removeError = pcall(removeDrawListener, listener)
         if not removed then
-            printWarning("ModPlaceableToolkit: Debug Draw listener removal failed: " .. tostring(removeError))
+            printWarning("[MPT] Debug Draw listener removal failed: " .. tostring(removeError))
         end
     end
     if toolkit.debugLabelBackgroundOverlay ~= nil then
@@ -291,11 +291,11 @@ function MPTDebugRenderer.enable(toolkit)
     if toolkit == nil or toolkit.debugDrawListener ~= nil then return true end
     local ok, cacheOrError = pcall(MPTDebugRenderer.buildCache, toolkit)
     if not ok then
-        printWarning("ModPlaceableToolkit: Debug Draw cache could not be built: " .. tostring(cacheOrError))
+        printWarning("[MPT] Debug Draw cache could not be built: " .. tostring(cacheOrError))
         return false
     end
     if #cacheOrError == 0 then
-        printWarning("ModPlaceableToolkit: Debug Draw found no loaded placeable geometry")
+        printWarning("[MPT] Debug Draw found no loaded placeable geometry")
         return false
     end
     toolkit.debugLabelBackgroundOverlay = createLabelBackgroundOverlay()
@@ -311,19 +311,19 @@ function MPTDebugRenderer.enable(toolkit)
             delete(toolkit.debugLabelBackgroundOverlay)
             toolkit.debugLabelBackgroundOverlay = nil
         end
-        printWarning("ModPlaceableToolkit: Debug Draw listener could not be registered: " .. tostring(listenerOrError))
+        printWarning("[MPT] Debug Draw listener could not be registered: " .. tostring(listenerOrError))
         return false
     end
     toolkit.debugDrawListener = listenerOrError
     updateButton(toolkit)
-    print(string.format("ModPlaceableToolkit: Debug Draw enabled for %d loaded placeable(s)", #cacheOrError))
+    print(string.format("[MPT] Debug Draw enabled for %d loaded placeable(s)", #cacheOrError))
     return true
 end
 
 function MPTDebugRenderer.toggle(toolkit)
     if toolkit ~= nil and toolkit.debugDrawListener ~= nil then
         MPTDebugRenderer.disable(toolkit)
-        print("ModPlaceableToolkit: Debug Draw disabled")
+        print("[MPT] Debug Draw disabled")
         return false
     end
     return MPTDebugRenderer.enable(toolkit)

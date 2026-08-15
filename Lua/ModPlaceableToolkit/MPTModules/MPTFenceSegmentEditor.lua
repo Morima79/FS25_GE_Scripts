@@ -309,8 +309,31 @@ function MPTFenceSegmentEditor.analyzeAddSeries(filename, entry, segmentId, star
     })
 end
 
+function MPTFenceSegmentEditor.analyzeReverseSeries(filename, entry, auxiliary, segmentIndices, seriesIndex)
+    local reverseIndices = {}
+    for _, index in ipairs(segmentIndices or {}) do
+        index = tonumber(index)
+        if index ~= nil then reverseIndices[index] = true end
+    end
+    local plan, planError = readStructurePlan(filename, entry, auxiliary, "reverseSeries", {
+        reverseIndices = reverseIndices,
+        selectionSeriesIndex = tonumber(seriesIndex)
+    })
+    if plan == nil then return nil, planError end
+    local reverseCount = 0
+    for index in pairs(reverseIndices) do
+        if index < 1 or index > plan.segmentCount then
+            return nil, "Selected fence section references a missing segment"
+        end
+        reverseCount = reverseCount + 1
+    end
+    if reverseCount == 0 then return nil, "Selected fence section contains no segments" end
+    plan.reverseCount = reverseCount
+    return plan, nil
+end
+
 local function planStillMatches(plan)
-    if plan.operation == "deleteElement" or plan.operation == "addSeries" then
+    if plan.operation == "deleteElement" or plan.operation == "addSeries" or plan.operation == "reverseSeries" then
         local state, stateError = MPTXmlTransaction.readPlaceablesState(plan.filename, "mptFenceStructureEditRevalidate")
         if state == nil then return false, stateError end
         if state.snapshot ~= plan.sourceSnapshot then
@@ -374,6 +397,9 @@ local function writePlan(plan)
                 copyElement(sourceId, sourceKey, targetId, targetKey)
                 if plan.operation == "delete" and sourceIndex == plan.extendIndex then
                     setXMLString(targetId, targetKey .. "#" .. plan.extendAttribute, plan.extendValue)
+                elseif plan.operation == "reverseSeries" and plan.reverseIndices[sourceIndex] then
+                    setXMLString(targetId, targetKey .. "#start", plan.segments[sourceIndex]["end"])
+                    setXMLString(targetId, targetKey .. "#end", plan.segments[sourceIndex].start)
                 end
                 targetIndex = targetIndex + 1
             end
@@ -403,10 +429,13 @@ local function buildExpectedSegments(plan)
             table.insert(expected, {id = segment.id, start = plan.midpoint, ["end"] = segment["end"], payload = segment.payload})
         elseif not (plan.operation == "delete" and sourceIndex == plan.removeIndex)
             and not (plan.operation == "deleteElement" and plan.removeIndices[sourceIndex]) then
-            local expectedStart = plan.operation == "delete" and sourceIndex == plan.extendIndex
-                and plan.extendAttribute == "start" and plan.extendValue or segment.start
-            local expectedEnd = plan.operation == "delete" and sourceIndex == plan.extendIndex
-                and plan.extendAttribute == "end" and plan.extendValue or segment["end"]
+            local reversed = plan.operation == "reverseSeries" and plan.reverseIndices[sourceIndex]
+            local expectedStart = reversed and segment["end"]
+                or (plan.operation == "delete" and sourceIndex == plan.extendIndex
+                and plan.extendAttribute == "start" and plan.extendValue or segment.start)
+            local expectedEnd = reversed and segment.start
+                or (plan.operation == "delete" and sourceIndex == plan.extendIndex
+                and plan.extendAttribute == "end" and plan.extendValue or segment["end"])
             table.insert(expected, {id = segment.id, start = expectedStart, ["end"] = expectedEnd, payload = segment.payload})
         end
     end
@@ -480,6 +509,7 @@ function MPTFenceSegmentEditor.execute(toolkit, plan)
         segmentCount = transaction.verificationResult.segmentCount,
         segments = transaction.verificationResult.segments,
         selectionPointIndex = plan.selectionPointIndex,
-        selectionPosition = plan.selectionPosition
+        selectionPosition = plan.selectionPosition,
+        selectionSeriesIndex = plan.selectionSeriesIndex
     }
 end

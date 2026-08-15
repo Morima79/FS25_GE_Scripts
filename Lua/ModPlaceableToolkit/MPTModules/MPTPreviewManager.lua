@@ -112,7 +112,7 @@ function MPTPreviewManager.getOrCreateTemporaryRoot()
     local root = MPTPreviewManager.getTemporaryRoot()
     if root ~= nil then
         if not M79Utils.toBool(getUserAttribute(root, "mptTemporary")) then
-            printError(string.format("ModPlaceableToolkit: Scenegraph node '%s' exists but is not marked as temporary", MPTPreviewManager.TEMP_ROOT_NAME))
+            printError(string.format("[MPT] Scenegraph node '%s' exists but is not marked as temporary", MPTPreviewManager.TEMP_ROOT_NAME))
             return nil
         end
         if type(excludeFromSave) == "function" then
@@ -129,7 +129,7 @@ function MPTPreviewManager.getOrCreateTemporaryRoot()
     if type(excludeFromSave) == "function" then
         excludeFromSave(root, true)
     else
-        printWarning("ModPlaceableToolkit: excludeFromSave is unavailable; temporary previews must be cleared before saving")
+        printWarning("[MPT] excludeFromSave is unavailable; temporary previews must be cleared before saving")
     end
 
     return root
@@ -235,7 +235,7 @@ local function getOrCreateDynamicPartsGroup(placeableRoot)
         if not M79Utils.toBool(getUserAttribute(group, "mptDynamicallyLoadedParts"))
             or not M79Utils.toBool(getUserAttribute(group, "mptTemporary")) then
             printWarning(string.format(
-                "ModPlaceableToolkit: Scenegraph node '%s/%s' already exists and is not a toolkit visualization; dynamically loaded parts skipped",
+                "[MPT] Scenegraph node '%s/%s' already exists and is not a toolkit visualization; dynamically loaded parts skipped",
                 getName(placeableRoot),
                 MPTPreviewManager.DYNAMIC_PARTS_GROUP_NAME
             ))
@@ -252,7 +252,7 @@ local function getOrCreateDynamicPartsGroup(placeableRoot)
     if type(excludeFromSave) == "function" then
         excludeFromSave(group, true)
     else
-        printWarning("ModPlaceableToolkit: excludeFromSave is unavailable; dynamically loaded part visualizations must be cleared before saving")
+        printWarning("[MPT] excludeFromSave is unavailable; dynamically loaded part visualizations must be cleared before saving")
     end
     return group
 end
@@ -311,7 +311,7 @@ function MPTPreviewManager.loadDynamicallyLoadedParts(placeableRoot, definition,
     local function warn(part, message)
         summary.failed = summary.failed + 1
         printWarning(string.format(
-            "ModPlaceableToolkit: dynamicallyLoadedPart(%d) skipped: %s (%s)",
+            "[MPT] dynamicallyLoadedPart(%d) skipped: %s (%s)",
             part.index or -1,
             tostring(message),
             tostring(sourceXmlFilename or definition.xmlFilename)
