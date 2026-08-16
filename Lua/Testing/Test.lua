@@ -2297,6 +2297,9 @@ function MPTTest:testFenceGateInsertion(toolkit)
             "Basegame StoreItems path differs from the deterministic game-relative path"
         )
         assertTrue(MPTFenceGateCatalog.resolveStoreItemFilename("$dataS/storeItems.xml", nil) == nil, "Missing game path was not rejected safely")
+        local localizedFenceName = MPTFenceGateCatalog.resolveBasegameLocalizedName("$l10n_shopItem_fenceEU_10")
+        assertTrue(not string.isNilOrWhitespace(localizedFenceName), "Basegame fence localization could not be read")
+        assertTrue(localizedFenceName ~= "shopItem_fenceEU_10", "Basegame fence localization returned its technical key")
 
         local endPoint = {
             editable = true, index = 2, beforeSegmentIndex = 1, afterSegmentIndex = nil,

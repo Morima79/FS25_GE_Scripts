@@ -6,8 +6,8 @@
 MPTFenceGateCatalog = {}
 
 local isBlank = M79Utils.isBlank
-local basegameI18n = nil
-local basegameI18nLanguage = nil
+local basegameTexts = nil
+local basegameTextsLanguage = nil
 
 local function normalizedKey(value)
     return string.lower(M79Utils.normalizeSlashes(value or ""))
@@ -53,42 +53,62 @@ local function getRecursiveFilePath(file)
     return nil
 end
 
-local function getBasegameI18n()
-    if I18N == nil or type(I18N.new) ~= "function"
-        or type(getLanguage) ~= "function" or type(getLanguageCode) ~= "function"
-        or EditorUtils == nil or type(EditorUtils.getGameBasePath) ~= "function" then
-        return nil
+local function getBasegameLanguageCode()
+    if type(getLanguage) ~= "function" or type(getLanguageCode) ~= "function" then
+        return "en"
     end
-
     local languageOk, language = pcall(getLanguage)
-    local codeOk, languageCode = false, nil
-    if languageOk then
-        codeOk, languageCode = pcall(getLanguageCode, language)
-    end
-    if not codeOk or isBlank(languageCode) then languageCode = "en" end
-    if basegameI18nLanguage == languageCode then return basegameI18n end
+    if not languageOk then return "en" end
+    local codeOk, languageCode = pcall(getLanguageCode, language)
+    return codeOk and not isBlank(languageCode) and languageCode or "en"
+end
 
-    basegameI18nLanguage = languageCode
-    basegameI18n = nil
-    local gameRoot = EditorUtils.getGameBasePath()
-    if isBlank(gameRoot) then return nil end
-    local candidates = {
-        M79Utils.joinPath(gameRoot, "dataS/l10n/l10n_" .. languageCode .. ".xml")
-    }
-    if languageCode ~= "en" then
-        table.insert(candidates, M79Utils.joinPath(gameRoot, "dataS/l10n/l10n_en.xml"))
+local function loadBasegameTexts()
+    if EditorUtils == nil or type(EditorUtils.getGameBasePath) ~= "function"
+        or type(loadXMLFile) ~= "function" then
+        return {}
     end
+    local languageCode = getBasegameLanguageCode()
+    if basegameTextsLanguage == languageCode and basegameTexts ~= nil then return basegameTexts end
+
+    local gameRoot = EditorUtils.getGameBasePath()
+    if isBlank(gameRoot) then return {} end
+    local localizedFilename = M79Utils.joinPath(
+        gameRoot,
+        "dataS/l10n/l10n_" .. languageCode .. ".xml"
+    )
+    local candidates = {localizedFilename}
+    if languageCode ~= "en" then
+        local englishFilename = M79Utils.joinPath(gameRoot, "dataS/l10n/l10n_en.xml")
+        candidates[#candidates + 1] = englishFilename
+    end
+    local loadedTexts = {}
     for _, filename in ipairs(candidates) do
-        if fileExists(filename) then
-            local instance = I18N.new()
-            local loaded = instance ~= nil and pcall(instance.loadFromXMLFile, instance, filename)
-            if loaded then
-                basegameI18n = instance
-                break
+        local loadOk, xmlId = pcall(loadXMLFile, "mptFenceGateBasegameL10n", filename)
+        if loadOk and xmlId ~= nil and xmlId ~= 0 then
+            local index = 0
+            while hasXMLProperty(xmlId, string.format("l10n.elements.e(%d)", index)) do
+                local key = string.format("l10n.elements.e(%d)", index)
+                local textKey = getXMLString(xmlId, key .. "#k")
+                local textValue = getXMLString(xmlId, key .. "#v")
+                if not isBlank(textKey) and not isBlank(textValue) then
+                    loadedTexts[textKey] = textValue
+                end
+                index = index + 1
             end
+            MPTXmlTransaction.closeXml(xmlId)
+            if next(loadedTexts) ~= nil then break end
         end
     end
-    return basegameI18n
+    basegameTextsLanguage = languageCode
+    basegameTexts = loadedTexts
+    return basegameTexts
+end
+
+function MPTFenceGateCatalog.resolveBasegameLocalizedName(name)
+    if isBlank(name) then return nil end
+    local key = string.startsWith(name, "$l10n_") and name:sub(7) or name
+    return loadBasegameTexts()[key]
 end
 
 local function resolveLocalizedName(name, customEnvironment)
@@ -106,12 +126,7 @@ local function resolveLocalizedName(name, customEnvironment)
             if textOk and not isBlank(text) then return text end
         end
     end
-    local i18n = getBasegameI18n()
-    if i18n ~= nil and type(i18n.getText) == "function" then
-        local ok, text = pcall(i18n.getText, i18n, key)
-        if ok and not isBlank(text) and text ~= key and text ~= name then return text end
-    end
-    return nil
+    return MPTFenceGateCatalog.resolveBasegameLocalizedName(key)
 end
 
 local function resolveRelatedFilename(filename, sourceFilename, candidate)

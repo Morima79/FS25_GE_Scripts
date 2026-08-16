@@ -201,7 +201,7 @@ Abnahme:
 
 ### 9. Tor-Auswahldialog lesbarer machen
 
-Status: statisch korrigiert und durch Fixture ergänzt; GE-Nachtest für Hintergrund, Icon-Wechsel und erneutes Öffnen offen.
+Status: Basegame-Namen und Storebilder real bestätigt; GE-Nachtest für Hintergrund, Layout und erneutes Öffnen offen.
 
 - [x] Die Listenhöhe von derzeit 280 Pixeln auf mindestens 560 Pixel erhöhen oder
   dynamisch an die verfügbare Fensterhöhe anpassen.
@@ -221,7 +221,8 @@ Status: statisch korrigiert und durch Fixture ergänzt; GE-Nachtest für Hinterg
 - [x] Relative Store-Icon-Pfade gegen den Ordner der jeweiligen Fence-XML auflösen,
   damit nicht nur das Icon des aktuellen Zauns,
   sondern auch Basegame-, Map- und Mod-Icons den gemeinsamen Renderer erreichen.
-- [x] Die Basegame-Lokalisierung getrennt von `g_i18n` laden und eine in der XML
+- [x] Die Basegame-Lokalisierung getrennt von `g_i18n` direkt aus den kompakten
+  `l10n.elements.e#k/#v`-Einträgen laden und eine in der XML
   referenzierte, aber nicht installierte PNG auf die vorhandene kompilierte DDS
   desselben Namens abbilden.
 - [x] `parentFile`-Ketten ohne den in GE fehlerhaften allgemeinen
