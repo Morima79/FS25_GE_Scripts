@@ -2,7 +2,7 @@
 
 ## Status und Ziel
 
-Implementierungsstand 2026-08-12: Das sichere Grundmodell mit gerichteten Serien, eigenen Preview-Roots, getrennten Berührungs- und Verzweigungspunkten sowie serienbegrenzter Bewegung ist umgesetzt. Die synthetischen Fixtures sind ergänzt; die reale GE-Abnahme gemäss T69 steht noch aus. Das optionale Zusammenführen kompatibler Zaunzüge bleibt bewusst eine spätere Funktion.
+Implementierungsstand 2026-08-16: Das sichere Grundmodell mit gerichteten Serien, eigenen Preview-Roots, getrennten Berührungs- und Verzweigungspunkten sowie serienbegrenzter Bewegung ist umgesetzt. Beim Speichern kann ein aktuell verschobener normaler Serien-Endpunkt innerhalb von zunächst 0,5 m automatisch mit genau einem kompatiblen Gegenpunkt verbunden werden. Automatische Verbindung, Tree-Neuaufbau und Auswahl des neuen gemeinsamen Joints nach `Save Selected Changes` sind im GE bestätigt; die übrigen manuellen Grenzfälle und eine mögliche Nachjustierung der Verbindungstoleranz bleiben offen.
 
 Dieses Dokument beschreibt das Zielmodell für normale Zäune und Stallzäune im ModPlaceableToolkit. Es ersetzt die Annahme, dass alle Segmentseiten an derselben räumlichen Position automatisch einen gemeinsamen Kontrollpunkt bilden.
 
@@ -14,7 +14,7 @@ Das Modell soll insbesondere folgende Fälle sicher behandeln:
 - vollständig oder teilweise überlagerte Zaunsegmente,
 - Gates, die auf einem normalen Zaunsegment liegen,
 - gezieltes Verschieben eines einzelnen Zaunzugs zum Auflösen einer Überlagerung,
-- späteres Zusammenführen kompatibler Zaunzüge.
+- kontrolliertes Zusammenführen kompatibler Zaunzüge beim Speichern eines aktuell verschobenen Randpunkts.
 
 Die zugrunde liegende Regel lautet:
 
@@ -85,7 +85,7 @@ Eine Überlagerung liegt vor, wenn sich Teile von mindestens zwei Zaunzügen die
 7. Zwei deckungsgleiche Kontrollpunkte dürfen unabhängig voneinander verschoben werden.
 8. Ein Zaunzug kann als Ganzes verschoben werden, ohne andere Zaunzüge desselben Placeables zu verändern.
 9. Ein Gate bleibt eine starre Einheit. Seine Zaunzugzugehörigkeit darf seine Breiten-, Neigungs- und Skalierungsschutzregeln nicht abschwächen.
-10. Eine spätere Zusammenführung von Zaunzügen ist eine ausdrückliche Modellaktion und keine Nebenwirkung räumlicher Nähe.
+10. Eine Zusammenführung ist nur als begrenzte Speicherfolge eines aktuell verschobenen Randpunkts zulässig; ein globaler Scan räumlich naher Lücken ist ausgeschlossen.
 
 ## Ermittlung der Zaunzüge
 
@@ -208,30 +208,24 @@ Darstellungsregeln:
 
 Die Farbe kennzeichnet die Zaunabschnittszugehörigkeit, verändert aber weder Auswahl noch Topologie.
 
-## Optionales Zusammenführen kompatibler Zaunzüge
+## Automatisches Zusammenführen kompatibler Zaunzüge
 
-Das sichere Grundmodell hält getrennte Zaunzüge zunächst getrennt. Darauf kann später eine ausdrückliche Aktion `Merge Fence Series` beziehungsweise `Zaunzüge verbinden` aufbauen.
+Das sichere Grundmodell hält getrennte Zaunzüge getrennt, bis ein normaler Randpunkt im aktuellen Bearbeitungsvorgang tatsächlich verschoben und gespeichert wird. Nur dieser bewegte Punkt darf die begrenzte Verbindungssuche auslösen. Andere bereits vorhandene kleine Lücken werden weder gesucht noch verändert.
 
-Ein Zusammenführungskandidat liegt vor, wenn mindestens folgende Bedingungen erfüllt sind:
+Ein Zusammenführungskandidat liegt vor, wenn alle folgenden Bedingungen erfüllt sind:
 
-- ein Endpunkt des ersten Zaunzugs trifft innerhalb der Topologietoleranz auf einen Startpunkt des zweiten Zaunzugs,
-- die lokalen Segmentrichtungen zeigen in dieselbe Fortsetzungsrichtung,
-- beide Zaunzüge gehören zum selben Fence-Placeable und zur kompatiblen Fence-Definition,
-- die Verbindung erzeugt keine Verzweigung oder Schleife mit unklarer Richtung,
-- keine ungespeicherten oder extern geänderten Koordinaten verhindern eine sichere Transaktion,
+- ein aktuell verschobener Endpunkt liegt höchstens 0,5 m von genau einem Startpunkt eines anderen Zaunzugs desselben Fence-Placeables entfernt oder umgekehrt,
+- auch der Gegenpunkt besitzt innerhalb dieser Toleranz genau einen reziproken kompatiblen Kandidaten,
+- die gerichtete Verbindung lautet `end → start`; `start/start` und `end/end` sind ungültig,
+- die Verbindung erzeugt keine Verzweigung oder andere mehrdeutige Zuordnung,
+- der verschobene Randpunkt ist in den für diesen Speichervorgang freigegebenen `options.movedPoints` enthalten,
 - Gate- und Stallzaunregeln bleiben erfüllt.
 
-Das Zusammenführen bedeutet zunächst eine logische Vereinigung zu einem Zaunzug. Es löscht keine Segmente und fasst keine XML-Segmente geometrisch zusammen. Eine spätere Segmentvereinfachung wäre eine separate Funktion.
+Ist genau eine Seite bewegt, rastet diese auf die unveränderte Gegenposition ein. Sind beide kompatiblen Seiten im selben Speichervorgang bewegt, bleibt die Startposition massgebend und die Endposition rastet darauf ein. Danach baut der Speicherpfad die Fencepoints und Serien-Roots des betroffenen Zauns vollständig neu auf. Aus der exakten `end → start`-Übereinstimmung entsteht unmittelbar eine gemeinsame Serie in Scenegraph und Toolkit-Tree. War einer der beiden alten Randpunkte ausgewählt, wird seine erhaltene angrenzende Segmentseite dem neuen gemeinsamen Joint zugeordnet und dieser erneut ausgewählt.
 
-Empfohlener Ausbau:
+Das Zusammenführen bedeutet ausschliesslich eine logische Vereinigung zu einem Zaunzug. Es löscht keine Segmente, ändert keine XML-Indizes und fasst keine XML-Segmente geometrisch zusammen. Bei mehreren Treffern innerhalb von 0,5 m wird nicht eingerastet; die normale Punktbewegung kann gespeichert werden und das Toolkit meldet die übersprungene mehrdeutige Verbindung.
 
-1. kompatible Kandidaten nur erkennen und im Toolkit anzeigen,
-2. Zusammenführung ausschliesslich nach einer ausdrücklichen Benutzeraktion durchführen,
-3. Ergebnis vor dem Speichern als Vorschau zeigen,
-4. beide ursprünglichen Zaunzüge bei Abbruch unverändert erhalten,
-5. eine automatische Zusammenführung erst nach ausreichender Real-Map-Abnahme erwägen.
-
-Die genaue Winkeltoleranz für dieselbe Fortsetzungsrichtung bleibt eine Implementierungsentscheidung. Sie darf nicht mit der Positionstoleranz vermischt werden und muss anhand realer Maps geprüft werden.
+Die 0,5-m-Toleranz ist ein erster Praxiswert. Sie muss auf realen Maps geprüft und bei Bedarf separat angepasst werden; die wesentlich kleinere Toleranz der normalen Topologieerkennung bleibt davon unberührt.
 
 ## Strukturaktionen
 
@@ -240,7 +234,7 @@ Die genaue Winkeltoleranz für dieselbe Fortsetzungsrichtung bleibt eine Impleme
 - An einem normalen Start- oder Endpunkt betrifft die Aktion nur dessen Zaunzug.
 - An einem Joint betrifft die Aktion nur die beiden innerhalb dieses Zaunzugs verbundenen Seiten.
 - Räumlich deckungsgleiche Punkte anderer Zaunzüge bleiben unverändert.
-- Eine Verbindung zweier Zaunzüge erfolgt nicht indirekt über eine Einfügeaktion, sondern über die eigene Zusammenführungsfunktion.
+- Eine Verbindung zweier Zaunzüge erfolgt nicht indirekt über eine Einfügeaktion, sondern nur beim Speichern eines aktuell verschobenen kompatiblen Randpunkts.
 - `Insert New Fence Section` erzeugt bewusst einen neuen unabhängigen Zaunabschnitt mit einem 2 m langen Einzelsegment am selben Kamera-/Terrain-Spawnpunkt wie `Add Placeable`. Eine zufällig deckungsgleiche Startlage darf ihn nicht automatisch mit einem bestehenden Abschnitt verbinden.
 - `Delete Segment at Point` löscht abhängig von der Auswahl den inneren Fencepoint durch sichere Verschmelzung, einen Randpunkt samt Randsegment, ein vollständiges Gate-Segment oder sämtliche Segmente des ausgewählten Zaunabschnitts. Räumlich berührende andere Zaunabschnitte bleiben unverändert.
 - Der letzte verbleibende Einsegment-Zaunabschnitt wird nicht in eine leere Fence-Struktur umgewandelt. Bei einem normalen temporären Fence-Placeable ruft dieselbe Löschaktion automatisch den vollständigen atomaren Placeable-Löschpfad auf; Stall- und echte Preplaced-Placeables bleiben geschützt.
@@ -304,7 +298,8 @@ Folgende Ansätze werden durch dieses Modell ersetzt:
 - Die Ganzzugbewegung verändert ausschliesslich die XML-Seiten des ausgewählten Zaunzugs.
 - Eine Ganzzaunbewegung verändert weiterhin alle Zaunzüge gemeinsam.
 - Speichern, Reload und Konflikterkennung erhalten die Zaunzuggrenzen.
-- Zulässige und unzulässige Zusammenführungskandidaten werden eindeutig unterschieden.
+- Ein aktuell verschobener Randpunkt rastet innerhalb von 0,5 m nur bei einem reziprok eindeutigen `end → start`-Treffer ein.
+- `start/start`, `end/end`, mehrere Kandidaten und vorhandene kleine Lücken ohne aktuell verschobenen Randpunkt bleiben unverändert.
 
 ### Reale GE-Abnahme
 
@@ -322,9 +317,9 @@ Folgende Ansätze werden durch dieses Modell ersetzt:
 
 - Sichtbare Bezeichnung: `Zaunabs. ###` im Toolkit-Tree und `fenceSeries_###` im Scenegraph.
 - Stabile interne Serien-ID und Verhalten nach Segment-Einfügen oder -Löschen.
-- Genaue Winkeltoleranz für Zusammenführungskandidaten.
+- Praxistauglichkeit der zunächst verwendeten Verbindungstoleranz von 0,5 m.
 - Endgültige Farbpalette ohne Gelb.
 - Bedienung der Ganzzugbewegung im Toolkit-Tree und Scenegraph.
-- Ob kompatible Zaunzüge zunächst nur vorgeschlagen oder bereits manuell zusammengeführt werden können.
+- Ob später zusätzlich eine manuelle Zusammenführungsaktion für Sonderfälle benötigt wird.
 
-Bis diese Punkte entschieden und real getestet sind, darf keine automatische Zusammenführung XML-Daten oder Zaunzugzugehörigkeiten verändern.
+Bis zur weiteren Praxiserprobung bleibt offen, ob die Verbindungstoleranz von 0,5 m angepasst werden muss. Die automatische Suche darf unabhängig davon niemals über die aktuell verschobenen `options.movedPoints` hinaus erweitert werden.

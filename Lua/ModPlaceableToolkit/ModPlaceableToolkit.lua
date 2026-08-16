@@ -2428,13 +2428,35 @@ local function refreshSavedFenceGroups(toolkit, groups)
         if liveEntry == group.entry then
             local wrapper, fenceXml, definition, options = resolveFencePreviewEditContext(toolkit, group.entry, group.auxiliary)
             if wrapper ~= nil then
-                local rebuilt, rebuildResult = MPTFencePreview.rebuildFromModel(
+                options.rebuildControlPoints = options.rebuildControlPoints or group.rebuildControlPoints == true
+                if options.rebuildControlPoints then
+                    local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
+                    local currentNode = selectedNode
+                    while currentNode ~= nil and currentNode ~= 0 and entityExists(currentNode) do
+                        if currentNode == wrapper then
+                            toolkit.syncingSelectionFromToolkit = true
+                            clearSelection()
+                            toolkit.syncingSelectionFromToolkit = false
+                            break
+                        end
+                        currentNode = getParent(currentNode)
+                    end
+                end
+                local wasRebuildingPreviews = toolkit.rebuildingPreviews
+                if options.rebuildControlPoints then toolkit.rebuildingPreviews = true end
+                local rebuildCallOk, rebuilt, rebuildResult = pcall(
+                    MPTFencePreview.rebuildFromModel,
                     group.entry,
                     wrapper,
                     fenceXml,
                     definition,
                     options
                 )
+                toolkit.rebuildingPreviews = wasRebuildingPreviews
+                if not rebuildCallOk then
+                    rebuildResult = rebuilt
+                    rebuilt = false
+                end
                 if not rebuilt then
                     printWarning(string.format("[MPT] Saved fence preview could not be refreshed: %s", tostring(rebuildResult)))
                 else
@@ -2447,17 +2469,16 @@ local function refreshSavedFenceGroups(toolkit, groups)
     end
 end
 
-local function captureFenceSeriesSelection(toolkit)
+local function captureFenceSaveSelection(toolkit)
     local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
-    if selectedNode == nil or selectedNode == 0 or not entityExists(selectedNode)
-        or not M79Utils.toBool(getUserAttribute(selectedNode, "mptFenceSeries")) then
+    if selectedNode == nil or selectedNode == 0 or not entityExists(selectedNode) then
         return nil
     end
+    local selectedSeries = M79Utils.toBool(getUserAttribute(selectedNode, "mptFenceSeries"))
+    local selectedPoint = M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint"))
+    if not selectedSeries and not selectedPoint then return nil end
     local variantRuntimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
-    local seriesIndex = tonumber(getUserAttribute(selectedNode, "mptFenceSeriesIndex"))
-    if string.isNilOrWhitespace(variantRuntimeKey) or seriesIndex == nil then
-        return nil
-    end
+    if string.isNilOrWhitespace(variantRuntimeKey) then return nil end
     local auxiliarySuffix = ":husbandryFence"
     local entryRuntimeKey = string.endsWith(variantRuntimeKey, auxiliarySuffix)
         and string.sub(variantRuntimeKey, 1, #variantRuntimeKey - #auxiliarySuffix)
@@ -2465,15 +2486,27 @@ local function captureFenceSeriesSelection(toolkit)
     if toolkit.placeablesByRuntimeKey[entryRuntimeKey] == nil then
         return nil
     end
-    return {
+    local selection = {
+        kind = selectedPoint and "point" or "series",
+        node = selectedNode,
         entryRuntimeKey = entryRuntimeKey,
         variantRuntimeKey = variantRuntimeKey,
-        seriesIndex = seriesIndex,
         auxiliary = string.endsWith(variantRuntimeKey, auxiliarySuffix)
     }
+    if selectedPoint then
+        selection.pointIndex = tonumber(getUserAttribute(selectedNode, "mptFencePointIndex"))
+        selection.beforeSegmentIndex = tonumber(getUserAttribute(selectedNode, "mptFenceSegmentBefore"))
+        selection.afterSegmentIndex = tonumber(getUserAttribute(selectedNode, "mptFenceSegmentAfter"))
+        if selection.pointIndex == nil then return nil end
+    else
+        selection.seriesIndex = tonumber(getUserAttribute(selectedNode, "mptFenceSeriesIndex"))
+        selection.seriesKey = getUserAttribute(selectedNode, "mptFenceSeriesKey")
+        if selection.seriesIndex == nil then return nil end
+    end
+    return selection
 end
 
-local function restoreFenceSeriesSelection(toolkit, selection)
+local function restoreFenceSaveSelection(toolkit, selection)
     if selection == nil then return false end
     local entry = toolkit.placeablesByRuntimeKey ~= nil
         and toolkit.placeablesByRuntimeKey[selection.entryRuntimeKey]
@@ -2481,7 +2514,75 @@ local function restoreFenceSeriesSelection(toolkit, selection)
     local points = entry ~= nil
         and (selection.auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints)
         or nil
-    local seriesEntry = points ~= nil and points.series ~= nil and points.series[selection.seriesIndex] or nil
+    if selection.kind == "point" then
+        if getNumSelected() == 1 and getSelection(0) == selection.node and entityExists(selection.node) then
+            return false
+        end
+        local point = MPTFencePreview.findControlPointBySegmentSides(
+            points,
+            selection.beforeSegmentIndex,
+            selection.afterSegmentIndex
+        )
+        local pointNode = point ~= nil and point.node or nil
+        if pointNode == nil or pointNode == 0 or not entityExists(pointNode) then
+            printWarning(string.format(
+                "[MPT] Saved fence-point selection could not be restored: %s / %s",
+                tostring(selection.variantRuntimeKey),
+                tostring(selection.pointIndex)
+            ))
+            return false
+        end
+        if toolkit.ui ~= nil then
+            toolkit.ui:selectFromScenegraph(
+                selection.entryRuntimeKey,
+                point.runtimeKey or selection.variantRuntimeKey,
+                point.index
+            )
+        end
+        toolkit:selectScenegraphNodeFromUI(pointNode)
+        toolkit:queueScenegraphNodeSelection(pointNode)
+        print(string.format(
+            "[MPT] Restored fence-point selection: %s / %s",
+            tostring(selection.variantRuntimeKey),
+            tostring(point.name)
+        ))
+        return true
+    end
+    local seriesEntry = nil
+    if points ~= nil and points.series ~= nil then
+        if not string.isNilOrWhitespace(selection.seriesKey) then
+            for _, candidate in ipairs(points.series) do
+                if candidate.key == selection.seriesKey then
+                    seriesEntry = candidate
+                    break
+                end
+            end
+            if seriesEntry == nil then
+                local selectedSegments = {}
+                for segmentText in tostring(selection.seriesKey):gmatch("[^:]+") do
+                    local segmentIndex = tonumber(segmentText)
+                    if segmentIndex ~= nil then selectedSegments[segmentIndex] = true end
+                end
+                local overlappingSeries = nil
+                local overlappingSeriesCount = 0
+                for _, candidate in ipairs(points.series) do
+                    local overlaps = false
+                    for _, segmentIndex in ipairs(candidate.segmentIndices or {}) do
+                        if selectedSegments[segmentIndex] then
+                            overlaps = true
+                            break
+                        end
+                    end
+                    if overlaps then
+                        overlappingSeries = candidate
+                        overlappingSeriesCount = overlappingSeriesCount + 1
+                    end
+                end
+                if overlappingSeriesCount == 1 then seriesEntry = overlappingSeries end
+            end
+        end
+        seriesEntry = seriesEntry or points.series[selection.seriesIndex]
+    end
     local seriesNode = seriesEntry ~= nil and seriesEntry.node or nil
     if seriesNode == nil or seriesNode == 0 or not entityExists(seriesNode) then
         printWarning(string.format(
@@ -2498,7 +2599,7 @@ local function restoreFenceSeriesSelection(toolkit, selection)
             nil,
             nil,
             nil,
-            selection.seriesIndex
+            seriesEntry.index
         )
     end
     toolkit:selectScenegraphNodeFromUI(seriesNode)
@@ -2506,7 +2607,7 @@ local function restoreFenceSeriesSelection(toolkit, selection)
     print(string.format(
         "[MPT] Restored fence-series selection: %s / fenceSeries_%03d",
         tostring(selection.variantRuntimeKey),
-        selection.seriesIndex
+        seriesEntry.index
     ))
     return true
 end
@@ -3384,6 +3485,23 @@ local function prepareFencePointGroups(groups)
     for _, group in ipairs(groups or {}) do
         local pendingPoints = group.points or MPTFencePreview.getPendingXmlPoints(group.entry, group.auxiliary)
         if #pendingPoints > 0 then
+            local joinedSeriesCount, ambiguousJoinCount = MPTFencePreview.preparePendingSeriesJoins(
+                group.entry,
+                group.auxiliary,
+                pendingPoints
+            )
+            if joinedSeriesCount > 0 then
+                print(string.format(
+                    "[MPT] Joined %d moved fence-series connection(s) with 0.500 m tolerance",
+                    joinedSeriesCount
+                ))
+            end
+            if ambiguousJoinCount > 0 then
+                printWarning(string.format(
+                    "[MPT] Skipped automatic fence-series join for %d ambiguous moved boundary/boundaries within 0.500 m",
+                    ambiguousJoinCount
+                ))
+            end
             local gateTranslationsValid, gateTranslationError = MPTFencePreview.validatePendingGateTranslations(group.entry, group.auxiliary, pendingPoints)
             if not gateTranslationsValid then
                 return nil, nil, string.format("%s: %s", tostring(group.entry.runtimeKey), tostring(gateTranslationError))
@@ -3391,7 +3509,8 @@ local function prepareFencePointGroups(groups)
             table.insert(preparedGroups, {
                 entry = group.entry,
                 auxiliary = group.auxiliary,
-                points = pendingPoints
+                points = pendingPoints,
+                rebuildControlPoints = joinedSeriesCount > 0
             })
             totalPoints = totalPoints + #pendingPoints
         end
@@ -3433,7 +3552,7 @@ end
 
 function ModPlaceableToolkit:promptSaveSelectedFencePoints()
     local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
-    local fenceSeriesSelection = captureFenceSeriesSelection(self)
+    local fenceSaveSelection = captureFenceSaveSelection(self)
     local selectedPoint = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint"))
     local selectedFence = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePreview"))
     local selectedGate = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFenceGateControl"))
@@ -3542,7 +3661,7 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
         local refreshedEntry = self.placeablesByRuntimeKey[entryRuntimeKey]
         self.ui:refreshEntry(refreshedEntry, refreshedEntry ~= nil and (refreshedEntry.isFence or refreshedEntry.hasHusbandryFence))
     end
-    restoreFenceSeriesSelection(self, fenceSeriesSelection)
+    restoreFenceSaveSelection(self, fenceSaveSelection)
     self:setUIStatus(string.format("Saved %d fence point(s) to placeables.xml", result.saved))
     print(string.format("[MPT] Fence point backup: %s", tostring(result.backupFilename)))
     return true
@@ -4358,7 +4477,7 @@ end
 
 function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     options = options or {}
-    local fenceSeriesSelection = captureFenceSeriesSelection(self)
+    local fenceSaveSelection = captureFenceSaveSelection(self)
     local function recollectChanges()
         local recollected = self:collectUnsavedPreviewChanges()
         if not string.isNilOrWhitespace(options.runtimeKeyFilter) then
@@ -4437,7 +4556,7 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
         return false, "Fence points could not be prepared: " .. tostring(prepareError)
     end
     if #placeableChanges == 0 and preparedFencePointCount == 0 then
-        restoreFenceSeriesSelection(self, fenceSeriesSelection)
+        restoreFenceSaveSelection(self, fenceSaveSelection)
         return true, {
             transforms = 0,
             metadata = 0,
@@ -4461,7 +4580,7 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     end
     refreshSavedFenceGroups(self, preparedFenceGroups)
     self:loadPlaceablesCache({suppressUIRefresh = options.suppressUIRefresh})
-    restoreFenceSeriesSelection(self, fenceSeriesSelection)
+    restoreFenceSaveSelection(self, fenceSaveSelection)
 
     local writeResult = transaction.writeResult or {}
     local savedTransforms = writeResult.transforms or 0

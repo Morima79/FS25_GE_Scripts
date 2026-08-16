@@ -7,6 +7,7 @@
 MPTFencePreview = {}
 
 local isBlank = M79Utils.isBlank
+local SERIES_JOIN_TOLERANCE = 0.5
 
 local function addWarning(warnings, message)
     table.insert(warnings, message)
@@ -764,11 +765,171 @@ end
 
 MPTFencePreview.buildControlPoints = buildControlPoints
 
+local function getSeriesBoundaryDirection(point)
+    if point == nil or point.seriesIndex == nil or point.gateSegmentIndex ~= nil then
+        return nil
+    end
+    if point.beforeSegmentIndex ~= nil and point.afterSegmentIndex == nil then
+        return "end"
+    end
+    if point.beforeSegmentIndex == nil and point.afterSegmentIndex ~= nil then
+        return "start"
+    end
+    return nil
+end
+
+local function resolveMovedSeriesJoins(points, movedPoints, tolerance, allowedPoints)
+    tolerance = tonumber(tolerance) or SERIES_JOIN_TOLERANCE
+    if tolerance <= 0 then return {}, 0, 0 end
+
+    local movedByPoint = {}
+    local currentPositions = {}
+    for _, point in ipairs(points or {}) do
+        currentPositions[point] = point.position
+    end
+    for _, moved in ipairs(movedPoints or {}) do
+        if moved.point ~= nil and not string.isNilOrWhitespace(moved.observedPosition) then
+            movedByPoint[moved.point] = true
+            currentPositions[moved.point] = moved.observedPosition
+        end
+    end
+
+    local boundaryPoints = {}
+    for _, point in ipairs(points or {}) do
+        if point.editable and getSeriesBoundaryDirection(point) ~= nil
+            and (allowedPoints == nil or allowedPoints[point])
+            and not string.isNilOrWhitespace(currentPositions[point]) then
+            table.insert(boundaryPoints, point)
+        end
+    end
+
+    local toleranceSquared = tolerance * tolerance
+    local candidatesByPoint = {}
+    for _, point in ipairs(boundaryPoints) do
+        local direction = getSeriesBoundaryDirection(point)
+        local px, py, pz = M79Utils.parseVec3(currentPositions[point])
+        local candidates = {}
+        if px ~= nil then
+            for _, candidate in ipairs(boundaryPoints) do
+                local candidateDirection = getSeriesBoundaryDirection(candidate)
+                if candidate ~= point and candidate.seriesIndex ~= point.seriesIndex
+                    and direction ~= candidateDirection then
+                    local cx, cy, cz = M79Utils.parseVec3(currentPositions[candidate])
+                    if cx ~= nil then
+                        local dx, dy, dz = cx - px, cy - py, cz - pz
+                        if dx * dx + dy * dy + dz * dz <= toleranceSquared + 0.000000001 then
+                            table.insert(candidates, candidate)
+                        end
+                    end
+                end
+            end
+        end
+        candidatesByPoint[point] = candidates
+    end
+
+    local snappedPositions = {}
+    local processedEnds = {}
+    local joinedCount = 0
+    local ambiguousCount = 0
+    for _, moved in ipairs(movedPoints or {}) do
+        local point = moved.point
+        local direction = getSeriesBoundaryDirection(point)
+        if direction ~= nil then
+            local candidates = candidatesByPoint[point] or {}
+            if #candidates == 1 then
+                local candidate = candidates[1]
+                if #(candidatesByPoint[candidate] or {}) == 1 then
+                    local endPoint = direction == "end" and point or candidate
+                    local startPoint = direction == "start" and point or candidate
+                    if not processedEnds[endPoint] then
+                        processedEnds[endPoint] = true
+                        -- The directed start position is authoritative when both
+                        -- compatible boundaries moved in the same save.
+                        if movedByPoint[endPoint] then
+                            snappedPositions[endPoint] = currentPositions[startPoint]
+                        elseif movedByPoint[startPoint] then
+                            snappedPositions[startPoint] = currentPositions[endPoint]
+                        end
+                        joinedCount = joinedCount + 1
+                    end
+                else
+                    ambiguousCount = ambiguousCount + 1
+                end
+            elseif #candidates > 1 then
+                ambiguousCount = ambiguousCount + 1
+            end
+        end
+    end
+    return snappedPositions, joinedCount, ambiguousCount
+end
+
+MPTFencePreview.resolveMovedSeriesJoins = resolveMovedSeriesJoins
+
+function MPTFencePreview.preparePendingSeriesJoins(entry, auxiliary, pendingPoints)
+    if entry == nil or auxiliary then return 0, 0 end
+    local points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
+    local segments = auxiliary and entry.husbandryFenceSegments or entry.fenceSegments
+    local pendingSet = {}
+    local movedPoints = {}
+    for _, point in ipairs(pendingPoints or {}) do
+        pendingSet[point] = true
+        if point.seriesJoinPending then
+            table.insert(movedPoints, {point = point, observedPosition = point.position})
+        end
+    end
+    if #movedPoints == 0 then return 0, 0 end
+
+    local allowedPoints = {}
+    for _, point in ipairs(points or {}) do
+        if pendingSet[point] or positionsMatch(point.position, point.xmlPosition) then
+            allowedPoints[point] = true
+        end
+    end
+    local snappedPositions, joinedCount, ambiguousCount = resolveMovedSeriesJoins(
+        points,
+        movedPoints,
+        SERIES_JOIN_TOLERANCE,
+        allowedPoints
+    )
+    for point, position in pairs(snappedPositions) do
+        point.position = position
+        local beforeSegment = point.beforeSegmentIndex ~= nil and segments[point.beforeSegmentIndex] or nil
+        local afterSegment = point.afterSegmentIndex ~= nil and segments[point.afterSegmentIndex] or nil
+        if beforeSegment ~= nil then beforeSegment["end"] = position end
+        if afterSegment ~= nil then afterSegment.start = position end
+        if point.node ~= nil and entityExists(point.node) then
+            setUserAttribute(point.node, "mptFenceOriginalPosition", UserAttributeType.STRING, position)
+            local x, y, z = M79Utils.parseVec3(position)
+            if x ~= nil then
+                setWorldTranslation(point.node, x, y, z)
+                local localX, localY, localZ = getTranslation(point.node)
+                setUserAttribute(point.node, "mptFenceExpectedTranslation", UserAttributeType.STRING, M79Utils.fmtPos(localX, localY, localZ))
+                setPointScenePosition(point.node, x, y, z)
+            end
+        end
+    end
+    return joinedCount, ambiguousCount
+end
+
 function MPTFencePreview.findControlPointByPosition(points, position)
     for _, point in ipairs(points or {}) do
         if topologyPositionsMatch(point.position, position) then return point end
     end
     return nil
+end
+
+function MPTFencePreview.findControlPointBySegmentSides(points, beforeSegmentIndex, afterSegmentIndex)
+    local sideMatch = nil
+    for _, point in ipairs(points or {}) do
+        local beforeMatches = beforeSegmentIndex ~= nil and point.beforeSegmentIndex == beforeSegmentIndex
+        local afterMatches = afterSegmentIndex ~= nil and point.afterSegmentIndex == afterSegmentIndex
+        if beforeMatches and afterMatches then return point end
+        if beforeMatches or afterMatches then
+            if sideMatch ~= nil then return nil end
+            sideMatch = point
+        end
+    end
+    return sideMatch
 end
 
 local function buildPreviewControlPoints(segments, fenceData, runtimeKey)
@@ -1212,6 +1373,7 @@ local function createControlPointNodes(wrapper, points, segments, fenceData, def
         MPTPreviewManager.setPreviewAttribute(pointNode, "runtimeKey", point.runtimeKey)
         setUserAttribute(pointNode, "mptFenceOriginalPosition", UserAttributeType.STRING, point.position)
         setUserAttribute(pointNode, "mptFenceXmlPosition", UserAttributeType.STRING, point.xmlPosition)
+        setUserAttribute(pointNode, "mptFenceSeriesJoinPending", UserAttributeType.BOOLEAN, point.seriesJoinPending == true)
         if point.beforeXmlPosition ~= nil then
             setUserAttribute(pointNode, "mptFenceBeforeXmlPosition", UserAttributeType.STRING, point.beforeXmlPosition)
         end
@@ -2083,7 +2245,12 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
     end
     for _, changed in ipairs(changedPoints) do
         changed.point.position = changed.position
+        if movedPointPositions ~= nil and movedPointPositions[changed.point] ~= nil
+            and changed.point.gateSegmentIndex == nil then
+            changed.point.seriesJoinPending = not positionsMatch(changed.position, changed.point.xmlPosition)
+        end
         setUserAttribute(changed.point.node, "mptFenceOriginalPosition", UserAttributeType.STRING, changed.position)
+        setUserAttribute(changed.point.node, "mptFenceSeriesJoinPending", UserAttributeType.BOOLEAN, changed.point.seriesJoinPending == true)
     end
     setWorldTranslation(wrapper, previewAnchor.x, previewAnchor.y, previewAnchor.z)
     setWorldRotation(wrapper, 0, previewAnchor.rotationY, 0)
@@ -2223,6 +2390,7 @@ function MPTFencePreview.restoreControlPoints(entry, wrapper, auxiliary)
                 gatePartnerPointIndex = getUserAttribute(node, "mptFenceGatePartnerPoint"),
                 editable = M79Utils.toBool(getUserAttribute(node, "mptFencePointEditable")),
                 wholeFenceMovePending = M79Utils.toBool(getUserAttribute(node, "mptFenceWholeMovePending")),
+                seriesJoinPending = M79Utils.toBool(getUserAttribute(node, "mptFenceSeriesJoinPending")),
                 runtimeKey = MPTPreviewManager.getPreviewAttribute(node, "runtimeKey"),
                 seriesIndex = getUserAttribute(node, "mptFenceSeriesIndex"),
                 seriesKey = getUserAttribute(node, "mptFenceSeriesKey"),
@@ -2402,6 +2570,7 @@ function MPTFencePreview.markPointsSaved(points)
         if point.beforeSegmentIndex ~= nil then point.beforeXmlPosition = point.position end
         if point.afterSegmentIndex ~= nil then point.afterXmlPosition = point.position end
         point.wholeFenceMovePending = false
+        point.seriesJoinPending = false
         if point.node ~= nil and entityExists(point.node) then
             setUserAttribute(point.node, "mptFenceXmlPosition", UserAttributeType.STRING, point.xmlPosition)
             if point.beforeSegmentIndex ~= nil then
@@ -2411,6 +2580,7 @@ function MPTFencePreview.markPointsSaved(points)
                 setUserAttribute(point.node, "mptFenceAfterXmlPosition", UserAttributeType.STRING, point.afterXmlPosition)
             end
             setUserAttribute(point.node, "mptFenceWholeMovePending", UserAttributeType.BOOLEAN, false)
+            setUserAttribute(point.node, "mptFenceSeriesJoinPending", UserAttributeType.BOOLEAN, false)
         end
     end
 end

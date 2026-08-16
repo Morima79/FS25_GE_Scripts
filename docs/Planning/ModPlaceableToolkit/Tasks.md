@@ -138,15 +138,15 @@ Abnahme:
 
 ### 8. Verschobene Zaunserien beim Speichern zusammenfügen
 
-Status: offen; Verbindungstoleranz und Verhalten bei mehreren möglichen Treffern müssen im GE festgelegt und abgenommen werden.
+Status: mit 0,5 m Verbindungstoleranz umgesetzt; automatisches Zusammenfügen, Tree-Neuaufbau und Auswahl des neuen gemeinsamen Joints nach `Save Selected Changes` sind im GE bestätigt. Eine mögliche Nachjustierung der Toleranz nach weiterer Praxis bleibt offen.
 
-- [ ] Beim Speichern verschobener Fencepoints prüfen, ob der tatsächlich verschobene Endpunkt einer Zaunserie innerhalb der Verbindungstoleranz am passenden Endpunkt einer anderen Zaunserie liegt.
-- [ ] Als Verbindung ausschliesslich eine eindeutige gerichtete Beziehung `Ende → Start` zulassen. `Ende → Ende`, `Start → Start`, Verzweigungen und mehrere mögliche Gegenpunkte innerhalb der Toleranz nicht automatisch zusammenfügen.
-- [ ] Die Verbindungstoleranz anhand realer GE-Bedienung auf einen festen Wert im Bereich von 0,5 bis 1,0 m festlegen und zentral definieren.
-- [ ] Den zu verbindenden Punkt beim Speichern exakt auf den gewählten Gegenpunkt setzen, damit der anschliessende Preview-Neuaufbau beide bisherigen Serien als eine gemeinsame `fenceSeries_###` erkennt.
-- [ ] Nur Endpunkte als Kandidaten verwenden, die im aktuellen Speichervorgang tatsächlich verschoben wurden. Andere bereits vorhandene kleine Lücken weder suchen noch verändern, auch wenn sie innerhalb der Verbindungstoleranz liegen.
-- [ ] Segment-IDs, XML-Indizes, unbekannte XML-Daten und die bestehende Segmentgeometrie erhalten; das Zusammenfügen darf keine Segmente löschen oder vereinfachen.
-- [ ] Backup, Konfliktschutz, `options.movedPoints`, Vorschau-Neuaufbau sowie Auswahlwiederherstellung für `Save All Changes` und `Save Selected Changes` beibehalten.
+- [x] Beim Speichern verschobener Fencepoints prüfen, ob der tatsächlich verschobene Randpunkt einer Zaunserie innerhalb der Verbindungstoleranz am passenden Randpunkt einer anderen Zaunserie liegt.
+- [x] Als Verbindung ausschliesslich eine eindeutige gerichtete Beziehung `Ende → Start` zulassen. `Ende → Ende`, `Start → Start`, Verzweigungen und mehrere mögliche Gegenpunkte innerhalb der Toleranz nicht automatisch zusammenfügen.
+- [x] Die Verbindungstoleranz zentral auf zunächst 0,5 m festlegen und anhand realer GE-Bedienung prüfen.
+- [x] Den zu verbindenden Punkt beim Speichern exakt auf den gewählten Gegenpunkt setzen, damit der anschliessende Preview-Neuaufbau beide bisherigen Serien als eine gemeinsame `fenceSeries_###` erkennt.
+- [x] Nur Endpunkte als Kandidaten verwenden, die im aktuellen Speichervorgang tatsächlich verschoben wurden. Andere bereits vorhandene kleine Lücken weder suchen noch verändern, auch wenn sie innerhalb der Verbindungstoleranz liegen.
+- [x] Segment-IDs, XML-Indizes, unbekannte XML-Daten und die bestehende Segmentgeometrie erhalten; das Zusammenfügen darf keine Segmente löschen oder vereinfachen.
+- [x] Backup, Konfliktschutz, `options.movedPoints`, vollständigen Fencepoint-/Serien-Neuaufbau sowie Auswahlwiederherstellung für `Save All Changes` und `Save Selected Changes` beibehalten. Einen ausgewählten verschwindenden Start- oder Endpunkt anhand seiner erhaltenen Segmentseite auf den neuen gemeinsamen Joint abbilden.
 
 Abnahme:
 

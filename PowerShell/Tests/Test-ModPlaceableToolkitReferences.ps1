@@ -38,6 +38,7 @@ $testReferenceAllowlist = [ordered]@{
   "MPTFencePreview.toWrapperLocalPosition"           = "Fence coordinate smoke-test helper"
   "MPTFencePreview.toWorldPosition"                  = "Fence coordinate smoke-test helper"
   "MPTFencePreview.buildControlPoints"               = "Fence control-point smoke-test helper"
+  "MPTFencePreview.resolveMovedSeriesJoins"          = "Moved fence-series join smoke-test helper"
   "MPTFencePreview.transformDrawPosition"            = "Fence draw-transform smoke-test helper"
 }
 
@@ -79,11 +80,16 @@ $smokeTestPath = Join-Path $resolvedReferenceRoot "Testing\Test.lua"
 if (Test-Path -LiteralPath $smokeTestPath) {
   $smokeTestCode = Remove-LuaNonCode -Content (Get-Content -Raw -LiteralPath $smokeTestPath)
   $largeTestStart = $smokeTestCode.IndexOf("function MPTTest:testFenceControlPointModel")
-  $largeTestEnd = if ($largeTestStart -ge 0) {
-    $smokeTestCode.IndexOf("function MPTTest:testAppDataFolderCleanup", $largeTestStart)
-  }
-  else {
-    -1
+  $largeTestEnd = -1
+  if ($largeTestStart -ge 0) {
+    $nextFunctionSearchStart = $largeTestStart + "function MPTTest:testFenceControlPointModel".Length
+    $nextFunctionMatch = [regex]::Match(
+      $smokeTestCode.Substring($nextFunctionSearchStart),
+      '(?m)^function\s+MPTTest:[A-Za-z_][A-Za-z0-9_]*\s*\('
+    )
+    if ($nextFunctionMatch.Success) {
+      $largeTestEnd = $nextFunctionSearchStart + $nextFunctionMatch.Index
+    }
   }
   if ($largeTestStart -lt 0 -or $largeTestEnd -lt 0) {
     throw "Could not locate the fence control-point smoke-test boundaries in '$smokeTestPath'."

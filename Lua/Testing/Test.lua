@@ -5111,6 +5111,175 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
     delete(sceneWrapper)
 end
 
+function MPTTest:testFenceSeriesJoining()
+    local fenceData = {panel = {class = "FenceSegment"}}
+    local joinPoints = MPTFencePreview.buildControlPoints({
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "2.4 0 0", ["end"] = "4 0 0"},
+        {id = "panel", start = "10 0 0", ["end"] = "12 0 0"},
+        {id = "panel", start = "12.3 0 0", ["end"] = "14 0 0"}
+    }, fenceData, "placeable:join", {allowOpenEnds = true, allowGatePoints = true})
+    local movedJoinEnd = MPTFencePreview.findControlPointByPosition(joinPoints, "2 0 0")
+    local joinStart = MPTFencePreview.findControlPointByPosition(joinPoints, "2.4 0 0")
+    local untouchedGapEnd = MPTFencePreview.findControlPointByPosition(joinPoints, "12 0 0")
+    local untouchedGapStart = MPTFencePreview.findControlPointByPosition(joinPoints, "12.3 0 0")
+    local snappedJoinPositions, joinedSeriesCount, ambiguousJoinCount = MPTFencePreview.resolveMovedSeriesJoins(
+        joinPoints,
+        {{point = movedJoinEnd, observedPosition = "2.1 0 0"}},
+        0.5
+    )
+    assertEqual(joinedSeriesCount, 1, "Moved end near a unique start was not accepted for joining")
+    assertEqual(ambiguousJoinCount, 0, "Unique moved end-to-start join was reported as ambiguous")
+    assertEqual(snappedJoinPositions[movedJoinEnd], joinStart.position, "Moved end did not snap to the stationary start")
+    assertTrue(snappedJoinPositions[untouchedGapEnd] == nil and snappedJoinPositions[untouchedGapStart] == nil,
+        "Unmoved existing small gap was included in automatic joining")
+
+    local toleranceJoinPositions, toleranceJoinCount = MPTFencePreview.resolveMovedSeriesJoins(
+        joinPoints,
+        {{point = movedJoinEnd, observedPosition = "1.9 0 0"}}
+    )
+    assertEqual(toleranceJoinCount, 1, "Fence-series join did not include the exact 0.5 m tolerance boundary")
+    assertEqual(toleranceJoinPositions[movedJoinEnd], joinStart.position, "Tolerance-boundary join used the wrong target")
+    local outsideJoinPositions, outsideJoinCount = MPTFencePreview.resolveMovedSeriesJoins(
+        joinPoints,
+        {{point = movedJoinEnd, observedPosition = "1.899 0 0"}},
+        0.5
+    )
+    assertEqual(outsideJoinCount, 0, "Fence-series join exceeded the 0.5 m tolerance")
+    assertTrue(outsideJoinPositions[movedJoinEnd] == nil, "Outside-tolerance end was snapped")
+
+    local movedJoinStart = joinStart
+    local startSnapPositions, startJoinCount = MPTFencePreview.resolveMovedSeriesJoins(
+        joinPoints,
+        {{point = movedJoinStart, observedPosition = "2.3 0 0"}},
+        0.5
+    )
+    assertEqual(startJoinCount, 1, "Moved start near a unique end was not accepted for joining")
+    assertEqual(startSnapPositions[movedJoinStart], movedJoinEnd.position, "Moved start did not snap to the stationary end")
+    local bothMovedPositions, bothMovedJoinCount = MPTFencePreview.resolveMovedSeriesJoins(
+        joinPoints,
+        {
+            {point = movedJoinEnd, observedPosition = "2.2 0 0"},
+            {point = movedJoinStart, observedPosition = "2.3 0 0"}
+        },
+        0.5
+    )
+    assertEqual(bothMovedJoinCount, 1, "Two moved compatible boundaries created more or fewer than one join")
+    assertEqual(bothMovedPositions[movedJoinEnd], "2.3 0 0", "Two moved boundaries did not retain the directed start position")
+    assertTrue(bothMovedPositions[movedJoinStart] == nil, "Two moved boundaries snapped both sides instead of the directed end")
+
+    local saveJoinSegments = {
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "2.4 0 0", ["end"] = "4 0 0"},
+        {id = "panel", start = "12 0 0", ["end"] = "14 0 0"},
+        {id = "panel", start = "14.3 0 0", ["end"] = "16 0 0"}
+    }
+    local saveJoinPoints = MPTFencePreview.buildControlPoints(
+        saveJoinSegments,
+        fenceData,
+        "placeable:saveJoin",
+        {allowOpenEnds = true, allowGatePoints = true}
+    )
+    local saveMovedEnd = MPTFencePreview.findControlPointByPosition(saveJoinPoints, "2 0 0")
+    local saveJoinStart = MPTFencePreview.findControlPointByPosition(saveJoinPoints, "2.4 0 0")
+    saveMovedEnd.position = "2.1 0 0"
+    saveMovedEnd.seriesJoinPending = true
+    local preparedJoinCount, preparedAmbiguousCount = MPTFencePreview.preparePendingSeriesJoins({
+        fenceSegments = saveJoinSegments,
+        fenceControlPoints = saveJoinPoints
+    }, false, {saveMovedEnd})
+    assertEqual(preparedJoinCount, 1, "Pending moved end was not joined during save preparation")
+    assertEqual(preparedAmbiguousCount, 0, "Pending unique save join was reported as ambiguous")
+    assertEqual(saveMovedEnd.position, saveJoinStart.position, "Save preparation did not snap the moved end")
+    local rebuiltJoinPoints = MPTFencePreview.buildControlPoints(
+        saveJoinSegments,
+        {panel = {class = "FenceSegment"}},
+        "mptTest:rebuiltSeriesJoin",
+        {allowOpenEnds = true, allowGatePoints = true}
+    )
+    assertEqual(#rebuiltJoinPoints.series, 3, "Joined save model changed more or fewer than the intended single series pair")
+    assertTrue(rebuiltJoinPoints.segmentSeries[1] == rebuiltJoinPoints.segmentSeries[2],
+        "Joined save model did not place the connected segments in one fence series")
+    assertTrue(rebuiltJoinPoints.segmentSeries[3] ~= rebuiltJoinPoints.segmentSeries[4],
+        "Joined save model also closed the unrelated existing small gap")
+    local restoredFromEnd = MPTFencePreview.findControlPointBySegmentSides(
+        rebuiltJoinPoints,
+        saveMovedEnd.beforeSegmentIndex,
+        nil
+    )
+    local restoredFromStart = MPTFencePreview.findControlPointBySegmentSides(
+        rebuiltJoinPoints,
+        nil,
+        saveJoinStart.afterSegmentIndex
+    )
+    assertTrue(restoredFromEnd ~= nil and restoredFromEnd == restoredFromStart,
+        "Disappearing boundary-point selections did not resolve to the rebuilt joint")
+    assertEqual(restoredFromEnd.kind, "joint", "Rebuilt fence-series selection did not target the joined control point")
+    assertEqual(saveJoinSegments[1]["end"], saveJoinStart.position, "Save preparation did not update the moved XML segment side")
+    assertEqual(saveJoinSegments[3]["end"], "14 0 0", "Save preparation changed an unrelated existing gap")
+
+    local selectedOnlySegments = {
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "2.4 0 0", ["end"] = "4 0 0"}
+    }
+    local selectedOnlyPoints = MPTFencePreview.buildControlPoints(
+        selectedOnlySegments,
+        fenceData,
+        "placeable:selectedOnlyJoin",
+        {allowOpenEnds = true, allowGatePoints = true}
+    )
+    local selectedMovedEnd = MPTFencePreview.findControlPointByPosition(selectedOnlyPoints, "2 0 0")
+    local excludedPendingStart = MPTFencePreview.findControlPointByPosition(selectedOnlyPoints, "2.4 0 0")
+    selectedMovedEnd.position = "2.1 0 0"
+    selectedMovedEnd.seriesJoinPending = true
+    excludedPendingStart.position = "2.2 0 0"
+    excludedPendingStart.seriesJoinPending = true
+    local selectedOnlyJoinCount = MPTFencePreview.preparePendingSeriesJoins({
+        fenceSegments = selectedOnlySegments,
+        fenceControlPoints = selectedOnlyPoints
+    }, false, {selectedMovedEnd})
+    assertEqual(selectedOnlyJoinCount, 0, "Selected-series save joined an excluded unsaved counterpart")
+    assertEqual(selectedMovedEnd.position, "2.1 0 0", "Selected-series save moved a boundary toward an excluded counterpart")
+
+    local sameEndPoints = MPTFencePreview.buildControlPoints({
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "4 0 0", ["end"] = "2 0 0"}
+    }, fenceData, "placeable:sameEndJoin", {allowOpenEnds = true, allowGatePoints = true})
+    local invalidEndJoinPositions, invalidEndJoinCount = MPTFencePreview.resolveMovedSeriesJoins(
+        sameEndPoints,
+        {{point = sameEndPoints[2], observedPosition = "2.2 0 0"}},
+        0.5
+    )
+    assertEqual(invalidEndJoinCount, 0, "End/end proximity was accepted for joining")
+    assertTrue(next(invalidEndJoinPositions) == nil, "End/end proximity changed a fence boundary")
+    local sameStartPoints = MPTFencePreview.buildControlPoints({
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "0 0 0", ["end"] = "0 0 2"}
+    }, fenceData, "placeable:sameStartJoin", {allowOpenEnds = true, allowGatePoints = true})
+    local invalidStartJoinPositions, invalidStartJoinCount = MPTFencePreview.resolveMovedSeriesJoins(
+        sameStartPoints,
+        {{point = sameStartPoints[1], observedPosition = "0.2 0 0"}},
+        0.5
+    )
+    assertEqual(invalidStartJoinCount, 0, "Start/start proximity was accepted for joining")
+    assertTrue(next(invalidStartJoinPositions) == nil, "Start/start proximity changed a fence boundary")
+
+    local ambiguousJoinPoints = MPTFencePreview.buildControlPoints({
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "2.3 0 0", ["end"] = "4 0 0"},
+        {id = "panel", start = "2.4 0 0", ["end"] = "2.4 0 2"}
+    }, fenceData, "placeable:ambiguousJoin", {allowOpenEnds = true, allowGatePoints = true})
+    local ambiguousMovedEnd = MPTFencePreview.findControlPointByPosition(ambiguousJoinPoints, "2 0 0")
+    local ambiguousPositions, ambiguousJoinedCount, ambiguousMovedCount = MPTFencePreview.resolveMovedSeriesJoins(
+        ambiguousJoinPoints,
+        {{point = ambiguousMovedEnd, observedPosition = "2.1 0 0"}},
+        0.5
+    )
+    assertEqual(ambiguousJoinedCount, 0, "Ambiguous nearby starts were joined")
+    assertEqual(ambiguousMovedCount, 1, "Ambiguous moved boundary was not reported")
+    assertTrue(next(ambiguousPositions) == nil, "Ambiguous nearby starts changed a fence boundary")
+end
+
 function MPTTest:testAppDataFolderCleanup()
     local verificationFolder = normalizeTestPath(
         getAppDataPath() .. "mpt_cleanup_test_" .. getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
@@ -5277,6 +5446,9 @@ function MPTTest:start()
     end)
     self:run("Fence control-point model and locks", function()
         return self:testFenceControlPointModel(toolkitClass)
+    end)
+    self:run("Moved fence series join only at unique directed boundaries", function()
+        return self:testFenceSeriesJoining()
     end)
     self:run("Runtime keys and preplaced Scenegraph detection", function()
         return self:testPreplacedScenegraphIndex(toolkit)
