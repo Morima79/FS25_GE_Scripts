@@ -310,9 +310,10 @@ local function appendFenceItems(self, entry, itemId, restore)
     return pointParent, itemToRestore
 end
 
-function MPTUI:refreshEntry(entry, rebuildFenceItems, modelIsCurrent, deferLabels)
+function MPTUI:refreshEntry(entry, rebuildFenceItems, modelIsCurrent, deferLabels, collapseFenceRoot)
     if entry == nil or self.placeableList == nil then return false end
     self.fencePointParents = self.fencePointParents or {}
+    self.fenceRootItems = self.fenceRootItems or {}
     if not modelIsCurrent then self:rebuildModel() end
     local itemId = self.entryRootItems ~= nil and self.entryRootItems[entry.runtimeKey] or nil
     if itemId == nil or not self:matchesFilter(entry) then return false end
@@ -345,7 +346,17 @@ function MPTUI:refreshEntry(entry, rebuildFenceItems, modelIsCurrent, deferLabel
             self.placeableList:removeItem(pointParent)
         end
         self.fencePointParents[entry.runtimeKey] = nil
-        local _, restoredFenceItem = appendFenceItems(self, entry, itemId, restore)
+        local pointParent, restoredFenceItem = appendFenceItems(self, entry, itemId, restore)
+        if entry.isFence or entry.hasHusbandryFence then
+            local collapseItem = entry.hasHusbandryFence and itemId or pointParent
+            self.fenceRootItems[entry.runtimeKey] = collapseItem
+            if collapseFenceRoot and collapseItem ~= nil then
+                -- UITree expands a parent when children are appended. Restore
+                -- the intended initial state before a selected child opens its
+                -- own parent path below.
+                self.placeableList:collapseItem(collapseItem)
+            end
+        end
         if restoredFenceItem ~= nil then itemToRestore = restoredFenceItem end
     end
     if itemToRestore ~= nil then
@@ -420,10 +431,16 @@ function MPTUI:appendEntry(entry)
     return true
 end
 
-function MPTUI:refreshAllEntries(rebuildFenceItems)
+function MPTUI:refreshAllEntries(rebuildFenceItems, collapseFenceRoots)
     self:rebuildModel()
     for _, entry in ipairs(self.visibleEntries) do
-        if not self:refreshEntry(entry, rebuildFenceItems and (entry.isFence or entry.hasHusbandryFence), true, true) then
+        if not self:refreshEntry(
+            entry,
+            rebuildFenceItems and (entry.isFence or entry.hasHusbandryFence),
+            true,
+            true,
+            collapseFenceRoots
+        ) then
             return false
         end
     end

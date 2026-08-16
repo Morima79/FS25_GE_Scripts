@@ -470,13 +470,23 @@ end
 function MPTTest:testPreplacedScenegraphIndex(toolkit)
     local node = createTransformGroup("preplaced_mptRuntimeTest")
     local orphanNode = createTransformGroup("preplaced_mptWithoutXmlEntry")
+    local sceneFilenameNode = createTransformGroup("preplaced_mptSceneFilenameTest")
     local aiSplinesNode = createTransformGroup("aiSplines")
     link(getRootNode(), node)
     link(getRootNode(), orphanNode)
+    link(getRootNode(), sceneFilenameNode)
     link(node, aiSplinesNode)
     setUserAttribute(node, "xmlFilename", UserAttributeType.STRING, "$mapdir$/mptRuntimeTest.xml")
     setUserAttribute(node, "customImageFilename", UserAttributeType.STRING, "$mapdir$/textures/preserved.dds")
     setUserAttribute(orphanNode, "onCreate", UserAttributeType.CALLBACK, "Placeable.onCreate")
+    setUserAttribute(sceneFilenameNode, "onCreate", UserAttributeType.CALLBACK, "Placeable.onCreate")
+    setUserAttribute(sceneFilenameNode, "uniqueId", UserAttributeType.STRING, "mptSceneFilenameTest")
+    setUserAttribute(
+        sceneFilenameNode,
+        "xmlFilename",
+        UserAttributeType.STRING,
+        "$data/placeables/brandless/farmerKioskSmall/farmerKioskSmall.xml"
+    )
 
     local oldCache = toolkit.placeablesCache
     local oldByRuntimeKey = toolkit.placeablesByRuntimeKey
@@ -493,9 +503,20 @@ function MPTTest:testPreplacedScenegraphIndex(toolkit)
             isPreplaced = true,
             status = {previewLoaded = false}
         }
-        toolkit.placeablesCache = {entry}
-        toolkit.placeablesByRuntimeKey = {[entry.runtimeKey] = entry}
-        toolkit.placeablesByUniqueId = {}
+        local sceneFilenameEntry = {
+            index = 1,
+            runtimeKey = "placeable:1",
+            uniqueId = "mptSceneFilenameTest",
+            filename = nil,
+            isPreplaced = true,
+            status = {previewLoaded = false}
+        }
+        toolkit.placeablesCache = {entry, sceneFilenameEntry}
+        toolkit.placeablesByRuntimeKey = {
+            [entry.runtimeKey] = entry,
+            [sceneFilenameEntry.runtimeKey] = sceneFilenameEntry
+        }
+        toolkit.placeablesByUniqueId = {[sceneFilenameEntry.uniqueId] = sceneFilenameEntry}
         toolkit:refreshPreviewNodeIndex()
         assertTrue(entry.status.previewLoaded, "Preplaced node without onCreate was not detected")
         assertTrue(toolkit.previewNodesByRuntimeKey[entry.runtimeKey] == node, "Preplaced runtime key was not mapped to its Scenegraph node")
@@ -507,6 +528,17 @@ function MPTTest:testPreplacedScenegraphIndex(toolkit)
         assertTrue(getUserAttribute(node, "canBeDeletedOverwrite") == nil, "Optional preplaced canBeDeletedOverwrite was added without an XML attribute")
         assertEqual(getUserAttribute(node, "xmlFilename"), "$mapdir$/mptRuntimeTest.xml", "GIANTS preplaced xmlFilename was renamed")
         assertTrue(getUserAttribute(node, MPTPlaceableMetadata.getScenegraphUserAttributeName("customImageFilename", false)) == nil, "GIANTS preplaced customImageFilename received a toolkit prefix")
+        assertTrue(sceneFilenameEntry.status.previewLoaded,
+            "Preplaced entry without cache filename was not matched through its uniqueId")
+        assertEqual(sceneFilenameEntry.sceneNode, sceneFilenameNode,
+            "Preplaced entry without cache filename was mapped to the wrong Scenegraph node")
+        assertTrue(sceneFilenameEntry.filename == nil,
+            "Scenegraph xmlFilename was copied into the intentionally dateiless preplaced XML cache entry")
+        assertEqual(
+            getUserAttribute(sceneFilenameNode, "xmlFilename"),
+            "$data/placeables/brandless/farmerKioskSmall/farmerKioskSmall.xml",
+            "Preplaced Scenegraph xmlFilename changed while matching a dateiless XML entry"
+        )
 
         entry.xmlMetadata = {
             boughtWithFarmlandOverwrite = true,
@@ -573,6 +605,7 @@ function MPTTest:testPreplacedScenegraphIndex(toolkit)
     toolkit.placeablesByUniqueId = oldByUniqueId
     if entityExists(node) then delete(node) end
     if entityExists(orphanNode) then delete(orphanNode) end
+    if entityExists(sceneFilenameNode) then delete(sceneFilenameNode) end
     toolkit:refreshPreviewNodeIndex()
     if not ok then error(err, 0) end
 end
@@ -3721,9 +3754,17 @@ function MPTTest:testPhase4UIModel(toolkit)
     owner.placeablesCache[4].fenceControlPoints = {
         {runtimeKey = "placeable:3", index = 1, name = "fencePoint_001_start", editable = true, node = fencePointNode}
     }
+    assertTrue(ui:refreshAllEntries(true, true), "Initial partial preview refresh failed")
+    assertTrue(tree.collapsedItems[tostring(normalFenceRoot)] == true,
+        "Initial partial preview refresh left the normal fence Placeable node expanded")
+    assertTrue(tree.collapsedItems[tostring(ui.entryRootItems["placeable:stallFence"])] == true,
+        "Initial partial preview refresh left the stall Placeable node expanded")
     ui.selectedRuntimeKey = "placeable:3"
     ui.selectedFencePointRuntimeKey = "placeable:3"
     ui.selectedFencePointIndex = 1
+    assertTrue(ui:refreshAllEntries(true, true), "Selected partial preview refresh failed")
+    assertTrue(tree.expandedItems[tostring(normalFenceRoot)] == true,
+        "Selected fence child did not reopen its collapsed Placeable parent")
     ui:refreshWidgets(false)
     local restoredPoint = ui.itemToFencePoint[tostring(tree.selectedItem)]
     assertTrue(restoredPoint ~= nil, "Tree refresh restored no selected fence point")
@@ -4160,6 +4201,67 @@ function MPTTest:testPlaceableCreatorPaths()
         isRiceField = true
     })
     assertTrue(not riceFieldConvertible, "Rice field was accepted for destructive conversion")
+end
+
+function MPTTest:testCreatorTreeRefreshLifecycle()
+    local entry = {
+        runtimeKey = "placeable:refreshLifecycle",
+        uniqueId = "mptRefreshLifecycle",
+        status = {previewLoaded = false}
+    }
+    local cacheLoads, previewRebuilds, previewIndexRefreshes = 0, 0, 0
+    local selections, fallbackTreeRefreshes = 0, 0
+    local toolkit = {
+        placeablesByUniqueId = {},
+        loadPlaceablesCache = function(self, options)
+            cacheLoads = cacheLoads + 1
+            assertTrue(options ~= nil and options.suppressUIRefresh == true,
+                "Creator cache reload did not suppress the premature tree rebuild")
+            self.placeablesByUniqueId[entry.uniqueId] = entry
+            return true
+        end,
+        recreateModPlaceableNodeFromConfig = function(self, refreshedEntry)
+            previewRebuilds = previewRebuilds + 1
+            assertEqual(refreshedEntry, entry, "Creator rebuilt the wrong cache entry")
+            refreshedEntry.status.previewLoaded = true
+            return true, 4711
+        end,
+        refreshPreviewNodeIndex = function()
+            previewIndexRefreshes = previewIndexRefreshes + 1
+        end,
+        ui = {
+            selectPlaceableByUniqueId = function(_, uniqueId)
+                selections = selections + 1
+                assertEqual(uniqueId, entry.uniqueId, "Creator selected the wrong new placeable")
+                return true
+            end,
+            refreshWidgets = function()
+                fallbackTreeRefreshes = fallbackTreeRefreshes + 1
+            end
+        }
+    }
+
+    local ok, result = MPTPlaceableCreator.finalizeAddedModPlaceable(toolkit, entry.uniqueId)
+    assertTrue(ok, "Creator refresh lifecycle failed: " .. tostring(result))
+    assertEqual(result.entry, entry, "Creator refresh lifecycle returned the wrong entry")
+    assertEqual(result.node, 4711, "Creator refresh lifecycle returned the wrong preview node")
+    assertEqual(cacheLoads, 1, "Creator reloaded the cache more than once")
+    assertEqual(previewRebuilds, 1, "Creator rebuilt the new preview more than once")
+    assertEqual(previewIndexRefreshes, 0, "Creator repeated the global preview-index scan")
+    assertEqual(selections, 1, "Creator did not perform exactly one final tree selection refresh")
+    assertEqual(fallbackTreeRefreshes, 0, "Successful creator path performed a fallback tree refresh")
+
+    entry.status.previewLoaded = false
+    toolkit.recreateModPlaceableNodeFromConfig = function()
+        previewRebuilds = previewRebuilds + 1
+        return false, "fixture preview failure"
+    end
+    local failed, failureMessage = MPTPlaceableCreator.finalizeAddedModPlaceable(toolkit, entry.uniqueId)
+    assertTrue(not failed and tostring(failureMessage):find("fixture preview failure", 1, true) ~= nil,
+        "Creator preview failure was not propagated")
+    assertEqual(selections, 1, "Failed creator path selected an unavailable preview")
+    assertEqual(fallbackTreeRefreshes, 1, "Failed creator path did not expose the unloaded cache entry exactly once")
+    assertEqual(previewIndexRefreshes, 0, "Failed creator path repeated the global preview-index scan")
 end
 
 function MPTTest:testSavegamePlaceableImport(toolkit)
@@ -5327,13 +5429,23 @@ function MPTTest:testIncrementalPreviewLoadState(toolkitClass)
     local entries = {
         {runtimeKey = "placeable:progressExisting", filename = "existing.xml", status = {previewLoaded = true}},
         {runtimeKey = "placeable:progressLoaded", filename = "loaded.xml", status = {previewLoaded = false}, hasHusbandryFence = true},
-        {runtimeKey = "placeable:progressSecond", filename = "second.xml", status = {previewLoaded = false}}
+        {runtimeKey = "placeable:progressSecond", filename = "second.xml", status = {previewLoaded = false}},
+        {
+            runtimeKey = "placeable:progressPreplaced",
+            uniqueId = "mptProgressPreplaced",
+            filename = nil,
+            isPreplaced = true,
+            status = {previewLoaded = false}
+        }
     }
     local previewIndexRefreshes = 0
+    local finalIndexOptions = nil
     local loadedRuntimeKeys = {}
     local fixture = setmetatable({placeablesCache = entries}, {__index = toolkitClass})
-    fixture.refreshPreviewNodeIndex = function()
+    fixture.refreshPreviewNodeIndex = function(_, options)
         previewIndexRefreshes = previewIndexRefreshes + 1
+        finalIndexOptions = options
+        entries[4].status.previewLoaded = true
     end
     fixture.recreateModPlaceableNodeFromConfig = function(_, entry)
         table.insert(loadedRuntimeKeys, entry.runtimeKey)
@@ -5345,8 +5457,11 @@ function MPTTest:testIncrementalPreviewLoadState(toolkitClass)
         return {loaded = 1, alreadyLoaded = 0, failed = 0}
     end
 
-    local state = fixture:createPlaceablePreviewLoadState({skipInitialIndexRefresh = true})
-    assertEqual(state.totalUnits, 8, "Incremental preview progress total differs")
+    local state = fixture:createPlaceablePreviewLoadState({
+        skipInitialIndexRefresh = true,
+        finalIndexOptions = {syncOptionalMetadata = true}
+    })
+    assertEqual(state.totalUnits, 10, "Incremental preview progress total differs")
     local completedUnits = 0
     local finalResult = nil
     local stepCount = 0
@@ -5360,11 +5475,16 @@ function MPTTest:testIncrementalPreviewLoadState(toolkitClass)
     assertTrue(finalResult ~= nil, "Incremental preview load did not finish")
     assertEqual(completedUnits, state.totalUnits, "Incremental preview progress did not reach its total")
     assertEqual(#loadedRuntimeKeys, 2, "Incremental preview load recreated the wrong number of placeables")
+    assertTrue(loadedRuntimeKeys[1] ~= "placeable:progressPreplaced"
+            and loadedRuntimeKeys[2] ~= "placeable:progressPreplaced",
+        "Incremental preview load tried to recreate a preplaced entry with an empty cache filename")
     assertEqual(finalResult.loaded, 2, "Incremental preview load success count differs")
-    assertEqual(finalResult.alreadyLoaded, 1, "Incremental preview existing count differs")
+    assertEqual(finalResult.alreadyLoaded, 2, "Incremental preview existing/preplaced count differs")
     assertEqual(finalResult.failed, 0, "Incremental preview failure count differs")
     assertEqual(finalResult.husbandryFences.loaded, 1, "Incremental husbandry-fence count differs")
     assertEqual(previewIndexRefreshes, 1, "Incremental preview load refreshed its final index more than once")
+    assertTrue(finalIndexOptions ~= nil and finalIndexOptions.syncOptionalMetadata == true,
+        "Incremental preview load lost the final preplaced-metadata synchronization option")
 end
 
 function MPTTest:start()
@@ -5464,6 +5584,9 @@ function MPTTest:start()
     end)
     self:run("Placeable creator path classification", function()
         return self:testPlaceableCreatorPaths()
+    end)
+    self:run("Creator refreshes the Toolkit Tree and preview index only once", function()
+        return self:testCreatorTreeRefreshLifecycle()
     end)
     self:run("Savegame import normalizes attributes and preserves XML subtrees", function()
         return self:testSavegamePlaceableImport(toolkit)

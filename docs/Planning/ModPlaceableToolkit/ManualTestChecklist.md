@@ -1845,6 +1845,26 @@ Ergebnis:
 
 ________________________________________________________________________________
 
+## T73 – Toolkit-Tree- und Preview-Index-Optimierung
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+- [x] Toolkit nach einem vollständigen GE-Neustart ohne wiederverwendbare Preview-Sitzung öffnen. Die Placeable-Root-Einträge erscheinen einmal; nach Abschluss des Fortschrittsdialogs werden Status und Zaun-Unterbäume aktualisiert, ohne dass der vollständige Tree sichtbar geleert und erneut aufgebaut wird. Fence-/Stall-Placeable-Nodes sowie `Zaunabs. ###` sind danach zugeklappt.
+- [x] Während oder unmittelbar nach dem Startladen eine Fencepoint-, Gate- oder `Zaunabs. ###`-Unterzeile auswählen. Nur deren Parent-Pfad wird geöffnet; alle anderen Fence-/Stall-Placeable-Nodes bleiben zugeklappt.
+- [x] Je ein normales `Add Mod Placeable`, ein `Insert New Fence` und ein referenziertes oder importiertes Preplaced-Placeable einfügen. Der vollständige Toolkit-Tree wird pro Aktion höchstens einmal aufgebaut und der neue Eintrag bleibt in Toolkit-Tree und Scenegraph ausgewählt.
+- [x] Beim Einfügen eines Placeables aus einem bisher nicht verwendeten extrahierten Mod prüfen, dass der neue Quellenfilter nach dem einmaligen Tree-Aufbau vorhanden ist.
+- [x] Einen absichtlich nicht ladbaren Testeintrag verwenden. Der neue Eintrag erscheint einmal mit `NOT LOADED`, der Creator meldet den Preview-Fehler und es erfolgt keine falsche Scenegraph-Auswahl.
+- [x] `Reload XML Data` auf einer Map mit mehreren normalen Zäunen, Stallzäunen und Preplaced-Gruppen ausführen. Reihenfolge, Quellenfilter, eingeklappte Zaunabschnitte, Auswahlwiederherstellung und Preview-Status bleiben korrekt.
+- [x] Einen gültigen `isPreplaced`-Eintrag ohne `#filename` verwenden, dessen Scenegraph-Node eine passende `uniqueId` und `xmlFilename` wie `$data/placeables/brandless/farmerKioskSmall/farmerKioskSmall.xml` besitzt. Nach `Reload XML Data` bleibt der Node geladen und es erscheint keine falsche `[MISSING_XML] Filename is empty`-Meldung.
+- [x] Die Dauer und sichtbaren Tree-Aufbauten vor und nach der Optimierung auf derselben Map vergleichen und den relevanten GE-Logabschnitt sichern.
+- [x] Den vollständigen GE-Smoke-Test ausführen. Erwartet werden `39 bestanden, 0 fehlgeschlagen, 0 übersprungen`, sofern kein dokumentierter umgebungsabhängiger Skip vorliegt.
+
+Ergebnis:
+
+- Bestanden. Tree-Aufbau, Preview-Index-Aktualisierung, zugeklappte Fence-/Stall-Nodes und der dateilose Preplaced-Reload wurden im GIANTS Editor bestätigt. Der GE-Smoke-Test endete mit `39 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich

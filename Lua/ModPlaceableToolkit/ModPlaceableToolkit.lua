@@ -433,7 +433,9 @@ function ModPlaceableToolkit.new()
         printWarning("[MPT] Background loading is unavailable; loading previews synchronously: " .. tostring(backgroundError))
         local summary = self:loadAllPlaceablePreviews({skipInitialIndexRefresh = true})
         _G["g_modPlaceableToolkitPreviewLoadSession"] = previewLoadSessionKey
-        if self.ui ~= nil then self.ui:refreshWidgets(nil, true) end
+        if self.ui ~= nil and not self.ui:refreshAllEntries(true, true) then
+            self.ui:refreshWidgets(nil, true)
+        end
         self:printUIIssues()
         local husbandry = summary.husbandryFences
         self:setUIStatusSilent(string.format(
@@ -855,7 +857,9 @@ function ModPlaceableToolkit:loadPlaceablesCache(options)
             entry.fallbackDisplayName = cachedTitle ~= false and cachedTitle or nil
         end
     end
-    self:refreshPreviewNodeIndex({syncOptionalMetadata = options.syncScenegraphMetadata == true})
+    if not options.suppressPreviewIndexRefresh then
+        self:refreshPreviewNodeIndex({syncOptionalMetadata = options.syncScenegraphMetadata == true})
+    end
 
     if self.ui ~= nil and not options.suppressUIRefresh then
         self.ui:refreshWidgets()
@@ -1226,6 +1230,7 @@ function ModPlaceableToolkit:reloadFromUI(options)
     self.previewNodesByRuntimeKey = {}
     local cacheCallOk, cacheOk = pcall(self.loadPlaceablesCache, self, {
         suppressUIRefresh = true,
+        suppressPreviewIndexRefresh = true,
         syncScenegraphMetadata = true
     })
     if not cacheCallOk or not cacheOk then
@@ -1242,9 +1247,12 @@ function ModPlaceableToolkit:reloadFromUI(options)
         return false
     end
 
-    local previewCallOk, previewSummary = pcall(self.loadAllPlaceablePreviews, self)
+    local previewCallOk, previewSummary = pcall(self.loadAllPlaceablePreviews, self, {
+        skipInitialIndexRefresh = true,
+        finalIndexOptions = {syncOptionalMetadata = true}
+    })
     if not previewCallOk then
-        self:refreshPreviewNodeIndex()
+        self:refreshPreviewNodeIndex({syncOptionalMetadata = true})
         if self.ui ~= nil then self.ui:refreshWidgets(nil, true) end
         self.rebuildingPreviews = false
         printError("[MPT] Reload preview rebuild failed: " .. tostring(previewSummary))
@@ -4146,12 +4154,16 @@ function ModPlaceableToolkit:createPlaceablePreviewLoadState(options)
     if not options.skipInitialIndexRefresh then self:refreshPreviewNodeIndex() end
     local entries = self.placeablesCache or {}
     local husbandryEntries = {}
+    local preplacedEntries = {}
     for _, entry in ipairs(entries) do
         if entry.hasHusbandryFence then table.insert(husbandryEntries, entry) end
+        if entry.isPreplaced then table.insert(preplacedEntries, entry) end
     end
     return {
         entries = entries,
         husbandryEntries = husbandryEntries,
+        preplacedEntries = preplacedEntries,
+        finalIndexOptions = options.finalIndexOptions,
         phase = "placeables",
         index = 1,
         summary = createPreviewLoadSummary(),
@@ -4164,11 +4176,16 @@ function ModPlaceableToolkit:stepPlaceablePreviewLoad(state)
     if state.phase == "placeables" then
         local entry = entries[state.index]
         if entry == nil then
-            state.phase = "dynamicParts"
+            state.phase = "index"
             state.index = 1
             return self:stepPlaceablePreviewLoad(state)
         end
-        if entry.status.previewLoaded then
+        if entry.isPreplaced then
+            -- A preplaced XML entry may intentionally omit #filename because
+            -- its source XML belongs to the matching Scenegraph node. Defer it
+            -- until the single index pass below instead of creating a temporary
+            -- preview from an empty cache filename.
+        elseif entry.status.previewLoaded then
             state.summary.alreadyLoaded = state.summary.alreadyLoaded + 1
         else
             local ok, err = self:recreateModPlaceableNodeFromConfig(entry)
@@ -4185,6 +4202,24 @@ function ModPlaceableToolkit:stepPlaceablePreviewLoad(state)
             completed = 1,
             text = string.format("Loading placeable previews %d / %d (%s)", current, #entries, tostring(entry.runtimeKey))
         }
+    end
+
+    if state.phase == "index" then
+        self:refreshPreviewNodeIndex(state.finalIndexOptions)
+        for _, entry in ipairs(state.preplacedEntries or {}) do
+            if entry.status ~= nil and entry.status.previewLoaded then
+                state.summary.alreadyLoaded = state.summary.alreadyLoaded + 1
+            else
+                state.summary.failed = state.summary.failed + 1
+                printError(string.format(
+                    "[MPT] [%s] Preplaced Scenegraph node could not be matched",
+                    tostring(entry.runtimeKey)
+                ))
+            end
+        end
+        state.phase = "dynamicParts"
+        state.index = 1
+        return {completed = 1, text = "Indexing loaded and preplaced nodes"}
     end
 
     if state.phase == "dynamicParts" then
@@ -4221,13 +4256,12 @@ function ModPlaceableToolkit:stepPlaceablePreviewLoad(state)
         }
     end
 
-    self:refreshPreviewNodeIndex()
     local summary = state.summary
     print(string.format("[MPT] startup load finished: %d loaded, %d existing, %d failed", summary.loaded, summary.alreadyLoaded, summary.failed))
     print(string.format("[MPT] husbandry fences: %d loaded, %d existing, %d failed", summary.husbandryFences.loaded, summary.husbandryFences.alreadyLoaded, summary.husbandryFences.failed))
     print(string.format("[MPT] dynamically loaded parts: %d loaded, %d existing, %d filtered, %d failed", summary.dynamicallyLoadedParts.loaded, summary.dynamicallyLoadedParts.alreadyLoaded, summary.dynamicallyLoadedParts.filtered, summary.dynamicallyLoadedParts.failed))
     state.phase = "done"
-    return {completed = 1, text = "Placeable previews loaded", done = true, result = summary}
+    return {completed = 0, text = "Placeable previews loaded", done = true, result = summary}
 end
 
 function ModPlaceableToolkit:loadAllPlaceablePreviews(options)
@@ -4254,7 +4288,9 @@ function ModPlaceableToolkit:startPlaceablePreviewLoad(options)
         onComplete = function(summary)
             self.previewLoadTask = nil
             self.rebuildingPreviews = false
-            if self.ui ~= nil then self.ui:refreshWidgets(nil, true) end
+            if self.ui ~= nil and not self.ui:refreshAllEntries(true, true) then
+                self.ui:refreshWidgets(nil, true)
+            end
             self:printUIIssues()
             refreshViewport(true)
             local husbandry = summary.husbandryFences
@@ -4270,7 +4306,9 @@ function ModPlaceableToolkit:startPlaceablePreviewLoad(options)
             self.previewLoadTask = nil
             self.rebuildingPreviews = false
             self:refreshPreviewNodeIndex()
-            if self.ui ~= nil then self.ui:refreshWidgets(nil, true) end
+            if self.ui ~= nil and not self.ui:refreshAllEntries(true, true) then
+                self.ui:refreshWidgets(nil, true)
+            end
             printError("[MPT] Background preview load failed: " .. tostring(message))
             self:setUIStatusSilent("Preview loading failed; see console")
             refreshViewport(true)

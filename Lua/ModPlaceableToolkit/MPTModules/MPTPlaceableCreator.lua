@@ -639,21 +639,10 @@ local function appendModPlaceable(toolkit, selected)
     local backupFilename = transaction.backupFilename
     local uniqueId = transaction.writeResult.uniqueId
 
-    toolkit:loadPlaceablesCache()
-    local entry = toolkit.placeablesByUniqueId[uniqueId]
-    if entry == nil then
-        return false, "New placeable was saved but not found in the refreshed cache"
-    end
-    local loaded, previewOrError = toolkit:recreateModPlaceableNodeFromConfig(entry)
-    if not loaded then
-        return false, "New placeable was saved but its preview failed: " .. tostring(previewOrError)
-    end
-    toolkit:refreshPreviewNodeIndex()
-    if toolkit.ui ~= nil then
-        toolkit.ui:selectPlaceableByUniqueId(uniqueId)
-    else
-        M79Utils.selectAndRefresh(previewOrError)
-    end
+    local finalized, finalizedResult = MPTPlaceableCreator.finalizeAddedModPlaceable(toolkit, uniqueId)
+    if not finalized then return false, finalizedResult end
+    local entry = finalizedResult.entry
+    local previewOrError = finalizedResult.node
     local dependencySummary = toolkit:CheckDependencies({suppressMessage = true})
     return true, {
         backupFilename = backupFilename,
@@ -663,6 +652,33 @@ local function appendModPlaceable(toolkit, selected)
         node = previewOrError,
         isFence = isFence
     }
+end
+
+function MPTPlaceableCreator.finalizeAddedModPlaceable(toolkit, uniqueId)
+    local cacheOk = toolkit:loadPlaceablesCache({suppressUIRefresh = true})
+    local entry = toolkit.placeablesByUniqueId[uniqueId]
+    if not cacheOk or entry == nil then
+        if toolkit.ui ~= nil then toolkit.ui:refreshWidgets(true, true) end
+        return false, "New placeable was saved but not found in the refreshed cache"
+    end
+
+    local loaded, previewOrError = toolkit:recreateModPlaceableNodeFromConfig(entry)
+    if not loaded then
+        -- Keep the newly written, but unloaded entry visible without causing a
+        -- second rebuild on the successful creator path.
+        if toolkit.ui ~= nil then toolkit.ui:refreshWidgets(true, true) end
+        return false, "New placeable was saved but its preview failed: " .. tostring(previewOrError)
+    end
+
+    -- recreateModPlaceableNodeFromConfig updates both preview lookup tables for
+    -- the new node. The cache reload already indexed every existing preview, so
+    -- another global Scenegraph scan is unnecessary here.
+    if toolkit.ui ~= nil then
+        toolkit.ui:selectPlaceableByUniqueId(uniqueId)
+    else
+        M79Utils.selectAndRefresh(previewOrError)
+    end
+    return true, {entry = entry, node = previewOrError}
 end
 
 function MPTPlaceableCreator.buildFenceCatalogSelection(toolkit, fence)
@@ -850,7 +866,7 @@ local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
         return false, backupOrError
     end
 
-    toolkit:loadPlaceablesCache()
+    toolkit:loadPlaceablesCache({suppressUIRefresh = true})
     if toolkit.placeablesByUniqueId[uniqueId] == nil then
         local restored, restoreError = MPTXmlTransaction.restoreBackup(backupOrError, toolkit.settings.placeablesConfigFilename)
         delete(rootNode)
@@ -860,7 +876,6 @@ local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
         end
         return false, "The saved preplaced placeable was not found in the refreshed cache; the original XML was restored"
     end
-    toolkit:refreshPreviewNodeIndex()
     if toolkit.ui ~= nil then
         toolkit.ui:selectPlaceableByUniqueId(uniqueId)
     else

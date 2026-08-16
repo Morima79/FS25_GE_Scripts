@@ -231,6 +231,25 @@ Abnahme:
 
 - Alle Toolkit-eigenen Konsolenmeldungen beginnen einheitlich mit `[MPT]`.
 
+### 14. Toolkit-Tree-Aufbau und Preview-Index-Aktualisierung optimieren
+
+Status: umgesetzt und mit T73 im GIANTS Editor abgenommen.
+
+- [x] Beim Erstellen neuer Mod-Placeables und Fence-Katalog-Zäune den Cache ohne vorzeitigen vollständigen Tree-Aufbau laden.
+- [x] Die direkt erstellte Preview ohne anschliessenden zweiten globalen Preview-Index-Scan registrieren und den Tree danach genau einmal samt Auswahl aktualisieren.
+- [x] Referenzierte und importierte Preplaced-Placeables über denselben einmaligen Tree-Aufbau abschliessen.
+- [x] Nach dem schrittweisen Startladen vorhandene Root-Einträge gezielt aktualisieren statt den vollständigen Tree zu leeren und neu aufzubauen.
+- [x] Nach dem Ergänzen der Zaun-Unterzeilen den initial zugeklappten Fence-/Stall-Placeable-Node wiederherstellen; nur der Pfad zu einer ausgewählten Unterzeile wird geöffnet.
+- [x] Bei `Reload XML Data` die Preview-Index-Scans vor und während des vollständigen Preview-Neuaufbaus zusammenlegen.
+- [x] Den zusammengelegten Indexlauf vor dynamischen Teilen und Stallzäunen ausführen, damit dateilose `isPreplaced`-Einträge zuerst über `uniqueId` ihrem Scenegraph-Node und dessen `xmlFilename` zugeordnet werden.
+
+Abnahme:
+
+- Beim Einfügen eines Zauns oder Placeables ist kein zweifacher vollständiger Tree-Aufbau mehr sichtbar; der neue Eintrag bleibt in Toolkit-Tree und Scenegraph ausgewählt.
+- Der Toolkit-Start zeigt die Root-Einträge einmal an und aktualisiert nach dem Preview-Laden nur Status und Zaun-Unterbäume. Fence-/Stall-Placeable-Nodes sowie `Zaunabs. ###` bleiben initial zugeklappt.
+- `Reload XML Data`, Quellenfilter, Zaun-Unterbäume und Preplaced-Gruppierung bleiben funktional unverändert.
+- Gültige Preplaced-Einträge ohne eigenes `#filename` melden nach `Reload XML Data` kein falsches `[MISSING_XML] Filename is empty`; der Scenegraph-Pfad bleibt unverändert.
+
 ## Empfohlene Umsetzungsreihenfolge
 
 1. T68-T71 nach einem vollständigen GE-Neustart als einen zusammenhängenden Zaunworkflow-Lauf durchführen und Laufzeitabweichungen gezielt korrigieren.
@@ -238,3 +257,4 @@ Abnahme:
 3. Das automatische Zusammenfügen aktuell verschobener Zaunserien für eindeutige `Ende → Start`-Treffer umsetzen und die Verbindungstoleranz im GE festlegen.
 4. Den in T72 real abgenommenen Fence-Katalog bei späteren Zaunänderungen regressionsprüfen.
 5. Den separaten Fence-Tab und die damit verbundene Toolbar-Umstrukturierung erst später wieder aufnehmen.
+6. Die in T73 abgenommene Tree- und Preview-Index-Optimierung bei späteren Ladeablaufänderungen regressionsprüfen.
