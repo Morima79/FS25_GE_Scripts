@@ -2243,6 +2243,7 @@ function MPTTest:testFenceGateInsertion(toolkit)
     local originalFilename = toolkit.settings.placeablesConfigFilename
     local originalBackupFolder = toolkit.settings.backupFolder
     local originalGateCatalogCache = toolkit.fenceGateCatalogCache
+    local originalFenceCatalogCache = toolkit.fenceCatalogCache
 
     local parentFenceXml = XMLFile.create("mptGateCatalogParentFixture", parentFenceFilename, "placeable")
     assertTrue(parentFenceXml ~= nil, "Could not create parent gate catalog fixture")
@@ -2293,7 +2294,7 @@ function MPTTest:testFenceGateInsertion(toolkit)
         local entry = {
             key = "placeables.placeable(0)", runtimeKey = "placeable:0", uniqueId = "gateInsertionFence",
             filename = fenceFilename, sourceType = "map", position = "0.000 -151.000 0.000",
-            rotation = "0.00 0.00 0.00"
+            rotation = "0.00 0.00 0.00", isFence = true
         }
         local gates = MPTFenceGateCatalog.collect(toolkit, entry, true, fenceFilename)
         assertEqual(#gates, 1, "Husbandry gate catalog did not stay on the current design")
@@ -2313,6 +2314,31 @@ function MPTTest:testFenceGateInsertion(toolkit)
         local localizedFenceName = MPTFenceGateCatalog.resolveBasegameLocalizedName("$l10n_shopItem_fenceEU_10")
         assertTrue(not string.isNilOrWhitespace(localizedFenceName), "Basegame fence localization could not be read")
         assertTrue(localizedFenceName ~= "shopItem_fenceEU_10", "Basegame fence localization returned its technical key")
+
+        local savedGamePath = toolkit.gamePath
+        local savedModDescFilename = toolkit.settings.modDescFilename
+        local savedModExtractFolder = toolkit.settings.modExtractFolder
+        local savedPlaceablesCache = toolkit.placeablesCache
+        toolkit.gamePath = ""
+        toolkit.settings.modDescFilename = ""
+        toolkit.settings.modExtractFolder = ""
+        toolkit.placeablesCache = {entry}
+        toolkit.fenceCatalogCache = nil
+        local fenceCatalogCallOk, fences = pcall(MPTFenceCatalog.collect, toolkit)
+        toolkit.gamePath = savedGamePath
+        toolkit.settings.modDescFilename = savedModDescFilename
+        toolkit.settings.modExtractFolder = savedModExtractFolder
+        toolkit.placeablesCache = savedPlaceablesCache
+        assertTrue(fenceCatalogCallOk, "Fence catalog fixture failed: " .. tostring(fences))
+        assertEqual(#fences, 1, "Fence catalog did not retain exactly the fixture fence")
+        assertEqual(fences[1].defaultSegmentId, "PANEL", "Fence catalog selected the gate instead of the normal segment")
+        assertTrue(fences[1].label:find("[Map] Test Fence", 1, true) ~= nil, "Fence catalog omitted origin or display name")
+        assertEqual(fences[1].imageFilename, storeImageFilename, "Fence catalog did not reuse the gate-catalog store image")
+        local fenceSelection, fenceSelectionError = MPTPlaceableCreator.buildFenceCatalogSelection(toolkit, fences[1])
+        assertTrue(fenceSelection ~= nil, "Fence catalog selection could not be prepared: " .. tostring(fenceSelectionError))
+        assertEqual(fenceSelection.absoluteFilename, fenceFilename, "Fence catalog selection lost its resolved XML")
+        assertEqual(fenceSelection.gameFilename, fenceFilename, "Fence catalog selection changed the map-compatible XML filename")
+        assertEqual(fenceSelection.defaultFenceSegmentId, "PANEL", "Fence catalog selection lost the verified standard segment")
 
         local endPoint = {
             editable = true, index = 2, beforeSegmentIndex = 1, afterSegmentIndex = nil,
@@ -2394,6 +2420,7 @@ function MPTTest:testFenceGateInsertion(toolkit)
     toolkit.settings.placeablesConfigFilename = originalFilename
     toolkit.settings.backupFolder = originalBackupFolder
     toolkit.fenceGateCatalogCache = originalGateCatalogCache
+    toolkit.fenceCatalogCache = originalFenceCatalogCache
     deleteTestFiles(filesToDelete)
     deleteTestFolder(backupFolder)
     if not ok then error(err, 0) end
@@ -3707,9 +3734,12 @@ function MPTTest:testPhase4UIModel(toolkit)
     delete(fencePointNode)
 
     local fenceSeriesNode = createTransformGroup("fenceSeries_001")
-    setUserAttribute(fenceSeriesNode, "mptFenceSeries", UserAttributeType.BOOLEAN, true)
-    setUserAttribute(fenceSeriesNode, "mptFenceSeriesIndex", UserAttributeType.INTEGER, 1)
-    MPTPreviewManager.setPreviewAttribute(fenceSeriesNode, "runtimeKey", "placeable:3")
+    assertTrue(MPTFencePreview.configureSeriesNode(
+        fenceSeriesNode,
+        {index = 1, key = "1:2", valid = true},
+        "placeable:3"
+    ), "Fence-series node could not be configured")
+    assertTrue(getIsLockedGroup(fenceSeriesNode), "Fence-series transform group is not locked")
     local fenceSeriesPoints = {
         {runtimeKey = "placeable:3", index = 1, name = "fencePoint_001_start", editable = true,
             node = fenceSeriesNode, seriesIndex = 1}

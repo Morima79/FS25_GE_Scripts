@@ -1825,9 +1825,29 @@ Ergebnis:
 
 ________________________________________________________________________________
 
+## T72 – Gesperrte Zaunabschnitte und Fence-Katalog
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+- [x] Einen normalen Zaun mit mehreren `Zaunabs. ###` vollständig neu laden. Ein Klick auf die erzeugte Geometrie bleibt an der vorgesehenen gesperrten `fenceSeries_###`- beziehungsweise Preview-Grenze; interne `fenceGeometry`-Gruppen werden nicht als frei transformierbare Ziele ausgewählt.
+- [x] Jeden Start-, Joint- und End-Fencepoint direkt im Scenegraph und im Toolkit-Tree auswählen und zulässig verschieben. Die gesperrte Abschnittsgruppe darf Auswahl, Gizmo und automatische Vorschauaktualisierung der Fencepoints nicht blockieren.
+- [x] `Insert New Fence` ohne ausgewähltes Placeable öffnen. Der Katalog enthält deduplizierte Basegame-, Map- und extrahierte Mod-Zäune mit Herkunft, lokalisiertem Anzeigenamen, kurzem XML-Dateinamen und Storebildvorschau.
+- [x] Mehrere Katalogeinträge wechseln. Vorhandene PNG- und DDS-Storebilder aktualisieren sich über denselben neutral hinterlegten Viewport-Renderer wie beim Gate-Katalog; fehlende Bilder verhindern die Auswahl nicht.
+- [x] Den Dialog einmal mit `Cancel` und einmal über `X` schliessen. `placeables.xml`, Dependencies, Vorschauen und Auswahl bleiben unverändert.
+- [x] Je einen Basegame-, Map- und extrahierten Mod-Zaun einfügen. Jeder neue XML-Eintrag besitzt eine neue eindeutige `uniqueId`, die korrekte `filename`-/`modName`-Herkunft und genau ein 2 m langes normales Standardsegment am Kamera-/Terrain-Spawnpunkt.
+- [x] Für jeden eingefügten Zaun Backup, unveränderte bestehende XML-Teilbäume, gegebenenfalls genau eine neue Mod-Dependency, geladene Vorschau sowie Auswahl in Toolkit-Tree und Scenegraph prüfen.
+- [x] Danach `Save Selected Changes`, `Reload XML Data`, Map-Save und einen vollständigen GE-Smoke-Test ausführen. Bestehende Nicht-Zaun-Abläufe unter `Add Placeable` bleiben unverändert; im relevanten Logabschnitt treten keine neuen Lua-, XML-, Overlay- oder Layoutwarnungen auf.
+- [x] Toolkit mehrfach öffnen und schliessen. Der zusätzliche Toolbar-Button bleibt vollständig sichtbar; `requested window size` und `initialized to` bleiben stabil.
+
+Ergebnis:
+
+- Bestanden. Der Benutzer bestätigte die vollständige T72-Abnahme einschliesslich Katalog, Renderer, Auswahl, XML und Dependencies. Der vollständige GE-Smoke-Test endete mit `38 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Der gemeinsame Zaunworkflow-Test T68-T71 sowie die verbleibenden älteren Teilprüfungen sind im GE offen. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
-- Nächster Schritt: T68-T71 als einen zusammenhängenden GE-Lauf ausführen; ältere Restfälle nur bei passendem Testobjekt ergänzen.
+- Offene Fehler/Tickets: Die verbleibenden Detailprüfungen aus T68-T71 sind im GE offen. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
+- Nächster Schritt: Ältere Restfälle nur bei passendem Testobjekt ergänzen.
 - Unterschrift/Datum: __________________________________________________________

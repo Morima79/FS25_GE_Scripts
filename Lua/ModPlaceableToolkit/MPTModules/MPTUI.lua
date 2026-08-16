@@ -828,6 +828,7 @@ function MPTUI:buildWindow()
         }
     }, BorderDirection.BOTTOM)
     addButtonGroup("Fence Editing", MPTUI.BUTTON_GROUP_COLORS.fence, {
+        {label = "Insert New Fence", callback = function() owner:addFenceFromCatalogFromUI() end},
         {label = "Update Fence Preview", callback = function() owner:updateSelectedFencePreviewFromUI() end},
         {label = "Insert New Fence Section", callback = function() owner:insertNewFenceSeriesFromUI() end},
         {label = "Reverse Fence Section", callback = function() owner:reverseSelectedFenceSeriesFromUI() end},

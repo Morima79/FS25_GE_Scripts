@@ -550,7 +550,7 @@ function MPTDialog.showChoice(title, text, choices, callback, selectText, cancel
         imagePreview = createChoiceImagePreview(sourceFilename)
         imageHint:setText(imagePreview ~= nil
             and "Store icon is shown in the viewport."
-            or "No store icon is available for this gate.")
+            or "No store icon is available for this entry.")
         if canOfferChoiceImage(sourceFilename) and imagePreview == nil then
             printWarning(string.format(
                 "[MPT] Store icon could not be shown in the viewport (%s)",

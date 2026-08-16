@@ -548,7 +548,10 @@ local function appendModPlaceable(toolkit, selected)
     if definition == nil then
         return false, definitionError
     end
-    local defaultFenceSegmentId = MPTFencePreview.getDefaultSegmentId(selected.absoluteFilename)
+    local defaultFenceSegmentId = selected.defaultFenceSegmentId
+    if isBlank(defaultFenceSegmentId) then
+        defaultFenceSegmentId = MPTFencePreview.getDefaultSegmentId(selected.absoluteFilename)
+    end
     local isFence = defaultFenceSegmentId ~= nil
 
     local x, y, z = getTerrainSpawnPosition()
@@ -660,6 +663,53 @@ local function appendModPlaceable(toolkit, selected)
         node = previewOrError,
         isFence = isFence
     }
+end
+
+function MPTPlaceableCreator.buildFenceCatalogSelection(toolkit, fence)
+    if toolkit == nil or fence == nil then
+        return nil, "Fence catalog selection is missing"
+    end
+    if isBlank(fence.resolvedFilename) or not fileExists(fence.resolvedFilename) then
+        return nil, "Selected fence XML is missing"
+    end
+    if isBlank(fence.placeableFilename) then
+        return nil, "Selected fence has no map-compatible XML filename"
+    end
+    local segmentId, segmentError = MPTFenceCatalog.getDefaultSegmentId(fence.resolvedFilename)
+    if segmentId == nil then
+        return nil, segmentError or "Selected XML has no normal fence segment"
+    end
+    if not isBlank(fence.defaultSegmentId) and fence.defaultSegmentId ~= segmentId then
+        return nil, "Fence catalog changed while the selection dialog was open"
+    end
+
+    local mapRoot = MPTPlaceableCreator.getMapModRoot(toolkit)
+    local modRoot = fence.sourceType == "mod" and fence.assetRoot or nil
+    if isBlank(modRoot) and fence.sourceType == "mod" and not isBlank(fence.modName)
+        and not isBlank(toolkit.settings.modExtractFolder) then
+        modRoot = M79Utils.joinPath(toolkit.settings.modExtractFolder, fence.modName)
+    end
+    return {
+        absoluteFilename = fence.resolvedFilename,
+        gameFilename = fence.placeableFilename,
+        defaultFenceSegmentId = segmentId,
+        sourceType = fence.sourceType,
+        modName = fence.modName,
+        modRoot = modRoot,
+        mapRoot = mapRoot,
+        gamePath = toolkit.gamePath
+    }, nil
+end
+
+function MPTPlaceableCreator.addFenceFromCatalog(toolkit, fence)
+    local selected, selectionError = MPTPlaceableCreator.buildFenceCatalogSelection(toolkit, fence)
+    if selected == nil then return false, selectionError end
+    local ok, result = appendModPlaceable(toolkit, selected)
+    if not ok then return false, result end
+    if result.isFence ~= true then
+        return false, "Selected catalog entry did not create a fence"
+    end
+    return true, result
 end
 
 function MPTPlaceableCreator.addModPlaceableFromUI(toolkit)

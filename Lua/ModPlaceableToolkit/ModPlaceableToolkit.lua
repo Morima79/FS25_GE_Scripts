@@ -120,6 +120,9 @@ end
 if not sourceToolkitFile("MPTModules/MPTFenceGateCatalog.lua") then
     return
 end
+if not sourceToolkitFile("MPTModules/MPTFenceCatalog.lua") then
+    return
+end
 if not sourceToolkitFile("MPTModules/MPTFenceGateEditor.lua") then
     return
 end
@@ -745,6 +748,7 @@ end
 
 function ModPlaceableToolkit:setModExtractFolder(folder)
     self.fenceGateCatalogCache = nil
+    self.fenceCatalogCache = nil
     if string.isNilOrWhitespace(folder) then
         return
     end
@@ -820,6 +824,7 @@ end
 function ModPlaceableToolkit:loadPlaceablesCache(options)
     options = options or {}
     self.fenceGateCatalogCache = nil
+    self.fenceCatalogCache = nil
     local result, ok = MPTPlaceablesCache.load(self.settings.placeablesConfigFilename, {
         modExtractFolder = self.settings.modExtractFolder
     })
@@ -880,6 +885,48 @@ end
 
 function ModPlaceableToolkit:addModPlaceableFromUI()
     return MPTPlaceableCreator.addModPlaceableFromUI(self)
+end
+
+function ModPlaceableToolkit:addFenceFromCatalogFromUI()
+    local fences = MPTFenceCatalog.collect(self)
+    if #fences == 0 then
+        self:setUIError("No Basegame, map or extracted-mod fences were found")
+        return false
+    end
+    MPTDialog.showChoice(
+        "Insert New Fence",
+        "Select a fence. The list includes Basegame, map and extracted-mod fences.",
+        fences,
+        function(fence)
+            if fence == nil then
+                self:setUIStatus("Fence insertion cancelled")
+                return
+            end
+            local inserted, result = MPTPlaceableCreator.addFenceFromCatalog(self, fence)
+            if not inserted then
+                self:setUIError("Fence insertion failed: " .. tostring(result))
+                return
+            end
+            local dependencySummary = result.dependencySummary or {}
+            self:setUIStatus(string.format(
+                "Inserted fence %s from %s with initial 2 m section; backup: %s; dependencies added: %d",
+                tostring(fence.fenceName),
+                tostring(fence.origin),
+                tostring(result.backupFilename),
+                dependencySummary.added or 0
+            ))
+            print(string.format(
+                "[MPT] inserted fence '%s' from %s as '%s'; backup: %s",
+                tostring(fence.fenceName),
+                tostring(fence.origin),
+                tostring(result.uniqueId),
+                tostring(result.backupFilename)
+            ))
+        end,
+        "Insert",
+        "Cancel"
+    )
+    return true
 end
 
 function ModPlaceableToolkit:addReferencedPlaceableFromUI()

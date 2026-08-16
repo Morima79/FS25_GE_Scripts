@@ -4,6 +4,9 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-16
 
+- **Added:** `Insert New Fence` öffnet einen Fence-Katalog für Basegame-, Map- und extrahierte Mod-Zäune. Herkunft, lokalisierter Anzeigename, kurzer XML-Dateiname und Storebild verwenden die bestehende Gate-Katalogdarstellung; nach der Auswahl erstellt der atomare Creator-Pfad ein unabhängiges Fence-Placeable mit einem 2-m-Startsegment samt Backup, Konfliktschutz, Vorschau, Auswahl und Dependency-Abgleich.
+- **Changed:** `fenceSeries_###`-Transformgruppen sind als gesperrte GE-Gruppen markiert. Dadurch bleiben die direkt editierbaren Fencepoints eigenständige Ziele, während die erzeugte Abschnittsgeometrie nicht als ungeschützte interne Gruppe ausgewählt wird.
+- **Tested:** Die vollständige T72-Abnahme für den Fence-Katalog und die gesperrten Zaunabschnitte wurde bestätigt; der GE-Smoke-Test endete mit `38 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 - **Changed:** Der reale GE-Nachtest bestätigte die automatische Serienverbindung, den vollständigen Tree-Neuaufbau und die Auswahl des neuen gemeinsamen Joints. Der korrigierte Smoke-Test bestand mit `38 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 - **Fixed:** Das neue Serienverbindungs-Fixture erwartet nach einer gezielten Verbindung drei statt fälschlich nur eine verbleibende Serie: Das verbundene Segmentpaar bildet eine Serie, während das absichtlich vorhandene zweite Lückenpaar getrennt bleiben muss.
 - **Fixed:** War beim Verbinden der Randpunkt einer anschliessend verschwindenden Zaunserie ausgewählt, wird nach `Save Selected Changes` der daraus entstandene gemeinsame Joint in Scenegraph und Toolkit-Tree ausgewählt. Die Wiederherstellung verwendet dafür die erhaltene angrenzende Segmentseite statt des nicht mehr gültigen Punkt- oder Serienindex.

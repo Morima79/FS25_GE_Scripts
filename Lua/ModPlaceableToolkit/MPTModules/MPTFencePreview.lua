@@ -1264,16 +1264,25 @@ local function positionFenceSeriesRoots(wrapper, topology, segments, fenceData, 
     end
 end
 
+function MPTFencePreview.configureSeriesNode(seriesNode, seriesEntry, runtimeKey)
+    if seriesNode == nil or seriesNode == 0 or seriesEntry == nil then return false end
+    setUserAttribute(seriesNode, "mptFenceSeries", UserAttributeType.BOOLEAN, true)
+    setUserAttribute(seriesNode, "mptFenceSeriesIndex", UserAttributeType.INTEGER, seriesEntry.index)
+    setUserAttribute(seriesNode, "mptFenceSeriesKey", UserAttributeType.STRING, seriesEntry.key)
+    setUserAttribute(seriesNode, "mptFenceSeriesMoveAllowed", UserAttributeType.BOOLEAN, seriesEntry.valid ~= false)
+    MPTPreviewManager.setPreviewAttribute(seriesNode, "runtimeKey", runtimeKey)
+    -- Keep the section transform selectable from the Scenegraph and the
+    -- Toolkit tree, but prevent generated geometry clicks from exposing the
+    -- section internals. Direct child fencepoints keep their own edit target.
+    setLockedGroup(seriesNode, true)
+    return true
+end
+
 local function createFenceSeriesRoots(wrapper, topology, runtimeKey, segments, fenceData, auxiliary)
     for _, seriesEntry in ipairs(topology.series or {}) do
         local seriesNode = createTransformGroup(seriesEntry.name)
         link(wrapper, seriesNode)
-        setUserAttribute(seriesNode, "mptFenceSeries", UserAttributeType.BOOLEAN, true)
-        setUserAttribute(seriesNode, "mptFenceSeriesIndex", UserAttributeType.INTEGER, seriesEntry.index)
-        setUserAttribute(seriesNode, "mptFenceSeriesKey", UserAttributeType.STRING, seriesEntry.key)
-        setUserAttribute(seriesNode, "mptFenceSeriesMoveAllowed", UserAttributeType.BOOLEAN, seriesEntry.valid ~= false)
-        MPTPreviewManager.setPreviewAttribute(seriesNode, "runtimeKey", runtimeKey)
-        setLockedGroup(seriesNode, false)
+        MPTFencePreview.configureSeriesNode(seriesNode, seriesEntry, runtimeKey)
         seriesEntry.node = seriesNode
         for _, point in ipairs(seriesEntry.points or {}) do point.seriesNode = seriesNode end
     end

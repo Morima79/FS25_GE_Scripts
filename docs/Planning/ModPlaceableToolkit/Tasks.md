@@ -110,11 +110,11 @@ Abnahme:
 
 ### 6. Scenegraph-Auswahl der Zaunvorschau verbessern
 
-Status: teilweise umgesetzt; Sperre der `fenceSeries_###`-Transformgruppen und GE-Abnahme T68-T71 offen.
+Status: umgesetzt und in T72 real abgenommen.
 
 - [x] Die `mptPreview_*`-Transformgruppen unter `Fences` sperren, damit beim Anklicken der Zaunvorschau wie bei Placeables die gesperrte Root-Gruppe anstelle von `fenceGeometry` ausgewählt wird.
 - [x] Interne Geometriegruppen über den gesperrten Preview-Gruppenrahmen gegen direkte Auswahl abschirmen.
-- [ ] Die `fenceSeries_###`-Transformgruppen ebenfalls sperren, ohne die direkte Auswahl und Bearbeitung der Fencepoints zu blockieren.
+- [x] Die `fenceSeries_###`-Transformgruppen ebenfalls sperren, ohne die direkte Auswahl und Bearbeitung der Fencepoints zu blockieren.
 
 Abnahme:
 
@@ -159,7 +159,7 @@ Abnahme:
 
 ### 9. Zaunbearbeitung in einem eigenen Tab bündeln
 
-Status: verschoben; der Fence-Katalog für neue Zaunserien wird zuerst umgesetzt.
+Status: verschoben; der Fence-Katalog für neue Zaunserien ist umgesetzt und wird zuerst abgenommen.
 
 - [ ] Ein UI-Konzept für einen separaten Tab `Fences` erstellen, der den zaunspezifischen Tree und alle Zaunaktionen enthält.
 - [ ] Im vollständigen Placeable-Tree Zäune weiterhin anzeigen und auswählen, dort jedoch keine umfangreiche Zaunbearbeitung anbieten.
@@ -194,12 +194,12 @@ Abnahme:
 
 ### 11. Neue Zaunserien über einen Fence-Katalog einfügen
 
-Status: als nächster UI-Block vor dem separaten Fence-Tab vorgesehen.
+Status: umgesetzt und in T72 real abgenommen.
 
-- [ ] Beim Einfügen einer neuen Zaunserie eine Fence-Auswahlliste nach dem Muster des Gate-Katalogs für Basegame-, Map- und extrahierte Mod-Zäune anzeigen.
-- [ ] Anzeigename, Herkunft und Store-Icon wie im Gate-Katalog zeigen und für den ausgewählten Zaun dieselbe Vorschau- und Renderer-Mechanik verwenden.
-- [ ] Erst nach der Auswahl ein neues Fence-Placeable mit einer unabhängigen Standardserie am Kamera-/Terrain-Spawnpunkt erstellen.
-- [ ] Abhängigkeiten, Backup, Konfliktschutz, Vorschau und Auswahl wie bei den bestehenden Creator- und Zaunaktionen behandeln.
+- [x] Beim Einfügen einer neuen Zaunserie eine Fence-Auswahlliste nach dem Muster des Gate-Katalogs für Basegame-, Map- und extrahierte Mod-Zäune anzeigen.
+- [x] Anzeigename, Herkunft und Store-Icon wie im Gate-Katalog zeigen und für den ausgewählten Zaun dieselbe Vorschau- und Renderer-Mechanik verwenden.
+- [x] Erst nach der Auswahl ein neues Fence-Placeable mit einer unabhängigen Standardserie am Kamera-/Terrain-Spawnpunkt erstellen.
+- [x] Abhängigkeiten, Backup, Konfliktschutz, Vorschau und Auswahl wie bei den bestehenden Creator- und Zaunaktionen behandeln.
 
 Abnahme:
 
@@ -236,5 +236,5 @@ Abnahme:
 1. T68-T71 nach einem vollständigen GE-Neustart als einen zusammenhängenden Zaunworkflow-Lauf durchführen und Laufzeitabweichungen gezielt korrigieren.
 2. Das vollständige Restriktionsinventar abschliessen und die `fenceSeries_###`-Transformgruppen sperren; nur nachgewiesen unnötige Sperren weiter reduzieren.
 3. Das automatische Zusammenfügen aktuell verschobener Zaunserien für eindeutige `Ende → Start`-Treffer umsetzen und die Verbindungstoleranz im GE festlegen.
-4. Den Fence-Katalog mit der Vorschau-Mechanik des Gate-Katalogs für neue Zaunserien umsetzen.
+4. Den in T72 real abgenommenen Fence-Katalog bei späteren Zaunänderungen regressionsprüfen.
 5. Den separaten Fence-Tab und die damit verbundene Toolbar-Umstrukturierung erst später wieder aufnehmen.
