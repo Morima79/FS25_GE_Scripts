@@ -97,7 +97,7 @@ Im aktuellen Zaun-Workflow geprüfte Sperren:
 | Offene zulässige Änderungen vor Einfügen oder Umkehren | Als unnötige Bedienblockade entfernt. Der betroffene Zaun wird zuerst atomar mit Backup gespeichert und danach über stabile Segmentseiten beziehungsweise Abschnittsschlüssel wiedergefunden. |
 | Bewegung des unmittelbar zu löschenden Fencepoints, Gates oder Abschnitts | Wird nicht vorsorglich gespeichert, weil das Ziel in derselben atomaren Transaktion entfällt. Andere offene Änderungen desselben Placeables bleiben wegen des partiellen Neuaufbaus geschützt. |
 | Stallzaun-Root und starre Gate-Breite, X-/Z-Neigung sowie Skalierung | Bleibt bestehen. Stallzaun-Koordinaten hängen am Stall-Parent; Gate-Seiten bilden eine feste Einheit und dürfen nicht auseinandergezogen werden. |
-| Letzten verbleibenden Zaunabschnitt löschen | Bleibt bestehen. Eine leere Fence-Struktur wird nicht erzeugt; stattdessen ist das Fence-Placeable als Ganzes zu löschen. |
+| Einziges Segment oder Gate eines normalen temporären Fence-Placeables löschen | Als unnötige Bedienblockade entfernt. `Delete Segment at Point` löscht automatisch das vollständige Fence-Placeable über dessen atomaren Backup- und Verifikationspfad; Stall- und echte Preplaced-Placeables bleiben geschützt. |
 | Abschnitt mit Gate umkehren | Als unnötige Bedienblockade entfernt. Das Gate bleibt dasselbe Segment; durch den atomaren Tausch seiner Start- und Endposition dreht es sich zusammen mit dem Abschnitt. |
 | Abschnitt mit unvollständiger oder mehrdeutiger Topologie umkehren | Bleibt bestehen. Ohne eine eindeutige gerichtete Segmentfolge wäre nicht sicher bestimmbar, welche Beziehungen umgekehrt werden müssen. |
 | Fehlende, geänderte oder nicht eindeutig zuordenbare Quelldaten | Bleibt bestehen. Backup, Snapshot-Konfliktschutz und eindeutige Runtime-/Segmentzuordnung verhindern Teiländerungen an der falschen XML-Struktur. |
@@ -108,6 +108,9 @@ Im aktuellen Zaun-Workflow geprüfte Sperren:
   dieses Risiko im aktuellen Bearbeitungs- und Speicherablauf noch besteht.
 - [x] Die unnötige Sperre von Einfüge- und Umkehraufgaben bei zulässigen offenen
   Änderungen durch ein automatisches atomisches Vorspeichern ersetzen.
+- [x] Beim einzigen Segment oder Gate eines normalen temporären Fence-Placeables
+  automatisch das vollständige Placeable löschen, statt auf einen manuellen Wechsel
+  zu `Delete Selected Object` zu verweisen.
 - [ ] Weitere unnötige, zu weit gefasste oder nur historisch begründete Sperren entfernen
   beziehungsweise auf den tatsächlich gefährlichen Fall begrenzen.
 - [ ] Berechtigte Schutzregeln beibehalten, aber verständlich melden, weshalb eine
@@ -222,6 +225,8 @@ Status: Abgeschlossen; Namen, Storebilder, neutraler Hintergrund, Layout und war
 - [x] Die DDS-V-Koordinate an die vertikale GE-Ausrichtung anpassen, den Icon-Hinweis
   als schmale Zeile oberhalb der vollbreiten Listbox platzieren und die Vorschau im
   Viewport etwas nach oben verschieben.
+- [x] Storebilder mit der nativen FS25-Breite von 512 Pixeln statt mit dem bisherigen
+  Maximum von 256 Pixeln darstellen.
 - [x] Relative Store-Icon-Pfade gegen den Ordner der jeweiligen Fence-XML auflösen,
   damit nicht nur das Icon des aktuellen Zauns,
   sondern auch Basegame-, Map- und Mod-Icons den gemeinsamen Renderer erreichen.

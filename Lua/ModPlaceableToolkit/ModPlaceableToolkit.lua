@@ -1501,8 +1501,9 @@ local function refreshAfterPlaceableDeletion(toolkit, selectionTarget)
     return true
 end
 
-function ModPlaceableToolkit:deleteSelectedPlaceableFromUI()
-    local entry = self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
+function ModPlaceableToolkit:deleteSelectedPlaceableFromUI(options)
+    options = type(options) == "table" and options or {}
+    local entry = options.entry or self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
     if entry == nil then
         self:setUIStatus("No placeable selected")
         return false
@@ -1527,14 +1528,7 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI()
     local preplacedWarning = entry.isPreplaced
         and "\n\nThe real preplaced Scenegraph node and all its children will also be deleted. Save the map to persist this Scenegraph change."
         or "\n\nThe temporary preview will be removed."
-    MPTDialog.showYesNo("Delete selected object?", string.format(
-        "Delete the complete selected placeable?\n\nName: %s\nUniqueId: %s\nXML entry: placeable(%d)%s\n\nA map XML backup is created before deletion.",
-        tostring(name),
-        tostring(entry.uniqueId),
-        plan.targetEntry.index,
-        preplacedWarning
-    ), function(yes)
-        if not yes then return end
+    local function deletePlaceable()
         resetPreviewSelection(self)
         local deleted, result = MPTPlaceableDeleter.execute(self, plan)
         if not deleted then
@@ -1597,7 +1591,20 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI()
                 and tostring(result.dependencySummary.removed or 0)
                 or (result.dependencyError ~= nil and ("failed (" .. tostring(result.dependencyError) .. ")") or "n/a")
         ))
-    end)
+    end
+    if options.skipConfirmation then
+        deletePlaceable()
+    else
+        MPTDialog.showYesNo("Delete selected object?", string.format(
+            "Delete the complete selected placeable?\n\nName: %s\nUniqueId: %s\nXML entry: placeable(%d)%s\n\nA map XML backup is created before deletion.",
+            tostring(name),
+            tostring(entry.uniqueId),
+            plan.targetEntry.index,
+            preplacedWarning
+        ), function(yes)
+            if yes then deletePlaceable() end
+        end)
+    end
     return true
 end
 
@@ -2688,6 +2695,19 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
     end
     local pointBeforeSegmentIndex = point ~= nil and point.beforeSegmentIndex or nil
     local pointAfterSegmentIndex = point ~= nil and point.afterSegmentIndex or nil
+
+    if MPTFenceSegmentEditor.shouldDeleteFencePlaceable(entry, auxiliary, operation) then
+        self.selectedPlaceableUniqueId = entry.uniqueId
+        self.selectedPlaceableRuntimeKey = entryRuntimeKey
+        print(string.format(
+            "[MPT] deleting fence placeable '%s' because its last fence element was selected",
+            tostring(entry.uniqueId)
+        ))
+        return self:deleteSelectedPlaceableFromUI({
+            entry = entry,
+            skipConfirmation = true
+        })
+    end
 
     local changes = self:filterUnsavedPreviewChanges(self:collectUnsavedPreviewChanges(), entry)
     local unsavedCount = #changes.transforms + #changes.metadata + changes.fencePointChangeCount

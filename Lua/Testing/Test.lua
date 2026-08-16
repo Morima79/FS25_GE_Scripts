@@ -2193,6 +2193,18 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
 
         cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
         elementEntry = cache.placeablesCache[4]
+        assertTrue(MPTFenceSegmentEditor.shouldDeleteFencePlaceable(elementEntry, false, "delete"),
+            "A one-segment fence placeable was not routed to complete deletion")
+        assertTrue(not MPTFenceSegmentEditor.shouldDeleteFencePlaceable(elementEntry, false, "insert"),
+            "Fence insertion was routed to complete placeable deletion")
+        assertTrue(not MPTFenceSegmentEditor.shouldDeleteFencePlaceable(elementEntry, true, "delete"),
+            "A husbandry fence was routed to complete owner-placeable deletion")
+        assertTrue(not MPTFenceSegmentEditor.shouldDeleteFencePlaceable({
+            isFence = true,
+            isPreplaced = true,
+            fenceSegments = {{id = "panel"}}
+        }, false, "delete"),
+            "A preplaced fence was routed to unconfirmed complete deletion")
         local lastSeriesPlan, lastSeriesError = MPTFenceSegmentEditor.analyzeDeleteElement(
             filename, elementEntry, false, {1}, "section"
         )
@@ -3505,6 +3517,7 @@ end
 function MPTTest:testPhase4UIModel(toolkit)
     assertTrue(MPTUI ~= nil, "MPTUI is not loaded")
     assertTrue(MPTDialog.CHOICE_LIST_HEIGHT >= 560, "Choice dialogs are still too low")
+    assertTrue(MPTDialog.CHOICE_IMAGE_SIZE >= 512, "Choice store images are rendered below their native FS25 size")
     assertEqual(MPTUI.MOD_EXTRACT_FOLDER_LABEL, "Extracted Mod Folder", "Extracted mod folder is not communicated in the UI")
     assertTrue(MPTUI.BUTTON_GROUP_COLORS.delete ~= nil, "Delete button has no dedicated warning color")
     assertTrue(MPTUI.BUTTON_GROUP_COLORS.fence ~= nil, "Fence editing buttons have no dedicated group color")
@@ -4668,6 +4681,16 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
     poleRotationX, poleRotationY, poleRotationZ = getRotation(rotationPole)
     assertTrue(math.abs(rotationX) < 0.000001 and math.abs(rotationY - math.pi * 0.25) < 0.000001 and math.abs(rotationZ) < 0.000001, "Fence start point did not adopt its preview-local pole orientation")
     assertTrue(math.abs(poleRotationX) < 0.000001 and math.abs(poleRotationY) < 0.000001 and math.abs(poleRotationZ) < 0.000001, "Fence start-point pole retained a duplicate local rotation")
+    rotationPoint.name = "fencePoint_003_end"
+    rotationPoint.beforeSegmentIndex = 2
+    rotationPoint.afterSegmentIndex = nil
+    assertTrue(MPTFencePreview.applyControlPointRotation(rotationNode, rotationPoint, rotationSegments, {
+        panel = {class = "FenceSegment", poles = {{nodePath = "0"}}}
+    }, math.pi * 0.25), "Fence end-point rotation could not be applied")
+    rotationX, rotationY, rotationZ = getRotation(rotationNode)
+    poleRotationX, poleRotationY, poleRotationZ = getRotation(rotationPole)
+    assertTrue(math.abs(rotationX) < 0.000001 and math.abs(rotationY - math.pi * 0.25) < 0.000001 and math.abs(rotationZ) < 0.000001, "Fence end point did not align its gizmo with the incoming segment")
+    assertTrue(math.abs(poleRotationX) < 0.000001 and math.abs(poleRotationY) < 0.000001 and math.abs(poleRotationZ) < 0.000001, "Fence end-point pole retained a duplicate local rotation")
     setTranslation(rotationNode, 4, 5, 6)
     setRotation(rotationNode, 0.2, math.pi * 0.25, -0.3)
     assertEqual(MPTFencePreview.resetControlPointTilts({fenceControlPoints = {{node = rotationNode}}}, false), 1, "Accidental fence-point X/Z rotation was not reset")

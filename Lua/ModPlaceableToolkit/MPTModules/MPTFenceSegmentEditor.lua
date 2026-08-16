@@ -14,6 +14,15 @@ local function getSegmentRoot(entry, auxiliary)
     return entry.key .. (auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment")
 end
 
+function MPTFenceSegmentEditor.shouldDeleteFencePlaceable(entry, auxiliary, operation)
+    return operation == "delete"
+        and auxiliary ~= true
+        and entry ~= nil
+        and entry.isFence == true
+        and entry.isPreplaced ~= true
+        and #(entry.fenceSegments or {}) == 1
+end
+
 local function topologyPositionsMatch(a, b)
     local ax, ay, az = M79Utils.parseVec3(a)
     local bx, by, bz = M79Utils.parseVec3(b)

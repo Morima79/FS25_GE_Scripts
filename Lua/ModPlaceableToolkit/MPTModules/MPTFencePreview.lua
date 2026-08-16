@@ -879,6 +879,7 @@ function MPTFencePreview.applyControlPointRotation(pointNode, point, segments, f
     local pointName = tostring(point.name)
     local inheritsPoleRotation = pointName:match("^fencePoint_%d+_joint$") ~= nil
         or pointName:match("^fencePoint_%d+_start$") ~= nil
+        or pointName:match("^fencePoint_%d+_end$") ~= nil
     setRotation(pointNode, 0, inheritsPoleRotation and rotationY or 0, 0)
     local pole = getChild(pointNode, "pole")
     if pole ~= nil and pole ~= 0 then

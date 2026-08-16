@@ -4,6 +4,9 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-16
 
+- **Changed:** Die Storebild-Vorschau im Gate-Katalog wird mit der nativen FS25-Storebildbreite von 512 Pixeln statt mit höchstens 256 Pixeln gezeichnet.
+- **Fixed:** Der letzte `fencePoint_###_end` eines Zaunabschnitts übernimmt nun wie Start- und Joint-Punkte die lokale Richtung seines angrenzenden Segments. Dadurch ist auch das Transform-Gizmo des Endpunkts korrekt ausgerichtet, ohne den Pole doppelt zu drehen.
+- **Changed:** Wird mit `Delete Segment at Point` das einzige Segment oder Gate eines normalen temporären Fence-Placeables gelöscht, entfernt das Toolkit automatisch das vollständige Placeable über den bestehenden atomaren Backup-, Verifikations- und Preview-Löschpfad. Stall- und echte Preplaced-Placeables behalten ihren Schutz.
 - **Changed:** Der Gate-Dialog zeigt den kurzen ursprünglichen XML-Dateinamen nach dem lokalisierten Anzeigenamen, platziert den Store-Icon-Hinweis als schmale Zeile oberhalb der wieder vollbreiten Listbox und verschiebt die Viewport-Vorschau etwas nach oben.
 - **Fixed:** Der oberhalb der Gate-Liste platzierte Store-Icon-Hinweis verwendet die von seinem vertikalen `UIRowLayoutSizer` verlangte obere Textausrichtung und erzeugt beim Öffnen des Katalogs keine Alignment-Warnung mehr.
 - **Fixed:** Der cyanfarbene Vorschauhintergrund stammte von einer gegenüber der Bildanalyse vertikal gespiegelten DDS-V-Koordinate. Der Overlay-Renderer adressiert nun den tatsächlich neutralen, deckenden RGBA-Texel in der GE-Koordinatenrichtung.

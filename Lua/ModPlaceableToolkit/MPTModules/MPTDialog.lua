@@ -16,7 +16,7 @@ MPTDialog.BUTTON_GAP = 10
 MPTDialog.LINE_HEIGHT = 18
 MPTDialog.WINDOW_VERTICAL_OVERHEAD = 90
 MPTDialog.CHOICE_LIST_HEIGHT = 560
-MPTDialog.CHOICE_IMAGE_SIZE = 180
+MPTDialog.CHOICE_IMAGE_SIZE = 512
 MPTDialog.CHOICE_IMAGE_GAP = 10
 MPTDialog.offsetX = nil
 MPTDialog.offsetY = nil
@@ -151,7 +151,9 @@ local function createChoiceImagePreview(filename)
         local screenHeight = tonumber(g_screenHeight) or 1080
         if screenWidth <= 0 then screenWidth = 1920 end
         if screenHeight <= 0 then screenHeight = 1080 end
-        local sizePixels = math.min(256, math.max(160, screenHeight * 0.22))
+        -- FS25 store images are normally 512 x 512 pixels. Render them at
+        -- their native width instead of shrinking them to at most 256 pixels.
+        local sizePixels = MPTDialog.CHOICE_IMAGE_SIZE
         local width = sizePixels / screenWidth
         local height = width
         local x = 1 - width - 0.02
