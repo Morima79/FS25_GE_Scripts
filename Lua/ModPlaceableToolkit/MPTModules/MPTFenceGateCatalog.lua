@@ -236,6 +236,9 @@ local function addFenceFile(result, seen, candidate, currentXml)
     end
     local storeData = getInheritedStoreData(xmlId, candidate.resolvedFilename, candidate)
     local fenceName = getDisplayName(storeData, candidate.resolvedFilename, candidate.modName)
+    local fenceFilename = M79Utils.normalizeSlashes(candidate.resolvedFilename):match("([^/]+)%.xml$")
+        or M79Utils.normalizeSlashes(candidate.resolvedFilename):match("([^/]+)$")
+        or "Fence"
     local imageFilename = getImageFilename(storeData, candidate)
     local isCurrent = normalizedKey(candidate.resolvedFilename) == normalizedKey(currentXml)
     local segmentIndex = 0
@@ -253,6 +256,7 @@ local function addFenceFile(result, seen, candidate, currentXml)
                         id = id,
                         length = length,
                         fenceName = fenceName,
+                        fenceFilename = fenceFilename,
                         origin = origin,
                         currentDesign = isCurrent,
                         resolvedFilename = candidate.resolvedFilename,
@@ -260,7 +264,14 @@ local function addFenceFile(result, seen, candidate, currentXml)
                         sourceType = candidate.sourceType,
                         modName = candidate.modName,
                         imageFilename = imageFilename,
-                        label = string.format("[%s] %s (%.2f m) - %s", origin, id, length, fenceName)
+                        label = string.format(
+                            "[%s] %s (%.2f m) - %s [%s]",
+                            origin,
+                            id,
+                            length,
+                            fenceName,
+                            fenceFilename
+                        )
                     })
                 end
             end

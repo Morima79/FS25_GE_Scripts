@@ -201,7 +201,7 @@ Abnahme:
 
 ### 9. Tor-Auswahldialog lesbarer machen
 
-Status: Basegame-Namen und Storebilder real bestätigt; GE-Nachtest für Hintergrund, Layout und erneutes Öffnen offen.
+Status: Abgeschlossen; Namen, Storebilder, neutraler Hintergrund, Layout und warnungsfreies erneutes Öffnen im GE real bestätigt.
 
 - [x] Die Listenhöhe von derzeit 280 Pixeln auf mindestens 560 Pixel erhöhen oder
   dynamisch an die verfügbare Fensterhöhe anpassen.
@@ -209,7 +209,8 @@ Status: Basegame-Namen und Storebilder real bestätigt; GE-Nachtest für Hinterg
   auflösen; nur bei fehlender Lokalisierung auf einen technischen Namen
   zurückfallen.
 - [x] Pro Eintrag weiterhin Herkunft, Gate-ID, Breite und Zaunname eindeutig
-  anzeigen.
+  anzeigen; nach dem lokalisierten Anzeigenamen zusätzlich den kurzen ursprünglichen
+  XML-Dateinamen in eckigen Klammern ergänzen.
 - [x] Das Store-Icon des ausgewählten Zauns anzeigen. PNG- und DDS-Quellen ohne
   externen Prozess über denselben nativen GE-Renderer im Viewport darstellen. Einen
   weissen Hintergrund mit dunklem Rahmen verwenden, Mod- oder Map-Dateien nicht
@@ -218,6 +219,9 @@ Status: Basegame-Namen und Storebilder real bestätigt; GE-Nachtest für Hinterg
   gelieferten Textur zeichnen, weil `drawFilledRect` im GE-Draw-Listener keine
   sichtbare Fläche erzeugte. Den nicht auflösbaren Spielpfad
   `dataS/menu/base/graph_pixel.png` nicht laden.
+- [x] Die DDS-V-Koordinate an die vertikale GE-Ausrichtung anpassen, den Icon-Hinweis
+  als schmale Zeile oberhalb der vollbreiten Listbox platzieren und die Vorschau im
+  Viewport etwas nach oben verschieben.
 - [x] Relative Store-Icon-Pfade gegen den Ordner der jeweiligen Fence-XML auflösen,
   damit nicht nur das Icon des aktuellen Zauns,
   sondern auch Basegame-, Map- und Mod-Icons den gemeinsamen Renderer erreichen.

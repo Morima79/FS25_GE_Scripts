@@ -121,8 +121,9 @@ local function createSolidColorOverlay(red, green, blue, alpha)
     )
     local overlay = createImageOverlay(filename)
     if overlay == nil or overlay == 0 then return nil end
-    -- Stretch one neutral, opaque RGBA texel from the bundled editor texture.
-    local texelU, texelV = 0.5859375, 0.9453125
+    -- GE uses the DDS V axis bottom-up. This addresses the neutral, opaque
+    -- texel at image coordinate 37/60 instead of the cyan texel at 37/3.
+    local texelU, texelV = 0.5859375, 0.0546875
     setOverlayUVs(overlay, texelU, texelV, texelU, texelV, texelU, texelV, texelU, texelV)
     setOverlayColor(overlay, red, green, blue, alpha)
     return overlay
@@ -154,7 +155,7 @@ local function createChoiceImagePreview(filename)
         local width = sizePixels / screenWidth
         local height = width
         local x = 1 - width - 0.02
-        local y = 1 - height - 0.05
+        local y = 1 - height - 0.02
         local borderX = 8 / screenWidth
         local borderY = 8 / screenHeight
         local paddingX = 4 / screenWidth
@@ -522,19 +523,17 @@ function MPTDialog.showChoice(title, text, choices, callback, selectText, cancel
             break
         end
     end
-    local choiceSizer = UIColumnLayoutSizer.new()
+    local choiceSizer = UIRowLayoutSizer.new()
     UIPanel.new(rows, choiceSizer, -1, -1, MPTDialog.TEXT_WIDTH, -1,
         BorderDirection.ALL, MPTDialog.CONTENT_PADDING, 1)
     local imageHint = nil
-    local listWidth = MPTDialog.TEXT_WIDTH
     if hasChoiceImages then
         imageHint = UILabel.new(choiceSizer, "Store icon is shown in the viewport.", true,
-            TextAlignment.CENTER, VerticalAlignment.CENTER, -1, -1,
-            MPTDialog.CHOICE_IMAGE_SIZE, MPTDialog.CHOICE_IMAGE_SIZE,
-            BorderDirection.RIGHT, MPTDialog.CHOICE_IMAGE_GAP)
-        listWidth = MPTDialog.TEXT_WIDTH - MPTDialog.CHOICE_IMAGE_SIZE - MPTDialog.CHOICE_IMAGE_GAP
+            TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1,
+            MPTDialog.TEXT_WIDTH, MPTDialog.LINE_HEIGHT,
+            BorderDirection.BOTTOM, MPTDialog.CHOICE_IMAGE_GAP)
     end
-    local list = UIList.new(choiceSizer, -1, -1, listWidth, MPTDialog.CHOICE_LIST_HEIGHT)
+    local list = UIList.new(choiceSizer, -1, -1, MPTDialog.TEXT_WIDTH, MPTDialog.CHOICE_LIST_HEIGHT)
     for _, choice in ipairs(choices) do
         list:appendItem(tostring(choice.label or choice))
     end
