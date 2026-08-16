@@ -67,4 +67,23 @@ Beschreibung des Skripts `PowerShell/Commands/Invoke-FS25TestRunner.ps1`
 
 ## Mod Zip Datei erstellen
 
-Beschreibung des Skripts `PowerShell/Helpers/New-FS25ModPackage.ps1`
+Skript: `PowerShell/Helpers/New-FS25ModPackage.ps1`
+
+Das Skript erstellt aus einem FS25-`mod`-Ordner ein ZIP-Paket und optional eine
+SHA-256-Datei. Mit `-Force` werden vorhandene Ausgabedateien erst ersetzt,
+nachdem das neue ZIP vollständig erstellt wurde. Ein Fehler beim Lesen oder
+Packen lässt das bisherige Paket und dessen Prüfsumme unverändert. Wird nach
+einem früheren Prüfsummenlauf bewusst ohne `-CreateChecksum` neu paketiert,
+wird die dadurch veraltete Prüfsumme erst nach erfolgreichem ZIP-Austausch
+entfernt.
+
+## ModPlaceableToolkit-Prefab erstellen
+
+Skript: `PowerShell/Helpers/New-ModPlaceableToolkitPrefab.ps1`
+
+Der Prefab-Helfer validiert `prefabDesc.xml`, die vom Hauptskript geladenen
+Module und die vollständige Release-Allowlist. Anschliessend vergleicht er die
+Dateigrössen und SHA-256-Inhalte im temporären ZIP mit den Quelldateien. Erst
+nach erfolgreicher Verifikation werden ein vorhandenes ZIP und die optionale
+Prüfsumme atomar ersetzt. Bei einem Fehler bleiben die bisherigen Artefakte
+erhalten.

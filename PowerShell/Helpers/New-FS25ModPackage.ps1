@@ -1,4 +1,6 @@
-﻿[CmdletBinding()]
+﻿#requires -Version 5.1
+
+[CmdletBinding()]
 param(
   [Parameter()]
   [ValidateNotNullOrEmpty()]
@@ -68,7 +70,40 @@ function Get-RelativeArchivePath {
   return $relativePath.Replace('\', '/')
 }
 
+function Install-FileAtomically {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory)]
+    [string] $SourcePath,
+
+    [Parameter(Mandatory)]
+    [string] $DestinationPath
+  )
+
+  if (Test-Path -LiteralPath $DestinationPath -PathType Container) {
+    throw "Der Ausgabepfad verweist auf einen Ordner: '$DestinationPath'"
+  }
+
+  if (Test-Path -LiteralPath $DestinationPath -PathType Leaf) {
+    $replacementBackupPath = Join-Path `
+      -Path ([System.IO.Path]::GetDirectoryName($DestinationPath)) `
+      -ChildPath ('.{0}.{1}.bak' -f [System.IO.Path]::GetFileName($DestinationPath), [guid]::NewGuid().ToString('N'))
+    try {
+      [System.IO.File]::Replace($SourcePath, $DestinationPath, $replacementBackupPath, $true)
+    }
+    finally {
+      if (Test-Path -LiteralPath $replacementBackupPath -PathType Leaf) {
+        Remove-Item -LiteralPath $replacementBackupPath -Force
+      }
+    }
+  }
+  else {
+    Move-Item -LiteralPath $SourcePath -Destination $DestinationPath
+  }
+}
+
 $temporaryZipPath = $null
+$temporaryChecksumPath = $null
 
 try {
   $scriptDirectory = Split-Path -Parent $PSCommandPath
@@ -110,19 +145,29 @@ try {
 
   $packageName = $projectDirectory.Name
   $zipPath = Join-Path -Path $resolvedOutputPath -ChildPath "$packageName.zip"
-  $temporaryZipPath = "$zipPath.tmp"
+  $checksumPath = "$zipPath.sha256"
 
   if (Test-Path -LiteralPath $zipPath -PathType Leaf) {
     if (-not $Force) {
       throw "Die ZIP-Datei existiert bereits: '$zipPath'. Verwende -Force zum Überschreiben."
     }
-
-    Remove-Item -LiteralPath $zipPath -Force
   }
 
-  if (Test-Path -LiteralPath $temporaryZipPath -PathType Leaf) {
-    Remove-Item -LiteralPath $temporaryZipPath -Force
+  if ((Test-Path -LiteralPath $checksumPath -PathType Leaf) -and -not $Force) {
+    throw "Die Prüfsummendatei existiert bereits: '$checksumPath'. Verwende -Force zum Überschreiben."
   }
+
+  if (Test-Path -LiteralPath $zipPath -PathType Container) {
+    throw "Der ZIP-Ausgabepfad verweist auf einen Ordner: '$zipPath'"
+  }
+
+  if (Test-Path -LiteralPath $checksumPath -PathType Container) {
+    throw "Der Prüfsummenpfad verweist auf einen Ordner: '$checksumPath'"
+  }
+
+  $temporaryZipPath = Join-Path $resolvedOutputPath (
+    '.{0}.{1}.tmp' -f [System.IO.Path]::GetFileName($zipPath), [guid]::NewGuid().ToString('N')
+  )
 
   Add-Type -AssemblyName System.IO.Compression
   Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -174,7 +219,25 @@ try {
     }
   }
 
-  Move-Item -LiteralPath $temporaryZipPath -Destination $zipPath
+  if ($CreateChecksum) {
+    $hash = Get-FileHash -LiteralPath $temporaryZipPath -Algorithm SHA256
+    $checksumContent = '{0} *{1}' -f $hash.Hash.ToLowerInvariant(), [System.IO.Path]::GetFileName($zipPath)
+    $temporaryChecksumPath = Join-Path $resolvedOutputPath (
+      '.{0}.{1}.tmp' -f [System.IO.Path]::GetFileName($checksumPath), [guid]::NewGuid().ToString('N')
+    )
+    Set-Content -LiteralPath $temporaryChecksumPath -Value $checksumContent -Encoding ascii
+  }
+
+  Install-FileAtomically -SourcePath $temporaryZipPath -DestinationPath $zipPath
+  $temporaryZipPath = $null
+
+  if ($CreateChecksum) {
+    Install-FileAtomically -SourcePath $temporaryChecksumPath -DestinationPath $checksumPath
+    $temporaryChecksumPath = $null
+  }
+  elseif (Test-Path -LiteralPath $checksumPath -PathType Leaf) {
+    Remove-Item -LiteralPath $checksumPath -Force
+  }
 
   $zipFile = Get-Item -LiteralPath $zipPath
 
@@ -187,12 +250,6 @@ try {
   Write-Host "Dateien:   $($files.Count)"
 
   if ($CreateChecksum) {
-    $hash = Get-FileHash -LiteralPath $zipPath -Algorithm SHA256
-    $checksumPath = "$zipPath.sha256"
-
-    $checksumContent = '{0} *{1}' -f $hash.Hash.ToLowerInvariant(), $zipFile.Name
-    Set-Content -LiteralPath $checksumPath -Value $checksumContent -Encoding ascii
-
     Write-Host "SHA-256:   $checksumPath"
   }
 
@@ -201,6 +258,10 @@ try {
 catch {
   if ($temporaryZipPath -and (Test-Path -LiteralPath $temporaryZipPath -PathType Leaf)) {
     Remove-Item -LiteralPath $temporaryZipPath -Force -ErrorAction SilentlyContinue
+  }
+
+  if ($temporaryChecksumPath -and (Test-Path -LiteralPath $temporaryChecksumPath -PathType Leaf)) {
+    Remove-Item -LiteralPath $temporaryChecksumPath -Force -ErrorAction SilentlyContinue
   }
 
   Write-Error $_

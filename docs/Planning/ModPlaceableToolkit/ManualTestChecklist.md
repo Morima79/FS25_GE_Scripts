@@ -1862,7 +1862,7 @@ Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 Ergebnis:
 
 - Bestanden. Tree-Aufbau, Preview-Index-Aktualisierung, zugeklappte Fence-/Stall-Nodes und der dateilose Preplaced-Reload wurden im GIANTS Editor bestätigt. Der GE-Smoke-Test endete mit `39 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
-- Abschliessende Optimierungsprüfung vom 2026-08-16 auf Funktionsstand `16f2045`: Der letzte reale Reload meldete `387 geladen, 1 vorhanden, 0 fehlgeschlagen`; der folgende Smoke-Abschnitt enthielt keine neue Lua-, XML-, Overlay- oder Layoutproblemzeile. Der Referenzcheck bestand mit `308` öffentlichen Funktionen, `7` expliziten dynamischen Callbacks und `10` expliziten Testexporten. Alle `8` PowerShell-Dateien sowie die Repository-XML wurden erfolgreich geparst; `git diff --check` blieb sauber. Es war keine weitere Codekorrektur erforderlich.
+- T73-Abschlussprüfung vom 2026-08-16 auf Funktionsstand `16f2045`: Der letzte reale Reload meldete `387 geladen, 1 vorhanden, 0 fehlgeschlagen`; der folgende Smoke-Abschnitt enthielt keine neue Lua-, XML-, Overlay- oder Layoutproblemzeile. Der Referenzcheck bestand mit `308` öffentlichen Funktionen, `7` expliziten dynamischen Callbacks und `10` expliziten Testexporten. Alle `8` PowerShell-Dateien sowie die Repository-XML wurden erfolgreich geparst; `git diff --check` blieb sauber. Es war keine weitere Lua-Codekorrektur erforderlich. Die anschliessende repositoryweite Sourcecode-Prüfung ist separat in `SourceCodeReview.md` dokumentiert.
 
 ________________________________________________________________________________
 

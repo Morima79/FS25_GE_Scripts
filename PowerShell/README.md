@@ -16,3 +16,10 @@ Pfad aufgerufen, zum Beispiel:
   -DependencyFolderPath 'D:\FS25\mods' `
   -OutputFolderPath 'D:\FS25\modsExtracted'
 ```
+
+Die beiden Pakethelfer `New-FS25ModPackage.ps1` und
+`New-ModPlaceableToolkitPrefab.ps1` erstellen ZIP und optionale SHA-256-Datei
+zuerst vollständig unter eindeutigen temporären Namen. Ein mit `-Force` zu
+ersetzendes Paket wird erst nach erfolgreichem Aufbau und erfolgreicher
+Verifikation atomar ausgetauscht. Scheitert das Lesen, Packen oder Prüfen,
+bleiben vorhandenes ZIP und vorhandene Prüfsumme unverändert.
