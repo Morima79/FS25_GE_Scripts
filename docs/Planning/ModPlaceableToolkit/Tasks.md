@@ -15,9 +15,9 @@ Verhalten im GIANTS Editor muss bei der Umsetzung erneut geprüft werden.
 | Auswahl und Tree | Stabile fachliche Schlüssel, gezielte Fence-Unterbaum-Aktualisierung und Abbruch veralteter Auswahlaufträge sind umgesetzt. | Gemeinsam in T68-T71 im realen GE abnehmen. |
 | `Insert New Fence Section` | Preview-Modell, Runtime-Zuordnung und Abschnittsauswahl werden nach dem partiellen Neuaufbau ausdrücklich wiederhergestellt. | Sichtbarkeit, Auswahl, Save und Reload in T68-T71 bestätigen. |
 | `Insert Gate at Point` | Der vollständige Tree-Neuaufbau wurde durch gezielte Aktualisierung der betroffenen und gegebenenfalls neu erzeugten Einträge ersetzt. | Aktuelle und fremde Gates sowie Auswahl in T68-T71 bestätigen. |
-| Gate löschen | Das Gate-Segment wird atomar entfernt und der getrennte Rest korrekt als neuer Zaunabschnitt erkannt. | Die beim Gate-Einfügen verkürzte normale Segmentseite bis zur gegenüberliegenden Gate-Position verlängern, sodass keine Lücke und kein zusätzlicher Zaunabschnitt entstehen. |
-| Tor-Auswahldialog | PNG und DDS laufen durch denselben Renderer, aber der Hintergrundpfad `dataS/menu/base/graph_pixel.png` ist im GE ungültig. Beim erneuten Öffnen wird `isVisible` ausserdem mit der falschen Signatur aufgerufen. | Für alle Katalogquellen das jeweils selektierte Icon mit weissem Hintergrund und dunklem Rahmen ohne Logfehler anzeigen. |
-| Fencepoint-Koordinaten | Der Startpunkt einer Serie ist Kind des bereits positionierten Serien-Roots und zeigt deshalb lokal `0/0/0`; die Modellposition steckt nur intern beziehungsweise in Benutzerattributen. | Die massgebende Zaunposition sichtbar und direkt kopierbar/editierbar machen, damit Punkte verschiedener Abschnitte exakt aufeinander ausgerichtet werden können. |
+| Gate löschen | Die eindeutig angrenzende, zuvor verkürzte Segmentseite wird beim Entfernen des Gates atomar bis zur gegenüberliegenden Gate-Position verlängert; ein Fixture für Segmentanzahl und Koordinaten ist ergänzt. | Fixture und realen GE-Lauf ausführen und bestätigen, dass keine Lücke und kein zusätzlicher Zaunabschnitt entstehen. |
+| Tor-Auswahldialog | Basegame-Texte werden über eine eigene Spiel-I18N aufgelöst, fehlende PNGs auf vorhandene DDS-Dateien abgebildet und Hintergrund sowie Rahmen mit nativen Editor-Overlays gezeichnet. `parentFile`-Ketten samt `attributes.set` und relative Icons bleiben unterstützt; ein altes Choice-Fenster wird ohne `isVisible` geschlossen. | Icon-Wechsel, sichtbaren Hintergrund und lesbare Namen für Current fence, Basegame, Map und Mod sowie fehlerfreies erneutes Öffnen im GE bestätigen. |
+| Fencepoint-Koordinaten | Der fehlerhafte `fencePointCoordinates`-Versuch wurde nach 29 falschen Änderungen und starkem Ruckeln zurückgenommen; Punkte verwenden wieder den stabilen serienlokalen Transformpfad. | Eine neue Lösung für direkt kopierbare Modellkoordinaten getrennt entwerfen, ohne Hierarchie, Änderungserkennung oder GE-Leistung zu verändern. |
 
 ## Priorität 0 – Fehler und gemeinsame Grundlagen
 
@@ -201,7 +201,7 @@ Abnahme:
 
 ### 9. Tor-Auswahldialog lesbarer machen
 
-Status: Laufzeit-Nachtest fehlgeschlagen; Hintergrundpfad, Icon-Wechsel und erneutes Öffnen korrigieren.
+Status: statisch korrigiert und durch Fixture ergänzt; GE-Nachtest für Hintergrund, Icon-Wechsel und erneutes Öffnen offen.
 
 - [x] Die Listenhöhe von derzeit 280 Pixeln auf mindestens 560 Pixel erhöhen oder
   dynamisch an die verfügbare Fensterhöhe anpassen.
@@ -214,12 +214,20 @@ Status: Laufzeit-Nachtest fehlgeschlagen; Hintergrundpfad, Icon-Wechsel und erne
   externen Prozess über denselben nativen GE-Renderer im Viewport darstellen. Einen
   weissen Hintergrund mit dunklem Rahmen verwenden, Mod- oder Map-Dateien nicht
   verändern und fehlerhafte Bildladeversuche vermeiden.
-- [ ] Einen in GE tatsächlich auflösbaren neutralen Hintergrund verwenden; der
-  Spielpfad `dataS/menu/base/graph_pixel.png` erzeugt wiederholte Ladefehler.
-- [ ] Beim Listenwechsel sicherstellen, dass nicht nur das Icon des aktuellen Zauns,
+- [x] Hintergrund und Rahmen mit nativen Overlays aus einer mit dem Editor
+  gelieferten Textur zeichnen, weil `drawFilledRect` im GE-Draw-Listener keine
+  sichtbare Fläche erzeugte. Den nicht auflösbaren Spielpfad
+  `dataS/menu/base/graph_pixel.png` nicht laden.
+- [x] Relative Store-Icon-Pfade gegen den Ordner der jeweiligen Fence-XML auflösen,
+  damit nicht nur das Icon des aktuellen Zauns,
   sondern auch Basegame-, Map- und Mod-Icons den gemeinsamen Renderer erreichen.
-- [ ] Die Sichtbarkeitsprüfung des bereits geöffneten Choice-Fensters an die echte
-  GE-Signatur anpassen oder ohne den fehlerhaften `isVisible`-Aufruf lösen.
+- [x] Die Basegame-Lokalisierung getrennt von `g_i18n` laden und eine in der XML
+  referenzierte, aber nicht installierte PNG auf die vorhandene kompilierte DDS
+  desselben Namens abbilden.
+- [x] `parentFile`-Ketten ohne den in GE fehlerhaften allgemeinen
+  XML-Inheritance-Pfad verfolgen und geerbte Store-Namen sowie Store-Icons lesen.
+- [x] Ein bereits geöffnetes Choice-Fenster ohne den fehlerhaften `isVisible`-Aufruf
+  schliessen.
 
 Abnahme:
 

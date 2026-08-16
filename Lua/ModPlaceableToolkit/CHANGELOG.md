@@ -2,6 +2,19 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-16
+
+- **Fixed:** Beim Löschen eines eingefügten Gates wird die eindeutig angrenzende, zuvor verkürzte normale Segmentseite in derselben atomaren Transaktion bis zur gegenüberliegenden Gate-Position verlängert. Dadurch bleiben weder eine Lücke noch ein künstlich getrennter Zaunabschnitt zurück.
+- **Fixed:** Der Gate-Auswahldialog zeichnet weissen Hintergrund und dunklen Rahmen mit zwei nativen Overlays aus einer mit dem Editor gelieferten Textur. Damit ist die Fläche auch im GE-Draw-Listener sichtbar und benötigt weder das dort wirkungslose `drawFilledRect` noch den nicht auflösbaren Pfad `dataS/menu/base/graph_pixel.png`. Ein bereits offenes Choice-Fenster wird ohne den fehlerhaften `isVisible`-Aufruf geschlossen.
+- **Fixed:** Der Gate-Katalog folgt `parentFile`-Ketten und berücksichtigt deren `attributes.set`, um geerbte beziehungsweise überschriebene Store-Namen und Store-Icons zu lesen. Für Basegame-Namen lädt er die Spiel-Lokalisierung einmalig in eine eigene I18N-Instanz, weil `g_i18n` im Editor diese Texte nicht enthält. Relative Icon-Pfade werden gegen die XML aufgelöst, in der das Icon tatsächlich definiert ist; verweist eine Basegame-XML auf eine nicht installierte PNG, wird die vorhandene kompilierte DDS-Datei desselben Namens verwendet.
+- **Fixed:** Der experimentelle `fencePointCoordinates`-Root wurde zurückgenommen. Er meldete im realen GE 29 unveränderte Fencepoints als geändert und verursachte bei aktiver Auswahl einen trägen, ruckelnden Editor. Fencepoints verwenden wieder den stabilen serienlokalen Transformpfad; eine sichere direkt kopierbare Modellkoordinate bleibt offen.
+- **Changed:** `Delete Segment at Point` speichert offene Änderungen desselben Zauns wie die übrigen Strukturaktionen automatisch über den atomaren Backup-Pfad und blockiert den Arbeitsablauf nicht mehr mit einer manuellen Save-or-discard-Aufforderung.
+- **Fixed:** Der zusätzliche Koordinaten-Testcode überschritt das GE-Lua-Limit von 200 lokalen Registern und verhinderte das Kompilieren von `Test.lua`. Die Erweiterung wurde entfernt; der statische Referenzcheck schützt die betroffene grosse Testfunktion nun vor einer erneuten Überschreitung.
+- **Added:** Gate-Fixtures prüfen das Schliessen der Gate-Lücke sowie geerbte Store-Namen und die Auflösung eines relativen PNG-Verweises auf die vorhandene kompilierte DDS-Datei.
+- **Changed:** Der korrigierte vollständige GE-Smoke-Test wurde mit `37 bestanden, 0 fehlgeschlagen, 0 übersprungen` bestätigt. Alle Zaunbearbeitungs-Buttons funktionierten im manuellen Lauf einwandfrei; die erneute Sichtprüfung der nach diesem Lauf weiter korrigierten Basegame-Namen, Icons und Bildhintergründe bleibt offen.
+- **Fixed:** Der reale Nachtest zeigt die Basegame-Storebilder nun im Gate-Dialog. Der zunächst weiterhin rote Hintergrund stammte vom roten Ein-Kanal-Format der verwendeten Editor-Textur; Hintergrund und Rahmen verwenden deshalb einen neutralen deckenden Texel der gebündelten RGBA-Textur. Die Vorschau setzt ihre Höhe wie gewünscht direkt auf ihre Breite. Die Namensauflösung bleibt trotz sichtbarer Bilder offen.
+- **Changed:** Auch der nach der DDS- und Overlay-Nacharbeit ausgeführte GE-Smoke-Test bestand mit `37 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+
 ## 2026-08-15
 
 - **Fixed:** Der Store-Icon-Wechsel liest die aktuelle Gate-Auswahl direkt aus der GE-Liste, statt einen nicht dokumentierten Callback-Parameter als Index zu behandeln.

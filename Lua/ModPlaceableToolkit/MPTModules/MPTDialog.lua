@@ -109,28 +109,39 @@ local function canOfferChoiceImage(filename)
         and type(addDrawListener) == "function"
 end
 
+local function createSolidColorOverlay(red, green, blue, alpha)
+    if type(createImageOverlay) ~= "function"
+        or type(setOverlayUVs) ~= "function"
+        or type(setOverlayColor) ~= "function"
+        or type(getEditorDirectory) ~= "function" then
+        return nil
+    end
+    local filename = M79Utils.normalizeSlashes(
+        getEditorDirectory() .. "/shared/blueNoise/ldr_rgba_64x64.dds"
+    )
+    local overlay = createImageOverlay(filename)
+    if overlay == nil or overlay == 0 then return nil end
+    -- Stretch one neutral, opaque RGBA texel from the bundled editor texture.
+    local texelU, texelV = 0.5859375, 0.9453125
+    setOverlayUVs(overlay, texelU, texelV, texelU, texelV, texelU, texelV, texelU, texelV)
+    setOverlayColor(overlay, red, green, blue, alpha)
+    return overlay
+end
+
+local function deleteOverlay(overlay)
+    if overlay ~= nil and overlay ~= 0 then delete(overlay) end
+end
+
 local function createChoiceImagePreview(filename)
     if not canOfferChoiceImage(filename) then return nil end
     local overlay = createImageOverlay(M79Utils.normalizeSlashes(filename))
     if overlay == nil or overlay == 0 then return nil end
 
-    local function createBackgroundOverlay(red, green, blue, alpha)
-        if type(setOverlayColor) ~= "function" then
-            return nil
-        end
-        -- GIANTS uses this neutral pixel texture for tinted debug overlays.
-        -- Unlike the old single-red-channel noise texture it stays truly white.
-        local background = createImageOverlay("dataS/menu/base/graph_pixel.png")
-        if background == nil or background == 0 then return nil end
-        setOverlayColor(background, red, green, blue, alpha)
-        return background
-    end
-
     MPTDialog.choicePreviewIndex = MPTDialog.choicePreviewIndex + 1
     local state = {
         overlay = overlay,
-        borderOverlay = createBackgroundOverlay(0.05, 0.05, 0.05, 0.95),
-        backgroundOverlay = createBackgroundOverlay(1, 1, 1, 1),
+        backgroundOverlay = createSolidColorOverlay(1, 1, 1, 1),
+        borderOverlay = createSolidColorOverlay(0.05, 0.05, 0.05, 0.95),
         listener = nil
     }
     state.draw = function(self)
@@ -141,7 +152,7 @@ local function createChoiceImagePreview(filename)
         if screenHeight <= 0 then screenHeight = 1080 end
         local sizePixels = math.min(256, math.max(160, screenHeight * 0.22))
         local width = sizePixels / screenWidth
-        local height = sizePixels / screenHeight
+        local height = width
         local x = 1 - width - 0.02
         local y = 1 - height - 0.05
         local borderX = 8 / screenWidth
@@ -164,9 +175,9 @@ local function createChoiceImagePreview(filename)
         state.draw
     )
     if state.listener == nil then
-        delete(overlay)
-        if state.backgroundOverlay ~= nil then delete(state.backgroundOverlay) end
-        if state.borderOverlay ~= nil then delete(state.borderOverlay) end
+        deleteOverlay(state.borderOverlay)
+        deleteOverlay(state.backgroundOverlay)
+        deleteOverlay(state.overlay)
         return nil
     end
     return state
@@ -178,18 +189,12 @@ local function deleteChoiceImagePreview(state)
         removeDrawListener(state.listener)
         state.listener = nil
     end
-    if state.overlay ~= nil and state.overlay ~= 0 then
-        delete(state.overlay)
-        state.overlay = nil
-    end
-    if state.backgroundOverlay ~= nil and state.backgroundOverlay ~= 0 then
-        delete(state.backgroundOverlay)
-        state.backgroundOverlay = nil
-    end
-    if state.borderOverlay ~= nil and state.borderOverlay ~= 0 then
-        delete(state.borderOverlay)
-        state.borderOverlay = nil
-    end
+    deleteOverlay(state.borderOverlay)
+    deleteOverlay(state.backgroundOverlay)
+    deleteOverlay(state.overlay)
+    state.borderOverlay = nil
+    state.backgroundOverlay = nil
+    state.overlay = nil
 end
 
 local function getAnchorGeometry()
@@ -485,7 +490,7 @@ end
 function MPTDialog.showChoice(title, text, choices, callback, selectText, cancelText, windowX, windowY)
     assert(type(choices) == "table")
     assert(callback == nil or type(callback) == "function")
-    if MPTDialog.activeChoiceWindow ~= nil and MPTDialog.activeChoiceWindow:isVisible() then
+    if MPTDialog.activeChoiceWindow ~= nil then
         MPTDialog.activeChoiceWindow:close()
     end
     MPTDialog.activeChoiceWindow = nil

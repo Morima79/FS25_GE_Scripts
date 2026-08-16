@@ -1,11 +1,18 @@
 ﻿[CmdletBinding()]
 param(
-  [string]$ToolkitPath = (Join-Path $PSScriptRoot "..\..\Lua\ModPlaceableToolkit"),
-  [string]$ReferenceRoot = (Join-Path $PSScriptRoot "..\..\Lua")
+  [string]$ToolkitPath,
+  [string]$ReferenceRoot
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+
+if ([string]::IsNullOrWhiteSpace($ToolkitPath)) {
+  $ToolkitPath = Join-Path $PSScriptRoot "..\..\Lua\ModPlaceableToolkit"
+}
+if ([string]::IsNullOrWhiteSpace($ReferenceRoot)) {
+  $ReferenceRoot = Join-Path $PSScriptRoot "..\..\Lua"
+}
 
 # These functions are invoked by GE listeners or UI callbacks. Keep this list
 # explicit so a dynamic entry point is never mistaken for dead public code.
@@ -67,6 +74,30 @@ $resolvedToolkitPath = (Resolve-Path -LiteralPath $ToolkitPath).Path
 $resolvedReferenceRoot = (Resolve-Path -LiteralPath $ReferenceRoot).Path
 $definitionFiles = @(Get-ChildItem -LiteralPath $resolvedToolkitPath -Recurse -File -Filter "*.lua")
 $referenceFiles = @(Get-ChildItem -LiteralPath $resolvedReferenceRoot -Recurse -File -Filter "*.lua")
+
+$smokeTestPath = Join-Path $resolvedReferenceRoot "Testing\Test.lua"
+if (Test-Path -LiteralPath $smokeTestPath) {
+  $smokeTestCode = Remove-LuaNonCode -Content (Get-Content -Raw -LiteralPath $smokeTestPath)
+  $largeTestStart = $smokeTestCode.IndexOf("function MPTTest:testFenceControlPointModel")
+  $largeTestEnd = if ($largeTestStart -ge 0) {
+    $smokeTestCode.IndexOf("function MPTTest:testAppDataFolderCleanup", $largeTestStart)
+  }
+  else {
+    -1
+  }
+  if ($largeTestStart -lt 0 -or $largeTestEnd -lt 0) {
+    throw "Could not locate the fence control-point smoke-test boundaries in '$smokeTestPath'."
+  }
+  $largeTestCode = $smokeTestCode.Substring($largeTestStart, $largeTestEnd - $largeTestStart)
+  $localDeclarationPattern = [regex]'(?m)^\s*local\s+(?!function\b)(?<names>[A-Za-z_][A-Za-z0-9_]*(?:\s*,\s*[A-Za-z_][A-Za-z0-9_]*)*)\s*(?:=|$)'
+  $localDeclarationCount = 0
+  foreach ($match in $localDeclarationPattern.Matches($largeTestCode)) {
+    $localDeclarationCount += @($match.Groups['names'].Value -split ',').Count
+  }
+  if ($localDeclarationCount -gt 197) {
+    throw "Fence control-point smoke test declares $localDeclarationCount local variables. Split the function before GE's Lua compiler exceeds its 200-register limit."
+  }
+}
 
 if ($definitionFiles.Count -eq 0) {
   throw "No Lua files found below '$resolvedToolkitPath'."

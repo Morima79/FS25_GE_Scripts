@@ -2689,77 +2689,35 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
     local pointBeforeSegmentIndex = point ~= nil and point.beforeSegmentIndex or nil
     local pointAfterSegmentIndex = point ~= nil and point.afterSegmentIndex or nil
 
-    local deleteTargetPoints = {}
-    if selectedPoint and point ~= nil then
-        deleteTargetPoints[point] = true
-    elseif selectedGate and gateSegmentIndex ~= nil then
-        for _, candidate in ipairs(points or {}) do
-            if candidate.gateSegmentIndex == gateSegmentIndex then
-                deleteTargetPoints[candidate] = true
-            end
-        end
-    elseif selectedSeries and seriesIndex ~= nil then
-        for _, candidate in ipairs(points or {}) do
-            if candidate.seriesIndex == seriesIndex then
-                deleteTargetPoints[candidate] = true
-            end
-        end
-    end
-
-    local function hasFenceChangesOutsideDeleteTarget(changesToCheck)
-        for _, group in ipairs(changesToCheck.pendingFenceGroups or {}) do
-            for _, changedPoint in ipairs(group.points or MPTFencePreview.getPendingXmlPoints(group.entry, group.auxiliary)) do
-                if not deleteTargetPoints[changedPoint] then return true end
-            end
-        end
-        for _, group in ipairs(changesToCheck.movedFenceGroups or {}) do
-            for _, moved in ipairs(group.movedPoints or {}) do
-                if not deleteTargetPoints[moved.point] then return true end
-            end
-        end
-        return #(changesToCheck.movedWholeFenceGroups or {}) > 0
-    end
-
     local changes = self:filterUnsavedPreviewChanges(self:collectUnsavedPreviewChanges(), entry)
     local unsavedCount = #changes.transforms + #changes.metadata + changes.fencePointChangeCount
     if unsavedCount > 0 or #changes.fenceTransformErrors > 0 then
-        if operation == "delete" then
-            local hasOtherChanges = #changes.transforms > 0
-                or #changes.metadata > 0
-                or #changes.fenceTransformErrors > 0
-                or hasFenceChangesOutsideDeleteTarget(changes)
-            if hasOtherChanges then
-                self:setUIError("Save or discard the other selected-placeable changes before deleting this fence element")
-                return false
-            end
-        else
-            local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {
-                runtimeKeyFilter = entryRuntimeKey,
-                suppressUIRefresh = true
-            })
-            if not saved then
-                self:setUIError("Fence changes could not be saved before the structure edit: " .. tostring(saveResult))
-                return false
-            end
-            entry = self.placeablesByRuntimeKey[entryRuntimeKey]
-            if entry == nil then
-                self:setUIError("Fence was saved, but its refreshed cache entry could not be found")
-                return false
-            end
-            points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
-            if selectedPoint then
-                point = nil
-                for _, candidate in ipairs(points or {}) do
-                    if candidate.beforeSegmentIndex == pointBeforeSegmentIndex
-                        and candidate.afterSegmentIndex == pointAfterSegmentIndex then
-                        point = candidate
-                        break
-                    end
+        local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {
+            runtimeKeyFilter = entryRuntimeKey,
+            suppressUIRefresh = true
+        })
+        if not saved then
+            self:setUIError("Fence changes could not be saved before the structure edit: " .. tostring(saveResult))
+            return false
+        end
+        entry = self.placeablesByRuntimeKey[entryRuntimeKey]
+        if entry == nil then
+            self:setUIError("Fence was saved, but its refreshed cache entry could not be found")
+            return false
+        end
+        points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
+        if selectedPoint then
+            point = nil
+            for _, candidate in ipairs(points or {}) do
+                if candidate.beforeSegmentIndex == pointBeforeSegmentIndex
+                    and candidate.afterSegmentIndex == pointAfterSegmentIndex then
+                    point = candidate
+                    break
                 end
-                if point == nil then
-                    self:setUIError("Fence was saved, but the selected control point could not be restored")
-                    return false
-                end
+            end
+            if point == nil then
+                self:setUIError("Fence was saved, but the selected control point could not be restored")
+                return false
             end
         end
     end

@@ -312,12 +312,40 @@ function MPTFenceSegmentEditor.analyzeDeleteElement(filename, entry, auxiliary, 
         return result
     end
 
+    local function countCandidates(candidates)
+        local count = 0
+        for _ in pairs(candidates) do count = count + 1 end
+        return count
+    end
+
+    local predecessorIndex = getUniqueCandidate(predecessorCandidates)
+    local successorIndex = getUniqueCandidate(successorCandidates)
+    if selectionKind == "gate" and removeCount == 1 then
+        local removedIndex = next(removeIndices)
+        local removedSegment = plan.segments[removedIndex]
+        local predecessorCount = countCandidates(predecessorCandidates)
+        local successorCount = countCandidates(successorCandidates)
+        if predecessorCount == 1 then
+            plan.extendIndex = predecessorIndex
+            plan.extendAttribute = "end"
+            plan.extendValue = removedSegment["end"]
+        elseif predecessorCount > 1 then
+            return nil, "Selected gate has multiple preceding segments and cannot be closed safely"
+        elseif successorCount == 1 then
+            plan.extendIndex = successorIndex
+            plan.extendAttribute = "start"
+            plan.extendValue = removedSegment.start
+        elseif successorCount > 1 then
+            return nil, "Selected gate has multiple following segments and cannot be closed safely"
+        end
+    end
+
     -- Prefer a unique directed neighbour. Independent sections have no such
     -- relationship, so their nearest surviving XML neighbour is the fallback.
-    local selectionSourceSegmentIndex = getUniqueCandidate(predecessorCandidates)
+    local selectionSourceSegmentIndex = predecessorIndex
     local selectAtEnd = selectionSourceSegmentIndex ~= nil
     if selectionSourceSegmentIndex == nil then
-        selectionSourceSegmentIndex = getUniqueCandidate(successorCandidates)
+        selectionSourceSegmentIndex = successorIndex
     end
     if selectionSourceSegmentIndex == nil then
         for distance = 1, plan.segmentCount - 1 do
@@ -350,7 +378,8 @@ function MPTFenceSegmentEditor.analyzeDeleteElement(filename, entry, auxiliary, 
         if not removeIndices[index] then selectionSegmentIndex = selectionSegmentIndex + 1 end
     end
     local selectionSegment = plan.segments[selectionSourceSegmentIndex]
-    plan.selectionPosition = selectAtEnd and selectionSegment["end"] or selectionSegment.start
+    plan.selectionPosition = plan.extendIndex == selectionSourceSegmentIndex and plan.extendValue
+        or (selectAtEnd and selectionSegment["end"] or selectionSegment.start)
     plan.selectionSegmentIndex = selectionSegmentIndex
     plan.selectionPointIndex = 1
     plan.removeCount = removeCount
@@ -456,6 +485,8 @@ local function writePlan(plan)
                 copyElement(sourceId, sourceKey, targetId, targetKey)
                 if plan.operation == "delete" and sourceIndex == plan.extendIndex then
                     setXMLString(targetId, targetKey .. "#" .. plan.extendAttribute, plan.extendValue)
+                elseif plan.operation == "deleteElement" and sourceIndex == plan.extendIndex then
+                    setXMLString(targetId, targetKey .. "#" .. plan.extendAttribute, plan.extendValue)
                 elseif plan.operation == "reverseSeries" and plan.reverseIndices[sourceIndex] then
                     setXMLString(targetId, targetKey .. "#start", plan.segments[sourceIndex]["end"])
                     setXMLString(targetId, targetKey .. "#end", plan.segments[sourceIndex].start)
@@ -490,10 +521,12 @@ local function buildExpectedSegments(plan)
             and not (plan.operation == "deleteElement" and plan.removeIndices[sourceIndex]) then
             local reversed = plan.operation == "reverseSeries" and plan.reverseIndices[sourceIndex]
             local expectedStart = reversed and segment["end"]
-                or (plan.operation == "delete" and sourceIndex == plan.extendIndex
+                or ((plan.operation == "delete" or plan.operation == "deleteElement")
+                and sourceIndex == plan.extendIndex
                 and plan.extendAttribute == "start" and plan.extendValue or segment.start)
             local expectedEnd = reversed and segment.start
-                or (plan.operation == "delete" and sourceIndex == plan.extendIndex
+                or ((plan.operation == "delete" or plan.operation == "deleteElement")
+                and sourceIndex == plan.extendIndex
                 and plan.extendAttribute == "end" and plan.extendValue or segment["end"])
             table.insert(expected, {id = segment.id, start = expectedStart, ["end"] = expectedEnd, payload = segment.payload})
         end

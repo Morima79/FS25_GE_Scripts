@@ -2224,16 +2224,32 @@ function MPTTest:testFenceGateInsertion(toolkit)
     local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
     local filename = getAppDataPath() .. "mpt_gate_insert_" .. suffix .. ".xml"
     local fenceFilename = getAppDataPath() .. "mpt_gate_catalog_" .. suffix .. ".xml"
+    local parentFenceFilename = getAppDataPath() .. "mpt_gate_catalog_parent_" .. suffix .. ".xml"
+    local storeImageFilename = getAppDataPath() .. "mpt_gate_catalog_parent_" .. suffix .. ".dds"
     local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_gate_insert_backups_" .. suffix)
-    local filesToDelete = {filename, fenceFilename}
+    local filesToDelete = {filename, fenceFilename, parentFenceFilename, storeImageFilename}
     local originalFilename = toolkit.settings.placeablesConfigFilename
     local originalBackupFolder = toolkit.settings.backupFolder
     local originalGateCatalogCache = toolkit.fenceGateCatalogCache
 
+    local parentFenceXml = XMLFile.create("mptGateCatalogParentFixture", parentFenceFilename, "placeable")
+    assertTrue(parentFenceXml ~= nil, "Could not create parent gate catalog fixture")
+    parentFenceXml:setString("placeable.storeData.name.en", "Generic Parent Fence")
+    local relativeParentFilename = M79Utils.normalizeSlashes(parentFenceFilename):match("([^/]+)$")
+    local relativeFenceImage = M79Utils.normalizeSlashes(storeImageFilename):match("([^/]+)$"):gsub("%.dds$", ".png")
+    parentFenceXml:setString("placeable.storeData.image", relativeFenceImage)
+    parentFenceXml:save()
+    parentFenceXml:delete()
+    local copyOk, copyResult = pcall(copyFile, parentFenceFilename, storeImageFilename, false)
+    assertTrue(copyOk and copyResult ~= false and fileExists(storeImageFilename), "Could not create compiled store image fixture")
+
     local fenceXml = XMLFile.create("mptGateCatalogFixture", fenceFilename, "placeable")
     assertTrue(fenceXml ~= nil, "Could not create gate catalog fixture")
-    fenceXml:setString("placeable.storeData.name.en", "Test Fence")
-    fenceXml:setString("placeable.storeData.image", fenceFilename)
+    fenceXml:setString("placeable.parentFile#xmlFilename", relativeParentFilename)
+    fenceXml:setString("placeable.parentFile.attributes.set(0)#path", "placeable.storeData.name.en")
+    fenceXml:setString("placeable.parentFile.attributes.set(0)#value", "Test Fence")
+    fenceXml:setString("placeable.parentFile.attributes.set(1)#path", "placeable.storeData.image")
+    fenceXml:setString("placeable.parentFile.attributes.set(1)#value", relativeFenceImage)
     fenceXml:setString("placeable.base.filename", "$data/test.i3d")
     fenceXml:setString("placeable.fence.segment(0)#id", "PANEL")
     fenceXml:setString("placeable.fence.segment(0)#class", "FenceSegment")
@@ -2272,7 +2288,7 @@ function MPTTest:testFenceGateInsertion(toolkit)
         assertTrue(gates[1].currentDesign, "Current-design gate was not marked")
         assertTrue(gates[1].label:find("[Current fence]", 1, true) ~= nil, "Gate origin is not visible")
         assertTrue(gates[1].label:find("Test Fence", 1, true) ~= nil, "Gate label omitted the store display name")
-        assertEqual(gates[1].imageFilename, fenceFilename, "Gate catalog did not retain the resolved store image")
+        assertEqual(gates[1].imageFilename, storeImageFilename, "Gate catalog did not resolve the compiled DDS store image")
         local basegameResolved = MPTFenceGateCatalog.resolveStoreItemFilename("$dataS/storeItems.xml", toolkit.gamePath)
         assertTrue(not string.isNilOrWhitespace(basegameResolved), "Basegame StoreItems path could not be resolved from the toolkit game path")
         assertEqual(
@@ -2300,6 +2316,26 @@ function MPTTest:testFenceGateInsertion(toolkit)
         assertEqual(verify:getString("placeables.placeable(0).newFence.segment(0)#end"), "8.000 0.000 0.000", "Panel was not shortened")
         assertEqual(verify:getString("placeables.placeable(0).newFence.segment(1)#id"), "GATE_2M", "Current gate id is wrong")
         assertEqual(verify:getString("placeables.placeable(1).customData#value"), "unchanged", "Unrelated XML changed")
+        verify:delete()
+
+        local gateDeletePlan, gateDeleteError = MPTFenceSegmentEditor.analyzeDeleteElement(
+            filename, entry, false, {2}, "gate"
+        )
+        assertTrue(gateDeletePlan ~= nil, "Inserted gate delete analysis failed: " .. tostring(gateDeleteError))
+        assertEqual(gateDeletePlan.extendIndex, 1, "Inserted gate deletion did not select the shortened panel")
+        assertEqual(gateDeletePlan.extendAttribute, "end", "Inserted gate deletion extends the wrong panel side")
+        assertEqual(gateDeletePlan.extendValue, "10.000 0.000 0.000", "Inserted gate deletion restores the wrong endpoint")
+        local gateDeleted, gateDeleteResult = MPTFenceSegmentEditor.execute(toolkit, gateDeletePlan)
+        assertTrue(gateDeleted, "Inserted gate deletion failed: " .. tostring(gateDeleteResult))
+        assertEqual(gateDeleteResult.segmentCount, 1, "Inserted gate deletion left a split fence section")
+        assertEqual(gateDeleteResult.segments[1]["end"], "10.000 0.000 0.000", "Inserted gate deletion left a gap")
+        assertTrue(fileExists(gateDeleteResult.backupFilename), "Inserted gate deletion backup is missing")
+        table.insert(filesToDelete, gateDeleteResult.backupFilename)
+
+        verify = XMLFile.load("mptCurrentGateDeleteVerify", filename)
+        assertEqual(verify:getString("placeables.placeable(0).newFence.segment(0)#start"), "0.000 0.000 0.000", "Gate deletion changed the panel start")
+        assertEqual(verify:getString("placeables.placeable(0).newFence.segment(0)#end"), "10.000 0.000 0.000", "Gate deletion did not close the shortened panel")
+        assertTrue(not verify:hasProperty("placeables.placeable(0).newFence.segment(1)"), "Gate deletion retained an extra segment")
         verify:delete()
 
         local foreignGate = {

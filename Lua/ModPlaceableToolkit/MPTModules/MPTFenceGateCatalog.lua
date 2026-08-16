@@ -6,6 +6,8 @@
 MPTFenceGateCatalog = {}
 
 local isBlank = M79Utils.isBlank
+local basegameI18n = nil
+local basegameI18nLanguage = nil
 
 local function normalizedKey(value)
     return string.lower(M79Utils.normalizeSlashes(value or ""))
@@ -51,6 +53,44 @@ local function getRecursiveFilePath(file)
     return nil
 end
 
+local function getBasegameI18n()
+    if I18N == nil or type(I18N.new) ~= "function"
+        or type(getLanguage) ~= "function" or type(getLanguageCode) ~= "function"
+        or EditorUtils == nil or type(EditorUtils.getGameBasePath) ~= "function" then
+        return nil
+    end
+
+    local languageOk, language = pcall(getLanguage)
+    local codeOk, languageCode = false, nil
+    if languageOk then
+        codeOk, languageCode = pcall(getLanguageCode, language)
+    end
+    if not codeOk or isBlank(languageCode) then languageCode = "en" end
+    if basegameI18nLanguage == languageCode then return basegameI18n end
+
+    basegameI18nLanguage = languageCode
+    basegameI18n = nil
+    local gameRoot = EditorUtils.getGameBasePath()
+    if isBlank(gameRoot) then return nil end
+    local candidates = {
+        M79Utils.joinPath(gameRoot, "dataS/l10n/l10n_" .. languageCode .. ".xml")
+    }
+    if languageCode ~= "en" then
+        table.insert(candidates, M79Utils.joinPath(gameRoot, "dataS/l10n/l10n_en.xml"))
+    end
+    for _, filename in ipairs(candidates) do
+        if fileExists(filename) then
+            local instance = I18N.new()
+            local loaded = instance ~= nil and pcall(instance.loadFromXMLFile, instance, filename)
+            if loaded then
+                basegameI18n = instance
+                break
+            end
+        end
+    end
+    return basegameI18n
+end
+
 local function resolveLocalizedName(name, customEnvironment)
     if isBlank(name) or not string.startsWith(name, "$l10n_") then return name end
     local key = name:sub(7)
@@ -66,37 +106,108 @@ local function resolveLocalizedName(name, customEnvironment)
             if textOk and not isBlank(text) then return text end
         end
     end
+    local i18n = getBasegameI18n()
+    if i18n ~= nil and type(i18n.getText) == "function" then
+        local ok, text = pcall(i18n.getText, i18n, key)
+        if ok and not isBlank(text) and text ~= key and text ~= name then return text end
+    end
     return nil
 end
 
-local function getDisplayName(xmlId, filename, customEnvironment)
-    local name = resolveLocalizedName(
-        getXMLString(xmlId, "placeable.storeData.name"),
-        customEnvironment
-    ) or getXMLString(xmlId, "placeable.storeData.name.de")
-        or getXMLString(xmlId, "placeable.storeData.name.en")
+local function resolveRelatedFilename(filename, sourceFilename, candidate)
+    local normalized = M79Utils.normalizeSlashes(filename)
+    if M79Utils.isAbsolutePath(normalized) then return normalized end
+    local lower = string.lower(normalized)
+    local _, modRelative = M79Utils.parseModDirFilename(normalized)
+    if not isBlank(modRelative) then
+        return MPTFenceGateCatalog.resolveStoreItemFilename(modRelative, candidate.assetRoot)
+    elseif string.startsWith(lower, "$data") then
+        return MPTFenceGateCatalog.resolveStoreItemFilename(normalized, EditorUtils.getGameBasePath())
+    elseif string.startsWith(lower, "$mapdir$") then
+        return MPTFenceGateCatalog.resolveStoreItemFilename(normalized, candidate.assetRoot)
+    end
+    return MPTFenceGateCatalog.resolveStoreItemFilename(normalized, Utils.getDirectory(sourceFilename))
+end
+
+local function readStoreDataLayer(xmlId, filename)
+    local layer = {
+        name = getXMLString(xmlId, "placeable.storeData.name"),
+        nameDe = getXMLString(xmlId, "placeable.storeData.name.de"),
+        nameEn = getXMLString(xmlId, "placeable.storeData.name.en"),
+        image = getXMLString(xmlId, "placeable.storeData.image"),
+        imageSourceFilename = filename
+    }
+    local setIndex = 0
+    while hasXMLProperty(xmlId, string.format("placeable.parentFile.attributes.set(%d)", setIndex)) do
+        local setKey = string.format("placeable.parentFile.attributes.set(%d)", setIndex)
+        local path = string.lower(getXMLString(xmlId, setKey .. "#path") or ""):gsub("^%.", "")
+        local value = getXMLString(xmlId, setKey .. "#value")
+        if not isBlank(value) then
+            if path == "placeable.storedata.name" or path == "storedata.name" then
+                layer.name = value
+            elseif path == "placeable.storedata.name.de" or path == "storedata.name.de" then
+                layer.nameDe = value
+            elseif path == "placeable.storedata.name.en" or path == "storedata.name.en" then
+                layer.nameEn = value
+            elseif path == "placeable.storedata.image" or path == "storedata.image" then
+                layer.image = value
+                layer.imageSourceFilename = filename
+            end
+        end
+        setIndex = setIndex + 1
+    end
+    return layer, getXMLString(xmlId, "placeable.parentFile#xmlFilename")
+        or getXMLString(xmlId, "placeable.parentFile#filename")
+end
+
+local function getInheritedStoreData(xmlId, filename, candidate)
+    local result, parentFilename = readStoreDataLayer(xmlId, filename)
+    local visited = {[normalizedKey(filename)] = true}
+    local depth = 0
+    while (isBlank(result.name) or isBlank(result.image)) and not isBlank(parentFilename) and depth < 8 do
+        local resolvedParent = resolveRelatedFilename(parentFilename, filename, candidate)
+        local parentKey = normalizedKey(resolvedParent)
+        if isBlank(resolvedParent) or visited[parentKey] or not fileExists(resolvedParent) then break end
+        visited[parentKey] = true
+        local loadOk, parentXmlId = pcall(loadXMLFile, "mptFenceGateCatalogParent", resolvedParent)
+        if not loadOk or parentXmlId == nil or parentXmlId == 0 then break end
+        local parentLayer, nextParentFilename = readStoreDataLayer(parentXmlId, resolvedParent)
+        if isBlank(result.name) then result.name = parentLayer.name end
+        if isBlank(result.nameDe) then result.nameDe = parentLayer.nameDe end
+        if isBlank(result.nameEn) then result.nameEn = parentLayer.nameEn end
+        if isBlank(result.image) then
+            result.image = parentLayer.image
+            result.imageSourceFilename = parentLayer.imageSourceFilename
+        end
+        parentFilename = nextParentFilename
+        filename = resolvedParent
+        MPTXmlTransaction.closeXml(parentXmlId)
+        depth = depth + 1
+    end
+    return result
+end
+
+local function getDisplayName(storeData, filename, customEnvironment)
+    local name = resolveLocalizedName(storeData.name, customEnvironment)
+        or storeData.nameDe
+        or storeData.nameEn
     if isBlank(name) then
         name = M79Utils.normalizeSlashes(filename):match("([^/]+)%.xml$") or "Fence"
     end
     return name
 end
 
-local function getImageFilename(xmlId, candidate)
-    local raw = getXMLString(xmlId, "placeable.storeData.image")
+local function getImageFilename(storeData, candidate)
+    local raw = storeData.image
     if isBlank(raw) then return nil end
-    local normalized = M79Utils.normalizeSlashes(raw)
-    if M79Utils.isAbsolutePath(normalized) then
-        return fileExists(normalized) and normalized or nil
+    local resolved = resolveRelatedFilename(raw, storeData.imageSourceFilename, candidate)
+    if isBlank(resolved) then return nil end
+    if fileExists(resolved) then return resolved end
+    if string.endsWith(string.lower(resolved), ".png") then
+        local compiledFilename = resolved:sub(1, -5) .. ".dds"
+        if fileExists(compiledFilename) then return compiledFilename end
     end
-    local baseDirectory = candidate.assetRoot
-    if isBlank(baseDirectory) then baseDirectory = Utils.getDirectory(candidate.resolvedFilename) end
-    local _, modRelative = M79Utils.parseModDirFilename(normalized)
-    local lower = string.lower(normalized)
-    local resolved = not isBlank(modRelative) and M79Utils.joinPath(baseDirectory, modRelative)
-        or (string.startsWith(lower, "$data")
-        and MPTFenceGateCatalog.resolveStoreItemFilename(normalized, EditorUtils.getGameBasePath())
-        or MPTFenceGateCatalog.resolveStoreItemFilename(normalized, baseDirectory))
-    return not isBlank(resolved) and fileExists(resolved) and resolved or nil
+    return nil
 end
 
 local function addFenceFile(result, seen, candidate, currentXml)
@@ -108,8 +219,9 @@ local function addFenceFile(result, seen, candidate, currentXml)
         MPTXmlTransaction.closeXml(xmlId)
         return
     end
-    local fenceName = getDisplayName(xmlId, candidate.resolvedFilename, candidate.modName)
-    local imageFilename = getImageFilename(xmlId, candidate)
+    local storeData = getInheritedStoreData(xmlId, candidate.resolvedFilename, candidate)
+    local fenceName = getDisplayName(storeData, candidate.resolvedFilename, candidate.modName)
+    local imageFilename = getImageFilename(storeData, candidate)
     local isCurrent = normalizedKey(candidate.resolvedFilename) == normalizedKey(currentXml)
     local segmentIndex = 0
     while hasXMLProperty(xmlId, string.format("placeable.fence.segment(%d)", segmentIndex)) do
