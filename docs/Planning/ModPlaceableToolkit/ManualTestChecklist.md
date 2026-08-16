@@ -1709,13 +1709,13 @@ einen gemeinsamen XML-Diff und eine abschliessende Logprüfung.
 ### Gate-Einfügen und Gate-Katalog
 
 - [x] Einen normalen Basegame-Zaun mit Gate-Definition laden, einen editierbaren Startpunkt auswählen und `Insert Gate at Point` öffnen. Die Liste enthält Tore des aktuellen Designs und kennzeichnet sie mit `Current fence`.
-- [ ] Prüfen, dass zusätzlich Tore anderer Basegame- und Map-Zäune sowie aus dem konfigurierten `Extracted Mod Folder` erscheinen. Jede Zeile zeigt Herkunft, Gate-ID, Breite und Zaunname; doppelte Einträge erscheinen nur einmal.
+- [x] Prüfen, dass zusätzlich Tore anderer Basegame- und Map-Zäune sowie aus dem konfigurierten `Extracted Mod Folder` erscheinen. Jede Zeile zeigt Herkunft, Gate-ID, Breite und Zaunname; doppelte Einträge erscheinen nur einmal.
 - [x] Den Dialog mit `Cancel` und über `X` schliessen. XML, Vorschauen und Auswahl bleiben unverändert.
-- [ ] Ein Tor des aktuellen Designs am Startpunkt einfügen. Das Tor beginnt am selektierten Punkt, besitzt exakt seine definierte Breite, verkürzt das folgende Segment und wird danach in Toolkit-Tree sowie Scenegraph ausgewählt.
-- [ ] Dasselbe an einem inneren Joint und an einem Endpunkt prüfen. Das Tor endet jeweils am selektierten Punkt und ersetzt das Ende des vorherigen Segments.
-- [ ] Ein fremdes Basegame- oder Map-Tor auswählen. Der ursprüngliche Zaun wird korrekt verkürzt; das Tor erscheint deckungsgleich als eigenes Einsegment-Fence-Placeable mit neuer eindeutiger `uniqueId` und bleibt auswählbar.
+- [x] Ein Tor des aktuellen Designs am Startpunkt einfügen. Das Tor beginnt am selektierten Punkt, besitzt exakt seine definierte Breite, verkürzt das folgende Segment und wird danach in Toolkit-Tree sowie Scenegraph ausgewählt.
+- [x] Dasselbe an einem inneren Joint und an einem Endpunkt prüfen. Das Tor endet jeweils am selektierten Punkt und ersetzt das Ende des vorherigen Segments.
+- [x] Ein fremdes Basegame- oder Map-Tor auswählen. Der ursprüngliche Zaun wird korrekt verkürzt; das Tor erscheint deckungsgleich als eigenes Einsegment-Fence-Placeable mit neuer eindeutiger `uniqueId` und bleibt auswählbar.
 - [ ] Ein Tor aus einem extrahierten Mod einfügen. Die fremde Fence-Datei wird über `$moddir$<Modname>/...` referenziert und die fehlende Mod-Abhängigkeit genau einmal ergänzt.
-- [ ] An einem Stallzaun `Insert Gate at Point` öffnen. Es erscheinen ausschliesslich Tore der eigenen Stallzaun-Fence-Definition; fremde Basegame-, Map- und Mod-Tore werden nicht angeboten.
+- [x] An einem Stallzaun `Insert Gate at Point` öffnen. Es erscheinen ausschliesslich Tore der eigenen Stallzaun-Fence-Definition; fremde Basegame-, Map- und Mod-Tore werden nicht angeboten.
 - [ ] Ein zu breites Tor, einen Gate-Punkt, einen gesperrten Punkt und einen Punkt mit ungespeicherten Änderungen prüfen. Jede Aktion wird ohne XML-Teiländerung verständlich abgelehnt.
 - [ ] Den Gate-Dialog öffnen, danach die Scenegraph-Auswahl ändern und erst dann `Insert` ausführen. Die Aktion wird ohne XML-Änderung abgebrochen.
 - [ ] An einer unbeteiligten Vorschau eine ungespeicherte Änderung offen lassen und danach ein Gate einfügen. Die fremde Vorschauänderung und ihr Preview-Node bleiben erhalten.
@@ -1743,10 +1743,10 @@ ________________________________________________________________________________
 - [x] Einen synthetischen oder realen Dreiweg-Kontakt prüfen. Jede Segmentseite bleibt als eigener beweglicher Grenzpunkt erhalten; kein gemeinsamer gesperrter Punkt entsteht.
 - [x] Prüfen, dass jeder `fenceSeries_###`-Root und sein Transform-Gizmo am Startpunkt des zugehörigen Zaunabschnitts liegen.
 - [x] Prüfen, dass Root und Transform-Gizmo entlang des ersten Abschnittssegments um Y gedreht sind. Die korrekte Y-Ausrichtung wurde am 2026-08-13 real bestätigt.
-- [ ] Den Abschnitts-Root verschieben und um Y drehen. Nur seine Segmente und Kontrollpunkte bewegen sich; andere Zaunabschnitte desselben Placeables bleiben unverändert.
+- [x] Den Abschnitts-Root verschieben und um Y drehen. Nur seine Segmente und Kontrollpunkte bewegen sich; andere Zaunabschnitte desselben Placeables bleiben unverändert.
 - [ ] Am Serien-Root X-/Z-Neigung und Skalierung setzen. `Update Fence Preview` setzt die unzulässigen Werte zurück und erhält Translation sowie Y-Rotation.
 - [ ] Das enthaltene Gate 38 verschieben und speichern. Der Trägerzaun und dessen normaler Joint bleiben in Scenegraph und XML unverändert.
-- [ ] Überlagerte Teilstrecken zeigen pro Zaunabschnitt eine rechteckige Farbumrandung mit stabiler Zusatzfarbe. Unterschiedliche Breiten sowie ein kleiner Höhen- und Seitenversatz halten beide Umrandungen sichtbar; keine Farbe ist gelb. Die früheren einzelnen Farbstriche waren im realen Test vom 2026-08-13 zu schlecht sichtbar.
+- [x] Überlagerte Teilstrecken zeigen pro Zaunabschnitt eine rechteckige Farbumrandung mit stabiler Zusatzfarbe. Unterschiedliche Breiten sowie ein kleiner Höhen- und Seitenversatz halten beide Umrandungen sichtbar; keine Farbe ist gelb. Die früheren einzelnen Farbstriche waren im realen Test vom 2026-08-13 zu schlecht sichtbar.
 - [ ] Danach den übergeordneten Fence-Root bewegen. Weiterhin müssen alle Zaunabschnitte gemeinsam bewegt und gespeichert werden.
 - [ ] Auswahl in beiden Richtungen zwischen Toolkit-Tree und Scenegraph für Serien-Root, deckungsgleiche Punkte und Gates prüfen.
 - [x] Einen ausgewählten `Zaunabs. ###` mit `Save All Changes` speichern. Nach Preview-Rebuild, Cache-Reload und Tree-Aktualisierung bleiben derselbe Zaunabschnitt im Toolkit-Tree und sein neuer `fenceSeries_###`-Node im Scenegraph ausgewählt. Am 2026-08-13 real bestätigt.
