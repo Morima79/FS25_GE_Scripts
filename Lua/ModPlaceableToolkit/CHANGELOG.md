@@ -2,6 +2,14 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-17
+
+- **Changed:** Beim Konvertieren erhält eine generierte `placeable<Hash>`-ID das von `Add Placeable` verwendete Präfix `preplaced_<Name>_0`, während der abschliessende 32-stellige Hash unverändert bleibt. Benutzerdefinierte IDs ausserhalb des generierten Schemas werden nicht umgeschrieben.
+- **Fixed:** `Import Savegame` ordnet alle generierten `placeable...`- und `preplaced_...`-Varianten unabhängig vom Präfix über den abschliessenden 32-stelligen Hash zu. Mehrdeutige Hashes innerhalb einer XML markieren bereits beim Cache-Aufbau beide Einträge als Fehler und sperren Import sowie Konvertierung vor dem Bestätigungsdialog beziehungsweise Schreiben; benutzerdefinierte IDs ohne diese Präfixe werden weiterhin exakt verglichen.
+- **Added:** Die GE-Fixtures prüfen Präfixwechsel, präfixunabhängige Savegame-Zuordnung, den real beobachteten `placeable_<Name>_0<Hash>`-Grenzfall sowie die Cache- und Transaktionssperren bei Kollisionen.
+- **Tested:** T74 wurde nach einem vollständigen GE-Neustart bestanden. Der Benutzer bestätigte Konvertierung, Savegame-Zuordnung, Kollisionssperren und benutzerdefinierte IDs; der vollständige GE-Smoke-Test endete mit `39 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- **Tested:** Die statische Bestandsprüfung der drei installierten FS25-Basegame-Maps und von Testkarte A fand unter zusammen `314` erkannten generierten IDs keine Kollision innerhalb einer Map.
+
 ## 2026-08-16
 
 - **Tested:** Die vollständige Sourcecode-Prüfung umfasste alle `22` Lua- und `8` PowerShell-Dateien, XML-/JSON-/Prefab-Referenzen, LuaLS, Referenz- und Parserprüfungen sowie synthetische Archiv-, Textur- und Paketläufe. Die zwei gefundenen Paketverlust-Befunde wurden korrigiert und regressionsgeprüft; der vollständige Bericht steht in `docs/Planning/ModPlaceableToolkit/SourceCodeReview.md`.

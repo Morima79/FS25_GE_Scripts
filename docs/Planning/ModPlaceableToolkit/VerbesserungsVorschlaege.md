@@ -112,8 +112,8 @@ Zaun
 
 ## uniqueId-Handling
 
-- **Vorschlag:** Beim Konvertieren soll das Präfix der `uniqueId` angepasst werden, damit in der XML weiterhin erkennbar ist, um welches Placeable es sich handelt. Das Verhalten soll dem von `Add Placeable` entsprechen.
-- **Prüfen:** Um Zuordnungsprobleme zu vermeiden, soll beim Import nur noch der numerische Teil ohne die Präfixe `placeable` oder `preplaced_*_` verglichen werden. Eine erste kurze Prüfung deutet darauf hin, dass bereits dieser numerische Teil eindeutig ist; dies muss jedoch noch gründlicher verifiziert werden.
+- **Fixed** Beim Konvertieren wird bei generierten `placeable<Hash>`-IDs nur das Präfix an das von `Add Placeable` verwendete `preplaced_<Name>_0<Hash>`-Schema angepasst. Der abschliessende 32-stellige Hash bleibt erhalten; benutzerdefinierte IDs ohne dieses Schema bleiben unverändert.
+- **Fixed** `Import Savegame` vergleicht generierte IDs mit `placeable...`- beziehungsweise `preplaced_...`-Präfix über ihren abschliessenden 32-stelligen Hash. Dies schliesst auch benannte Varianten wie `placeable_<Name>_0<Hash>` ein. Benutzerdefinierte IDs ohne diese Präfixe werden weiterhin vollständig verglichen. Mehrdeutige Hashes innerhalb einer Datei markieren beide Cache-Einträge als Fehler und sperren Konvertierung beziehungsweise Import bereits nach `Reload XML Data`. Die Prüfung der drei FS25-Basegame-Maps und von Testkarte A ergab bei `314` generierten IDs keine Kollision innerhalb einer Map.
 
 ## Dateien
 

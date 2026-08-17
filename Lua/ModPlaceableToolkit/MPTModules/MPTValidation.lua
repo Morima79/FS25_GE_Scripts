@@ -260,6 +260,7 @@ function MPTValidation.scan(toolkit)
         local status = entry.status or {}
         if status.missingUniqueId then addIssueOnce("warning", "MISSING_UNIQUE_ID", "Entry has no uniqueId", entry) end
         if status.duplicateUniqueId then addIssueOnce("error", "DUPLICATE_UNIQUE_ID", "Entry uses a duplicate uniqueId", entry) end
+        if status.duplicateUniqueIdIdentity then addIssueOnce("error", "DUPLICATE_UNIQUE_ID_IDENTITY", "Entry uses a duplicate generated uniqueId identity", entry) end
         if status.missingMod then addIssueOnce("error", "MISSING_MOD", "Extracted mod directory is missing", entry) end
         if not entry.isPreplaced and not status.previewLoaded and MPTValidation.shouldWarnMissingPreview(entry, temporaryRootPresent) then
             addIssue(result, "warning", "MISSING_PREVIEW", "Placeable is not loaded in the Scenegraph", entry)

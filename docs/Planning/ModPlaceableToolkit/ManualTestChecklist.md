@@ -1866,6 +1866,25 @@ Ergebnis:
 
 ________________________________________________________________________________
 
+## T74 – uniqueId-Präfix und Savegame-Zuordnung
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+- [x] GE vollständig neu starten und `Lua/Testing/Test.lua` genau einmal ausführen. Erwartet werden `39 bestanden, 0 fehlgeschlagen, 0 übersprungen`; insbesondere müssen Präfixnormalisierung, Konvertierungskollision und Savegame-Import-Zuordnung bestehen.
+- [x] Ein normales Basegame- oder Map-Placeable mit einer generierten `placeable<Hash>`-ID auswählen, `Convert Placeable` bestätigen und die Map speichern. Der XML-Eintrag besitzt danach `isPreplaced="true"` und eine ID im Schema `preplaced_<Scenegraph-Name>_0<Hash>`; die letzten 32 Zeichen entsprechen exakt dem alten Hash. Scenegraph- und XML-ID stimmen vollständig überein.
+- [x] Mit einem vor der Konvertierung erstellten Spielstand `Import Savegame` ausführen. Der Savegame-Eintrag `placeable<Hash>` wird als bereits vorhanden erkannt, nicht erneut importiert und verändert die neue Preplaced-ID nicht.
+- [x] Einen synthetischen oder gesicherten Testbestand mit `placeable_<Name>_0<Hash>` und `placeable<Hash>` beziehungsweise einer `preplaced_...`-Variante desselben 32-stelligen Hashes anlegen und `Reload XML Data` ausführen. Beide Tree-Einträge zeigen `ERROR`; `Convert Placeable` bricht bereits vor dem Bestätigungsdialog mit einem eindeutigen Identitätskonflikt ab. Auch der Import bleibt vor dem Schreiben gesperrt; es entsteht kein Backup und keine XML-Änderung.
+- [x] Einen Eintrag mit benutzerdefinierter ID wie `sellingStationTrain01` prüfen. Konvertierung und Import behandeln diese ID weiterhin vollständig und verändern sie nicht aufgrund eines vermeintlichen Hashsuffixes.
+- [x] Abschliessend `Reload XML Data`, `Validate Data`, Toolkit-Neustart und Map-Neustart ausführen. Der konvertierte Node bleibt geladen und eindeutig zugeordnet; im relevanten Logabschnitt treten keine neuen Lua- oder XML-Fehler auf.
+
+Ergebnis:
+
+- Erster Realtest vom 2026-08-17 fehlgeschlagen: Nach der manuellen Kombination `placeable_horseBarnSmall_0920d12c8abdb856ce058bc68d2348044` und `placeable920d12c8abdb856ce058bc68d2348044` sowie `Reload XML Data` öffnete `Convert Placeable` weiterhin den Bestätigungsdialog. Ursache war die zu enge Erkennung, die nur `placeable<Hash>` und `preplaced_...<Hash>`, aber keine benannte `placeable_...<Hash>`-Variante normalisierte.
+- Die Erkennung umfasst nun alle `placeable...`- und `preplaced_...`-IDs mit 32-stelligem Hex-Suffix. Der Cache markiert beide kollidierenden Einträge mit `DUPLICATE_UNIQUE_ID_IDENTITY`; der erneute Realtest nach einem vollständigen GE-Neustart wurde vom Benutzer vollständig bestätigt.
+- Der aktuelle GE-Log enthält den vollständigen Smoke-Abschnitt mit allen einzelnen PASS-Zeilen und dem Abschluss `39 passed, 0 failed, 0 skipped`. T74 ist damit bestanden.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich

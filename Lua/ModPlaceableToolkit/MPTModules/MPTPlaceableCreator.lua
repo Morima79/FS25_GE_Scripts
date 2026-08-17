@@ -129,6 +129,9 @@ function MPTPlaceableCreator.canConvertEntry(entry)
     if entry.status ~= nil and entry.status.duplicateUniqueId then
         return false, "Selected placeable has a duplicate uniqueId"
     end
+    if entry.status ~= nil and entry.status.duplicateUniqueIdIdentity then
+        return false, "Selected placeable has a duplicate generated uniqueId identity"
+    end
     if entry.sourceType ~= "basegame" and entry.sourceType ~= "map" then
         return false, "Only Basegame and map placeables can be converted"
     end
@@ -258,6 +261,32 @@ local function deleteEmptyConvertedParent(parentNode, wasCreated)
     end
 end
 
+function MPTPlaceableCreator.getConvertedUniqueId(uniqueId, rootName)
+    local identity = M79Utils.getGeneratedPlaceableUniqueIdIdentity(uniqueId)
+    if identity == nil then return uniqueId end
+    local name = string.trim(rootName or "")
+    if not string.startsWith(name, "preplaced_") then
+        name = "preplaced_" .. name
+    end
+    return name .. "_0" .. identity
+end
+
+local function hasPreplacedIdentityCollision(node, ownNode, comparisonKey)
+    if node ~= ownNode and getUserAttribute(node, "onCreate") == "Placeable.onCreate" then
+        local uniqueId = getUserAttribute(node, "uniqueId")
+        if not isBlank(uniqueId)
+            and M79Utils.getPlaceableUniqueIdComparisonKey(uniqueId) == comparisonKey then
+            return true
+        end
+    end
+    for index = 0, getNumOfChildren(node) - 1 do
+        if hasPreplacedIdentityCollision(getChildAt(node, index), ownNode, comparisonKey) then
+            return true
+        end
+    end
+    return false
+end
+
 local function createConvertedPreplacedNode(toolkit, entry, uniqueId, position, rotation)
     local definition, definitionError = resolveConversionDefinition(toolkit, entry)
     if definition == nil then return nil, nil, false, definitionError end
@@ -347,6 +376,15 @@ function MPTPlaceableCreator.convertSelectedPlaceable(toolkit, entry)
     if isBlank(uniqueId) then
         removeUserAttribute(rootNode, "uniqueId")
         uniqueId = toolkit:createNewUniqueId(rootNode)
+    else
+        uniqueId = MPTPlaceableCreator.getConvertedUniqueId(uniqueId, getName(rootNode))
+        setUserAttribute(rootNode, "uniqueId", UserAttributeType.STRING, uniqueId)
+    end
+    local comparisonKey = M79Utils.getPlaceableUniqueIdComparisonKey(uniqueId)
+    if hasPreplacedIdentityCollision(getRootNode(), rootNode, comparisonKey) then
+        delete(rootNode)
+        deleteEmptyConvertedParent(parentNode, parentWasCreated)
+        return false, "Converted uniqueId identity already exists in the Scenegraph: " .. tostring(uniqueId)
     end
 
     local converted, transaction = MPTXmlTransaction.convertToPreplaced(

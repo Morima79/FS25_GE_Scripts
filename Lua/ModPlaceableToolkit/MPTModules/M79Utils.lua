@@ -20,6 +20,26 @@ function M79Utils.isBlank(value)
     return value == nil or string.isNilOrWhitespace(value)
 end
 
+function M79Utils.getGeneratedPlaceableUniqueIdIdentity(uniqueId)
+    if type(uniqueId) ~= "string" then return nil end
+    if (uniqueId:match("^placeable") ~= nil or uniqueId:match("^preplaced_") ~= nil)
+        and #uniqueId > 32 then
+        local identity = string.sub(uniqueId, -32)
+        if identity:match("^[%da-fA-F]+$") ~= nil then
+            return string.lower(identity)
+        end
+    end
+    return nil
+end
+
+function M79Utils.getPlaceableUniqueIdComparisonKey(uniqueId)
+    local identity = M79Utils.getGeneratedPlaceableUniqueIdIdentity(uniqueId)
+    if identity ~= nil then
+        return "generated:" .. identity
+    end
+    return "literal:" .. tostring(uniqueId or "")
+end
+
 function M79Utils.toBool(v)
     if type(v) == "boolean" then return v end
     if type(v) == "string" then return (v == "true" or v == "1") end

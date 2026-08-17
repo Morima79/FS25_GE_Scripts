@@ -156,6 +156,13 @@ function MPTXmlTransaction.convertToPreplaced(toolkit, filename, entry, uniqueId
         if target.filename ~= entry.filename or target.uniqueId ~= entry.uniqueId then
             return nil, "Selected placeable XML entry changed externally; reload XML data"
         end
+        local comparisonKey = M79Utils.getPlaceableUniqueIdComparisonKey(uniqueId)
+        for _, candidate in ipairs(state.entries) do
+            if candidate.key ~= target.key and not isBlank(candidate.uniqueId)
+                and M79Utils.getPlaceableUniqueIdComparisonKey(candidate.uniqueId) == comparisonKey then
+                return nil, "Converted uniqueId identity already exists in placeables.xml: " .. tostring(candidate.uniqueId)
+            end
+        end
         state.target = target
         return state, nil
     end

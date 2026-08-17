@@ -96,6 +96,20 @@ local function countKeys(values)
     return count
 end
 
+local function indexEntriesByUniqueIdIdentity(entries)
+    local entriesByIdentity = {}
+    local duplicateIdentities = {}
+    for _, entry in ipairs(entries or {}) do
+        local comparisonKey = M79Utils.getPlaceableUniqueIdComparisonKey(entry.uniqueId)
+        if entriesByIdentity[comparisonKey] == nil then
+            entriesByIdentity[comparisonKey] = entry
+        else
+            duplicateIdentities[comparisonKey] = true
+        end
+    end
+    return entriesByIdentity, duplicateIdentities
+end
+
 function MPTSavegameImporter.analyze(sourceFilename, targetFilename)
     if normalizedFilename(sourceFilename) == normalizedFilename(targetFilename) then
         return nil, "Savegame source and map target must be different XML files"
@@ -125,10 +139,28 @@ function MPTSavegameImporter.analyze(sourceFilename, targetFilename)
         return nil, string.format("Map XML contains %d duplicate uniqueId value(s)", targetDuplicates)
     end
 
+    local _, sourceDuplicateIdentities = indexEntriesByUniqueIdIdentity(source.entries)
+    local sourceIdentityDuplicateCount = countKeys(sourceDuplicateIdentities)
+    if sourceIdentityDuplicateCount > 0 then
+        return nil, string.format(
+            "Savegame XML contains %d duplicate generated uniqueId identity value(s)",
+            sourceIdentityDuplicateCount
+        )
+    end
+    local targetEntriesByIdentity, targetDuplicateIdentities = indexEntriesByUniqueIdIdentity(target.entries)
+    local targetIdentityDuplicateCount = countKeys(targetDuplicateIdentities)
+    if targetIdentityDuplicateCount > 0 then
+        return nil, string.format(
+            "Map XML contains %d duplicate generated uniqueId identity value(s)",
+            targetIdentityDuplicateCount
+        )
+    end
+
     local missingEntries = {}
     local existingCount = 0
     for _, entry in ipairs(source.entries) do
-        if target.entriesByUniqueId[entry.uniqueId] == nil then
+        local comparisonKey = M79Utils.getPlaceableUniqueIdComparisonKey(entry.uniqueId)
+        if targetEntriesByIdentity[comparisonKey] == nil then
             table.insert(missingEntries, entry)
         else
             existingCount = existingCount + 1

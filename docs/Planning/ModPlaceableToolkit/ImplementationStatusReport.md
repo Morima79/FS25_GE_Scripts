@@ -1,8 +1,10 @@
 # ModPlaceableToolkit – Implementations-Statusbericht
 
-Stand: 2026-08-14
+Stand: 2026-08-17
 
 ## Kurzfazit
+
+Das letzte `uniqueId`-Thema aus den Verbesserungsvorschlägen ist umgesetzt und mit T74 im GE bestätigt. Beim Konvertieren wird eine generierte `placeable<Hash>`-ID auf das von `Add Placeable` verwendete Schema `preplaced_<Name>_0<Hash>` umgestellt; der abschliessende 32-stellige Hash bleibt als stabile Identität erhalten. `Import Savegame` ordnet alle generierten `placeable...`- und `preplaced_...`-Varianten anhand dieses Hashes zu, während benutzerdefinierte IDs ohne diese Präfixe weiterhin exakt verglichen werden. Mehrdeutige Hashes markieren bereits beim Cache-Aufbau beide Einträge als Fehler und sperren Konvertierung sowie Import. Die drei FS25-Basegame-Maps und Testkarte A enthalten zusammen `314` erkannte generierte IDs; innerhalb der jeweiligen Map trat keine Hashkollision auf. Nach der Korrektur des real beobachteten `placeable_<Name>_0<Hash>`-Grenzfalls bestätigte der Benutzer die vollständige T74-Abnahme; der GE-Smoke-Test bestand mit `39 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 
 Die abschliessende Zaunbearbeitung ergänzt objektbezogene Strukturaktionen. `Delete Segment at Point` unterscheidet Fencepoint, vollständiges Gate und `fenceSeries_###`: Innere Punkte verschmelzen nur kompatible angrenzende Segmentseiten; ausgewählte Start- und Endpunkte verschwinden samt Randsegment, ohne den Nachbarpunkt an die alte Aussenposition zu ziehen. Gates beziehungsweise Zaunabschnitte entfernen genau ihre eigenen XML-Segmente. `Insert New Fence Section` erzeugt im ausgewählten normalen Zaun ein unabhängiges 2-m-Einzelsegment am gemeinsamen Kamera-/Terrain-Spawnpunkt und selektiert den neuen Abschnitts-Root. Neu erzeugte Gate- und Abschnittsknoten öffnen bei der Auswahl ihre eingeklappten Toolkit-Tree-Eltern und verwenden sofortige plus verzögerte Scenegraph-Auswahl. Beim Hinzufügen einer Fence-Definition über die drei `Add Placeable`-Pfade wird derselbe erste 2-m-Abschnitt automatisch am Terrain-Spawnpunkt erzeugt. Der GE-Lauf vom 2026-08-14 bestätigte vor dieser Auswahl-Nacharbeit `37 bestanden, 0 fehlgeschlagen, 0 übersprungen`; die gezielte reale Wiederholungsprüfung für Gate- und Abschnittsauswahl steht noch aus.
 

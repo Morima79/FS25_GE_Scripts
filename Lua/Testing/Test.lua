@@ -189,6 +189,37 @@ function MPTTest:testUniqueIdUsesOccupiedSceneIds(toolkit)
     local firstNode = createTransformGroup("MPT_Test_UniqueId")
     local secondNode = createTransformGroup("MPT_Test_UniqueId")
 
+    local identity = "0123456789abcdef0123456789abcdef"
+    assertEqual(
+        M79Utils.getGeneratedPlaceableUniqueIdIdentity("placeable" .. identity),
+        identity,
+        "Configured placeable identity was not extracted"
+    )
+    assertEqual(
+        M79Utils.getGeneratedPlaceableUniqueIdIdentity("preplaced_testObject_" .. identity),
+        identity,
+        "Preplaced identity was not extracted"
+    )
+    assertEqual(
+        M79Utils.getGeneratedPlaceableUniqueIdIdentity("preplaced_testObject_0" .. identity),
+        identity,
+        "Toolkit preplaced identity with creator counter was not extracted"
+    )
+    assertEqual(
+        M79Utils.getGeneratedPlaceableUniqueIdIdentity("placeable_testObject_0" .. identity),
+        identity,
+        "Named configured placeable identity was not extracted"
+    )
+    assertEqual(
+        M79Utils.getPlaceableUniqueIdComparisonKey("placeable" .. identity),
+        M79Utils.getPlaceableUniqueIdComparisonKey("preplaced_testObject_" .. identity),
+        "Generated placeable prefixes changed the comparison identity"
+    )
+    assertTrue(
+        M79Utils.getGeneratedPlaceableUniqueIdIdentity("sellingStationTrain01") == nil,
+        "A custom uniqueId was treated as a generated placeable ID"
+    )
+
     toolkit.fillPreplacedNodes = function(_, _, preplacedNodes)
         for uniqueId, entry in pairs(occupiedIds) do
             preplacedNodes[uniqueId] = entry
@@ -280,13 +311,22 @@ function MPTTest:testSyntheticCacheClassification()
     xmlFile:setString("placeables.placeable(9).newFence.segment(0)#start", "invalid")
     xmlFile:setString("placeables.placeable(9).newFence.segment(0)#end", "4 0 0")
     xmlFile:setString("placeables.placeable(9).newFence.segment(0)#id", "SEGMENT")
+    local duplicateIdentity = "920d12c8abdb856ce058bc68d2348044"
+    setEntry(10, {
+        uniqueId = "placeable_horseBarnSmall_0" .. duplicateIdentity,
+        filename = "$data/placeables/brandless/animalHusbandries/horseBarnSmall/horseBarnSmall.xml"
+    })
+    setEntry(11, {
+        uniqueId = "placeable" .. duplicateIdentity,
+        filename = "$data/placeables/rudolfHormann/cowBarnMedium/cowBarnMedium.xml"
+    })
     xmlFile:save()
     xmlFile:delete()
 
     local ok, err = pcall(function()
         local result, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
         assertTrue(loaded, "Temporary placeables.xml was not loaded")
-        assertEqual(#result.placeablesCache, 10, "Cache entry count differs from XML")
+        assertEqual(#result.placeablesCache, 12, "Cache entry count differs from XML")
         assertEqual(result.placeablesCache[1].sourceType, "basegame", "Basegame source classification failed")
         assertEqual(result.placeablesCache[1].customImageFilename, "$mapdir$/textures/mptTest.dds", "customImage filename was not read")
         assertEqual(result.placeablesCache[2].sourceType, "map", "Map source classification failed")
@@ -308,10 +348,12 @@ function MPTTest:testSyntheticCacheClassification()
         local missingIdIssue = nil
         local fenceCoordinatesIssue = nil
         local husbandryFenceCoordinatesIssue = nil
+        local duplicateIdentityIssue = nil
         for _, issue in ipairs(result.validationIssues) do
             if issue.code == "MISSING_UNIQUE_ID" then missingIdIssue = issue
             elseif issue.code == "FENCE_SEGMENT_COORDINATES_INVALID" then fenceCoordinatesIssue = issue
             elseif issue.code == "HUSBANDRY_FENCE_SEGMENT_COORDINATES_INVALID" then husbandryFenceCoordinatesIssue = issue
+            elseif issue.code == "DUPLICATE_UNIQUE_ID_IDENTITY" then duplicateIdentityIssue = issue
             end
         end
         assertTrue(missingIdIssue ~= nil, "Missing unique ID issue was not created")
@@ -325,6 +367,15 @@ function MPTTest:testSyntheticCacheClassification()
         assertTrue(result.placeablesCache[10].status.invalidFenceSegments, "Invalid fence coordinates were accepted")
         assertTrue(fenceCoordinatesIssue ~= nil and fenceCoordinatesIssue.uniqueId == "mptInvalidFenceCoordinates", "Invalid fence coordinates produced no targeted validation issue")
         assertTrue(husbandryFenceCoordinatesIssue == nil, "Disconnected husbandry-fence runs produced a validation issue")
+        assertTrue(result.placeablesCache[11].status.duplicateUniqueIdIdentity, "First generated identity collision was not marked")
+        assertTrue(result.placeablesCache[12].status.duplicateUniqueIdIdentity, "Second generated identity collision was not marked")
+        assertTrue(duplicateIdentityIssue ~= nil, "Generated identity collision produced no validation issue")
+        local identityConvertible, identityConversionError = MPTPlaceableCreator.canConvertEntry(result.placeablesCache[12])
+        assertTrue(not identityConvertible, "Generated identity collision remained convertible after cache reload")
+        assertTrue(
+            tostring(identityConversionError):find("identity", 1, true) ~= nil,
+            "Generated identity collision did not report its conversion blocker"
+        )
         local riceFieldEntry = result.placeablesCache[8]
         assertTrue(riceFieldEntry.isRiceField, "RiceField entry was not classified")
         assertEqual(#riceFieldEntry.riceFields, 2, "RiceField field count differs from XML")
@@ -2603,13 +2654,15 @@ function MPTTest:testPlaceableConversionTransaction(toolkit)
     local filename = getAppDataPath() .. "mpt_placeable_conversion_" .. suffix .. ".xml"
     local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_placeable_conversion_backups_" .. suffix)
     local originalBackupFolder = toolkit.settings.backupFolder
+    local originalUniqueId = "placeablefedcba9876543210fedcba9876543210"
+    local convertedUniqueId = "preplaced_testReference_0fedcba9876543210fedcba9876543210"
     createFolder(backupFolder)
 
     local ok, err = pcall(function()
         local fixture = XMLFile.create("mptPlaceableConversionFixture", filename, "placeables")
         assertTrue(fixture ~= nil, "Could not create placeable conversion fixture")
         fixture:setString("placeables.placeable(0)#filename", "$data/placeables/test/test.xml")
-        fixture:setString("placeables.placeable(0)#uniqueId", "mptConversionTarget")
+        fixture:setString("placeables.placeable(0)#uniqueId", originalUniqueId)
         fixture:setString("placeables.placeable(0)#position", "1.000 2.000 3.000")
         fixture:setString("placeables.placeable(0)#rotation", "0.00 45.00 0.00")
         fixture:setBool("placeables.placeable(0)#boughtWithFarmlandOverwrite", true)
@@ -2621,7 +2674,7 @@ function MPTTest:testPlaceableConversionTransaction(toolkit)
         fixture:setString("placeables.placeable(0).husbandryFence.fence.segment(0)#start", "1 2 3")
         fixture:setString("placeables.placeable(0).husbandryFence.fence.segment(0)#end", "4 5 6")
         fixture:setString("placeables.placeable(1)#filename", "maps/test/configured.xml")
-        fixture:setString("placeables.placeable(1)#uniqueId", "mptConfiguredTarget")
+        fixture:setString("placeables.placeable(1)#uniqueId", "placeable0123456789abcdef0123456789abcdef")
         fixture:setString("placeables.placeable(1)#position", "4 5 6")
         fixture:setString("placeables.placeable(1)#rotation", "0 0 0")
         fixture:setString("placeables.placeable(1).configuration(0)#id", "color")
@@ -2634,13 +2687,18 @@ function MPTTest:testPlaceableConversionTransaction(toolkit)
             index = 0,
             key = "placeables.placeable(0)",
             filename = "$data/placeables/test/test.xml",
-            uniqueId = "mptConversionTarget",
+            uniqueId = originalUniqueId,
             sourceType = "basegame",
             boughtWithFarmlandOverwrite = true,
             customImageFilename = "icons/test.png",
             customImageElementExists = true
         }
-        local converted, result = MPTXmlTransaction.convertToPreplaced(toolkit, filename, entry, entry.uniqueId)
+        assertEqual(
+            MPTPlaceableCreator.getConvertedUniqueId(entry.uniqueId, "preplaced_testReference"),
+            convertedUniqueId,
+            "Conversion did not retain the generated identity behind the preplaced prefix"
+        )
+        local converted, result = MPTXmlTransaction.convertToPreplaced(toolkit, filename, entry, convertedUniqueId)
         assertTrue(converted, result)
         assertTrue(fileExists(result.backupFilename), "Placeable conversion created no XML backup")
 
@@ -2648,7 +2706,7 @@ function MPTTest:testPlaceableConversionTransaction(toolkit)
         assertTrue(afterState ~= nil, afterError)
         assertEqual(#afterState.entries, 2, "Placeable conversion changed the XML entry count")
         assertTrue(afterState.entries[1].isPreplaced, "Converted entry is not preplaced")
-        assertEqual(afterState.entries[1].uniqueId, entry.uniqueId, "Converted uniqueId differs")
+        assertEqual(afterState.entries[1].uniqueId, convertedUniqueId, "Converted uniqueId prefix differs")
         assertTrue(afterState.entries[1].filename == nil, "Converted entry retained its source filename")
         assertTrue(afterState.entries[1].position == nil and afterState.entries[1].rotation == nil, "Converted entry retained its XML transform")
         assertTrue(afterState.entries[1].boughtWithFarmlandOverwrite, "Converted metadata attribute was changed")
@@ -2663,6 +2721,29 @@ function MPTTest:testPlaceableConversionTransaction(toolkit)
         assertEqual(convertedXml:getString("placeables.placeable(0)#mptUnknown"), "keep-me", "Converted unknown attribute was changed")
         convertedXml:delete()
         assertEqual(afterState.entries[2].snapshot, beforeState.entries[2].snapshot, "Conversion changed an unrelated configured entry")
+
+        local collisionXml = XMLFile.load("mptConversionIdentityCollisionFixture", filename)
+        assertTrue(collisionXml ~= nil, "Could not prepare the conversion identity collision fixture")
+        collisionXml:setString("placeables.placeable(1)#uniqueId", originalUniqueId)
+        collisionXml:save()
+        collisionXml:delete()
+        local collisionEntry = {
+            index = 1,
+            key = "placeables.placeable(1)",
+            filename = "maps/test/configured.xml",
+            uniqueId = originalUniqueId
+        }
+        local collisionConverted, collisionError = MPTXmlTransaction.convertToPreplaced(
+            toolkit,
+            filename,
+            collisionEntry,
+            "preplaced_otherReference_0fedcba9876543210fedcba9876543210"
+        )
+        assertTrue(not collisionConverted, "Conversion accepted a duplicate generated uniqueId identity")
+        assertTrue(
+            tostring(collisionError):find("identity", 1, true) ~= nil,
+            "Conversion identity collision did not report its cause"
+        )
     end)
 
     toolkit.settings.backupFolder = originalBackupFolder
@@ -4277,6 +4358,7 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
     local originalBackupFolder = toolkit.settings.backupFolder
     local originalCheckDependencies = toolkit.CheckDependencies
     local dependencyUpdateCount = 0
+    local sharedIdentity = "0123456789abcdef0123456789abcdef"
     toolkit.CheckDependencies = function(_, options)
         assertTrue(options ~= nil and options.suppressMessage, "Savegame import dependency update was not silent")
         dependencyUpdateCount = dependencyUpdateCount + 1
@@ -4297,7 +4379,7 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
         local target = XMLFile.create("mptSavegameImportTargetTest", targetFilename, "placeables")
         assertTrue(target ~= nil, "Could not create map target XML")
         target:setInt("placeables#version", 2)
-        target:setString("placeables.placeable(0)#uniqueId", "mptExistingPlaceable")
+        target:setString("placeables.placeable(0)#uniqueId", "preplaced_targetExisting_" .. sharedIdentity)
         target:setString("placeables.placeable(0)#filename", "$mapdir$/targetExisting.xml")
         target:setString("placeables.placeable(0).customImage#filename", "$mapdir$/targetExisting.dds")
         target:setString("placeables.placeable(1)#uniqueId", "mptMapOnlyPlaceable")
@@ -4308,7 +4390,7 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
         local source = XMLFile.create("mptSavegameImportSourceTest", sourceFilename, "placeables")
         assertTrue(source ~= nil, "Could not create savegame source XML")
         source:setInt("placeables#version", 1)
-        source:setString("placeables.placeable(0)#uniqueId", "mptExistingPlaceable")
+        source:setString("placeables.placeable(0)#uniqueId", "placeable" .. sharedIdentity)
         source:setString("placeables.placeable(0)#filename", "$mapdir$/mustNotOverwrite.xml")
         source:setString("placeables.placeable(1)#uniqueId", "mptImportedFence")
         source:setString("placeables.placeable(1)#filename", "$data/placeables/test/fence.xml")
@@ -4356,6 +4438,11 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
         local verify = XMLFile.load("mptVerifySavegameImportTest", targetFilename)
         assertTrue(verify ~= nil, "Could not verify imported map XML")
         assertEqual(verify:getNumOfElements("placeables.placeable"), 5, "Imported map XML placeable count differs")
+        assertEqual(
+            verify:getString("placeables.placeable(0)#uniqueId"),
+            "preplaced_targetExisting_" .. sharedIdentity,
+            "Prefix-insensitive import changed the existing map uniqueId"
+        )
         assertEqual(verify:getString("placeables.placeable(0)#filename"), "$mapdir$/targetExisting.xml", "Existing map placeable was overwritten")
         assertEqual(verify:getString("placeables.placeable(1)#filename"), "$mapdir$/mapOnly.xml", "Map-only placeable was overwritten")
         assertEqual(verify:getString("placeables.placeable(2).newFence.segment(0)#id"), "SEGMENT", "Nested fence data was not imported")
@@ -4381,6 +4468,19 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
         assertEqual(repeatedResult.imported, 0, "Repeated savegame import created duplicates")
         assertTrue(repeatedResult.backupFilename == nil, "Repeated no-op savegame import created a backup")
         assertEqual(dependencyUpdateCount, 1, "Repeated no-op savegame import updated dependencies")
+
+        local duplicateSource = XMLFile.load("mptSavegameImportDuplicateIdentity", sourceFilename)
+        assertTrue(duplicateSource ~= nil, "Could not prepare duplicate savegame identity fixture")
+        duplicateSource:setString("placeables.placeable(4)#uniqueId", "preplaced_duplicate_" .. sharedIdentity)
+        duplicateSource:setString("placeables.placeable(4)#filename", "$data/placeables/test/duplicate.xml")
+        duplicateSource:save()
+        duplicateSource:delete()
+        local duplicatePlan, duplicateError = MPTSavegameImporter.analyze(sourceFilename, targetFilename)
+        assertTrue(duplicatePlan == nil, "Savegame import accepted a duplicate generated uniqueId identity")
+        assertTrue(
+            tostring(duplicateError):find("identity", 1, true) ~= nil,
+            "Duplicate savegame identity did not report its cause"
+        )
     end)
 
     toolkit.settings.backupFolder = originalBackupFolder

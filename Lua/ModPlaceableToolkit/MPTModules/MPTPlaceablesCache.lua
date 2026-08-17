@@ -154,6 +154,7 @@ local function readEntry(xmlFile, key, index)
         husbandryFenceResolvedDefinition = nil,
         status = {
             duplicateUniqueId = false,
+            duplicateUniqueIdIdentity = false,
             missingUniqueId = false,
             missingMod = false,
             missingXml = false,
@@ -186,6 +187,8 @@ function MPTPlaceablesCache.load(filename, options)
 
     local modNameSet = {}
     local duplicateEntries = {}
+    local entriesByUniqueIdIdentity = {}
+    local duplicateIdentityEntries = {}
 
     for _, key in xmlFile:iterator("placeables.placeable") do
         local index = #result.placeablesCache
@@ -221,6 +224,23 @@ function MPTPlaceablesCache.load(filename, options)
             table.insert(duplicateEntries[entry.uniqueId], entry)
         end
 
+        if not isBlank(entry.uniqueId) then
+            local comparisonKey = M79Utils.getPlaceableUniqueIdComparisonKey(entry.uniqueId)
+            local firstIdentityEntry = entriesByUniqueIdIdentity[comparisonKey]
+            if firstIdentityEntry == nil then
+                entriesByUniqueIdIdentity[comparisonKey] = entry
+            elseif firstIdentityEntry.uniqueId ~= entry.uniqueId then
+                firstIdentityEntry.status.duplicateUniqueIdIdentity = true
+                entry.status.duplicateUniqueIdIdentity = true
+                local identityEntries = duplicateIdentityEntries[comparisonKey]
+                if identityEntries == nil then
+                    identityEntries = {firstIdentityEntry}
+                    duplicateIdentityEntries[comparisonKey] = identityEntries
+                end
+                table.insert(identityEntries, entry)
+            end
+        end
+
         if entry.sourceType == "mod" and not isBlank(entry.modName) then
             modNameSet[entry.modName] = true
         end
@@ -231,6 +251,15 @@ function MPTPlaceablesCache.load(filename, options)
     for uniqueId, entries in pairs(duplicateEntries) do
         local firstEntry = result.placeablesByUniqueId[uniqueId]
         addIssue(result, "error", "DUPLICATE_UNIQUE_ID", firstEntry, string.format("Duplicate uniqueId '%s' is used by %d entries", uniqueId, #entries + 1))
+    end
+
+    for _, entries in pairs(duplicateIdentityEntries) do
+        local identity = M79Utils.getGeneratedPlaceableUniqueIdIdentity(entries[1].uniqueId)
+        addIssue(result, "error", "DUPLICATE_UNIQUE_ID_IDENTITY", entries[1], string.format(
+            "Generated uniqueId identity '%s' is used by %d differently prefixed entries",
+            tostring(identity),
+            #entries
+        ))
     end
 
     for modName, _ in pairs(modNameSet) do
