@@ -14,6 +14,16 @@ MPTUI.PATH_FIELD_MINIMUM_WIDTH = 650
 MPTUI.WINDOW_PATH_FIELD_OFFSET = 174
 MPTUI.PATH_LABEL_WIDTH = 170
 MPTUI.MOD_EXTRACT_FOLDER_LABEL = "Extracted Mod Folder"
+MPTUI.TOOLBAR_TABS = {
+    {key = "placeables", label = "Placeables", color = {0.86, 0.96, 0.86}},
+    {key = "fence", label = "Fence", color = {0.88, 0.78, 0.62}},
+    {key = "advanced", label = "Advanced", color = {1, 0.93, 0.82}}
+}
+MPTUI.TOOLBAR_TAB_INACTIVE_COLOR = {0.88, 0.88, 0.88}
+MPTUI.OPTIONAL_BOOLEAN_ATTRIBUTES = {
+    {field = "boughtWithFarmlandOverwrite"},
+    {field = "canBeDeletedOverwrite"}
+}
 
 MPTUI.STATUS_COLORS = {
     error = {1, 0.84, 0.84},
@@ -34,6 +44,13 @@ MPTUI.DELETE_BUTTON_TOP_SPACING = 8
 MPTUI.FENCE_ROW_COLOR = MPTUI.BUTTON_GROUP_COLORS.fence
 
 local isBlank = M79Utils.isBlank
+
+function MPTUI.normalizeToolbarTab(tabKey)
+    for _, tab in ipairs(MPTUI.TOOLBAR_TABS) do
+        if tab.key == tabKey then return tabKey end
+    end
+    return MPTUI.TOOLBAR_TABS[1].key
+end
 
 local function setFenceItemBackgroundColor(list, item)
     local color = MPTUI.FENCE_ROW_COLOR
@@ -81,6 +98,7 @@ function MPTUI.new(toolkit)
     self.sources = {}
     self.visibleEntries = {}
     self.selectedUniqueId = nil
+    self.activeToolbarTab = MPTUI.normalizeToolbarTab(toolkit.settings ~= nil and toolkit.settings.toolbarTab or nil)
     self:rebuildModel()
     return self
 end
@@ -765,7 +783,39 @@ function MPTUI:updateOptionalBooleanControl(field, checkbox, entry, node)
     checkbox:setValue(value)
 end
 
+function MPTUI:getSelectedOptionalBooleanAttribute()
+    local selectedIndex = self.optionalBooleanAttributeChoice ~= nil
+        and tonumber(self.optionalBooleanAttributeChoice:getValue())
+        or 1
+    return MPTUI.OPTIONAL_BOOLEAN_ATTRIBUTES[selectedIndex] or MPTUI.OPTIONAL_BOOLEAN_ATTRIBUTES[1]
+end
+
+function MPTUI:getSelectedEntryAndAttributeNode()
+    local entry = self.toolkit.placeablesByRuntimeKey ~= nil
+        and self.toolkit.placeablesByRuntimeKey[self.selectedRuntimeKey]
+        or nil
+    local node = nil
+    if entry ~= nil then
+        if entry.isPreplaced then
+            node = entry.sceneNode
+        elseif self.toolkit.previewNodesByRuntimeKey ~= nil then
+            node = self.toolkit.previewNodesByRuntimeKey[entry.runtimeKey]
+        end
+    end
+    return entry, node
+end
+
+function MPTUI:refreshOptionalBooleanEditor()
+    local entry, node = self:getSelectedEntryAndAttributeNode()
+    self:updateOptionalBooleanControls(entry, node)
+end
+
 function MPTUI:updateOptionalBooleanControls(entry, node)
+    if self.optionalBooleanValueCheckbox ~= nil then
+        local attribute = self:getSelectedOptionalBooleanAttribute()
+        self:updateOptionalBooleanControl(attribute.field, self.optionalBooleanValueCheckbox, entry, node)
+        return
+    end
     self:updateOptionalBooleanControl(
         "boughtWithFarmlandOverwrite",
         self.boughtWithFarmlandOverwriteCheckbox,
@@ -778,6 +828,36 @@ function MPTUI:updateOptionalBooleanControls(entry, node)
         entry,
         node
     )
+end
+
+function MPTUI:setToolbarTab(tabKey, persist)
+    local normalizedTab = MPTUI.normalizeToolbarTab(tabKey)
+    self.activeToolbarTab = normalizedTab
+    for _, tab in ipairs(MPTUI.TOOLBAR_TABS) do
+        local active = tab.key == normalizedTab
+        local panel = self.toolbarTabPanels ~= nil and self.toolbarTabPanels[tab.key] or nil
+        if panel ~= nil then panel:setVisible(active) end
+        local button = self.toolbarTabButtons ~= nil and self.toolbarTabButtons[tab.key] or nil
+        if button ~= nil then
+            local color = active and tab.color or MPTUI.TOOLBAR_TAB_INACTIVE_COLOR
+            button:setBackgroundColor(color[1], color[2], color[3], 1)
+        end
+    end
+    if self.toolkit.settings ~= nil then
+        self.toolkit.settings.toolbarTab = normalizedTab
+    end
+    if persist and self.toolkit.saveSettings ~= nil then
+        self.toolkit:saveSettings()
+    end
+    local window = self.toolkit.window
+    if window ~= nil and window:isVisible(true) then
+        -- Panels hidden during the initial window layout do not receive usable
+        -- child geometry in GE. Re-fit after every visible tab change so the
+        -- newly shown panel is laid out inside the toolbar instead of at 0,0.
+        window:fit()
+        window:refresh()
+    end
+    return normalizedTab
 end
 
 function MPTUI:buildWindow()
@@ -809,9 +889,9 @@ function MPTUI:buildWindow()
     )
     self.mapNameLabel:setBold(true)
 
-    local function addButtonGroup(title, color, actions, borderDirection)
+    local function addButtonGroup(parent, title, color, actions, borderDirection)
         local group = UIRowLayoutSizer.new()
-        UIPanel.new(toolbar, group, -1, -1, -1, -1, borderDirection, 8)
+        UIPanel.new(parent, group, -1, -1, -1, -1, borderDirection, 8)
         UILabel.new(group, title, false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 22, BorderDirection.BOTTOM, 3)
         for _, action in ipairs(actions) do
             if action.spacingBefore ~= nil and action.spacingBefore > 0 then
@@ -821,73 +901,158 @@ function MPTUI:buildWindow()
             local button = UIButton.new(group, action.label, action.callback, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT, BorderDirection.BOTTOM, 3)
             local buttonColor = action.color or color
             button:setBackgroundColor(buttonColor[1], buttonColor[2], buttonColor[3], 1)
+            if action.ownerField ~= nil then owner[action.ownerField] = button end
         end
+        return group
     end
 
-    addButtonGroup("Data", MPTUI.BUTTON_GROUP_COLORS.data, {
+    addButtonGroup(toolbar, "Data", MPTUI.BUTTON_GROUP_COLORS.data, {
         {label = "Reload XML Data", callback = function() owner:reloadFromUI() end},
-        {label = "Validate Data", callback = function() owner:runReadOnlyValidation() end}
+        {label = "Validate Data", callback = function() owner:runReadOnlyValidation() end},
+        {
+            label = "Clear All Previews",
+            callback = function() owner:clearTemporaryPreviewNodes(true) end,
+            color = MPTUI.BUTTON_GROUP_COLORS.all
+        }
     }, BorderDirection.BOTTOM)
-    addButtonGroup("Add Placeable", MPTUI.BUTTON_GROUP_COLORS.data, {
+
+    addButtonGroup(toolbar, "Save", MPTUI.BUTTON_GROUP_COLORS.selected, {
+        {label = "Save Selected Changes", callback = function() owner:saveSelectedChangesFromUI() end},
+        {
+            label = "Save All Changes",
+            callback = function() owner:syncAllFromUI() end,
+            color = MPTUI.BUTTON_GROUP_COLORS.all
+        }
+    }, BorderDirection.BOTTOM)
+
+    local tabBar = UIColumnLayoutSizer.new()
+    UIPanel.new(toolbar, tabBar, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT, BorderDirection.BOTTOM, 8)
+    self.toolbarTabButtons = {}
+    self.toolbarTabPanels = {}
+    for tabIndex, tab in ipairs(MPTUI.TOOLBAR_TABS) do
+        local tabKey = tab.key
+        local borderDirection = tabIndex < #MPTUI.TOOLBAR_TABS and BorderDirection.RIGHT or BorderDirection.NONE
+        local borderSize = tabIndex < #MPTUI.TOOLBAR_TABS and 2 or 0
+        self.toolbarTabButtons[tabKey] = UIButton.new(
+            tabBar,
+            tab.label,
+            function() self:setToolbarTab(tabKey, true) end,
+            owner,
+            -1,
+            -1,
+            -1,
+            MPTUI.TOOLBAR_BUTTON_HEIGHT,
+            borderDirection,
+            borderSize,
+            1
+        )
+    end
+
+    local function createToolbarTab(tabKey)
+        local tabSizer = UIRowLayoutSizer.new()
+        self.toolbarTabPanels[tabKey] = UIPanel.new(
+            toolbar,
+            tabSizer,
+            -1,
+            -1,
+            -1,
+            -1,
+            BorderDirection.NONE,
+            0
+        )
+        return tabSizer
+    end
+
+    local placeablesTab = createToolbarTab("placeables")
+    addButtonGroup(placeablesTab, "Add Placeable", MPTUI.BUTTON_GROUP_COLORS.data, {
         {label = "Add Mod Placeable", callback = function() owner:addModPlaceableFromUI() end},
         {label = "Add Placeable (Reference)", callback = function() owner:addReferencedPlaceableFromUI() end},
         {label = "Add Placeable (Import)", callback = function() owner:addImportedPlaceableFromUI() end},
         {label = "Import Savegame", callback = function() owner:importSavegamePlaceablesFromUI() end}
     }, BorderDirection.BOTTOM)
-    addButtonGroup("Selected Placeable", MPTUI.BUTTON_GROUP_COLORS.selected, {
+    addButtonGroup(placeablesTab, "Selected Placeable", MPTUI.BUTTON_GROUP_COLORS.selected, {
         {label = "Retry Selected Preview", callback = function() owner:retrySelectedPreviewFromUI() end},
         {label = "Convert Placeable", callback = function() owner:convertSelectedPlaceableFromUI() end},
-        {label = "Save Selected Changes", callback = function() owner:saveSelectedChangesFromUI() end},
         {
             label = "Delete Selected Object",
             callback = function() owner:deleteSelectedPlaceableFromUI() end,
             color = MPTUI.BUTTON_GROUP_COLORS.delete,
             spacingBefore = MPTUI.DELETE_BUTTON_TOP_SPACING
         }
-    }, BorderDirection.BOTTOM)
-    addButtonGroup("Fence Editing", MPTUI.BUTTON_GROUP_COLORS.fence, {
+    }, BorderDirection.NONE)
+
+    local fenceTab = createToolbarTab("fence")
+    addButtonGroup(fenceTab, "Fence Editing", MPTUI.BUTTON_GROUP_COLORS.fence, {
         {label = "Insert New Fence", callback = function() owner:addFenceFromCatalogFromUI() end},
-        {label = "Update Fence Preview", callback = function() owner:updateSelectedFencePreviewFromUI() end},
         {label = "Insert New Fence Section", callback = function() owner:insertNewFenceSeriesFromUI() end},
-        {label = "Reverse Fence Section", callback = function() owner:reverseSelectedFenceSeriesFromUI() end},
         {label = "Insert Segment at Point", callback = function() owner:editSelectedFencePointFromUI("insert") end},
         {label = "Insert Gate at Point", callback = function() owner:insertGateAtSelectedPointFromUI() end},
-        {label = "Delete Segment at Point", callback = function() owner:editSelectedFencePointFromUI("delete") end}
-    }, BorderDirection.BOTTOM)
-    local function addOptionalBooleanGroup(title, checkboxField, setCallback, deleteCallback)
-        local group = UIRowLayoutSizer.new()
-        UIPanel.new(toolbar, group, -1, -1, -1, -1, BorderDirection.BOTTOM, 8)
-        UILabel.new(group, title, false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 22, BorderDirection.BOTTOM, 3)
-        self[checkboxField] = UICheckBox.new(group, "Value is true", -1, -1, -1, 24)
-        local setButton = UIButton.new(group, "Add / Update Attribute", setCallback, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT, BorderDirection.BOTTOM, 3)
-        setButton:setBackgroundColor(MPTUI.BUTTON_GROUP_COLORS.selected[1], MPTUI.BUTTON_GROUP_COLORS.selected[2], MPTUI.BUTTON_GROUP_COLORS.selected[3], 1)
-        local deleteButton = UIButton.new(group, "Delete Attribute", deleteCallback, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT)
-        deleteButton:setBackgroundColor(MPTUI.BUTTON_GROUP_COLORS.selected[1], MPTUI.BUTTON_GROUP_COLORS.selected[2], MPTUI.BUTTON_GROUP_COLORS.selected[3], 1)
-    end
-    addOptionalBooleanGroup(
-        "boughtWithFarmlandOverwrite",
-        "boughtWithFarmlandOverwriteCheckbox",
-        function() owner:setSelectedBoughtWithFarmlandOverwriteFromUI() end,
-        function() owner:deleteSelectedBoughtWithFarmlandOverwriteFromUI() end
-    )
-    addOptionalBooleanGroup(
-        "canBeDeletedOverwrite",
-        "canBeDeletedOverwriteCheckbox",
-        function() owner:setSelectedCanBeDeletedOverwriteFromUI() end,
-        function() owner:deleteSelectedCanBeDeletedOverwriteFromUI() end
-    )
-    addButtonGroup("All Placeables", MPTUI.BUTTON_GROUP_COLORS.all, {
-        {label = "Save All Changes", callback = function() owner:syncAllFromUI() end},
-        {label = "Clear All Previews", callback = function() owner:clearTemporaryPreviewNodes(true) end},
-        {label = "Update Dependencies", callback = function() owner:CheckDependencies() end}
+        {label = "Update Fence Preview", callback = function() owner:updateSelectedFencePreviewFromUI() end},
+        {label = "Reverse Fence Section", callback = function() owner:reverseSelectedFenceSeriesFromUI() end},
+        {
+            label = "Delete Segment at Point",
+            callback = function() owner:editSelectedFencePointFromUI("delete") end,
+            color = MPTUI.BUTTON_GROUP_COLORS.delete,
+            spacingBefore = MPTUI.DELETE_BUTTON_TOP_SPACING
+        }
     }, BorderDirection.NONE)
+
+    local advancedTab = createToolbarTab("advanced")
+    local attributeGroup = UIRowLayoutSizer.new()
+    UIPanel.new(advancedTab, attributeGroup, -1, -1, -1, -1, BorderDirection.BOTTOM, 8)
+    UILabel.new(attributeGroup, "Optional Attribute", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 22, BorderDirection.BOTTOM, 3)
+    local attributeLabels = {}
+    for _, attribute in ipairs(MPTUI.OPTIONAL_BOOLEAN_ATTRIBUTES) do
+        table.insert(attributeLabels, attribute.field)
+    end
+    self.optionalBooleanAttributeChoice = UIChoice.new(
+        attributeGroup,
+        attributeLabels,
+        0,
+        -1,
+        -1,
+        -1,
+        26,
+        BorderDirection.BOTTOM,
+        3
+    )
+    self.optionalBooleanValueCheckbox = UICheckBox.new(attributeGroup, "Value is true", -1, -1, -1, 24)
+    self.boughtWithFarmlandOverwriteCheckbox = self.optionalBooleanValueCheckbox
+    self.canBeDeletedOverwriteCheckbox = self.optionalBooleanValueCheckbox
+    self.optionalBooleanAttributeChoice:setOnChangeCallback(function()
+        self:refreshOptionalBooleanEditor()
+    end)
+    local setAttributeButton = UIButton.new(attributeGroup, "Add / Update Attribute", function()
+        local attribute = self:getSelectedOptionalBooleanAttribute()
+        owner:updateSelectedOptionalBooleanAttribute(
+            attribute.field,
+            true,
+            M79Utils.toBool(self.optionalBooleanValueCheckbox:getValue())
+        )
+    end, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT, BorderDirection.BOTTOM, 3)
+    setAttributeButton:setBackgroundColor(MPTUI.BUTTON_GROUP_COLORS.selected[1], MPTUI.BUTTON_GROUP_COLORS.selected[2], MPTUI.BUTTON_GROUP_COLORS.selected[3], 1)
+    local deleteAttributeButton = UIButton.new(attributeGroup, "Delete Attribute", function()
+        local attribute = self:getSelectedOptionalBooleanAttribute()
+        owner:updateSelectedOptionalBooleanAttribute(attribute.field, false, false)
+    end, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT)
+    deleteAttributeButton:setBackgroundColor(MPTUI.BUTTON_GROUP_COLORS.selected[1], MPTUI.BUTTON_GROUP_COLORS.selected[2], MPTUI.BUTTON_GROUP_COLORS.selected[3], 1)
+
+    addButtonGroup(advancedTab, "Tools", MPTUI.BUTTON_GROUP_COLORS.all, {
+        {label = "Update Dependencies", callback = function() owner:CheckDependencies() end},
+        {label = "Add Missing Unique IDs", callback = function() owner:promptAddMissingUniqueIds() end},
+        {
+            label = "Debug Draw: Off",
+            callback = function() owner:toggleDebugDraw() end,
+            color = {0.9, 0.5, 0.5},
+            ownerField = "debugDrawButton"
+        },
+        {label = "Reset Window Size", callback = function() owner:resetWindowGeometry() end}
+    }, BorderDirection.NONE)
+
+    self:setToolbarTab(self.activeToolbarTab, false)
 
     local toolbarSpacer = UIRowLayoutSizer.new()
     UIPanel.new(toolbar, toolbarSpacer, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
-    owner.debugDrawButton = UIButton.new(toolbar, "Debug Draw: Off", function() owner:toggleDebugDraw() end, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT, BorderDirection.BOTTOM, 5)
-    owner.debugDrawButton:setBackgroundColor(0.9, 0.5, 0.5, 1)
-    UIButton.new(toolbar, "Add Missing Unique IDs", function() owner:promptAddMissingUniqueIds() end, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT, BorderDirection.BOTTOM, 5)
-    UIButton.new(toolbar, "Reset Window Size", function() owner:resetWindowGeometry() end, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT)
 
     local settings = UIRowLayoutSizer.new()
     UIPanel.new(rows, settings, -1, -1, -1, 91, BorderDirection.BOTTOM, 8)

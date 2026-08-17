@@ -1343,7 +1343,7 @@ function MPTTest:testOptionalBooleanAttributeActions(toolkitClass)
         end
 
         selectTarget("mptCanBeDeletedNormal", normalNode, false)
-        local updated, result = actionToolkit:updateSelectedBoughtWithFarmlandOverwrite(true, false)
+        local updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("boughtWithFarmlandOverwrite", true, false)
         assertTrue(updated and result.xmlChanged, "Normal false boughtWithFarmlandOverwrite was not added")
         assertTrue(getUserAttribute(normalNode, "mpt01_boughtWithFarmlandOverwrite") ~= nil, "Normal boughtWithFarmlandOverwrite Scenegraph attribute was not added")
         assertTrue(not M79Utils.toBool(getUserAttribute(normalNode, "mpt01_boughtWithFarmlandOverwrite")), "Normal false boughtWithFarmlandOverwrite changed")
@@ -1353,12 +1353,12 @@ function MPTTest:testOptionalBooleanAttributeActions(toolkitClass)
         verify:delete()
 
         selectTarget("mptCanBeDeletedNormal", normalNode, false)
-        updated, result = actionToolkit:updateSelectedBoughtWithFarmlandOverwrite(true, true)
+        updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("boughtWithFarmlandOverwrite", true, true)
         assertTrue(updated and result.xmlChanged, "Normal true boughtWithFarmlandOverwrite was not updated")
         assertTrue(M79Utils.toBool(getUserAttribute(normalNode, "mpt01_boughtWithFarmlandOverwrite")), "Normal true boughtWithFarmlandOverwrite changed")
 
         selectTarget("mptCanBeDeletedNormal", normalNode, false)
-        updated, result = actionToolkit:updateSelectedBoughtWithFarmlandOverwrite(false, false)
+        updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("boughtWithFarmlandOverwrite", false, false)
         assertTrue(updated and result.xmlChanged, "Normal boughtWithFarmlandOverwrite was not deleted")
         assertTrue(getUserAttribute(normalNode, "mpt01_boughtWithFarmlandOverwrite") == nil, "Normal boughtWithFarmlandOverwrite Scenegraph attribute remained after delete")
         verify = XMLFile.load("mptBoughtWithFarmlandNormalDeleted", filename)
@@ -1366,14 +1366,14 @@ function MPTTest:testOptionalBooleanAttributeActions(toolkitClass)
         verify:delete()
 
         selectTarget("mptCanBeDeletedPreplaced", preplacedNode, true)
-        updated, result = actionToolkit:updateSelectedBoughtWithFarmlandOverwrite(true, false)
+        updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("boughtWithFarmlandOverwrite", true, false)
         assertTrue(updated and result.xmlChanged, "Preplaced false boughtWithFarmlandOverwrite was not added")
         assertTrue(getUserAttribute(preplacedNode, "boughtWithFarmlandOverwrite") ~= nil, "Preplaced boughtWithFarmlandOverwrite Scenegraph attribute was not added")
         assertTrue(not M79Utils.toBool(getUserAttribute(preplacedNode, "boughtWithFarmlandOverwrite")), "Preplaced false boughtWithFarmlandOverwrite changed")
         assertTrue(getUserAttribute(preplacedNode, "mpt01_boughtWithFarmlandOverwrite") == nil, "Preplaced boughtWithFarmlandOverwrite received a toolkit prefix")
 
         selectTarget("mptCanBeDeletedPreplaced", preplacedNode, true)
-        updated, result = actionToolkit:updateSelectedBoughtWithFarmlandOverwrite(false, false)
+        updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("boughtWithFarmlandOverwrite", false, false)
         assertTrue(updated and result.xmlChanged, "Preplaced boughtWithFarmlandOverwrite was not deleted")
         assertTrue(getUserAttribute(preplacedNode, "boughtWithFarmlandOverwrite") == nil, "Preplaced boughtWithFarmlandOverwrite Scenegraph attribute remained after delete")
         verify = XMLFile.load("mptBoughtWithFarmlandPreplacedDeleted", filename)
@@ -1382,7 +1382,7 @@ function MPTTest:testOptionalBooleanAttributeActions(toolkitClass)
         verify:delete()
 
         selectTarget("mptCanBeDeletedNormal", normalNode, false)
-        updated, result = actionToolkit:updateSelectedCanBeDeletedOverwrite(true, false)
+        updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("canBeDeletedOverwrite", true, false)
         assertTrue(updated and result.xmlChanged, "Normal false canBeDeletedOverwrite was not added")
         assertTrue(getUserAttribute(normalNode, "mpt01_canBeDeletedOverwrite") ~= nil, "Normal Scenegraph attribute was not added")
         assertTrue(not M79Utils.toBool(getUserAttribute(normalNode, "mpt01_canBeDeletedOverwrite")), "Normal Scenegraph false value changed")
@@ -1399,12 +1399,12 @@ function MPTTest:testOptionalBooleanAttributeActions(toolkitClass)
         verify:delete()
 
         selectTarget("mptCanBeDeletedNormal", normalNode, false)
-        updated, result = actionToolkit:updateSelectedCanBeDeletedOverwrite(true, true)
+        updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("canBeDeletedOverwrite", true, true)
         assertTrue(updated and result.xmlChanged, "Normal true canBeDeletedOverwrite was not updated")
         assertTrue(M79Utils.toBool(getUserAttribute(normalNode, "mpt01_canBeDeletedOverwrite")), "Normal Scenegraph true value changed")
 
         selectTarget("mptCanBeDeletedNormal", normalNode, false)
-        updated, result = actionToolkit:updateSelectedCanBeDeletedOverwrite(false, false)
+        updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("canBeDeletedOverwrite", false, false)
         assertTrue(updated and result.xmlChanged, "Normal canBeDeletedOverwrite was not deleted")
         assertTrue(getUserAttribute(normalNode, "mpt01_canBeDeletedOverwrite") == nil, "Normal Scenegraph attribute remained after delete")
         verify = XMLFile.load("mptCanBeDeletedNormalDeleted", filename)
@@ -1412,14 +1412,14 @@ function MPTTest:testOptionalBooleanAttributeActions(toolkitClass)
         verify:delete()
 
         selectTarget("mptCanBeDeletedPreplaced", preplacedNode, true)
-        updated, result = actionToolkit:updateSelectedCanBeDeletedOverwrite(true, false)
+        updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("canBeDeletedOverwrite", true, false)
         assertTrue(updated and result.xmlChanged, "Preplaced false canBeDeletedOverwrite was not added")
         assertTrue(getUserAttribute(preplacedNode, "canBeDeletedOverwrite") ~= nil, "Preplaced Scenegraph attribute was not added")
         assertTrue(not M79Utils.toBool(getUserAttribute(preplacedNode, "canBeDeletedOverwrite")), "Preplaced Scenegraph false value changed")
         assertTrue(getUserAttribute(preplacedNode, "mpt01_canBeDeletedOverwrite") == nil, "Preplaced attribute received a toolkit prefix")
 
         selectTarget("mptCanBeDeletedPreplaced", preplacedNode, true)
-        updated, result = actionToolkit:updateSelectedCanBeDeletedOverwrite(false, false)
+        updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("canBeDeletedOverwrite", false, false)
         assertTrue(updated and result.xmlChanged, "Preplaced canBeDeletedOverwrite was not deleted")
         assertTrue(getUserAttribute(preplacedNode, "canBeDeletedOverwrite") == nil, "Preplaced Scenegraph attribute remained after delete")
         verify = XMLFile.load("mptCanBeDeletedPreplacedDeleted", filename)
@@ -2790,6 +2790,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         settings.modExtractFolder = defaultModFolder
         settings.autoJump = false
         settings.autoJumpFencePoints = true
+        settings.toolbarTab = "placeables"
         settings.dialogOffsetX = nil
         settings.dialogOffsetY = nil
         settings.windowX = toolkitClass.DEFAULT_WINDOW_X
@@ -2815,6 +2816,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         context.settings.modDescFilename = prefix .. "/modDesc.xml"
         context.settings.autoJump = seed % 2 == 0
         context.settings.autoJumpFencePoints = seed % 3 == 0
+        context.settings.toolbarTab = seed % 2 == 0 and "fence" or "advanced"
         context.settings.dialogOffsetX = seed + 1
         context.settings.dialogOffsetY = seed + 2
         context.settings.windowX = seed + 3
@@ -2834,6 +2836,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         assertEqual(context.settings.modDescFilename, prefix .. "/modDesc.xml", messagePrefix .. " modDesc filename differs")
         assertEqual(context.settings.autoJump, seed % 2 == 0, messagePrefix .. " Jump to differs")
         assertEqual(context.settings.autoJumpFencePoints, seed % 3 == 0, messagePrefix .. " fence-point Jump to differs")
+        assertEqual(context.settings.toolbarTab, seed % 2 == 0 and "fence" or "advanced", messagePrefix .. " toolbar tab differs")
         assertEqual(context.settings.dialogOffsetX, seed + 1, messagePrefix .. " dialog X offset differs")
         assertEqual(context.settings.dialogOffsetY, seed + 2, messagePrefix .. " dialog Y offset differs")
         assertEqual(context.settings.windowX, seed + 3, messagePrefix .. " window X differs")
@@ -2869,6 +2872,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         assertEqual(mapAContext.settings.lastPlaceableConfig, "", "Legacy global dialog path was migrated unexpectedly")
         assertTrue(not mapAContext.settings.autoJump, "Legacy global Jump to setting was migrated unexpectedly")
         assertTrue(mapAContext.settings.autoJumpFencePoints, "Legacy settings disabled fence-point Jump to unexpectedly")
+        assertEqual(mapAContext.settings.toolbarTab, "placeables", "Legacy settings did not use the default toolbar tab")
         assertTrue(mapAContext.settings.dialogOffsetX == nil and mapAContext.settings.dialogOffsetY == nil, "Legacy global dialog position was migrated unexpectedly")
         assertEqual(mapAContext.settings.windowX, toolkitClass.DEFAULT_WINDOW_X, "Legacy global window X was migrated unexpectedly")
         assertEqual(mapAContext.settings.windowY, toolkitClass.DEFAULT_WINDOW_Y, "Legacy global window Y was migrated unexpectedly")
@@ -2892,6 +2896,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         assertEqual(mapBContext.settings.backupFolder, "", "New map inherited another map's backup folder")
         assertTrue(not mapBContext.settings.autoJump, "New map inherited another map's Jump to setting")
         assertTrue(mapBContext.settings.autoJumpFencePoints, "New map did not use the default fence-point Jump to setting")
+        assertEqual(mapBContext.settings.toolbarTab, "placeables", "New map inherited another map's toolbar tab")
         assertTrue(mapBContext.settings.dialogOffsetX == nil and mapBContext.settings.dialogOffsetY == nil, "New map inherited another map's dialog position")
         assertEqual(mapBContext.settings.windowWidth, toolkitClass.DEFAULT_WINDOW_WIDTH, "New map inherited another map's window width")
         setMapValues(mapBContext, "D:/MPT_Test/MapB", 202)
@@ -3668,6 +3673,55 @@ function MPTTest:testPhase4UIModel(toolkit)
     )
     assertTrue(MPTUI.FENCE_ROW_COLOR == MPTUI.BUTTON_GROUP_COLORS.fence, "Fence rows do not share the fence-editing button color")
     assertTrue(MPTUI.DELETE_BUTTON_TOP_SPACING > 0, "Delete button has no top spacing")
+    assertEqual(#MPTUI.TOOLBAR_TABS, 3, "Unexpected toolbar tab count")
+    assertEqual(MPTUI.TOOLBAR_TABS[1].key, "placeables", "Placeables is not the first toolbar tab")
+    assertEqual(MPTUI.TOOLBAR_TABS[2].key, "fence", "Fence is not the second toolbar tab")
+    assertEqual(MPTUI.TOOLBAR_TABS[3].key, "advanced", "Advanced is not the third toolbar tab")
+    assertEqual(MPTUI.OPTIONAL_BOOLEAN_ATTRIBUTES[1].field, "boughtWithFarmlandOverwrite", "First optional attribute differs")
+    assertEqual(MPTUI.OPTIONAL_BOOLEAN_ATTRIBUTES[2].field, "canBeDeletedOverwrite", "Second optional attribute differs")
+    local tabOwner = {
+        settings = {toolbarTab = "placeables"},
+        modNames = {},
+        placeablesCache = {},
+        savedSettings = 0,
+        saveSettings = function(self) self.savedSettings = self.savedSettings + 1 end,
+        window = {
+            fitCalls = 0,
+            refreshCalls = 0,
+            isVisible = function() return true end,
+            fit = function(self) self.fitCalls = self.fitCalls + 1 end,
+            refresh = function(self) self.refreshCalls = self.refreshCalls + 1 end
+        }
+    }
+    local tabUi = MPTUI.new(tabOwner)
+    local tabVisibility = {}
+    local tabColors = {}
+    tabUi.toolbarTabPanels = {}
+    tabUi.toolbarTabButtons = {}
+    for _, tab in ipairs(MPTUI.TOOLBAR_TABS) do
+        local tabKey = tab.key
+        tabUi.toolbarTabPanels[tabKey] = {
+            setVisible = function(_, visible) tabVisibility[tabKey] = visible end
+        }
+        tabUi.toolbarTabButtons[tabKey] = {
+            setBackgroundColor = function(_, red, green, blue)
+                tabColors[tabKey] = {red, green, blue}
+            end
+        }
+    end
+    assertEqual(tabUi:setToolbarTab("fence", true), "fence", "Fence toolbar tab was not activated")
+    assertTrue(tabVisibility.fence, "Fence toolbar panel stayed hidden")
+    assertTrue(not tabVisibility.placeables and not tabVisibility.advanced, "Inactive toolbar panel stayed visible")
+    assertEqual(tabOwner.settings.toolbarTab, "fence", "Active toolbar tab was not retained in settings")
+    assertEqual(tabOwner.savedSettings, 1, "Toolbar tab change was not persisted exactly once")
+    assertEqual(tabOwner.window.fitCalls, 1, "Visible toolbar tab change did not re-fit the window layout")
+    assertEqual(tabOwner.window.refreshCalls, 1, "Visible toolbar tab change did not refresh the window")
+    assertEqual(tabColors.fence[1], MPTUI.TOOLBAR_TABS[2].color[1], "Active toolbar tab uses the wrong color")
+    assertEqual(tabUi:setToolbarTab("invalid", false), "placeables", "Invalid toolbar tab did not use the default")
+    assertTrue(tabVisibility.placeables, "Default toolbar panel stayed hidden")
+    assertEqual(tabOwner.savedSettings, 1, "Non-persistent toolbar initialization wrote settings")
+    assertEqual(tabOwner.window.fitCalls, 2, "Default toolbar fallback did not re-fit the visible window layout")
+    assertEqual(tabOwner.window.refreshCalls, 2, "Default toolbar fallback did not refresh the visible window")
     local owner = {
         modNames = {"FS25_ModA", "FS25_ModB"},
         placeablesCache = {

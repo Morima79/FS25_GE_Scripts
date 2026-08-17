@@ -157,19 +157,21 @@ Abnahme:
 
 ## Priorität 2 – Bedienoberfläche und Kataloge
 
-### 9. Zaunbearbeitung in einem eigenen Tab bündeln
+### 9. Toolbar in horizontale Aktionsreiter gliedern
 
-Status: verschoben; der Fence-Katalog für neue Zaunserien ist umgesetzt und wird zuerst abgenommen.
+Status: umgesetzt und mit T75 im GE abgenommen.
 
-- [ ] Ein UI-Konzept für einen separaten Tab `Fences` erstellen, der den zaunspezifischen Tree und alle Zaunaktionen enthält.
-- [ ] Im vollständigen Placeable-Tree Zäune weiterhin anzeigen und auswählen, dort jedoch keine umfangreiche Zaunbearbeitung anbieten.
-- [ ] Auswahl und Wechsel zwischen vollständigem Tree und Zaun-Tab synchronisieren.
-- [ ] Erst nach diesem Strukturentscheid die vertikale Toolbar verkleinern; doppelte Aktionen vermeiden und seltene Aktionen sinnvoll gruppieren.
+- [x] Die linke Toolbar unterhalb der gemeinsamen Datenaktionen in die horizontalen Reiter `Placeables`, `Fence` und `Advanced` gliedern; der vollständige Placeable-Tree bleibt unverändert gemeinsam sichtbar.
+- [x] `Reload XML Data`, `Validate Data`, `Clear All Previews`, `Save Selected Changes` und `Save All Changes` in dieser Reihenfolge oberhalb der Reiter dauerhaft erreichbar halten.
+- [x] Im Reiter `Fence` alle Insert-Aktionen direkt nacheinander anordnen, danach Vorschau- und Strukturaktionen zeigen und `Delete Segment at Point` als letzte farblich gewarnte Aktion absetzen.
+- [x] Die beiden optionalen Boolean-Abschnitte in `Advanced` durch eine Attributauswahl, eine gemeinsame Wert-Checkbox sowie gemeinsame Set-/Delete-Aktionen ersetzen.
+- [x] Den zuletzt gewählten Reiter map-spezifisch speichern und beim nächsten Öffnen wiederherstellen; ein Auswahlwechsel im Tree darf den Reiter nicht automatisch ändern.
 
 Abnahme:
 
 - Alle Bedienelemente bleiben bei der unterstützten Mindestfensterhöhe erreichbar.
-- Die Zaunbearbeitung benötigt keine zusätzliche vertikale Button-Reihe im allgemeinen Placeable-Bereich.
+- Ein Reiterwechsel verändert weder Tree- noch Scenegraph-Auswahl und löst keine fachliche Aktion aus.
+- Die Insert-Aktionen erscheinen in der Reihenfolge `Insert New Fence`, `Insert New Fence Section`, `Insert Segment at Point`, `Insert Gate at Point`.
 
 ### 10. Tor-Auswahldialog lesbarer machen
 
@@ -256,5 +258,5 @@ Abnahme:
 2. Das vollständige Restriktionsinventar abschliessen und die `fenceSeries_###`-Transformgruppen sperren; nur nachgewiesen unnötige Sperren weiter reduzieren.
 3. Das automatische Zusammenfügen aktuell verschobener Zaunserien für eindeutige `Ende → Start`-Treffer umsetzen und die Verbindungstoleranz im GE festlegen.
 4. Den in T72 real abgenommenen Fence-Katalog bei späteren Zaunänderungen regressionsprüfen.
-5. Den separaten Fence-Tab und die damit verbundene Toolbar-Umstrukturierung erst später wieder aufnehmen.
+5. Die mit T75 abgenommenen horizontalen Toolbar-Reiter bei späteren UI-Änderungen regressionsprüfen.
 6. Die in T73 abgenommene Tree- und Preview-Index-Optimierung bei späteren Ladeablaufänderungen regressionsprüfen.

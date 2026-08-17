@@ -1885,6 +1885,26 @@ Ergebnis:
 
 ________________________________________________________________________________
 
+## T75 – Horizontale Toolbar-Reiter
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+- [x] Toolkit nach einem vollständigen GE-Neustart öffnen. Unter den dauerhaft sichtbaren Aktionen erscheinen in einer Zeile die Reiter `Placeables`, `Fence` und `Advanced`; nur der aktive Aktionsbereich ist sichtbar. Quellenliste, Placeable-Tree und Statuszeile bleiben bei jedem Reiter sichtbar.
+- [x] Zwischen allen drei Reitern wechseln. Der aktive Reiter besitzt seine Gruppenfarbe, die beiden inaktiven Reiter bleiben neutral. Tree- und Scenegraph-Auswahl, Kameraposition, offene Vorschauänderungen und Reiterinhalt dürfen durch den Wechsel nicht fachlich verändert werden.
+- [x] Im Reiter `Fence` die Reihenfolge prüfen: `Insert New Fence`, `Insert New Fence Section`, `Insert Segment at Point`, `Insert Gate at Point`, `Update Fence Preview`, `Reverse Fence Section`, danach mit Abstand und Warnfarbe `Delete Segment at Point`. Jede bestehende Aktion einmal im passenden Auswahlzustand ausführen.
+- [x] Im Reiter `Advanced` abwechselnd `boughtWithFarmlandOverwrite` und `canBeDeletedOverwrite` wählen. Die gemeinsame Checkbox übernimmt jeweils den aktuellen Wert des ausgewählten Placeables; `Add / Update Attribute` und `Delete Attribute` verändern ausschliesslich das in der Auswahl angezeigte Attribut.
+- [x] Den Reiter `Fence` aktiv lassen, Toolkit schliessen und für dieselbe Map erneut öffnen. `Fence` wird wiederhergestellt. Danach eine zweite Map mit `Placeables` öffnen und zurückwechseln; beide Maps behalten ihren eigenen letzten Reiter.
+- [x] Toolkit bei Standardgrösse und unterstützter Mindesthöhe mehrfach öffnen und schliessen. Kein Button ist abgeschnitten, die Toolbar erzwingt keine zusätzliche Fensterhöhe und im GE-Log stimmen `requested window size` und `initialized to` bei jedem Lauf überein.
+- [x] Den vollständigen GE-Smoke-Test ausführen. Im relevanten Logabschnitt dürfen keine neuen Lua-, Sizer-, Alignment- oder Sichtbarkeitsfehler auftreten.
+
+Ergebnis:
+
+- Erster GE-Sichttest fehlgeschlagen: `Fence` und `Advanced` schalteten aktiv, ihre Inhalte blieben jedoch leer und wurden nahezu unsichtbar beim Mapnamen am linken oberen Fensterrand gezeichnet. Ursache waren nicht neu eingepasste Panels, die beim initialen Fensteraufbau versteckt waren.
+- Der GE-Nachtest nach der Layoutkorrektur bestätigte T75 vollständig. Der anschliessende Smoke-Test endete mit `[MPT TEST] Finished: 39 passed, 0 failed, 0 skipped`.
+- Ergonomische Folgeoptimierung: `Clear All Previews`, `Save Selected Changes` und `Save All Changes` wurden dauerhaft zwischen Datenaktionen und Reiter verschoben. Die neue Reihenfolge wurde im abschliessenden GE-Sichttest bestätigt.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich

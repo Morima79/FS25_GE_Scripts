@@ -143,7 +143,7 @@ ModPlaceableToolkit.DEFAULT_WINDOW_X = -1
 ModPlaceableToolkit.DEFAULT_WINDOW_Y = -1
 ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH = 1166
 ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT = 1059
-ModPlaceableToolkit.MAP_SETTINGS_VERSION = 4
+ModPlaceableToolkit.MAP_SETTINGS_VERSION = 5
 ModPlaceableToolkit.MAP_SETTING_NAMES = {
     "modExtractFolder",
     "placeablesConfigFilename",
@@ -155,6 +155,7 @@ ModPlaceableToolkit.MAP_SETTING_NAMES = {
     "modDescFilename",
     "autoJump",
     "autoJumpFencePoints",
+    "toolbarTab",
     "dialogOffsetX",
     "dialogOffsetY",
     "windowX",
@@ -192,6 +193,7 @@ local function initializeToolkitState(self, isHeadless)
         modDescFilename = "",
         autoJump = false,
         autoJumpFencePoints = true,
+        toolbarTab = "placeables",
         dialogOffsetX = nil,
         dialogOffsetY = nil,
         windowX = ModPlaceableToolkit.DEFAULT_WINDOW_X,
@@ -220,6 +222,7 @@ local function getDefaultMapSetting(settingName)
     if settingName == "modExtractFolder" then return getAppDataPath() .. "GE_ModCache/" end
     if settingName == "autoJump" then return false end
     if settingName == "autoJumpFencePoints" then return true end
+    if settingName == "toolbarTab" then return "placeables" end
     if settingName == "windowX" then return ModPlaceableToolkit.DEFAULT_WINDOW_X end
     if settingName == "windowY" then return ModPlaceableToolkit.DEFAULT_WINDOW_Y end
     if settingName == "windowWidth" then return ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH end
@@ -3854,36 +3857,6 @@ function ModPlaceableToolkit:updateSelectedOptionalBooleanAttribute(field, prese
         print("[MPT] XML backup created: " .. tostring(backupFilename))
     end
     return true, {xmlChanged = xmlChanged, backupFilename = backupFilename}
-end
-
-function ModPlaceableToolkit:updateSelectedBoughtWithFarmlandOverwrite(present, value)
-    return self:updateSelectedOptionalBooleanAttribute("boughtWithFarmlandOverwrite", present, value)
-end
-
-function ModPlaceableToolkit:updateSelectedCanBeDeletedOverwrite(present, value)
-    return self:updateSelectedOptionalBooleanAttribute("canBeDeletedOverwrite", present, value)
-end
-
-function ModPlaceableToolkit:setSelectedBoughtWithFarmlandOverwriteFromUI()
-    local value = self.ui ~= nil
-        and self.ui.boughtWithFarmlandOverwriteCheckbox ~= nil
-        and self.ui.boughtWithFarmlandOverwriteCheckbox:getValue()
-    return self:updateSelectedBoughtWithFarmlandOverwrite(true, M79Utils.toBool(value))
-end
-
-function ModPlaceableToolkit:deleteSelectedBoughtWithFarmlandOverwriteFromUI()
-    return self:updateSelectedBoughtWithFarmlandOverwrite(false, false)
-end
-
-function ModPlaceableToolkit:setSelectedCanBeDeletedOverwriteFromUI()
-    local value = self.ui ~= nil
-        and self.ui.canBeDeletedOverwriteCheckbox ~= nil
-        and self.ui.canBeDeletedOverwriteCheckbox:getValue()
-    return self:updateSelectedCanBeDeletedOverwrite(true, M79Utils.toBool(value))
-end
-
-function ModPlaceableToolkit:deleteSelectedCanBeDeletedOverwriteFromUI()
-    return self:updateSelectedCanBeDeletedOverwrite(false, false)
 end
 
 local function loadXmlAndImportI3dNode(toolkit, entry, placeableXmlAbs, modRoot)
