@@ -2,7 +2,7 @@
 
 ## Status und Ziel
 
-Implementierungsstand 2026-08-16: Das sichere Grundmodell mit gerichteten Serien, eigenen Preview-Roots, getrennten Berührungs- und Verzweigungspunkten sowie serienbegrenzter Bewegung ist umgesetzt. Beim Speichern kann ein aktuell verschobener normaler Serien-Endpunkt innerhalb von zunächst 0,5 m automatisch mit genau einem kompatiblen Gegenpunkt verbunden werden. Automatische Verbindung, Tree-Neuaufbau und Auswahl des neuen gemeinsamen Joints nach `Save Selected Changes` sind im GE bestätigt; die übrigen manuellen Grenzfälle und eine mögliche Nachjustierung der Verbindungstoleranz bleiben offen.
+Implementierungsstand 2026-08-16: Das sichere Grundmodell mit gerichteten Serien, eigenen Preview-Roots, getrennten Berührungs- und Verzweigungspunkten sowie serienbegrenzter Bewegung ist umgesetzt. Beim Speichern kann ein aktuell verschobener normaler Serien-Endpunkt innerhalb von zunächst 0,5 m automatisch mit genau einem kompatiblen Gegenpunkt verbunden werden. Automatische Verbindung, Tree-Neuaufbau und Auswahl des neuen gemeinsamen Joints nach `Save Selected Changes` sind im GE bestätigt; die übrigen manuellen Grenzfälle und eine mögliche Nachjustierung der Verbindungstoleranz bleiben offen. Das gezielte Öffnen eines geschlossenen Zaunabschnitts ist als nächste Strukturaktion festgelegt, aber noch nicht implementiert oder im GE bestätigt.
 
 Dieses Dokument beschreibt das Zielmodell für normale Zäune und Stallzäune im ModPlaceableToolkit. Es ersetzt die Annahme, dass alle Segmentseiten an derselben räumlichen Position automatisch einen gemeinsamen Kontrollpunkt bilden.
 
@@ -13,6 +13,7 @@ Das Modell soll insbesondere folgende Fälle sicher behandeln:
 - echte Verzweigungen mit drei oder mehr Segmentseiten,
 - vollständig oder teilweise überlagerte Zaunsegmente,
 - Gates, die auf einem normalen Zaunsegment liegen,
+- geschlossene gerichtete Zaunabschnitte ohne natürlichen Start- und Endpunkt,
 - gezieltes Verschieben eines einzelnen Zaunzugs zum Auflösen einer Überlagerung,
 - kontrolliertes Zusammenführen kompatibler Zaunzüge beim Speichern eines aktuell verschobenen Randpunkts.
 
@@ -53,6 +54,12 @@ Ein Zaunabschnitt besitzt:
 - eine unabhängige Ganzzugbewegung,
 - eine klar begrenzte Menge zugeordneter XML-Segmentseiten.
 
+### Geschlossener Zaunabschnitt
+
+Ein geschlossener Zaunabschnitt ist eine eindeutige gerichtete Serie, bei der auch die `end`-Seite des letzten Segments reziprok eindeutig mit der `start`-Seite des ersten Segments verbunden ist. Er besitzt deshalb im unveränderten Zustand keinen natürlichen Start- oder Endpunkt, sondern ausschliesslich Joints.
+
+Ein geschlossener Zaunabschnitt ist ein gültiger und ausdrücklich unterstützter Zustand. Das Toolkit darf keinen willkürlichen Spalt erzeugen und die geschlossene Geometrie nicht automatisch in mehrere Zaunabschnitte zerlegen.
+
 ### Joint
 
 Ein Joint ist ausschliesslich eine eindeutige Verbindung innerhalb desselben Zaunzugs. Er verbindet genau eine `end`-Seite mit genau einer `start`-Seite.
@@ -86,6 +93,7 @@ Eine Überlagerung liegt vor, wenn sich Teile von mindestens zwei Zaunzügen die
 8. Ein Zaunzug kann als Ganzes verschoben werden, ohne andere Zaunzüge desselben Placeables zu verändern.
 9. Ein Gate bleibt eine starre Einheit. Seine Zaunzugzugehörigkeit darf seine Breiten-, Neigungs- und Skalierungsschutzregeln nicht abschwächen.
 10. Eine Zusammenführung ist nur als begrenzte Speicherfolge eines aktuell verschobenen Randpunkts zulässig; ein globaler Scan räumlich naher Lücken ist ausgeschlossen.
+11. Ein geschlossener Zaunabschnitt bleibt geschlossen, bis der Benutzer einen konkreten Joint ausdrücklich zum Öffnen auswählt und eine der getrennten Segmentseiten tatsächlich verschiebt.
 
 ## Ermittlung der Zaunzüge
 
@@ -156,6 +164,27 @@ Beim Speichern gilt:
 - ein Joint schreibt genau zwei Seiten desselben Zaunzugs,
 - ein Gate schreibt seine beiden eigenen Seiten und gegebenenfalls die eindeutig innerhalb desselben Zaunzugs angeschlossenen Nachbarseiten,
 - keine Aktion schreibt eine nur räumlich berührende Seite eines anderen Zaunzugs.
+
+## Geschlossenen Zaunabschnitt öffnen
+
+Die Aktion `Open Fence at Point` ist die ausdrückliche Gegenaktion zum Schliessen beziehungsweise Zusammenführen eines Zaunabschnitts. Sie ist nur für einen ausgewählten editierbaren normalen Joint eines geschlossenen Zaunabschnitts verfügbar. Ein Joint, an dem ein Gate beteiligt ist, bleibt wegen der starren Gate-Regeln zunächst ausgeschlossen.
+
+Die Aktion verändert die XML-Datei nicht sofort und erzeugt keinen automatischen Abstand. Stattdessen wird der ausgewählte Joint innerhalb der aktuellen Vorschau in zwei deckungsgleiche, aber unabhängig auswählbare Kontrollpunkte aufgeteilt:
+
+- ein `end` für die `end`-Seite des vorhergehenden Segments,
+- ein `start` für die `start`-Seite des nachfolgenden Segments.
+
+Beide Punkte bleiben im Toolkit-Tree einzeln erreichbar. Bis zu einer tatsächlichen Bewegung bilden sie nur eine temporäre Öffnungsstelle der Vorschau. `Reload XML Data`, das Verwerfen der Vorschau oder das Schliessen des Toolkits stellt deshalb den unveränderten geschlossenen Zaunabschnitt wieder her.
+
+Beim Speichern gelten folgende Regeln:
+
+- Nur eine tatsächlich verschobene der beiden getrennten Segmentseiten wird geschrieben.
+- Liegen `end` und `start` weiterhin innerhalb der Topologietoleranz, bleibt der Zaunabschnitt geschlossen; eine rein logische, aber geometrisch deckungsgleiche Trennung wird nicht in zusätzlichen Metadaten erfunden.
+- Liegen die beiden Seiten nach der Bewegung ausserhalb der Topologietoleranz, erzeugt der anschliessende Vorschau-Neuaufbau einen offenen Zaunabschnitt mit genau einem Start- und einem Endpunkt.
+- Segment-IDs, XML-Indizes, unbekannte XML-Daten und alle unbeteiligten Segmentseiten bleiben unverändert.
+- Backup, Konfliktschutz, begrenzte `movedPoints` und die Wiederherstellung der Auswahl in Scenegraph und Toolkit-Tree gelten unverändert.
+
+Die geschlossene Serie wird im Toolkit-Tree als `Zaunabs. ### (geschlossen)` gekennzeichnet. Nach `Open Fence at Point` müssen die beiden deckungsgleichen Punkte über den Tree eindeutig erreichbar bleiben, auch wenn sie im Viewport dieselbe Position besitzen.
 
 ## Ganzzugbewegung
 
