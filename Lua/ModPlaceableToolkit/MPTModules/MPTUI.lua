@@ -257,7 +257,12 @@ local function appendFenceItems(self, entry, itemId, restore)
     local itemToRestore = nil
     local seriesParents = {}
     for _, seriesEntry in ipairs(points ~= nil and points.series or {}) do
-        local seriesItem = self.placeableList:appendItem(string.format("Zaunabs. %03d", seriesEntry.index), pointParent)
+        local seriesLabel = string.format(
+            "Zaunabs. %03d%s",
+            seriesEntry.index,
+            seriesEntry.closed and " (geschlossen)" or ""
+        )
+        local seriesItem = self.placeableList:appendItem(seriesLabel, pointParent)
         local mappedSeries = {
             runtimeKey = entry.runtimeKey,
             index = seriesEntry.index,
@@ -989,6 +994,7 @@ function MPTUI:buildWindow()
         {label = "Insert Gate at Point", callback = function() owner:insertGateAtSelectedPointFromUI() end},
         {label = "Update Fence Preview", callback = function() owner:updateSelectedFencePreviewFromUI() end},
         {label = "Reverse Fence Section", callback = function() owner:reverseSelectedFenceSeriesFromUI() end},
+        {label = "Open Fence at Point", callback = function() owner:openSelectedFenceSeriesAtPointFromUI() end},
         {
             label = "Delete Segment at Point",
             callback = function() owner:editSelectedFencePointFromUI("delete") end,

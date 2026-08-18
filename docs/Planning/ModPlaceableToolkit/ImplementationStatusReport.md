@@ -1,8 +1,10 @@
 # ModPlaceableToolkit – Implementations-Statusbericht
 
-Stand: 2026-08-17
+Stand: 2026-08-18
 
 ## Kurzfazit
+
+Geschlossene gerichtete Zaunabschnitte werden jetzt ausdrücklich erkannt und als `Zaunabs. ### (geschlossen)` dargestellt. `Open Fence at Point` teilt einen ausgewählten normalen Joint ohne XML-Schreibzugriff in zwei deckungsgleiche Randpunkte; eine gespeicherte geometrische Trennung erzeugt beim anschliessenden Neuaufbau den offenen Abschnitt. Gate-Joints und Stallzäune bleiben für diese Aktion ausgeschlossen. Das automatische Zusammenführen unterstützt zusätzlich starre Gates am Start oder Ende einer echten mehrsegmentigen Serie desselben Fence-Placeables und verschiebt beim Einrasten Gate, Partnerpunkt und innere Anschlussseite translationsgleich. Isolierte, überlagerte sowie fremde Einsegment-Gates bleiben getrennt. Fixtures decken diese Fälle ab; die reale GE-Abnahme steht noch aus. Dieser Stand ersetzt die weiter unten beschriebene frühere Planungsgrenze, nach der Öffnen und Zusammenführen noch nicht implementiert waren.
 
 Das letzte `uniqueId`-Thema aus den Verbesserungsvorschlägen ist umgesetzt und mit T74 im GE bestätigt. Beim Konvertieren wird eine generierte `placeable<Hash>`-ID auf das von `Add Placeable` verwendete Schema `preplaced_<Name>_0<Hash>` umgestellt; der abschliessende 32-stellige Hash bleibt als stabile Identität erhalten. `Import Savegame` ordnet alle generierten `placeable...`- und `preplaced_...`-Varianten anhand dieses Hashes zu, während benutzerdefinierte IDs ohne diese Präfixe weiterhin exakt verglichen werden. Mehrdeutige Hashes markieren bereits beim Cache-Aufbau beide Einträge als Fehler und sperren Konvertierung sowie Import. Die drei FS25-Basegame-Maps und Testkarte A enthalten zusammen `314` erkannte generierte IDs; innerhalb der jeweiligen Map trat keine Hashkollision auf. Nach der Korrektur des real beobachteten `placeable_<Name>_0<Hash>`-Grenzfalls bestätigte der Benutzer die vollständige T74-Abnahme; der GE-Smoke-Test bestand mit `39 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 

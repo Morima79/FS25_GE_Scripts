@@ -686,6 +686,12 @@ function ModPlaceableToolkit:onClose()
         self:saveWindowGeometry()
     end
     local previewChanges = self:collectUnsavedPreviewChanges()
+    local closeTemporaryFenceSections = function()
+        local closedCount = self:closeTemporaryOpenedFenceSections()
+        if closedCount > 0 then
+            print(string.format("[MPT] Closed %d temporary opened fence section(s) while closing the toolkit", closedCount))
+        end
+    end
     local promptPreviewSave = function()
         local saveableCount = #previewChanges.transforms + #previewChanges.metadata + previewChanges.fencePointChangeCount
         if saveableCount > 0 then
@@ -698,6 +704,7 @@ function ModPlaceableToolkit:onClose()
             MPTDialog.showYesNo("Save changes before closing?", prompt, function(saveChanges)
                 if not saveChanges then
                     printWarning("[MPT] Toolkit closed with unsaved preview changes; preview nodes remain in the Scenegraph")
+                    closeTemporaryFenceSections()
                     return
                 end
                 local saved, saveResult = self:saveUnsavedPreviewChanges(previewChanges, {suppressUIRefresh = true})
@@ -711,7 +718,10 @@ function ModPlaceableToolkit:onClose()
                     saveResult.metadata or 0,
                     saveResult.fencePoints or 0
                 ))
+                closeTemporaryFenceSections()
             end)
+        else
+            closeTemporaryFenceSections()
         end
     end
 
@@ -2441,7 +2451,8 @@ local function resolveFencePreviewEditContext(toolkit, entry, auxiliary)
     local options = {
         auxiliary = auxiliary,
         runtimeKey = runtimeKey,
-        segments = auxiliary and entry.husbandryFenceSegments or entry.fenceSegments
+        segments = auxiliary and entry.husbandryFenceSegments or entry.fenceSegments,
+        openedSeriesBreaks = not auxiliary and entry.fenceOpenedSeriesBreaks or nil
     }
     if auxiliary then
         definition = entry.husbandryFenceResolvedDefinition
@@ -2478,6 +2489,46 @@ local function resolveFencePreviewEditContext(toolkit, entry, auxiliary)
         return nil, nil, nil, nil, tostring(resolveError)
     end
     return wrapper, fenceXml, definition, options, nil
+end
+
+function ModPlaceableToolkit:closeTemporaryOpenedFenceSections()
+    local closedCount = 0
+    for _, entry in ipairs(self.placeablesCache or {}) do
+        local openedBreaks = entry.fenceOpenedSeriesBreaks
+        if openedBreaks ~= nil and next(openedBreaks) ~= nil then
+            entry.fenceOpenedSeriesBreaks = nil
+            local wrapper, fenceXml, definition, options = resolveFencePreviewEditContext(self, entry, false)
+            if wrapper ~= nil then
+                options.openedSeriesBreaks = nil
+                options.rebuildControlPoints = true
+                self.rebuildingPreviews = true
+                self.syncingSelectionFromToolkit = true
+                clearSelection()
+                self.syncingSelectionFromToolkit = false
+                local callOk, rebuilt, rebuildResult = pcall(
+                    MPTFencePreview.rebuildFromModel,
+                    entry,
+                    wrapper,
+                    fenceXml,
+                    definition,
+                    options
+                )
+                self.rebuildingPreviews = false
+                if callOk and rebuilt then
+                    closedCount = closedCount + 1
+                else
+                    entry.fenceOpenedSeriesBreaks = openedBreaks
+                    printWarning(string.format(
+                        "[MPT] Temporary opened fence section could not be closed: %s",
+                        tostring(callOk and rebuildResult or rebuilt)
+                    ))
+                end
+            else
+                entry.fenceOpenedSeriesBreaks = openedBreaks
+            end
+        end
+    end
+    return closedCount
 end
 
 local function refreshSavedFenceGroups(toolkit, groups)
@@ -3318,6 +3369,112 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
     return true
 end
 
+function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
+    local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
+    if selectedNode == nil or selectedNode == 0
+        or not M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint")) then
+        self:setUIError("Select one editable joint of a closed normal fence section")
+        return false
+    end
+    local runtimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
+    if string.isNilOrWhitespace(runtimeKey) or string.endsWith(runtimeKey, ":husbandryFence") then
+        self:setUIError("Only closed normal fence sections can be opened")
+        return false
+    end
+    local entry = self.placeablesByRuntimeKey[runtimeKey]
+    local pointIndex = tonumber(getUserAttribute(selectedNode, "mptFencePointIndex"))
+    local points = entry ~= nil and entry.fenceControlPoints or nil
+    local point = pointIndex ~= nil and points ~= nil and points[pointIndex] or nil
+    if point == nil or point.node ~= selectedNode then
+        self:setUIError("Selected fence point no longer matches the loaded preview; reload XML data")
+        return false
+    end
+    local linkKey, openError = MPTFencePreview.getOpenedSeriesBreak(points, point)
+    if linkKey == nil then
+        self:setUIError("Open fence section failed: " .. tostring(openError))
+        return false
+    end
+
+    local changes = self:filterUnsavedPreviewChanges(self:collectUnsavedPreviewChanges(), entry)
+    if #changes.transforms + #changes.metadata + changes.fencePointChangeCount > 0
+        or #changes.fenceTransformErrors > 0 then
+        self:setUIError("Save or reload the selected fence changes before opening a closed section")
+        return false
+    end
+
+    local wrapper, fenceXml, definition, rebuildOptions, resolveError = resolveFencePreviewEditContext(
+        self,
+        entry,
+        false
+    )
+    if wrapper == nil then
+        self:setUIError("Open fence section failed: " .. tostring(resolveError))
+        return false
+    end
+    local previousBreaks = entry.fenceOpenedSeriesBreaks
+    local openedBreaks = {}
+    for existingKey, enabled in pairs(previousBreaks or {}) do openedBreaks[existingKey] = enabled end
+    openedBreaks[linkKey] = true
+    entry.fenceOpenedSeriesBreaks = openedBreaks
+    rebuildOptions.openedSeriesBreaks = openedBreaks
+    rebuildOptions.rebuildControlPoints = true
+    local beforeSegmentIndex = point.beforeSegmentIndex
+    local afterSegmentIndex = point.afterSegmentIndex
+
+    self.rebuildingPreviews = true
+    self.syncingSelectionFromToolkit = true
+    clearSelection()
+    self.syncingSelectionFromToolkit = false
+    local rebuildCallOk, rebuilt, rebuildResult = pcall(
+        MPTFencePreview.rebuildFromModel,
+        entry,
+        wrapper,
+        fenceXml,
+        definition,
+        rebuildOptions
+    )
+    self.rebuildingPreviews = false
+    if not rebuildCallOk or not rebuilt then
+        entry.fenceOpenedSeriesBreaks = previousBreaks
+        rebuildOptions.openedSeriesBreaks = previousBreaks
+        pcall(MPTFencePreview.rebuildFromModel, entry, wrapper, fenceXml, definition, rebuildOptions)
+        self:setUIError("Open fence section failed: " .. tostring(rebuildCallOk and rebuildResult or rebuilt))
+        return false
+    end
+
+    local openedEndPoint = nil
+    for _, candidate in ipairs(entry.fenceControlPoints or {}) do
+        if candidate.beforeSegmentIndex == beforeSegmentIndex and candidate.afterSegmentIndex == nil then
+            openedEndPoint = candidate
+            break
+        end
+    end
+    if self.ui ~= nil then
+        self.ui.selectedRuntimeKey = entry.runtimeKey
+        self.ui.selectedFencePointRuntimeKey = entry.runtimeKey
+        self.ui.selectedFencePointIndex = openedEndPoint ~= nil and openedEndPoint.index or nil
+        self.ui.selectedFenceGateRuntimeKey = nil
+        self.ui.selectedFenceGateSegmentIndex = nil
+        self.ui.selectedFenceSeriesRuntimeKey = nil
+        self.ui.selectedFenceSeriesIndex = nil
+        self.ui:refreshEntry(entry, true)
+    end
+    if openedEndPoint ~= nil and openedEndPoint.node ~= nil and entityExists(openedEndPoint.node) then
+        if self.ui ~= nil then
+            self.ui:selectFromScenegraph(entry.runtimeKey, entry.runtimeKey, openedEndPoint.index)
+        end
+        self:selectScenegraphNodeFromUI(openedEndPoint.node)
+        self:queueScenegraphNodeSelection(openedEndPoint.node)
+    end
+    self:setUIStatus(string.format(
+        "Opened fence section at segment connection %d -> %d; move one of the two coincident boundary points before saving",
+        beforeSegmentIndex,
+        afterSegmentIndex
+    ))
+    refreshViewport(true)
+    return true
+end
+
 function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
     local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
     if selectedNode == nil or selectedNode == 0
@@ -3543,6 +3700,9 @@ local function prepareFencePointGroups(groups)
     for _, group in ipairs(groups or {}) do
         local pendingPoints = group.points or MPTFencePreview.getPendingXmlPoints(group.entry, group.auxiliary)
         if #pendingPoints > 0 then
+            local closesTemporaryOpen = not group.auxiliary
+                and group.entry.fenceOpenedSeriesBreaks ~= nil
+                and next(group.entry.fenceOpenedSeriesBreaks) ~= nil
             local joinedSeriesCount, ambiguousJoinCount = MPTFencePreview.preparePendingSeriesJoins(
                 group.entry,
                 group.auxiliary,
@@ -3568,7 +3728,8 @@ local function prepareFencePointGroups(groups)
                 entry = group.entry,
                 auxiliary = group.auxiliary,
                 points = pendingPoints,
-                rebuildControlPoints = joinedSeriesCount > 0
+                rebuildControlPoints = joinedSeriesCount > 0 or closesTemporaryOpen,
+                closesTemporaryOpen = closesTemporaryOpen
             })
             totalPoints = totalPoints + #pendingPoints
         end
@@ -3593,6 +3754,7 @@ function ModPlaceableToolkit:saveFencePointGroupsToXml(groups)
 
     for _, group in ipairs(preparedGroups) do
         MPTFencePreview.markPointsSaved(group.points)
+        if group.closesTemporaryOpen then group.entry.fenceOpenedSeriesBreaks = nil end
     end
     refreshSavedFenceGroups(self, preparedGroups)
     return true, {

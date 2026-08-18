@@ -2,6 +2,12 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-18
+
+- **Added:** Geschlossene reziprok eindeutige Zaunserien werden im Toolkit-Tree als `Zaunabs. ### (geschlossen)` gekennzeichnet. `Open Fence at Point` teilt einen ausgewählten normalen Joint zunächst nur in der Vorschau in zwei deckungsgleiche, getrennt auswählbare Randpunkte; erst eine tatsächliche Bewegung wird über den bestehenden atomaren Fence-Speicherpfad übernommen. Gate-Joints und Stallzäune bleiben geschützt.
+- **Changed:** Das automatische Zusammenführen akzeptiert auch ein Gate am Start oder Ende einer echten mehrsegmentigen Zaunserie desselben Fence-Placeables. Beim Einrasten wird das vollständige starre Gate translationsgleich verschoben und seine innere Anschlussseite mitgeführt; isolierte, überlagerte und fremde Einsegment-Gates bleiben ausgeschlossen.
+- **Added:** GE-Fixtures decken geschlossene und temporär geöffnete Serien, beide Gate-Richtungen, starre Gate-Translation sowie den Ausschluss isolierter Gate-Serien ab. Die reale GE-Abnahme ist noch offen.
+
 ## 2026-08-17
 
 - **Changed:** `Clear All Previews`, `Save Selected Changes` und `Save All Changes` stehen nun dauerhaft oberhalb der Reiter direkt nach den Datenaktionen. Dadurch bleiben die häufig verwendeten Aktionen unabhängig vom aktiven Reiter in einem kurzen Mausweg erreichbar; `Advanced` enthält nur noch die selteneren Werkzeuge.

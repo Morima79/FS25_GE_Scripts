@@ -145,6 +145,7 @@ Status: mit 0,5 m Verbindungstoleranz umgesetzt; automatisches Zusammenfügen, T
 - [x] Die Verbindungstoleranz zentral auf zunächst 0,5 m festlegen und anhand realer GE-Bedienung prüfen.
 - [x] Den zu verbindenden Punkt beim Speichern exakt auf den gewählten Gegenpunkt setzen, damit der anschliessende Preview-Neuaufbau beide bisherigen Serien als eine gemeinsame `fenceSeries_###` erkennt.
 - [x] Nur Endpunkte als Kandidaten verwenden, die im aktuellen Speichervorgang tatsächlich verschoben wurden. Andere bereits vorhandene kleine Lücken weder suchen noch verändern, auch wenn sie innerhalb der Verbindungstoleranz liegen.
+- [x] Ein Gate am Start oder Ende einer mehrsegmentigen Zaunserie als starren Randpunkt zulassen. Beim Einrasten das vollständige Gate translationsgleich verschieben und seine angeschlossene innere Segmentseite mitführen; isolierte, überlagerte oder als eigenes Fence-Placeable geladene Gates nicht automatisch mit einer anderen Serie verbinden.
 - [x] Segment-IDs, XML-Indizes, unbekannte XML-Daten und die bestehende Segmentgeometrie erhalten; das Zusammenfügen darf keine Segmente löschen oder vereinfachen.
 - [x] Backup, Konfliktschutz, `options.movedPoints`, vollständigen Fencepoint-/Serien-Neuaufbau sowie Auswahlwiederherstellung für `Save All Changes` und `Save Selected Changes` beibehalten. Einen ausgewählten verschwindenden Start- oder Endpunkt anhand seiner erhaltenen Segmentseite auf den neuen gemeinsamen Joint abbilden.
 
@@ -155,15 +156,32 @@ Abnahme:
 - Bereits vor dem aktuellen Bearbeitungsvorgang vorhandene kleine Lücken bleiben beim Speichern anderer verschobener Punkte unverändert.
 - Bei mehreren möglichen Gegenpunkten innerhalb der Toleranz wird keine automatische Verbindung erzeugt und der Benutzer erhält eine verständliche Meldung.
 
+### 9. Geschlossenen Zaunabschnitt öffnen
+
+Status: umgesetzt und durch Fixtures abgedeckt; reale GE-Abnahme offen.
+
+- [x] Geschlossene reziprok eindeutige `Ende → Start`-Serien ausdrücklich erkennen und im Toolkit-Tree als `Zaunabs. ### (geschlossen)` kennzeichnen.
+- [x] `Open Fence at Point` nur für einen ausgewählten editierbaren normalen Joint eines geschlossenen normalen Zaunabschnitts zulassen; Stallzäune, offene Serien und Gate-Joints geschützt lassen.
+- [x] Den Joint ohne unmittelbare XML-Änderung in ein deckungsgleiches `end` und `start` derselben Serie aufteilen und beide Punkte im Toolkit-Tree einzeln erreichbar machen.
+- [x] Beim Speichern nur tatsächlich verschobene Seiten übernehmen. Ohne geometrische Trennung schliesst der normale Topologie-Neuaufbau die Serie wieder; nach einer Bewegung ausserhalb der Topologietoleranz bleibt genau ein offener Start- und Endpunkt.
+- [x] Temporäre Öffnungen bei `Reload XML Data` beziehungsweise beim Schliessen ohne gespeicherte Trennung wieder aus dem unveränderten Serienmodell aufbauen.
+
+Abnahme:
+
+- `Open Fence at Point` erzeugt am gewählten Joint zwei deckungsgleiche, unabhängig auswählbare Randpunkte und schreibt noch keine XML-Datei.
+- Nach Verschieben genau einer Seite und `Save Selected Changes` entstehen Backup und ein offener Zaunabschnitt; unbeteiligte Segmente bleiben byteinhaltlich unverändert.
+- Ohne Bewegung stellen Reload oder Toolkit-Neustart den geschlossenen Abschnitt wieder her.
+- Gate-Joints können nicht geöffnet werden; Rand-Gates einer echten mehrsegmentigen Serie können dagegen weiterhin über den getrennten automatischen Speicherpfad verbunden werden.
+
 ## Priorität 2 – Bedienoberfläche und Kataloge
 
-### 9. Toolbar in horizontale Aktionsreiter gliedern
+### 10. Toolbar in horizontale Aktionsreiter gliedern
 
 Status: umgesetzt und mit T75 im GE abgenommen.
 
 - [x] Die linke Toolbar unterhalb der gemeinsamen Datenaktionen in die horizontalen Reiter `Placeables`, `Fence` und `Advanced` gliedern; der vollständige Placeable-Tree bleibt unverändert gemeinsam sichtbar.
 - [x] `Reload XML Data`, `Validate Data`, `Clear All Previews`, `Save Selected Changes` und `Save All Changes` in dieser Reihenfolge oberhalb der Reiter dauerhaft erreichbar halten.
-- [x] Im Reiter `Fence` alle Insert-Aktionen direkt nacheinander anordnen, danach Vorschau- und Strukturaktionen zeigen und `Delete Segment at Point` als letzte farblich gewarnte Aktion absetzen.
+- [x] Im Reiter `Fence` alle Insert-Aktionen direkt nacheinander anordnen, danach Vorschau- und Strukturaktionen einschliesslich `Open Fence at Point` zeigen und `Delete Segment at Point` als letzte farblich gewarnte Aktion absetzen.
 - [x] Die beiden optionalen Boolean-Abschnitte in `Advanced` durch eine Attributauswahl, eine gemeinsame Wert-Checkbox sowie gemeinsame Set-/Delete-Aktionen ersetzen.
 - [x] Den zuletzt gewählten Reiter map-spezifisch speichern und beim nächsten Öffnen wiederherstellen; ein Auswahlwechsel im Tree darf den Reiter nicht automatisch ändern.
 
@@ -173,7 +191,7 @@ Abnahme:
 - Ein Reiterwechsel verändert weder Tree- noch Scenegraph-Auswahl und löst keine fachliche Aktion aus.
 - Die Insert-Aktionen erscheinen in der Reihenfolge `Insert New Fence`, `Insert New Fence Section`, `Insert Segment at Point`, `Insert Gate at Point`.
 
-### 10. Tor-Auswahldialog lesbarer machen
+### 11. Tor-Auswahldialog lesbarer machen
 
 Status: Abgeschlossen; Namen, Storebilder, neutraler Hintergrund, Layout und warnungsfreies erneutes Öffnen im GE real bestätigt.
 
@@ -194,7 +212,7 @@ Abnahme:
 - Die Liste ist mindestens doppelt so hoch wie bisher und ein Benutzer kann den zugehörigen Zaun ohne Kenntnis des XML-Dateinamens erkennen.
 - Fehlende oder ungültige Icons verhindern weder Auswahl noch Einfügen.
 
-### 11. Neue Zaunserien über einen Fence-Katalog einfügen
+### 12. Neue Zaunserien über einen Fence-Katalog einfügen
 
 Status: umgesetzt und in T72 real abgenommen.
 
@@ -209,7 +227,7 @@ Abnahme:
 - Ein neuer Zaun lässt sich ohne Umweg über die allgemeinen `Add Placeable`-Aktionen auswählen und einfügen.
 - Bestehende Add-Placeable-Abläufe für Nicht-Zaun-Placeables bleiben unverändert.
 
-### 12. Zweck von `Load Selected Preview` überprüfen
+### 13. Zweck von `Load Selected Preview` überprüfen
 
 Status: Zweck geklärt und umbenannt, Regression in T68-T71 offen.
 
@@ -221,7 +239,7 @@ Abnahme:
 
 - Es gibt keinen redundanten Button; ein notwendiger manueller Wiederherstellungs- oder Ladepfad bleibt jedoch erreichbar.
 
-### 13. Präfix der Konsolenausgaben vereinheitlichen
+### 14. Präfix der Konsolenausgaben vereinheitlichen
 
 Status: umgesetzt und statisch geprüft, GE-Logprüfung T68-T71 offen.
 
@@ -233,7 +251,7 @@ Abnahme:
 
 - Alle Toolkit-eigenen Konsolenmeldungen beginnen einheitlich mit `[MPT]`.
 
-### 14. Toolkit-Tree-Aufbau und Preview-Index-Aktualisierung optimieren
+### 15. Toolkit-Tree-Aufbau und Preview-Index-Aktualisierung optimieren
 
 Status: umgesetzt und mit T73 im GIANTS Editor abgenommen.
 
@@ -254,9 +272,9 @@ Abnahme:
 
 ## Empfohlene Umsetzungsreihenfolge
 
-1. T68-T71 nach einem vollständigen GE-Neustart als einen zusammenhängenden Zaunworkflow-Lauf durchführen und Laufzeitabweichungen gezielt korrigieren.
-2. Das vollständige Restriktionsinventar abschliessen und die `fenceSeries_###`-Transformgruppen sperren; nur nachgewiesen unnötige Sperren weiter reduzieren.
-3. Das automatische Zusammenfügen aktuell verschobener Zaunserien für eindeutige `Ende → Start`-Treffer umsetzen und die Verbindungstoleranz im GE festlegen.
+1. T76 nach einem vollständigen GE-Neustart ausführen: geschlossenen Abschnitt öffnen, beide getrennten Randpunkte prüfen und Gate-Start/-Endverbindungen samt Ausschluss isolierter Gates real bestätigen.
+2. T68-T71 danach als einen zusammenhängenden Zaunworkflow-Lauf durchführen und Laufzeitabweichungen gezielt korrigieren.
+3. Die zunächst verwendete Verbindungstoleranz von 0,5 m anhand weiterer realer Gate- und Nicht-Gate-Fälle beobachten und nur bei konkreter Bedienabweichung separat nachjustieren.
 4. Den in T72 real abgenommenen Fence-Katalog bei späteren Zaunänderungen regressionsprüfen.
-5. Die mit T75 abgenommenen horizontalen Toolbar-Reiter bei späteren UI-Änderungen regressionsprüfen.
+5. Die mit T75 abgenommenen horizontalen Toolbar-Reiter einschliesslich des neuen `Open Fence at Point` bei späteren UI-Änderungen regressionsprüfen.
 6. Die in T73 abgenommene Tree- und Preview-Index-Optimierung bei späteren Ladeablaufänderungen regressionsprüfen.

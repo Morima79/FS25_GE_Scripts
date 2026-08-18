@@ -9,6 +9,11 @@ MPTFencePreview = {}
 local isBlank = M79Utils.isBlank
 local SERIES_JOIN_TOLERANCE = 0.5
 
+local function getSeriesLinkKey(endSegmentIndex, startSegmentIndex)
+    if endSegmentIndex == nil or startSegmentIndex == nil then return nil end
+    return string.format("%d:%d", endSegmentIndex, startSegmentIndex)
+end
+
 local function addWarning(warnings, message)
     table.insert(warnings, message)
 end
@@ -537,6 +542,7 @@ local function buildControlPoints(segments, fenceData, runtimeKey, options)
     options = options or {}
     local allowOpenEnds = options.allowOpenEnds == true
     local allowGatePoints = options.allowGatePoints == true
+    local openedSeriesBreaks = options.openedSeriesBreaks or {}
     local points = {}
     local series = {}
     local function addPoint(seriesEntry, kind, value, beforeIndex, afterIndex, editable, isGatePoint)
@@ -633,6 +639,16 @@ local function buildControlPoints(segments, fenceData, runtimeKey, options)
         end
     end
 
+    local appliedOpenedSeriesBreaks = {}
+    for endIndex, startIndex in pairs(successor) do
+        local linkKey = getSeriesLinkKey(endIndex, startIndex)
+        if openedSeriesBreaks[linkKey] then
+            successor[endIndex] = nil
+            predecessor[startIndex] = nil
+            appliedOpenedSeriesBreaks[linkKey] = true
+        end
+    end
+
     -- Form maximal directed series without changing the XML segment order.
     local visitedSegments = {}
     local function appendSeries(firstSegmentIndex)
@@ -659,6 +675,7 @@ local function buildControlPoints(segments, fenceData, runtimeKey, options)
             name = string.format("fenceSeries_%03d", seriesIndex),
             key = table.concat(keyParts, ":"),
             valid = seriesValid,
+            closed = #segmentIndices > 0 and successor[segmentIndices[#segmentIndices]] == segmentIndices[1],
             segmentIndices = segmentIndices,
             points = {}
         })
@@ -672,6 +689,16 @@ local function buildControlPoints(segments, fenceData, runtimeKey, options)
     for _, seriesEntry in ipairs(series) do
         for _, segmentIndex in ipairs(seriesEntry.segmentIndices) do
             segmentSeries[segmentIndex] = seriesEntry
+        end
+    end
+
+    for linkKey in pairs(appliedOpenedSeriesBreaks) do
+        local endIndexText, startIndexText = linkKey:match("^(%d+):(%d+)$")
+        local endIndex = tonumber(endIndexText)
+        local startIndex = tonumber(startIndexText)
+        local seriesEntry = endIndex ~= nil and segmentSeries[endIndex] or nil
+        if seriesEntry ~= nil and segmentSeries[startIndex] == seriesEntry then
+            seriesEntry.openedBreakKey = linkKey
         end
     end
 
@@ -743,6 +770,16 @@ local function buildControlPoints(segments, fenceData, runtimeKey, options)
                 startPoint.gatePartnerPointIndex = endPoint.index
                 endPoint.gateSegmentIndex = gateSegmentIndex
                 endPoint.gatePartnerPointIndex = startPoint.index
+                local gateSeries = segmentSeries[gateSegmentIndex]
+                local gateBelongsToSeries = gateSeries ~= nil
+                    and #(gateSeries.segmentIndices or {}) > 1
+                    and not isolatedGateSegments[gateSegmentIndex]
+                startPoint.gateSeriesBoundary = gateBelongsToSeries
+                    and startPoint.beforeSegmentIndex == nil
+                    and startPoint.afterSegmentIndex == gateSegmentIndex
+                endPoint.gateSeriesBoundary = gateBelongsToSeries
+                    and endPoint.beforeSegmentIndex == gateSegmentIndex
+                    and endPoint.afterSegmentIndex == nil
             else
                 if startPoint ~= nil then
                     startPoint.editable = false
@@ -765,8 +802,28 @@ end
 
 MPTFencePreview.buildControlPoints = buildControlPoints
 
+function MPTFencePreview.getOpenedSeriesBreak(points, point)
+    if point == nil or not point.editable or point.kind ~= "joint"
+        or point.beforeSegmentIndex == nil or point.afterSegmentIndex == nil then
+        return nil, "Select one editable joint of a closed normal fence section"
+    end
+    if point.gateSegmentIndex ~= nil or point.isGatePoint then
+        return nil, "A fence section cannot be opened at a joint belonging to a gate"
+    end
+    local seriesEntry = points ~= nil and points.series ~= nil and points.series[point.seriesIndex] or nil
+    if seriesEntry == nil or not seriesEntry.closed then
+        return nil, "The selected joint does not belong to a closed fence section"
+    end
+    local linkKey = getSeriesLinkKey(point.beforeSegmentIndex, point.afterSegmentIndex)
+    if linkKey == nil then
+        return nil, "The selected joint has no complete directed segment connection"
+    end
+    return linkKey, nil
+end
+
 local function getSeriesBoundaryDirection(point)
-    if point == nil or point.seriesIndex == nil or point.gateSegmentIndex ~= nil then
+    if point == nil or point.seriesIndex == nil
+        or point.gateSegmentIndex ~= nil and not point.gateSeriesBoundary then
         return nil
     end
     if point.beforeSegmentIndex ~= nil and point.afterSegmentIndex == nil then
@@ -891,7 +948,46 @@ function MPTFencePreview.preparePendingSeriesJoins(entry, auxiliary, pendingPoin
         SERIES_JOIN_TOLERANCE,
         allowedPoints
     )
+    local appliedPositions = {}
+    local translatedGateNodes = {}
     for point, position in pairs(snappedPositions) do
+        appliedPositions[point] = position
+        if point.gateSegmentIndex ~= nil and point.gateSeriesBoundary then
+            local partner = points ~= nil and points[point.gatePartnerPointIndex] or nil
+            local targetX, targetY, targetZ = M79Utils.parseVec3(position)
+            local currentX, currentY, currentZ = M79Utils.parseVec3(point.position)
+            local partnerX, partnerY, partnerZ = nil, nil, nil
+            if partner ~= nil then
+                partnerX, partnerY, partnerZ = M79Utils.parseVec3(partner.position)
+            end
+            if targetX ~= nil and currentX ~= nil and partnerX ~= nil then
+                local dx, dy, dz = targetX - currentX, targetY - currentY, targetZ - currentZ
+                appliedPositions[partner] = string.format(
+                    "%.9f %.9f %.9f",
+                    partnerX + dx,
+                    partnerY + dy,
+                    partnerZ + dz
+                )
+                if not pendingSet[partner] then
+                    pendingSet[partner] = true
+                    partner.seriesJoinPending = true
+                    table.insert(pendingPoints, partner)
+                end
+                local gateNode = point.gateNode
+                if (gateNode == nil or gateNode == 0 or not entityExists(gateNode))
+                    and point.node ~= nil and point.node ~= 0 and entityExists(point.node) then
+                    gateNode = getParent(point.node)
+                end
+                if gateNode ~= nil and gateNode ~= 0 and entityExists(gateNode)
+                    and not translatedGateNodes[gateNode] then
+                    translatedGateNodes[gateNode] = true
+                    local gateX, gateY, gateZ = getWorldTranslation(gateNode)
+                    setWorldTranslation(gateNode, gateX + dx, gateY + dy, gateZ + dz)
+                end
+            end
+        end
+    end
+    for point, position in pairs(appliedPositions) do
         point.position = position
         local beforeSegment = point.beforeSegmentIndex ~= nil and segments[point.beforeSegmentIndex] or nil
         local afterSegment = point.afterSegmentIndex ~= nil and segments[point.afterSegmentIndex] or nil
@@ -932,10 +1028,11 @@ function MPTFencePreview.findControlPointBySegmentSides(points, beforeSegmentInd
     return sideMatch
 end
 
-local function buildPreviewControlPoints(segments, fenceData, runtimeKey)
+local function buildPreviewControlPoints(segments, fenceData, runtimeKey, options)
     return buildControlPoints(segments, fenceData, runtimeKey, {
         allowOpenEnds = true,
-        allowGatePoints = true
+        allowGatePoints = true,
+        openedSeriesBreaks = options ~= nil and options.openedSeriesBreaks or nil
     })
 end
 
@@ -1270,6 +1367,7 @@ function MPTFencePreview.configureSeriesNode(seriesNode, seriesEntry, runtimeKey
     setUserAttribute(seriesNode, "mptFenceSeriesIndex", UserAttributeType.INTEGER, seriesEntry.index)
     setUserAttribute(seriesNode, "mptFenceSeriesKey", UserAttributeType.STRING, seriesEntry.key)
     setUserAttribute(seriesNode, "mptFenceSeriesMoveAllowed", UserAttributeType.BOOLEAN, seriesEntry.valid ~= false)
+    setUserAttribute(seriesNode, "mptFenceSeriesClosed", UserAttributeType.BOOLEAN, seriesEntry.closed == true)
     MPTPreviewManager.setPreviewAttribute(seriesNode, "runtimeKey", runtimeKey)
     -- Keep the section transform selectable from the Scenegraph and the
     -- Toolkit tree, but prevent generated geometry clicks from exposing the
@@ -1383,6 +1481,7 @@ local function createControlPointNodes(wrapper, points, segments, fenceData, def
         setUserAttribute(pointNode, "mptFenceOriginalPosition", UserAttributeType.STRING, point.position)
         setUserAttribute(pointNode, "mptFenceXmlPosition", UserAttributeType.STRING, point.xmlPosition)
         setUserAttribute(pointNode, "mptFenceSeriesJoinPending", UserAttributeType.BOOLEAN, point.seriesJoinPending == true)
+        setUserAttribute(pointNode, "mptFenceGateSeriesBoundary", UserAttributeType.BOOLEAN, point.gateSeriesBoundary == true)
         if point.beforeXmlPosition ~= nil then
             setUserAttribute(pointNode, "mptFenceBeforeXmlPosition", UserAttributeType.STRING, point.beforeXmlPosition)
         end
@@ -1624,7 +1723,7 @@ function MPTFencePreview.rebuildFromModel(entry, wrapper, resolvedXmlFilename, d
         removeFenceSeriesRoots(wrapper)
         removeControlPointNodes(wrapper)
         local runtimeKey = options.runtimeKey or entry.runtimeKey
-        controlPoints = buildPreviewControlPoints(segments, fenceData, runtimeKey)
+        controlPoints = buildPreviewControlPoints(segments, fenceData, runtimeKey, options)
         createFenceSeriesRoots(wrapper, controlPoints, runtimeKey, segments, fenceData, options.auxiliary)
         if options.auxiliary then
             entry.husbandryFenceControlPoints = controlPoints
@@ -2255,7 +2354,7 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
     for _, changed in ipairs(changedPoints) do
         changed.point.position = changed.position
         if movedPointPositions ~= nil and movedPointPositions[changed.point] ~= nil
-            and changed.point.gateSegmentIndex == nil then
+            and (changed.point.gateSegmentIndex == nil or changed.point.gateSeriesBoundary) then
             changed.point.seriesJoinPending = not positionsMatch(changed.position, changed.point.xmlPosition)
         end
         setUserAttribute(changed.point.node, "mptFenceOriginalPosition", UserAttributeType.STRING, changed.position)
@@ -2363,6 +2462,7 @@ function MPTFencePreview.restoreControlPoints(entry, wrapper, auxiliary)
                     index = seriesIndex,
                     name = getName(node),
                     key = getUserAttribute(node, "mptFenceSeriesKey") or tostring(seriesIndex),
+                    closed = M79Utils.toBool(getUserAttribute(node, "mptFenceSeriesClosed")),
                     segmentIndices = {},
                     points = {},
                     node = node
@@ -2400,6 +2500,7 @@ function MPTFencePreview.restoreControlPoints(entry, wrapper, auxiliary)
                 editable = M79Utils.toBool(getUserAttribute(node, "mptFencePointEditable")),
                 wholeFenceMovePending = M79Utils.toBool(getUserAttribute(node, "mptFenceWholeMovePending")),
                 seriesJoinPending = M79Utils.toBool(getUserAttribute(node, "mptFenceSeriesJoinPending")),
+                gateSeriesBoundary = M79Utils.toBool(getUserAttribute(node, "mptFenceGateSeriesBoundary")),
                 runtimeKey = MPTPreviewManager.getPreviewAttribute(node, "runtimeKey"),
                 seriesIndex = getUserAttribute(node, "mptFenceSeriesIndex"),
                 seriesKey = getUserAttribute(node, "mptFenceSeriesKey"),

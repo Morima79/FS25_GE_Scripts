@@ -2,7 +2,7 @@
 
 ## Status und Ziel
 
-Implementierungsstand 2026-08-16: Das sichere Grundmodell mit gerichteten Serien, eigenen Preview-Roots, getrennten Berührungs- und Verzweigungspunkten sowie serienbegrenzter Bewegung ist umgesetzt. Beim Speichern kann ein aktuell verschobener normaler Serien-Endpunkt innerhalb von zunächst 0,5 m automatisch mit genau einem kompatiblen Gegenpunkt verbunden werden. Automatische Verbindung, Tree-Neuaufbau und Auswahl des neuen gemeinsamen Joints nach `Save Selected Changes` sind im GE bestätigt; die übrigen manuellen Grenzfälle und eine mögliche Nachjustierung der Verbindungstoleranz bleiben offen. Das gezielte Öffnen eines geschlossenen Zaunabschnitts ist als nächste Strukturaktion festgelegt, aber noch nicht implementiert oder im GE bestätigt.
+Implementierungsstand 2026-08-18: Das sichere Grundmodell mit gerichteten Serien, eigenen Preview-Roots, getrennten Berührungs- und Verzweigungspunkten sowie serienbegrenzter Bewegung ist umgesetzt. Beim Speichern kann ein aktuell verschobener Serien-Randpunkt innerhalb von zunächst 0,5 m automatisch mit genau einem kompatiblen Gegenpunkt verbunden werden. Dazu zählen neu auch starre Gates am Start oder Ende einer echten mehrsegmentigen Zaunserie; isolierte oder nur überlagerte Gate-Serien bleiben ausgeschlossen. Die bisherige automatische Verbindung normaler Randpunkte, Tree-Neuaufbau und Auswahl des neuen gemeinsamen Joints nach `Save Selected Changes` sind im GE bestätigt. Das gezielte Öffnen eines geschlossenen Zaunabschnitts und die Gate-Randverbindung sind implementiert und durch Fixtures abgedeckt, aber noch nicht im realen GE bestätigt.
 
 Dieses Dokument beschreibt das Zielmodell für normale Zäune und Stallzäune im ModPlaceableToolkit. Es ersetzt die Annahme, dass alle Segmentseiten an derselben räumlichen Position automatisch einen gemeinsamen Kontrollpunkt bilden.
 
@@ -248,9 +248,9 @@ Ein Zusammenführungskandidat liegt vor, wenn alle folgenden Bedingungen erfüll
 - die gerichtete Verbindung lautet `end → start`; `start/start` und `end/end` sind ungültig,
 - die Verbindung erzeugt keine Verzweigung oder andere mehrdeutige Zuordnung,
 - der verschobene Randpunkt ist in den für diesen Speichervorgang freigegebenen `options.movedPoints` enthalten,
-- Gate- und Stallzaunregeln bleiben erfüllt.
+- Gate- und Stallzaunregeln bleiben erfüllt. Ein Gate ist nur dann als Randpunkt zulässig, wenn es das erste oder letzte Segment einer mehrsegmentigen Serie desselben Fence-Placeables bildet. Ein Einsegment-Gate, ein enthaltenes beziehungsweise überlagertes Gate oder ein fremdes Gate-Placeable ist kein Kandidat.
 
-Ist genau eine Seite bewegt, rastet diese auf die unveränderte Gegenposition ein. Sind beide kompatiblen Seiten im selben Speichervorgang bewegt, bleibt die Startposition massgebend und die Endposition rastet darauf ein. Danach baut der Speicherpfad die Fencepoints und Serien-Roots des betroffenen Zauns vollständig neu auf. Aus der exakten `end → start`-Übereinstimmung entsteht unmittelbar eine gemeinsame Serie in Scenegraph und Toolkit-Tree. War einer der beiden alten Randpunkte ausgewählt, wird seine erhaltene angrenzende Segmentseite dem neuen gemeinsamen Joint zugeordnet und dieser erneut ausgewählt.
+Ist genau eine Seite bewegt, rastet diese auf die unveränderte Gegenposition ein. Sind beide kompatiblen Seiten im selben Speichervorgang bewegt, bleibt die Startposition massgebend und die Endposition rastet darauf ein. Bildet ein Gate den bewegten Rand, wird seine vollständige starre Einheit um dasselbe Delta verschoben; der innere Gatepunkt und die daran angeschlossene Segmentseite folgen translationsgleich, sodass Breite und Serienzugehörigkeit erhalten bleiben. Danach baut der Speicherpfad die Fencepoints und Serien-Roots des betroffenen Zauns vollständig neu auf. Aus der exakten `end → start`-Übereinstimmung entsteht unmittelbar eine gemeinsame Serie in Scenegraph und Toolkit-Tree. War einer der beiden alten Randpunkte ausgewählt, wird seine erhaltene angrenzende Segmentseite dem neuen gemeinsamen Joint zugeordnet und dieser erneut ausgewählt.
 
 Das Zusammenführen bedeutet ausschliesslich eine logische Vereinigung zu einem Zaunzug. Es löscht keine Segmente, ändert keine XML-Indizes und fasst keine XML-Segmente geometrisch zusammen. Bei mehreren Treffern innerhalb von 0,5 m wird nicht eingerastet; die normale Punktbewegung kann gespeichert werden und das Toolkit meldet die übersprungene mehrdeutige Verbindung.
 
@@ -328,6 +328,7 @@ Folgende Ansätze werden durch dieses Modell ersetzt:
 - Eine Ganzzaunbewegung verändert weiterhin alle Zaunzüge gemeinsam.
 - Speichern, Reload und Konflikterkennung erhalten die Zaunzuggrenzen.
 - Ein aktuell verschobener Randpunkt rastet innerhalb von 0,5 m nur bei einem reziprok eindeutigen `end → start`-Treffer ein.
+- Ein Gate am Start oder Ende einer mehrsegmentigen Serie darf als starrer Rand einrasten; seine vollständige Einheit und die innere Anschlussseite bleiben erhalten. Isolierte und überlagerte Gate-Serien bleiben getrennt.
 - `start/start`, `end/end`, mehrere Kandidaten und vorhandene kleine Lücken ohne aktuell verschobenen Randpunkt bleiben unverändert.
 
 ### Reale GE-Abnahme

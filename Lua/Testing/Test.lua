@@ -3920,12 +3920,12 @@ function MPTTest:testPhase4UIModel(toolkit)
         {runtimeKey = "placeable:3", index = 1, name = "fencePoint_001_start", editable = true,
             node = fenceSeriesNode, seriesIndex = 1}
     }
-    fenceSeriesPoints.series = {{index = 1, key = "1:2", node = fenceSeriesNode, points = fenceSeriesPoints}}
+    fenceSeriesPoints.series = {{index = 1, key = "1:2", closed = true, node = fenceSeriesNode, points = fenceSeriesPoints}}
     owner.placeablesCache[4].fenceControlPoints = fenceSeriesPoints
     ui:refreshWidgets(false, true)
     local fenceSeriesItem = ui.fenceSeriesItems["placeable:3#series#1"]
     assertTrue(fenceSeriesItem ~= nil, "Fence series was not added to the toolkit tree")
-    assertEqual(fenceSeriesItem.label, "Zaunabs. 001", "Fence-series tree label is wrong")
+    assertEqual(fenceSeriesItem.label, "Zaunabs. 001 (geschlossen)", "Closed fence-series tree label is wrong")
     assertTrue(tree.collapsedItems[tostring(fenceSeriesItem)] == true, "Fence-series tree node was not collapsed after refresh")
     assertTrue(ui:selectFromScenegraph("placeable:3", nil, nil, nil, nil, 1),
         "Scenegraph fence series could not be selected in the toolkit tree")
@@ -4848,6 +4848,8 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
     assertTrue(points[4].editable, "Normal-fence gate end point is not editable")
     assertEqual(points[4].gateSegmentIndex, 3, "Gate end point has no gate-segment link")
     assertEqual(points[4].gatePartnerPointIndex, 3, "Gate end point has wrong partner")
+    assertTrue(not points[3].gateSeriesBoundary, "Inner gate joint was marked as a series boundary")
+    assertTrue(points[4].gateSeriesBoundary, "Gate at the series end was not marked as a joinable boundary")
 
     local unorderedPoints = MPTFencePreview.buildControlPoints({
         {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
@@ -4902,6 +4904,8 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
     assertEqual(overlappingGatePoints[4].gateSegmentIndex, 2, "Contained gate end lost its rigid-gate identity")
     assertTrue(overlappingGatePoints[1].seriesIndex ~= overlappingGatePoints[3].seriesIndex,
         "Contained gate and carrier share one fence-series identity")
+    assertTrue(not overlappingGatePoints[3].gateSeriesBoundary and not overlappingGatePoints[4].gateSeriesBoundary,
+        "Gate in an isolated overlapping series was accepted as a joinable boundary")
 
     local rotatedGatePoints = MPTFencePreview.buildControlPoints({
         {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
@@ -5397,8 +5401,49 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
     delete(sceneWrapper)
 end
 
-function MPTTest:testFenceSeriesJoining()
+function MPTTest:testClosedFenceSeriesOpening()
     local fenceData = {panel = {class = "FenceSegment"}}
+    local closedSegments = {
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "2 0 0", ["end"] = "2 0 2"},
+        {id = "panel", start = "2 0 2", ["end"] = "0 0 2"},
+        {id = "panel", start = "0 0 2", ["end"] = "0 0 0"}
+    }
+    local closedPoints = MPTFencePreview.buildControlPoints(
+        closedSegments,
+        fenceData,
+        "placeable:closed",
+        {allowOpenEnds = true, allowGatePoints = true}
+    )
+    assertEqual(#closedPoints.series, 1, "Closed directed fence was split into multiple sections")
+    assertTrue(closedPoints.series[1].closed, "Closed directed fence section was not marked as closed")
+    assertEqual(#closedPoints, 4, "Closed fence section did not contain joints only")
+    local openedLinkKey, openedLinkError = MPTFencePreview.getOpenedSeriesBreak(closedPoints, closedPoints[1])
+    assertTrue(openedLinkKey ~= nil, "Closed fence joint could not be prepared for opening: " .. tostring(openedLinkError))
+    local openedPoints = MPTFencePreview.buildControlPoints(
+        closedSegments,
+        fenceData,
+        "placeable:opened",
+        {
+            allowOpenEnds = true,
+            allowGatePoints = true,
+            openedSeriesBreaks = {[openedLinkKey] = true}
+        }
+    )
+    assertEqual(#openedPoints.series, 1, "Opening one closed joint split the fence into multiple sections")
+    assertTrue(not openedPoints.series[1].closed, "Temporarily opened fence section remained marked as closed")
+    assertEqual(#openedPoints, 5, "Opened joint did not become two independent boundary points")
+    assertEqual(openedPoints[1].kind, "start", "Opened fence section has no independent start point")
+    assertEqual(openedPoints[#openedPoints].kind, "end", "Opened fence section has no independent end point")
+    assertEqual(openedPoints[1].position, openedPoints[#openedPoints].position,
+        "Opening a fence section created an automatic geometric gap")
+end
+
+function MPTTest:testFenceSeriesJoining()
+    local fenceData = {
+        panel = {class = "FenceSegment"},
+        gate = {class = "FenceGate"}
+    }
     local joinPoints = MPTFencePreview.buildControlPoints({
         {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
         {id = "panel", start = "2.4 0 0", ["end"] = "4 0 0"},
@@ -5526,6 +5571,89 @@ function MPTTest:testFenceSeriesJoining()
     }, false, {selectedMovedEnd})
     assertEqual(selectedOnlyJoinCount, 0, "Selected-series save joined an excluded unsaved counterpart")
     assertEqual(selectedMovedEnd.position, "2.1 0 0", "Selected-series save moved a boundary toward an excluded counterpart")
+
+    local gateStartSegments = {
+        {id = "gate", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "2 0 0", ["end"] = "4 0 0"},
+        {id = "panel", start = "-2 0 0", ["end"] = "-0.3 0 0"}
+    }
+    local gateStartPoints = MPTFencePreview.buildControlPoints(
+        gateStartSegments,
+        fenceData,
+        "placeable:gateStartJoin",
+        {allowOpenEnds = true, allowGatePoints = true}
+    )
+    local movedGateStart = gateStartPoints[1]
+    local movedGateStartPartner = gateStartPoints[movedGateStart.gatePartnerPointIndex]
+    assertTrue(movedGateStart.gateSeriesBoundary, "Gate at the series start was not marked as a joinable boundary")
+    assertTrue(not movedGateStartPartner.gateSeriesBoundary, "Inner gate endpoint was marked as a series boundary")
+    movedGateStart.position = "-0.1 0 0"
+    movedGateStartPartner.position = "1.9 0 0"
+    movedGateStart.seriesJoinPending = true
+    local gateStartJoinCount, gateStartAmbiguousCount = MPTFencePreview.preparePendingSeriesJoins({
+        fenceSegments = gateStartSegments,
+        fenceControlPoints = gateStartPoints
+    }, false, {movedGateStart, movedGateStartPartner})
+    assertEqual(gateStartJoinCount, 1, "Gate at the series start was not joined to a unique preceding end")
+    assertEqual(gateStartAmbiguousCount, 0, "Unique gate-start join was reported as ambiguous")
+    assertEqual(movedGateStart.position, "-0.3 0 0", "Gate start did not snap to the preceding series end")
+    assertEqual(movedGateStartPartner.position, "1.700000000 0.000000000 0.000000000",
+        "Gate-start snap did not translate its rigid partner")
+    assertEqual(gateStartSegments[1].start, movedGateStart.position, "Gate-start snap did not update the gate start side")
+    assertEqual(gateStartSegments[1]["end"], movedGateStartPartner.position, "Gate-start snap changed the gate width")
+    assertEqual(gateStartSegments[2].start, movedGateStartPartner.position,
+        "Gate-start snap did not retain the connected following segment")
+
+    local gateEndSegments = {
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "gate", start = "2 0 0", ["end"] = "4 0 0"},
+        {id = "panel", start = "4.3 0 0", ["end"] = "6 0 0"}
+    }
+    local gateEndPoints = MPTFencePreview.buildControlPoints(
+        gateEndSegments,
+        fenceData,
+        "placeable:gateEndJoin",
+        {allowOpenEnds = true, allowGatePoints = true}
+    )
+    local movedGateEnd = gateEndPoints[3]
+    local movedGateEndPartner = gateEndPoints[movedGateEnd.gatePartnerPointIndex]
+    assertTrue(movedGateEnd.gateSeriesBoundary, "Gate at the series end was not marked as a joinable boundary")
+    assertTrue(not movedGateEndPartner.gateSeriesBoundary, "Inner gate start was marked as a series boundary")
+    movedGateEnd.position = "4.1 0 0"
+    movedGateEndPartner.position = "2.1 0 0"
+    movedGateEnd.seriesJoinPending = true
+    local gateEndJoinCount, gateEndAmbiguousCount = MPTFencePreview.preparePendingSeriesJoins({
+        fenceSegments = gateEndSegments,
+        fenceControlPoints = gateEndPoints
+    }, false, {movedGateEndPartner, movedGateEnd})
+    assertEqual(gateEndJoinCount, 1, "Gate at the series end was not joined to a unique following start")
+    assertEqual(gateEndAmbiguousCount, 0, "Unique gate-end join was reported as ambiguous")
+    assertEqual(movedGateEnd.position, "4.3 0 0", "Gate end did not snap to the following series start")
+    assertEqual(movedGateEndPartner.position, "2.300000000 0.000000000 0.000000000",
+        "Gate-end snap did not translate its rigid partner")
+    assertEqual(gateEndSegments[1]["end"], movedGateEndPartner.position,
+        "Gate-end snap did not retain the connected preceding segment")
+    assertEqual(gateEndSegments[2].start, movedGateEndPartner.position, "Gate-end snap changed the gate width")
+    assertEqual(gateEndSegments[2]["end"], movedGateEnd.position, "Gate-end snap did not update the gate end side")
+
+    local isolatedGateSegments = {
+        {id = "gate", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "2.3 0 0", ["end"] = "4 0 0"}
+    }
+    local isolatedGatePoints = MPTFencePreview.buildControlPoints(
+        isolatedGateSegments,
+        fenceData,
+        "placeable:isolatedGateJoin",
+        {allowOpenEnds = true, allowGatePoints = true}
+    )
+    assertTrue(not isolatedGatePoints[1].gateSeriesBoundary and not isolatedGatePoints[2].gateSeriesBoundary,
+        "Single-gate section was treated as a gate belonging to another fence series")
+    isolatedGatePoints[2].seriesJoinPending = true
+    local isolatedGateJoinCount = MPTFencePreview.preparePendingSeriesJoins({
+        fenceSegments = isolatedGateSegments,
+        fenceControlPoints = isolatedGatePoints
+    }, false, {isolatedGatePoints[1], isolatedGatePoints[2]})
+    assertEqual(isolatedGateJoinCount, 0, "Isolated gate section was joined automatically")
 
     local sameEndPoints = MPTFencePreview.buildControlPoints({
         {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
@@ -5753,6 +5881,9 @@ function MPTTest:start()
     end)
     self:run("Fence control-point model and locks", function()
         return self:testFenceControlPointModel(toolkitClass)
+    end)
+    self:run("Closed fence sections open into two temporary boundary points", function()
+        return self:testClosedFenceSeriesOpening()
     end)
     self:run("Moved fence series join only at unique directed boundaries", function()
         return self:testFenceSeriesJoining()
