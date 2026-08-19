@@ -38,6 +38,7 @@ Diese Liste beschreibt den aktuellen Funktionsstand der Zaunbearbeitung im ModPl
 | ----- | ------------------- | --------------------------------- |
 | Gate am Serienrand | Ein Gate am Start oder Ende einer mehrsegmentigen normalen Serie darf einschnappen. | Beim Verschieben des Gate-Rands folgt die vollständige starre Gate-Einheit. |
 | Stationäres Gate als Ziel | Ein bewegter normaler Randpunkt darf auf einen stationären kompatiblen Gate-Rand einschnappen. | Der Gate-Endpunkt bleibt fest; der normale Punkt übernimmt dessen XYZ-Koordinaten. |
+| Direkt benachbarte Gates | Zwei Gates desselben Fence-Placeables dürfen direkt `end -> start` verbunden sein und bleiben in einer gemeinsamen Serie. | Der gemeinsame XML-Joint erhält zwei deckungsgleiche gate-lokale Handles, damit beide starren `gate_###`-Einheiten ein vollständiges Partnerpaar behalten. |
 | Gate-Breite | Beide Gatepunkte müssen ihren ursprünglichen Abstand mit weniger als `2 mm` Abweichung behalten. | Das Gate darf nicht gestreckt oder gestaucht werden. |
 | Gate-Transformation | Translation und Y-Rotation sind erlaubt; Skalierung sowie X-/Z-Neigung werden abgelehnt oder zurückgesetzt. | Die im Fence-XML definierte Gate-Geometrie bleibt gültig. |
 | Isoliertes Gate | Ein Gate als eigenständige Einsegment-Serie wird nicht automatisch mit einer anderen Serie verbunden. | Dieser Sonderfall bleibt vorerst bewusst getrennt. |

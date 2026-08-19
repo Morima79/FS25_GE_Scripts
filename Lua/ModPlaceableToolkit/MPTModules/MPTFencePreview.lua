@@ -712,8 +712,20 @@ local function buildControlPoints(segments, fenceData, runtimeKey, options)
                 local previousIsGate = isGate(previousIndex)
                 local editable = data ~= nil and fenceData[segments[previousIndex].id] ~= nil
                     and (allowGatePoints or not segmentIsGate and not previousIsGate)
-                addPoint(seriesEntry, editable and "joint" or "locked", segment.start,
-                    previousIndex, segmentIndex, editable, segmentIsGate or previousIsGate)
+                if editable and allowGatePoints and segmentIsGate and previousIsGate then
+                    -- Two adjacent rigid gates share one logical XML joint but
+                    -- cannot share one Scenegraph child: each gate needs its own
+                    -- endpoint node and reciprocal partner. Keep both handles at
+                    -- the same position while the directed segments stay in one
+                    -- fence series.
+                    addPoint(seriesEntry, "joint", segment.start,
+                        previousIndex, nil, true, true)
+                    addPoint(seriesEntry, "joint", segment.start,
+                        nil, segmentIndex, true, true)
+                else
+                    addPoint(seriesEntry, editable and "joint" or "locked", segment.start,
+                        previousIndex, segmentIndex, editable, segmentIsGate or previousIsGate)
+                end
             elseif position == 1 then
                 local valid = M79Utils.parseVec3(segment.start) ~= nil
                 local editable = valid and data ~= nil
@@ -774,10 +786,17 @@ local function buildControlPoints(segments, fenceData, runtimeKey, options)
                 local gateBelongsToSeries = gateSeries ~= nil
                     and #(gateSeries.segmentIndices or {}) > 1
                     and not isolatedGateSegments[gateSegmentIndex]
-                startPoint.gateSeriesBoundary = gateBelongsToSeries
+                local gateHasOpenSeriesBoundary = gateBelongsToSeries and gateSeries.closed ~= true
+                local firstGateSeriesSegment = gateHasOpenSeriesBoundary and gateSeries.segmentIndices[1] or nil
+                local lastGateSeriesSegment = gateHasOpenSeriesBoundary
+                    and gateSeries.segmentIndices[#gateSeries.segmentIndices]
+                    or nil
+                startPoint.gateSeriesBoundary = gateHasOpenSeriesBoundary
+                    and firstGateSeriesSegment == gateSegmentIndex
                     and startPoint.beforeSegmentIndex == nil
                     and startPoint.afterSegmentIndex == gateSegmentIndex
-                endPoint.gateSeriesBoundary = gateBelongsToSeries
+                endPoint.gateSeriesBoundary = gateHasOpenSeriesBoundary
+                    and lastGateSeriesSegment == gateSegmentIndex
                     and endPoint.beforeSegmentIndex == gateSegmentIndex
                     and endPoint.afterSegmentIndex == nil
             else

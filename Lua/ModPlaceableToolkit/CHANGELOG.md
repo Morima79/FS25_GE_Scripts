@@ -4,6 +4,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-19
 
+- **Fixed:** Zwei direkt verbundene Gates desselben Fence-Placeables bleiben in einer gemeinsamen Zaunserie als getrennte starre `gate_###`-Einheiten auswählbar. Der gemeinsame XML-Joint erhält je ein deckungsgleiches gate-lokales Handle, statt wegen doppelter Gate-Mitgliedschaft alle beteiligten Gatepoints zu sperren.
 - **Changed:** Das automatische Zusammenführen prüft die 0,5-m-Toleranz nur noch horizontal in X/Z. Der Höhenunterschied Y blockiert keinen Kandidaten; beim Einschnappen werden alle XYZ-Koordinaten des gerichteten Gegenpunkts übernommen.
 - **Changed:** Start und Ende derselben offenen Zaunserie dürfen sich wieder zu einem geschlossenen Ring verbinden. `Open/Close Fence at Point` schliesst eine unveränderte temporäre Öffnung ohne XML-Schreibzugriff oder bereitet einen kompatiblen dauerhaften Randpunkt zum Speichern vor.
 - **Changed:** Die automatische Vorschauaktualisierung wendet denselben begrenzten `end → start`-Snap wie der Speicherpfad an und zeigt das Ergebnis sichtbar, bevor XML geschrieben wird. Unbewegte bestehende Lücken und mehrdeutige Kandidaten bleiben geschützt.

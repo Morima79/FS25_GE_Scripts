@@ -5401,6 +5401,67 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
     delete(sceneWrapper)
 end
 
+function MPTTest:testAdjacentFenceGates()
+    local fenceData = {
+        panel = {class = "FenceSegment"},
+        gate = {class = "FenceGate"}
+    }
+    local adjacentGatePoints = MPTFencePreview.buildControlPoints({
+        {id = "gate", start = "4 0 0", ["end"] = "6 0 0"},
+        {id = "panel", start = "6 0 0", ["end"] = "8 0 0"},
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "gate", start = "2 0 0", ["end"] = "4 0 0"}
+    }, fenceData, "placeable:adjacentGates", {
+        allowOpenEnds = true,
+        allowGatePoints = true
+    })
+    assertEqual(#adjacentGatePoints.series, 1, "Adjacent gates were split into separate fence series")
+    assertEqual(table.concat(adjacentGatePoints.series[1].segmentIndices, ":"), "3:4:1:2",
+        "Adjacent gates changed the directed series order")
+    assertEqual(#adjacentGatePoints, 6, "Adjacent gates did not receive two gate-local shared-joint handles")
+    local adjacentGatePairs = {}
+    local sharedGateHandles = {}
+    for _, adjacentPoint in ipairs(adjacentGatePoints) do
+        if adjacentPoint.gateSegmentIndex ~= nil then
+            adjacentGatePairs[adjacentPoint.gateSegmentIndex] = adjacentGatePairs[adjacentPoint.gateSegmentIndex] or {}
+            table.insert(adjacentGatePairs[adjacentPoint.gateSegmentIndex], adjacentPoint)
+        end
+        if adjacentPoint.position == "4 0 0" then table.insert(sharedGateHandles, adjacentPoint) end
+    end
+    assertEqual(#(adjacentGatePairs[1] or {}), 2, "First adjacent gate lost its complete control-point pair")
+    assertEqual(#(adjacentGatePairs[4] or {}), 2, "Second adjacent gate lost its complete control-point pair")
+    assertEqual(#sharedGateHandles, 2, "Adjacent gates did not retain separate handles at their shared joint")
+    assertTrue(sharedGateHandles[1].gateSegmentIndex ~= sharedGateHandles[2].gateSegmentIndex,
+        "Shared adjacent-gate handles were assigned to the same gate")
+    for gateSegmentIndex, gatePair in pairs(adjacentGatePairs) do
+        assertTrue(gatePair[1].editable and gatePair[2].editable,
+            string.format("Adjacent gate %d remained locked", gateSegmentIndex))
+        assertEqual(gatePair[1].gatePartnerPointIndex, gatePair[2].index,
+            string.format("Adjacent gate %d has the wrong first partner", gateSegmentIndex))
+        assertEqual(gatePair[2].gatePartnerPointIndex, gatePair[1].index,
+            string.format("Adjacent gate %d has the wrong second partner", gateSegmentIndex))
+    end
+    assertTrue(not sharedGateHandles[1].gateSeriesBoundary and not sharedGateHandles[2].gateSeriesBoundary,
+        "Internal adjacent-gate handles were exposed as series boundaries")
+    assertEqual(MPTFencePreview.findControlPointBySegmentSides(adjacentGatePoints, 4, nil).gateSegmentIndex, 4,
+        "First adjacent-gate handle could not be restored by its segment side")
+    assertEqual(MPTFencePreview.findControlPointBySegmentSides(adjacentGatePoints, nil, 1).gateSegmentIndex, 1,
+        "Second adjacent-gate handle could not be restored by its segment side")
+
+    local closedAdjacentGatePoints = MPTFencePreview.buildControlPoints({
+        {id = "gate", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "gate", start = "2 0 0", ["end"] = "0 0 0"}
+    }, fenceData, "placeable:closedAdjacentGates", {
+        allowOpenEnds = true,
+        allowGatePoints = true
+    })
+    assertTrue(closedAdjacentGatePoints.series[1].closed, "Closed adjacent gates lost their closed-series identity")
+    for _, closedGatePoint in ipairs(closedAdjacentGatePoints) do
+        assertTrue(closedGatePoint.gateSegmentIndex ~= nil and not closedGatePoint.gateSeriesBoundary,
+            "Closed adjacent-gate joint was exposed as an open series boundary")
+    end
+end
+
 function MPTTest:testClosedFenceSeriesOpening()
     local fenceData = {panel = {class = "FenceSegment"}}
     local closedSegments = {
@@ -5975,6 +6036,9 @@ function MPTTest:start()
     end)
     self:run("Fence control-point model and locks", function()
         return self:testFenceControlPointModel(toolkitClass)
+    end)
+    self:run("Adjacent gates keep separate rigid controls in one fence series", function()
+        return self:testAdjacentFenceGates()
     end)
     self:run("Closed fence sections open into two temporary boundary points", function()
         return self:testClosedFenceSeriesOpening()

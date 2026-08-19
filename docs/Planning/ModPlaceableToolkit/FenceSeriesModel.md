@@ -251,6 +251,7 @@ Ein Zusammenführungskandidat liegt vor, wenn alle folgenden Bedingungen erfüll
 - die Verbindung erzeugt keine Verzweigung oder andere mehrdeutige Zuordnung,
 - der verschobene Randpunkt ist in den für diesen Speichervorgang freigegebenen `options.movedPoints` enthalten,
 - Gate- und Stallzaunregeln bleiben erfüllt. Ein Gate ist nur dann als Randpunkt zulässig, wenn es das erste oder letzte Segment einer mehrsegmentigen Serie desselben Fence-Placeables bildet. Ein Einsegment-Gate, ein enthaltenes beziehungsweise überlagertes Gate oder ein fremdes Gate-Placeable ist kein Kandidat.
+- Folgen zwei Gates desselben Fence-Placeables direkt aufeinander, bleibt ihr gerichteter `end -> start`-Anschluss Teil derselben Serie. Der gemeinsame logische XML-Joint wird im Scenegraph durch zwei deckungsgleiche gate-lokale Handles dargestellt, damit jedes Gate weiterhin genau zwei eigene Partnerpunkte und einen separaten starren `gate_###`-Transform besitzt.
 
 Die beiden Randpunkte dürfen zu unterschiedlichen Serien oder zum Start und Ende derselben offenen Serie gehören. Der zweite Fall schliesst den Zaunabschnitt zu einem Ring.
 
