@@ -2816,7 +2816,7 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
         self:setUIError("Fence preview update failed: " .. tostring(wholeFenceMoveError))
         return false
     end
-    local ok, result, changedPointCount
+    local ok, result, changedPointCount, previewJoinedCount
     if wholeFenceMove ~= nil then
         ok, result, changedPointCount = MPTFencePreview.adoptWholeFenceMove(
             self,
@@ -2838,9 +2838,9 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
             end
         end
     elseif selectedPoint then
-        ok, result, changedPointCount = MPTFencePreview.updateSelectedPoint(self, entry, wrapper, fenceXml, definition, options)
+        ok, result, changedPointCount, previewJoinedCount = MPTFencePreview.updateSelectedPoint(self, entry, wrapper, fenceXml, definition, options)
     else
-        ok, result, changedPointCount = MPTFencePreview.adoptMovedPoints(self, entry, wrapper, fenceXml, definition, options)
+        ok, result, changedPointCount, previewJoinedCount = MPTFencePreview.adoptMovedPoints(self, entry, wrapper, fenceXml, definition, options)
     end
     if not ok then
         self:setUIError("Fence preview update failed: " .. tostring(result))
@@ -2850,7 +2850,14 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
         printWarning(string.format("[MPT] %s (%s)", warning, tostring(fenceXml)))
     end
     if self.ui ~= nil then self.ui:refreshFenceNodeReferences(entry, isAuxiliary) end
-    self:setUIStatus(string.format("Fence preview updated from %d moved point(s); XML is unchanged", changedPointCount or 0))
+    if (previewJoinedCount or 0) > 0 then
+        self:setUIStatus(string.format(
+            "Fence preview snapped %d moved end-to-start connection(s) horizontally; XML is unchanged",
+            previewJoinedCount
+        ))
+    else
+        self:setUIStatus(string.format("Fence preview updated from %d moved point(s); XML is unchanged", changedPointCount or 0))
+    end
     return true
 end
 
@@ -3373,12 +3380,12 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
     local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
     if selectedNode == nil or selectedNode == 0
         or not M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint")) then
-        self:setUIError("Select one editable joint of a closed normal fence section")
+        self:setUIError("Select one editable normal fence joint, start point or end point")
         return false
     end
     local runtimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
     if string.isNilOrWhitespace(runtimeKey) or string.endsWith(runtimeKey, ":husbandryFence") then
-        self:setUIError("Only closed normal fence sections can be opened")
+        self:setUIError("Only normal fence sections can be opened or closed")
         return false
     end
     local entry = self.placeablesByRuntimeKey[runtimeKey]
@@ -3389,6 +3396,131 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
         self:setUIError("Selected fence point no longer matches the loaded preview; reload XML data")
         return false
     end
+    local seriesEntry = points.series ~= nil and points.series[point.seriesIndex] or nil
+    local isBoundaryPoint = point.editable
+        and (point.beforeSegmentIndex == nil and point.afterSegmentIndex ~= nil
+            or point.beforeSegmentIndex ~= nil and point.afterSegmentIndex == nil)
+    if isBoundaryPoint then
+        if seriesEntry ~= nil and not string.isNilOrWhitespace(seriesEntry.openedBreakKey) then
+            local changes = self:filterUnsavedPreviewChanges(self:collectUnsavedPreviewChanges(), entry)
+            if #changes.transforms + #changes.metadata + changes.fencePointChangeCount > 0
+                or #changes.fenceTransformErrors > 0 then
+                self:setUIError("Move the boundary within the horizontal snap tolerance or save/reload before closing the temporary opening")
+                return false
+            end
+
+            local wrapper, fenceXml, definition, rebuildOptions, resolveError = resolveFencePreviewEditContext(
+                self,
+                entry,
+                false
+            )
+            if wrapper == nil then
+                self:setUIError("Close fence section failed: " .. tostring(resolveError))
+                return false
+            end
+            local previousBreaks = entry.fenceOpenedSeriesBreaks
+            local remainingBreaks = {}
+            for existingKey, enabled in pairs(previousBreaks or {}) do
+                if existingKey ~= seriesEntry.openedBreakKey then remainingBreaks[existingKey] = enabled end
+            end
+            entry.fenceOpenedSeriesBreaks = next(remainingBreaks) ~= nil and remainingBreaks or nil
+            rebuildOptions.openedSeriesBreaks = entry.fenceOpenedSeriesBreaks
+            rebuildOptions.rebuildControlPoints = true
+            local endIndexText, startIndexText = seriesEntry.openedBreakKey:match("^(%d+):(%d+)$")
+            local beforeSegmentIndex = tonumber(endIndexText)
+            local afterSegmentIndex = tonumber(startIndexText)
+
+            self.rebuildingPreviews = true
+            self.syncingSelectionFromToolkit = true
+            clearSelection()
+            self.syncingSelectionFromToolkit = false
+            local rebuildCallOk, rebuilt, rebuildResult = pcall(
+                MPTFencePreview.rebuildFromModel,
+                entry,
+                wrapper,
+                fenceXml,
+                definition,
+                rebuildOptions
+            )
+            self.rebuildingPreviews = false
+            if not rebuildCallOk or not rebuilt then
+                entry.fenceOpenedSeriesBreaks = previousBreaks
+                rebuildOptions.openedSeriesBreaks = previousBreaks
+                pcall(MPTFencePreview.rebuildFromModel, entry, wrapper, fenceXml, definition, rebuildOptions)
+                self:setUIError("Close fence section failed: " .. tostring(rebuildCallOk and rebuildResult or rebuilt))
+                return false
+            end
+
+            local closedJoint = MPTFencePreview.findControlPointBySegmentSides(
+                entry.fenceControlPoints,
+                beforeSegmentIndex,
+                afterSegmentIndex
+            )
+            if self.ui ~= nil then
+                self.ui.selectedRuntimeKey = entry.runtimeKey
+                self.ui.selectedFencePointRuntimeKey = entry.runtimeKey
+                self.ui.selectedFencePointIndex = closedJoint ~= nil and closedJoint.index or nil
+                self.ui.selectedFenceGateRuntimeKey = nil
+                self.ui.selectedFenceGateSegmentIndex = nil
+                self.ui.selectedFenceSeriesRuntimeKey = nil
+                self.ui.selectedFenceSeriesIndex = nil
+                self.ui:refreshEntry(entry, true)
+            end
+            if closedJoint ~= nil and closedJoint.node ~= nil and entityExists(closedJoint.node) then
+                if self.ui ~= nil then
+                    self.ui:selectFromScenegraph(entry.runtimeKey, entry.runtimeKey, closedJoint.index)
+                end
+                self:selectScenegraphNodeFromUI(closedJoint.node)
+                self:queueScenegraphNodeSelection(closedJoint.node)
+            end
+            self:setUIStatus(string.format(
+                "Closed temporary fence opening at segment connection %d -> %d; XML is unchanged",
+                beforeSegmentIndex or 0,
+                afterSegmentIndex or 0
+            ))
+            refreshViewport(true)
+            return true
+        end
+
+        local candidate, closeError = MPTFencePreview.findSeriesJoinCandidate(points, point)
+        if candidate == nil then
+            self:setUIError("Close fence section failed: " .. tostring(closeError))
+            return false
+        end
+        local targetX, targetY, targetZ = M79Utils.parseVec3(candidate.position)
+        local pointX, pointY, pointZ = M79Utils.parseVec3(point.position)
+        if targetX == nil or pointX == nil then
+            self:setUIError("Close fence section failed: A boundary point has invalid coordinates")
+            return false
+        end
+        local alreadySnapped = math.abs(targetX - pointX) < 0.001
+            and math.abs(targetY - pointY) < 0.001
+            and math.abs(targetZ - pointZ) < 0.001
+        if not alreadySnapped then
+            if point.gateSegmentIndex ~= nil and point.gateSeriesBoundary then
+                local gateNode = getParent(point.node)
+                if gateNode == nil or gateNode == 0
+                    or not M79Utils.toBool(getUserAttribute(gateNode, "mptFenceGateControl")) then
+                    self:setUIError("Close fence section failed: The selected gate boundary has no complete gate transform")
+                    return false
+                end
+                local gateX, gateY, gateZ = getWorldTranslation(gateNode)
+                setWorldTranslation(
+                    gateNode,
+                    gateX + targetX - pointX,
+                    gateY + targetY - pointY,
+                    gateZ + targetZ - pointZ
+                )
+            else
+                setWorldTranslation(point.node, targetX, targetY, targetZ)
+            end
+            if not self:updateSelectedFencePreviewFromUI() then return false end
+        end
+        self:setUIStatus("Fence boundaries are snapped end-to-start in the preview; save changes to persist the closed section")
+        refreshViewport(true)
+        return true
+    end
+
     local linkKey, openError = MPTFencePreview.getOpenedSeriesBreak(points, point)
     if linkKey == nil then
         self:setUIError("Open fence section failed: " .. tostring(openError))
@@ -3710,13 +3842,13 @@ local function prepareFencePointGroups(groups)
             )
             if joinedSeriesCount > 0 then
                 print(string.format(
-                    "[MPT] Joined %d moved fence-series connection(s) with 0.500 m tolerance",
+                    "[MPT] Joined %d moved fence-series connection(s) with 0.500 m horizontal tolerance",
                     joinedSeriesCount
                 ))
             end
             if ambiguousJoinCount > 0 then
                 printWarning(string.format(
-                    "[MPT] Skipped automatic fence-series join for %d ambiguous moved boundary/boundaries within 0.500 m",
+                    "[MPT] Skipped automatic fence-series join for %d ambiguous moved boundary/boundaries within 0.500 m horizontally",
                     ambiguousJoinCount
                 ))
             end

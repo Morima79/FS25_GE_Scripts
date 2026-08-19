@@ -835,6 +835,74 @@ local function getSeriesBoundaryDirection(point)
     return nil
 end
 
+local function canJoinSeriesBoundaries(points, point, candidate)
+    if point.seriesIndex ~= candidate.seriesIndex then return true end
+    local seriesEntry = points ~= nil and points.series ~= nil and points.series[point.seriesIndex] or nil
+    return seriesEntry ~= nil and #(seriesEntry.segmentIndices or {}) > 1
+end
+
+local function buildSeriesJoinCandidates(points, currentPositions, tolerance, allowedPoints)
+    local boundaryPoints = {}
+    for _, point in ipairs(points or {}) do
+        if point.editable and getSeriesBoundaryDirection(point) ~= nil
+            and (allowedPoints == nil or allowedPoints[point])
+            and not string.isNilOrWhitespace(currentPositions[point]) then
+            table.insert(boundaryPoints, point)
+        end
+    end
+
+    local toleranceSquared = tolerance * tolerance
+    local candidatesByPoint = {}
+    for _, point in ipairs(boundaryPoints) do
+        local direction = getSeriesBoundaryDirection(point)
+        local px, _, pz = M79Utils.parseVec3(currentPositions[point])
+        local candidates = {}
+        if px ~= nil then
+            for _, candidate in ipairs(boundaryPoints) do
+                local candidateDirection = getSeriesBoundaryDirection(candidate)
+                if candidate ~= point and direction ~= candidateDirection
+                    and canJoinSeriesBoundaries(points, point, candidate) then
+                    local cx, _, cz = M79Utils.parseVec3(currentPositions[candidate])
+                    if cx ~= nil then
+                        -- Fence joins are assessed in the horizontal X/Z plane.
+                        -- Terrain height differences remain visible in the preview
+                        -- and are resolved by snapping all XYZ coordinates to the
+                        -- selected directed counterpart.
+                        local dx, dz = cx - px, cz - pz
+                        if dx * dx + dz * dz <= toleranceSquared + 0.000000001 then
+                            table.insert(candidates, candidate)
+                        end
+                    end
+                end
+            end
+        end
+        candidatesByPoint[point] = candidates
+    end
+    return candidatesByPoint
+end
+
+function MPTFencePreview.findSeriesJoinCandidate(points, point, tolerance)
+    tolerance = tonumber(tolerance) or SERIES_JOIN_TOLERANCE
+    if tolerance <= 0 or getSeriesBoundaryDirection(point) == nil then
+        return nil, "Select one editable start or end point"
+    end
+    local currentPositions = {}
+    for _, candidate in ipairs(points or {}) do currentPositions[candidate] = candidate.position end
+    local candidatesByPoint = buildSeriesJoinCandidates(points, currentPositions, tolerance, nil)
+    local candidates = candidatesByPoint[point] or {}
+    if #candidates == 0 then
+        return nil, string.format("No compatible end-to-start point lies within %.3f m horizontally", tolerance)
+    end
+    if #candidates > 1 then
+        return nil, string.format("More than one compatible point lies within %.3f m horizontally", tolerance)
+    end
+    local candidate = candidates[1]
+    if #(candidatesByPoint[candidate] or {}) ~= 1 then
+        return nil, string.format("The nearby point is not a reciprocal unique match within %.3f m horizontally", tolerance)
+    end
+    return candidate, nil
+end
+
 local function resolveMovedSeriesJoins(points, movedPoints, tolerance, allowedPoints)
     tolerance = tonumber(tolerance) or SERIES_JOIN_TOLERANCE
     if tolerance <= 0 then return {}, 0, 0 end
@@ -851,38 +919,7 @@ local function resolveMovedSeriesJoins(points, movedPoints, tolerance, allowedPo
         end
     end
 
-    local boundaryPoints = {}
-    for _, point in ipairs(points or {}) do
-        if point.editable and getSeriesBoundaryDirection(point) ~= nil
-            and (allowedPoints == nil or allowedPoints[point])
-            and not string.isNilOrWhitespace(currentPositions[point]) then
-            table.insert(boundaryPoints, point)
-        end
-    end
-
-    local toleranceSquared = tolerance * tolerance
-    local candidatesByPoint = {}
-    for _, point in ipairs(boundaryPoints) do
-        local direction = getSeriesBoundaryDirection(point)
-        local px, py, pz = M79Utils.parseVec3(currentPositions[point])
-        local candidates = {}
-        if px ~= nil then
-            for _, candidate in ipairs(boundaryPoints) do
-                local candidateDirection = getSeriesBoundaryDirection(candidate)
-                if candidate ~= point and candidate.seriesIndex ~= point.seriesIndex
-                    and direction ~= candidateDirection then
-                    local cx, cy, cz = M79Utils.parseVec3(currentPositions[candidate])
-                    if cx ~= nil then
-                        local dx, dy, dz = cx - px, cy - py, cz - pz
-                        if dx * dx + dy * dy + dz * dz <= toleranceSquared + 0.000000001 then
-                            table.insert(candidates, candidate)
-                        end
-                    end
-                end
-            end
-        end
-        candidatesByPoint[point] = candidates
-    end
+    local candidatesByPoint = buildSeriesJoinCandidates(points, currentPositions, tolerance, allowedPoints)
 
     local snappedPositions = {}
     local processedEnds = {}
@@ -2333,32 +2370,51 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
     -- retain their staged coordinates unchanged.
     resetSeriesTransforms(points, options.seriesIndex)
 
-    local previewAnchor = getFenceAnchor(stagedSegments, getTerrainNode(), options.auxiliary)
-    if previewAnchor == nil then
-        return false, "Fence preview anchor could not be calculated"
-    end
-    positionFenceSeriesRoots(wrapper, points, stagedSegments, fenceData, options.auxiliary, previewAnchor)
     local selectedGateSegment = options.selectionNode ~= nil
         and options.selectionNode ~= 0
         and entityExists(options.selectionNode)
         and getUserAttribute(options.selectionNode, "mptFenceGateSegment")
         or nil
-    if not rebuildGeometry(wrapper, stagedSegments, fenceData, definition, warnings, previewAnchor, points) then
-        return false, "Fence geometry could not be rebuilt"
-    end
 
     for segmentIndex, stagedSegment in ipairs(stagedSegments) do
         segments[segmentIndex].start = stagedSegment.start
         segments[segmentIndex]["end"] = stagedSegment["end"]
     end
+    local previewJoinPoints = {}
     for _, changed in ipairs(changedPoints) do
         changed.point.position = changed.position
         if movedPointPositions ~= nil and movedPointPositions[changed.point] ~= nil
             and (changed.point.gateSegmentIndex == nil or changed.point.gateSeriesBoundary) then
             changed.point.seriesJoinPending = not positionsMatch(changed.position, changed.point.xmlPosition)
         end
+        table.insert(previewJoinPoints, changed.point)
         setUserAttribute(changed.point.node, "mptFenceOriginalPosition", UserAttributeType.STRING, changed.position)
         setUserAttribute(changed.point.node, "mptFenceSeriesJoinPending", UserAttributeType.BOOLEAN, changed.point.seriesJoinPending == true)
+    end
+
+    -- Apply the same bounded join decision during the automatic preview update
+    -- that is used again during save. This makes the snap visible immediately
+    -- without writing XML and keeps unrelated existing gaps untouched.
+    local previewJoinedCount, previewAmbiguousCount = MPTFencePreview.preparePendingSeriesJoins(
+        entry,
+        options.auxiliary,
+        previewJoinPoints
+    )
+    if previewAmbiguousCount > 0 then
+        table.insert(warnings, string.format(
+            "Skipped automatic preview snap for %d ambiguous moved boundary/boundaries within %.3f m horizontally",
+            previewAmbiguousCount,
+            SERIES_JOIN_TOLERANCE
+        ))
+    end
+
+    local previewAnchor = getFenceAnchor(segments, getTerrainNode(), options.auxiliary)
+    if previewAnchor == nil then
+        return false, "Fence preview anchor could not be calculated"
+    end
+    positionFenceSeriesRoots(wrapper, points, segments, fenceData, options.auxiliary, previewAnchor)
+    if not rebuildGeometry(wrapper, segments, fenceData, definition, warnings, previewAnchor, points) then
+        return false, "Fence geometry could not be rebuilt"
     end
     setWorldTranslation(wrapper, previewAnchor.x, previewAnchor.y, previewAnchor.z)
     setWorldRotation(wrapper, 0, previewAnchor.rotationY, 0)
@@ -2404,7 +2460,7 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
                 if seriesNode ~= nil and entityExists(seriesNode) then
                     pointParentRotationY = pointParentRotationY + getSeriesExpectedRotationY(seriesNode)
                 end
-                MPTFencePreview.applyControlPointRotation(point.node, point, stagedSegments, fenceData, pointParentRotationY)
+                MPTFencePreview.applyControlPointRotation(point.node, point, segments, fenceData, pointParentRotationY)
             end
         end
     end
@@ -2418,7 +2474,7 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
         M79Utils.selectAndRefresh(selectionNode)
     end
     refreshViewport(true)
-    return true, warnings, #changedPoints
+    return true, warnings, #changedPoints, previewJoinedCount
 end
 
 function MPTFencePreview.updateSelectedPoint(toolkit, entry, wrapper, resolvedXmlFilename, definition, options)

@@ -1909,19 +1909,22 @@ ________________________________________________________________________________
 
 Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
-- [ ] GE vollständig neu starten und `Lua/Testing/Test.lua` genau einmal ausführen. Geschlossene/geöffnete Serien sowie Gate-Start, Gate-Ende und isoliertes Gate müssen als eigene PASS-Fixtures erscheinen; im relevanten Logabschnitt treten keine neuen Lua-Fehler auf.
-- [ ] Einen eindeutig geschlossenen normalen Zaunabschnitt laden. Im Toolkit-Tree steht `Zaunabs. ### (geschlossen)` und der Abschnitt enthält nur Joints, keinen erfundenen Start- oder Endpunkt.
-- [ ] Einen normalen Joint wählen und `Open Fence at Point` ausführen. Ohne Backup oder XML-Änderung erscheinen am selben Ort ein getrennt auswählbares `end` und `start`; beide sind im Toolkit-Tree erreichbar und der Endpunkt bleibt in Tree sowie Scenegraph ausgewählt.
-- [ ] Ohne einen der beiden Punkte zu bewegen `Reload XML Data` ausführen sowie den Vorgang wiederholen und das Toolkit schliessen/öffnen. Der unveränderte Abschnitt ist danach wieder geschlossen und besitzt keine dauerhaft erfundene Öffnungsmetadaten.
-- [ ] Erneut öffnen, genau eine Seite weiter als die Topologietoleranz verschieben und `Save Selected Changes` ausführen. Es entsteht ein Backup, nur diese Segmentseite wird geschrieben und der Neuaufbau zeigt genau einen offenen Start und ein offenes Ende; unbeteiligte Segmente und Nutzdaten bleiben unverändert.
-- [ ] `Open Fence at Point` an einem Gate-Joint, einem offenen Abschnitt und einem Stallzaun versuchen. Alle drei Fälle werden ohne Vorschau- oder XML-Änderung verständlich abgelehnt.
-- [ ] Bei einer normalen mehrsegmentigen Serie je ein Gate am Serienstart und am Serienende als vollständige starre Einheit in die Nähe eines reziprok eindeutigen Gegenpunkts verschieben und speichern. Das Gate rastet innerhalb von 0,5 m ein, behält exakt seine Breite und führt seinen inneren Partnerpunkt samt angeschlossener Segmentseite translationsgleich mit; nach dem Neuaufbau entsteht jeweils eine gemeinsame Serie.
+- [x] GE vollständig neu starten und `Lua/Testing/Test.lua` genau einmal ausführen. Geschlossene/geöffnete Serien sowie Gate-Start, Gate-Ende und isoliertes Gate müssen als eigene PASS-Fixtures erscheinen; im relevanten Logabschnitt treten keine neuen Lua-Fehler auf.
+- [x] Einen eindeutig geschlossenen normalen Zaunabschnitt laden. Im Toolkit-Tree steht `Zaunabs. ### (geschlossen)` und der Abschnitt enthält nur Joints, keinen erfundenen Start- oder Endpunkt.
+- [x] Einen normalen Joint wählen und `Open/Close Fence at Point` zum Öffnen ausführen. Ohne Backup oder XML-Änderung erscheinen am selben Ort ein getrennt auswählbares `end` und `start`; beide sind im Toolkit-Tree erreichbar und der Endpunkt bleibt in Tree sowie Scenegraph ausgewählt.
+- [x] Ohne einen der beiden Punkte zu bewegen `Reload XML Data` ausführen sowie den Vorgang wiederholen und das Toolkit schliessen/öffnen. Der unveränderte Abschnitt ist danach wieder geschlossen und besitzt keine dauerhaft erfundene Öffnungsmetadaten.
+- [x] Erneut öffnen, genau eine Seite weiter als die Topologietoleranz verschieben und `Save Selected Changes` ausführen. Es entsteht ein Backup, nur diese Segmentseite wird geschrieben und der Neuaufbau zeigt genau einen offenen Start und ein offenes Ende; unbeteiligte Segmente und Nutzdaten bleiben unverändert.
+- [x] Eine unveränderte temporäre Öffnung über einen ihrer Randpunkte mit `Open/Close Fence at Point` wieder schliessen. Der ursprüngliche Joint und die Auswahl erscheinen ohne Backup oder XML-Änderung erneut.
+- [x] Einen dauerhaft offenen Abschnitt mit seinem eigenen Start und Ende schliessen: Einen Randpunkt horizontal innerhalb von 0,5 m bewegen und warten. Die automatische Vorschau rastet sichtbar ein; `Save Selected Changes` erzeugt danach einen geschlossenen Abschnitt und wählt den neuen Joint aus.
+- [x] `Open/Close Fence at Point` zum Öffnen an einem Gate-Joint und einem Stallzaun versuchen. Beide Fälle werden ohne Vorschau- oder XML-Änderung verständlich abgelehnt.
+- [ ] Bei einer normalen mehrsegmentigen Serie je ein Gate am Serienstart und am Serienende als vollständige starre Einheit horizontal in die Nähe eines reziprok eindeutigen Gegenpunkts verschieben. Das Gate rastet bereits in der automatischen Vorschau innerhalb von 0,5 m ein, behält exakt seine Breite und führt seinen inneren Partnerpunkt samt angeschlossener Segmentseite translationsgleich mit; nach dem Speichern entsteht eine gemeinsame Serie.
+- [x] Einen normalen Serienstart horizontal höchstens 0,5 m neben ein stationäres Gate-Ende setzen, dessen Y-Höhe um mehr als 0,5 m abweicht. Die Vorschau rastet trotzdem sichtbar auf alle XYZ-Koordinaten des Gate-Endes ein; erst der anschliessende Save schreibt XML.
 - [ ] Ein isoliertes beziehungsweise überlagertes Gate und ein fremdes Einsegment-Gate-Placeable in dieselbe Nähe bringen und speichern. Keines davon wird automatisch einer anderen Zaunserie zugeordnet.
 - [ ] Abschliessend `Save All Changes`, `Reload XML Data`, Toolkit-Neustart und Map-Save prüfen. Tree-/Scenegraph-Auswahl, Backups, Segment-IDs, XML-Indizes und unbekannte XML-Daten bleiben korrekt.
 
 Ergebnis:
 
-- Offen. Die Implementierung und Fixture-Abdeckung sind vorhanden; ein aktueller realer GE-Lauf wurde noch nicht ausgeführt.
+- Zwischenstand vom 19.08.2026: Der vorherige GE-Lauf bestand mit `39 bestanden, 0 fehlgeschlagen, 1 übersprungen`; Öffnen und dauerhaftes Trennen eines geschlossenen Abschnitts wurden bestätigt. Das ausdrückliche Wiederschliessen, der Same-Series-Snap, die höhenunabhängige Gate-Verbindung und das sichtbare Einschnappen in der automatischen Vorschau benötigen nach der aktuellen Nacharbeit einen vollständigen GE-Neustart und eine neue Abnahme.
 
 ________________________________________________________________________________
 

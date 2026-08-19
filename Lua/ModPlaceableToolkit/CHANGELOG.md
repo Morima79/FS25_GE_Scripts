@@ -2,6 +2,14 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-19
+
+- **Changed:** Das automatische Zusammenführen prüft die 0,5-m-Toleranz nur noch horizontal in X/Z. Der Höhenunterschied Y blockiert keinen Kandidaten; beim Einschnappen werden alle XYZ-Koordinaten des gerichteten Gegenpunkts übernommen.
+- **Changed:** Start und Ende derselben offenen Zaunserie dürfen sich wieder zu einem geschlossenen Ring verbinden. `Open/Close Fence at Point` schliesst eine unveränderte temporäre Öffnung ohne XML-Schreibzugriff oder bereitet einen kompatiblen dauerhaften Randpunkt zum Speichern vor.
+- **Changed:** Die automatische Vorschauaktualisierung wendet denselben begrenzten `end → start`-Snap wie der Speicherpfad an und zeigt das Ergebnis sichtbar, bevor XML geschrieben wird. Unbewegte bestehende Lücken und mehrdeutige Kandidaten bleiben geschützt.
+- **Added:** `FenceRestrictions.md` dokumentiert die aktuellen Öffnungs-, Verbindungs-, Gate-, Transform- und Speicherrestriktionen sowie bewusst entfernte und weiterhin offene Einschränkungen.
+- **Added:** Gate- und Serien-Fixtures decken Same-Series-Schliessen, einen bewegten normalen Start gegen ein stationäres Gate-Ende mit grossem Höhenunterschied und die weiterhin horizontale X/Z-Grenze ab.
+
 ## 2026-08-18
 
 - **Added:** Geschlossene reziprok eindeutige Zaunserien werden im Toolkit-Tree als `Zaunabs. ### (geschlossen)` gekennzeichnet. `Open Fence at Point` teilt einen ausgewählten normalen Joint zunächst nur in der Vorschau in zwei deckungsgleiche, getrennt auswählbare Randpunkte; erst eine tatsächliche Bewegung wird über den bestehenden atomaren Fence-Speicherpfad übernommen. Gate-Joints und Stallzäune bleiben geschützt.

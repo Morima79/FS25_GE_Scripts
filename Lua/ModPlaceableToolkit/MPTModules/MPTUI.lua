@@ -994,7 +994,7 @@ function MPTUI:buildWindow()
         {label = "Insert Gate at Point", callback = function() owner:insertGateAtSelectedPointFromUI() end},
         {label = "Update Fence Preview", callback = function() owner:updateSelectedFencePreviewFromUI() end},
         {label = "Reverse Fence Section", callback = function() owner:reverseSelectedFenceSeriesFromUI() end},
-        {label = "Open Fence at Point", callback = function() owner:openSelectedFenceSeriesAtPointFromUI() end},
+        {label = "Open/Close Fence at Point", callback = function() owner:openSelectedFenceSeriesAtPointFromUI() end},
         {
             label = "Delete Segment at Point",
             callback = function() owner:editSelectedFencePointFromUI("delete") end,

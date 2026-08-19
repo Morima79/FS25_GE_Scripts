@@ -5572,6 +5572,100 @@ function MPTTest:testFenceSeriesJoining()
     assertEqual(selectedOnlyJoinCount, 0, "Selected-series save joined an excluded unsaved counterpart")
     assertEqual(selectedMovedEnd.position, "2.1 0 0", "Selected-series save moved a boundary toward an excluded counterpart")
 
+    local sameSeriesSegments = {
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "2 0 0", ["end"] = "0.3 0 0"}
+    }
+    local sameSeriesPoints = MPTFencePreview.buildControlPoints(
+        sameSeriesSegments,
+        fenceData,
+        "placeable:sameSeriesJoin",
+        {allowOpenEnds = true, allowGatePoints = true}
+    )
+    assertEqual(#sameSeriesPoints.series, 1, "Open same-series fixture was split unexpectedly")
+    local sameSeriesStart = sameSeriesPoints[1]
+    local sameSeriesEnd = sameSeriesPoints[#sameSeriesPoints]
+    local sameSeriesPositions, sameSeriesJoinCount = MPTFencePreview.resolveMovedSeriesJoins(
+        sameSeriesPoints,
+        {{point = sameSeriesEnd, observedPosition = "0.2 0 0"}},
+        0.5
+    )
+    assertEqual(sameSeriesJoinCount, 1, "Open ends of the same fence series could not close the section")
+    assertEqual(sameSeriesPositions[sameSeriesEnd], sameSeriesStart.position,
+        "Same-series end did not snap to its directed start")
+    local sameSeriesCandidate, sameSeriesCandidateError = MPTFencePreview.findSeriesJoinCandidate(
+        sameSeriesPoints,
+        sameSeriesEnd,
+        0.5
+    )
+    assertTrue(sameSeriesCandidateError == nil and sameSeriesCandidate == sameSeriesStart,
+        "Open/Close candidate lookup did not find the same-series counterpart")
+
+    local singleSegmentPoints = MPTFencePreview.buildControlPoints(
+        {{id = "panel", start = "0 0 0", ["end"] = "0.3 0 0"}},
+        fenceData,
+        "placeable:singleSegmentJoin",
+        {allowOpenEnds = true, allowGatePoints = true}
+    )
+    local singleSegmentPositions, singleSegmentJoinCount = MPTFencePreview.resolveMovedSeriesJoins(
+        singleSegmentPoints,
+        {{point = singleSegmentPoints[#singleSegmentPoints], observedPosition = "0.2 0 0"}},
+        0.5
+    )
+    assertEqual(singleSegmentJoinCount, 0, "A one-segment series collapsed into itself")
+    assertTrue(next(singleSegmentPositions) == nil, "A one-segment series received a same-series snap")
+    local singleSegmentCandidate = MPTFencePreview.findSeriesJoinCandidate(
+        singleSegmentPoints,
+        singleSegmentPoints[#singleSegmentPoints],
+        0.5
+    )
+    assertTrue(singleSegmentCandidate == nil, "Open/Close candidate lookup accepted a one-segment self-join")
+
+    local heightDifferenceSegments = {
+        {id = "panel", start = "0 10 0", ["end"] = "2 10 0"},
+        {id = "gate", start = "2 10 0", ["end"] = "4 10 0"},
+        {id = "panel", start = "4.003 10.596 0.002", ["end"] = "6 10.596 0.002"}
+    }
+    local heightDifferencePoints = MPTFencePreview.buildControlPoints(
+        heightDifferenceSegments,
+        fenceData,
+        "placeable:heightDifferenceJoin",
+        {allowOpenEnds = true, allowGatePoints = true}
+    )
+    local stationaryGateEnd = MPTFencePreview.findControlPointByPosition(heightDifferencePoints, "4 10 0")
+    local movedNormalStart = MPTFencePreview.findControlPointByPosition(heightDifferencePoints, "4.003 10.596 0.002")
+    assertTrue(stationaryGateEnd ~= nil and stationaryGateEnd.gateSeriesBoundary,
+        "Stationary gate end was not exposed as a series boundary")
+    local heightDifferencePositions, heightDifferenceJoinCount = MPTFencePreview.resolveMovedSeriesJoins(
+        heightDifferencePoints,
+        {{point = movedNormalStart, observedPosition = movedNormalStart.position}},
+        0.5
+    )
+    assertEqual(heightDifferenceJoinCount, 1,
+        "Terrain height difference blocked a horizontally compatible normal-start to gate-end join")
+    assertEqual(heightDifferencePositions[movedNormalStart], stationaryGateEnd.position,
+        "Horizontal join did not adopt all XYZ coordinates from the stationary gate end")
+
+    local excessiveHorizontalSegments = {
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "2 50 0.501", ["end"] = "4 50 0.501"}
+    }
+    local excessiveHorizontalPoints = MPTFencePreview.buildControlPoints(
+        excessiveHorizontalSegments,
+        fenceData,
+        "placeable:excessiveHorizontalJoin",
+        {allowOpenEnds = true, allowGatePoints = true}
+    )
+    local excessiveHorizontalEnd = MPTFencePreview.findControlPointByPosition(excessiveHorizontalPoints, "2 0 0")
+    local excessiveHorizontalPositions, excessiveHorizontalJoinCount = MPTFencePreview.resolveMovedSeriesJoins(
+        excessiveHorizontalPoints,
+        {{point = excessiveHorizontalEnd, observedPosition = excessiveHorizontalEnd.position}},
+        0.5
+    )
+    assertEqual(excessiveHorizontalJoinCount, 0, "Horizontal X/Z join tolerance was exceeded")
+    assertTrue(next(excessiveHorizontalPositions) == nil,
+        "Outside-tolerance horizontal boundary was snapped despite its height")
+
     local gateStartSegments = {
         {id = "gate", start = "0 0 0", ["end"] = "2 0 0"},
         {id = "panel", start = "2 0 0", ["end"] = "4 0 0"},
