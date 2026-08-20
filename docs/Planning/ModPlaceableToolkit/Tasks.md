@@ -273,6 +273,44 @@ Abnahme:
 - `Reload XML Data`, Quellenfilter, Zaun-Unterbäume und Preplaced-Gruppierung bleiben funktional unverändert.
 - Gültige Preplaced-Einträge ohne eigenes `#filename` melden nach `Reload XML Data` kein falsches `[MISSING_XML] Filename is empty`; der Scenegraph-Pfad bleibt unverändert.
 
+### 16. Benutzerattribute der Zaunvorschau bereinigen
+
+Status: statisch analysiert; sichere Bereinigung und GE-Regression offen.
+
+Die temporären Fence-Transformgruppen verwenden den Scenegraph derzeit gleichzeitig als UI-Schnittstelle, Transform- und Änderungserkennung sowie als wiederherstellbaren Laufzeitspeicher. Deshalb sind insbesondere die Identitäts-, Segmentseiten-, XML-Ausgangs- und Transformattribute weiterhin erforderlich. Einzelne Attribute werden jedoch nicht verwendet oder unnötig auf Node-Typen geschrieben, die sie nicht auswerten.
+
+Sicher entfernbare beziehungsweise begrenzbare Attribute:
+
+* [ ] `mptFenceWholeMoveAllowed` vollständig entfernen. Das Attribut wird gesetzt, aber repositoryweit nirgends gelesen.
+* [ ] `mptFencePointEditing` vollständig entfernen. Das Attribut wird auf dem Fence-Wrapper gesetzt, aber nirgends ausgewertet.
+* [ ] `mptFenceSeriesKey` nur noch auf `fenceSeries_###` speichern. Der zusätzliche Wert auf Fencepoint-Nodes wird lediglich durch `restoreControlPoints` eingelesen; das daraus erzeugte `point.seriesKey` wird danach nicht verwendet.
+* [ ] `mptFenceExpectedScale` weiterhin auf starren `gate_###`-Transformgruppen verwenden, aber nicht mehr auf `fenceSeries_###` schreiben. Serien werden unabhängig vom Attribut fest auf die erlaubte Skalierung `1 1 1` geprüft und zurückgesetzt.
+* [ ] `mptFenceOriginalLocalTranslation` und `mptFenceOriginalLocalRotation` nur für Auxiliary-/Stallzaun-Wrapper erfassen. Normale Fence-Wrapper verwenden ausschliesslich die gespeicherten Welttransformationen.
+
+Bewusst beizubehaltende Zustände:
+
+* [ ] Identitäts- und Auswahlattribute wie `mptFencePoint`, `mptFencePointIndex`, `mptFenceSeriesIndex`, Segmentseiten und Runtime-Key unverändert beibehalten.
+* [ ] `mptFenceOriginalPosition`, `mptFenceScenePosition` und `mptFenceXmlPosition` nicht zusammenlegen. Sie bilden getrennt die übernommene Modellposition, die Scenegraph-Referenz und den zuletzt gespeicherten XML-Stand ab.
+* [ ] `mptFenceBeforeXmlPosition` und `mptFenceAfterXmlPosition` weiterhin getrennt speichern. Damit bleiben ursprünglich leicht unterschiedliche Segmentseiten trotz Zusammenfassung innerhalb der Topologietoleranz konfliktfrei prüfbar.
+* [ ] Gate-Zuordnung und Snap-Status zunächst unverändert lassen, damit Doppel-Gates, starre Gate-Transformationen, Auswahlwiederherstellung und der `[LOCKED]`-Schutz nicht durch eine reine Attributbereinigung verändert werden.
+
+Optionales späteres Refactoring:
+
+* [ ] Prüfen, ob `mptFenceGatePartnerPoint`, `mptFenceGateSeriesBoundary`, `mptFenceSeriesClosed`, `mptFencePointEditable` und der punktbezogene Serienindex zentral aus `entry.fenceSegments`, `fenceData` und den Segmentseiten rekonstruiert werden können.
+* [ ] Vor einer solchen Reduktion `restoreControlPoints` so umbauen, dass es die Topologie über `buildControlPoints` neu erzeugt und vorhandene Scenegraph-Nodes anschliessend über stabile Schlüssel zuordnet.
+* [ ] Für Gate-Handles als stabilen Schlüssel mindestens `gateSegmentIndex`, `beforeSegmentIndex` und `afterSegmentIndex` verwenden. Die Position allein ist wegen deckungsgleicher Handles direkt benachbarter Gates nicht eindeutig.
+* [ ] Das grössere Refactoring nur durchführen, wenn der Nutzen die zusätzlichen Risiken für Wiederherstellung, Konfliktschutz und Gate-Zuordnung rechtfertigt.
+
+Abnahme:
+
+* Die entfernten Attribute erscheinen nach einem vollständigen Preview-Neuaufbau auf keinem betroffenen Node mehr.
+* Normale Fence-Wrapper enthalten keine ausschliesslich für Stallzäune benötigten lokalen Ausgangstransformationen.
+* Gate-Nodes behalten ihren erwarteten Skalierungswert; Serien-Nodes werden weiterhin zuverlässig auf Skalierung `1 1 1` begrenzt.
+* Fencepoints, Zaunabschnitte und Gates bleiben in Toolkit-Tree und Scenegraph korrekt auswählbar.
+* Verschieben, automatische Vorschauaktualisierung, horizontales Einschnappen, Öffnen und Schliessen von Serien sowie `Save Selected Changes` und `Save All Changes` funktionieren unverändert.
+* Direkt verbundene Gates behalten nach Save, Preview-Neuaufbau und `Reload XML Data` zwei getrennte vollständige `gate_###`-Einheiten ohne `gatePoint_###_locked`.
+* Ein vollständiger Smoke-Test endet mit `0 fehlgeschlagen`; im GE-Log treten keine neuen Lua-Laufzeitmeldungen auf.
+
 ## Empfohlene Umsetzungsreihenfolge
 
 1. T76 nach einem vollständigen GE-Neustart ausführen: geschlossenen Abschnitt öffnen, beide getrennten Randpunkte prüfen und Gate-Start/-Endverbindungen samt Ausschluss isolierter Gates real bestätigen.
