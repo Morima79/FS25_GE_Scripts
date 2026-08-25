@@ -1723,7 +1723,9 @@ einen gemeinsamen XML-Diff und eine abschliessende Logprüfung.
 
 Ergebnis:
 
-- Noch offen. Statische Referenz- und Diff-Prüfungen ersetzen die reale Gate-, Dialog-, Quellen- und Reload-Abnahme nicht.
+- Abschlusslauf vom 2026-08-25 bestanden. Gate-Katalog, Dialogabbruch, aktuelle und fremde Gate-Quellen, Stallzaun-Einschränkung, Schutzpfade, Backups, XML-Diff, Auswahlwiederherstellung, Reload und Map-Save wurden real bestätigt.
+- Der aktuelle Log belegt unter anderem erfolgreiche Gate-Einfügungen mit atomarem Backup, partielle Preview-Neuaufbauten und keine neue Lua-Laufzeitmeldung. Der abschliessende Smoke-Test endete mit `41 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- Früherer Ausgangsstand: Statische Referenz- und Diff-Prüfungen ersetzten die reale Gate-, Dialog-, Quellen- und Reload-Abnahme noch nicht.
 - Die ersten drei Testkarte A-Tests vom 2026-08-10 brachen vor dem Auswahldialog in `Utils.getFilename` ab. Der Smoke-Test reproduzierte den Fehler mit `36 bestanden, 1 fehlgeschlagen, 0 übersprungen`. Da GIANTS `$dataS` in diesem späteren GE-Callback auch mit explizitem `baseDir` nicht zuverlässig auflöste, verwendet der Gate-Katalog `Utils.getFilename` nicht mehr. `$dataS`, `$data`, `$mapdir$`, absolute und relative StoreItem-Pfade werden nun deterministisch mit dem beim Toolkit-Start gesicherten Basisverzeichnis zusammengesetzt; der Nachtest benötigt erneut einen vollständigen Toolkit-Neustart.
 - Beim anschliessenden Skriptneustart wurden `XMLFile`, `XMLManager` und `Files` in derselben GE-Lua-Sitzung erneut ausgeführt. Diese GIANTS-Module brachen beim zweiten `source`-Aufruf ab und hinterliessen unter anderem `XMLFile.loadIfExists` undefiniert, weshalb das Toolkit nicht mehr startete. Toolkit und Smoke-Test überspringen diese drei Includes nun, sobald die Module bereits geladen sind. Die beschädigte laufende Lua-Sitzung benötigt einmalig einen vollständigen GE-Prozessneustart.
 - Nach dem vollständigen GE-Neustart öffnete das Toolkit wieder und lud die Karte samt Vorschauen fehlerfrei. Die Gate-Suche brach danach beim rekursiven Öffnen einer fremden Placeable-XML mit `parentFile` in `XMLFile.initInheritance` ab, weil GIANTS intern erneut `Utils.getFilename` ohne Basisverzeichnis aufrief. Fence-Kandidaten werden deshalb nun über native XML-Handles auf direkte Gate-Segmente geprüft; Placeable-Vererbung einer unbeteiligten XML wird bei der Katalogsuche nicht mehr initialisiert.
@@ -1759,11 +1761,12 @@ ________________________________________________________________________________
 
 Ergebnis:
 
-- Teilweise bestanden. Eingeklappte Abschnittsgruppen sowie Position und Y-Ausrichtung des Gizmos wurden am 2026-08-13 real bestätigt. Nach Wiederherstellung der originalen `placeables.xml` aus dem ZIP trat beim unveränderten Schliessen keine Speichermeldung mehr auf; der vollständige GE-Lauf endete mit `37 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Die Auswahlwiederherstellung wurde für `Save All Changes` und `Save Selected Changes` real bestätigt. Die übrigen nicht markierten manuellen Schritte bleiben offen.
+- Zwischenstand vom 2026-08-13: Eingeklappte Abschnittsgruppen sowie Position und Y-Ausrichtung des Gizmos wurden real bestätigt. Nach Wiederherstellung der originalen `placeables.xml` aus dem ZIP trat beim unveränderten Schliessen keine Speichermeldung mehr auf; der vollständige GE-Lauf endete mit `37 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Die Auswahlwiederherstellung wurde für `Save All Changes` und `Save Selected Changes` real bestätigt.
 - Der erste reale Verbindungstest vom 2026-08-16 schrieb den gemeinsamen Punkt, liess nach `Save Selected Changes` aber die beiden bisherigen Serien in Scenegraph und Toolkit-Tree stehen. Erst `Delete Segment at Point` löste den korrekten vollständigen Neuaufbau aus. Der Speicherpfad verwendet nun denselben Topologie-Neuaufbau, sobald tatsächlich Serien verbunden wurden; der GE-Nachtest ist offen.
 - Der folgende Nachtest bestätigte den vollständigen Tree-Neuaufbau. Die Auswahl ging jedoch verloren, wenn statt des Serien-Roots ein Randpunkt der danach verschwindenden Serie ausgewählt war. Die Wiederherstellung ordnet diesen Start- oder Endpunkt nun über seine erhaltene Segmentseite dem neuen gemeinsamen Joint zu; der erneute GE-Nachtest ist offen.
 - Der nächste reale Nachtest bestätigte die Auswahl des neuen gemeinsamen Joints. Der Smoke-Test endete mit `37 bestanden, 1 fehlgeschlagen, 0 übersprungen`, weil das neue Fixture nach einer Verbindung fälschlich insgesamt eine statt drei Serien erwartete. Das Fixture enthält absichtlich ein weiteres unangetastetes Lückenpaar; die Assertion prüft nun die eine gezielte Verbindung und den Fortbestand dieser anderen Lücke getrennt. Die korrigierte Assertion wurde im folgenden Lauf erneut geprüft.
 - Der abschliessende Nachtest vom 2026-08-16 bestätigte die Selektion nach dem Neuaufbau. Der korrigierte vollständige Smoke-Test bestand mit `38 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- Abschlusslauf vom 2026-08-25 vollständig bestanden. Auch Abstände über 0,5 m, unangetastete kleine Lücken, ungültige Richtungen und mehrdeutige Kandidaten blieben wie vorgesehen getrennt. Der Log bestätigt das horizontale Vorschau-Einschnappen sowie den anschliessenden gerichteten Serien-Join mit 0,500 m Toleranz.
 
 ________________________________________________________________________________
 
@@ -1788,7 +1791,9 @@ ________________________________________________________________________________
 Ergebnis:
 
 - GE-Smoke vor der Nacharbeit an der Gate-/Abschnittsauswahl: `37 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
-- Gezielte Wiederholungsprüfung noch offen: Nach Gate- und Abschnittseinfügung müssen die zuvor eingeklappten Tree-Eltern sichtbar geöffnet, der neue Eintrag im Toolkit-Tree markiert und der zugehörige Root im Scenegraph selektiert sein.
+- Abschlusslauf vom 2026-08-25 weitgehend bestanden. Gate-, Fencepoint- und Abschnittslöschung, Auswahlwiederherstellung, partielle Preview-Neuaufbauten, neue Zaunabschnitte sowie Basegame-, Map- und Mod-Zaunquellen wurden bestätigt.
+- Fehlgeschlagen bleibt das Löschen eines normalen Start- beziehungsweise Endpunkts: Der Log belegt zwar beide Löschtransaktionen mit Backup und partiellem Neuaufbau, das manuell geprüfte Ergebnis entsprach jedoch nicht vollständig der erwarteten Randtopologie.
+- Fehlgeschlagen bleibt ausserdem die automatische vollständige Löschung eines normalen temporären Einsegment-Zauns beziehungsweise fremden Einsegment-Gates. Der Log meldet zweimal `The last fence section cannot be deleted; delete the fence placeable instead`; der vorgesehene atomare Placeable-Löschpfad wurde damit nicht erreicht.
 
 ________________________________________________________________________________
 
@@ -1822,6 +1827,7 @@ Ergebnis:
 - Abschliessender GE-Nachtest erfolgreich: Nach der oberen Textausrichtung öffnet der Gate-Katalog ohne die neue Alignment-Warnung. Der neutrale Vorschauhintergrund, die höhere quadratische Vorschau, der Hinweis oberhalb der vollbreiten Listbox und der zusätzliche kurze XML-Dateiname funktionieren wie angefordert.
 - Detailnacharbeit nach diesem Nachtest: Die Storebild-Vorschau verwendet statt höchstens 256 Pixeln nun die native FS25-Breite von 512 Pixeln. Der Transform des letzten `fencePoint_###_end` übernimmt die lokale Richtung des eingehenden Segments, damit sein Gizmo wie bei Start und Joint ausgerichtet ist. `Delete Segment at Point` leitet das einzige Segment oder Gate eines normalen temporären Fence-Placeables ohne zweite Bestätigung an den atomaren vollständigen Placeable-Löschpfad weiter; Stall- und echte Preplaced-Placeables sind ausgeschlossen. GE-Sicht- und Löschtest dieser drei Änderungen offen.
 - Abschliessender Detailnachtest erfolgreich: Die 512-Pixel-Vorschau ist deutlich besser lesbar, die Endpunkt-Gizmoausrichtung und die automatische vollständige Löschung des Einsegment-Gate-Placeables funktionieren. Der Log bestätigt Backup, Entfernung genau einer Vorschau und Auswahl des Nachbareintrags. Beim sehr schnellen Wechsel der Gate-Auswahl trat einmal ein kurzer, selbstauflösender Hänger auf; der aktuelle Log enthält dazu keine neue MPT-, Lua- oder Bildlade-Warnung. Der vollständige GE-Smoke-Test endete mit `37 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- Neuer gemeinsamer Abschlusslauf vom 2026-08-25: Die markierten Vorschau-, Auswahl-, Katalog-, Struktur-, Speicher-, Reload- und Map-Save-Prüfungen wurden bestätigt. Der aktuelle Smoke-Test endete mit `41 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im relevanten Logabschnitt trat keine neue Lua-Laufzeitmeldung auf. Die zwei separat mit `[!]` markierten Löschfälle bleiben als Nacharbeit offen.
 
 ________________________________________________________________________________
 
@@ -1926,13 +1932,15 @@ Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Ergebnis:
 
-- Zwischenstand vom 19.08.2026: Der vorherige GE-Lauf bestand mit `39 bestanden, 0 fehlgeschlagen, 1 übersprungen`; Öffnen und dauerhaftes Trennen eines geschlossenen Abschnitts wurden bestätigt. Das ausdrückliche Wiederschliessen, der Same-Series-Snap, die höhenunabhängige Gate-Verbindung und das sichtbare Einschnappen in der automatischen Vorschau benötigen nach der aktuellen Nacharbeit einen vollständigen GE-Neustart und eine neue Abnahme.
+- Bestanden am 2026-08-25. Öffnen, unverändertes Wiederschliessen, dauerhaftes Trennen und erneutes Schliessen einer Serie, horizontales automatisches Vorschau-Einschnappen ohne Y-Abstandsrestriktion sowie Gate-Randverbindungen wurden real bestätigt.
+- Zwei direkt verbundene Gates blieben in genau einer Zaunserie als zwei getrennt auswählbare starre `gate_###`-Einheiten erhalten; am gemeinsamen Anschluss erschienen keine gesperrten Gatepunkte. Das Fixture `Adjacent gates keep separate rigid controls in one fence series` bestand.
+- Der aktuelle GE-Log enthält dreimal den Abschluss `[MPT TEST] Finished: 41 passed, 0 failed, 0 skipped`, bestätigt das horizontale Einschnappen vor dem XML-Schreiben und enthält keine neue Lua-Laufzeitmeldung. Die übrigen Warnungen betreffen bekannte externe I3D-, Foliage- und Scriptordner-Befunde.
 
 ________________________________________________________________________________
 
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [x] Nacharbeit erforderlich
-- Offene Fehler/Tickets: Die verbleibenden Detailprüfungen aus T68-T71 sind im GE offen. Der Map-Stall-Fall ist mangels Testobjekt weiterhin offen.
-- Nächster Schritt: Ältere Restfälle nur bei passendem Testobjekt ergänzen.
+- Offene Fehler/Tickets: In T68-T71 bleiben genau die zwei mit `[!]` markierten Löschfälle offen. Der Map-Stall-Fall aus T48 und die zwei Stichproben aus T55 sind mangels vollständiger Abnahme weiterhin offen.
+- Nächster Schritt: Die Randtopologie nach dem Löschen eines normalen Start-/Endpunkts sowie die Weiterleitung des letzten Einsegment-Zauns an die vollständige Placeable-Löschung gezielt diagnostizieren und korrigieren.
 - Unterschrift/Datum: __________________________________________________________
