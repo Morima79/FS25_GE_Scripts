@@ -84,11 +84,11 @@ Zaunelemente werden unter anderem wie folgt dargestellt:
 Zaunabs. 001
 Zaunabs. 002 (geschlossen)
 fencePoint_001
-fencePoint_002 [LOCKED]
+fencePoint_002
 gate_003
 ```
 
-`[LOCKED]` bedeutet, dass der betreffende Fencepoint nicht direkt verschoben oder als normaler Bearbeitungspunkt verwendet werden kann. Dies betrifft insbesondere Punkte, deren Lage durch ein Gate oder eine andere strukturelle Abhängigkeit bestimmt wird.
+In seltenen, nicht regulär auflösbaren Konstellationen kann ein Fencepoint zusätzlich mit `[LOCKED]` gekennzeichnet sein. Ein solcher Punkt kann nicht direkt verschoben oder als normaler Bearbeitungspunkt verwendet werden.
 
 ### Status und Farben
 
@@ -110,9 +110,9 @@ Die Hintergrundfarben unterstützen die schnelle Orientierung:
 Bei einem geladenen normalen Zaun ist bereits der Root-Eintrag hellbraun. Bei einem Stall bleibt der Placeable-Root grün; dessen Zaun-Untergruppe und Zaunelemente sind hellbraun.
 
 <!-- SCREENSHOT
-Datei: images/PlaceableTreeStatusAndFence.png
-Motiv: Ausschnitt aus Sources und Placeable-Baum mit mehreren Statusfarben sowie einem geöffneten normalen Zaun. Mindestens ein Zaunabschnitt, Fencepoints, ein [LOCKED]-Punkt und möglichst ein Gate sollen sichtbar sein.
-Bildunterschrift: Quellenfilter, Statusfarben und aufgeklappte Zaunstruktur im Placeable-Baum.
+Datei: images/PlaceableTreeAndFence.png
+Motiv: Ausschnitt aus Sources und Placeable-Baum mit regulär geladenen Placeables sowie einem geöffneten normalen Zaun. Mindestens ein Zaunabschnitt und mehrere normale Fencepoints sollen sichtbar sein; ein Gate nur, wenn es im gewählten Beispiel ohnehin vorhanden ist. Für den Screenshot keine Fehler- oder [LOCKED]-Konstellation künstlich erzeugen.
+Bildunterschrift: Quellenfilter und aufgeklappte Zaunstruktur im Placeable-Baum.
 -->
 
 ## Auswahl und Scenegraph-Synchronisierung
