@@ -1,0 +1,240 @@
+# Benutzeroberfläche des ModPlaceableToolkits
+
+Das Hauptfenster des **ModPlaceableToolkits** fasst Konfiguration, Auswahl, Bearbeitung und Statusanzeige in einer gemeinsamen Arbeitsansicht zusammen. Der Placeable-Baum bleibt beim Wechsel zwischen den Aktionsreitern sichtbar, sodass die aktuelle Auswahl nicht für jeden Arbeitsschritt neu gesucht werden muss.
+
+Dieses Kapitel beschreibt die Bedienelemente und ihre Bedeutung. Ausführliche Arbeitsabläufe und Sicherheitsprüfungen werden in [Workflows.md](Workflows.md) behandelt.
+
+## Aufbau des Hauptfensters
+
+Das Fenster ist in drei Bereiche gegliedert:
+
+1. **Linke Seitenleiste:** dauerhaft verfügbare Daten- und Speicheraktionen sowie die Reiter **Placeables**, **Fence** und **Advanced**.
+2. **Rechter Arbeitsbereich:** Pfadeinstellungen, Quellenfilter und Placeable-Baum.
+3. **Statuszeile:** Zusammenfassung des geladenen Bestands sowie Rückmeldungen zu ausgeführten Aktionen.
+
+Der Name der aktuell geöffneten Map wird oben links fett angezeigt. Dies hilft insbesondere, wenn mehrere GIANTS-Editor-Instanzen oder Toolkit-Fenster gleichzeitig geöffnet sind.
+
+Die Fensterposition, Fenstergrösse und der aktive Aktionsreiter werden mapbezogen gespeichert. Beim nächsten Start für dieselbe Map stellt das Toolkit diese Einstellungen wieder her.
+
+## Pfadeinstellungen
+
+Oben im rechten Arbeitsbereich stehen drei Pfadzeilen zur Verfügung.
+
+| Feld | Schaltfläche | Bedeutung |
+|---|---|---|
+| **Map placeables XML** | **Browse XML** | Zeigt die aktuell verwendete `placeables.xml`. Die Datei wird normalerweise automatisch über die `modDesc.xml` der Map ermittelt. Die manuelle Auswahl dient nur als Fallback. |
+| **Extracted Mod Folder** | **Select Mod Folder** | Gemeinsamer Root-Ordner der entpackten Mods, aus denen Mod-Placeables und Mod-Zäune geladen werden können. |
+| **Backup folder** | **Backup Folder** | Zielordner für automatische XML-Backups. Ist kein eigener Ordner festgelegt, verwendet das Toolkit das Verzeichnis der aktiven `placeables.xml`. |
+
+Änderst Du die angezeigte Placeables-XML manuell, werden die Daten nicht allein durch das Bearbeiten des Textfelds neu geladen. Verwende anschliessend **Reload XML Data**.
+
+> Wähle über **Browse XML** keine Savegame-`placeables.xml` als Arbeitsdatei aus. Dafür ist die separate Aktion **Import Savegame** vorgesehen.
+
+## Quellenfilter
+
+Die Liste **Sources** befindet sich links neben dem Placeable-Baum. Sie filtert nur die Anzeige; die Reihenfolge der sichtbaren Placeables entspricht weiterhin der Reihenfolge in der `placeables.xml`.
+
+Folgende Filter sind verfügbar:
+
+| Filter | Anzeige |
+|---|---|
+| **All** | Alle eingelesenen Placeables |
+| **Basegame** | Placeables aus dem Basisspiel |
+| **Map** | Placeables aus der aktuellen Map |
+| **Fences** | Normale Zäune und Placeables mit Stallzaun |
+| **Modname** | Placeables des jeweiligen externen Mods |
+
+Wird im Scenegraph ein Objekt ausgewählt, das durch den aktuellen Filter ausgeblendet ist, wechselt das Toolkit für die Synchronisierung automatisch auf **All**.
+
+Die Überschrift des Placeable-Baums zeigt die Anzahl der sichtbaren Einträge und die Gesamtzahl an:
+
+```text
+Placeables (sichtbar / gesamt)
+```
+
+## Placeable-Baum
+
+Jeder Root-Eintrag enthält den XML-Index, den Typ, den Status, den Anzeigenamen und den XML-Pfad.
+
+Beispiel:
+
+```text
+[012] [PLACEABLE] READY | machineBarn | $moddir$FS25_MachineBarn/placeables/machineBarn.xml
+```
+
+Mögliche Typen sind:
+
+- **PLACEABLE**
+- **PREPLACED**
+- **FENCE**
+- **STALL**
+- **RICE FIELD**
+
+Echte Preplaced-Placeables werden unter dem Namen ihrer direkten Transformgroup im Scenegraph gruppiert. Bei normalen Zäunen und Placeables mit Stallzaun enthält der Baum zusätzlich die Zaunabschnitte, Fencepoints und Gates. Diese Unterbäume sind nach dem Laden zunächst zugeklappt.
+
+Zaunelemente werden unter anderem wie folgt dargestellt:
+
+```text
+Zaunabs. 001
+Zaunabs. 002 (geschlossen)
+fencePoint_001
+fencePoint_002 [LOCKED]
+gate_003
+```
+
+`[LOCKED]` bedeutet, dass der betreffende Fencepoint nicht direkt verschoben oder als normaler Bearbeitungspunkt verwendet werden kann. Dies betrifft insbesondere Punkte, deren Lage durch ein Gate oder eine andere strukturelle Abhängigkeit bestimmt wird.
+
+### Status und Farben
+
+| Status | Bedeutung |
+|---|---|
+| **READY** | Eintrag wurde erkannt und die Vorschau beziehungsweise das echte Preplaced-Objekt ist verfügbar. |
+| **NOT LOADED** | Der XML-Eintrag ist vorhanden, die Vorschau konnte jedoch nicht geladen werden. |
+| **MISSING ID** | Dem Eintrag fehlt eine `uniqueId`. Bestimmte sichere Zuordnungs- und Schreiboperationen sind dadurch eingeschränkt. |
+| **ERROR** | Der Eintrag weist beispielsweise eine doppelte ID, eine fehlende Mod-/XML-Datei oder ungültige Zaunsegmente auf. |
+
+Die Hintergrundfarben unterstützen die schnelle Orientierung:
+
+- Grün kennzeichnet regulär geladene Einträge.
+- Gelb kennzeichnet Warnungen wie **NOT LOADED** oder **MISSING ID**.
+- Rot kennzeichnet Fehler.
+- Hellbraun kennzeichnet Zaunaktionen und Zaunelemente.
+- Blau kennzeichnet Auswahl- und Navigationsfunktionen.
+
+Bei einem geladenen normalen Zaun ist bereits der Root-Eintrag hellbraun. Bei einem Stall bleibt der Placeable-Root grün; dessen Zaun-Untergruppe und Zaunelemente sind hellbraun.
+
+## Auswahl und Scenegraph-Synchronisierung
+
+Die Auswahl ist bidirektional mit dem Scenegraph des GIANTS Editors verbunden.
+
+- Wählst Du im Toolkit ein Placeable, eine Preplaced-Gruppe, einen Zaunabschnitt, einen Fencepoint oder ein Gate, wird der zugehörige Scenegraph-Node ausgewählt.
+- Wählst Du einen zugeordneten Node im Scenegraph, sucht und markiert das Toolkit den entsprechenden Eintrag.
+- Benötigte Elternknoten im Toolkit-Baum werden dabei automatisch geöffnet.
+- Nach gezielten Aktualisierungen versucht das Toolkit, die aktuelle Auswahl beizubehalten.
+- Neu hinzugefügte Placeables oder Gates werden nach erfolgreichem Aufbau automatisch ausgewählt.
+
+Ein Reiterwechsel ändert die Auswahl nicht und schaltet auch nicht automatisch auf einen zur Auswahl passenden Reiter um.
+
+### Jump to
+
+Die Checkbox **Jump to** steuert die automatische Kameranavigation.
+
+Ist sie aktiviert, rahmt der GIANTS Editor das ausgewählte Placeable beziehungsweise die ausgewählte Preplaced-Gruppe ein. Beim Aktivieren wird die aktuelle Auswahl sofort angesprungen.
+
+### Jump Fence Points
+
+Die Checkbox **Jump Fence Points** erweitert die Kameranavigation auf:
+
+- Zaunabschnitte,
+- Fencepoints,
+- Gates.
+
+Sie wirkt nur zusammen mit **Jump to**. Die Auswahl und Scenegraph-Synchronisierung funktionieren unabhängig von beiden Checkboxen.
+
+## Dauerhaft verfügbare Aktionen
+
+Die Gruppen **Data** und **Save** bleiben unabhängig vom aktiven Reiter sichtbar.
+
+### Data
+
+| Aktion | Funktion |
+|---|---|
+| **Reload XML Data** | Liest die aktive `placeables.xml` neu ein und baut die erforderlichen Vorschauen sowie den Toolkit-Baum neu auf. Ungespeicherte Änderungen werden vorher geprüft. |
+| **Validate Data** | Lädt die XML-Daten für die Prüfung neu und führt zunächst einen nur lesenden Konsistenzscan aus. Mögliche Reparaturen werden getrennt angeboten und benötigen eine eigene Bestätigung. |
+| **Clear All Previews** | Entfernt alle temporären Toolkit-Vorschauen. Echte Preplaced-Objekte bleiben erhalten. Bei ungespeicherten Änderungen fragt das Toolkit, ob diese zuvor gespeichert werden sollen. |
+
+### Save
+
+| Aktion | Funktion |
+|---|---|
+| **Save Selected Changes** | Speichert die unterstützten Änderungen des aktuell ausgewählten Placeables, Stallzauns, Zaunabschnitts oder Fencepoints. |
+| **Save All Changes** | Sucht alle erkannten Placeable-, Metadaten- und Zaunänderungen und speichert sie gemeinsam. |
+
+Vor schreibenden XML-Änderungen wird automatisch ein Backup erstellt. Wenn keine relevante Änderung vorliegt, wird die XML nicht unnötig geschrieben.
+
+## Reiter Placeables
+
+Der Reiter **Placeables** enthält Aktionen zum Hinzufügen, Importieren, Konvertieren und Löschen vollständiger Placeables.
+
+### Add Placeable
+
+| Aktion | Funktion |
+|---|---|
+| **Add Mod Placeable** | Fügt ein Placeable aus einem Mod unterhalb des **Extracted Mod Folder** hinzu. |
+| **Add Placeable (Reference)** | Fügt einen referenzierten Preplaced-Eintrag hinzu, dessen Quelldateien ausserhalb der Map verbleiben. |
+| **Add Placeable (Import)** | Importiert ein Placeable in die Map und legt den zugehörigen Preplaced-Eintrag an. |
+| **Import Savegame** | Übernimmt noch nicht vorhandene Placeables aus der `placeables.xml` eines Savegames. Dies ist der richtige Weg für im Spiel gewählte Placeable-Konfigurationen. |
+
+Beim direkten Hinzufügen über die ersten drei Aktionen steht keine Konfigurationsauswahl wie im Spiel zur Verfügung.
+
+### Selected Placeable
+
+| Aktion | Funktion |
+|---|---|
+| **Retry Selected Preview** | Versucht, die Vorschau des ausgewählten, nicht geladenen Eintrags erneut aufzubauen. |
+| **Convert Placeable** | Konvertiert das ausgewählte geeignete Placeable in ein echtes Preplaced-Objekt der Map. |
+| **Delete Selected Object** | Löscht das vollständig ausgewählte Placeable nach einer Sicherheitsbestätigung. Bei echten Preplaced-Objekten wird zusätzlich der zugehörige Scenegraph-Node gelöscht. |
+
+**Delete Selected Object** ist als Warnaktion farblich abgesetzt. Nach dem Löschen eines echten Preplaced-Objekts musst Du die Map im GIANTS Editor speichern, damit die Scenegraph-Änderung bestehen bleibt.
+
+## Reiter Fence
+
+Der Reiter **Fence** enthält alle strukturellen Zaunaktionen. Die meisten Aktionen beziehen sich auf den aktuell ausgewählten Zaun, Zaunabschnitt oder Fencepoint.
+
+| Aktion | Funktion |
+|---|---|
+| **Insert New Fence** | Fügt einen neuen Zaun aus Basegame-, Map- oder Mod-Definitionen mit einem ersten 2-m-Abschnitt ein. |
+| **Insert New Fence Section** | Fügt dem ausgewählten normalen Zaun einen neuen, unabhängigen 2-m-Zaunabschnitt hinzu. |
+| **Insert Segment at Point** | Fügt am ausgewählten bearbeitbaren Fencepoint ein Segment ein. |
+| **Insert Gate at Point** | Ersetzt beziehungsweise ergänzt den Bereich am ausgewählten Fencepoint durch ein ausgewähltes Gate. |
+| **Update Fence Preview** | Aktualisiert die Vorschau des ausgewählten Zauns aus dem aktuellen XML-Stand. |
+| **Reverse Fence Section** | Kehrt die Richtung des ausgewählten Zaunabschnitts um. |
+| **Open/Close Fence at Point** | Öffnet einen geschlossenen Zaunabschnitt am ausgewählten Punkt oder schliesst eine zuvor geöffnete Stelle wieder. |
+| **Delete Segment at Point** | Löscht das Segment am ausgewählten Punkt beziehungsweise das eindeutig ausgewählte Zaunelement. |
+
+**Delete Segment at Point** ist als Warnaktion farblich abgesetzt. Strukturänderungen erstellen ein XML-Backup und bauen möglichst nur den betroffenen Zaun-Unterbaum neu auf.
+
+## Reiter Advanced
+
+### Optional Attribute
+
+Der Editor **Optional Attribute** bearbeitet zwei optionale boolesche Attribute des ausgewählten Placeables:
+
+- `boughtWithFarmlandOverwrite`
+- `canBeDeletedOverwrite`
+
+Wähle zuerst das Attribut in der Auswahlliste. Die Checkbox **Value is true** bestimmt den zu schreibenden Wahrheitswert.
+
+| Aktion | Funktion |
+|---|---|
+| **Add / Update Attribute** | Legt das ausgewählte Attribut an oder aktualisiert seinen Wert auf `true` beziehungsweise `false`. |
+| **Delete Attribute** | Entfernt das ausgewählte optionale Attribut vollständig. |
+
+Ein nicht vorhandenes Attribut ist nicht dasselbe wie ein explizit auf `false` gesetztes Attribut. Verwende deshalb **Delete Attribute**, wenn der Standardwert des Spiels beziehungsweise der Placeable-Definition gelten soll.
+
+### Tools
+
+| Aktion | Funktion |
+|---|---|
+| **Update Dependencies** | Gleicht die benötigten Mod-Abhängigkeiten aus `placeables.xml` und der benachbarten `vehicles.xml` mit der `modDesc.xml` ab. |
+| **Add Missing Unique IDs** | Ergänzt nach Bestätigung fehlende `uniqueId`-Attribute und erstellt zuvor ein Backup. |
+| **Debug Draw: Off/On** | Schaltet die grafische Diagnose für geladene Placeables und Zäune in der 3D-Ansicht um. |
+| **Reset Window Size** | Setzt Position und Grösse des Toolkit-Fensters auf die Standardwerte zurück. |
+
+## Statuszeile und Meldungen
+
+Die Statuszeile am unteren Fensterrand zeigt im Grundzustand eine Zusammenfassung:
+
+```text
+Status: <Einträge> entries | <Vorschauen> previews | <Fehler> errors | <Warnungen> warnings
+```
+
+Nach einer Aktion zeigt sie stattdessen deren Ergebnis oder eine Fehlermeldung. Zusätzliche technische Details werden in der Konsole des GIANTS Editors mit dem Präfix `[MPT]` protokolliert.
+
+Reine Erfolgs- und Ergebnismeldungen erscheinen normalerweise nur in Statuszeile und Konsole. Dialoge bleiben für Sicherheitsbestätigungen, Auswahlentscheidungen und echte Fehler reserviert.
+
+## Weiterführende Kapitel
+
+- [Erste Schritte](GettingStarted.md)
+- [Arbeitsabläufe](Workflows.md)
+- [Fehlerbehebung](Troubleshooting.md)
