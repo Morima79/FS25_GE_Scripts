@@ -41,3 +41,4 @@ Die Bedeutung der einzelnen Bedienelemente ist in der [Benutzeroberfläche](User
 
 - [Erste Schritte](GettingStarted.md)
 - [Benutzeroberfläche](UserInterface.md)
+- [Fehlerbehebung](Troubleshooting.md)
