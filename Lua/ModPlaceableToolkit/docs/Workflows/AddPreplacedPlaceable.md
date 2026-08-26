@@ -1,0 +1,63 @@
+# Preplaced-Placeable hinzufügen
+
+Dieser Workflow erstellt ein echtes Preplaced-Objekt direkt im Scenegraph der Map und ergänzt den zugehörigen `isPreplaced`-Eintrag in der `placeables.xml`.
+
+[Zur Workflow-Übersicht](../Workflows.md)
+
+## Reference oder Import
+
+| Aktion | Verhalten | Geeignet, wenn |
+|---|---|---|
+| **Add Placeable (Reference)** | Bindet die I3D als Referenz ein. Die Quelldatei bleibt ausserhalb der Map-I3D. | die externe oder mapinterne I3D weiterhin als gemeinsame Quelle verwendet werden soll. |
+| **Add Placeable (Import)** | Importiert die Geometrie vollständig in die Map-I3D. | das Objekt unabhängig von der ursprünglichen I3D innerhalb der Map bearbeitet werden soll. |
+
+Beide Varianten erstellen ein echtes `preplaced_*`-Objekt. Dies ist keine temporäre Vorschau.
+
+## Voraussetzungen
+
+- Die Ziel-Transformgroup im Scenegraph ist bekannt.
+- Die gewünschte Placeable-XML stammt aus der aktuellen Map oder dem Basegame.
+- Die Map kann nach dem Vorgang gespeichert werden.
+
+## Preplaced-Placeable erstellen
+
+1. Wähle im Scenegraph genau die Transformgroup aus, unter der das neue Objekt angelegt werden soll.
+2. Öffne im Toolkit den Reiter **Placeables**.
+3. Wähle **Add Placeable (Reference)** oder **Add Placeable (Import)**.
+4. Prüfe den im Dialog genannten Scenegraph-Parent und bestätige ihn nur, wenn er korrekt ist.
+5. Wähle die Placeable-XML aus der Map oder dem Basegame.
+6. Warte, bis das neue Objekt erstellt und im Toolkit-Baum ausgewählt wurde.
+7. Speichere die Map im GIANTS Editor.
+
+Ist vor dem Start bereits ein Preplaced-Objekt oder eines seiner Kinder ausgewählt, verwendet das Toolkit dessen direkten Parent und weist im Bestätigungsdialog darauf hin.
+
+## Automatisch ausgeführte Änderungen
+
+Das Toolkit:
+
+- erstellt einen echten Scenegraph-Node mit Namen `preplaced_*`,
+- setzt `Placeable.onCreate` und die erforderlichen offiziellen Benutzerattribute,
+- erzeugt eine eindeutige `uniqueId`,
+- setzt `boughtWithFarmlandOverwrite="true"`,
+- erstellt vor dem XML-Schreiben ein Backup,
+- ergänzt den passenden `isPreplaced`-Eintrag in der `placeables.xml`.
+
+Schlägt das Schreiben der XML fehl, entfernt das Toolkit den neu erzeugten Scenegraph-Node wieder.
+
+## Speichern und kontrollieren
+
+Der Transform eines echten Preplaced-Objekts gehört zur Map-I3D. **Save Selected Changes** schreibt deshalb dessen Position und Rotation nicht in die `placeables.xml`.
+
+Kontrolliere nach dem Vorgang:
+
+- Das Objekt befindet sich unter der bestätigten Transformgroup.
+- Scenegraph-Node und XML-Eintrag besitzen dieselbe `uniqueId`.
+- Der XML-Eintrag enthält `isPreplaced="true"`.
+- Die Map wurde gespeichert.
+- Nach erneutem Öffnen der Map wird das Objekt erkannt und nicht dupliziert.
+
+<!-- SCREENSHOT
+Datei: ../images/WorkflowAddPreplacedPlaceable.png
+Motiv: Parent-Bestätigungsdialog oder neu erstelltes preplaced-Objekt unter der gewählten Transformgroup; die identische Auswahl soll im Toolkit-Baum sichtbar sein.
+Bildunterschrift: Echtes Preplaced-Placeable unter dem ausgewählten Scenegraph-Parent.
+-->

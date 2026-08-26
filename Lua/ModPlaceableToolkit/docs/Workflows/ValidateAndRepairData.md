@@ -1,0 +1,57 @@
+# Daten validieren und reparieren
+
+Dieser Workflow prüft die `placeables.xml`, die geladenen Vorschauen und die Zuordnung echter Preplaced-Objekte. Die Validierung selbst ist schreibgeschützt; Reparaturen werden separat angeboten.
+
+[Zur Workflow-Übersicht](../Workflows.md)
+
+## Validierung ausführen
+
+1. Wähle **Validate Data**.
+2. Warte, bis die aktuelle `placeables.xml` neu in den Cache eingelesen und geprüft wurde.
+3. Prüfe Statuszeile, Dialoge und GE-Konsole.
+4. Entscheide bei jeder angebotenen Reparatur einzeln.
+
+Vorhandene Preview-Nodes werden für den Scan nicht gelöscht oder neu aufgebaut. Externe XML-Änderungen werden deshalb auch ohne vorheriges **Reload XML Data** berücksichtigt.
+
+## Preplaced-Inkonsistenzen
+
+| Situation | Mögliche Aktion |
+|---|---|
+| Scenegraph-Objekt vorhanden, XML-Eintrag fehlt | XML-Eintrag nach Backup aus `uniqueId` und unterstützten Benutzerattributen rekonstruieren oder das Scenegraph-Objekt löschen. |
+| `isPreplaced`-XML-Eintrag vorhanden, Scenegraph-Objekt fehlt | XML-Eintrag nach Backup löschen. Das Objekt kann nicht rekonstruiert werden, weil Geometrie und Transform nicht in der XML stehen. |
+| Scenegraph-`uniqueId` fehlt | Manuell korrigieren; keine sichere automatische Zuordnung möglich. |
+| Scenegraph-`uniqueId` ist doppelt | Manuell korrigieren; die Identität ist mehrdeutig. |
+
+Wenn ein Scenegraph-Objekt gelöscht wird, musst Du die Map speichern, damit die Löschung dauerhaft wird.
+
+## Fehlende IDs ergänzen
+
+Verwende **Add Missing Unique IDs**, wenn normale XML-Einträge keine `uniqueId` besitzen.
+
+1. Öffne den Reiter **Advanced**.
+2. Wähle **Add Missing Unique IDs**.
+3. Prüfe die Anzahl im Bestätigungsdialog.
+4. Bestätige die gesicherte Ergänzung.
+5. Speichere die Map und erstelle vor einem Savegame-Import einen neuen Spielstand.
+
+Doppelte oder mehrdeutige IDs werden nicht durch das blosse Ergänzen fehlender IDs behoben.
+
+## Dependencies aktualisieren
+
+Mit **Update Dependencies** gleicht das Toolkit die in `placeables.xml` und der benachbarten `vehicles.xml` verwendeten externen Mods mit der `modDesc.xml` ab.
+
+Es ergänzt fehlende Abhängigkeiten und entfernt Duplikate sowie die eigene Map-Mod-ID. Unbekannte bestehende Einträge bleiben konservativ erhalten. Eine Dependency wird nach dem Löschen eines Mod-Placeables nur entfernt, wenn weder ein anderes Placeable noch ein Fahrzeug sie benötigt.
+
+## Nach einer Reparatur
+
+1. Speichere die Map, falls der Scenegraph geändert wurde.
+2. Führe **Reload XML Data** aus.
+3. Starte **Validate Data** erneut.
+4. Prüfe, ob die ursprüngliche Meldung verschwunden ist und keine neue Inkonsistenz entstanden ist.
+5. Kontrolliere XML, `modDesc.xml` und Map-I3D mit Git.
+
+<!-- SCREENSHOT
+Datei: ../images/WorkflowValidateData.png
+Motiv: Validierungsergebnis oder Reparaturdialog mit vollständig sichtbarer Fehlerart und Konsequenz; lange Pfade und uniqueId müssen lesbar bleiben.
+Bildunterschrift: Getrennte Validierung und bestätigungspflichtige Reparatur eines Preplaced-Eintrags.
+-->
