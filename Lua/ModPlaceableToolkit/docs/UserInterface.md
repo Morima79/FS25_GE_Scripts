@@ -187,7 +187,7 @@ Der Reiter **Fence** enthält alle strukturellen Zaunaktionen. Die meisten Aktio
 | **Insert New Fence Section** | Fügt dem ausgewählten normalen Zaun einen neuen, unabhängigen 2-m-Zaunabschnitt hinzu. |
 | **Insert Segment at Point** | Fügt am ausgewählten bearbeitbaren Fencepoint ein Segment ein. |
 | **Insert Gate at Point** | Ersetzt beziehungsweise ergänzt den Bereich am ausgewählten Fencepoint durch ein ausgewähltes Gate. |
-| **Update Fence Preview** | Aktualisiert die Vorschau des ausgewählten Zauns aus dem aktuellen XML-Stand. |
+| **Update Fence Preview** | Übernimmt verschobene Fencepoints beziehungsweise eine Ganzzaun-Verschiebung in das interne Vorschaumodell und baut die betroffene Vorschau neu auf. Die XML bleibt dabei unverändert. |
 | **Reverse Fence Section** | Kehrt die Richtung des ausgewählten Zaunabschnitts um. |
 | **Open/Close Fence at Point** | Öffnet einen geschlossenen Zaunabschnitt am ausgewählten Punkt oder schliesst eine zuvor geöffnete Stelle wieder. |
 | **Delete Segment at Point** | Löscht das Segment am ausgewählten Punkt beziehungsweise das eindeutig ausgewählte Zaunelement. |
