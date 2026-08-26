@@ -195,8 +195,13 @@ local function readPlan(filename, entry, auxiliary, point, operation)
             return createPlan({
                 deletionMode = "startRemove",
                 removeIndex = afterIndex,
+                extendIndex = nextIndex,
+                extendAttribute = "start",
+                extendValue = afterSegment.start,
                 selectionPointIndex = point.index,
-                selectionPosition = nextSegment.start
+                selectionPosition = afterSegment.start,
+                selectionBeforeSegmentIndex = nil,
+                selectionAfterSegmentIndex = nextIndex - (nextIndex > afterIndex and 1 or 0)
             })
         elseif pointKind == "end" then
             local previousIndex = findUniqueConnectedSegment("end", beforeSegment.start, beforeIndex)
@@ -207,8 +212,13 @@ local function readPlan(filename, entry, auxiliary, point, operation)
             return createPlan({
                 deletionMode = "endRemove",
                 removeIndex = beforeIndex,
+                extendIndex = previousIndex,
+                extendAttribute = "end",
+                extendValue = beforeSegment["end"],
                 selectionPointIndex = math.max(1, point.index - 1),
-                selectionPosition = previousSegment["end"]
+                selectionPosition = beforeSegment["end"],
+                selectionBeforeSegmentIndex = previousIndex - (previousIndex > beforeIndex and 1 or 0),
+                selectionAfterSegmentIndex = nil
             })
         end
 
@@ -611,6 +621,8 @@ function MPTFenceSegmentEditor.execute(toolkit, plan)
         segments = transaction.verificationResult.segments,
         selectionPointIndex = plan.selectionPointIndex,
         selectionPosition = plan.selectionPosition,
+        selectionBeforeSegmentIndex = plan.selectionBeforeSegmentIndex,
+        selectionAfterSegmentIndex = plan.selectionAfterSegmentIndex,
         selectionSegmentIndex = plan.selectionSegmentIndex,
         selectionSeriesIndex = plan.selectionSeriesIndex
     }

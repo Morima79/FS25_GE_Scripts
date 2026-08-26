@@ -3031,8 +3031,15 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
         and (auxiliary and refreshedEntry.husbandryFenceControlPoints or refreshedEntry.fenceControlPoints)
         or nil
     local refreshedPoint = refreshedPoints ~= nil
-        and MPTFencePreview.findControlPointByPosition(refreshedPoints, result.selectionPosition)
+        and MPTFencePreview.findControlPointBySegmentSides(
+            refreshedPoints,
+            result.selectionBeforeSegmentIndex,
+            result.selectionAfterSegmentIndex
+        )
         or nil
+    refreshedPoint = refreshedPoint or (refreshedPoints ~= nil
+        and MPTFencePreview.findControlPointByPosition(refreshedPoints, result.selectionPosition)
+        or nil)
     local selectionPointIndex = refreshedPoint ~= nil and refreshedPoint.index
         or (refreshedPoints ~= nil and math.min(result.selectionPointIndex, #refreshedPoints)
         or result.selectionPointIndex)
@@ -3107,6 +3114,10 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
     end
 
     local action = operation == "insert" and ("inserted at " .. tostring(plan.pointKind) .. " point")
+        or plan.deletionMode == "startRemove"
+            and "deleted at start point; neighbouring joint moved to deleted segment's start position"
+        or plan.deletionMode == "endRemove"
+            and "deleted at end point; neighbouring joint moved to deleted segment's end position"
         or plan.selectionKind ~= nil and ("deleted selected " .. tostring(plan.selectionKind))
         or ("deleted at " .. tostring(plan.pointKind) .. " point")
     self:setUIStatus(string.format(

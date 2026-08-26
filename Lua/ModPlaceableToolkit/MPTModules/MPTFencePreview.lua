@@ -324,13 +324,23 @@ local function setWrapperOriginalRotation(wrapper, x, y, z)
     setUserAttribute(wrapper, "mptFenceOriginalYaw", UserAttributeType.FLOAT, y)
 end
 
-local function getFenceAnchor(segments, terrainNode, alignToTerrain, sampler)
-    local firstSegment = segments ~= nil and segments[1] or nil
-    if firstSegment == nil then
+local function getFenceAnchor(segments, terrainNode, alignToTerrain, sampler, controlPoints)
+    local anchorSegment = segments ~= nil and segments[1] or nil
+    local firstXmlSeries = controlPoints ~= nil
+        and controlPoints.segmentSeries ~= nil
+        and controlPoints.segmentSeries[1]
+        or nil
+    if firstXmlSeries ~= nil and firstXmlSeries.closed ~= true then
+        local logicalStartIndex = firstXmlSeries.segmentIndices ~= nil
+            and firstXmlSeries.segmentIndices[1]
+            or nil
+        anchorSegment = logicalStartIndex ~= nil and segments[logicalStartIndex] or anchorSegment
+    end
+    if anchorSegment == nil then
         return nil
     end
-    local x, y, z = M79Utils.parseVec3(firstSegment.start)
-    local endX, _, endZ = M79Utils.parseVec3(firstSegment["end"])
+    local x, y, z = M79Utils.parseVec3(anchorSegment.start)
+    local endX, _, endZ = M79Utils.parseVec3(anchorSegment["end"])
     if x == nil or endX == nil then
         return nil
     end
@@ -2161,10 +2171,11 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
         return nil, {"Could not create fence source group"}
     end
     local runtimeKey = options.runtimeKey or entry.runtimeKey
+    local controlPoints = buildPreviewControlPoints(segments, fenceData, runtimeKey)
     local wrapperName = MPTPreviewManager.PREVIEW_PREFIX .. M79Utils.getPlaceableDisplayName(entry) .. (options.auxiliary and " Fence" or "")
     local wrapper = createTransformGroup(wrapperName)
     link(sourceGroup, wrapper)
-    local wrapperAnchor = getFenceAnchor(segments, getTerrainNode(), options.auxiliary)
+    local wrapperAnchor = getFenceAnchor(segments, getTerrainNode(), options.auxiliary, nil, controlPoints)
     if wrapperAnchor ~= nil then
         setWorldTranslation(wrapper, wrapperAnchor.x, wrapperAnchor.y, wrapperAnchor.z)
         setWorldRotation(wrapper, 0, wrapperAnchor.rotationY, 0)
@@ -2190,7 +2201,6 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
     -- preview boundary, while Toolkit-Tree actions can still target its children.
     setLockedGroup(wrapper, true)
 
-    local controlPoints = buildPreviewControlPoints(segments, fenceData, runtimeKey)
     createFenceSeriesRoots(wrapper, controlPoints, runtimeKey, segments, fenceData, options.auxiliary)
     local warnings = {}
     if not rebuildGeometry(wrapper, segments, fenceData, definition, warnings, nil, controlPoints) then
@@ -2427,7 +2437,7 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
         ))
     end
 
-    local previewAnchor = getFenceAnchor(segments, getTerrainNode(), options.auxiliary)
+    local previewAnchor = getFenceAnchor(segments, getTerrainNode(), options.auxiliary, nil, points)
     if previewAnchor == nil then
         return false, "Fence preview anchor could not be calculated"
     end

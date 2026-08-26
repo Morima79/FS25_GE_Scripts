@@ -271,7 +271,7 @@ Die horizontale 0,5-m-Toleranz ist ein erster Praxiswert. Sie muss auf realen Ma
 - Eine Verbindung zweier Zaunzüge erfolgt nicht indirekt über eine Einfügeaktion, sondern nur beim Speichern eines aktuell verschobenen kompatiblen Randpunkts.
 - `Insert New Fence Section` erzeugt bewusst einen neuen unabhängigen Zaunabschnitt mit einem 2 m langen Einzelsegment am selben Kamera-/Terrain-Spawnpunkt wie `Add Placeable`. Eine zufällig deckungsgleiche Startlage darf ihn nicht automatisch mit einem bestehenden Abschnitt verbinden.
 - `Delete Segment at Point` löscht abhängig von der Auswahl den inneren Fencepoint durch sichere Verschmelzung, einen Randpunkt samt Randsegment, ein vollständiges Gate-Segment oder sämtliche Segmente des ausgewählten Zaunabschnitts. Räumlich berührende andere Zaunabschnitte bleiben unverändert.
-- Der letzte verbleibende Einsegment-Zaunabschnitt wird nicht in eine leere Fence-Struktur umgewandelt. Bei einem normalen temporären Fence-Placeable ruft dieselbe Löschaktion automatisch den vollständigen atomaren Placeable-Löschpfad auf; Stall- und echte Preplaced-Placeables bleiben geschützt.
+- Der letzte verbleibende Einsegment-Zaunabschnitt wird nicht in eine leere Fence-Struktur umgewandelt. Bei einem normalen temporären Fence-Placeable ruft dieselbe Löschaktion automatisch den vollständigen atomaren Placeable-Löschpfad auf; Stall- und echte Preplaced-Placeables bleiben geschützt. Nach der XML-Neunummerierung werden die Runtime-Keys aller Knoten in den verbleibenden Fence-Preview-Unterbäumen aktualisiert.
 
 ## Testkarte B-Referenzfälle
 

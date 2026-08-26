@@ -451,6 +451,16 @@ end
 function MPTPreviewManager.remapPreviewRuntimeKeys(placeablesByUniqueId, previewNodes)
     local remapped = 0
     local auxiliarySuffix = ":husbandryFence"
+    local function remapDescendants(node, previousRuntimeKey, expectedRuntimeKey)
+        if not isValidNode(node) or string.isNilOrWhitespace(previousRuntimeKey) then return end
+        for childIndex = 0, getNumOfChildren(node) - 1 do
+            local child = getChildAt(node, childIndex)
+            if MPTPreviewManager.getPreviewAttribute(child, "runtimeKey") == previousRuntimeKey then
+                MPTPreviewManager.setPreviewAttribute(child, "runtimeKey", expectedRuntimeKey)
+            end
+            remapDescendants(child, previousRuntimeKey, expectedRuntimeKey)
+        end
+    end
     local function remapNode(node)
         local uniqueId = MPTPreviewManager.getPreviewAttribute(node, "uniqueId")
         local currentRuntimeKey = MPTPreviewManager.getPreviewAttribute(node, "runtimeKey")
@@ -468,9 +478,17 @@ function MPTPreviewManager.remapPreviewRuntimeKeys(placeablesByUniqueId, preview
         if entry ~= nil and not string.isNilOrWhitespace(entry.runtimeKey) then
             local suffix = string.endsWith(currentRuntimeKey or "", auxiliarySuffix) and auxiliarySuffix or ""
             local expectedRuntimeKey = entry.runtimeKey .. suffix
+            local previousRuntimeKey = currentRuntimeKey
+            if string.isNilOrWhitespace(previousRuntimeKey) then
+                local previousIndex = tonumber(MPTPreviewManager.getPreviewAttribute(node, "placeablesXmlIndex"))
+                previousRuntimeKey = previousIndex ~= nil
+                    and ("placeable:" .. tostring(previousIndex) .. suffix)
+                    or nil
+            end
             local changed = false
             if currentRuntimeKey ~= expectedRuntimeKey then
                 MPTPreviewManager.setPreviewAttribute(node, "runtimeKey", expectedRuntimeKey)
+                remapDescendants(node, previousRuntimeKey, expectedRuntimeKey)
                 changed = true
             end
             if entry.index ~= nil

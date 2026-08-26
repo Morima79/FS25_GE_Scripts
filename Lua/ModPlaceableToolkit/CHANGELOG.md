@@ -2,6 +2,13 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-26
+
+- **Tested:** Der vollständige GE-Nachtest bestätigte Randpunktverlängerung samt Konsolenausgabe, Einsegment-Placeable-Löschung, weiter bearbeitbare verbleibende Zaunvorschauen und die Root-Gizmos am logischen Start beider ungeordneter Zaunserien. Nach Korrektur der zwei aufgedeckten Fixture-Abweichungen endete der wiederholte Smoke-Test mit `41 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- **Fixed:** Nach dem Löschen eines normalen Start- oder Endpunkts wird das Randsegment entfernt und der benachbarte Joint bis zur bisherigen äusseren Start- beziehungsweise Endposition verlängert. Der neue Randpunkt wird über seine erhaltene Segmentseite stabil ausgewählt; Status und Konsole melden die Segmentlöschung sowie die Joint-Verschiebung ausdrücklich.
+- **Fixed:** Nach einer vollständigen Placeable-Löschung werden geänderte XML-Runtime-Keys nicht nur am Preview-Root, sondern auch an dessen Fencepoints, Serien-Roots und Gates aktualisiert. Fehlt dem Root sein Runtime-Key, wird der bisherige Kindknoten-Schlüssel aus dem gespeicherten XML-Index abgeleitet. Die verbleibenden Zaunvorschauen behalten dadurch ihre korrekte Auswahl- und Bearbeitungszuordnung.
+- **Fixed:** Der Transform-Anker eines vollständigen Fence-Preview-Roots folgt dem logischen Start der gerichteten Zaunserie, die das erste XML-Segment enthält. Ist deren tatsächlicher Vorgänger erst später in der XML gespeichert, liegt das Root-Gizmo dadurch nicht mehr fälschlich an einem inneren Segment oder Gate.
+
 ## 2026-08-19
 
 - **Fixed:** Zwei direkt verbundene Gates desselben Fence-Placeables bleiben in einer gemeinsamen Zaunserie als getrennte starre `gate_###`-Einheiten auswählbar. Der gemeinsame XML-Joint erhält je ein deckungsgleiches gate-lokales Handle, statt wegen doppelter Gate-Mitgliedschaft alle beteiligten Gatepoints zu sperren.
