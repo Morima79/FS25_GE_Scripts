@@ -30,6 +30,21 @@ Die Map-Konfiguration wird aus dem aktuellen Map-Kontext geladen. Die `placeable
 
 Beim Öffnen erscheint zuerst das Hauptfenster. Danach werden Placeables, dynamische Teile und Stallzäune schrittweise mit Fortschrittsdialog geladen. Validierungswarnungen, die erst durch diesen Ladevorgang aufgelöst werden können, werden bis zu dessen Abschluss zurückgestellt.
 
+### Settings-Persistenz und Map-Zuordnung
+
+Die Einstellungen liegen in `modPlaceableToolkit.xml` im AppData-Verzeichnis der verwendeten GIANTS-Editor-Version. Es werden keine globalen Altwerte übernommen; ohne passendes Map-Profil gelten die Standardwerte.
+
+Jedes Profil wird unter `settings.maps.map` mit `#id` und `#sceneFilename` gespeichert. Die Zuordnung erfolgt zuerst über den normalisierten vollständigen Map-I3D-Pfad. Ist der gespeicherte Pfad nach einer Verschiebung nicht mehr verfügbar, darf die eindeutige `modDesc.maps.map#id` als Fallback dienen. Ein Profil ohne eindeutige Pfad- oder Map-ID-Zuordnung wird nicht geraten.
+
+Map-spezifisch gespeichert werden:
+
+- `modExtractFolder`, `placeablesConfigFilename`, `backupFolder` und `modDescFilename`,
+- die zuletzt verwendeten Verzeichnisse der einzelnen XML-Auswahldialoge,
+- `autoJump`, `autoJumpFencePoints` und `toolbarTab`,
+- Dialogversatz sowie Position und Grösse des Hauptfensters.
+
+Dialog- und Fenstergeometrie werden kompakt als Attribute der jeweiligen Profilelemente geschrieben. Vor jedem Speichern liest das Toolkit den vorhandenen Profilbestand erneut ein. Damit werden Profile anderer Maps nicht verworfen, wenn mehrere GE-Instanzen parallel arbeiten.
+
 ## Modulstruktur
 
 `ModPlaceableToolkit.lua` lädt die GIANTS-Grundlagen und koordiniert UI, Lebenszyklus und fachliche Aktionen. Die Fachlogik ist auf Module unter `MPTModules` verteilt:
@@ -82,6 +97,8 @@ Die Auflösung erfolgt deterministisch und liefert bei Fehlschlag die geprüften
 
 Placeable-Definitionen dürfen `parentFile`-Ketten bis zu einer maximalen Auflösungstiefe von 16 Ebenen verwenden. Geerbte Attribute, I3D-Dateien und `deletedNodes` werden kontrolliert aufgelöst; Zyklen, überschrittene Tiefe und nicht auflösbare Dateien führen zu strukturierten Fehlern statt Teilimporten. Dynamisch geladene Teile werden nur zur Visualisierung eingebunden.
 
+Ergänzend gilt für die Quellenbestimmung echter Preplaced-Nodes: Ihr offizielles Scenegraph-Attribut `xmlFilename` ist massgebend. `data/...` bezeichnet dort das Basegame; `$moddir$...` liefert den enthaltenen Modnamen. Ein relativer `data/...`-Verweis innerhalb einer Map- oder Mod-XML bleibt dagegen vorrangig auf deren eigenen Quell-Root bezogen. Bei einem Fehler werden alle geprüften Pfadkandidaten protokolliert.
+
 ## Temporäre Scenegraph-Struktur
 
 Der Root `ModPlaceableToolkit_Temporary` ist eindeutig als temporär und nicht speicherbar markiert. Darunter werden Quellen getrennt:
@@ -99,11 +116,48 @@ Normale Vorschauen verwenden den Präfix `mptPreview_`. Der Präfix `preplaced_`
 
 `Clear All Previews` entfernt ausschliesslich eindeutig markierte temporäre Nodes. Vor dem Löschen werden offene Transform- und Fencepoint-Änderungen erkannt; Speichern und Verwerfen benötigen den jeweils vorgesehenen sicheren Ablauf. Debug-Listener und Preview-Indizes werden gemeinsam bereinigt.
 
+## Scenegraph-Attribute und XML-Zuordnung
+
+Temporäre Vorschauen trennen editierbare XML-Metadaten, Identität und Herkunft durch Präfixe:
+
+| Scenegraph-Benutzerattribut | XML-Ziel oder Bedeutung |
+| --------------------------- | ----------------------- |
+| `mpt01_boughtWithFarmlandOverwrite` | `#boughtWithFarmlandOverwrite` |
+| `mpt01_canBeDeletedOverwrite` | `#canBeDeletedOverwrite` |
+| `mpt01_farmId` | `#farmId` |
+| `mpt01_displayName` | `#name` |
+| `mpt01_nameL10nKey` | `#nameL10nKey` |
+| `mpt01_customImageFilename` | `.customImage#filename` |
+| `mpt02_uniqueId` | dauerhafte Identität |
+| `mpt02_runtimeKey` | Identität der laufenden Sitzung |
+| `mpt02_placeablesXmlIndex` | aktueller XML-Index |
+| `mpt99_modName`, `mpt99_xmlFilename`, `mpt99_modPlaceableXml`, `mpt99_sourceType` | Herkunft und Quelldateien |
+
+Die beiden optionalen Boolean-Werte unterscheiden XML-Abwesenheit, explizites `false` und explizites `true`. Ohne XML-Attribut wird kein entsprechendes Scenegraph-Attribut erzeugt; ein extern entferntes XML-Attribut wird beim Start oder bei `Reload XML Data` auch aus dem Scenegraph entfernt. Leere optionale Strings und `farmId=-1` werden nicht geschrieben. Wird `customImageFilename` geleert, entfernt die Metadatenlogik das vollständige `customImage`-Element.
+
+Echte `preplaced_*`-Nodes verwenden die offiziellen GIANTS-Namen `onCreate`, `xmlFilename`, `uniqueId`, `customImageFilename` und `aiSplines`. `boughtWithFarmlandOverwrite` und `canBeDeletedOverwrite` werden nur bei tatsächlich vorhandenen XML-Attributen ergänzt. Identitäts- und Herkunftsattribute mit `mpt02_*` beziehungsweise `mpt99_*` werden nicht als frei editierbare Metadaten zurückgeschrieben.
+
+## Start-Ladevorgang und Spezialvorschauen
+
+Das schrittweise Startladen bleibt im GE-Hauptthread, verteilt die Arbeit aber auf kleine Pakete im Update-Loop. Der Fortschrittsdialog unterscheidet Placeable-Vorschauen, dynamisch geladene Teile und Stallzäune. Bereits erzeugte Root-Einträge bleiben während des Ladens bestehen; nach Abschluss werden Status und betroffene Zaununterbäume aktualisiert.
+
+Nicht-Preplaced-Einträge werden unter `ModPlaceableToolkit_Temporary` geladen. RiceFields erhalten für jeden `field`-Block eine eigene Pumpenvorschau am Mittelpunkt der ersten Feldkante und auf deren `worldHeight`. Echte Preplaced-Einträge werden im bestehenden Scenegraph gesucht und nicht dupliziert.
+
+Eindeutig über `uniqueId` oder `xmlFilename` zuordenbare Preplaced-Nodes werden bei Bedarf mit den offiziellen Attributen vervollständigt. Innerhalb geladener Vorschauen und echter Preplaced-Objekte werden Hilfsnodes namens `aiSpline`, `pipeEffect` und `pipeEffectSmoke` rekursiv ausgeblendet. Fehlende oder doppelte `uniqueId` verhindern die reine Anzeige nicht, weil der Runtime-Key die UI-Zuordnung übernimmt; schreibende XML-Synchronisation bleibt in diesem Zustand gesperrt.
+
 ## UI- und Auswahlmodell
 
 Die Oberfläche zeigt Quellenfilter und einen gemeinsamen Placeable-Tree. Die Aktionsbereiche `Placeables`, `Fence` und `Advanced` teilen sich die zentralen Daten-, Speicher- und Bereinigungsaktionen.
 
 Tree und Scenegraph sind bidirektional synchronisiert. Auswahlzustände werden über fachliche Schlüssel erfasst und nach partiellen oder vollständigen Neuaufbauten wiederhergestellt. Verzögerte Auswahlaufträge dürfen eine spätere Benutzerauswahl nicht überschreiben. Zaununterbäume werden nur für den betroffenen Eintrag neu aufgebaut; globale Refreshes bleiben globalen Strukturänderungen vorbehalten.
+
+### UI-Aktualisierung, Dialoge und Meldungen
+
+Der Tree behält auch bei aktiven Filtern die Reihenfolge der `placeables.xml`. Normale Zäune und vollständige Stallzaun-Einträge werden initial zugeklappt; echte Preplaced-Placeables werden nach ihrer direkten Scenegraph-Transformgroup gruppiert.
+
+Gezielte Aktionen aktualisieren nur die betroffenen Root- oder Zaununterbäume. Ein vollständiger Tree-Neuaufbau bleibt globalen Strukturänderungen wie Konvertierung oder vollständiger Placeable-Löschung vorbehalten. Neu erzeugte Objekte werden ausgewählt; verzögerte Auswahlaufträge dürfen eine zwischenzeitliche Benutzerauswahl nicht überschreiben.
+
+Reine Erfolgs- und Ergebnisfenster werden vermieden. Statuszeile und Konsole melden das Ergebnis; Sicherheitsbestätigungen und echte Fehlerdialoge bleiben erhalten. Creator-Fehler werden einmal mit dem Präfix `[MPT]` in der GE-Konsole, zusätzlich im Status und als Fehlerdialog ausgegeben. Toolkit-Dialoge verwenden eine gemeinsame Innenbreite und kontrollierten Textumbruch. Ihre Position wird relativ zum Hauptfenster gespeichert, sodass sie einem verschobenen Toolkit-Fenster folgt.
 
 ## Schreiben und Transaktionen
 
@@ -121,6 +175,27 @@ Toolkit-Einstellungen und der Dependency-Abgleich der `modDesc.xml` verwenden ei
 
 `Save Selected Changes` und `Save All Changes` schreiben normale Placeable-Transforms, editierbare Metadaten und zulässige Fencepoint-Änderungen. Bei echten Preplaced-Einträgen werden keine `position`- oder `rotation`-Attribute erzeugt. Unbekannte Attribute und Subelemente bleiben erhalten.
 
+### XML-Serialisierung und Backup-Aufbewahrung
+
+Die `placeables.xml` wird mit dem GIANTS-Mechanismus `XMLFile.load(...):save()` bearbeitet. Kommentare blieben in den bisherigen GE-Läufen erhalten; Leerzeilen und Formatierung sind jedoch kein stabiler Vertrag und können sich ändern.
+
+Neue Placeable-Einträge schreiben die Kernattribute ausdrücklich in der Reihenfolge `modName`, `filename`, `uniqueId`, `position` und `rotation`; die Metadaten folgen ihrer zentralen Definitionsreihenfolge. Positionen werden mit drei, Rotationen mit zwei Dezimalstellen normalisiert. Bestehende Einträge werden über ihre eindeutige `uniqueId` gefunden. Nicht zugeordnete Attribute und Subelemente bleiben erhalten.
+
+Beispiel eines neu erzeugten normalen Eintrags:
+
+```xml
+<placeable modName="FS25_ExampleShelter"
+           filename="$moddir$FS25_ExampleShelter/xml/shelter.xml"
+           uniqueId="placeabled7dfd7f2bb91ca3191a7cb3b4be6a6fd"
+           position="78.928 57.560 374.510"
+           rotation="0.00 60.00 0.00"
+           boughtWithFarmlandOverwrite="true"/>
+```
+
+Vor dem ersten XML-Schreibzugriff entsteht `placeables_bak_<Zeitstempel>.xml`. Ein konfigurierter Backup-Ordner hat Vorrang; andernfalls wird der Ordner der aktiven `placeables.xml` verwendet. Pro Ordner bleiben die zehn neuesten eindeutig erkannten Toolkit-Backups erhalten. Das gerade erzeugte Backup ist beim Aufräumen geschützt; Löschfehler werden als Warnung gemeldet.
+
+`Save Selected Changes` schreibt nur den gewählten freigegebenen Zustand. `Save All Changes` sammelt geänderte normale Transforms, editierbare Metadaten, offizielle Preplaced-Metadaten und verschobene Fencepoints in einer gemeinsamen Transaktion. Für echte Preplaced-Einträge werden dabei weder `position` noch `rotation` erzeugt oder verändert; deren Transform bleibt Aufgabe der Map-I3D.
+
 ## Preplaced- und Savegame-Workflow
 
 Echte Preplaced-Placeables bestehen aus einem passenden Scenegraph-Node und einem `isPreplaced="true"`-Eintrag. Vor Importen wird ihre Synchronität geprüft. Fehlende oder doppelte IDs, verwaiste Gegenstücke und Identitätskollisionen sperren den Import.
@@ -128,6 +203,26 @@ Echte Preplaced-Placeables bestehen aus einem passenden Scenegraph-Node und eine
 Ein Scenegraph-Preplaced ohne XML kann aus seinen unterstützten Benutzerattributen rekonstruiert werden. Ein XML-only-Preplaced kann mangels Geometrie und Transform nicht sicher rekonstruiert werden und darf nur nach Bestätigung aus der XML entfernt werden.
 
 Das manuelle Hinzufügen eines Placeables bietet keine Spielkonfiguration. Konfigurierte Placeables werden deshalb über den Savegame-Import übernommen. Der Import filtert savegamespezifische Daten, bewahrt fachliche Subelemente, erkennt Map-eigene Pfade und ergänzt erforderliche Mod-Dependencies.
+
+### Erstellen und Konvertieren
+
+`Add Placeable (Reference)` verwendet `createI3DReference`; `Add Placeable (Import)` übernimmt die Geometrie mit `loadSharedI3DFile` in die Map. Beide Pfade erstellen einen echten `preplaced_*`-Node mit `Placeable.onCreate`, eindeutiger ID und `boughtWithFarmlandOverwrite="true"` sowie den zugehörigen `isPreplaced`-XML-Eintrag. Scheitert das XML-Schreiben oder die anschliessende Cache-Verifikation, werden Scenegraph- und XML-Zustand über Node-Löschung beziehungsweise Backup-Rollback wiederhergestellt.
+
+`Convert Placeable` ist auf Basegame- und Map-Placeables begrenzt. Normale Zäune, RiceFields und Mod-Placeables werden abgewiesen. Die Konvertierung erstellt bei Bedarf `preplacedPlaceables`, übernimmt den Preview- oder XML-Transform und entfernt atomar `modName`, `filename`, `position` und `rotation`; anschliessend setzt sie `isPreplaced="true"` und ergänzt bei Bedarf eine `uniqueId`. Bei generierten IDs bleibt das abschliessende 32-stellige Hashsuffix stabil, während das Präfix auf das Preplaced-Schema wechselt. Benutzerdefinierte IDs bleiben unverändert. Basegame- und Map-Ställe mit `husbandryFence` sind zulässig; ihre Zaunkonfiguration bleibt erhalten und wird nach der Konvertierung unter dem neuen Preplaced-Stall neu geladen.
+
+### Savegame-Import
+
+Vor dem Schreiben müssen Map und Savegame eindeutige vollständige IDs beziehungsweise eindeutige generierte Hashidentitäten besitzen. Fehlende Map-IDs sind zuerst mit `Add Missing Unique IDs` zu ergänzen; danach müssen Map und Spielstand neu gespeichert werden. Zusätzlich müssen echte `Placeable.onCreate`-Nodes und `isPreplaced`-Einträge vollständig synchron sein. Diese Voraussetzungen werden vor der Bestätigung und unmittelbar vor dem Schreiben erneut geprüft.
+
+Nur tatsächlich fehlende Placeables werden angehängt. Der Import kopiert die übrigen Attribute und Subelemente rekursiv, entfernt jedoch im gesamten importierten Teilbaum `age`, `price` und `farmId` und setzt am Placeable-Root `boughtWithFarmlandOverwrite="true"`.
+
+Verweist ein Savegame-Eintrag mit `$moddir$<ModName>/...` auf denselben relativen Pfad innerhalb des aktuellen Map-Mod-Roots, wird er als Map-Placeable normalisiert: `modName` entfällt und `filename` wird map-relativ gespeichert. Externe Mods bleiben Mod-Placeables. Der vollständige importierte Teilbaum wird nach dem Schreiben verifiziert und fehlende Dependencies werden ergänzt. Ein identischer zweiter Import erzeugt weder XML-Änderung noch Backup oder Dependency-Aktualisierung.
+
+### Vollständige Placeable-Löschung
+
+`Delete Selected Object` verlangt eine eindeutige `uniqueId` und entfernt nach Backup und erneuter Konfliktprüfung genau den zugeordneten XML-Teilbaum. Alle übrigen Einträge werden gegen ihren vorherigen Strukturzustand geprüft. Nach dem Löschen eines Mod-Placeables wird dessen Dependency nur entfernt, wenn weder ein verbleibendes Placeable noch ein Fahrzeug sie benötigt.
+
+Nur die betroffene temporäre Vorschau und ihre Hilfsvorschauen werden entfernt. Andere Vorschauen behalten auch ungespeicherte Transforms und werden nach verschobenen XML-Indizes über `uniqueId` neu zugeordnet. Der Tree wählt anschliessend bevorzugt den nächsten, sonst den vorherigen sichtbaren Nachbarn. Bei einem echten Preplaced-Placeable wird zusätzlich der reale Scenegraph-Node mit seinen Kindern gelöscht; diese Scenegraph-Änderung wird erst durch Speichern der Map dauerhaft.
 
 ## Validierung und Dependencies
 
@@ -144,6 +239,24 @@ Validierung ist grundsätzlich read-only. Reparaturen oder Löschungen werden al
 Die Validierung verlangt keine fortlaufende XML-Reihenfolge und keine durchgehend verbundene Segmentkette. Getrennte oder ungeordnet gespeicherte Zaunläufe sind zulässig; ihre Topologie wird für die Vorschau aus den Koordinaten ermittelt.
 
 Der Dependency-Abgleich berücksichtigt Referenzen aus `placeables.xml` und der benachbarten `vehicles.xml`. Er ergänzt fehlende Mods und entfernt leere Einträge, Duplikate, die eigene Map-Mod-Abhängigkeit sowie eine ausdrücklich als löschbar erkannte Mod-Abhängigkeit nur dann, wenn weder Placeables noch Vehicles sie noch verwenden. Andere bestehende oder unbekannte Dependencies bleiben erhalten.
+
+`Validate Data` lädt die aktuelle `placeables.xml` zuerst neu in den Cache, ohne vorhandene Vorschauen zu löschen oder neu aufzubauen. Externe XML-Änderungen werden dadurch auch ohne vorgängiges `Reload XML Data` berücksichtigt.
+
+Preplaced-Asynchronitäten werden mindestens als `PREPLACED_XML_WITHOUT_SCENE`, `PREPLACED_SCENE_WITHOUT_XML`, `PREPLACED_SCENE_MISSING_UNIQUE_ID` oder `DUPLICATE_PREPLACED_SCENE_UNIQUE_ID` getrennt gemeldet. Ein Scenegraph-Preplaced ohne XML kann nach Einzelbestätigung aus `uniqueId` und unterstützten offiziellen Benutzerattributen rekonstruiert oder samt Kindern aus dem Scenegraph gelöscht werden. Ein XML-only-Preplaced kann mangels Geometrie und Transform nicht rekonstruiert und nur nach Einzelbestätigung aus der XML entfernt werden. Fehlende oder doppelte Scenegraph-IDs bleiben manuell zu beheben.
+
+## Debug-Rendering
+
+`Debug Draw` ist standardmässig deaktiviert. Für normale geladene Vorschauen und echte Preplaced-Gebäude zeichnet es eine orientierte Bounding-Box und den sichtbaren Placeable-Namen. Der ausgewählte Eintrag wird grün hervorgehoben. Eine Positionslinie verbindet den gespeicherten XML-Transform mit dem aktuellen Scenegraph-Transform, sofern der Eintrag einen normalen schreibbaren Transform besitzt.
+
+Die Bounding-Box berücksichtigt nur den direkten `placeable`-Teilbaum; `props`, `aiSplines` und `dynamicallyLoadedParts` bleiben ausgeschlossen. Normale Zäune und Stallzäune verwenden statt einer Gesamt-OBB ihre terrainadaptive Segmentumrandung. RiceFields erzeugen keine XML-Positionslinie. Bei `Clear All Previews`, XML-Wechsel, Reload und beim Schliessen wird der Draw-Listener entfernt.
+
+## Technische Prüfungen
+
+`PowerShell/Tests/Test-ModPlaceableToolkitReferences.ps1` meldet öffentliche Toolkit-Funktionen ohne statische Verwendung. Dynamische GE-Hooks und UI-Callbacks sowie ausschliesslich für Smoke-Tests exportierte Funktionen stehen in getrennten, begründeten Allowlists. Veraltete Einträge, fehlende Testreferenzen und inzwischen produktiv verwendete Testexporte führen zu einem Fehler.
+
+Der Referenzcheck überwacht zusätzlich die grosse Fence-Control-Point-Testfunktion, damit sie vor Überschreiten des GE-Lua-Limits von 200 lokalen Registern aufgeteilt wird. `Lua/Testing/TestMPTDialogs.lua` führt sechs visuelle Dialogfälle nacheinander aus und beendet die Folge mit einer Abschlussmeldung.
+
+Der vollständige Smoke-Test leitet `ModPlaceableToolkit.SETTINGS_PATH` während des gesamten Laufs auf eine isolierte Kopie in einem temporären AppData-Testordner um. Die echten Mapprofile werden weder verändert noch gelöscht.
 
 ## Nicht-Ziele
 

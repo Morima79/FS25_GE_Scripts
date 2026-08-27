@@ -4,6 +4,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-27
 
+- **Docs:** Die vor der README-Kürzung nicht vollständig abgeglichenen technischen Verträge wurden anhand des aktuellen Produktionssources in `TechnicalSpecification.md` und `FenceTechnicalSpecification.md` nachgetragen; die README bleibt als kompakte Einstiegsseite erhalten.
 - **Docs:** Das README wurde auf eine kompakte Einstiegsseite reduziert und verweist für Benutzerabläufe sowie technische Details auf die jeweiligen Dokumentationsdateien.
 - **Docs:** Nach der Verschiebung der ModPlaceableToolkit-Dokumentation wurden ungültige Querverweise in aktiven und archivierten Dokumenten korrigiert.
 - **Documented:** Die aktiven technischen Spezifikationen und Restriktionen wurden mit dem aktuellen Produktionssource und den 41 registrierten Smoke-Tests abgeglichen. Korrigiert wurden insbesondere Transaktionsreihenfolge, Validierungsumfang, Dependency-Vertrag, Pfadauflösung, Fence-Toleranzen, Terrainprojektion, Transformzustand und noch verwendete Fencepoint-Attribute.

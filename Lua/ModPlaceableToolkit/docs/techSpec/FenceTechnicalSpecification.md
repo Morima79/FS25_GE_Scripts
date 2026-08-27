@@ -21,6 +21,18 @@ Räumliche Übereinstimmung ist nur ein Kandidat für eine Verbindung. Erst eine
 
 Die XML-Validierung prüft, ob Segmentkoordinaten vorhanden und numerisch gültig sind. Sie fordert weder eine fortlaufende Segmentreihenfolge noch eine lückenlose Kette; mehrere getrennte oder ungeordnet gespeicherte Läufe bleiben gültige Eingabe für die Topologieermittlung.
 
+## Kataloge und Erzeugung
+
+`Insert New Fence` liest Basegame-, Map- und extrahierte Mod-Zäune in einen gemeinsamen Katalog. Jede Zeile nennt Herkunft, lokalisierten Anzeigenamen und kurzen XML-Dateinamen. Der Dialog verwendet dieselbe native PNG-/DDS-Storebildvorschau wie der Gate-Katalog. Erst die bestätigte Auswahl startet den atomaren Creator-Pfad; Abbruch oder Schliessen verändert weder XML noch Vorschauen.
+
+Ein neuer Fence-Katalog-Eintrag erzeugt ein eigenständiges Fence-Placeable mit genau einem 2 m langen Standardsegment am Kamera-/Terrain-Spawnpunkt. Backup, Konfliktschutz, `uniqueId`, Dependency-Abgleich, Preview-Neuaufbau und Auswahl folgen den übrigen Creator-Aktionen. Wird beim allgemeinen Add-Workflow eine Fence-Definition gewählt, gilt derselbe Fence-Erstellungspfad. `Insert New Fence Section` bleibt davon getrennt und ergänzt ausschliesslich den bereits ausgewählten normalen Zaun.
+
+Der Gate-Katalog berücksichtigt das aktuell ausgewählte Fence-Design, Basegame- und Map-StoreItems, Map-Dateien, bereits verwendete Fence-Placeables sowie den konfigurierten Extracted-Mod-Ordner. `parentFile`-Ketten und `attributes.set` werden bei Store-Name und Store-Icon ausgewertet. Basegame-`$l10n_...`-Namen werden aus den kompakten Spiel-Lokalisierungseinträgen gelesen, weil die Editor-I18N diese Schlüssel nicht zuverlässig enthält.
+
+Katalogzeilen enthalten Herkunft, Gate-ID, Breite, Anzeigename und kurzen XML-Dateinamen. Der Choice-Dialog reserviert 560 Pixel Listenhöhe; der Icon-Hinweis steht oberhalb der vollbreiten Liste. Storebilder werden quadratisch mit der nativen FS25-Breite von 512 Pixeln gezeichnet. Weisser Hintergrund und dunkler Rahmen verwenden neutrale einfarbige Overlays aus einer mit dem Editor gelieferten RGBA-Textur.
+
+Relative Icon-Pfade werden gegen die XML aufgelöst, in der sie definiert sind. Fehlt zu einer Basegame-PNG die Quelldatei, darf die installierte DDS-Datei desselben Namens verwendet werden. Map- und Mod-Dateien benötigen keine zusätzliche PNG. Ungültige oder nicht verfügbare Icons unterdrücken nur die Bildvorschau; die vollständige Textzeile bleibt auswählbar. Die Vorschau wird beim Listenwechsel und beim Schliessen entfernt. Da der Katalog nicht-modal ist, wird vor dem Bestätigen geprüft, ob die Scenegraph-Auswahl unverändert geblieben ist.
+
 ## Begriffe
 
 ### Segment
@@ -278,17 +290,28 @@ Das Zusammenführen bedeutet ausschliesslich eine logische Vereinigung zu einem 
 
 Die horizontale 0,5-m-Toleranz ist ein erster Praxiswert. Sie muss auf realen Maps geprüft und bei Bedarf separat angepasst werden; die wesentlich kleinere Toleranz der normalen Topologieerkennung bleibt davon unberührt. Die vollständige XYZ-Zielposition bleibt in der Vorschau sichtbar, sodass ein unpassender Höhensprung vor dem Speichern erkannt und korrigiert werden kann.
 
+## Aktualisierung und Speicherintegration
+
+Nach einer zulässigen Translation oder Y-Rotation eines Fencepoints, Gates, Zaunabschnitts oder normalen Fence-Roots wartet die automatische Aktualisierung auf den stabilen Transformzustand und baut die sichtbare Geometrie ohne XML-Schreibzugriff neu auf. `Update Fence Preview` bleibt der ausdrückliche Wiederherstellungs- und Kontrollpfad. Nach erfolgreichem Speichern wird die Geometrie aus dem verifizierten Modell erneut aufgebaut.
+
+`Save Selected Changes`, `Save All Changes`, das Schliessen des Toolkits und `Clear All Previews` können rohe, noch nicht automatisch übernommene Fencepoint-Bewegungen erfassen. Beim Schliessen werden Placeable-Transform-, Metadaten- und Zaunänderungen gemeinsam zum Speichern angeboten. `Reload XML Data` prüft vor dem Entfernen der Vorschauen ebenfalls auf ungespeicherte Änderungen; ein endgültiges Verwerfen benötigt eine separate Bestätigung.
+
+Nicht zulässige Skalierungen, X-/Z-Neigungen, Gate-Breitenänderungen oder gesperrte Stallzaun-Transforms werden auf den letzten gültigen Zustand zurückgesetzt. Ein zulässiger Translations- oder Y-Rotationsanteil bleibt erhalten, wenn nur ein anderer Transformanteil korrigiert werden muss. Physische X-/Z-Rotationen einzelner Fencepoint-Nodes werden auf ihre erwartete Rotation zurückgesetzt, ohne die Punktposition zu verändern.
+
 ## Strukturaktionen
 
-`Insert Segment`, `Delete Segment` und `Insert Gate` arbeiten immer innerhalb des ausgewählten Zaunabschnitts.
+Alle Strukturaktionen bleiben auf den ausgewählten normalen Zaunabschnitt und seine eindeutig zugeordneten XML-Seiten begrenzt. Räumlich deckungsgleiche Punkte anderer Abschnitte bleiben unverändert. Bereits vorhandene Änderungen desselben Zauns werden vor Einfügen, Umkehren oder partiellem Löschen automatisch über den atomaren Backup-Pfad gespeichert.
 
-- An einem normalen Start- oder Endpunkt betrifft die Aktion nur dessen Zaunabschnitt.
-- An einem Joint betrifft die Aktion nur die beiden innerhalb dieses Zaunabschnitts verbundenen Seiten.
-- Räumlich deckungsgleiche Punkte anderer Zaunzüge bleiben unverändert.
-- Eine Verbindung zweier Zaunzüge erfolgt nicht indirekt über eine Einfügeaktion, sondern nur beim Speichern eines aktuell verschobenen kompatiblen Randpunkts.
-- `Insert New Fence Section` erzeugt bewusst einen neuen unabhängigen Zaunabschnitt mit einem 2 m langen Einzelsegment am selben Kamera-/Terrain-Spawnpunkt wie `Add Placeable`. Eine zufällig deckungsgleiche Startlage darf ihn nicht automatisch mit einem bestehenden Abschnitt verbinden.
-- `Delete Segment at Point` löscht abhängig von der Auswahl den inneren Fencepoint durch sichere Verschmelzung, einen Randpunkt samt Randsegment, ein vollständiges Gate-Segment oder sämtliche Segmente des ausgewählten Zaunabschnitts. Räumlich berührende andere Zaunabschnitte bleiben unverändert.
-- Der letzte verbleibende Einsegment-Zaunabschnitt wird nicht in eine leere Fence-Struktur umgewandelt. Bei einem normalen temporären Fence-Placeable ruft dieselbe Löschaktion automatisch den vollständigen atomaren Placeable-Löschpfad auf; Stall- und echte Preplaced-Placeables bleiben geschützt. Nach der XML-Neunummerierung werden die Runtime-Keys aller Knoten in den verbleibenden Fence-Preview-Unterbäumen aktualisiert.
+- `Insert New Fence Section` erzeugt einen unabhängigen Abschnitt mit einem 2 m langen Einzelsegment am Kamera-/Terrain-Spawnpunkt und selektiert den neuen `fenceSeries_###`-Root. Eine zufällig deckungsgleiche Startlage verbindet ihn nicht automatisch.
+- `Insert Segment at Point` teilt bei einem editierbaren Nicht-Gate-Startpunkt das erste, bei einem inneren Joint das davorliegende und bei einem Endpunkt das letzte Segment jeweils am Mittelpunkt.
+- `Reverse Fence Section` tauscht bei einem eindeutig gerichteten Abschnitt Start und Ende aller zugeordneten Segmente atomar, erhält XML-Indizes und Nutzdaten und dreht enthaltene Gates mit ihrer Segmentrichtung. Unvollständige oder mehrdeutige Abschnitte bleiben geschützt.
+- `Delete Segment at Point` verschmilzt einen inneren Fencepoint über kompatible Nachbarseiten. Bei einem Randpunkt wird das Randsegment entfernt und der benachbarte Joint bis zur bisherigen äusseren Position verlängert. Ein Gate wird entfernt und die eindeutig angrenzende verkürzte normale Seite bis zur gegenüberliegenden Gate-Position verlängert; ein unabhängiges Gate wird ohne fremde Anschlussänderung gelöscht. Ein ausgewählter Serien-Root entfernt sämtliche Segmente seines Abschnitts.
+- Ist das gelöschte Segment oder Gate das letzte Element eines normalen temporären Fence-Placeables, wird das vollständige Placeable über den atomaren Löschpfad entfernt. Stall- und echte Preplaced-Placeables behalten ihren Schutz. Nach XML-Neunummerierungen werden die Runtime-Keys im gesamten verbleibenden Fence-Preview-Unterbaum aktualisiert.
+- Nach einer Löschung wird der fachlich verbleibende Nachbar ausgewählt. Bei Gates und vollständigen Abschnitten hat der eindeutig gerichtete Nachbar Vorrang; andernfalls wird der nächste verbleibende XML-Nachbar verwendet.
+
+`Insert Gate at Point` ersetzt am Startpunkt den Anfang des folgenden, an einem Joint oder Endpunkt das Ende des vorherigen Segments. Das Segment muss mindestens die feste Gate-Breite besitzen. Ein Gate aus demselben Fence-Design wird direkt in den Abschnitt eingefügt. Ein fremdes Gate wird wegen der an eine Fence-XML gebundenen Segment-IDs als eigenes Einsegment-Fence-Placeable erstellt und löst danach den Dependency-Abgleich aus. Stallzäune bieten nur Gates ihrer eigenen Fence-Definition an.
+
+Die Gate-Transaktion erstellt ein Backup, prüft den unveränderten XML-Ausgangszustand erneut und baut nur den betroffenen Zaun sowie gegebenenfalls die neue fremde Gate-Vorschau auf. Andere Vorschauen und deren ungespeicherte Änderungen bleiben erhalten. Das neue `gate_###` wird danach in Toolkit-Tree und Scenegraph ausgewählt; seine Tree-Eltern werden geöffnet.
 
 ## Testkarte B-Referenzfälle
 
