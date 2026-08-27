@@ -1826,6 +1826,231 @@ function MPTTest:testFencePointXmlSafety(toolkit)
     if not ok then error(err, 0) end
 end
 
+function MPTTest:testFencePlaceableMerging(toolkit)
+    local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    local filename = getAppDataPath() .. "mpt_fence_placeable_merge_" .. suffix .. ".xml"
+    local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_fence_placeable_merge_backups_" .. suffix)
+    local filesToDelete = {filename}
+    local originalFilename = toolkit.settings.placeablesConfigFilename
+    local originalBackupFolder = toolkit.settings.backupFolder
+    createFolder(backupFolder)
+
+    local ok, err = pcall(function()
+        local targetEntry = {
+            index = 0,
+            key = "placeables.placeable(0)",
+            runtimeKey = "placeable:0",
+            uniqueId = "fenceMergeTarget",
+            filename = "$data/placeables/fence.xml",
+            modName = nil,
+            isFence = true,
+            resolvedXmlFilename = nil,
+            status = {},
+            fenceSegments = {{id = "panel", start = "0.000 0.000 0.000", ["end"] = "2.000 0.000 0.000"}}
+        }
+        local sourceEntry = {
+            index = 1,
+            key = "placeables.placeable(1)",
+            runtimeKey = "placeable:1",
+            uniqueId = "fenceMergeSource",
+            filename = "$data/placeables/fence.xml",
+            modName = nil,
+            isFence = true,
+            resolvedXmlFilename = nil,
+            status = {},
+            fenceSegments = {
+                {id = "panel", start = "4.000 0.000 0.000", ["end"] = "6.000 0.000 0.000"},
+                {id = "gate", start = "6.000 0.000 0.000", ["end"] = "8.000 0.000 0.000"}
+            }
+        }
+        targetEntry.fenceControlPoints = {
+            {index = 1, editable = true, seriesIndex = 1, afterSegmentIndex = 1, position = "0.000 0.000 0.000", xmlPosition = "0.000 0.000 0.000"},
+            {index = 2, editable = true, seriesIndex = 1, beforeSegmentIndex = 1, position = "3.750 0.000 0.000", xmlPosition = "2.000 0.000 0.000", beforeXmlPosition = "2.000 0.000 0.000", seriesJoinPending = true}
+        }
+        targetEntry.fenceControlPoints.series = {{index = 1, key = "1", segmentIndices = {1}}}
+        sourceEntry.fenceControlPoints = {
+            {index = 1, editable = true, seriesIndex = 1, afterSegmentIndex = 1, position = "4.000 0.000 0.000", xmlPosition = "4.000 0.000 0.000", afterXmlPosition = "4.000 0.000 0.000"},
+            {index = 2, editable = true, seriesIndex = 1, beforeSegmentIndex = 1, afterSegmentIndex = 2, position = "6.000 0.000 0.000", xmlPosition = "6.000 0.000 0.000"},
+            {index = 3, editable = true, seriesIndex = 1, beforeSegmentIndex = 2, position = "8.000 0.000 0.000", xmlPosition = "8.000 0.000 0.000"}
+        }
+        sourceEntry.fenceControlPoints.series = {{index = 1, key = "1:2", segmentIndices = {1, 2}}}
+        local differentDesignEntry = {
+            runtimeKey = "placeable:2",
+            uniqueId = "fenceMergeDifferentDesign",
+            filename = "$data/placeables/otherFence.xml",
+            isFence = true,
+            resolvedXmlFilename = nil,
+            status = {},
+            fenceSegments = {{id = "otherPanel", start = "4.000 0.000 0.000", ["end"] = "5.000 0.000 0.000"}}
+        }
+        differentDesignEntry.fenceControlPoints = {
+            {index = 1, editable = true, seriesIndex = 1, afterSegmentIndex = 1, position = "4.000 0.000 0.000", xmlPosition = "4.000 0.000 0.000"},
+            {index = 2, editable = true, seriesIndex = 1, beforeSegmentIndex = 1, position = "5.000 0.000 0.000", xmlPosition = "5.000 0.000 0.000"}
+        }
+        differentDesignEntry.fenceControlPoints.series = {{index = 1, key = "1", segmentIndices = {1}}}
+        local ambiguousEntry = {
+            runtimeKey = "placeable:3",
+            uniqueId = "fenceMergeAmbiguous",
+            filename = sourceEntry.filename,
+            isFence = true,
+            resolvedXmlFilename = nil,
+            status = {},
+            fenceSegments = {{id = "panel", start = "4.100 0.000 0.000", ["end"] = "5.100 0.000 0.000"}}
+        }
+        ambiguousEntry.fenceControlPoints = {
+            {index = 1, editable = true, seriesIndex = 1, afterSegmentIndex = 1, position = "4.100 0.000 0.000", xmlPosition = "4.100 0.000 0.000"},
+            {index = 2, editable = true, seriesIndex = 1, beforeSegmentIndex = 1, position = "5.100 0.000 0.000", xmlPosition = "5.100 0.000 0.000"}
+        }
+        ambiguousEntry.fenceControlPoints.series = {{index = 1, key = "1", segmentIndices = {1}}}
+        local mergeToolkit = {
+            gamePath = toolkit.gamePath,
+            settings = toolkit.settings,
+            storeItemsFilenameMapping = toolkit.storeItemsFilenameMapping,
+            placeablesCache = {targetEntry, sourceEntry, differentDesignEntry, ambiguousEntry},
+            placeablesByUniqueId = {
+                fenceMergeTarget = targetEntry,
+                fenceMergeSource = sourceEntry,
+                fenceMergeDifferentDesign = differentDesignEntry,
+                fenceMergeAmbiguous = ambiguousEntry
+            }
+        }
+        local ambiguousPlans, ambiguousCount = MPTFencePreview.preparePendingFencePlaceableJoins(mergeToolkit, {
+            {entry = targetEntry, auxiliary = false, points = {targetEntry.fenceControlPoints[2]}}
+        })
+        assertEqual(#ambiguousPlans, 0, "Ambiguous matching fence placeables unexpectedly produced a merge plan")
+        assertTrue(ambiguousCount > 0, "Ambiguous matching fence placeables were not reported")
+
+        mergeToolkit.placeablesCache = {targetEntry, sourceEntry, differentDesignEntry}
+        mergeToolkit.placeablesByUniqueId.fenceMergeAmbiguous = nil
+        local mergePlans, positiveAmbiguousCount = MPTFencePreview.preparePendingFencePlaceableJoins(mergeToolkit, {
+            {entry = targetEntry, auxiliary = false, points = {targetEntry.fenceControlPoints[2]}}
+        })
+        assertEqual(#mergePlans, 1, "Matching fence placeables did not produce one merge plan")
+        assertEqual(positiveAmbiguousCount, 0, "A nearby different fence design made the matching merge ambiguous")
+        assertTrue(mergePlans[1].targetEntry == sourceEntry, "The fence placeable with more segments was not retained")
+        assertTrue(mergePlans[1].sourceEntry == targetEntry, "The smaller fence placeable was not selected as merge source")
+        assertEqual(mergePlans[1].sourcePlacement, "prepend", "End-side source segments were not scheduled before the retained start-side fence")
+        assertTrue(not string.isNilOrWhitespace(sourceEntry.resolvedXmlFilename),
+            "Fence design identity was not restored after the simulated cache refresh")
+        assertEqual(targetEntry.fenceControlPoints[2].position, "4.000 0.000 0.000", "Cross-placeable fence endpoint did not snap")
+        assertEqual(targetEntry.fenceSegments[1]["end"], "4.000 0.000 0.000", "Snapped endpoint was not applied to the target segment")
+
+        do
+            local tieEndEntry = {
+                runtimeKey = "placeable:gateTieEnd",
+                uniqueId = "fenceMergeGateTieEnd",
+                filename = targetEntry.filename,
+                isFence = true,
+                resolvedXmlFilename = targetEntry.resolvedXmlFilename,
+                status = {},
+                fenceSegments = {
+                    {id = "panel", start = "10.000 0.000 0.000", ["end"] = "15.000 0.000 0.000"},
+                    {id = "panel", start = "15.000 0.000 0.000", ["end"] = "19.800 0.000 0.000"}
+                }
+            }
+            tieEndEntry.fenceControlPoints = {
+                {index = 1, editable = true, seriesIndex = 1, afterSegmentIndex = 1, position = "10.000 0.000 0.000", xmlPosition = "10.000 0.000 0.000"},
+                {index = 2, editable = true, seriesIndex = 1, beforeSegmentIndex = 1, afterSegmentIndex = 2, position = "15.000 0.000 0.000", xmlPosition = "15.000 0.000 0.000"},
+                {index = 3, editable = true, seriesIndex = 1, beforeSegmentIndex = 2, position = "19.800 0.000 0.000", xmlPosition = "18.000 0.000 0.000", seriesJoinPending = true}
+            }
+            tieEndEntry.fenceControlPoints.series = {{index = 1, key = "1:2", segmentIndices = {1, 2}}}
+            local tieStartEntry = {
+                runtimeKey = "placeable:gateTieStart",
+                uniqueId = "fenceMergeGateTieStart",
+                filename = targetEntry.filename,
+                isFence = true,
+                resolvedXmlFilename = targetEntry.resolvedXmlFilename,
+                status = {},
+                fenceSegments = {
+                    {id = "gate", start = "20.000 0.000 0.000", ["end"] = "24.000 0.000 0.000"},
+                    {id = "panel", start = "24.000 0.000 0.000", ["end"] = "30.000 0.000 0.000"}
+                }
+            }
+            tieStartEntry.fenceControlPoints = {
+                {index = 1, editable = true, seriesIndex = 1, afterSegmentIndex = 1, position = "20.000 0.000 0.000", xmlPosition = "20.000 0.000 0.000", gateSegmentIndex = 1, gatePartnerPointIndex = 2, gateSeriesBoundary = true},
+                {index = 2, editable = true, seriesIndex = 1, beforeSegmentIndex = 1, afterSegmentIndex = 2, position = "24.000 0.000 0.000", xmlPosition = "24.000 0.000 0.000", gateSegmentIndex = 1, gatePartnerPointIndex = 1},
+                {index = 3, editable = true, seriesIndex = 1, beforeSegmentIndex = 2, position = "30.000 0.000 0.000", xmlPosition = "30.000 0.000 0.000"}
+            }
+            tieStartEntry.fenceControlPoints.series = {{index = 1, key = "1:2", segmentIndices = {1, 2}}}
+            local tieToolkit = {
+                placeablesCache = {tieEndEntry, tieStartEntry},
+                placeablesByUniqueId = {
+                    fenceMergeGateTieEnd = tieEndEntry,
+                    fenceMergeGateTieStart = tieStartEntry
+                }
+            }
+            local tiePlans, tieAmbiguousCount = MPTFencePreview.preparePendingFencePlaceableJoins(tieToolkit, {
+                {entry = tieEndEntry, auxiliary = false, points = {tieEndEntry.fenceControlPoints[3]}}
+            })
+            assertEqual(#tiePlans, 1, "Equal-size fence placeables did not produce one merge plan")
+            assertEqual(tieAmbiguousCount, 0, "Equal-size gate tie-break was reported as ambiguous")
+            assertTrue(tiePlans[1].targetEntry == tieStartEntry, "The fence placeable with more gates was not retained")
+            assertEqual(tiePlans[1].sourcePlacement, "prepend", "Gate-rich start-side target did not request prepending")
+        end
+
+        local xmlFile = XMLFile.create("mptFencePlaceableMergeFixture", filename, "placeables")
+        assertTrue(xmlFile ~= nil, "Could not create fence-placeable merge fixture")
+        xmlFile:setString("placeables.placeable(0)#filename", targetEntry.filename)
+        xmlFile:setString("placeables.placeable(0)#uniqueId", targetEntry.uniqueId)
+        xmlFile:setString("placeables.placeable(0)#name", "Removed smaller fence")
+        xmlFile:setString("placeables.placeable(0).newFence.segment(0)#id", "panel")
+        xmlFile:setString("placeables.placeable(0).newFence.segment(0)#start", "0.000 0.000 0.000")
+        xmlFile:setString("placeables.placeable(0).newFence.segment(0)#end", "2.000 0.000 0.000")
+        xmlFile:setString("placeables.placeable(0).newFence.segment(0)#mptMovedUnknown", "keep-moved-attribute")
+        xmlFile:setString("placeables.placeable(0).newFence.segment(0).movedCustom#value", "keep-moved-child")
+        xmlFile:setString("placeables.placeable(1)#filename", sourceEntry.filename)
+        xmlFile:setString("placeables.placeable(1)#uniqueId", sourceEntry.uniqueId)
+        xmlFile:setString("placeables.placeable(1)#name", "Retained larger fence")
+        xmlFile:setString("placeables.placeable(1).newFence.segment(0)#id", "panel")
+        xmlFile:setString("placeables.placeable(1).newFence.segment(0)#start", "4.000 0.000 0.000")
+        xmlFile:setString("placeables.placeable(1).newFence.segment(0)#end", "6.000 0.000 0.000")
+        xmlFile:setString("placeables.placeable(1).newFence.segment(0)#mptRetainedUnknown", "keep-retained-attribute")
+        xmlFile:setString("placeables.placeable(1).newFence.segment(1)#id", "gate")
+        xmlFile:setString("placeables.placeable(1).newFence.segment(1)#start", "6.000 0.000 0.000")
+        xmlFile:setString("placeables.placeable(1).newFence.segment(1)#end", "8.000 0.000 0.000")
+        xmlFile:setString("placeables.placeable(2)#filename", "$data/placeables/unchanged.xml")
+        xmlFile:setString("placeables.placeable(2)#uniqueId", "fenceMergeUnchanged")
+        xmlFile:setString("placeables.placeable(2).customData#value", "unchanged")
+        xmlFile:save()
+        xmlFile:delete()
+
+        toolkit.settings.placeablesConfigFilename = filename
+        toolkit.settings.backupFolder = backupFolder
+        local saved, transaction = MPTXmlTransaction.saveChanges(toolkit, filename, {}, {
+            {entry = targetEntry, auxiliary = false, points = {targetEntry.fenceControlPoints[2]}}
+        }, {
+            fencePlaceableMerges = mergePlans
+        })
+        assertTrue(saved, "Fence-placeable XML merge failed: " .. tostring(transaction))
+        assertTrue(transaction.writeResult ~= nil and #transaction.writeResult.fencePlaceableMerges == 1,
+            "Fence-placeable XML merge result is missing")
+        assertTrue(not string.isNilOrWhitespace(transaction.backupFilename) and fileExists(transaction.backupFilename),
+            "Fence-placeable merge created no backup")
+        table.insert(filesToDelete, transaction.backupFilename)
+
+        local verify = XMLFile.load("mptFencePlaceableMergeVerify", filename)
+        assertTrue(verify ~= nil, "Could not verify merged fence placeables")
+        assertEqual(verify:getNumOfElements("placeables.placeable"), 2, "Merged source placeable was not removed")
+        assertEqual(verify:getString("placeables.placeable(0)#uniqueId"), sourceEntry.uniqueId, "The larger fence placeable was not retained")
+        assertEqual(verify:getString("placeables.placeable(0)#name"), "Retained larger fence", "Retained fence metadata changed")
+        assertEqual(verify:getNumOfElements("placeables.placeable(0).newFence.segment"), 3, "Smaller fence segments were not prepended")
+        assertEqual(verify:getString("placeables.placeable(0).newFence.segment(0)#end"), "4.000 0.000 0.000", "Merged joint position was not saved")
+        assertEqual(verify:getString("placeables.placeable(0).newFence.segment(0)#mptMovedUnknown"), "keep-moved-attribute", "Moved segment attribute was lost")
+        assertEqual(verify:getString("placeables.placeable(0).newFence.segment(0).movedCustom#value"), "keep-moved-child", "Moved segment child was lost")
+        assertEqual(verify:getString("placeables.placeable(0).newFence.segment(1)#mptRetainedUnknown"), "keep-retained-attribute", "Shifted target segment data was lost")
+        assertEqual(verify:getString("placeables.placeable(0).newFence.segment(2)#id"), "gate", "Retained gate segment was not shifted correctly")
+        assertEqual(verify:getString("placeables.placeable(1)#uniqueId"), "fenceMergeUnchanged", "Unrelated placeable changed identity")
+        assertEqual(verify:getString("placeables.placeable(1).customData#value"), "unchanged", "Unrelated placeable data changed")
+        verify:delete()
+    end)
+
+    toolkit.settings.placeablesConfigFilename = originalFilename
+    toolkit.settings.backupFolder = originalBackupFolder
+    deleteTestFiles(filesToDelete)
+    deleteTestFolder(backupFolder)
+    if not ok then error(err, 0) end
+end
+
 function MPTTest:testFenceSegmentJointEditing(toolkit)
     assertTrue(MPTFenceSegmentEditor ~= nil, "MPTFenceSegmentEditor is not loaded")
     local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
@@ -6100,6 +6325,9 @@ function MPTTest:start()
     end)
     self:run("Moved fence series join only at unique directed boundaries", function()
         return self:testFenceSeriesJoining()
+    end)
+    self:run("Matching fence placeables merge atomically at directed boundaries", function()
+        return self:testFencePlaceableMerging(toolkit)
     end)
     self:run("Runtime keys and preplaced Scenegraph detection", function()
         return self:testPreplacedScenegraphIndex(toolkit)

@@ -59,6 +59,10 @@ Ein bewegter Endpunkt kann innerhalb von 0,5 m horizontal auf genau einen eindeu
 
 Das Einrasten ändert zunächst nur die Vorschau. Speichere danach mit **Save Selected Changes** oder **Save All Changes**, damit die Verbindung dauerhaft in die XML übernommen wird.
 
+Gehören die beiden gerichteten Randpunkte zu zwei normalen Fence-Placeables desselben Zaun-Designs, werden beim Speichern auch die Placeable-Einträge zusammengeführt. Das Placeable mit mehr Segmenten bleibt erhalten; bei gleicher Segmentanzahl entscheiden mehr Gates und danach die `end`-Seite. Die Segmente des kleineren Placeables werden passend zur gerichteten Verbindung vorangestellt oder angehängt; danach werden dessen XML-Eintrag und temporäre Vorschau entfernt.
+
+Speichere andere offene Placeable-, Metadaten- oder unabhängige Fence-Änderungen vor diesem Vorgang separat. Andere Zaun-Designs, mehrdeutige Kandidaten sowie `start/start`- oder `end/end`-Berührungen bleiben getrennt.
+
 ## Änderungen speichern
 
 1. Kontrolliere die sichtbare Zaungeometrie.

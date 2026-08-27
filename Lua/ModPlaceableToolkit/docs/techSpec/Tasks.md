@@ -21,6 +21,19 @@ Details: [ManualTestChecklist.md](ManualTestChecklist.md#t77--map-stall-als-prep
 
 Details: [ManualTestChecklist.md](ManualTestChecklist.md#t78--Testkarte B-restprüfungen)
 
+### T79: Zwei passende Fence-Placeables zusammenführen
+
+- [x] Zwei normale Fence-Placeables desselben Zaun-Designs über eine eindeutige bewegte `end -> start`-Verbindung zusammenführen.
+- [ ] Prüfen, dass das Placeable mit mehr Segmenten erhalten bleibt; bei gleicher Segmentanzahl entscheiden mehr Gates und danach die `end`-Seite.
+- [x] Sämtliche Segment-Teilbäume des entfernten Placeables unverändert voranstellen oder anhängen, sodass die gerichtete `end -> start`-Reihenfolge erhalten bleibt.
+- [ ] Quell-Placeable, Preview, XML-Neunummerierung und Auswahlwiederherstellung nach `Save Selected Changes` und `Save All Changes` prüfen.
+- [ ] Andere Zaun-Designs, `start/start`, `end/end`, Mehrdeutigkeiten, vorhandene unberührte Lücken und nicht freigegebene Gate-Fälle getrennt lassen.
+- [ ] Backup, Rollback, XML-Diff, Reload, vollständigen GE-Neustart und Smoke-Test prüfen.
+
+Stand 2026-08-27: Der erste reale `Save Selected Changes`-Merge nach vollständigem GE-Neustart ist mit `6 + 1 -> 7` Segmenten, erhaltener Zielidentität, entferntem Quell-Eintrag, wiederhergestellter Joint-Auswahl und `42/0/0` Smoke-Tests bestätigt. Die ungeprüften Teile bleiben in der Checkliste offen.
+
+Details: [ManualTestChecklist.md](ManualTestChecklist.md#t79--zwei-passende-fence-placeables-zusammenführen)
+
 ## Priorität 1 – Bereinigung und technische Nacharbeit
 
 ### Restriktionen vollständig erfassen und überprüfen

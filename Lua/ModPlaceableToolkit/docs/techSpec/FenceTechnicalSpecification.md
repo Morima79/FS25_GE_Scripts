@@ -288,6 +288,17 @@ Ist genau eine Seite bewegt, rastet diese auf die unveränderte Gegenposition ei
 
 Das Zusammenführen bedeutet ausschliesslich eine logische Vereinigung zu einem Zaunabschnitt. Es löscht keine Segmente, ändert keine XML-Indizes und fasst keine XML-Segmente geometrisch zusammen. Bei mehreren Treffern innerhalb von 0,5 m wird nicht eingerastet; die normale Punktbewegung kann gespeichert werden und das Toolkit meldet die übersprungene mehrdeutige Verbindung.
 
+Gehören der gerichtete End- und Startpunkt zu zwei normalen Fence-Placeables, ist zusätzlich eine Placeable-Zusammenführung zulässig, wenn beide Vorschauen auf dieselbe aufgelöste Fence-XML zeigen und eindeutige `uniqueId`-Werte besitzen. Dabei gelten folgende Regeln:
+
+- Das Placeable mit mehr Segmenten ist das Ziel und behält `uniqueId`, Root-Attribute und Root-Subelemente. Bei gleicher Segmentanzahl bleibt das Placeable mit mehr Gates erhalten; bei vollständigem Gleichstand entscheidet die `end`-Seite.
+- Sämtliche vollständigen `newFence.segment`-Teilbäume des entfernten Placeables werden in ihrer bestehenden Reihenfolge in das Ziel kopiert. Bleibt die `end`-Seite erhalten, werden die `start`-Segmente angehängt. Bleibt die `start`-Seite erhalten, werden die `end`-Segmente vorangestellt. Dadurch bleibt die gerichtete `end -> start`-Reihenfolge in beiden Fällen erhalten. Segment-IDs, Koordinaten, unbekannte Attribute und Subelemente bleiben unverändert.
+- Erst nachdem Punktänderungen und Segmentkopien geschrieben wurden, wird der vollständige Quell-Placeable-Eintrag entfernt. Schreiben, Entfernen und Nachverifikation gehören zu derselben XML-Transaktion und demselben Backup.
+- Cache, Runtime-Keys, Ziel-Preview und Toolkit-Tree werden nach der XML-Neunummerierung neu aufgebaut. Eine Auswahl aus beiden ursprünglichen Placeables wird über Ziel-`uniqueId`, Einfügerichtung und Segmentindex-Versatz auf den gemeinsamen Zaun abgebildet.
+- Ein Placeable darf in einem Speichervorgang nur an einer solchen Zusammenführung teilnehmen. Unabhängige Placeable-Transform-, Metadaten- oder fremde Fence-Änderungen müssen zuerst separat gespeichert werden.
+- Verschiedene Fence-Definitionen, fehlende oder mehrdeutige Identitäten und nicht reziprok eindeutige Kandidaten bleiben getrennt.
+
+Die automatische Vorschau zeigt auch diese Verbindung vor dem XML-Schreibzugriff als exaktes Einschnappen. Bis zum Speichern bleiben jedoch beide Placeables und ihre Vorschauen getrennt; erst die erfolgreiche atomare Transaktion ersetzt sie durch das gemeinsame Ziel-Placeable.
+
 Die horizontale 0,5-m-Toleranz ist ein erster Praxiswert. Sie muss auf realen Maps geprüft und bei Bedarf separat angepasst werden; die wesentlich kleinere Toleranz der normalen Topologieerkennung bleibt davon unberührt. Die vollständige XYZ-Zielposition bleibt in der Vorschau sichtbar, sodass ein unpassender Höhensprung vor dem Speichern erkannt und korrigiert werden kann.
 
 ## Aktualisierung und Speicherintegration
@@ -375,6 +386,7 @@ Folgende Ansätze werden durch dieses Modell ersetzt:
 - Ein aktuell verschobener Randpunkt rastet bereits in der Vorschau innerhalb von 0,5 m horizontal nur bei einem reziprok eindeutigen `end → start`-Treffer ein; Start und Ende derselben mehrsegmentigen Serie dürfen damit einen Ring schliessen.
 - Ein Gate am Start oder Ende einer mehrsegmentigen Serie darf als starrer Rand einrasten; seine vollständige Einheit und die innere Anschlussseite bleiben erhalten. Isolierte und überlagerte Gate-Serien bleiben getrennt.
 - `start/start`, `end/end`, mehrere Kandidaten und vorhandene kleine Lücken ohne aktuell verschobenen Randpunkt bleiben unverändert.
+- Zwei passende normale Fence-Placeables werden nur bei einer reziprok eindeutigen bewegten `end -> start`-Verbindung zusammengeführt; der Eintrag mit mehr Segmenten beziehungsweise bei Gleichstand mehr Gates bleibt erhalten und übernimmt alle vollständigen Segment-Teilbäume des kleineren Eintrags in gerichteter Reihenfolge.
 
 ### Reale GE-Abnahme
 
@@ -387,6 +399,8 @@ Folgende Ansätze werden durch dieses Modell ersetzt:
 - Die Farbdarstellung verwendet kein Gelb und zeigt deckungsgleiche Abschnitte unterscheidbar.
 - `Save Selected Changes`, `Save All Changes`, `Reload XML Data` und Map-Save verändern keine unbeteiligten Zaunzüge.
 - Der Test erfolgt nach einem vollständigen Toolkit- oder GE-Neustart; `Reload XML Data` allein gilt nicht als Lua-Neustart.
+- Die Fence-Placeable-Zusammenführung wird gemäss T79 zusätzlich mit `Save Selected Changes`, `Save All Changes`, XML-Diff, Auswahlwiederherstellung und einem Negativfall mit anderem Fence-Design geprüft.
+- Am 2026-08-27 bestätigte ein erster realer `Save Selected Changes`-Fall nach vollständigem GE-Neustart den Merge von sechs und einem Segment zu sieben Segmenten, den Erhalt der Zielidentität, das Entfernen des Quell-Eintrags und die Auswahlwiederherstellung am neuen Joint; der Smoke-Test endete mit `42/0/0`. Gleichstand, `Save All Changes`, Negativ- und Gate-Randfälle bleiben offen.
 
 
 ## Bewusste Erweiterungspunkte

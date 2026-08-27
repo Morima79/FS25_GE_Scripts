@@ -4,7 +4,7 @@ Stand: 2026-08-27
 
 Dieses Dokument beschreibt die verbindliche technische Struktur des gesamten Toolkits. Die ausführliche Zaunlogik steht getrennt in [FenceTechnicalSpecification.md](FenceTechnicalSpecification.md). Aktuelle Einschränkungen stehen in [Restrictions.md](Restrictions.md), offene Arbeiten in [Tasks.md](Tasks.md).
 
-Der Stand wurde am 2026-08-27 direkt mit `ModPlaceableToolkit.lua`, allen 19 Produktionsmodulen unter `MPTModules` und den 41 in `Lua/Testing/Test.lua` registrierten Smoke-Tests abgeglichen. Dabei wurde kein neuer GE-Testlauf ausgeführt; der letzte dokumentierte Referenzlauf vom 2026-08-26 endete mit `41 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+Der Stand wurde am 2026-08-27 direkt mit `ModPlaceableToolkit.lua`, allen 19 Produktionsmodulen unter `MPTModules` und den 42 in `Lua/Testing/Test.lua` registrierten Smoke-Tests abgeglichen. Der vollständige GE-Lauf vom 2026-08-27 endete nach einem realen Fence-Placeable-Merge mit `42 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Der geprüfte `Save Selected Changes`-Fall führte sechs und ein Segment zu sieben Segmenten zusammen, behielt Ziel-`uniqueId` und Root-Metadaten, entfernte den Quell-Eintrag und stellte die Auswahl am neuen Joint wieder her. Die noch offenen T79-Randfälle stehen in [Tasks.md](Tasks.md) und [ManualTestChecklist.md](ManualTestChecklist.md).
 
 ## Zweck und Datenhoheit
 

@@ -2016,10 +2016,11 @@ function ModPlaceableToolkit:syncAllFromUI()
         return false
     end
     local message = string.format(
-        "Saved all changes: %d placeable transform(s), %d metadata set(s), %d fence point(s), %d additional XML transform entry/entries normalized",
+        "Saved all changes: %d placeable transform(s), %d metadata set(s), %d fence point(s), %d fence placeable(s) merged, %d additional XML transform entry/entries normalized",
         saveResult.transforms or 0,
         saveResult.metadata or 0,
         saveResult.fencePoints or 0,
+        saveResult.mergedFencePlaceables or 0,
         saveResult.normalizedTransforms or 0
     )
     self:setUIStatus(message)
@@ -2578,6 +2579,84 @@ local function refreshSavedFenceGroups(toolkit, groups)
     end
 end
 
+local function reloadFencePlaceableMergePreviews(toolkit, merges, includeSources)
+    local cacheOk = toolkit:loadPlaceablesCache({suppressUIRefresh = true})
+    if not cacheOk then return false, "Merged fence cache could not be reloaded" end
+
+    local uniqueIds = {}
+    for _, merge in ipairs(merges or {}) do
+        uniqueIds[merge.targetUniqueId] = true
+        if includeSources then uniqueIds[merge.sourceUniqueId] = true end
+    end
+    for uniqueId in pairs(uniqueIds) do
+        local entry = toolkit.placeablesByUniqueId[uniqueId]
+        if entry == nil then
+            return false, "Fence placeable could not be found after XML refresh: " .. tostring(uniqueId)
+        end
+        local existing = toolkit.previewNodesByRuntimeKey[entry.runtimeKey]
+        if existing == nil or not entityExists(existing) then
+            local recreated, recreateError = toolkit:recreateModPlaceableNodeFromConfig(entry)
+            if not recreated then
+                return false, string.format("Fence preview %s could not be rebuilt: %s", tostring(uniqueId), tostring(recreateError))
+            end
+        end
+    end
+    toolkit:refreshPreviewNodeIndex()
+    if toolkit.ui ~= nil then toolkit.ui:refreshWidgets() end
+    refreshViewport(true)
+    return true, nil
+end
+
+local function finalizeFencePlaceableMerges(toolkit, merges, backupFilename)
+    if #(merges or {}) == 0 then return true, nil end
+    resetPreviewSelection(toolkit)
+    for _, merge in ipairs(merges) do
+        for _, runtimeKey in ipairs({merge.targetRuntimeKey, merge.sourceRuntimeKey}) do
+            local deleted, deleteError = MPTPreviewManager.deletePreviewNodesByRuntimeKey(runtimeKey)
+            if not deleted then
+                local restored, restoreError = MPTXmlTransaction.restoreBackup(backupFilename, toolkit.settings.placeablesConfigFilename)
+                local reloadOk, reloadError = reloadFencePlaceableMergePreviews(toolkit, merges, true)
+                return false, restored and string.format(
+                    "Fence preview deletion failed; map XML was restored: %s%s",
+                    tostring(deleteError),
+                    reloadOk and "" or "; preview restore failed: " .. tostring(reloadError)
+                ) or string.format(
+                    "Fence preview deletion failed and XML rollback failed: %s; rollback: %s",
+                    tostring(deleteError),
+                    tostring(restoreError)
+                )
+            end
+        end
+    end
+
+    local refreshed, refreshError = reloadFencePlaceableMergePreviews(toolkit, merges, false)
+    if refreshed then return true, nil end
+
+    for _, merge in ipairs(merges) do
+        local targetEntry = toolkit.placeablesByUniqueId ~= nil and toolkit.placeablesByUniqueId[merge.targetUniqueId] or nil
+        if targetEntry ~= nil then
+            MPTPreviewManager.deletePreviewNodesByRuntimeKey(targetEntry.runtimeKey)
+        end
+    end
+    local restored, restoreError = MPTXmlTransaction.restoreBackup(backupFilename, toolkit.settings.placeablesConfigFilename)
+    local restoredPreviews, restoredPreviewError = false, nil
+    if restored then
+        restoredPreviews, restoredPreviewError = reloadFencePlaceableMergePreviews(toolkit, merges, true)
+    end
+    if not restored then
+        return false, string.format(
+            "Merged fence preview refresh failed and XML rollback failed: %s; rollback: %s",
+            tostring(refreshError),
+            tostring(restoreError)
+        )
+    end
+    return false, string.format(
+        "Merged fence preview refresh failed; map XML was restored: %s%s",
+        tostring(refreshError),
+        restoredPreviews and "" or "; preview restore failed: " .. tostring(restoredPreviewError)
+    )
+end
+
 local function captureFenceSaveSelection(toolkit)
     local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
     if selectedNode == nil or selectedNode == 0 or not entityExists(selectedNode) then
@@ -2592,13 +2671,15 @@ local function captureFenceSaveSelection(toolkit)
     local entryRuntimeKey = string.endsWith(variantRuntimeKey, auxiliarySuffix)
         and string.sub(variantRuntimeKey, 1, #variantRuntimeKey - #auxiliarySuffix)
         or variantRuntimeKey
-    if toolkit.placeablesByRuntimeKey[entryRuntimeKey] == nil then
+    local selectedEntry = toolkit.placeablesByRuntimeKey[entryRuntimeKey]
+    if selectedEntry == nil then
         return nil
     end
     local selection = {
         kind = selectedPoint and "point" or "series",
         node = selectedNode,
         entryRuntimeKey = entryRuntimeKey,
+        entryUniqueId = selectedEntry.uniqueId,
         variantRuntimeKey = variantRuntimeKey,
         auxiliary = string.endsWith(variantRuntimeKey, auxiliarySuffix)
     }
@@ -2617,9 +2698,18 @@ end
 
 local function restoreFenceSaveSelection(toolkit, selection)
     if selection == nil then return false end
-    local entry = toolkit.placeablesByRuntimeKey ~= nil
-        and toolkit.placeablesByRuntimeKey[selection.entryRuntimeKey]
+    local entry = toolkit.placeablesByUniqueId ~= nil and not string.isNilOrWhitespace(selection.entryUniqueId)
+        and toolkit.placeablesByUniqueId[selection.entryUniqueId]
         or nil
+    entry = entry or (toolkit.placeablesByRuntimeKey ~= nil
+        and toolkit.placeablesByRuntimeKey[selection.entryRuntimeKey]
+        or nil)
+    if entry ~= nil then
+        selection.entryRuntimeKey = entry.runtimeKey
+        selection.variantRuntimeKey = selection.auxiliary
+            and (entry.runtimeKey .. ":husbandryFence")
+            or entry.runtimeKey
+    end
     local points = entry ~= nil
         and (selection.auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints)
         or nil
@@ -2719,6 +2809,41 @@ local function restoreFenceSaveSelection(toolkit, selection)
         seriesEntry.index
     ))
     return true
+end
+
+local function remapFenceSaveSelectionForPlaceableMerges(selection, merges)
+    if selection == nil then return end
+    local function shiftSegmentReferences(segmentOffset)
+        if segmentOffset == nil or segmentOffset == 0 then return end
+        if selection.beforeSegmentIndex ~= nil then
+            selection.beforeSegmentIndex = selection.beforeSegmentIndex + segmentOffset
+        end
+        if selection.afterSegmentIndex ~= nil then
+            selection.afterSegmentIndex = selection.afterSegmentIndex + segmentOffset
+        end
+        if not string.isNilOrWhitespace(selection.seriesKey) then
+            local shiftedParts = {}
+            for segmentText in tostring(selection.seriesKey):gmatch("[^:]+") do
+                local segmentIndex = tonumber(segmentText)
+                table.insert(shiftedParts, tostring(segmentIndex ~= nil and segmentIndex + segmentOffset or segmentText))
+            end
+            selection.seriesKey = table.concat(shiftedParts, ":")
+        end
+    end
+    for _, merge in ipairs(merges or {}) do
+        if selection.entryUniqueId == merge.sourceUniqueId then
+            selection.entryUniqueId = merge.targetUniqueId
+            selection.entryRuntimeKey = merge.targetRuntimeKey
+            selection.variantRuntimeKey = merge.targetRuntimeKey
+            shiftSegmentReferences(merge.sourcePlacement == "append" and (merge.targetSegmentCount or 0) or 0)
+            return
+        elseif selection.entryUniqueId == merge.targetUniqueId then
+            selection.entryRuntimeKey = merge.targetRuntimeKey
+            selection.variantRuntimeKey = merge.targetRuntimeKey
+            shiftSegmentReferences(merge.sourcePlacement == "prepend" and (merge.sourceSegmentCount or 0) or 0)
+            return
+        end
+    end
 end
 
 local function sanitizeFenceWrapperTransform(wrapper, auxiliary)
@@ -3837,9 +3962,8 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
     return true
 end
 
-local function prepareFencePointGroups(groups)
+local function prepareFencePointGroups(toolkit, groups)
     local preparedGroups = {}
-    local totalPoints = 0
     for _, group in ipairs(groups or {}) do
         local pendingPoints = group.points or MPTFencePreview.getPendingXmlPoints(group.entry, group.auxiliary)
         if #pendingPoints > 0 then
@@ -3863,10 +3987,6 @@ local function prepareFencePointGroups(groups)
                     ambiguousJoinCount
                 ))
             end
-            local gateTranslationsValid, gateTranslationError = MPTFencePreview.validatePendingGateTranslations(group.entry, group.auxiliary, pendingPoints)
-            if not gateTranslationsValid then
-                return nil, nil, string.format("%s: %s", tostring(group.entry.runtimeKey), tostring(gateTranslationError))
-            end
             table.insert(preparedGroups, {
                 entry = group.entry,
                 auxiliary = group.auxiliary,
@@ -3874,14 +3994,43 @@ local function prepareFencePointGroups(groups)
                 rebuildControlPoints = joinedSeriesCount > 0 or closesTemporaryOpen,
                 closesTemporaryOpen = closesTemporaryOpen
             })
-            totalPoints = totalPoints + #pendingPoints
         end
     end
-    return preparedGroups, totalPoints, nil
+    local fencePlaceableMerges, ambiguousPlaceableJoinCount = MPTFencePreview.preparePendingFencePlaceableJoins(
+        toolkit,
+        preparedGroups
+    )
+    if #fencePlaceableMerges > 0 then
+        print(string.format(
+            "[MPT] Prepared %d matching fence-placeable merge(s) with 0.500 m horizontal tolerance",
+            #fencePlaceableMerges
+        ))
+    end
+    if ambiguousPlaceableJoinCount > 0 then
+        printWarning(string.format(
+            "[MPT] Skipped automatic fence-placeable merge for %d ambiguous moved boundary/boundaries within 0.500 m horizontally",
+            ambiguousPlaceableJoinCount
+        ))
+    end
+
+    local totalPoints = 0
+    for _, group in ipairs(preparedGroups) do
+        local gateTranslationsValid, gateTranslationError = MPTFencePreview.validatePendingGateTranslations(
+            group.entry,
+            group.auxiliary,
+            group.points
+        )
+        if not gateTranslationsValid then
+            return nil, nil, string.format("%s: %s", tostring(group.entry.runtimeKey), tostring(gateTranslationError))
+        end
+        totalPoints = totalPoints + #(group.points or {})
+        if #fencePlaceableMerges > 0 then group.rebuildControlPoints = true end
+    end
+    return preparedGroups, totalPoints, nil, fencePlaceableMerges
 end
 
 function ModPlaceableToolkit:saveFencePointGroupsToXml(groups)
-    local preparedGroups, totalPoints, prepareError = prepareFencePointGroups(groups)
+    local preparedGroups, totalPoints, prepareError, fencePlaceableMerges = prepareFencePointGroups(self, groups)
     if preparedGroups == nil then return false, prepareError end
     if totalPoints == 0 then
         return true, {saved = 0, groups = 0, backupFilename = nil}
@@ -3892,18 +4041,27 @@ function ModPlaceableToolkit:saveFencePointGroupsToXml(groups)
         return false, "Configured placeables.xml does not exist"
     end
 
-    local saved, transaction = MPTXmlTransaction.saveChanges(self, filename, {}, preparedGroups)
+    local saved, transaction = MPTXmlTransaction.saveChanges(self, filename, {}, preparedGroups, {
+        fencePlaceableMerges = fencePlaceableMerges
+    })
     if not saved then return false, "Could not save fence points: " .. tostring(transaction) end
 
     for _, group in ipairs(preparedGroups) do
         MPTFencePreview.markPointsSaved(group.points)
         if group.closesTemporaryOpen then group.entry.fenceOpenedSeriesBreaks = nil end
     end
-    refreshSavedFenceGroups(self, preparedGroups)
+    local completedMerges = transaction.writeResult ~= nil and transaction.writeResult.fencePlaceableMerges or {}
+    if #completedMerges > 0 then
+        local finalized, finalizeError = finalizeFencePlaceableMerges(self, completedMerges, transaction.backupFilename)
+        if not finalized then return false, finalizeError end
+    else
+        refreshSavedFenceGroups(self, preparedGroups)
+    end
     return true, {
         saved = totalPoints,
         groups = #preparedGroups,
-        backupFilename = transaction.backupFilename
+        backupFilename = transaction.backupFilename,
+        fencePlaceableMerges = completedMerges
     }
 end
 
@@ -4019,13 +4177,25 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
         self:setUIError("Fence point save failed: " .. tostring(result))
         return false
     end
-    self:loadPlaceablesCache({suppressUIRefresh = true})
-    if self.ui ~= nil then
-        local refreshedEntry = self.placeablesByRuntimeKey[entryRuntimeKey]
-        self.ui:refreshEntry(refreshedEntry, refreshedEntry ~= nil and (refreshedEntry.isFence or refreshedEntry.hasHusbandryFence))
+    local completedMerges = result.fencePlaceableMerges or {}
+    if #completedMerges == 0 then
+        self:loadPlaceablesCache({suppressUIRefresh = true})
+        if self.ui ~= nil then
+            local refreshedEntry = self.placeablesByRuntimeKey[entryRuntimeKey]
+            self.ui:refreshEntry(refreshedEntry, refreshedEntry ~= nil and (refreshedEntry.isFence or refreshedEntry.hasHusbandryFence))
+        end
     end
+    remapFenceSaveSelectionForPlaceableMerges(fenceSaveSelection, completedMerges)
     restoreFenceSaveSelection(self, fenceSaveSelection)
-    self:setUIStatus(string.format("Saved %d fence point(s) to placeables.xml", result.saved))
+    if #completedMerges > 0 then
+        self:setUIStatus(string.format(
+            "Saved %d fence point(s) to placeables.xml; merged %d fence placeable(s)",
+            result.saved,
+            #completedMerges
+        ))
+    else
+        self:setUIStatus(string.format("Saved %d fence point(s) to placeables.xml", result.saved))
+    end
     print(string.format("[MPT] Fence point backup: %s", tostring(result.backupFilename)))
     return true
 end
@@ -4914,7 +5084,10 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
         placeableChange.syncMetadata = true
     end
 
-    local preparedFenceGroups, preparedFencePointCount, prepareError = prepareFencePointGroups(changes.pendingFenceGroups)
+    local preparedFenceGroups, preparedFencePointCount, prepareError, fencePlaceableMerges = prepareFencePointGroups(
+        self,
+        changes.pendingFenceGroups
+    )
     if preparedFenceGroups == nil then
         return false, "Fence points could not be prepared: " .. tostring(prepareError)
     end
@@ -4925,6 +5098,7 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
             metadata = 0,
             normalizedTransforms = 0,
             fencePoints = 0,
+            mergedFencePlaceables = 0,
             adoptedFencePoints = adoptedFencePoints,
             adoptedWholeFencePoints = adoptedWholeFencePoints
         }
@@ -4934,15 +5108,23 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
         self,
         self.settings.placeablesConfigFilename,
         placeableChanges,
-        preparedFenceGroups
+        preparedFenceGroups,
+        {fencePlaceableMerges = fencePlaceableMerges}
     )
     if not saved then return false, transaction end
 
     for _, group in ipairs(preparedFenceGroups) do
         MPTFencePreview.markPointsSaved(group.points)
     end
-    refreshSavedFenceGroups(self, preparedFenceGroups)
-    self:loadPlaceablesCache({suppressUIRefresh = options.suppressUIRefresh})
+    local completedMerges = transaction.writeResult ~= nil and transaction.writeResult.fencePlaceableMerges or {}
+    if #completedMerges > 0 then
+        local finalized, finalizeError = finalizeFencePlaceableMerges(self, completedMerges, transaction.backupFilename)
+        if not finalized then return false, finalizeError end
+    else
+        refreshSavedFenceGroups(self, preparedFenceGroups)
+        self:loadPlaceablesCache({suppressUIRefresh = options.suppressUIRefresh})
+    end
+    remapFenceSaveSelectionForPlaceableMerges(fenceSaveSelection, completedMerges)
     restoreFenceSaveSelection(self, fenceSaveSelection)
 
     local writeResult = transaction.writeResult or {}
@@ -4952,11 +5134,12 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     local savedFencePoints = writeResult.fencePoints or 0
     local backupFilename = transaction.backupFilename
     print(string.format(
-        "[MPT] Saved one atomic XML transaction with %d changed preview transform(s), %d changed metadata set(s), %d fence point(s) from %d fence(s), and %d additional normalized transform entry/entries; backup: %s",
+        "[MPT] Saved one atomic XML transaction with %d changed preview transform(s), %d changed metadata set(s), %d fence point(s) from %d fence(s), %d merged fence placeable(s), and %d additional normalized transform entry/entries; backup: %s",
         savedTransforms,
         savedMetadata,
         savedFencePoints,
         #preparedFenceGroups,
+        #completedMerges,
         normalizedTransformEntries,
         tostring(backupFilename)
     ))
@@ -4965,6 +5148,8 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
         metadata = savedMetadata,
         normalizedTransforms = normalizedTransformEntries,
         fencePoints = savedFencePoints,
+        mergedFencePlaceables = #completedMerges,
+        fencePlaceableMerges = completedMerges,
         adoptedFencePoints = adoptedFencePoints,
         adoptedWholeFencePoints = adoptedWholeFencePoints,
         backupFilename = backupFilename,

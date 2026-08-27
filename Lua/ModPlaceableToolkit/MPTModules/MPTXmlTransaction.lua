@@ -19,6 +19,38 @@ function MPTXmlTransaction.closeXml(xmlId)
     end
 end
 
+local function copyXmlElement(sourceId, sourcePath, targetId, targetPath)
+    local numAttributes = getXMLNumOfAttributes(sourceId, sourcePath) or 0
+    local numChildren = getXMLNumOfChildren(sourceId, sourcePath) or 0
+    if numAttributes == 0 and numChildren == 0 then
+        setXMLString(targetId, targetPath, getXMLString(sourceId, sourcePath) or "")
+        return
+    end
+
+    for index = 0, numAttributes - 1 do
+        local attributeName = getXMLAttributeName(sourceId, sourcePath, index)
+        setXMLString(
+            targetId,
+            targetPath .. "#" .. attributeName,
+            getXMLString(sourceId, sourcePath .. "#" .. attributeName) or ""
+        )
+    end
+
+    local childCounts = {}
+    for index = 0, numChildren - 1 do
+        local sourceChild = sourcePath .. ".*(" .. index .. ")"
+        local childName = getXMLElementName(sourceId, sourceChild)
+        local childIndex = childCounts[childName] or 0
+        childCounts[childName] = childIndex + 1
+        copyXmlElement(
+            sourceId,
+            sourceChild,
+            targetId,
+            string.format("%s.%s(%d)", targetPath, childName, childIndex)
+        )
+    end
+end
+
 function MPTXmlTransaction.readElementSnapshot(xmlId, path, options, isRoot)
     options = options or {}
     local parts = {"element"}
@@ -768,6 +800,274 @@ function MPTXmlTransaction.appendPreplacedEntries(toolkit, filename, entries)
     return true, {added = #requests, backupFilename = transaction.backupFilename}
 end
 
+local function inspectFencePlaceableMerges(filename, requests, handleName)
+    if #(requests or {}) == 0 then return nil, nil end
+    local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, handleName .. "State")
+    if state == nil then return nil, stateError end
+    local xmlId = loadXMLFile(handleName, filename)
+    if xmlId == nil or xmlId == 0 then
+        return nil, "Could not inspect placeables XML for fence-placeable merging"
+    end
+
+    local usedUniqueIds = {}
+    local merges = {}
+    local ok, inspectError = pcall(function()
+        for _, request in ipairs(requests or {}) do
+            local targetEntry = request.targetEntry
+            local sourceEntry = request.sourceEntry
+            local targetUniqueId = targetEntry ~= nil and targetEntry.uniqueId or nil
+            local sourceUniqueId = sourceEntry ~= nil and sourceEntry.uniqueId or nil
+            if isBlank(targetUniqueId) or isBlank(sourceUniqueId) then
+                error("Both fence placeables need a uniqueId before they can be merged")
+            end
+            if targetUniqueId == sourceUniqueId then
+                error("A fence placeable cannot be merged into itself")
+            end
+            local sourcePlacement = request.sourcePlacement or "append"
+            if sourcePlacement ~= "append" and sourcePlacement ~= "prepend" then
+                error("Fence-placeable merge segment placement is invalid")
+            end
+            if usedUniqueIds[targetUniqueId] or usedUniqueIds[sourceUniqueId] then
+                error("One fence placeable participates in more than one automatic merge")
+            end
+
+            local targetMatches = state.entriesByUniqueId[targetUniqueId] or {}
+            local sourceMatches = state.entriesByUniqueId[sourceUniqueId] or {}
+            if #targetMatches ~= 1 or #sourceMatches ~= 1 then
+                error("Fence-placeable merge identities are missing or ambiguous")
+            end
+            local target = targetMatches[1]
+            local source = sourceMatches[1]
+            if target.filename ~= targetEntry.filename or target.modName ~= targetEntry.modName
+                or source.filename ~= sourceEntry.filename or source.modName ~= sourceEntry.modName then
+                error("Fence-placeable source data changed; reload before saving")
+            end
+
+            local targetRoot = target.key .. ".newFence.segment"
+            local sourceRoot = source.key .. ".newFence.segment"
+            local targetSegmentCount = getXMLNumOfElements(xmlId, targetRoot) or 0
+            local sourceSegmentCount = getXMLNumOfElements(xmlId, sourceRoot) or 0
+            if targetSegmentCount < 1 or sourceSegmentCount < 1 then
+                error("Both fence placeables need at least one normal fence segment")
+            end
+            if targetSegmentCount ~= #(targetEntry.fenceSegments or {})
+                or sourceSegmentCount ~= #(sourceEntry.fenceSegments or {}) then
+                error("Fence segment counts changed; reload before saving")
+            end
+
+            usedUniqueIds[targetUniqueId] = true
+            usedUniqueIds[sourceUniqueId] = true
+            table.insert(merges, {
+                targetUniqueId = targetUniqueId,
+                sourceUniqueId = sourceUniqueId,
+                targetRuntimeKey = targetEntry.runtimeKey,
+                sourceRuntimeKey = sourceEntry.runtimeKey,
+                targetIndex = target.index,
+                sourceIndex = source.index,
+                targetKey = target.key,
+                sourceKey = source.key,
+                targetSegmentCount = targetSegmentCount,
+                sourceSegmentCount = sourceSegmentCount,
+                sourcePlacement = sourcePlacement
+            })
+        end
+    end)
+    MPTXmlTransaction.closeXml(xmlId)
+    if not ok then return nil, tostring(inspectError) end
+
+    local unrelatedSnapshots = {}
+    for _, entry in ipairs(state.entries) do
+        if not usedUniqueIds[entry.uniqueId] then
+            table.insert(unrelatedSnapshots, entry.snapshot)
+        end
+    end
+    return {
+        filename = filename,
+        sourceSnapshot = state.snapshot,
+        merges = merges,
+        expectedEntryCount = #state.entries - #merges,
+        participatingUniqueIds = usedUniqueIds,
+        unrelatedSnapshots = unrelatedSnapshots
+    }, nil
+end
+
+local function fencePlaceableMergePlansMatch(expected, actual)
+    if expected == nil or actual == nil or expected.sourceSnapshot ~= actual.sourceSnapshot
+        or #expected.merges ~= #actual.merges then
+        return false
+    end
+    for index, expectedMerge in ipairs(expected.merges) do
+        local actualMerge = actual.merges[index]
+        if actualMerge == nil
+            or expectedMerge.targetUniqueId ~= actualMerge.targetUniqueId
+            or expectedMerge.sourceUniqueId ~= actualMerge.sourceUniqueId
+            or expectedMerge.targetSegmentCount ~= actualMerge.targetSegmentCount
+            or expectedMerge.sourceSegmentCount ~= actualMerge.sourceSegmentCount
+            or expectedMerge.sourcePlacement ~= actualMerge.sourcePlacement then
+            return false
+        end
+    end
+    return true
+end
+
+local function applyFencePlaceableMerges(filename, plan)
+    if plan == nil or #plan.merges == 0 then return true, {} end
+    local xmlId = loadXMLFile("mptMergeFencePlaceables", filename)
+    if xmlId == nil or xmlId == 0 then
+        return false, "Could not reopen placeables XML for fence-placeable merging"
+    end
+
+    local results = {}
+    results.expectedEntryCount = plan.expectedEntryCount
+    results.participatingUniqueIds = plan.participatingUniqueIds
+    results.unrelatedSnapshots = plan.unrelatedSnapshots
+    local ok, mergeError = pcall(function()
+        for _, merge in ipairs(plan.merges) do
+            local targetRoot = merge.targetKey .. ".newFence.segment"
+            local sourceRoot = merge.sourceKey .. ".newFence.segment"
+            if merge.sourcePlacement == "prepend" then
+                local temporaryRoot = merge.targetKey .. ".mptFencePlaceableMergeTemporary"
+                local temporarySegmentRoot = temporaryRoot .. ".segment"
+                if hasXMLProperty(xmlId, temporaryRoot) then
+                    error("Fence-placeable merge temporary XML path already exists")
+                end
+                for targetIndex = 0, merge.targetSegmentCount - 1 do
+                    copyXmlElement(
+                        xmlId,
+                        string.format("%s(%d)", targetRoot, targetIndex),
+                        xmlId,
+                        string.format("%s(%d)", temporarySegmentRoot, targetIndex)
+                    )
+                end
+                for targetIndex = merge.targetSegmentCount - 1, 0, -1 do
+                    removeXMLProperty(xmlId, string.format("%s(%d)", targetRoot, targetIndex))
+                end
+                for sourceIndex = 0, merge.sourceSegmentCount - 1 do
+                    copyXmlElement(
+                        xmlId,
+                        string.format("%s(%d)", sourceRoot, sourceIndex),
+                        xmlId,
+                        string.format("%s(%d)", targetRoot, sourceIndex)
+                    )
+                end
+                for targetIndex = 0, merge.targetSegmentCount - 1 do
+                    copyXmlElement(
+                        xmlId,
+                        string.format("%s(%d)", temporarySegmentRoot, targetIndex),
+                        xmlId,
+                        string.format("%s(%d)", targetRoot, merge.sourceSegmentCount + targetIndex)
+                    )
+                end
+                removeXMLProperty(xmlId, temporaryRoot)
+            else
+                for sourceIndex = 0, merge.sourceSegmentCount - 1 do
+                    copyXmlElement(
+                        xmlId,
+                        string.format("%s(%d)", sourceRoot, sourceIndex),
+                        xmlId,
+                        string.format("%s(%d)", targetRoot, merge.targetSegmentCount + sourceIndex)
+                    )
+                end
+            end
+
+            local expectedSegmentSnapshots = {}
+            local totalSegmentCount = merge.targetSegmentCount + merge.sourceSegmentCount
+            for segmentIndex = 0, totalSegmentCount - 1 do
+                table.insert(expectedSegmentSnapshots, MPTXmlTransaction.readElementSnapshot(
+                    xmlId,
+                    string.format("%s(%d)", targetRoot, segmentIndex)
+                ))
+            end
+            table.insert(results, {
+                targetUniqueId = merge.targetUniqueId,
+                sourceUniqueId = merge.sourceUniqueId,
+                targetRuntimeKey = merge.targetRuntimeKey,
+                sourceRuntimeKey = merge.sourceRuntimeKey,
+                targetSegmentCount = merge.targetSegmentCount,
+                sourceSegmentCount = merge.sourceSegmentCount,
+                sourcePlacement = merge.sourcePlacement,
+                expectedSegmentSnapshots = expectedSegmentSnapshots
+            })
+        end
+
+        local removals = {}
+        for _, merge in ipairs(plan.merges) do table.insert(removals, merge) end
+        table.sort(removals, function(a, b) return a.sourceIndex > b.sourceIndex end)
+        for _, merge in ipairs(removals) do removeXMLProperty(xmlId, merge.sourceKey) end
+        local saveResult = saveXMLFile(xmlId)
+        if saveResult == false then error("Could not save merged fence placeables XML") end
+    end)
+    MPTXmlTransaction.closeXml(xmlId)
+    if not ok then return false, tostring(mergeError) end
+    return true, results
+end
+
+local function verifyMergedFencePlaceables(filename, merges)
+    if #(merges or {}) == 0 then return true, nil end
+    local xmlId = loadXMLFile("mptVerifyMergedFencePlaceables", filename)
+    if xmlId == nil or xmlId == 0 then
+        return false, "Could not verify merged fence placeables XML"
+    end
+
+    local ok, verifyError = pcall(function()
+        local entriesByUniqueId = {}
+        local unrelatedSnapshots = {}
+        local entryCount = getXMLNumOfElements(xmlId, "placeables.placeable") or 0
+        if entryCount ~= merges.expectedEntryCount then
+            error("Merged placeables XML has an unexpected entry count")
+        end
+        for index = 0, entryCount - 1 do
+            local key = string.format("placeables.placeable(%d)", index)
+            local uniqueId = getXMLString(xmlId, key .. "#uniqueId")
+            if not isBlank(uniqueId) then
+                entriesByUniqueId[uniqueId] = entriesByUniqueId[uniqueId] or {}
+                table.insert(entriesByUniqueId[uniqueId], key)
+            end
+            if not merges.participatingUniqueIds[uniqueId] then
+                table.insert(unrelatedSnapshots, MPTXmlTransaction.readElementSnapshot(xmlId, key))
+            end
+        end
+        if #unrelatedSnapshots ~= #(merges.unrelatedSnapshots or {}) then
+            error("Fence-placeable merging changed the unrelated placeable count")
+        end
+        for index, expectedSnapshot in ipairs(merges.unrelatedSnapshots or {}) do
+            if unrelatedSnapshots[index] ~= expectedSnapshot then
+                error(string.format("Unrelated map placeable %d changed during fence-placeable merging", index - 1))
+            end
+        end
+
+        for _, merge in ipairs(merges or {}) do
+            if #(entriesByUniqueId[merge.sourceUniqueId] or {}) ~= 0 then
+                error("Merged source fence placeable still exists")
+            end
+            local targetKeys = entriesByUniqueId[merge.targetUniqueId] or {}
+            if #targetKeys ~= 1 then
+                error("Merged target fence placeable is missing or ambiguous")
+            end
+            if hasXMLProperty(xmlId, targetKeys[1] .. ".mptFencePlaceableMergeTemporary") then
+                error("Fence-placeable merge temporary XML data was not removed")
+            end
+            local targetRoot = targetKeys[1] .. ".newFence.segment"
+            local segmentCount = getXMLNumOfElements(xmlId, targetRoot) or 0
+            if segmentCount ~= #merge.expectedSegmentSnapshots then
+                error("Merged target fence has an unexpected segment count")
+            end
+            for segmentIndex, expectedSnapshot in ipairs(merge.expectedSegmentSnapshots) do
+                local actualSnapshot = MPTXmlTransaction.readElementSnapshot(
+                    xmlId,
+                    string.format("%s(%d)", targetRoot, segmentIndex - 1)
+                )
+                if actualSnapshot ~= expectedSnapshot then
+                    error(string.format("Merged fence segment %d could not be verified", segmentIndex - 1))
+                end
+            end
+        end
+    end)
+    MPTXmlTransaction.closeXml(xmlId)
+    if not ok then return false, tostring(verifyError) end
+    return true, nil
+end
+
 local function verifyFenceEntryIdentity(xmlFile, entry)
     if entry == nil or isBlank(entry.key) or not xmlFile:hasProperty(entry.key) then
         return false, "The cached placeable XML entry no longer exists"
@@ -853,6 +1153,29 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
     placeableChanges = placeableChanges or {}
     fenceGroups = fenceGroups or {}
     options = options or {}
+    local fencePlaceableMergePlan, fencePlaceableMergePlanError = inspectFencePlaceableMerges(
+        filename,
+        options.fencePlaceableMerges,
+        "mptAnalyzeFencePlaceableMerges"
+    )
+    if fencePlaceableMergePlanError ~= nil then
+        return false, fencePlaceableMergePlanError
+    end
+    local fencePlaceableMergeUniqueIds = {}
+    if fencePlaceableMergePlan ~= nil then
+        if #placeableChanges > 0 then
+            return false, "Fence-placeable merging cannot be combined with other placeable transform or metadata changes; save those changes first"
+        end
+        for _, merge in ipairs(fencePlaceableMergePlan.merges) do
+            fencePlaceableMergeUniqueIds[merge.targetUniqueId] = true
+            fencePlaceableMergeUniqueIds[merge.sourceUniqueId] = true
+        end
+        for _, group in ipairs(fenceGroups) do
+            if group.entry == nil or not fencePlaceableMergeUniqueIds[group.entry.uniqueId] then
+                return false, "Fence-placeable merging cannot be combined with unrelated fence changes; save those changes first"
+            end
+        end
+    end
     local function verifyCurrentXml(handleName)
         local xmlFile = XMLFile.load(handleName, filename)
         if xmlFile == nil then return false, "Could not load placeables.xml for transaction verification" end
@@ -861,6 +1184,16 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
         xmlFile:delete()
         if not placeablesOk then return false, placeablesError end
         if not fencesOk then return false, fencesError end
+        if fencePlaceableMergePlan ~= nil then
+            local currentMergePlan, currentMergeError = inspectFencePlaceableMerges(
+                filename,
+                options.fencePlaceableMerges,
+                handleName .. "FencePlaceableMerges"
+            )
+            if currentMergePlan == nil or not fencePlaceableMergePlansMatch(fencePlaceableMergePlan, currentMergePlan) then
+                return false, currentMergeError or "Fence placeables XML changed before the merge"
+            end
+        end
         return true, true
     end
 
@@ -888,11 +1221,17 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                     transforms = placeableResult.transforms,
                     metadata = placeableResult.metadata,
                     fencePoints = fencePointCount,
-                    normalizedTransforms = normalizedEntryCount
+                    normalizedTransforms = normalizedEntryCount,
+                    fencePlaceableMerges = {}
                 }
             end)
             xmlFile:delete()
             if not ok then return false, writeResult end
+            if fencePlaceableMergePlan ~= nil then
+                local merged, mergeResult = applyFencePlaceableMerges(filename, fencePlaceableMergePlan)
+                if not merged then return false, mergeResult end
+                writeResult.fencePlaceableMerges = mergeResult
+            end
             return true, writeResult
         end,
         verify = function(beforeState, currentState, writeResult)
@@ -924,7 +1263,16 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                     end
                 end
             end
-            local fencesOk, fencesError = MPTXmlTransaction.verifyFenceGroups(xmlFile, fenceGroups, true)
+            local persistedFenceGroups = fenceGroups
+            if fencePlaceableMergePlan ~= nil then
+                persistedFenceGroups = {}
+                for _, group in ipairs(fenceGroups) do
+                    if group.entry == nil or not fencePlaceableMergeUniqueIds[group.entry.uniqueId] then
+                        table.insert(persistedFenceGroups, group)
+                    end
+                end
+            end
+            local fencesOk, fencesError = MPTXmlTransaction.verifyFenceGroups(xmlFile, persistedFenceGroups, true)
             if options.normalizeTransforms ~= false and #placeableChanges > 0 then
                 for _, key in xmlFile:iterator("placeables.placeable") do
                     local position = xmlFile:getString(key .. "#position")
@@ -940,6 +1288,11 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
             end
             xmlFile:delete()
             if not fencesOk then return false, fencesError end
+            local mergedOk, mergedError = verifyMergedFencePlaceables(
+                filename,
+                writeResult.fencePlaceableMerges
+            )
+            if not mergedOk then return false, mergedError end
             return true, writeResult
         end
     })

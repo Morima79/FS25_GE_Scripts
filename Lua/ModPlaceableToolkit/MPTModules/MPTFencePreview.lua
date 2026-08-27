@@ -864,7 +864,277 @@ local function getSeriesBoundaryDirection(point)
     return nil
 end
 
-local function canJoinSeriesBoundaries(points, point, candidate)
+local canJoinSeriesBoundaries
+
+local function getFencePlaceableDesignIdentity(toolkit, entry)
+    if entry == nil or not entry.isFence or entry.isPreplaced
+        or string.isNilOrWhitespace(entry.uniqueId) then
+        return nil
+    end
+
+    local resolvedXmlFilename = entry.resolvedXmlFilename
+    if string.isNilOrWhitespace(resolvedXmlFilename) and toolkit ~= nil then
+        local settings = toolkit.settings or {}
+        local modDescFilename = settings.modDescFilename
+        local context = {
+            gamePath = toolkit.gamePath or EditorUtils.getGameBasePath(),
+            modExtractFolder = settings.modExtractFolder,
+            modDescFilename = modDescFilename,
+            mapRoot = not string.isNilOrWhitespace(modDescFilename) and Utils.getDirectory(modDescFilename) or nil,
+            modName = entry.modName,
+            sourceType = entry.sourceType,
+            storeItemsFilenameMapping = toolkit.storeItemsFilenameMapping
+        }
+        resolvedXmlFilename = MPTPathResolver.resolvePlaceableXml(entry, context)
+        if not string.isNilOrWhitespace(resolvedXmlFilename) then
+            entry.resolvedXmlFilename = resolvedXmlFilename
+        end
+    end
+    if string.isNilOrWhitespace(resolvedXmlFilename) then return nil end
+    return string.lower(M79Utils.normalizeSlashes(resolvedXmlFilename))
+end
+
+local function getFenceGateCount(entry)
+    local gateSegments = {}
+    for _, point in ipairs(entry ~= nil and entry.fenceControlPoints or {}) do
+        if point.gateSegmentIndex ~= nil then gateSegments[point.gateSegmentIndex] = true end
+    end
+    local count = 0
+    for _ in pairs(gateSegments) do count = count + 1 end
+    return count
+end
+
+local function shouldRetainStartPlaceable(endEntry, startEntry)
+    local endSegmentCount = #(endEntry ~= nil and endEntry.fenceSegments or {})
+    local startSegmentCount = #(startEntry ~= nil and startEntry.fenceSegments or {})
+    if startSegmentCount ~= endSegmentCount then return startSegmentCount > endSegmentCount end
+    local endGateCount = getFenceGateCount(endEntry)
+    local startGateCount = getFenceGateCount(startEntry)
+    return startGateCount > endGateCount
+end
+
+local function getFencePlaceableJoinRecord(recordsByPoint, point)
+    return point ~= nil and recordsByPoint[point] or nil
+end
+
+local function applyFencePlaceableJoinPosition(record, position, pendingGroupsByEntry, translatedGateNodes)
+    local point = record ~= nil and record.point or nil
+    local entry = record ~= nil and record.entry or nil
+    local segments = entry ~= nil and entry.fenceSegments or nil
+    if point == nil or entry == nil or segments == nil or string.isNilOrWhitespace(position) then
+        return false
+    end
+
+    local pendingGroup = pendingGroupsByEntry[entry]
+    if pendingGroup == nil then return false end
+    local pendingSet = pendingGroup.pendingSet
+    if pendingSet == nil then
+        pendingSet = {}
+        pendingGroup.pendingSet = pendingSet
+        for _, pendingPoint in ipairs(pendingGroup.points or {}) do pendingSet[pendingPoint] = true end
+    end
+    if not pendingSet[point] then
+        pendingSet[point] = true
+        table.insert(pendingGroup.points, point)
+    end
+
+    local appliedPositions = {[point] = position}
+    if point.gateSegmentIndex ~= nil and point.gateSeriesBoundary then
+        local points = entry.fenceControlPoints
+        local partner = points ~= nil and points[point.gatePartnerPointIndex] or nil
+        local targetX, targetY, targetZ = M79Utils.parseVec3(position)
+        local currentX, currentY, currentZ = M79Utils.parseVec3(point.position)
+        local partnerX, partnerY, partnerZ = nil, nil, nil
+        if partner ~= nil then
+            partnerX, partnerY, partnerZ = M79Utils.parseVec3(partner.position)
+        end
+        if targetX ~= nil and currentX ~= nil and partnerX ~= nil then
+            local dx, dy, dz = targetX - currentX, targetY - currentY, targetZ - currentZ
+            appliedPositions[partner] = string.format(
+                "%.9f %.9f %.9f",
+                partnerX + dx,
+                partnerY + dy,
+                partnerZ + dz
+            )
+            if not pendingSet[partner] then
+                pendingSet[partner] = true
+                partner.seriesJoinPending = true
+                table.insert(pendingGroup.points, partner)
+            end
+            local gateNode = point.gateNode
+            if (gateNode == nil or gateNode == 0 or not entityExists(gateNode))
+                and point.node ~= nil and point.node ~= 0 and entityExists(point.node) then
+                gateNode = getParent(point.node)
+            end
+            if gateNode ~= nil and gateNode ~= 0 and entityExists(gateNode)
+                and not translatedGateNodes[gateNode] then
+                translatedGateNodes[gateNode] = true
+                local gateX, gateY, gateZ = getWorldTranslation(gateNode)
+                setWorldTranslation(gateNode, gateX + dx, gateY + dy, gateZ + dz)
+            end
+        end
+    end
+
+    for appliedPoint, appliedPosition in pairs(appliedPositions) do
+        appliedPoint.position = appliedPosition
+        appliedPoint.seriesJoinPending = true
+        appliedPoint.fencePlaceableJoinPending = true
+        local beforeSegment = appliedPoint.beforeSegmentIndex ~= nil and segments[appliedPoint.beforeSegmentIndex] or nil
+        local afterSegment = appliedPoint.afterSegmentIndex ~= nil and segments[appliedPoint.afterSegmentIndex] or nil
+        if beforeSegment ~= nil then beforeSegment["end"] = appliedPosition end
+        if afterSegment ~= nil then afterSegment.start = appliedPosition end
+        if appliedPoint.node ~= nil and entityExists(appliedPoint.node) then
+            setUserAttribute(appliedPoint.node, "mptFenceOriginalPosition", UserAttributeType.STRING, appliedPosition)
+            setUserAttribute(appliedPoint.node, "mptFenceSeriesJoinPending", UserAttributeType.BOOLEAN, true)
+            setUserAttribute(appliedPoint.node, "mptFencePlaceableJoinPending", UserAttributeType.BOOLEAN, true)
+            local x, y, z = M79Utils.parseVec3(appliedPosition)
+            if x ~= nil then
+                setWorldTranslation(appliedPoint.node, x, y, z)
+                local localX, localY, localZ = getTranslation(appliedPoint.node)
+                setUserAttribute(appliedPoint.node, "mptFenceExpectedTranslation", UserAttributeType.STRING, M79Utils.fmtPos(localX, localY, localZ))
+                setPointScenePosition(appliedPoint.node, x, y, z)
+            end
+        end
+    end
+    return true
+end
+
+function MPTFencePreview.preparePendingFencePlaceableJoins(toolkit, groups)
+    if toolkit == nil then return {}, 0 end
+
+    local pendingGroupsByEntry = {}
+    local movedByPoint = {}
+    for _, group in ipairs(groups or {}) do
+        if group.entry ~= nil and not group.auxiliary then
+            group.points = group.points or {}
+            group.pendingSet = group.pendingSet or {}
+            for _, point in ipairs(group.points) do
+                group.pendingSet[point] = true
+                if point.seriesJoinPending or point.fencePlaceableJoinPending then
+                    movedByPoint[point] = true
+                end
+            end
+            pendingGroupsByEntry[group.entry] = group
+        end
+    end
+    if next(movedByPoint) == nil then return {}, 0 end
+
+    local records = {}
+    local recordsByPoint = {}
+    for _, entry in ipairs(toolkit.placeablesCache or {}) do
+        local designIdentity = getFencePlaceableDesignIdentity(toolkit, entry)
+        if designIdentity ~= nil and toolkit.placeablesByUniqueId ~= nil
+            and toolkit.placeablesByUniqueId[entry.uniqueId] == entry
+            and (entry.status == nil or entry.status.duplicateUniqueId ~= true) then
+            local pendingGroup = pendingGroupsByEntry[entry]
+            local pendingSet = pendingGroup ~= nil and pendingGroup.pendingSet or nil
+            for _, point in ipairs(entry.fenceControlPoints or {}) do
+                local direction = getSeriesBoundaryDirection(point)
+                local scenePositionIsCurrent = point.node == nil or not entityExists(point.node)
+                    or positionsMatch(getObservedPointPosition(point), point.position)
+                local allowed = pendingSet ~= nil and pendingSet[point]
+                    or positionsMatch(point.position, point.xmlPosition) and scenePositionIsCurrent
+                if direction ~= nil and point.editable and allowed and not string.isNilOrWhitespace(point.position) then
+                    local record = {
+                        entry = entry,
+                        point = point,
+                        direction = direction,
+                        position = point.position,
+                        designIdentity = designIdentity
+                    }
+                    table.insert(records, record)
+                    recordsByPoint[point] = record
+                end
+            end
+        end
+    end
+
+    local toleranceSquared = SERIES_JOIN_TOLERANCE * SERIES_JOIN_TOLERANCE
+    local candidatesByRecord = {}
+    for _, record in ipairs(records) do
+        local candidates = {}
+        local px, _, pz = M79Utils.parseVec3(record.position)
+        if px ~= nil then
+            for _, candidate in ipairs(records) do
+                local sameEntry = candidate.entry == record.entry
+                local compatibleEntry = sameEntry
+                    or candidate.designIdentity == record.designIdentity
+                local sameEntryCompatible = not sameEntry
+                    or canJoinSeriesBoundaries(record.entry.fenceControlPoints, record.point, candidate.point)
+                if candidate ~= record and candidate.direction ~= record.direction
+                    and compatibleEntry and sameEntryCompatible then
+                    local cx, _, cz = M79Utils.parseVec3(candidate.position)
+                    if cx ~= nil then
+                        local dx, dz = cx - px, cz - pz
+                        if dx * dx + dz * dz <= toleranceSquared + 0.000000001 then
+                            table.insert(candidates, candidate)
+                        end
+                    end
+                end
+            end
+        end
+        candidatesByRecord[record] = candidates
+    end
+
+    local mergePlans = {}
+    local usedEntries = {}
+    local processedEnds = {}
+    local ambiguousCount = 0
+    local translatedGateNodes = {}
+    for point in pairs(movedByPoint) do
+        local record = getFencePlaceableJoinRecord(recordsByPoint, point)
+        local candidates = record ~= nil and candidatesByRecord[record] or {}
+        if #candidates == 1 then
+            local candidate = candidates[1]
+            if #(candidatesByRecord[candidate] or {}) == 1 then
+                local endRecord = record.direction == "end" and record or candidate
+                local startRecord = record.direction == "start" and record or candidate
+                if endRecord.entry ~= startRecord.entry and not processedEnds[endRecord.point] then
+                    processedEnds[endRecord.point] = true
+                    if usedEntries[endRecord.entry] or usedEntries[startRecord.entry] then
+                        ambiguousCount = ambiguousCount + 1
+                    else
+                        local snappedRecord = movedByPoint[endRecord.point] and endRecord
+                            or movedByPoint[startRecord.point] and startRecord
+                            or nil
+                        local targetPosition = snappedRecord == endRecord and startRecord.position or endRecord.position
+                        if snappedRecord ~= nil and applyFencePlaceableJoinPosition(
+                            snappedRecord,
+                            targetPosition,
+                            pendingGroupsByEntry,
+                            translatedGateNodes
+                        ) then
+                            usedEntries[endRecord.entry] = true
+                            usedEntries[startRecord.entry] = true
+                            local retainStart = shouldRetainStartPlaceable(endRecord.entry, startRecord.entry)
+                            local retainedRecord = retainStart and startRecord or endRecord
+                            local removedRecord = retainStart and endRecord or startRecord
+                            table.insert(mergePlans, {
+                                targetEntry = retainedRecord.entry,
+                                sourceEntry = removedRecord.entry,
+                                targetPoint = retainedRecord.point,
+                                sourcePoint = removedRecord.point,
+                                endPoint = endRecord.point,
+                                startPoint = startRecord.point,
+                                sourcePlacement = retainStart and "prepend" or "append",
+                                targetSegmentCount = #(retainedRecord.entry.fenceSegments or {}),
+                                sourceSegmentCount = #(removedRecord.entry.fenceSegments or {})
+                            })
+                        end
+                    end
+                end
+            else
+                ambiguousCount = ambiguousCount + 1
+            end
+        elseif #candidates > 1 then
+            ambiguousCount = ambiguousCount + 1
+        end
+    end
+
+    return mergePlans, ambiguousCount
+end
+
+canJoinSeriesBoundaries = function(points, point, candidate)
     if point.seriesIndex ~= candidate.seriesIndex then return true end
     local seriesEntry = points ~= nil and points.series ~= nil and points.series[point.seriesIndex] or nil
     return seriesEntry ~= nil and #(seriesEntry.segmentIndices or {}) > 1
@@ -2436,6 +2706,24 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
             SERIES_JOIN_TOLERANCE
         ))
     end
+    local previewPlaceableMerges, previewPlaceableAmbiguousCount = MPTFencePreview.preparePendingFencePlaceableJoins(
+        toolkit,
+        {{entry = entry, auxiliary = options.auxiliary, points = previewJoinPoints}}
+    )
+    if #previewPlaceableMerges > 0 then
+        table.insert(warnings, string.format(
+            "Prepared automatic merge of %d matching fence placeable(s) when the fence is saved",
+            #previewPlaceableMerges
+        ))
+    end
+    if previewPlaceableAmbiguousCount > 0 then
+        table.insert(warnings, string.format(
+            "Skipped automatic fence-placeable snap for %d ambiguous moved boundary/boundaries within %.3f m horizontally",
+            previewPlaceableAmbiguousCount,
+            SERIES_JOIN_TOLERANCE
+        ))
+    end
+    local totalPreviewJoinedCount = previewJoinedCount + #previewPlaceableMerges
 
     local previewAnchor = getFenceAnchor(segments, getTerrainNode(), options.auxiliary, nil, points)
     if previewAnchor == nil then
@@ -2503,7 +2791,7 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
         M79Utils.selectAndRefresh(selectionNode)
     end
     refreshViewport(true)
-    return true, warnings, #changedPoints, previewJoinedCount
+    return true, warnings, #changedPoints, totalPreviewJoinedCount
 end
 
 function MPTFencePreview.updateSelectedPoint(toolkit, entry, wrapper, resolvedXmlFilename, definition, options)
@@ -2766,6 +3054,7 @@ function MPTFencePreview.markPointsSaved(points)
         if point.afterSegmentIndex ~= nil then point.afterXmlPosition = point.position end
         point.wholeFenceMovePending = false
         point.seriesJoinPending = false
+        point.fencePlaceableJoinPending = false
         if point.node ~= nil and entityExists(point.node) then
             setUserAttribute(point.node, "mptFenceXmlPosition", UserAttributeType.STRING, point.xmlPosition)
             if point.beforeSegmentIndex ~= nil then
@@ -2776,6 +3065,7 @@ function MPTFencePreview.markPointsSaved(points)
             end
             setUserAttribute(point.node, "mptFenceWholeMovePending", UserAttributeType.BOOLEAN, false)
             setUserAttribute(point.node, "mptFenceSeriesJoinPending", UserAttributeType.BOOLEAN, false)
+            setUserAttribute(point.node, "mptFencePlaceableJoinPending", UserAttributeType.BOOLEAN, false)
         end
     end
 end
