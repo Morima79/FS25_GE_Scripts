@@ -11,7 +11,7 @@ Diese Datei beschreibt verbindliche Schutzregeln und bewusste Funktionsgrenzen. 
 | Dauerhafte Daten | Dauerhaft sind `placeables.xml`, `modDesc.xml` und echte Preplaced-Nodes. Temporäre Vorschauen dürfen nicht als Map-Inhalt veröffentlicht werden. | Verhindert doppelte Objekte und unbeabsichtigte I3D-Inhalte. |
 | Placeables-XML | Schreibende Aktionen benötigen eine eindeutig auflösbare, les- und schreibbare `placeables.xml`. | Ohne klare Zieldatei ist keine verifizierbare Transaktion möglich. |
 | Externe Änderungen | Weicht die Datei vom gelesenen Snapshot ab, wird der Schreibvorgang abgebrochen und ein Reload verlangt. | Verhindert das Überschreiben fremder Änderungen. |
-| Backup und Nachverifikation | XML-Änderungen werden nur mit Backup, Konfliktprüfung und vollständiger Nachverifikation ausgeführt. | Verhindert Teiländerungen und ermöglicht Rollback. |
+| Backup und Nachverifikation | `placeables.xml` folgt `Preflight → Backup → Revalidate → Write → Verify`. Nur Fehler beim Schreiben oder Verifizieren lösen den automatischen Rollback aus. | Fehler vor dem Schreiben verändern nichts; Fehler danach stellen den gesicherten Ausgangsstand wieder her. |
 | Eindeutige Identität | Fehlende, doppelte oder über ihr Hashsuffix kollidierende generierte IDs blockieren identitätskritische Aktionen. | Verhindert Änderungen am falschen Placeable. |
 | Manuelles Hinzufügen | Der Add-Workflow bildet keine Spielkonfigurationen nach. | Konfigurierte Varianten besitzen fachliche Subelemente, die der Editor-Dialog nicht sicher erzeugen kann; dafür ist der Savegame-Import vorgesehen. |
 | Extrahierte Mods | Mod-Vorschauen und Kataloge benötigen auflösbare Dateien im konfigurierten Extracted-Mod-Ordner. ZIP-Dateien werden nicht direkt verarbeitet. | GE lädt die benötigten XML-, I3D- und Bilddateien aus dem Dateisystem. |
@@ -21,7 +21,15 @@ Diese Datei beschreibt verbindliche Schutzregeln und bewusste Funktionsgrenzen. 
 | Preplaced-Transform | Für echte Preplaced-Einträge werden keine `position`- oder `rotation`-Attribute geschrieben. | Der dauerhafte Transform liegt im Scenegraph. |
 | Optionale Boolean-Werte | Fehlend, explizit `false` und explizit `true` bleiben drei verschiedene Zustände. | Verhindert erfundene Standardwerte. |
 | Mehrdeutige Pfade | Nicht eindeutig auflösbare Parent-, XML-, I3D- oder Quellenpfade werden gemeldet und nicht geraten. | Verhindert optisch oder fachlich falsche Vorschauen. |
-| Dependency-Abgleich | Die eigene Map wird nie als Dependency ergänzt. Bereinigung erfolgt nur über den expliziten Abgleich. | Verhindert Selbstabhängigkeit und unerwartete Änderungen bei normalen Speicheraktionen. |
+| Dependency-Abgleich | Referenzen aus `placeables.xml` und `vehicles.xml` werden berücksichtigt. Unbekannte bestehende Dependencies bleiben erhalten; entfernt werden nur Leerwerte, Duplikate, die eigene Map und ausdrücklich löschbare, nirgends mehr verwendete Mod-Abhängigkeiten. | Verhindert Selbstabhängigkeit, verlorene Vehicle-Abhängigkeiten und zu aggressive Bereinigung. |
+
+## Validierungsgrenzen
+
+- Fence- und Husbandry-Fence-Segmente benötigen vorhandene, numerisch gültige Start- und Endkoordinaten.
+- Die Validierung verlangt weder eine fortlaufende XML-Segmentreihenfolge noch eine lückenlose Kette. Getrennte und ungeordnet gespeicherte Läufe sind zulässig.
+- Die automatische Topologie verbindet nur reziprok eindeutige `end → start`-Beziehungen innerhalb der implementierten Toleranz. Räumliche Berührung allein ist keine Verbindung.
+- Mehrdeutige Beziehungen, `start/start`, `end/end` und echte Verzweigungen bleiben getrennte Kontrollpunkte.
+- Fehlende oder ungültige Koordinaten werden nicht erfunden; die betroffenen Punkte bleiben gesperrt.
 
 ## Öffnen und Schliessen von Zaunabschnitten
 
@@ -39,8 +47,8 @@ Diese Datei beschreibt verbindliche Schutzregeln und bewusste Funktionsgrenzen. 
 
 | Regel | Aktuelles Verhalten | Begründung beziehungsweise Status |
 | ----- | ------------------- | --------------------------------- |
-| Sichtbarer Zeitpunkt | Nach einer stabilen Scenegraph-Transformation aktualisiert die automatische Vorschau den Zaun und zeigt das Einschnappen unmittelbar an. | XML bleibt bis `Save Selected Changes` oder `Save All Changes` unverändert. |
-| Horizontale Toleranz | X und Z dürfen zusammen höchstens `0,5 m` auseinanderliegen. | X/Z bilden die horizontale Bodenebene. |
+| Sichtbarer Zeitpunkt | Nach sechs stabilen Frames aktualisiert die automatische Vorschau den Zaun und zeigt das Einschnappen an. | XML bleibt bis `Save Selected Changes` oder `Save All Changes` unverändert. |
+| Horizontale Toleranz | Der euklidische Abstand in X/Z darf höchstens `0,5 m` betragen. | X/Z bilden die horizontale Bodenebene. |
 | Höhe | Der Y-Abstand wird bei der Kandidatensuche nicht begrenzt. | Die Vorschau zeigt sofort, ob der resultierende Zaun auf dem Terrain sinnvoll aussieht. Beim Snap werden alle XYZ-Koordinaten des Zielpunkts übernommen. |
 | Richtung | Automatisch verbunden wird nur `end -> start`. | Dadurch bleibt die Segmentrichtung eindeutig. |
 | Gleiche Serie | Start und Ende derselben offenen mehrsegmentigen Serie dürfen verbunden werden. | Dies ermöglicht das Wiederschliessen eines geöffneten Rings, ohne eine einzelne kurze Zaunlatte versehentlich auf Länge null zu falten. |

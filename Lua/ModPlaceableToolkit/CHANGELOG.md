@@ -2,6 +2,11 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-27
+
+- **Documented:** Die aktiven technischen Spezifikationen und Restriktionen wurden mit dem aktuellen Produktionssource und den 41 registrierten Smoke-Tests abgeglichen. Korrigiert wurden insbesondere Transaktionsreihenfolge, Validierungsumfang, Dependency-Vertrag, Pfadauflösung, Fence-Toleranzen, Terrainprojektion, Transformzustand und noch verwendete Fencepoint-Attribute.
+- **Documented:** Die offene XML-Zaunsegmentsortierung wurde aus dem README in die einzige aktive Aufgabenliste übernommen; das README verweist für weitere Planung nur noch auf `docs/Planning/ModPlaceableToolkit/Tasks.md`.
+
 ## 2026-08-26
 
 - **Tested:** Der vollständige GE-Nachtest bestätigte Randpunktverlängerung samt Konsolenausgabe, Einsegment-Placeable-Löschung, weiter bearbeitbare verbleibende Zaunvorschauen und die Root-Gizmos am logischen Start beider ungeordneter Zaunserien. Nach Korrektur der zwei aufgedeckten Fixture-Abweichungen endete der wiederholte Smoke-Test mit `41 bestanden, 0 fehlgeschlagen, 0 übersprungen`.

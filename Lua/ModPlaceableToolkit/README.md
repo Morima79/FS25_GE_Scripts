@@ -249,9 +249,9 @@ Vom Repository-Root ausführen:
 
 Der Check schützt zusätzlich die grosse Fence-Control-Point-Testfunktion vor mehr lokalen Variablen, als der GE-Lua-Compiler mit seinem 200-Register-Limit verarbeiten kann. Die visuelle GE-Prüfung der Informations- und Bestätigungsdialoge erfolgt mit `Lua/Testing/TestMPTDialogs.lua`. Das Skript öffnet sechs unterschiedliche Dialogfälle nacheinander und beendet die Folge mit einer Abschlussmeldung.
 
-## Offene Folgearbeiten
+## Weiterführende Planung
 
-- **Zaunsegment-Sortierung:** Die reihenfolgeunabhängige Erkennung im Cache bleibt bestehen. Zusätzlich ist eine separate, ausdrücklich ausgelöste Sortierkorrektur für die Segmentreihenfolge in der XML offen. Zusammenhängende Zaunläufe sollen dabei nachvollziehbar geordnet werden, während echte grosse Lücken weiterhin als getrennte Läufe erkennbar bleiben.
+Alle offenen Implementierungen, Prüfungen und Erweiterungen werden zentral in [Tasks.md](../../docs/Planning/ModPlaceableToolkit/Tasks.md) geführt.
 
 ## Hinweise für die Veröffentlichung der Map
 

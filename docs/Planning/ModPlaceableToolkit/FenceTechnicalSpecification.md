@@ -1,12 +1,25 @@
 # Technische Spezifikation – Zaunbearbeitung
 
-Stand: 2026-08-26
+Stand: 2026-08-27
 
 Diese Spezifikation beschreibt das verbindliche Modell für normale `newFence`-Zäune und `husbandryFence`-Stallzäune. Allgemeine Toolkit-Architektur und XML-Transaktionen stehen in [TechnicalSpecification.md](TechnicalSpecification.md); aktuelle Schutzregeln und bewusste Grenzen in [Restrictions.md](Restrictions.md).
 
 Die Implementierung mit gerichteten Serien, eigenen Preview-Roots, getrennten Berührungs- und Verzweigungspunkten, serienbegrenzter Bewegung, geschlossenen Abschnitten und starren Gates ist im realen GIANTS Editor abgenommen. Der Referenzlauf vom 2026-08-26 endete mit `41 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 
 Räumliche Übereinstimmung ist nur ein Kandidat für eine Verbindung. Erst eine reziprok eindeutige gerichtete Beziehung `end → start` begründet einen gemeinsamen logischen Joint.
+
+## Source-verifizierte Implementierungsparameter
+
+| Zweck | Implementierter Wert |
+| --- | --- |
+| Topologische Punktübereinstimmung | je Achse kleiner als `0,01 m` |
+| Modell-/Ausgangswertvergleich | je Achse kleiner als `0,001 m` |
+| Ungültige Gate-Breitenabweichung | grösser oder gleich `0,002 m` |
+| Automatisches Einschnappen | euklidischer Abstand in X/Z höchstens `0,5 m`; Y wird ignoriert |
+| Automatische Aktualisierung | nach 6 aufeinanderfolgenden stabilen Frames |
+| Horizontale Nullsegmentgrenze | Länge kleiner oder gleich `0,0001 m` |
+
+Die XML-Validierung prüft, ob Segmentkoordinaten vorhanden und numerisch gültig sind. Sie fordert weder eine fortlaufende Segmentreihenfolge noch eine lückenlose Kette; mehrere getrennte oder ungeordnet gespeicherte Läufe bleiben gültige Eingabe für die Topologieermittlung.
 
 ## Begriffe
 
@@ -188,6 +201,23 @@ Erlaubt sind:
 Skalierung bleibt unzulässig. Gate-Regeln bleiben erhalten.
 
 Eine weiterhin angebotene Ganzzaunbewegung des übergeordneten Fence-Roots darf alle Zaunzüge gemeinsam bewegen. Sie ist von der neuen Ganzzugbewegung klar zu unterscheiden.
+
+## Terrainprojektion und Geometrie
+
+Die Preview-Geometrie wird aus den fachlichen Segmentseiten aufgebaut und auf die aktuelle Terrainhöhe projiziert. Segmentrahmen, Pole und Debug-Umrandungen verwenden die projizierten Zwischenpunkte; die XML-Koordinaten bleiben bis zum Speichern unverändert. Horizontale Segmente bis zur Nullsegmentgrenze werden nicht als belastbare Richtung verwendet.
+
+Nach einer Scenegraph-Transformation wartet die automatische Aktualisierung sechs stabile Frames. Erst danach werden serienlokale Punkte in Modellkoordinaten zurückgerechnet, Gate- und Transformregeln geprüft, ein möglicher Snap angewendet und die Geometrie neu aufgebaut. Damit reagiert die Vorschau nicht auf jeden Zwischenzustand des GE-Gizmos.
+
+## Interner Preview-Zustand
+
+Fencepoints, Serien-Roots und Gates tragen interne `mptFence*`-Benutzerattribute für XML-Zuordnung, Segmentseite, Ausgangskoordinaten, Gatepartner, Serienidentität und Konfliktschutz.
+
+- `mptFenceSeriesKey` wird gegenwärtig auch auf Fencepoints von der Auswahlwiederherstellung gelesen und darf erst nach einer entsprechenden Auswahlrefaktorierung entfernt werden.
+- `mptFenceExpectedScale` schützt Gate-Skalierung. Der Serien-Reset verwendet aktuell dagegen fest `1 1 1`.
+- `mptFenceOriginalLocalTranslation` und `mptFenceOriginalLocalRotation` werden im Auxiliary-/Husbandry-Pfad ausgewertet.
+- `mptFenceWholeMoveAllowed` und `mptFencePointEditing` werden gesetzt, im aktuellen Produktionscode aber nicht gelesen.
+
+Diese Attribute sind Implementierungszustand und kein dauerhaftes Map-Datenmodell.
 
 ## Toolkit-Tree und Scenegraph
 

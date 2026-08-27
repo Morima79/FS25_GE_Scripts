@@ -1,8 +1,10 @@
 # Technische Spezifikation – ModPlaceableToolkit
 
-Stand: 2026-08-26
+Stand: 2026-08-27
 
 Dieses Dokument beschreibt die verbindliche technische Struktur des gesamten Toolkits. Die ausführliche Zaunlogik steht getrennt in [FenceTechnicalSpecification.md](FenceTechnicalSpecification.md). Aktuelle Einschränkungen stehen in [Restrictions.md](Restrictions.md), offene Arbeiten in [Tasks.md](Tasks.md).
+
+Der Stand wurde am 2026-08-27 direkt mit `ModPlaceableToolkit.lua`, allen 19 Produktionsmodulen unter `MPTModules` und den 41 in `Lua/Testing/Test.lua` registrierten Smoke-Tests abgeglichen. Dabei wurde kein neuer GE-Testlauf ausgeführt; der letzte dokumentierte Referenzlauf vom 2026-08-26 endete mit `41 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 
 ## Zweck und Datenhoheit
 
@@ -78,7 +80,7 @@ Die Auflösung erfolgt deterministisch und liefert bei Fehlschlag die geprüften
 5. `$data` und `$dataS` relativ zum Spielverzeichnis,
 6. relative Pfade zum jeweiligen Quellen- oder XML-Ordner.
 
-Placeable-Definitionen dürfen `parentFile`-Ketten verwenden. Geerbte Attribute, I3D-Dateien und `deletedNodes` werden kontrolliert aufgelöst; Zyklen und nicht auflösbare Dateien führen zu strukturierten Fehlern statt Teilimporten. Dynamisch geladene Teile werden nur zur Visualisierung eingebunden.
+Placeable-Definitionen dürfen `parentFile`-Ketten bis zu einer maximalen Auflösungstiefe von 16 Ebenen verwenden. Geerbte Attribute, I3D-Dateien und `deletedNodes` werden kontrolliert aufgelöst; Zyklen, überschrittene Tiefe und nicht auflösbare Dateien führen zu strukturierten Fehlern statt Teilimporten. Dynamisch geladene Teile werden nur zur Visualisierung eingebunden.
 
 ## Temporäre Scenegraph-Struktur
 
@@ -105,16 +107,17 @@ Tree und Scenegraph sind bidirektional synchronisiert. Auswahlzustände werden �
 
 ## Schreiben und Transaktionen
 
-Jede schreibende Aktion folgt demselben Vertrag:
+Schreibende Änderungen an der `placeables.xml` verwenden `MPTXmlTransaction.execute` in dieser Reihenfolge:
 
-1. Quelldatei und fachliche Identität erneut prüfen.
-2. Ausgangssnapshot mit dem gelesenen Zustand vergleichen.
-3. Backup im konfigurierten Ordner erstellen.
-4. Änderungen in einer XML-Transaktion anwenden.
-5. Datei speichern und das Ergebnis vollständig neu lesen.
-6. Erwartete Änderungen und unveränderte Daten nachverifizieren.
-7. Bei Fehlern aus dem Backup zurückrollen.
-8. Cache, Preview, Tree, Auswahl und Dependencies gezielt aktualisieren.
+1. **Preflight:** Pfad, fachliche Identität, Snapshot und Aktionsvoraussetzungen prüfen.
+2. **Backup:** Sicherung der noch unveränderten Quelldatei anlegen.
+3. **Revalidate:** unmittelbar vor dem Schreiben Dateistand und fachliche Voraussetzungen erneut prüfen.
+4. **Write:** Änderung anwenden und XML speichern.
+5. **Verify:** Datei neu lesen und erwartete Änderungen sowie unveränderte Daten prüfen.
+
+Ein automatischer Rollback aus dem Backup erfolgt nur, wenn **Write** oder **Verify** fehlschlägt. Fehler vor dem Schreibzugriff verändern die Quelldatei nicht. Anschliessend werden Cache, Preview, Tree und Auswahl gezielt aktualisiert.
+
+Toolkit-Einstellungen und der Dependency-Abgleich der `modDesc.xml` verwenden eigene verifizierte Speicherpfade und sind nicht Teil der `placeables.xml`-Transaktion.
 
 `Save Selected Changes` und `Save All Changes` schreiben normale Placeable-Transforms, editierbare Metadaten und zulässige Fencepoint-Änderungen. Bei echten Preplaced-Einträgen werden keine `position`- oder `rotation`-Attribute erzeugt. Unbekannte Attribute und Subelemente bleiben erhalten.
 
@@ -135,10 +138,12 @@ Validierung ist grundsätzlich read-only. Reparaturen oder Löschungen werden al
 - unauflösbare Parent-Ketten,
 - abweichende Transforms und Metadaten,
 - inkonsistente Preplaced-Zuordnungen,
-- ungültige Fence- und Husbandry-Fence-Segmentketten,
+- fehlende oder ungültige Fence- und Husbandry-Fence-Segmentkoordinaten (`FENCE_SEGMENT_COORDINATES_INVALID` beziehungsweise `HUSBANDRY_FENCE_SEGMENT_COORDINATES_INVALID`),
 - verbliebene temporäre Vorschauen vor einem Release.
 
-Der Dependency-Abgleich ergänzt benötigte Mods, entfernt doppelte Einträge und kann nicht mehr verwendete Dependencies bereinigen. Die eigene Map wird nie als Abhängigkeit ergänzt.
+Die Validierung verlangt keine fortlaufende XML-Reihenfolge und keine durchgehend verbundene Segmentkette. Getrennte oder ungeordnet gespeicherte Zaunläufe sind zulässig; ihre Topologie wird für die Vorschau aus den Koordinaten ermittelt.
+
+Der Dependency-Abgleich berücksichtigt Referenzen aus `placeables.xml` und der benachbarten `vehicles.xml`. Er ergänzt fehlende Mods und entfernt leere Einträge, Duplikate, die eigene Map-Mod-Abhängigkeit sowie eine ausdrücklich als löschbar erkannte Mod-Abhängigkeit nur dann, wenn weder Placeables noch Vehicles sie noch verwenden. Andere bestehende oder unbekannte Dependencies bleiben erhalten.
 
 ## Nicht-Ziele
 
