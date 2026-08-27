@@ -2,7 +2,7 @@
 
 Stand: 2026-08-09
 
-Diese Checkliste enthält die Tests, die im GIANTS Editor manuell durchgeführt oder abschließend manuell bestätigt werden sollen. Automatisierte Smoke-Tests T01–T10 bleiben in `Lua/Testing/Test.lua` und `Lua/ModPlaceableToolkit/Scenarios.md` dokumentiert.
+Diese Checkliste enthält die Tests, die im GIANTS Editor manuell durchgeführt oder abschließend manuell bestätigt werden sollen. Automatisierte Smoke-Tests T01–T10 bleiben in `Lua/Testing/Test.lua` und [`Scenarios.md`](Scenarios.md) dokumentiert.
 
 ## Testlauf
 

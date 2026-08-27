@@ -126,7 +126,7 @@ Multi-Fence-Speicherabnahme vom 2026-07-25: Rohe Fencepoint-Bewegungen wurden oh
 
 ## Manuelle Release-Tests
 
-Die ausführliche, abharkbare Fassung mit Platz für Bemerkungen befindet sich in `docs/Planning/ModPlaceableToolkit/ManualTestChecklist.md`.
+Die ausführliche, abharkbare Fassung mit Platz für Bemerkungen befindet sich in [`ManualTestChecklist_T01-T76.md`](ManualTestChecklist_T01-T76.md).
 
 ### T12: Preview-Root wird nicht in der Map-I3D gespeichert
 

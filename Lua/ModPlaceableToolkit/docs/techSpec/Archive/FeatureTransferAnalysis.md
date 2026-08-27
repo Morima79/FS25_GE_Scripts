@@ -4,7 +4,7 @@
 > vom 2026-07-08 ab und wird nicht als aktueller Implementations- oder
 > Teststatus fortgeführt. Der aktuelle Stand steht ausschliesslich im
 > [Implementations-Statusbericht](ImplementationStatusReport.md) und in der
-> [manuellen Testcheckliste](ManualTestChecklist.md).
+> [manuellen Testcheckliste](ManualTestChecklist_T01-T76.md).
 
 Stand: 2026-07-08
 

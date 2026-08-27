@@ -1,6 +1,6 @@
 # Offene Aufgaben – ModPlaceableToolkit
 
-Diese Datei enthält ausschliesslich offene Implementierungen, Prüfungen und bewusst zurückgestellte Erweiterungen. Abgeschlossene Arbeiten stehen im [CHANGELOG](../../../Lua/ModPlaceableToolkit/CHANGELOG.md); ältere Planungsstände liegen unter [Archive](Archive/).
+Diese Datei enthält ausschliesslich offene Implementierungen, Prüfungen und bewusst zurückgestellte Erweiterungen. Abgeschlossene Arbeiten stehen im [CHANGELOG](../../CHANGELOG.md); ältere Planungsstände liegen unter [Archive](Archive/).
 
 ## Priorität 0 – offene Abnahmen
 
@@ -73,7 +73,7 @@ Die verbindlichen Regeln stehen in [Restrictions.md](Restrictions.md).
 
 ### Benutzerdokumentation vervollständigen
 
-- [ ] Fehlende Workflow-Anleitungen unter `Lua/ModPlaceableToolkit/docs/Workflows/` ergänzen.
+- [ ] Fehlende Workflow-Anleitungen unter `Lua/ModPlaceableToolkit/docs/user/Workflows/` ergänzen.
 - [ ] Screenshot-Markierungen bei tatsächlich reproduzierbaren Zuständen pflegen.
 - [ ] Einen separaten Marketing-/Vorstellungstext mit Highlights und geeigneten Screenshots erstellen.
 
