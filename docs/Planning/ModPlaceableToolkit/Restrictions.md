@@ -1,8 +1,27 @@
-# Aktuelle Restriktionen der Zaunbearbeitung
+# Aktuelle Restriktionen des ModPlaceableToolkit
 
 ## Zweck
 
-Diese Liste beschreibt den aktuellen Funktionsstand der Zaunbearbeitung im ModPlaceableToolkit. Sie trennt notwendige Schutzregeln von Einschränkungen, die bewusst gelockert wurden oder weiterhin geprüft werden sollen.
+Diese Datei beschreibt verbindliche Schutzregeln und bewusste Funktionsgrenzen. Sie ist kein Aufgaben- oder Statusbericht. Geplante Änderungen werden ausschliesslich in [Tasks.md](Tasks.md) geführt.
+
+## Allgemeine Restriktionen
+
+| Regel | Aktuelles Verhalten | Schutzgrund |
+| --- | --- | --- |
+| Dauerhafte Daten | Dauerhaft sind `placeables.xml`, `modDesc.xml` und echte Preplaced-Nodes. Temporäre Vorschauen dürfen nicht als Map-Inhalt veröffentlicht werden. | Verhindert doppelte Objekte und unbeabsichtigte I3D-Inhalte. |
+| Placeables-XML | Schreibende Aktionen benötigen eine eindeutig auflösbare, les- und schreibbare `placeables.xml`. | Ohne klare Zieldatei ist keine verifizierbare Transaktion möglich. |
+| Externe Änderungen | Weicht die Datei vom gelesenen Snapshot ab, wird der Schreibvorgang abgebrochen und ein Reload verlangt. | Verhindert das Überschreiben fremder Änderungen. |
+| Backup und Nachverifikation | XML-Änderungen werden nur mit Backup, Konfliktprüfung und vollständiger Nachverifikation ausgeführt. | Verhindert Teiländerungen und ermöglicht Rollback. |
+| Eindeutige Identität | Fehlende, doppelte oder über ihr Hashsuffix kollidierende generierte IDs blockieren identitätskritische Aktionen. | Verhindert Änderungen am falschen Placeable. |
+| Manuelles Hinzufügen | Der Add-Workflow bildet keine Spielkonfigurationen nach. | Konfigurierte Varianten besitzen fachliche Subelemente, die der Editor-Dialog nicht sicher erzeugen kann; dafür ist der Savegame-Import vorgesehen. |
+| Extrahierte Mods | Mod-Vorschauen und Kataloge benötigen auflösbare Dateien im konfigurierten Extracted-Mod-Ordner. ZIP-Dateien werden nicht direkt verarbeitet. | GE lädt die benötigten XML-, I3D- und Bilddateien aus dem Dateisystem. |
+| Temporäre Vorschauen | `Clear All Previews` löscht nur eindeutig markierte Toolkit-Nodes und fragt bei offenen Änderungen nach Speichern oder Verwerfen. | Schützt echte Preplaced-Nodes und ungespeicherte Arbeit. |
+| Preplaced-Synchronität | Savegame-Import und Preplaced-Konvertierung setzen eine eindeutige Scenegraph-/XML-Zuordnung voraus. | Echte Map-Nodes und `isPreplaced`-Einträge müssen dieselbe Identität besitzen. |
+| XML-only Preplaced | Ein Preplaced-XML-Eintrag ohne Scenegraph-Node kann nicht automatisch rekonstruiert werden. | Geometrie, Parent, Position und Rotation fehlen in der XML. |
+| Preplaced-Transform | Für echte Preplaced-Einträge werden keine `position`- oder `rotation`-Attribute geschrieben. | Der dauerhafte Transform liegt im Scenegraph. |
+| Optionale Boolean-Werte | Fehlend, explizit `false` und explizit `true` bleiben drei verschiedene Zustände. | Verhindert erfundene Standardwerte. |
+| Mehrdeutige Pfade | Nicht eindeutig auflösbare Parent-, XML-, I3D- oder Quellenpfade werden gemeldet und nicht geraten. | Verhindert optisch oder fachlich falsche Vorschauen. |
+| Dependency-Abgleich | Die eigene Map wird nie als Dependency ergänzt. Bereinigung erfolgt nur über den expliziten Abgleich. | Verhindert Selbstabhängigkeit und unerwartete Änderungen bei normalen Speicheraktionen. |
 
 ## Öffnen und Schliessen von Zaunabschnitten
 
@@ -71,3 +90,4 @@ Diese Liste beschreibt den aktuellen Funktionsstand der Zaunbearbeitung im ModPl
 - Isolierte Einsegment-Gates werden noch nicht ausdrücklich mit einer normalen Serie gekoppelt.
 - `start/start` und `end/end` erfordern weiterhin eine vorgängige ausdrückliche Umkehrung eines Zaunabschnitts.
 - Die Toleranz von `0,5 m` ist noch nicht als Einstellung verfügbar.
+
