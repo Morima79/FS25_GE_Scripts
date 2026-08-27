@@ -6,9 +6,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 - **Docs:** Das README wurde auf eine kompakte Einstiegsseite reduziert und verweist für Benutzerabläufe sowie technische Details auf die jeweiligen Dokumentationsdateien.
 - **Docs:** Nach der Verschiebung der ModPlaceableToolkit-Dokumentation wurden ungültige Querverweise in aktiven und archivierten Dokumenten korrigiert.
-
 - **Documented:** Die aktiven technischen Spezifikationen und Restriktionen wurden mit dem aktuellen Produktionssource und den 41 registrierten Smoke-Tests abgeglichen. Korrigiert wurden insbesondere Transaktionsreihenfolge, Validierungsumfang, Dependency-Vertrag, Pfadauflösung, Fence-Toleranzen, Terrainprojektion, Transformzustand und noch verwendete Fencepoint-Attribute.
-- **Documented:** Die offene XML-Zaunsegmentsortierung wurde aus dem README in die einzige aktive Aufgabenliste übernommen; das README verweist für weitere Planung nur noch auf `docs/Planning/ModPlaceableToolkit/Tasks.md`.
+- **Documented:** Die offene XML-Zaunsegmentsortierung wurde aus dem README in die einzige aktive Aufgabenliste übernommen; das README verweist für weitere Planung nur noch auf `docs/techSpec/Tasks.md`.
 
 ## 2026-08-26
 
