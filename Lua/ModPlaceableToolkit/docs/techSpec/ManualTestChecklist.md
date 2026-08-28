@@ -97,9 +97,46 @@ Teilabnahme vom 2026-08-27: Ein realer `Save Selected Changes`-Fall führte nach
 
 ________________________________________________________________________________
 
+## T80 – Restriktionen und Rückwege
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- Toolkit beziehungsweise GE nach den Lua-Änderungen vollständig neu starten; `Reload XML Data` allein genügt nicht.
+- Eine Arbeitskopie der Map mit mindestens einem normalen Fence, einem Stall mit `husbandryFence`, einem Gate und einem normalen Placeable verwenden.
+- XML-Diff und relevanten GE-Logabschnitt ab Testbeginn sichern.
+
+Prüfschritte:
+
+- [x] Den vollständigen Smoke-Test ausführen. Der Test `Restriction messages name the recovery path` muss bestehen; es darf keine neuen Lua-Laufzeitfehler geben.
+- [x] `Add Mod Placeable` mit nicht konfiguriertem Extracted-Mod-Ordner beziehungsweise einer XML ausserhalb des Ordners anstossen. Die Meldung nennt sowohl den Grund als auch den gültigen Ordneraufbau; XML und Scenegraph bleiben unverändert.
+- [x] `Convert Placeable` ohne gültige Auswahl sowie mit einem Fence oder RiceField anstossen. Die Meldung nennt die benötigte Auswahl beziehungsweise den vorgesehenen Fence-/RiceField-Weg; es entsteht kein Preplaced-Node und kein XML-Diff.
+- [x] `Import Savegame` einmal mit fehlender Map-`placeables.xml` und einmal mit derselben Datei als Quelle und Ziel anstossen. Die Meldung verweist auf `Browse XML` beziehungsweise die Savegame-`placeables.xml`; es wird kein Backup und kein XML-Diff erzeugt.
+- [x] Bei einem geschlossenen normalen Zaun einen Gate-Joint mit `Open/Close Fence at Point` wählen. Die Meldung fordert einen Nicht-Gate-Joint oder die vollständige Gate-Einheit; Vorschau und XML bleiben unverändert.
+- [x] Einen normalen offenen Randpunkt ohne kompatiblen Gegenpunkt schliessen wollen und danach eine mehrdeutige Konstellation prüfen. Die Meldungen nennen Annähern beziehungsweise Trennen der konkurrierenden Randpunkte; kein unbeabsichtigter Snap entsteht.
+- [x] Eine vollständige `gate_###`-Einheit skalieren oder um X/Z neigen. Der Transform wird auf den letzten gültigen Zustand zurückgesetzt; Translation/Y-Rotation, Gate-Breite und XML bleiben korrekt.
+- [x] Den internen Stallzaun-Root bewegen. Er wird zurückgesetzt; das Stallobjekt selbst darf Stall und Zaun weiterhin gemeinsam bewegen und atomar speichern. Ein gesperrter Stallzaun-Randpunkt war im aktuellen Modell nicht vorhanden und deshalb in T80 nicht anwendbar.
+- [x] Eine zulässige offene Änderung vor `Insert New Fence Section` oder `Reverse Fence Section` erzeugen. Die Änderung wird zuerst atomar gespeichert, danach läuft die Strukturaktion weiter und die Auswahl wird wiederhergestellt.
+- [x] `Reload XML Data`, `Validate Data`, `Save Selected Changes` und `Save All Changes` je einmal in einem gültigen Fall ausführen. Berechtigte Aktionen bleiben verfügbar; Backups, XML-Diff und Auswahl entsprechen dem dokumentierten Pfad.
+- [x] Abschliessend Map speichern, GE vollständig neu starten, Vorschauen laden und den relevanten GE-Logabschnitt auf neue MPT-/Lua-Fehler prüfen.
+
+Erwartetes Ergebnis:
+
+- Jede geprüfte Sperre nennt Auslöser und konkrete Abhilfe, ohne XML oder Scenegraph teilweise zu verändern.
+- Die bereits entfernten Alt-Sperren bleiben entfernt; zulässige Strukturaktionen speichern offene Änderungen kontrolliert vor.
+- Stallzaun- und Gate-Schutzregeln bleiben unverändert wirksam, während ihre freigegebenen Parent-, Gate- und Speicherpfade funktionieren.
+- Der vollständige Smoke-Test endet ohne Fehler oder ungeklärte Übersprünge; im relevanten GE-Log treten keine neuen MPT-/Lua-Laufzeitfehler auf.
+
+Bemerkungen:
+
+Abnahme vom 2026-08-28: T80 wurde vollständig bestanden. Der aktuelle GE-Lauf endete mit `43 bestanden, 0 fehlgeschlagen, 0 übersprungen`; der neue Test `Restriction messages name the recovery path` war erfolgreich. Sämtliche anwendbaren Auswahl-, Meldungs-, Reset-, Speicher-, Reload- und Neustartfälle bestanden, und im relevanten Logintervall traten keine neuen MPT-/Lua-Laufzeitfehler auf. Ein gesperrter Stallzaun-Randpunkt existiert im aktuellen Modell nicht und war deshalb nicht anwendbar; seine künftige Behandlung gehört zu einem separaten Task.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [ ] Nacharbeit erforderlich
 - Offene Fehler/Tickets:
-- Nächste T-Nummer: T80
+- Nächste T-Nummer: T81
 - Unterschrift/Datum: __________________________________________________________

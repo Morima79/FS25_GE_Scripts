@@ -36,16 +36,6 @@ Details: [ManualTestChecklist.md](ManualTestChecklist.md#t79--zwei-passende-fenc
 
 ## Priorität 1 – Bereinigung und technische Nacharbeit
 
-### Restriktionen vollständig erfassen und überprüfen
-
-- [ ] Neben den Zaunregeln sämtliche allgemeinen fachlichen und technischen Sperren inventarisieren.
-- [ ] Für jede Sperre den konkreten Schutzgrund und den Weg zurück in einen gültigen Zustand dokumentieren.
-- [ ] Historische oder zu weit gefasste Sperren auf den tatsächlich gefährlichen Fall begrenzen.
-- [ ] Fehlermeldungen so formulieren, dass Grund und mögliche Abhilfe erkennbar sind.
-- [ ] Änderungen an Stallzaun- und Gate-Schutzregeln nur nach sicherem atomarem Speicher- und GE-Nachweis vornehmen.
-
-Die verbindlichen Regeln stehen in [Restrictions.md](Restrictions.md).
-
 ### Benutzerattribute der Zaunvorschau bereinigen
 
 - [ ] `mptFenceWholeMoveAllowed` und `mptFencePointEditing` entfernen; beide werden aktuell nur gesetzt.

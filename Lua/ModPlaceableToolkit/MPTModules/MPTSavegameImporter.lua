@@ -112,7 +112,7 @@ end
 
 function MPTSavegameImporter.analyze(sourceFilename, targetFilename)
     if normalizedFilename(sourceFilename) == normalizedFilename(targetFilename) then
-        return nil, "Savegame source and map target must be different XML files"
+        return nil, "Savegame source and map target must be different XML files; select the savegame's placeables.xml as the source"
     end
 
     local mapRoot = getMapRoot(targetFilename)
@@ -122,11 +122,11 @@ function MPTSavegameImporter.analyze(sourceFilename, targetFilename)
     if target == nil then return nil, targetError end
 
     if #source.missingUniqueIds > 0 then
-        return nil, string.format("Savegame XML contains %d placeable(s) without uniqueId", #source.missingUniqueIds)
+        return nil, string.format("Savegame XML contains %d placeable(s) without uniqueId; select a complete savegame or repair its IDs before importing", #source.missingUniqueIds)
     end
     local sourceDuplicates = countKeys(source.duplicateUniqueIds)
     if sourceDuplicates > 0 then
-        return nil, string.format("Savegame XML contains %d duplicate uniqueId value(s)", sourceDuplicates)
+        return nil, string.format("Savegame XML contains %d duplicate uniqueId value(s); resolve the duplicates in the savegame source before importing", sourceDuplicates)
     end
     if #target.missingUniqueIds > 0 then
         return nil, string.format(
@@ -136,14 +136,14 @@ function MPTSavegameImporter.analyze(sourceFilename, targetFilename)
     end
     local targetDuplicates = countKeys(target.duplicateUniqueIds)
     if targetDuplicates > 0 then
-        return nil, string.format("Map XML contains %d duplicate uniqueId value(s)", targetDuplicates)
+        return nil, string.format("Map XML contains %d duplicate uniqueId value(s); resolve them with Validate Data and reload XML data", targetDuplicates)
     end
 
     local _, sourceDuplicateIdentities = indexEntriesByUniqueIdIdentity(source.entries)
     local sourceIdentityDuplicateCount = countKeys(sourceDuplicateIdentities)
     if sourceIdentityDuplicateCount > 0 then
         return nil, string.format(
-            "Savegame XML contains %d duplicate generated uniqueId identity value(s)",
+            "Savegame XML contains %d duplicate generated uniqueId identity value(s); resolve the colliding hash identities in the savegame source before importing",
             sourceIdentityDuplicateCount
         )
     end
@@ -151,7 +151,7 @@ function MPTSavegameImporter.analyze(sourceFilename, targetFilename)
     local targetIdentityDuplicateCount = countKeys(targetDuplicateIdentities)
     if targetIdentityDuplicateCount > 0 then
         return nil, string.format(
-            "Map XML contains %d duplicate generated uniqueId identity value(s)",
+            "Map XML contains %d duplicate generated uniqueId identity value(s); resolve them with Validate Data and reload XML data",
             targetIdentityDuplicateCount
         )
     end

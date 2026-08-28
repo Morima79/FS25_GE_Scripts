@@ -520,17 +520,17 @@ function MPTFencePreview.getWholeFenceMove(wrapper, auxiliary, segmentChainValid
         return nil, nil
     end
     if scaleChanged then
-        return nil, "A complete fence may be translated and rotated; scale must remain unchanged"
+        return nil, "A complete fence may be translated and rotated; reset its scale to 1 1 1 before updating or saving"
     end
     if math.abs(upX) >= 0.001 or math.abs(upY - 1) >= 0.001 or math.abs(upZ) >= 0.001 then
-        return nil, "A complete fence may only be rotated around the Y axis"
+        return nil, "A complete fence may only be rotated around the Y axis; reset its X/Z rotation before updating or saving"
     end
     if segmentChainValid == false then
         setWorldTranslation(wrapper, originalX, originalY, originalZ)
         setWorldRotation(wrapper, originalRx, originalRy, originalRz)
         setScale(wrapper, originalSx, originalSy, originalSz)
         refreshViewport(true)
-        return nil, "The complete fence cannot be moved because its segment coordinates are invalid"
+        return nil, "The complete fence cannot be moved because its segment coordinates are invalid; correct the fence XML coordinates and reload XML data"
     end
     return {
         x = x - originalX,
@@ -837,15 +837,15 @@ function MPTFencePreview.getOpenedSeriesBreak(points, point)
         return nil, "Select one editable joint of a closed normal fence section"
     end
     if point.gateSegmentIndex ~= nil or point.isGatePoint then
-        return nil, "A fence section cannot be opened at a joint belonging to a gate"
+        return nil, "A fence section cannot be opened at a joint belonging to a gate; select a non-gate joint or move the complete gate unit"
     end
     local seriesEntry = points ~= nil and points.series ~= nil and points.series[point.seriesIndex] or nil
     if seriesEntry == nil or not seriesEntry.closed then
-        return nil, "The selected joint does not belong to a closed fence section"
+        return nil, "The selected joint does not belong to a closed fence section; select a joint in a closed normal section or use a boundary point to close an open section"
     end
     local linkKey = getSeriesLinkKey(point.beforeSegmentIndex, point.afterSegmentIndex)
     if linkKey == nil then
-        return nil, "The selected joint has no complete directed segment connection"
+        return nil, "The selected joint has no complete directed segment connection; correct the segment topology in XML and reload XML data"
     end
     return linkKey, nil
 end
@@ -1190,14 +1190,14 @@ function MPTFencePreview.findSeriesJoinCandidate(points, point, tolerance)
     local candidatesByPoint = buildSeriesJoinCandidates(points, currentPositions, tolerance, nil)
     local candidates = candidatesByPoint[point] or {}
     if #candidates == 0 then
-        return nil, string.format("No compatible end-to-start point lies within %.3f m horizontally", tolerance)
+        return nil, string.format("No compatible end-to-start point lies within %.3f m horizontally; move the selected boundary closer to one compatible opposite boundary", tolerance)
     end
     if #candidates > 1 then
-        return nil, string.format("More than one compatible point lies within %.3f m horizontally", tolerance)
+        return nil, string.format("More than one compatible point lies within %.3f m horizontally; move competing boundaries apart until exactly one match remains", tolerance)
     end
     local candidate = candidates[1]
     if #(candidatesByPoint[candidate] or {}) ~= 1 then
-        return nil, string.format("The nearby point is not a reciprocal unique match within %.3f m horizontally", tolerance)
+        return nil, string.format("The nearby point is not a reciprocal unique match within %.3f m horizontally; move competing boundaries apart until both sides select only each other", tolerance)
     end
     return candidate, nil
 end
@@ -1377,7 +1377,7 @@ function MPTFencePreview.stageFenceFromScene(entry, wrapper, auxiliary, includeL
         return nil, "Fence entry or preview root is missing"
     end
     if includeLocked and (auxiliary and entry.husbandryFenceSegmentChainValid == false or not auxiliary and entry.fenceSegmentChainValid == false) then
-        return nil, "The complete fence cannot be moved because its segment coordinates are invalid"
+        return nil, "The complete fence cannot be moved because its segment coordinates are invalid; correct the fence XML coordinates and reload XML data"
     end
 
     local sourceSegments = auxiliary and entry.husbandryFenceSegments or entry.fenceSegments
@@ -2575,7 +2575,7 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
                 local x = M79Utils.parseVec3(gatePoint.observedPosition)
                 local originalX = M79Utils.parseVec3(gatePoint.point.position)
                 if x == nil or originalX == nil then
-                    return nil, "A gate control point has invalid coordinates"
+                    return nil, "A gate control point has invalid coordinates; correct the fence XML and reload XML data"
                 end
                 changed = true
             end
@@ -2585,15 +2585,15 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
 
     for _, gatePoints in pairs(gateGroups) do
         if #gatePoints ~= 2 then
-            return false, "An editable gate no longer has exactly two control points"
+            return false, "An editable gate no longer has exactly two control points; reload the fence preview before editing it"
         end
         if gatePoints[1].point.gatePartnerPointIndex ~= gatePoints[2].point.index
             or gatePoints[2].point.gatePartnerPointIndex ~= gatePoints[1].point.index then
-            return false, "The gate control-point pairing is inconsistent"
+            return false, "The gate control-point pairing is inconsistent; reload the fence preview before editing it"
         end
         local gateNode = getParent(gatePoints[1].point.node)
         if gateNode == nil or gateNode == 0 or not M79Utils.toBool(getUserAttribute(gateNode, "mptFenceGateControl")) then
-            return false, "The editable gate has no complete gate transform"
+            return false, "The editable gate has no complete gate transform; reload the fence preview and select the complete gate unit"
         end
         local gateSx, gateSy, gateSz = getScale(gateNode)
         if not vectorMatches(gateSx, gateSy, gateSz, 1, 1, 1) then
@@ -2604,7 +2604,7 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
         end
         local gateUpX, gateUpY, gateUpZ = localDirectionToWorld(gateNode, 0, 1, 0)
         if math.abs(gateUpX) >= 0.001 or math.abs(gateUpY - 1) >= 0.001 or math.abs(gateUpZ) >= 0.001 then
-            return false, "A gate may only be rotated around the Y axis"
+            return false, "A gate may only be rotated around the Y axis; reset its X/Z rotation or reload the fence preview"
         end
         local gateChanged, gatePositionError = refreshGatePointPositions(gatePoints)
         if gateChanged == nil then return false, gatePositionError end
@@ -3017,14 +3017,14 @@ function MPTFencePreview.validatePendingGateTranslations(entry, auxiliary, pendi
             if partner == nil
                 or partner.gateSegmentIndex ~= point.gateSegmentIndex
                 or partner.gatePartnerPointIndex ~= point.index then
-                return false, "A moved gate has no valid partner control point"
+                return false, "A moved gate has no valid partner control point; reload the fence preview and select the complete gate unit"
             end
             local x, y, z = M79Utils.parseVec3(point.position)
             local xmlX, xmlY, xmlZ = M79Utils.parseVec3(point.xmlPosition)
             local partnerX, partnerY, partnerZ = M79Utils.parseVec3(partner.position)
             local partnerXmlX, partnerXmlY, partnerXmlZ = M79Utils.parseVec3(partner.xmlPosition)
             if x == nil or xmlX == nil or partnerX == nil or partnerXmlX == nil then
-                return false, "A gate control point has invalid coordinates"
+                return false, "A gate control point has invalid coordinates; correct the fence XML and reload XML data"
             end
             local wholeFenceTransform = point.wholeFenceMovePending and partner.wholeFenceMovePending
             if wholeFenceTransform then
@@ -3033,13 +3033,13 @@ function MPTFencePreview.validatePendingGateTranslations(entry, auxiliary, pendi
                 local currentLength = math.sqrt(currentDx * currentDx + currentDy * currentDy + currentDz * currentDz)
                 local xmlLength = math.sqrt(xmlDx * xmlDx + xmlDy * xmlDy + xmlDz * xmlDz)
                 if math.abs(currentLength - xmlLength) >= 0.002 then
-                    return false, "A complete fence transform changed a gate width"
+                    return false, "A complete fence transform changed a gate width; reset the transform or reload the fence preview"
                 end
             else
                 local currentLength = math.sqrt((partnerX-x)^2 + (partnerY-y)^2 + (partnerZ-z)^2)
                 local xmlLength = math.sqrt((partnerXmlX-xmlX)^2 + (partnerXmlY-xmlY)^2 + (partnerXmlZ-xmlZ)^2)
                 if math.abs(currentLength - xmlLength) >= 0.002 then
-                    return false, "A moved or rotated gate must retain its width"
+                    return false, "A moved or rotated gate must retain its width; move or rotate the complete gate unit instead"
                 end
             end
         end

@@ -4586,6 +4586,78 @@ function MPTTest:testPlaceableCreatorPaths()
     assertTrue(not riceFieldConvertible, "Rice field was accepted for destructive conversion")
 end
 
+function MPTTest:testRestrictionRecoveryGuidance()
+    local _, missingFolderError = MPTPlaceableCreator.classifyModXmlPath(
+        "D:/MPTMods/FS25_TestMod/placeables/test.xml",
+        ""
+    )
+    assertTrue(
+        tostring(missingFolderError):find("configure it", 1, true) ~= nil,
+        "Missing extracted-mod folder restriction did not name its recovery path"
+    )
+
+    local _, outsideFolderError = MPTPlaceableCreator.classifyModXmlPath(
+        "D:/OtherMods/FS25_TestMod/placeables/test.xml",
+        "D:/MPTMods"
+    )
+    assertTrue(
+        tostring(outsideFolderError):find("select an XML below", 1, true) ~= nil,
+        "Outside-folder restriction did not name the valid source location"
+    )
+
+    local duplicateConvertible, duplicateError = MPTPlaceableCreator.canConvertEntry({
+        sourceType = "map",
+        filename = "maps/test/placeable.xml",
+        status = {duplicateUniqueId = true}
+    })
+    assertTrue(not duplicateConvertible, "Duplicate uniqueId remained convertible")
+    assertTrue(
+        tostring(duplicateError):find("Validate Data", 1, true) ~= nil
+            and tostring(duplicateError):find("reload XML data", 1, true) ~= nil,
+        "Duplicate uniqueId restriction did not name validation and reload"
+    )
+
+    local _, gateContextError = MPTFenceGateEditor.analyze(nil, nil, false, nil, nil)
+    assertTrue(
+        tostring(gateContextError):find("reload XML data", 1, true) ~= nil,
+        "Gate insertion context restriction did not name reload"
+    )
+
+    local _, gateOpenError = MPTFencePreview.getOpenedSeriesBreak({}, {
+        editable = true,
+        kind = "joint",
+        beforeSegmentIndex = 1,
+        afterSegmentIndex = 2,
+        gateSegmentIndex = 1
+    })
+    assertTrue(
+        tostring(gateOpenError):find("select a non-gate joint", 1, true) ~= nil,
+        "Gate-joint opening restriction did not name the supported selection"
+    )
+
+    local boundary = {
+        editable = true,
+        beforeSegmentIndex = 1,
+        afterSegmentIndex = nil,
+        seriesIndex = 1,
+        position = "0 0 0"
+    }
+    local _, boundaryError = MPTFencePreview.findSeriesJoinCandidate({boundary}, boundary)
+    assertTrue(
+        tostring(boundaryError):find("move the selected boundary", 1, true) ~= nil,
+        "Fence-boundary restriction did not name the corrective movement"
+    )
+
+    local _, sameFileError = MPTSavegameImporter.analyze(
+        "D:/MPT/map/placeables.xml",
+        "D:/MPT/map/placeables.xml"
+    )
+    assertTrue(
+        tostring(sameFileError):find("savegame's placeables.xml", 1, true) ~= nil,
+        "Savegame source restriction did not name the correct source file"
+    )
+end
+
 function MPTTest:testCreatorTreeRefreshLifecycle()
     local entry = {
         runtimeKey = "placeable:refreshLifecycle",
@@ -6301,6 +6373,9 @@ function MPTTest:start()
     end)
     self:run("Placeable creator path classification", function()
         return self:testPlaceableCreatorPaths()
+    end)
+    self:run("Restriction messages name the recovery path", function()
+        return self:testRestrictionRecoveryGuidance()
     end)
     self:run("Creator refreshes the Toolkit Tree and preview index only once", function()
         return self:testCreatorTreeRefreshLifecycle()

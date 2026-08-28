@@ -77,22 +77,22 @@ end
 
 function MPTPlaceableCreator.classifyModXmlPath(filename, modExtractFolder)
     if isBlank(filename) or isBlank(modExtractFolder) then
-        return nil, "Extracted mods folder is not configured"
+        return nil, "Extracted mods folder is not configured; configure it in the Toolkit paths before selecting a mod XML"
     end
 
     local normalizedFilename = M79Utils.normalizeSlashes(filename)
     local normalizedRoot = M79Utils.ensureTrailingSlash(modExtractFolder)
     if not startsWithPath(normalizedFilename, normalizedRoot) then
-        return nil, "Selected XML is outside the extracted mods folder"
+        return nil, "Selected XML is outside the extracted mods folder; select an XML below <Extracted Mods Folder>/<ModName>/"
     end
 
     local relativeFilename = string.sub(normalizedFilename, #normalizedRoot + 1)
     local modName, modRelativeFilename = relativeFilename:match("^([^/]+)/(.+)$")
     if isBlank(modName) or isBlank(modRelativeFilename) then
-        return nil, "Selected XML must be inside a mod subfolder"
+        return nil, "Selected XML must be inside a mod subfolder; select an XML below <Extracted Mods Folder>/<ModName>/"
     end
     if string.lower(string.sub(modRelativeFilename, -4)) ~= ".xml" then
-        return nil, "Selected file is not an XML file"
+        return nil, "Selected file is not an XML file; select the placeable's XML file"
     end
 
     return {
@@ -121,42 +121,42 @@ end
 
 function MPTPlaceableCreator.canConvertEntry(entry)
     if entry == nil then
-        return false, "No placeable is selected"
+        return false, "No placeable is selected; select one temporary Basegame or map placeable in the Toolkit Tree"
     end
     if entry.isPreplaced then
-        return false, "Selected placeable is already preplaced"
+        return false, "Selected placeable is already preplaced; use the existing Scenegraph object or select a temporary placeable"
     end
     if entry.status ~= nil and entry.status.duplicateUniqueId then
-        return false, "Selected placeable has a duplicate uniqueId"
+        return false, "Selected placeable has a duplicate uniqueId; resolve the duplicate with Validate Data and reload XML data"
     end
     if entry.status ~= nil and entry.status.duplicateUniqueIdIdentity then
-        return false, "Selected placeable has a duplicate generated uniqueId identity"
+        return false, "Selected placeable has a duplicate generated uniqueId identity; resolve the colliding hash identities with Validate Data and reload XML data"
     end
     if entry.sourceType ~= "basegame" and entry.sourceType ~= "map" then
-        return false, "Only Basegame and map placeables can be converted"
+        return false, "Only Basegame and map placeables can be converted; select a Basegame or map entry instead"
     end
     if entry.isFence or entry.isRiceField then
-        return false, "Fence and rice field placeables cannot be converted safely"
+        return false, "Fence and rice field placeables cannot be converted safely; use the fence workflow or keep the RiceField XML-managed"
     end
     if isBlank(entry.filename) then
-        return false, "Selected placeable has no source XML filename"
+        return false, "Selected placeable has no source XML filename; correct the map XML entry and reload XML data"
     end
     return true, nil
 end
 
 function MPTPlaceableCreator.validatePreplacedParent(parentNode)
     if parentNode == nil or parentNode == 0 or not entityExists(parentNode) then
-        return false, "The selected Scenegraph node is invalid."
+        return false, "The selected Scenegraph node is invalid; select one existing permanent map node as the parent."
     end
 
     local currentNode = parentNode
     local rootNode = getRootNode()
     while currentNode ~= nil and currentNode ~= 0 and entityExists(currentNode) do
         if M79Utils.toBool(getUserAttribute(currentNode, "mptTemporary")) then
-            return false, "The selected Scenegraph node is inside the temporary ModPlaceableToolkit tree."
+            return false, "The selected Scenegraph node is inside the temporary ModPlaceableToolkit tree; select a permanent map node outside that tree."
         end
         if getUserAttribute(currentNode, "onCreate") == "Placeable.onCreate" then
-            return false, "The selected Scenegraph node is a preplaced placeable or is inside one."
+            return false, "The selected Scenegraph node is a preplaced placeable or is inside one; select its permanent parent outside the preplaced object."
         end
         if currentNode == rootNode then
             break
@@ -809,7 +809,7 @@ local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
         return false, parentError
     end
     if g_terrainNode == nil or g_terrainNode == 0 then
-        return false, "No terrain is loaded"
+        return false, "No terrain is loaded; open a map with a valid terrain before adding a preplaced placeable"
     end
 
     local settingKey = "lastPreplacedPlaceableConfig"

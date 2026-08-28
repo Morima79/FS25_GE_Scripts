@@ -77,7 +77,7 @@ end
 
 local function readPlan(filename, entry, auxiliary, point, operation)
     if entry == nil or point == nil or isBlank(entry.key) then
-        return nil, "Fence control-point context is incomplete"
+        return nil, "Fence control-point context is incomplete; reload XML data and select one current fence point"
     end
     if operation ~= "insert" and operation ~= "delete" then
         return nil, "Unknown fence segment operation"
@@ -89,7 +89,7 @@ local function readPlan(filename, entry, auxiliary, point, operation)
         or (beforeIndex ~= nil and afterIndex == nil and "end" or nil))
     if not point.editable or point.gateSegmentIndex ~= nil or pointKind == nil then
         return nil, string.format(
-            "Selected point '%s' is not an editable non-gate start, joint or end point (editable=%s, before=%s, after=%s, gate=%s)",
+            "Selected point '%s' is not an editable non-gate start, joint or end point (editable=%s, before=%s, after=%s, gate=%s); select one editable non-gate control point",
             tostring(point.name),
             tostring(point.editable),
             tostring(point.beforeSegmentIndex),
@@ -109,7 +109,7 @@ local function readPlan(filename, entry, auxiliary, point, operation)
         local segmentCount = getXMLNumOfElements(xmlId, segmentRoot) or 0
         if beforeIndex ~= nil and (beforeIndex < 1 or beforeIndex > segmentCount)
             or afterIndex ~= nil and (afterIndex < 1 or afterIndex > segmentCount) then
-            error("The selected fence point references a missing segment")
+            error("The selected fence point references a missing segment; reload XML data and select the current point")
         end
 
         local segments = {}
@@ -168,11 +168,11 @@ local function readPlan(filename, entry, auxiliary, point, operation)
             local sx, sy, sz = M79Utils.parseVec3(splitSegment.start)
             local ex, ey, ez = M79Utils.parseVec3(splitSegment["end"])
             if sx == nil or ex == nil then
-                error("The adjacent fence segment has invalid coordinates")
+                error("The adjacent fence segment has invalid coordinates; correct the fence XML and reload XML data")
             end
             local length = math.sqrt((ex - sx)^2 + (ey - sy)^2 + (ez - sz)^2)
             if length < 0.004 then
-                error("The adjacent fence segment is too short to split safely")
+                error("The adjacent fence segment is too short to split safely; lengthen the segment before inserting another one")
             end
             local midpoint = M79Utils.fmtPos((sx + ex) * 0.5, (sy + ey) * 0.5, (sz + ez) * 0.5)
             return createPlan({
@@ -184,13 +184,13 @@ local function readPlan(filename, entry, auxiliary, point, operation)
         end
 
         if segmentCount <= 1 then
-            error("The last remaining fence segment cannot be deleted")
+            error("The last remaining fence segment cannot be deleted here; delete the complete fence placeable instead")
         end
         if pointKind == "start" then
             local nextIndex = findUniqueConnectedSegment("start", afterSegment["end"], afterIndex)
             local nextSegment = nextIndex ~= nil and segments[nextIndex] or nil
             if nextSegment == nil then
-                error("The selected start point has no connected following segment")
+                error("The selected start point has no unique connected following segment; select a complete section or correct the fence topology")
             end
             return createPlan({
                 deletionMode = "startRemove",
@@ -207,7 +207,7 @@ local function readPlan(filename, entry, auxiliary, point, operation)
             local previousIndex = findUniqueConnectedSegment("end", beforeSegment.start, beforeIndex)
             local previousSegment = previousIndex ~= nil and segments[previousIndex] or nil
             if previousSegment == nil then
-                error("The selected end point has no connected previous segment")
+                error("The selected end point has no unique connected previous segment; select a complete section or correct the fence topology")
             end
             return createPlan({
                 deletionMode = "endRemove",
@@ -223,10 +223,10 @@ local function readPlan(filename, entry, auxiliary, point, operation)
         end
 
         if beforeSegment.id ~= afterSegment.id then
-            error("Adjacent segments use different definitions and cannot be merged safely")
+            error("Adjacent segments use different definitions and cannot be merged safely; delete a complete section or edit the XML explicitly")
         end
         if beforeSegment.payload ~= afterSegment.payload then
-            error("Adjacent segments contain different attributes or child elements and cannot be merged safely")
+            error("Adjacent segments contain different attributes or child elements and cannot be merged safely; delete a complete section or edit the XML explicitly")
         end
         return createPlan({
             deletionMode = "merge",
@@ -349,13 +349,13 @@ function MPTFenceSegmentEditor.analyzeDeleteElement(filename, entry, auxiliary, 
             plan.extendAttribute = "end"
             plan.extendValue = removedSegment["end"]
         elseif predecessorCount > 1 then
-            return nil, "Selected gate has multiple preceding segments and cannot be closed safely"
+            return nil, "Selected gate has multiple preceding segments and cannot be closed safely; remove the ambiguity or edit the XML explicitly"
         elseif successorCount == 1 then
             plan.extendIndex = successorIndex
             plan.extendAttribute = "start"
             plan.extendValue = removedSegment.start
         elseif successorCount > 1 then
-            return nil, "Selected gate has multiple following segments and cannot be closed safely"
+            return nil, "Selected gate has multiple following segments and cannot be closed safely; remove the ambiguity or edit the XML explicitly"
         end
     end
 

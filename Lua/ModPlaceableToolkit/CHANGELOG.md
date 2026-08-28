@@ -2,6 +2,13 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-28
+
+- **Tested:** T80 wurde im realen GE vollständig abgenommen. Der Smoke-Test endete mit `43 bestanden, 0 fehlgeschlagen, 0 übersprungen`; der neue Test der Restriktions-Rückwege und sämtliche anwendbaren Auswahl-, Meldungs-, Reset-, Speicher-, Reload- und Neustartfälle bestanden. Im relevanten Logintervall traten keine neuen MPT-/Lua-Laufzeitfehler auf. Ein gesperrter Stallzaun-Randpunkt existiert im aktuellen Modell nicht und war deshalb nicht anwendbar.
+- **Changed:** Benutzerseitige Abweisungen für Mod-Quellen, Konvertierung, Preplaced-Parents, Savegame-Import, Löschen sowie Fence-, Gate- und Strukturaktionen nennen neben dem konkreten Grund nun auch den Weg zurück in einen gültigen Arbeitszustand. Die zugrunde liegenden Stallzaun-, Gate-, Identitäts- und Transaktionsschutzregeln bleiben unverändert.
+- **Added:** Der 43. Smoke-Test prüft exemplarisch, dass zentrale Restriktionsmeldungen eine konkrete Abhilfe für Ordner-, ID-, Gate-, Fence-Rand- und Savegame-Fehler nennen.
+- **Docs:** `Restrictions.md` inventarisiert die allgemeinen, aktionsbezogenen und zaunspezifischen Sperren mit Schutzgrund und Rückweg, dokumentiert bereits entfernte Alt-Sperren und trennt statische Prüfung von der neuen GE-Abnahme T80.
+
 ## 2026-08-27
 
 - **Tested:** Nach einem vollständigen GE-Neustart führte ein realer `Save Selected Changes`-Fall zwei passende Fence-Placeables mit sechs und einem Segment zu einem Ziel mit sieben Segmenten zusammen. Ziel-`uniqueId` und Root-Metadaten blieben erhalten, der Quell-Eintrag wurde entfernt, die Auswahl auf den neuen Joint wiederhergestellt und der vollständige Smoke-Test endete mit `42 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Gleichstand, `Save All Changes`, Negativ- und Gate-Randfälle aus T79 bleiben offen.

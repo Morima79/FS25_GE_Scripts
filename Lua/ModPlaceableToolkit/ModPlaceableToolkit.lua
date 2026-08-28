@@ -907,7 +907,7 @@ end
 function ModPlaceableToolkit:addFenceFromCatalogFromUI()
     local fences = MPTFenceCatalog.collect(self)
     if #fences == 0 then
-        self:setUIError("No Basegame, map or extracted-mod fences were found")
+        self:setUIError("No Basegame, map or extracted-mod fences were found; verify the map sources or configure the Extracted Mods Folder")
         return false
     end
     MPTDialog.showChoice(
@@ -1317,8 +1317,8 @@ end
 function ModPlaceableToolkit:importSavegamePlaceablesFromUI()
     local targetFilename = MPTPlaceableCreator.getDisplayedPath(self, "placeablesConfigFilenameText", "placeablesConfigFilename")
     if string.isNilOrWhitespace(targetFilename) or not fileExists(targetFilename) then
-        self:setUIError("Import Savegame failed: Map placeables XML is missing")
-        MPTDialog.showMessage("Import Savegame failed", "Map placeables XML is missing")
+        self:setUIError("Import Savegame failed: Map placeables XML is missing; select it with Browse XML first")
+        MPTDialog.showMessage("Import Savegame failed", "Map placeables XML is missing; select it with Browse XML first")
         return false
     end
     if targetFilename ~= self.settings.placeablesConfigFilename then
@@ -3541,7 +3541,7 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
             local changes = self:filterUnsavedPreviewChanges(self:collectUnsavedPreviewChanges(), entry)
             if #changes.transforms + #changes.metadata + changes.fencePointChangeCount > 0
                 or #changes.fenceTransformErrors > 0 then
-                self:setUIError("Move the boundary within the horizontal snap tolerance or save/reload before closing the temporary opening")
+                self:setUIError("The temporary opening has other unsaved changes; save or reload the selected fence before closing the unchanged opening")
                 return false
             end
 
@@ -3811,7 +3811,7 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
     end
     local gates = MPTFenceGateCatalog.collect(self, entry, auxiliary, fenceXml)
     if #gates == 0 then
-        self:setUIError("No compatible fence gates were found")
+        self:setUIError("No compatible fence gates were found; verify the fence sources and configure the Extracted Mods Folder for mod gates")
         return false
     end
 

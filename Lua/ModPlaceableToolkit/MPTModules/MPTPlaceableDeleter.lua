@@ -14,16 +14,16 @@ end
 
 function MPTPlaceableDeleter.analyze(filename, uniqueId)
     if isBlank(uniqueId) then
-        return nil, "Selected placeable has no uniqueId"
+        return nil, "Selected placeable has no uniqueId; add missing unique IDs and reload XML data before deleting"
     end
     local state, stateError = readState(filename, "mptAnalyzePlaceableDelete")
     if state == nil then return nil, stateError end
     local matches = state.entriesByUniqueId[uniqueId] or {}
     if #matches == 0 then
-        return nil, "Selected uniqueId does not exist in the map XML"
+        return nil, "Selected uniqueId does not exist in the map XML; reload XML data and select the current entry"
     end
     if #matches > 1 then
-        return nil, string.format("Selected uniqueId occurs %d times in the map XML", #matches)
+        return nil, string.format("Selected uniqueId occurs %d times in the map XML; resolve the duplicates with Validate Data and reload XML data", #matches)
     end
     return {
         filename = filename,

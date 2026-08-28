@@ -48,20 +48,20 @@ end
 
 function MPTFenceGateEditor.analyze(filename, entry, auxiliary, point, gate)
     if entry == nil or point == nil or gate == nil or isBlank(entry.key) then
-        return nil, "Fence gate insertion context is incomplete"
+        return nil, "Fence gate insertion context is incomplete; reload XML data and select one current fence point"
     end
     if not point.editable or point.gateSegmentIndex ~= nil then
-        return nil, "Select an editable non-gate fence point"
+        return nil, "Select an editable non-gate fence point before inserting a gate"
     end
     if auxiliary and not gate.currentDesign then
-        return nil, "Husbandry fences only accept gates from their own fence design"
+        return nil, "Husbandry fences only accept gates from their own fence design; select a gate offered for the current husbandry fence"
     end
     local beforeIndex = tonumber(point.beforeSegmentIndex)
     local afterIndex = tonumber(point.afterSegmentIndex)
     local pointKind = beforeIndex ~= nil and afterIndex ~= nil and "joint"
         or (beforeIndex == nil and afterIndex ~= nil and "start"
         or (beforeIndex ~= nil and afterIndex == nil and "end" or nil))
-    if pointKind == nil then return nil, "Selected fence point has no adjacent segment" end
+    if pointKind == nil then return nil, "Selected fence point has no adjacent segment; reload XML data and select a valid start or end point" end
     local targetIndex = pointKind == "start" and afterIndex or beforeIndex
     local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, "mptFenceGateInsertState")
     if state == nil then return nil, stateError end
@@ -71,18 +71,18 @@ function MPTFenceGateEditor.analyze(filename, entry, auxiliary, point, gate)
         local root = entry.key .. (auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment")
         local segments = readSegments(xmlId, root)
         local target = segments[targetIndex]
-        if target == nil then error("Selected fence point references a missing segment") end
+        if target == nil then error("Selected fence point references a missing segment; reload XML data and select the current point") end
         if beforeIndex ~= nil and getXMLString(xmlId, string.format("%s(%d)#end", root, beforeIndex - 1)) ~= point.beforeXmlPosition
             or afterIndex ~= nil and getXMLString(xmlId, string.format("%s(%d)#start", root, afterIndex - 1)) ~= point.afterXmlPosition then
             error("Fence point coordinates changed externally; reload before inserting a gate")
         end
         local sx, sy, sz = M79Utils.parseVec3(target.start)
         local ex, ey, ez = M79Utils.parseVec3(target["end"])
-        if sx == nil or ex == nil then error("Adjacent fence segment has invalid coordinates") end
+        if sx == nil or ex == nil then error("Adjacent fence segment has invalid coordinates; correct the fence XML and reload XML data") end
         local dx, dy, dz = ex - sx, ey - sy, ez - sz
         local segmentLength = math.sqrt(dx * dx + dy * dy + dz * dz)
         if segmentLength + 0.001 < gate.length then
-            error(string.format("Selected segment is %.2f m long, but gate '%s' needs %.2f m", segmentLength, gate.id, gate.length))
+            error(string.format("Selected segment is %.2f m long, but gate '%s' needs %.2f m; choose a shorter gate or lengthen the segment first", segmentLength, gate.id, gate.length))
         end
         local ratio = gate.length / segmentLength
         local gateStart, gateEnd
@@ -95,7 +95,7 @@ function MPTFenceGateEditor.analyze(filename, entry, auxiliary, point, gate)
         end
         local remainderLength = segmentLength - gate.length
         if not gate.currentDesign and remainderLength < 0.004 then
-            error("A foreign gate needs a remaining segment in the selected fence placeable")
+            error("A foreign gate needs a remaining segment in the selected fence placeable; add another normal section or choose a gate from the current design")
         end
         local existingIds = {}
         for uniqueId in pairs(state.entriesByUniqueId or {}) do existingIds[uniqueId] = true end
