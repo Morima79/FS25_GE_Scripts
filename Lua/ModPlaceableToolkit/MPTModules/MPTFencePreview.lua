@@ -1545,6 +1545,25 @@ function MPTFencePreview.findControlPointBySegmentSides(points, beforeSegmentInd
     return sideMatch
 end
 
+function MPTFencePreview.findGateInsertionPoint(points, gateSegmentIndex)
+    gateSegmentIndex = tonumber(gateSegmentIndex)
+    if gateSegmentIndex == nil then return nil, nil end
+
+    -- Continue in the directed fence order where possible. The gate itself is
+    -- rigid and must never be split, so only return an adjacent fence segment.
+    local endPoint = MPTFencePreview.findControlPointBySegmentSides(points, gateSegmentIndex, nil)
+    if endPoint ~= nil and endPoint.gateSegmentIndex == gateSegmentIndex
+        and endPoint.afterSegmentIndex ~= nil and endPoint.afterSegmentIndex ~= gateSegmentIndex then
+        return endPoint, endPoint.afterSegmentIndex
+    end
+    local startPoint = MPTFencePreview.findControlPointBySegmentSides(points, nil, gateSegmentIndex)
+    if startPoint ~= nil and startPoint.gateSegmentIndex == gateSegmentIndex
+        and startPoint.beforeSegmentIndex ~= nil and startPoint.beforeSegmentIndex ~= gateSegmentIndex then
+        return startPoint, startPoint.beforeSegmentIndex
+    end
+    return nil, nil
+end
+
 local function buildPreviewControlPoints(segments, fenceData, runtimeKey, options)
     return buildControlPoints(segments, fenceData, runtimeKey, {
         allowOpenEnds = true,

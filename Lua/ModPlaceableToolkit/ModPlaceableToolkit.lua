@@ -910,6 +910,23 @@ function ModPlaceableToolkit:addModPlaceableFromUI()
     return MPTPlaceableCreator.addModPlaceableFromUI(self)
 end
 
+local function selectFenceControlPoint(toolkit, entry, point)
+    local pointNode = point ~= nil and point.node or nil
+    if entry == nil or pointNode == nil or pointNode == 0 or not entityExists(pointNode) then
+        return false
+    end
+    if toolkit.ui ~= nil then
+        toolkit.ui:selectFromScenegraph(
+            entry.runtimeKey,
+            point.runtimeKey or entry.runtimeKey,
+            point.index
+        )
+    end
+    toolkit:selectScenegraphNodeFromUI(pointNode)
+    toolkit:queueScenegraphNodeSelection(pointNode)
+    return true
+end
+
 function ModPlaceableToolkit:loadCatalogWithProgress(title, text, collector, onComplete)
     local task, taskError = MPTDialog.runProgressTask({
         title = title,
@@ -965,6 +982,12 @@ function ModPlaceableToolkit:addFenceFromCatalogFromUI()
                         self:setUIError("Fence insertion failed: " .. tostring(result))
                         return
                     end
+                    local endPoint = result.entry ~= nil and MPTFencePreview.findControlPointBySegmentSides(
+                        result.entry.fenceControlPoints,
+                        1,
+                        nil
+                    ) or nil
+                    selectFenceControlPoint(self, result.entry, endPoint)
                     local dependencySummary = result.dependencySummary or {}
                     self:setUIStatus(string.format(
                         "Inserted fence %s from %s with initial %.3f m panel; backup: %s; dependencies added: %d",
@@ -3043,15 +3066,7 @@ local function restoreFenceSaveSelection(toolkit, selection)
             ))
             return false
         end
-        if toolkit.ui ~= nil then
-            toolkit.ui:selectFromScenegraph(
-                selection.entryRuntimeKey,
-                point.runtimeKey or selection.variantRuntimeKey,
-                point.index
-            )
-        end
-        toolkit:selectScenegraphNodeFromUI(pointNode)
-        toolkit:queueScenegraphNodeSelection(pointNode)
+        selectFenceControlPoint(toolkit, entry, point)
         print(string.format(
             "[MPT] Restored fence-point selection: %s / %s",
             tostring(selection.variantRuntimeKey),
@@ -3307,10 +3322,10 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
     local selectedSeries = selectedNode ~= nil and selectedNode ~= 0
         and M79Utils.toBool(getUserAttribute(selectedNode, "mptFenceSeries"))
     if selectedNode == nil or selectedNode == 0
-        or operation == "insert" and not selectedPoint
+        or operation == "insert" and not selectedPoint and not selectedGate
         or operation == "delete" and not selectedPoint and not selectedGate and not selectedSeries then
         self:setUIError(operation == "insert"
-            and "Select one editable fence control point first"
+            and "Select one editable fence control point or gate first"
             or "Select one fence point, gate or fence section first")
         return false
     end
@@ -3331,6 +3346,7 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
     end
 
     local points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
+    local gateSegmentIndex = selectedGate and tonumber(getUserAttribute(selectedNode, "mptFenceGateSegment")) or nil
     local pointIndex = selectedPoint and tonumber(getUserAttribute(selectedNode, "mptFencePointIndex")) or nil
     local point = pointIndex ~= nil and points ~= nil and points[pointIndex] or nil
     if selectedPoint and (point == nil or point.node ~= selectedNode) then
@@ -3338,7 +3354,14 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
         return false
     end
 
-    local gateSegmentIndex = selectedGate and tonumber(getUserAttribute(selectedNode, "mptFenceGateSegment")) or nil
+    local insertSegmentIndex = nil
+    if operation == "insert" and selectedGate then
+        point, insertSegmentIndex = MPTFencePreview.findGateInsertionPoint(points, gateSegmentIndex)
+        if point == nil then
+            self:setUIError("Selected gate has no adjacent normal fence segment that can be split")
+            return false
+        end
+    end
     local seriesIndex = selectedSeries and tonumber(getUserAttribute(selectedNode, "mptFenceSeriesIndex")) or nil
     local selectedSeriesEntry = seriesIndex ~= nil and points ~= nil and points.series ~= nil
         and points.series[seriesIndex]
@@ -3393,6 +3416,12 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
                 self:setUIError("Fence was saved, but the selected control point could not be restored")
                 return false
             end
+        elseif selectedGate and operation == "insert" then
+            point, insertSegmentIndex = MPTFencePreview.findGateInsertionPoint(points, gateSegmentIndex)
+            if point == nil then
+                self:setUIError("Fence was saved, but the selected gate no longer has an adjacent fence segment")
+                return false
+            end
         end
     end
 
@@ -3411,7 +3440,14 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
             "section"
         )
     else
-        plan, analyzeError = MPTFenceSegmentEditor.analyze(filename, entry, auxiliary, point, operation)
+        plan, analyzeError = MPTFenceSegmentEditor.analyze(
+            filename,
+            entry,
+            auxiliary,
+            point,
+            operation,
+            insertSegmentIndex
+        )
     end
     if plan == nil then
         self:setUIError("Fence segment edit failed: " .. tostring(analyzeError))
@@ -3551,6 +3587,10 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
     end
 
     local action = operation == "insert" and ("inserted at " .. tostring(plan.pointKind) .. " point")
+        or plan.deletionMode == "startRemove" and plan.coordinateUpdates ~= nil
+            and "deleted at start point; neighbouring gate and its inner connection moved rigidly"
+        or plan.deletionMode == "endRemove" and plan.coordinateUpdates ~= nil
+            and "deleted at end point; neighbouring gate and its inner connection moved rigidly"
         or plan.deletionMode == "startRemove"
             and "deleted at start point; neighbouring joint moved to deleted segment's start position"
         or plan.deletionMode == "endRemove"
@@ -3660,22 +3700,18 @@ function ModPlaceableToolkit:insertNewFenceSeriesFromUI()
     self:refreshPreviewNodeIndex()
     MPTPreviewManager.hideAuxiliaryNodes(wrapper)
     local points = entry.fenceControlPoints
-    local newSeries = points ~= nil and points.segmentSeries ~= nil
-        and points.segmentSeries[result.segmentCount]
+    local endPoint = points ~= nil
+        and MPTFencePreview.findControlPointBySegmentSides(
+            points,
+            result.selectionBeforeSegmentIndex,
+            result.selectionAfterSegmentIndex
+        )
         or nil
     if self.ui ~= nil then
         self.ui.selectedRuntimeKey = entry.runtimeKey
-        self.ui.selectedFenceSeriesRuntimeKey = entry.runtimeKey
-        self.ui.selectedFenceSeriesIndex = newSeries ~= nil and newSeries.index or nil
         self.ui:refreshEntry(entry, true)
     end
-    if newSeries ~= nil and newSeries.node ~= nil and entityExists(newSeries.node) then
-        if self.ui ~= nil then
-            self.ui:selectFromScenegraph(entry.runtimeKey, nil, nil, nil, nil, newSeries.index)
-        end
-        self:selectScenegraphNodeFromUI(newSeries.node)
-        self:queueScenegraphNodeSelection(newSeries.node)
-    end
+    selectFenceControlPoint(self, entry, endPoint)
     self:setUIStatus(string.format(
         "Inserted new %.3f m fence section; %d segment(s); backup: %s",
         segmentInfo.panelLength,

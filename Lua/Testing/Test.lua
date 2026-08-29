@@ -2161,6 +2161,19 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         xmlFile:setString(elementKey .. ".newFence.segment(3)#id", "panel")
         xmlFile:setString(elementKey .. ".newFence.segment(3)#start", "22.000 0.000 10.000")
         xmlFile:setString(elementKey .. ".newFence.segment(3)#end", "24.000 0.000 10.000")
+        local gateBoundaryKey = "placeables.placeable(4)"
+        xmlFile:setString(gateBoundaryKey .. "#uniqueId", "fenceGateBoundaryDelete")
+        xmlFile:setString(gateBoundaryKey .. "#filename", "$data/placeables/fenceGateBoundary.xml")
+        xmlFile:setString(gateBoundaryKey .. ".newFence.segment(0)#id", "panel")
+        xmlFile:setString(gateBoundaryKey .. ".newFence.segment(0)#start", "100.000 0.000 0.000")
+        xmlFile:setString(gateBoundaryKey .. ".newFence.segment(0)#end", "102.000 0.000 0.000")
+        xmlFile:setString(gateBoundaryKey .. ".newFence.segment(1)#id", "gate")
+        xmlFile:setString(gateBoundaryKey .. ".newFence.segment(1)#start", "102.000 0.000 0.000")
+        xmlFile:setString(gateBoundaryKey .. ".newFence.segment(1)#end", "106.000 0.000 0.000")
+        xmlFile:setString(gateBoundaryKey .. ".newFence.segment(1).animatedObject(0)#id", "keepGateAnimation")
+        xmlFile:setString(gateBoundaryKey .. ".newFence.segment(2)#id", "panel")
+        xmlFile:setString(gateBoundaryKey .. ".newFence.segment(2)#start", "106.000 0.000 0.000")
+        xmlFile:setString(gateBoundaryKey .. ".newFence.segment(2)#end", "110.000 0.000 0.000")
         xmlFile:save()
         xmlFile:delete()
 
@@ -2218,6 +2231,109 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         assertTrue(unorderedStartPlan ~= nil, "Unordered start delete analysis failed: " .. tostring(unorderedStartError))
         assertEqual(unorderedStartPlan.selectionPosition, "20.000 0.000 0.000", "Unordered start delete did not retain the outer start position")
         assertEqual(unorderedStartPlan.extendValue, "20.000 0.000 0.000", "Unordered start delete did not extend the following segment to the outer start")
+
+        local gateBoundaryEntry = cache.placeablesCache[5]
+        gateBoundaryEntry.fenceControlPoints = MPTFencePreview.buildControlPoints(
+            gateBoundaryEntry.fenceSegments,
+            {panel = {class = "FenceSegment"}, gate = {class = "FenceGate"}},
+            gateBoundaryEntry.runtimeKey,
+            {allowOpenEnds = true, allowGatePoints = true}
+        )
+        local gateBoundaryDeletePlan, gateBoundaryDeleteError = MPTFenceSegmentEditor.analyze(
+            filename,
+            gateBoundaryEntry,
+            false,
+            gateBoundaryEntry.fenceControlPoints[1],
+            "delete"
+        )
+        assertTrue(gateBoundaryDeletePlan ~= nil,
+            "Fence start before a gate could not be deleted: " .. tostring(gateBoundaryDeleteError))
+        assertEqual(gateBoundaryDeletePlan.selectionKind, "gate",
+            "Fence start deletion before a gate did not request complete gate selection")
+        assertEqual(gateBoundaryDeletePlan.selectionSegmentIndex, 1,
+            "Fence start deletion before a gate selected the wrong gate segment")
+        assertEqual(gateBoundaryDeletePlan.coordinateUpdates[2].start, "100.000 0.000 0.000",
+            "Gate start did not move to the deleted outer start")
+        assertEqual(gateBoundaryDeletePlan.coordinateUpdates[2]["end"], "104.000 0.000 0.000",
+            "Gate end did not retain the rigid gate width")
+        assertEqual(gateBoundaryDeletePlan.coordinateUpdates[3].start, "104.000 0.000 0.000",
+            "Following panel did not retain the translated gate connection")
+        local gateBoundaryDeleted, gateBoundaryDeleteResult = MPTFenceSegmentEditor.execute(
+            toolkit,
+            gateBoundaryDeletePlan
+        )
+        assertTrue(gateBoundaryDeleted,
+            "Fence start before a gate was not deleted atomically: " .. tostring(gateBoundaryDeleteResult))
+        assertEqual(gateBoundaryDeleteResult.segmentCount, 2,
+            "Fence start deletion before a gate left the wrong segment count")
+        assertEqual(gateBoundaryDeleteResult.selectionSegmentIndex, 1,
+            "Fence start deletion before a gate lost the complete gate selection target")
+        assertEqual(gateBoundaryDeleteResult.segments[1].start, "100.000 0.000 0.000",
+            "Translated gate start is wrong after verification")
+        assertEqual(gateBoundaryDeleteResult.segments[1]["end"], "104.000 0.000 0.000",
+            "Translated gate end is wrong after verification")
+        assertEqual(gateBoundaryDeleteResult.segments[2].start, "104.000 0.000 0.000",
+            "Following panel start is wrong after gate translation")
+        assertTrue(fileExists(gateBoundaryDeleteResult.backupFilename),
+            "Fence start deletion before a gate created no backup")
+        table.insert(filesToDelete, gateBoundaryDeleteResult.backupFilename)
+
+        local gateBoundaryResultXml = XMLFile.load("mptFenceGateBoundaryDeleteResult", filename)
+        assertTrue(gateBoundaryResultXml ~= nil, "Could not reload the translated gate result")
+        assertEqual(gateBoundaryResultXml:getString(gateBoundaryKey .. ".newFence.segment(0)#id"), "gate",
+            "Start deletion removed the gate instead of the outer panel")
+        assertEqual(gateBoundaryResultXml:getString(gateBoundaryKey .. ".newFence.segment(0).animatedObject(0)#id"),
+            "keepGateAnimation", "Translated gate lost nested XML data")
+        assertEqual(gateBoundaryResultXml:getString(gateBoundaryKey .. ".newFence.segment(1)#id"), "panel",
+            "Following panel changed identity during gate translation")
+        gateBoundaryResultXml:delete()
+
+        local gateBoundaryEndCache, gateBoundaryEndLoaded = MPTPlaceablesCache.load(
+            filename,
+            {modExtractFolder = ""}
+        )
+        assertTrue(gateBoundaryEndLoaded, "Could not reload the gate-boundary end fixture")
+        gateBoundaryEntry = gateBoundaryEndCache.placeablesCache[5]
+        gateBoundaryEntry.fenceControlPoints = MPTFencePreview.buildControlPoints(
+            gateBoundaryEntry.fenceSegments,
+            {panel = {class = "FenceSegment"}, gate = {class = "FenceGate"}},
+            gateBoundaryEntry.runtimeKey,
+            {allowOpenEnds = true, allowGatePoints = true}
+        )
+        local gateBoundaryEndPlan, gateBoundaryEndError = MPTFenceSegmentEditor.analyze(
+            filename,
+            gateBoundaryEntry,
+            false,
+            gateBoundaryEntry.fenceControlPoints[#gateBoundaryEntry.fenceControlPoints],
+            "delete"
+        )
+        assertTrue(gateBoundaryEndPlan ~= nil,
+            "Fence end after a gate could not be deleted: " .. tostring(gateBoundaryEndError))
+        assertEqual(gateBoundaryEndPlan.selectionKind, "gate",
+            "Fence end deletion after a gate did not request complete gate selection")
+        assertEqual(gateBoundaryEndPlan.selectionSegmentIndex, 1,
+            "Fence end deletion after a gate selected the wrong gate segment")
+        assertEqual(gateBoundaryEndPlan.coordinateUpdates[1].start, "106.000 0.000 0.000",
+            "Gate start did not follow the translated end")
+        assertEqual(gateBoundaryEndPlan.coordinateUpdates[1]["end"], "110.000 0.000 0.000",
+            "Gate end did not move to the deleted outer end")
+        local gateBoundaryEndDeleted, gateBoundaryEndResult = MPTFenceSegmentEditor.execute(
+            toolkit,
+            gateBoundaryEndPlan
+        )
+        assertTrue(gateBoundaryEndDeleted,
+            "Fence end after a gate was not deleted atomically: " .. tostring(gateBoundaryEndResult))
+        assertEqual(gateBoundaryEndResult.segmentCount, 1,
+            "Fence end deletion after a gate left the wrong segment count")
+        assertEqual(gateBoundaryEndResult.selectionSegmentIndex, 1,
+            "Fence end deletion after a gate lost the complete gate selection target")
+        assertEqual(gateBoundaryEndResult.segments[1].start, "106.000 0.000 0.000",
+            "Gate start is wrong after the end deletion")
+        assertEqual(gateBoundaryEndResult.segments[1]["end"], "110.000 0.000 0.000",
+            "Gate end is wrong after the end deletion")
+        assertTrue(fileExists(gateBoundaryEndResult.backupFilename),
+            "Fence end deletion after a gate created no backup")
+        table.insert(filesToDelete, gateBoundaryEndResult.backupFilename)
         local unorderedEndPlan, unorderedEndError = MPTFenceSegmentEditor.analyze(
             filename, unorderedEntry, false, unorderedEntry.fenceControlPoints[3], "delete"
         )
@@ -2588,6 +2704,10 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
             filename, elementEntry, "panel", "30.000 0.000 10.000", "32.000 0.000 10.000"
         )
         assertTrue(addSeriesPlan ~= nil, "New fence-section analysis failed: " .. tostring(addSeriesError))
+        assertEqual(addSeriesPlan.selectionPosition, "32.000 0.000 10.000",
+            "New fence-section analysis did not target its endpoint")
+        assertEqual(addSeriesPlan.selectionBeforeSegmentIndex, 2,
+            "New fence-section analysis did not retain its endpoint segment side")
         local seriesAdded, addSeriesResult = MPTFenceSegmentEditor.execute(toolkit, addSeriesPlan)
         assertTrue(seriesAdded, "New fence-section insertion failed: " .. tostring(addSeriesResult))
         assertEqual(addSeriesResult.segmentCount, 2, "New fence section did not add exactly one segment")
@@ -2732,6 +2852,31 @@ function MPTTest:testFenceGateInsertion(toolkit)
         assertEqual(verify:getString("placeables.placeable(0).newFence.segment(1)#id"), "GATE_2M", "Current gate id is wrong")
         assertEqual(verify:getString("placeables.placeable(1).customData#value"), "unchanged", "Unrelated XML changed")
         verify:delete()
+
+        local gateCache, gateCacheLoaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
+        assertTrue(gateCacheLoaded, "Could not reload the inserted gate for segment insertion")
+        local gateEntry = gateCache.placeablesCache[1]
+        gateEntry.fenceControlPoints = MPTFencePreview.buildControlPoints(gateEntry.fenceSegments, {
+            PANEL = {class = "FenceSegment"},
+            GATE_2M = {class = "FenceGate"}
+        }, gateEntry.runtimeKey, {allowOpenEnds = true, allowGatePoints = true})
+        local gateInsertionPoint, adjacentSegmentIndex = MPTFencePreview.findGateInsertionPoint(
+            gateEntry.fenceControlPoints,
+            2
+        )
+        assertTrue(gateInsertionPoint ~= nil, "Selected gate did not resolve an adjacent insertion point")
+        assertEqual(adjacentSegmentIndex, 1, "Selected end gate did not fall back to its preceding panel")
+        local gateSegmentPlan, gateSegmentError = MPTFenceSegmentEditor.analyze(
+            filename,
+            gateEntry,
+            false,
+            gateInsertionPoint,
+            "insert",
+            adjacentSegmentIndex
+        )
+        assertTrue(gateSegmentPlan ~= nil,
+            "Selected gate could not prepare adjacent segment insertion: " .. tostring(gateSegmentError))
+        assertEqual(gateSegmentPlan.splitIndex, 1, "Selected gate attempted to split the rigid gate segment")
 
         local gateDeletePlan, gateDeleteError = MPTFenceSegmentEditor.analyzeDeleteElement(
             filename, entry, false, {2}, "gate"

@@ -11,7 +11,7 @@ Dieser Workflow beschreibt das Erstellen, Positionieren und strukturelle Bearbei
 3. Warte, bis der Fortschrittsdialog den Fence-Katalog aus Basegame, Map und entpackten Mods geladen hat.
 4. Wähle eine Fence-Definition.
 5. Das Toolkit erstellt einen neuen Zaun mit einem ersten Segment in der `panel#length` der gewählten Fence-Definition am Kamera-/Terrain-Spawnpunkt.
-6. Positioniere den neuen Zaun oder erweitere ihn an seinen Fencepoints.
+6. Der Endpunkt des ersten Panels wird automatisch ausgewählt. Du kannst seine Länge deshalb direkt mit dem Transform-Gizmo ändern.
 
 Abbrechen oder Schliessen des Auswahldialogs verändert weder XML noch Vorschauen.
 
@@ -34,11 +34,11 @@ Die Vorschaugeometrie aktualisiert sich nach einem stabilen Transform automatisc
 
 | Aktion | Verwendung |
 |---|---|
-| **Insert New Fence Section** | Fügt dem ausgewählten normalen Zaun am aktuellen Spawnpunkt einen unabhängigen Abschnitt in der Panel-Länge seiner Fence-Definition hinzu. |
-| **Insert Segment at Point** | Teilt beziehungsweise verlängert den Zaun am ausgewählten bearbeitbaren Nicht-Gate-Punkt. |
+| **Insert New Fence Section** | Fügt dem ausgewählten normalen Zaun am aktuellen Spawnpunkt einen unabhängigen Abschnitt in der Panel-Länge seiner Fence-Definition hinzu und wählt dessen Endpunkt aus. |
+| **Insert Segment at Point** | Teilt den Zaun am ausgewählten bearbeitbaren Punkt. Ist ein Gate ausgewählt, wird das normale Panel hinter dem Gate, ersatzweise davor geteilt; das Gate selbst bleibt unverändert. |
 | **Reverse Fence Section** | Kehrt Start und Ende eines eindeutig gerichteten normalen Abschnitts um. |
 | **Open/Close Fence at Point** | Öffnet eine geschlossene Serie an einem Joint zunächst nur in der Vorschau oder schliesst eine unveränderte temporäre Öffnung wieder. |
-| **Delete Segment at Point** | Löscht oder verschmilzt das eindeutig ausgewählte Segment, Gate oder den vollständigen Abschnitt. |
+| **Delete Segment at Point** | Löscht oder verschmilzt das eindeutig ausgewählte Segment, Gate oder den vollständigen Abschnitt. Liegt am verbleibenden Rand ein Gate, wird dessen starre Einheit mitsamt einer eindeutigen inneren Verbindung verschoben und danach als vollständiges `gate_###` ausgewählt. |
 
 Vor strukturellen Änderungen speichert das Toolkit vorhandene Änderungen desselben Zauns automatisch über den gesicherten XML-Pfad.
 

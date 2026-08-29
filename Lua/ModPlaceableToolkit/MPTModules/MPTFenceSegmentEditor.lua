@@ -75,7 +75,7 @@ local function copyElement(sourceId, sourcePath, targetId, targetPath)
     end
 end
 
-local function readPlan(filename, entry, auxiliary, point, operation)
+local function readPlan(filename, entry, auxiliary, point, operation, insertSegmentIndex)
     if entry == nil or point == nil or isBlank(entry.key) then
         return nil, "Fence control-point context is incomplete; reload XML data and select one current fence point"
     end
@@ -87,14 +87,20 @@ local function readPlan(filename, entry, auxiliary, point, operation)
     local pointKind = beforeIndex ~= nil and afterIndex ~= nil and "joint"
         or (beforeIndex == nil and afterIndex ~= nil and "start"
         or (beforeIndex ~= nil and afterIndex == nil and "end" or nil))
-    if not point.editable or point.gateSegmentIndex ~= nil or pointKind == nil then
+    insertSegmentIndex = tonumber(insertSegmentIndex)
+    local gateInsertion = operation == "insert" and point.gateSegmentIndex ~= nil
+        and insertSegmentIndex ~= nil
+        and insertSegmentIndex ~= tonumber(point.gateSegmentIndex)
+        and (insertSegmentIndex == beforeIndex or insertSegmentIndex == afterIndex)
+    if not point.editable or pointKind == nil or point.gateSegmentIndex ~= nil and not gateInsertion then
         return nil, string.format(
-            "Selected point '%s' is not an editable non-gate start, joint or end point (editable=%s, before=%s, after=%s, gate=%s); select one editable non-gate control point",
+            "Selected point '%s' is not an editable start, joint or end with a safe adjacent fence segment (editable=%s, before=%s, after=%s, gate=%s, insert=%s)",
             tostring(point.name),
             tostring(point.editable),
             tostring(point.beforeSegmentIndex),
             tostring(point.afterSegmentIndex),
-            tostring(point.gateSegmentIndex)
+            tostring(point.gateSegmentIndex),
+            tostring(insertSegmentIndex)
         )
     end
     local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, "mptFenceSegmentEditState")
@@ -142,6 +148,8 @@ local function readPlan(filename, entry, auxiliary, point, operation)
             values.pointKind = pointKind
             values.beforeIndex = beforeIndex
             values.afterIndex = afterIndex
+            values.gateSegmentIndex = tonumber(point.gateSegmentIndex)
+            values.insertSegmentIndex = insertSegmentIndex
             values.beforeXmlPosition = point.beforeXmlPosition
             values.afterXmlPosition = point.afterXmlPosition
             values.segments = segments
@@ -162,8 +170,47 @@ local function readPlan(filename, entry, auxiliary, point, operation)
             return matchIndex
         end
 
+        local function isGateSegment(segmentIndex)
+            local points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
+            for _, candidate in ipairs(points or {}) do
+                if tonumber(candidate.gateSegmentIndex) == segmentIndex then return true end
+            end
+            return false
+        end
+
+        local function buildRigidGateBoundaryUpdates(gateIndex, side, boundaryValue)
+            if not isGateSegment(gateIndex) then return nil end
+            local gateSegment = segments[gateIndex]
+            local startX, startY, startZ = M79Utils.parseVec3(gateSegment.start)
+            local endX, endY, endZ = M79Utils.parseVec3(gateSegment["end"])
+            local boundaryX, boundaryY, boundaryZ = M79Utils.parseVec3(boundaryValue)
+            if startX == nil or endX == nil or boundaryX == nil then
+                error("The adjacent gate has invalid coordinates; correct the fence XML and reload XML data")
+            end
+            local anchorX, anchorY, anchorZ = startX, startY, startZ
+            if side == "end" then anchorX, anchorY, anchorZ = endX, endY, endZ end
+            local dx, dy, dz = boundaryX - anchorX, boundaryY - anchorY, boundaryZ - anchorZ
+            local shiftedStart = M79Utils.fmtPos(startX + dx, startY + dy, startZ + dz)
+            local shiftedEnd = M79Utils.fmtPos(endX + dx, endY + dy, endZ + dz)
+            local updates = {
+                [gateIndex] = {start = shiftedStart, ["end"] = shiftedEnd}
+            }
+            if side == "start" then
+                local successorIndex = findUniqueConnectedSegment("start", gateSegment["end"], gateIndex)
+                if successorIndex ~= nil then
+                    updates[successorIndex] = {start = shiftedEnd}
+                end
+            else
+                local predecessorIndex = findUniqueConnectedSegment("end", gateSegment.start, gateIndex)
+                if predecessorIndex ~= nil then
+                    updates[predecessorIndex] = {["end"] = shiftedStart}
+                end
+            end
+            return updates
+        end
+
         if operation == "insert" then
-            local splitIndex = pointKind == "start" and afterIndex or beforeIndex
+            local splitIndex = insertSegmentIndex or (pointKind == "start" and afterIndex or beforeIndex)
             local splitSegment = segments[splitIndex]
             local sx, sy, sz = M79Utils.parseVec3(splitSegment.start)
             local ex, ey, ez = M79Utils.parseVec3(splitSegment["end"])
@@ -192,16 +239,21 @@ local function readPlan(filename, entry, auxiliary, point, operation)
             if nextSegment == nil then
                 error("The selected start point has no unique connected following segment; select a complete section or correct the fence topology")
             end
+            local coordinateUpdates = buildRigidGateBoundaryUpdates(nextIndex, "start", afterSegment.start)
+            local selectionSegmentIndex = nextIndex - (nextIndex > afterIndex and 1 or 0)
             return createPlan({
                 deletionMode = "startRemove",
                 removeIndex = afterIndex,
                 extendIndex = nextIndex,
                 extendAttribute = "start",
                 extendValue = afterSegment.start,
+                coordinateUpdates = coordinateUpdates,
+                selectionKind = coordinateUpdates ~= nil and "gate" or nil,
+                selectionSegmentIndex = coordinateUpdates ~= nil and selectionSegmentIndex or nil,
                 selectionPointIndex = point.index,
                 selectionPosition = afterSegment.start,
                 selectionBeforeSegmentIndex = nil,
-                selectionAfterSegmentIndex = nextIndex - (nextIndex > afterIndex and 1 or 0)
+                selectionAfterSegmentIndex = selectionSegmentIndex
             })
         elseif pointKind == "end" then
             local previousIndex = findUniqueConnectedSegment("end", beforeSegment.start, beforeIndex)
@@ -209,15 +261,20 @@ local function readPlan(filename, entry, auxiliary, point, operation)
             if previousSegment == nil then
                 error("The selected end point has no unique connected previous segment; select a complete section or correct the fence topology")
             end
+            local coordinateUpdates = buildRigidGateBoundaryUpdates(previousIndex, "end", beforeSegment["end"])
+            local selectionSegmentIndex = previousIndex - (previousIndex > beforeIndex and 1 or 0)
             return createPlan({
                 deletionMode = "endRemove",
                 removeIndex = beforeIndex,
                 extendIndex = previousIndex,
                 extendAttribute = "end",
                 extendValue = beforeSegment["end"],
+                coordinateUpdates = coordinateUpdates,
+                selectionKind = coordinateUpdates ~= nil and "gate" or nil,
+                selectionSegmentIndex = coordinateUpdates ~= nil and selectionSegmentIndex or nil,
                 selectionPointIndex = math.max(1, point.index - 1),
                 selectionPosition = beforeSegment["end"],
-                selectionBeforeSegmentIndex = previousIndex - (previousIndex > beforeIndex and 1 or 0),
+                selectionBeforeSegmentIndex = selectionSegmentIndex,
                 selectionAfterSegmentIndex = nil
             })
         end
@@ -409,11 +466,14 @@ function MPTFenceSegmentEditor.analyzeAddSeries(filename, entry, segmentId, star
     if isBlank(segmentId) or M79Utils.parseVec3(startPosition) == nil or M79Utils.parseVec3(endPosition) == nil then
         return nil, "New fence section data is incomplete"
     end
-    return readStructurePlan(filename, entry, false, "addSeries", {
+    local plan, planError = readStructurePlan(filename, entry, false, "addSeries", {
         addedSegment = {id = segmentId, start = startPosition, ["end"] = endPosition},
-        selectionPosition = startPosition,
+        selectionPosition = endPosition,
         selectionPointIndex = 1
     })
+    if plan == nil then return nil, planError end
+    plan.selectionBeforeSegmentIndex = plan.segmentCount + 1
+    return plan, nil
 end
 
 function MPTFenceSegmentEditor.analyzeReverseSeries(filename, entry, auxiliary, segmentIndices, seriesIndex)
@@ -458,9 +518,11 @@ local function planStillMatches(plan)
             beforeSegmentIndex = plan.beforeIndex,
             afterSegmentIndex = plan.afterIndex,
             beforeXmlPosition = plan.beforeXmlPosition,
-            afterXmlPosition = plan.afterXmlPosition
+            afterXmlPosition = plan.afterXmlPosition,
+            gateSegmentIndex = plan.gateSegmentIndex
         },
-        plan.operation
+        plan.operation,
+        plan.insertSegmentIndex
     )
     if current == nil then return false, currentError end
     if current.sourceSnapshot ~= plan.sourceSnapshot then
@@ -510,6 +572,15 @@ local function writePlan(plan)
                     setXMLString(targetId, targetKey .. "#start", plan.segments[sourceIndex]["end"])
                     setXMLString(targetId, targetKey .. "#end", plan.segments[sourceIndex].start)
                 end
+                local coordinateUpdate = plan.coordinateUpdates ~= nil and plan.coordinateUpdates[sourceIndex] or nil
+                if coordinateUpdate ~= nil then
+                    if coordinateUpdate.start ~= nil then
+                        setXMLString(targetId, targetKey .. "#start", coordinateUpdate.start)
+                    end
+                    if coordinateUpdate["end"] ~= nil then
+                        setXMLString(targetId, targetKey .. "#end", coordinateUpdate["end"])
+                    end
+                end
                 targetIndex = targetIndex + 1
             end
         end
@@ -547,6 +618,11 @@ local function buildExpectedSegments(plan)
                 or ((plan.operation == "delete" or plan.operation == "deleteElement")
                 and sourceIndex == plan.extendIndex
                 and plan.extendAttribute == "end" and plan.extendValue or segment["end"])
+            local coordinateUpdate = plan.coordinateUpdates ~= nil and plan.coordinateUpdates[sourceIndex] or nil
+            if coordinateUpdate ~= nil then
+                expectedStart = coordinateUpdate.start or expectedStart
+                expectedEnd = coordinateUpdate["end"] or expectedEnd
+            end
             table.insert(expected, {id = segment.id, start = expectedStart, ["end"] = expectedEnd, payload = segment.payload})
         end
     end

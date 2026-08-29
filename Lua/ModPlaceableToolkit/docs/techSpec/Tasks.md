@@ -57,11 +57,25 @@ Details: [ManualTestChecklist.md](ManualTestChecklist.md#t81--stallzaun-anker-un
 - [x] Vor `Validate Data` ungespeicherte Preview-Änderungen erkennen und Speichern oder Abbruch anbieten.
 - [x] Fence- und Gate-Kataloge über den bestehenden Fortschritts-Task laden.
 - [x] Auswahl, Terrain-Joints, Speichern-Abfrage und beide Katalogdialoge nach vollständigem GE-Neustart im realen Stall-Workflow prüfen.
-- [ ] Abschliessenden Smoke-Test und relevanten GE-Logabschnitt prüfen.
+- [x] Abschliessenden Smoke-Test und relevanten GE-Logabschnitt prüfen.
 
-Stand 2026-08-29: Sämtliche manuellen T82-Fälle bestanden. Der Smoke-Test endete mit `43/1/0`; betroffen war nur die neue Phase-5-Assertion, die beim zweiten absichtlich ausgelösten Validierungslauf noch fest `reloadCount == 1` erwartete. Das Fixture ist korrigiert, der GE-Smoke-Nachtest bleibt offen.
+Stand 2026-08-29: Sämtliche manuellen T82-Fälle bestanden. Nach der Korrektur der Phase-5-Assertion bestand auch der vollständige GE-Smoke-Nachtest mit `44/0/0`.
 
 Details: [ManualTestChecklist.md](ManualTestChecklist.md#t82--stall-speichern-terrain-und-aktionsfeedback-nacharbeiten)
+
+### T84: Starres Gate beim Löschen eines äusseren Segments erhalten
+
+- [x] Beim Löschen eines äusseren normalen Segments neben einem Gate beide Gate-Punkte translationsgleich zum bisherigen Rand verschieben.
+- [x] Eine eindeutig angeschlossene innere normale Segmentseite am zweiten Gate-Punkt mitführen.
+- [x] Bestehenden atomaren Segment-Löschpfad, Backup, Konfliktprüfung, Nachverifikation und partiellen Preview-Neuaufbau wiederverwenden.
+- [x] Nach der Randlöschung die vollständige `gate_###`-Einheit über den bestehenden Gate-Auswahlpfad und den neu nummerierten Segmentindex auswählen.
+- [x] Start- und Endfall mit Gate sowie einen Fall ohne Gate nach vollständigem GE-Neustart prüfen.
+- [x] Vollständigen Smoke-Test und relevanten GE-Logabschnitt prüfen.
+- [x] Auswahl der vollständigen Gate-Einheit nach der Auswahlkorrektur mit vollständigem GE-Neustart nachtesten.
+
+Stand 2026-08-29: T84 ist vollständig real abgenommen. Starre Gate-Verschiebung, innere Verbindung, gespiegelter Endfall, Normalfall und Auswahl der vollständigen `gate_###`-Einheit bestanden nach vollständigem GE-Neustart; der abschliessende Smoke-Test endete mit `44/0/0`.
+
+Details: [ManualTestChecklist.md](ManualTestChecklist.md#t84--starres-gate-beim-löschen-eines-äusseren-segments-erhalten)
 
 ### Benutzerattribute der Zaunvorschau bereinigen
 
@@ -94,6 +108,19 @@ Details: [ManualTestChecklist.md](ManualTestChecklist.md#t82--stall-speichern-te
 - [ ] Nur bei reproduzierbarer Abweichung eine gezielte Speicherung und Wiederherstellung ergänzen.
 
 ## Priorität 2 – Bedienung und Dokumentation
+
+### T83: Endpunkt-Auswahl und Segment-Einfügung am Gate
+
+- [x] Nach `Insert New Fence` den Endpunkt des ersten Panels auswählen.
+- [x] Nach `Insert New Fence Section` den Endpunkt des neuen unabhängigen Abschnitts auswählen.
+- [x] Bei ausgewähltem `gate_###` für `Insert Segment at Point` einen angrenzenden normalen Abschnitt verwenden, ohne das starre Gate zu teilen.
+- [x] Bestehende Fencepoint-Auswahl-, Strukturtransaktions- und Preview-Neuaufbaupfade wiederverwenden.
+- [x] Beide Einfügeaktionen, Gate am Anfang, Gate am Ende und ein isoliertes Gate nach vollständigem GE-Neustart prüfen.
+- [x] Vollständigen Smoke-Test und relevanten GE-Logabschnitt prüfen.
+
+Stand 2026-08-29: Die reale T83-Abnahme und der Smoke-Test bestanden mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+
+Details: [ManualTestChecklist.md](ManualTestChecklist.md#t83--endpunkt-auswahl-und-segment-einfügung-am-gate)
 
 ### Übersetzungen
 

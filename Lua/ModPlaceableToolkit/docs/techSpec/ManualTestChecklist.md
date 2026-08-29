@@ -192,7 +192,7 @@ Prüfschritte:
 - [x] **Insert New Fence** ausführen. Vor dem Choice-Dialog muss **Loading Fence Catalog** sichtbar sein; Abbruch verändert XML und Vorschau nicht.
 - [x] An einem normalen Zaun und an einem Stallzaun **Insert Gate at Point** ausführen. Vor dem Choice- oder Kein-Gate-Ergebnis muss **Loading Gate Catalog** sichtbar sein; Auswahl und Restriktionsmeldungen bleiben korrekt.
 - [x] Map speichern, GE vollständig neu starten und Auswahl-, Terrain- sowie Katalogfälle wiederholen.
-- [ ] Den vollständigen Smoke-Test und den relevanten GE-Logabschnitt auf neue MPT-, Lua-, XML-, I3D- oder Preview-Fehler prüfen.
+- [x] Den vollständigen Smoke-Test und den relevanten GE-Logabschnitt auf neue MPT-, Lua-, XML-, I3D- oder Preview-Fehler prüfen.
 
 Erwartetes Ergebnis:
 
@@ -203,11 +203,79 @@ Bemerkungen:
 
 Teilabnahme vom 2026-08-29: Sämtliche manuellen Auswahl-, Terrain-, Validierungs- und Katalogfälle bestanden nach vollständigem GE-Neustart. Der Smoke-Test endete mit `43 bestanden, 1 fehlgeschlagen, 0 übersprungen`. Der einzige Fehler lag im erweiterten Phase-5-Fixture: Dessen zweiter beabsichtigter Validierungslauf verglich den Reload-Zähler weiterhin fest mit `1` statt mit der laufenden Scan-Nummer. Die Assertion wurde korrigiert; der Smoke-Nachtest ist offen. Im relevanten Log traten keine neuen Lua-Laufzeitfehler auf.
 
+Abschluss vom 2026-08-29: Der korrigierte vollständige Smoke-Nachtest bestand mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+
+________________________________________________________________________________
+
+## T83 – Endpunkt-Auswahl und Segment-Einfügung am Gate
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- Toolkit beziehungsweise GE nach den Lua-Änderungen vollständig neu starten; `Reload XML Data` allein genügt nicht.
+- Einen normalen Zaun mit Gate am Anfang, einen mit Gate am Ende und ein isoliertes Gate bereithalten.
+
+Prüfschritte:
+
+- [x] **Insert New Fence** ausführen und einen Zaun wählen. Danach muss der Endpunkt des ersten Panels im Toolkit-Baum und Scenegraph ausgewählt sein; das Transform-Gizmo muss sofort eine Längenänderung erlauben.
+- [x] An einem vorhandenen normalen Zaun **Insert New Fence Section** ausführen. Danach muss der Endpunkt des neuen unabhängigen Abschnitts ausgewählt sein, nicht dessen `fenceSeries_###`-Root.
+- [x] Ein `gate_###` mit einem nachfolgenden normalen Panel auswählen und **Insert Segment at Point** ausführen. Das nachfolgende Panel muss am Mittelpunkt geteilt werden; Gate-Breite, Gate-Segment und übrige XML-Nutzdaten bleiben unverändert.
+- [x] Den Fall mit einem Gate am Zaunende wiederholen. Wenn kein Panel folgt, muss das vorhergehende normale Panel geteilt werden.
+- [x] Ein isoliertes Gate ohne angrenzendes normales Panel auswählen. Die Aktion muss verständlich abbrechen und darf weder XML noch Vorschau ändern.
+- [x] Auswahl, Backup, XML-Diff und partielle Vorschauaktualisierung kontrollieren; danach Map speichern, GE vollständig neu starten und die bearbeiteten Zäune erneut prüfen.
+- [x] Den vollständigen Smoke-Test ausführen und den relevanten GE-Logabschnitt auf neue MPT-, Lua-, XML-, I3D- oder Preview-Fehler prüfen.
+
+Erwartetes Ergebnis:
+
+- Neue Zäune und Abschnitte sind direkt am verlängerbaren Endpunkt ausgewählt.
+- Bei Gate-Auswahl wird ausschliesslich ein angrenzendes normales Panel geteilt; das Gate selbst bleibt eine starre Einheit.
+
+Bemerkungen:
+
+Abnahme vom 2026-08-29: Sämtliche T83-Fälle bestanden; der vollständige Smoke-Test endete mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+
+________________________________________________________________________________
+
+## T84 – Starres Gate beim Löschen eines äusseren Segments erhalten
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- Toolkit beziehungsweise GE nach den Lua-Änderungen vollständig neu starten; `Reload XML Data` allein genügt nicht.
+- Einen offenen normalen Zaun vorbereiten, bei dem direkt nach dem ersten normalen Segment ein Gate und danach ein weiteres normales Segment folgt.
+
+Prüfschritte:
+
+- [x] Den äusseren Startpunkt auswählen und **Delete Segment at Point** ausführen.
+- [x] Prüfen, dass das erste normale Segment entfernt und das Gate mit beiden Punkten um dasselbe Delta zum bisherigen äusseren Start verschoben wird.
+- [x] Prüfen, dass die Gate-Breite unverändert bleibt und das nachfolgende normale Segment weiterhin am zweiten Gate-Punkt beginnt.
+- [x] Den gespiegelten Fall am Zaunende prüfen: Das vorhergehende Gate und dessen innere Verbindung müssen ebenfalls starr verschoben werden.
+- [x] Einen normalen Randfall ohne Gate wiederholen; das bisherige Verlängerungsverhalten muss unverändert bleiben.
+- [x] Backup, XML-Diff, partiellen Preview-Neuaufbau und Reload prüfen.
+- [x] Nach der Löschung prüfen, dass die vollständige `gate_###`-Einheit und nicht `gatePoint_###` im Toolkit-Baum und Scenegraph ausgewählt ist.
+- [x] Den vollständigen Smoke-Test ausführen und den relevanten GE-Logabschnitt auf neue MPT-, Lua-, XML-, I3D- oder Preview-Fehler prüfen.
+
+Erwartetes Ergebnis:
+
+- Das Gate bleibt nach der Randsegment-Löschung eine starre Einheit; beide Gate-Punkte und genau eine eindeutige innere Anschlussseite werden gemeinsam verschoben.
+- Nach dem partiellen Preview-Neuaufbau ist die vollständige verbleibende `gate_###`-Einheit ausgewählt.
+- Segment-IDs, Gate-Nutzdaten, übrige Zaunabschnitte und unbeteiligte XML bleiben unverändert.
+
+Bemerkungen:
+
+Ausgangsbefund vom 2026-08-29: Nach dem Löschen des Startpunkts sprang der erste Punkt des folgenden Gates korrekt an den bisherigen Zaunstart, der zweite Gate-Punkt und die innere Verbindung blieben jedoch an ihrer alten Position.
+
+Nachtest vom 2026-08-29: Die starre Verschiebung und die übrigen manuellen Fälle funktionierten; der Smoke-Test bestand mit `44/0/0`. Offen blieb ausschliesslich die Auswahl, weil ein interner Gate-Punkt statt der vollständigen Gate-Einheit ausgewählt wurde.
+
+Abschluss vom 2026-08-29: Nach der Auswahlkorrektur wurde die vollständige `gate_###`-Einheit korrekt ausgewählt. Sämtliche manuellen T84-Fälle und der vollständige Smoke-Test mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen` bestanden nach vollständigem GE-Neustart.
+
 ________________________________________________________________________________
 
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [ ] Nacharbeit erforderlich
 - Offene Fehler/Tickets:
-- Nächste T-Nummer: T83
+- Nächste T-Nummer: T85
 - Unterschrift/Datum: __________________________________________________________
