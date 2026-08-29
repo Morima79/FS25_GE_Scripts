@@ -4,7 +4,7 @@ Stand: 2026-08-28
 
 Dieses Dokument beschreibt die verbindliche technische Struktur des gesamten Toolkits. Die ausführliche Zaunlogik steht getrennt in [FenceTechnicalSpecification.md](FenceTechnicalSpecification.md). Aktuelle Einschränkungen stehen in [Restrictions.md](Restrictions.md), offene Arbeiten in [Tasks.md](Tasks.md).
 
-Der Stand wurde am 2026-08-28 direkt mit `ModPlaceableToolkit.lua`, allen 19 Produktionsmodulen unter `MPTModules` und den 43 in `Lua/Testing/Test.lua` registrierten Smoke-Tests abgeglichen. Der vollständige GE-Lauf vom 2026-08-28 endete mit `43 bestanden, 0 fehlgeschlagen, 0 übersprungen`; der neue Restriktions-Meldungstest und sämtliche anwendbaren manuellen T80-Prüfungen bestanden, und im relevanten Logintervall traten keine neuen MPT-/Lua-Laufzeitfehler auf. Ein gesperrter Stallzaun-Randpunkt war im aktuellen Modell nicht vorhanden und deshalb nicht anwendbar. Der reale Fence-Placeable-Merge vom 2026-08-27 führte sechs und ein Segment zu sieben Segmenten zusammen, behielt Ziel-`uniqueId` und Root-Metadaten, entfernte den Quell-Eintrag und stellte die Auswahl am neuen Joint wieder her. Die noch offenen T79-Prüfungen stehen in [Tasks.md](Tasks.md) und [ManualTestChecklist.md](ManualTestChecklist.md).
+Der Stand wurde am 2026-08-29 direkt mit `ModPlaceableToolkit.lua`, allen 19 Produktionsmodulen unter `MPTModules` und den 44 in `Lua/Testing/Test.lua` registrierten Smoke-Tests abgeglichen. Der letzte vollständige GE-Lauf vom 2026-08-28 endete vor der T81-Erweiterung mit `43 bestanden, 0 fehlgeschlagen, 0 übersprungen`; der neue 44. Test sowie die manuellen T81-Prüfungen benötigen deshalb einen vollständigen GE-Neustart und stehen noch aus. Der reale Fence-Placeable-Merge vom 2026-08-27 führte sechs und ein Segment zu sieben Segmenten zusammen, behielt Ziel-`uniqueId` und Root-Metadaten, entfernte den Quell-Eintrag und stellte die Auswahl am neuen Joint wieder her. Die offenen T79- und T81-Prüfungen stehen in [Tasks.md](Tasks.md) und [ManualTestChecklist.md](ManualTestChecklist.md).
 
 ## Zweck und Datenhoheit
 
@@ -95,7 +95,7 @@ Die Auflösung erfolgt deterministisch und liefert bei Fehlschlag die geprüften
 5. `$data` und `$dataS` relativ zum Spielverzeichnis,
 6. relative Pfade zum jeweiligen Quellen- oder XML-Ordner.
 
-Placeable-Definitionen dürfen `parentFile`-Ketten bis zu einer maximalen Auflösungstiefe von 16 Ebenen verwenden. Geerbte Attribute, I3D-Dateien und `deletedNodes` werden kontrolliert aufgelöst; Zyklen, überschrittene Tiefe und nicht auflösbare Dateien führen zu strukturierten Fehlern statt Teilimporten. Dynamisch geladene Teile werden nur zur Visualisierung eingebunden.
+Placeable-Definitionen dürfen `parentFile`-Ketten bis zu einer maximalen Auflösungstiefe von 16 Ebenen verwenden. Geerbte Attribute, I3D-Dateien, `deletedNodes` und `husbandry.fence`-Abschnitte werden kontrolliert aufgelöst; Zyklen, überschrittene Tiefe und nicht auflösbare Dateien führen zu strukturierten Fehlern statt Teilimporten. Die Stallzaun-Konfiguration bewahrt Quell-XML, Fence-Datei, Segment-ID, `customizable`, `isReversed` und die geordnete I3D-Knotenliste jedes Abschnitts. Dynamisch geladene Teile werden nur zur Visualisierung eingebunden.
 
 Ergänzend gilt für die Quellenbestimmung echter Preplaced-Nodes: Ihr offizielles Scenegraph-Attribut `xmlFilename` ist massgebend. `data/...` bezeichnet dort das Basegame; `$moddir$...` liefert den enthaltenen Modnamen. Ein relativer `data/...`-Verweis innerhalb einer Map- oder Mod-XML bleibt dagegen vorrangig auf deren eigenen Quell-Root bezogen. Bei einem Fehler werden alle geprüften Pfadkandidaten protokolliert.
 
@@ -208,6 +208,10 @@ Das manuelle Hinzufügen eines Placeables bietet keine Spielkonfiguration. Konfi
 
 `Add Placeable (Reference)` verwendet `createI3DReference`; `Add Placeable (Import)` übernimmt die Geometrie mit `loadSharedI3DFile` in die Map. Beide Pfade erstellen einen echten `preplaced_*`-Node mit `Placeable.onCreate`, eindeutiger ID und `boughtWithFarmlandOverwrite="true"` sowie den zugehörigen `isPreplaced`-XML-Eintrag. Scheitert das XML-Schreiben oder die anschliessende Cache-Verifikation, werden Scenegraph- und XML-Zustand über Node-Löschung beziehungsweise Backup-Rollback wiederhergestellt.
 
+Enthält das gewählte Placeable eine auflösbare `husbandry.fence`-Konfiguration, wird der Stall zuerst im Scenegraph positioniert und danach die Zaunvariante abgefragt. `Standard fence` bildet alle konfigurierten Abschnittsknoten paarweise und in XML-Reihenfolge ab. `Start/end pieces` erhält feste Abschnitte vollständig und erzeugt am einzigen anpassbaren Abschnitt zwei freie Randstücke; deren Länge ist `panel#length / panels#maxScale`. `Without fence` schreibt nur den Preplaced-Eintrag. Preplaced-Root und gewählte Husbandry-Fence-Segmente werden gemeinsam über den bestehenden gesicherten Append-Pfad geschrieben und nachverifiziert.
+
+Beim Erstellen eines normalen Fence-Placeables und bei `Insert New Fence Section` wird die Startlänge aus der ersten normalen `panels.panel(0)#length` der Fence-XML gelesen. Es existiert keine feste `2 m`-Startlänge mehr.
+
 `Convert Placeable` ist auf Basegame- und Map-Placeables begrenzt. Normale Zäune, RiceFields und Mod-Placeables werden abgewiesen. Die Konvertierung erstellt bei Bedarf `preplacedPlaceables`, übernimmt den Preview- oder XML-Transform und entfernt atomar `modName`, `filename`, `position` und `rotation`; anschliessend setzt sie `isPreplaced="true"` und ergänzt bei Bedarf eine `uniqueId`. Bei generierten IDs bleibt das abschliessende 32-stellige Hashsuffix stabil, während das Präfix auf das Preplaced-Schema wechselt. Benutzerdefinierte IDs bleiben unverändert. Basegame- und Map-Ställe mit `husbandryFence` sind zulässig; ihre Zaunkonfiguration bleibt erhalten und wird nach der Konvertierung unter dem neuen Preplaced-Stall neu geladen.
 
 ### Savegame-Import
@@ -234,6 +238,7 @@ Validierung ist grundsätzlich read-only. Reparaturen oder Löschungen werden al
 - abweichende Transforms und Metadaten,
 - inkonsistente Preplaced-Zuordnungen,
 - fehlende oder ungültige Fence- und Husbandry-Fence-Segmentkoordinaten (`FENCE_SEGMENT_COORDINATES_INVALID` beziehungsweise `HUSBANDRY_FENCE_SEGMENT_COORDINATES_INVALID`),
+- nicht auflösbare oder vom Gebäude abweichende äussere Stallzaun-Anker (`HUSBANDRY_FENCE_ANCHOR_UNRESOLVED`, `HUSBANDRY_FENCE_START_MISMATCH` und `HUSBANDRY_FENCE_END_MISMATCH`),
 - verbliebene temporäre Vorschauen vor einem Release.
 
 Die Validierung verlangt keine fortlaufende XML-Reihenfolge und keine durchgehend verbundene Segmentkette. Getrennte oder ungeordnet gespeicherte Zaunläufe sind zulässig; ihre Topologie wird für die Vorschau aus den Koordinaten ermittelt.
@@ -241,6 +246,8 @@ Die Validierung verlangt keine fortlaufende XML-Reihenfolge und keine durchgehen
 Der Dependency-Abgleich berücksichtigt Referenzen aus `placeables.xml` und der benachbarten `vehicles.xml`. Er ergänzt fehlende Mods und entfernt leere Einträge, Duplikate, die eigene Map-Mod-Abhängigkeit sowie eine ausdrücklich als löschbar erkannte Mod-Abhängigkeit nur dann, wenn weder Placeables noch Vehicles sie noch verwenden. Andere bestehende oder unbekannte Dependencies bleiben erhalten.
 
 `Validate Data` lädt die aktuelle `placeables.xml` zuerst neu in den Cache, ohne vorhandene Vorschauen zu löschen oder neu aufzubauen. Externe XML-Änderungen werden dadurch auch ohne vorgängiges `Reload XML Data` berücksichtigt.
+
+Für vorhandene Stallzäune werden der erste XML-`start` und der letzte XML-`end` mit den aus dem aktuellen Stall-Scenegraph aufgelösten äusseren Markern verglichen. Die bestehende Topologietoleranz von `0,01 m` gilt in allen drei Koordinaten. Nach Bestätigung schreibt `MPTXmlTransaction.saveChanges` ausschliesslich die abweichenden äusseren Segmentseiten, prüft Identität und Ausgangskoordinaten erneut, erstellt ein Backup und verifiziert die gespeicherten Werte. Bei offenen Preview-Änderungen wird die Reparatur abgebrochen; nach Erfolg wird nur die betroffene Husbandry-Fence-Vorschau entfernt und aus dem aktualisierten Cache neu aufgebaut.
 
 Preplaced-Asynchronitäten werden mindestens als `PREPLACED_XML_WITHOUT_SCENE`, `PREPLACED_SCENE_WITHOUT_XML`, `PREPLACED_SCENE_MISSING_UNIQUE_ID` oder `DUPLICATE_PREPLACED_SCENE_UNIQUE_ID` getrennt gemeldet. Ein Scenegraph-Preplaced ohne XML kann nach Einzelbestätigung aus `uniqueId` und unterstützten offiziellen Benutzerattributen rekonstruiert oder samt Kindern aus dem Scenegraph gelöscht werden. Ein XML-only-Preplaced kann mangels Geometrie und Transform nicht rekonstruiert und nur nach Einzelbestätigung aus der XML entfernt werden. Fehlende oder doppelte Scenegraph-IDs bleiben manuell zu beheben.
 

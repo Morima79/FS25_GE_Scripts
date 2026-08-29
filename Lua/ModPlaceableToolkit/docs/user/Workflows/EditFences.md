@@ -9,7 +9,7 @@ Dieser Workflow beschreibt das Erstellen, Positionieren und strukturelle Bearbei
 1. Öffne den Reiter **Fence**.
 2. Wähle **Insert New Fence**.
 3. Wähle eine Fence-Definition aus Basegame, Map oder einem entpackten Mod.
-4. Das Toolkit erstellt einen neuen Zaun mit einem ersten 2 m langen Segment am Kamera-/Terrain-Spawnpunkt.
+4. Das Toolkit erstellt einen neuen Zaun mit einem ersten Segment in der `panel#length` der gewählten Fence-Definition am Kamera-/Terrain-Spawnpunkt.
 5. Positioniere den neuen Zaun oder erweitere ihn an seinen Fencepoints.
 
 Abbrechen oder Schliessen des Auswahldialogs verändert weder XML noch Vorschauen.
@@ -33,7 +33,7 @@ Die Vorschaugeometrie aktualisiert sich nach einem stabilen Transform automatisc
 
 | Aktion | Verwendung |
 |---|---|
-| **Insert New Fence Section** | Fügt dem ausgewählten normalen Zaun einen unabhängigen neuen 2-m-Abschnitt am aktuellen Spawnpunkt hinzu. |
+| **Insert New Fence Section** | Fügt dem ausgewählten normalen Zaun am aktuellen Spawnpunkt einen unabhängigen Abschnitt in der Panel-Länge seiner Fence-Definition hinzu. |
 | **Insert Segment at Point** | Teilt beziehungsweise verlängert den Zaun am ausgewählten bearbeitbaren Nicht-Gate-Punkt. |
 | **Reverse Fence Section** | Kehrt Start und Ende eines eindeutig gerichteten normalen Abschnitts um. |
 | **Open/Close Fence at Point** | Öffnet eine geschlossene Serie an einem Joint zunächst nur in der Vorschau oder schliesst eine unveränderte temporäre Öffnung wieder. |

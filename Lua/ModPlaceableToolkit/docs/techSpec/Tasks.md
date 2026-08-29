@@ -34,6 +34,20 @@ Stand 2026-08-27: Der erste reale `Save Selected Changes`-Merge nach vollständi
 
 Details: [ManualTestChecklist.md](ManualTestChecklist.md#t79--zwei-passende-fence-placeables-zusammenführen)
 
+### T81: Stallzaun-Anker und Zaun beim Hinzufügen
+
+- [x] `husbandry.fence.sections` einschliesslich geerbter Placeable-Definitionen auslesen und die konfigurierten I3D-Knoten als Stallzaun-Anker auflösen.
+- [x] `Validate Data` um Start-/Endabweichungen zwischen Stallzaun-XML und Gebäudeankern ergänzen und eine bestätigte atomare Korrektur mit Backup anbieten.
+- [x] Beim Hinzufügen eines Preplaced- oder entpackten Mod-Stalls Standardzaun, minimale Start-/Endstücke oder keinen Zaun anbieten und die gewählte Variante im bestehenden atomaren Creator-Pfad speichern.
+- [x] Für neue normale Zäune und neue Zaunabschnitte die Panel-Länge und für kurze Stallzaunstücke die Minimal-Länge aus `panel#length` und `panels#maxScale` ableiten.
+- [x] Bestehende Resolver-, Preview-, Creator- und XML-Transaktionspfade wiederverwenden; keinen zusätzlichen parallelen Zaun-Speicherpfad einführen.
+- [x] Reference und Import mit mindestens je einem Basegame- und Map-Stall, allen drei Zaunoptionen, abweichenden Ankern sowie einem Rollback-Fall im realen GE prüfen.
+- [x] XML-Diff, Auswahl, Vorschau, Map-Save, Reload, vollständigen GE-Neustart, Smoke-Test und relevanten GE-Logabschnitt prüfen.
+
+Stand 2026-08-29: Die reale Abnahme bestätigte Reference/Import, alle drei Zaunoptionen, Ankerkorrektur, die erwartete Gate-Behandlung und den Mod-Stall-Pfad. Der abschliessende Smoke-Test bestand nach vollständigem GE-Neustart mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Die danach gemeldeten Nacharbeiten an Auswahlwiederherstellung, Terrainhöhe, Validierungsabfrage und Katalog-Fortschritt gehören nicht zu T81.
+
+Details: [ManualTestChecklist.md](ManualTestChecklist.md#t81--stallzaun-anker-und-zaun-beim-hinzufügen)
+
 ## Priorität 1 – Bereinigung und technische Nacharbeit
 
 ### Benutzerattribute der Zaunvorschau bereinigen

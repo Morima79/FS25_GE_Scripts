@@ -36,6 +36,12 @@ Verwende **Add Missing Unique IDs**, wenn normale XML-Einträge keine `uniqueId`
 
 Doppelte oder mehrdeutige IDs werden nicht durch das blosse Ergänzen fehlender IDs behoben.
 
+## Stallzaun-Anker korrigieren
+
+Für einen geladenen Stall mit `husbandryFence` vergleicht **Validate Data** den ersten XML-Startpunkt und den letzten XML-Endpunkt mit den äusseren, in der Stall-XML konfigurierten Gebäudeankern. Abweichungen werden getrennt als `HUSBANDRY_FENCE_START_MISMATCH` und `HUSBANDRY_FENCE_END_MISMATCH` gemeldet.
+
+Bestätigst Du die Korrektur, erstellt das Toolkit ein Backup und ändert ausschliesslich die abweichenden äusseren Segmentseiten. Danach wird nur die betroffene Stallzaunvorschau neu aufgebaut. Sind noch Preview-Änderungen ungespeichert, bricht die Korrektur ab: Speichere sie zuerst oder verwirf sie mit **Reload XML Data** und starte **Validate Data** erneut.
+
 ## Dependencies aktualisieren
 
 Mit **Update Dependencies** gleicht das Toolkit die in `placeables.xml` und der benachbarten `vehicles.xml` verwendeten externen Mods mit der `modDesc.xml` ab.

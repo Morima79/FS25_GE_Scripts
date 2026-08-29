@@ -2,6 +2,21 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-08-29
+
+- **Tested:** T81 wurde im realen GE abgenommen. Reference/Import, die drei Stallzaunvarianten, Ankerkorrektur, Gate-Behandlung, Mod-Stall-Pfad, Reload und vollständiger GE-Neustart bestanden; der abschliessende Smoke-Test endete mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Später gemeldete Nacharbeiten an Auswahlwiederherstellung, Terrainhöhe, Validierungsabfrage und Katalog-Fortschritt sind davon getrennt.
+- **Fixed:** `Add Mod Placeable` bietet bei entpackten Mod-Ställen dieselbe Standard-/Randstück-/Ohne-Zaun-Auswahl wie der Preplaced-Workflow. Die gewählten Segmente werden in der bestehenden atomaren Creator-Transaktion gespeichert und die eingebettete Stallzaunvorschau wird direkt geladen.
+- **Fixed:** Mod-Vorschauen ohne aufgelösten Anzeigenamen verwenden `xmlFilename` als Scenegraph-Namensfallback statt `(unnamed)`.
+- **Fixed:** Der Phase-5-Smoke-Test erwartet bei bereits synchronisierten Preplaced-Daten keinen unnötigen Reparaturdialog mehr.
+- **Changed:** Fehlen in der aktuellen Stallzaun-XML kompatible `FenceGate`-Segmente, erklärt die Meldung ausdrücklich, dass Stallzäune nur Gates ihres eigenen Designs verwenden.
+- **Fixed:** Headless Smoke-Test-Kontexte ersetzen nicht mehr die globalen Dialog-Positionscallbacks des aktiven Toolkit-Fensters. Dadurch kann eine spätere Dialogbewegung keinen temporären Test-Backupordner mehr in das echte Mapprofil schreiben.
+- **Added:** Beim Hinzufügen eines Preplaced-Stalls mit auflösbarer `husbandry.fence`-Konfiguration fragt das Toolkit nach der Platzierung nach `Standard fence`, minimalen `Start/end pieces` oder `Without fence`. Standardzäune übernehmen die geordneten Abschnittsknoten und Segment-IDs der Stall-XML; kurze Randstücke leiten ihre unterstützte Minimal-Länge aus `panel#length / panels#maxScale` ab.
+- **Added:** `Validate Data` vergleicht den ersten und letzten Stallzaunpunkt mit den äusseren I3D-Gebäudeankern. Bestätigte Abweichungen werden über den bestehenden atomaren Fence-Speicherpfad mit Backup, Konfliktprüfung und Nachverifikation korrigiert; nur die betroffene Stallzaunvorschau wird neu aufgebaut.
+- **Changed:** Neue Fence-Placeables und `Insert New Fence Section` verwenden die tatsächliche erste normale Panel-Länge der jeweiligen Fence-XML statt einer festen Startlänge von `2 m`.
+- **Changed:** Der Placeable-Resolver übernimmt `husbandry.fence`-Datei, Abschnitte, Segment-IDs, Flags und geordnete I3D-Marker aus `parentFile`-Ketten. Creator, Validierung und Vorschau verwenden damit dieselbe aufgelöste Definition.
+- **Added:** Der 44. Smoke-Test prüft Panel- und Minimal-Längen, Standard-/Randstückerzeugung und Gebäudeanker; das bestehende Parent-Resolver-Fixture prüft zusätzlich die geerbte Stallzaun-Konfiguration. Die reale GE-Abnahme T81 bleibt offen.
+- **Docs:** T81 und die Benutzer-, Technik- und Restriktionsdokumentation beschreiben die drei Stallzaunvarianten, die dynamischen Zaunlängen sowie den bestätigten Anker-Korrekturpfad.
+
 ## 2026-08-28
 
 - **Tested:** T80 wurde im realen GE vollständig abgenommen. Der Smoke-Test endete mit `43 bestanden, 0 fehlgeschlagen, 0 übersprungen`; der neue Test der Restriktions-Rückwege und sämtliche anwendbaren Auswahl-, Meldungs-, Reset-, Speicher-, Reload- und Neustartfälle bestanden. Im relevanten Logintervall traten keine neuen MPT-/Lua-Laufzeitfehler auf. Ein gesperrter Stallzaun-Randpunkt existiert im aktuellen Modell nicht und war deshalb nicht anwendbar.

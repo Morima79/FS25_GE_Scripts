@@ -25,8 +25,9 @@ ExtractedMods/
 1. Öffne den Reiter **Placeables**.
 2. Wähle **Add Mod Placeable**.
 3. Wähle die Placeable-XML innerhalb des entpackten Mods.
-4. Warte, bis der neue Eintrag und seine Vorschau erstellt wurden.
-5. Kontrolliere, ob das neue Placeable im Toolkit-Baum ausgewählt ist und im Scenegraph unter `ModPlaceableToolkit_Temporary` erscheint.
+4. Besitzt das Placeable eine auflösbare `husbandry.fence`-Konfiguration, wähle **Standard fence**, **Start/end pieces** oder **Without fence**.
+5. Warte, bis der neue Eintrag und seine Vorschau erstellt wurden.
+6. Kontrolliere, ob das neue Placeable im Toolkit-Baum ausgewählt ist und im Scenegraph unter `ModPlaceableToolkit_Temporary` mit dem XML-Dateinamen als Mindestbezeichnung erscheint.
 
 Das Toolkit führt dabei folgende Änderungen aus:
 
@@ -34,8 +35,9 @@ Das Toolkit führt dabei folgende Änderungen aus:
 - Es ergänzt einen neuen XML-Eintrag mit eindeutiger `uniqueId`.
 - Es ergänzt bei Bedarf die Mod-Abhängigkeit in der `modDesc.xml`.
 - Es erstellt eine temporäre Vorschau und wählt den neuen Eintrag aus.
+- Bei einem Mod-Stall schreibt es die gewählte Stallzaunvariante in derselben atomaren XML-Transaktion und lädt die eingebettete Stallzaunvorschau direkt mit.
 
-Wird eine Fence-Definition ausgewählt, entsteht statt eines normalen Gebäude-Placeables ein neuer Zaun mit einem ersten 2 m langen Segment am Kamera-/Terrain-Spawnpunkt.
+Wird eine Fence-Definition ausgewählt, entsteht statt eines normalen Gebäude-Placeables ein neuer Zaun am Kamera-/Terrain-Spawnpunkt. Die Länge des ersten Segments entspricht der ersten normalen `panel#length` der gewählten Fence-XML; sie ist nicht fest auf `2 m` gesetzt.
 
 ## Positionieren und speichern
 
@@ -48,7 +50,7 @@ Für mehrere gleichzeitig bearbeitete Placeables kannst Du stattdessen **Save Al
 
 ## Wichtige Einschränkung
 
-Beim Hinzufügen über **Add Mod Placeable** gibt es keine Konfigurationsauswahl wie beim Platzieren im Spiel. Das Toolkit verwendet die Grundkonfiguration der gewählten Placeable-XML.
+Beim Hinzufügen über **Add Mod Placeable** gibt es ausser der dokumentierten Stallzaunwahl keine Konfigurationsauswahl wie beim Platzieren im Spiel. Das Toolkit verwendet die Grundkonfiguration der gewählten Placeable-XML.
 
 Soll eine im Spiel gewählte Konfiguration übernommen werden, platziere das Placeable im Spiel und verwende danach den Workflow [Placeables aus einem Savegame importieren](ImportSavegamePlaceables.md).
 

@@ -458,7 +458,9 @@ function ModPlaceableToolkit.newHeadless()
     initializeToolkitState(self, true)
 
     self:loadSettings()
-    self:configureDialogPosition()
+    -- Headless contexts must not replace the global dialog callbacks of the
+    -- active Toolkit window. Otherwise a later dialog movement can persist
+    -- temporary test settings after the test settings path was restored.
     self:autoDetectPlaceablesConfigFilename()
     self:loadPlaceablesCache()
 
@@ -926,9 +928,10 @@ function ModPlaceableToolkit:addFenceFromCatalogFromUI()
             end
             local dependencySummary = result.dependencySummary or {}
             self:setUIStatus(string.format(
-                "Inserted fence %s from %s with initial 2 m section; backup: %s; dependencies added: %d",
+                "Inserted fence %s from %s with initial %.3f m panel; backup: %s; dependencies added: %d",
                 tostring(fence.fenceName),
                 tostring(fence.origin),
+                result.initialFenceLength,
                 tostring(result.backupFilename),
                 dependencySummary.added or 0
             ))
@@ -973,6 +976,47 @@ end
 function ModPlaceableToolkit:runReadOnlyValidation()
     local cacheLoaded = self:loadPlaceablesCache()
     local result = MPTValidation.scan(self)
+    local husbandryFenceAnchorRepairs, husbandryFenceAnchorIssues = {}, {}
+    if cacheLoaded then
+        husbandryFenceAnchorRepairs, husbandryFenceAnchorIssues = self:scanHusbandryFenceAnchors()
+    end
+    result.husbandryFenceAnchorRepairs = husbandryFenceAnchorRepairs
+    for _, issue in ipairs(husbandryFenceAnchorIssues) do
+        table.insert(result.issues, issue)
+        result.errors = result.errors + 1
+    end
+    for _, repair in ipairs(husbandryFenceAnchorRepairs) do
+        if repair.startMismatch then
+            table.insert(result.issues, {
+                severity = "warning",
+                code = "HUSBANDRY_FENCE_START_MISMATCH",
+                message = string.format(
+                    "Husbandry fence start differs from the configured building anchor: XML='%s', building='%s'",
+                    tostring(repair.currentStart),
+                    tostring(repair.expectedStart)
+                ),
+                uniqueId = repair.entry.uniqueId,
+                runtimeKey = repair.entry.runtimeKey,
+                entry = repair.entry
+            })
+            result.warnings = result.warnings + 1
+        end
+        if repair.endMismatch then
+            table.insert(result.issues, {
+                severity = "warning",
+                code = "HUSBANDRY_FENCE_END_MISMATCH",
+                message = string.format(
+                    "Husbandry fence end differs from the configured building anchor: XML='%s', building='%s'",
+                    tostring(repair.currentEnd),
+                    tostring(repair.expectedEnd)
+                ),
+                uniqueId = repair.entry.uniqueId,
+                runtimeKey = repair.entry.runtimeKey,
+                entry = repair.entry
+            })
+            result.warnings = result.warnings + 1
+        end
+    end
     self.validationResult = result
     for _, issue in ipairs(result.issues) do
         local message = string.format("[%s] %s%s", issue.code, issue.message, issue.runtimeKey ~= nil and (" | " .. issue.runtimeKey) or "")
@@ -984,8 +1028,10 @@ function ModPlaceableToolkit:runReadOnlyValidation()
         return result
     elseif self:getMissingUniqueIdCount() > 0 then
         self:promptAddMissingUniqueIds(summary .. "\n\n")
-    elseif result.preplacedSynchronization ~= nil then
+    elseif result.preplacedSynchronization ~= nil and not result.preplacedSynchronization.isSynchronized then
         self:promptRepairPreplacedSynchronization(result.preplacedSynchronization)
+    elseif #husbandryFenceAnchorRepairs > 0 then
+        self:promptRepairHusbandryFenceAnchors(husbandryFenceAnchorRepairs)
     end
     return result
 end
@@ -2492,6 +2538,171 @@ local function resolveFencePreviewEditContext(toolkit, entry, auxiliary)
     return wrapper, fenceXml, definition, options, nil
 end
 
+function ModPlaceableToolkit:scanHusbandryFenceAnchors()
+    local repairs = {}
+    local issues = {}
+    local function addResolutionIssue(entry, message)
+        table.insert(issues, {
+            severity = "error",
+            code = "HUSBANDRY_FENCE_ANCHOR_UNRESOLVED",
+            message = tostring(message),
+            uniqueId = entry.uniqueId,
+            runtimeKey = entry.runtimeKey,
+            entry = entry
+        })
+    end
+    for _, entry in ipairs(self.placeablesCache or {}) do
+        local status = entry.status or {}
+        if entry.hasHusbandryFence
+            and #(entry.husbandryFenceSegments or {}) > 0
+            and not status.missingUniqueId
+            and not status.duplicateUniqueId
+            and not status.duplicateUniqueIdIdentity
+            and not status.invalidFenceSegments
+            and entry.sceneNode ~= nil
+            and entityExists(entry.sceneNode) then
+            local context = buildResolverContext(self, entry, nil)
+            local sceneXml = getUserAttribute(entry.sceneNode, "xmlFilename")
+            local definitionEntry = not string.isNilOrWhitespace(sceneXml)
+                and MPTPathResolver.createEntryForSourceFilename(entry, sceneXml)
+                or entry
+            local resolvedPlaceableXml, _, placeableResolveError = MPTPathResolver.resolvePlaceableXml(definitionEntry, context)
+            if resolvedPlaceableXml ~= nil then
+                local placeableDefinition, definitionError = MPTPathResolver.resolvePlaceableDefinition(resolvedPlaceableXml, context)
+                local _, fenceXmlFilename, fenceResolveError = MPTPathResolver.resolveHusbandryFence(resolvedPlaceableXml, context)
+                if placeableDefinition ~= nil and not string.isNilOrWhitespace(fenceXmlFilename) then
+                    local expectedStart, expectedEnd, anchorError = MPTFencePreview.getHusbandryFenceAnchors(
+                        entry.sceneNode,
+                        placeableDefinition,
+                        fenceXmlFilename
+                    )
+                    if expectedStart ~= nil and expectedEnd ~= nil then
+                        local firstSegment = entry.husbandryFenceSegments[1]
+                        local lastSegmentIndex = #entry.husbandryFenceSegments
+                        local lastSegment = entry.husbandryFenceSegments[lastSegmentIndex]
+                        local startMismatch = not MPTFencePreview.topologyPositionsMatch(firstSegment.start, expectedStart)
+                        local endMismatch = not MPTFencePreview.topologyPositionsMatch(lastSegment["end"], expectedEnd)
+                        if startMismatch or endMismatch then
+                            local points = {}
+                            if startMismatch then
+                                table.insert(points, {
+                                    afterSegmentIndex = 1,
+                                    afterXmlPosition = firstSegment.start,
+                                    xmlPosition = firstSegment.start,
+                                    position = expectedStart
+                                })
+                            end
+                            if endMismatch then
+                                table.insert(points, {
+                                    beforeSegmentIndex = lastSegmentIndex,
+                                    beforeXmlPosition = lastSegment["end"],
+                                    xmlPosition = lastSegment["end"],
+                                    position = expectedEnd
+                                })
+                            end
+                            table.insert(repairs, {
+                                entry = entry,
+                                startMismatch = startMismatch,
+                                endMismatch = endMismatch,
+                                currentStart = firstSegment.start,
+                                currentEnd = lastSegment["end"],
+                                expectedStart = expectedStart,
+                                expectedEnd = expectedEnd,
+                                group = {entry = entry, auxiliary = true, points = points}
+                            })
+                        end
+                    else
+                        addResolutionIssue(entry, "Husbandry fence building anchors could not be resolved: " .. tostring(anchorError))
+                    end
+                else
+                    addResolutionIssue(entry, "Husbandry fence definition could not be resolved: " .. tostring(definitionError or fenceResolveError))
+                end
+            else
+                addResolutionIssue(entry, "Husbandry placeable XML could not be resolved: " .. tostring(placeableResolveError))
+            end
+        end
+    end
+    return repairs, issues
+end
+
+function ModPlaceableToolkit:promptRepairHusbandryFenceAnchors(repairs)
+    repairs = repairs or {}
+    if #repairs == 0 then return false end
+    local pointCount = 0
+    local fenceGroups = {}
+    for _, repair in ipairs(repairs) do
+        pointCount = pointCount + #(repair.group.points or {})
+        table.insert(fenceGroups, repair.group)
+    end
+
+    MPTDialog.showYesNo(
+        "Correct husbandry fence anchors?",
+        string.format(
+            "Validation found %d husbandry fence endpoint(s) on %d placeable(s) that do not match the configured building anchors. Correct them now? A backup is created and the affected fence previews are rebuilt.",
+            pointCount,
+            #repairs
+        ),
+        function(yes)
+            if not yes then return end
+            local changes = self:collectUnsavedPreviewChanges()
+            local unsavedCount = #(changes.transforms or {})
+                + #(changes.metadata or {})
+                + (changes.fencePointChangeCount or 0)
+            if unsavedCount > 0 then
+                self:setUIError("Husbandry fence anchor repair cancelled: save or discard the current preview changes, then run Validate Data again")
+                return
+            end
+
+            local saved, result = MPTXmlTransaction.saveChanges(
+                self,
+                self.settings.placeablesConfigFilename,
+                {},
+                fenceGroups,
+                {normalizeTransforms = false}
+            )
+            if not saved then
+                self:setUIError("Husbandry fence anchor repair failed: " .. tostring(result))
+                return
+            end
+
+            local selectedUniqueId = self.selectedPlaceableUniqueId
+            self.syncingSelectionFromToolkit = true
+            clearSelection()
+            self.syncingSelectionFromToolkit = false
+            local affectedEntries = {}
+            for _, repair in ipairs(repairs) do
+                table.insert(affectedEntries, {
+                    uniqueId = repair.entry.uniqueId,
+                    runtimeKey = repair.entry.runtimeKey
+                })
+                MPTPreviewManager.deletePreviewNodesByRuntimeKey(repair.entry.runtimeKey .. ":husbandryFence")
+                self.previewNodesByRuntimeKey[repair.entry.runtimeKey .. ":husbandryFence"] = nil
+            end
+            self:loadPlaceablesCache({suppressUIRefresh = true})
+            local entriesToReload = {}
+            for _, identity in ipairs(affectedEntries) do
+                local entry = not string.isNilOrWhitespace(identity.uniqueId) and self.placeablesByUniqueId[identity.uniqueId] or nil
+                if entry == nil then entry = self.placeablesByRuntimeKey[identity.runtimeKey] end
+                if entry ~= nil then table.insert(entriesToReload, entry) end
+            end
+            self:loadHusbandryFencePreviews(entriesToReload)
+            MPTDebugRenderer.invalidate(self)
+            if self.ui ~= nil then
+                self.ui:refreshWidgets(true, true)
+                if not string.isNilOrWhitespace(selectedUniqueId) then
+                    self.ui:selectPlaceableByUniqueId(selectedUniqueId)
+                end
+            end
+            self:setUIStatus(string.format(
+                "Corrected %d husbandry fence endpoint(s); backup: %s",
+                pointCount,
+                tostring(result.backupFilename)
+            ))
+        end
+    )
+    return true
+end
+
 function ModPlaceableToolkit:closeTemporaryOpenedFenceSections()
     local closedCount = 0
     for _, entry in ipairs(self.placeablesCache or {}) do
@@ -3297,18 +3508,18 @@ function ModPlaceableToolkit:insertNewFenceSeriesFromUI()
         self:setUIError("Fence preview could not be resolved: " .. tostring(resolveError))
         return false
     end
-    local segmentId, segmentError = MPTFencePreview.getDefaultSegmentId(fenceXml)
-    if segmentId == nil then
+    local segmentInfo, segmentError = MPTFencePreview.getDefaultSegmentInfo(fenceXml)
+    if segmentInfo == nil then
         self:setUIError("Fence section insertion failed: " .. tostring(segmentError))
         return false
     end
     local x, y, z = MPTPlaceableCreator.getTerrainSpawnPosition()
     local startPosition = M79Utils.fmtPos(x, y, z)
-    local endPosition = M79Utils.fmtPos(x + 2, y, z)
+    local endPosition = M79Utils.fmtPos(x + segmentInfo.panelLength, y, z)
     local plan, planError = MPTFenceSegmentEditor.analyzeAddSeries(
         self.settings.placeablesConfigFilename,
         entry,
-        segmentId,
+        segmentInfo.id,
         startPosition,
         endPosition
     )
@@ -3365,7 +3576,8 @@ function ModPlaceableToolkit:insertNewFenceSeriesFromUI()
         self:queueScenegraphNodeSelection(newSeries.node)
     end
     self:setUIStatus(string.format(
-        "Inserted new 2 m fence section; %d segment(s); backup: %s",
+        "Inserted new %.3f m fence section; %d segment(s); backup: %s",
+        segmentInfo.panelLength,
         result.segmentCount,
         tostring(result.backupFilename)
     ))
@@ -3811,7 +4023,9 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
     end
     local gates = MPTFenceGateCatalog.collect(self, entry, auxiliary, fenceXml)
     if #gates == 0 then
-        self:setUIError("No compatible fence gates were found; verify the fence sources and configure the Extracted Mods Folder for mod gates")
+        self:setUIError(auxiliary
+            and "The current husbandry-fence design defines no compatible gates; husbandry fences only use gates from their own fence XML"
+            or "No compatible fence gates were found; verify the fence sources and configure the Extracted Mods Folder for mod gates")
         return false
     end
 

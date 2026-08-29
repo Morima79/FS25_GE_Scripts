@@ -815,7 +815,7 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         end
         toolkit:runReadOnlyValidation()
         assertEqual(reloadCount, 1, "Validate Data did not reload the XML cache exactly once")
-        assertEqual(repairPromptCount, 1, "Validate Data did not continue after the successful cache reload")
+        assertEqual(repairPromptCount, 0, "Validate Data prompted a repair for synchronized preplaced data")
     end)
     toolkit.loadPlaceablesCache = originalLoadPlaceablesCache
     MPTValidation.scan = originalValidationScan
@@ -1328,7 +1328,18 @@ function MPTTest:testOptionalBooleanAttributeActions(toolkitClass)
         xmlFile:save()
         xmlFile:delete()
 
+        local dialogState = {
+            offsetX = MPTDialog.offsetX,
+            offsetY = MPTDialog.offsetY,
+            anchorProvider = MPTDialog.anchorProvider,
+            savePositionCallback = MPTDialog.savePositionCallback
+        }
         local actionToolkit = toolkitClass.newHeadless()
+        assertTrue(MPTDialog.offsetX == dialogState.offsetX
+                and MPTDialog.offsetY == dialogState.offsetY
+                and MPTDialog.anchorProvider == dialogState.anchorProvider
+                and MPTDialog.savePositionCallback == dialogState.savePositionCallback,
+            "Headless Toolkit replaced the active dialog position callbacks")
         actionToolkit.settings.placeablesConfigFilename = filename
         actionToolkit.settings.backupFolder = backupFolder
         assertTrue(actionToolkit:loadPlaceablesCache(), "Could not load canBeDeletedOverwrite fixture")
@@ -3659,18 +3670,29 @@ function MPTTest:testParentPlaceableResolution()
     local i3dFilename = base .. "parent.i3d"
     local parentPartFilename = base .. "parentPart.i3d"
     local childPartFilename = base .. "childPart.i3d"
+    local fenceI3dFilename = base .. "husbandryFence.i3d"
+    local fenceFilename = base .. "husbandryFence.xml"
     local parentFilename = base .. "parent.xml"
     local childFilename = base .. "child.xml"
     local cycleAFilename = base .. "cycleA.xml"
     local cycleBFilename = base .. "cycleB.xml"
-    local files = {i3dFilename, parentPartFilename, childPartFilename, parentFilename, childFilename, cycleAFilename, cycleBFilename}
+    local files = {i3dFilename, parentPartFilename, childPartFilename, fenceI3dFilename, fenceFilename, parentFilename, childFilename, cycleAFilename, cycleBFilename}
 
     createTestXml(i3dFilename, "i3D")
     createTestXml(parentPartFilename, "i3D")
     createTestXml(childPartFilename, "i3D")
+    createTestXml(fenceI3dFilename, "i3D")
+    createTestXml(fenceFilename, "placeable", function(xmlFile)
+        xmlFile:setString("placeable.base.filename", "husbandryFence.i3d")
+    end)
     createTestXml(parentFilename, "placeable", function(xmlFile)
         xmlFile:setString("placeable.base.filename", "parent.i3d")
         xmlFile:setString("placeable.dynamicallyLoadedParts.dynamicallyLoadedPart(0)#filename", "parentPart.i3d")
+        xmlFile:setString("placeable.husbandry.fence#xmlFilename", "husbandryFence.xml")
+        xmlFile:setString("placeable.husbandry.fence.sections.section(0)#segmentId", "testPanel")
+        xmlFile:setBool("placeable.husbandry.fence.sections.section(0)#customizable", true)
+        xmlFile:setString("placeable.husbandry.fence.sections.section(0).node(0)#node", "fenceStart")
+        xmlFile:setString("placeable.husbandry.fence.sections.section(0).node(1)#node", "fenceEnd")
     end)
     createTestXml(childFilename, "placeable", function(xmlFile)
         xmlFile:setString("placeable.parentFile#xmlFilename", "parent.xml")
@@ -3702,6 +3724,22 @@ function MPTTest:testParentPlaceableResolution()
         assertEqual(definition.dynamicallyLoadedParts[2].filename, M79Utils.normalizeSlashes(childPartFilename), "Child dynamically loaded part was not resolved")
         assertEqual(definition.dynamicallyLoadedParts[1].index, 0, "Parent dynamically loaded part index differs")
         assertEqual(definition.dynamicallyLoadedParts[2].index, 1, "Child dynamically loaded part index was not normalized")
+        assertTrue(definition.husbandryFence ~= nil, "Child did not inherit the parent husbandry fence")
+        assertEqual(definition.husbandryFence.rawFilename, "husbandryFence.xml", "Inherited husbandry fence filename differs")
+        assertEqual(#definition.husbandryFence.sections, 1, "Inherited husbandry fence section count differs")
+        assertEqual(definition.husbandryFence.sections[1].segmentId, "testPanel", "Inherited husbandry fence segment id differs")
+        assertTrue(definition.husbandryFence.sections[1].customizable, "Inherited customizable husbandry fence flag was lost")
+        assertEqual(#definition.husbandryFence.sections[1].nodes, 2, "Inherited husbandry fence node count differs")
+
+        local fenceDefinition, resolvedFenceFilename, fenceError, fenceConfiguration = MPTPathResolver.resolveHusbandryFence(
+            childFilename,
+            context
+        )
+        assertTrue(fenceDefinition ~= nil, "Inherited husbandry fence XML was not resolved: " .. tostring(fenceError))
+        assertEqual(resolvedFenceFilename, M79Utils.normalizeSlashes(fenceFilename), "Inherited husbandry fence path differs")
+        assertTrue(fenceConfiguration == definition.husbandryFence
+                or fenceConfiguration.rawFilename == definition.husbandryFence.rawFilename,
+            "Resolved husbandry fence configuration differs from the inherited definition")
 
         local cycleDefinition, cycleError = MPTPathResolver.resolvePlaceableDefinition(cycleAFilename, context)
         assertTrue(cycleDefinition == nil, "Parent cycle unexpectedly resolved")
@@ -4024,6 +4062,11 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertTrue(preplacedLabel:find("(unnamed)", 1, true) == nil, "Tree label did not use the XML filename as name fallback")
     assertTrue(preplacedLabel:find("| preplaced |", 1, true) ~= nil, "Tree label did not use the XML basename as name fallback")
     assertTrue(preplacedLabel:find("preplaced_test_uniqueId", 1, true) == nil, "Preplaced tree label still contains the unique ID")
+    assertEqual(
+        M79Utils.getPlaceableDisplayName({xmlFilename = "$moddir$FS25_Test/xml/cowBarnLarge.xml"}),
+        "cowBarnLarge",
+        "Preview attributes did not use xmlFilename as the Scenegraph name fallback"
+    )
 
     local tree = {
         nextId = 1,
@@ -4662,10 +4705,11 @@ function MPTTest:testCreatorTreeRefreshLifecycle()
     local entry = {
         runtimeKey = "placeable:refreshLifecycle",
         uniqueId = "mptRefreshLifecycle",
+        hasHusbandryFence = true,
         status = {previewLoaded = false}
     }
     local cacheLoads, previewRebuilds, previewIndexRefreshes = 0, 0, 0
-    local selections, fallbackTreeRefreshes = 0, 0
+    local selections, fallbackTreeRefreshes, husbandryFenceLoads = 0, 0, 0
     local toolkit = {
         placeablesByUniqueId = {},
         loadPlaceablesCache = function(self, options)
@@ -4680,6 +4724,11 @@ function MPTTest:testCreatorTreeRefreshLifecycle()
             assertEqual(refreshedEntry, entry, "Creator rebuilt the wrong cache entry")
             refreshedEntry.status.previewLoaded = true
             return true, 4711
+        end,
+        loadHusbandryFencePreviews = function(_, entries)
+            husbandryFenceLoads = husbandryFenceLoads + 1
+            assertEqual(entries[1], entry, "Creator loaded the husbandry fence for the wrong entry")
+            return {loaded = 1, existing = 0, failed = 0}
         end,
         refreshPreviewNodeIndex = function()
             previewIndexRefreshes = previewIndexRefreshes + 1
@@ -4703,6 +4752,7 @@ function MPTTest:testCreatorTreeRefreshLifecycle()
     assertEqual(cacheLoads, 1, "Creator reloaded the cache more than once")
     assertEqual(previewRebuilds, 1, "Creator rebuilt the new preview more than once")
     assertEqual(previewIndexRefreshes, 0, "Creator repeated the global preview-index scan")
+    assertEqual(husbandryFenceLoads, 1, "Creator did not load the new mod-stall fence preview")
     assertEqual(selections, 1, "Creator did not perform exactly one final tree selection refresh")
     assertEqual(fallbackTreeRefreshes, 0, "Successful creator path performed a fallback tree refresh")
 
@@ -6276,6 +6326,103 @@ function MPTTest:testIncrementalPreviewLoadState(toolkitClass)
         "Incremental preview load lost the final preplaced-metadata synchronization option")
 end
 
+function MPTTest:testHusbandryFenceCreationModel()
+    local filename = getAppDataPath() .. "mpt_husbandry_fence_creation_test.xml"
+    deleteTestFiles({filename})
+    local xmlFile = XMLFile.create("mptHusbandryFenceCreationTest", filename, "placeable")
+    assertTrue(xmlFile ~= nil, "Could not create the husbandry fence definition fixture")
+    xmlFile:setString("placeable.fence.segment(0)#id", "testPanel")
+    xmlFile:setString("placeable.fence.segment(0)#class", "FenceSegment")
+    xmlFile:setFloat("placeable.fence.segment(0).panels#maxScale", 1.5)
+    xmlFile:setString("placeable.fence.segment(0).panels.panel(0)#node", "panelNode")
+    xmlFile:setFloat("placeable.fence.segment(0).panels.panel(0)#length", 3.6)
+    assertTrue(xmlFile:save() ~= false, "Could not save the husbandry fence definition fixture")
+    xmlFile:delete()
+
+    local root = createTransformGroup("mptHusbandryCreationRoot")
+    local placeable = createTransformGroup("placeable")
+    local i3dRoot = createTransformGroup("husbandryI3d")
+    link(root, placeable)
+    link(placeable, i3dRoot)
+    local startNode = createTransformGroup("fenceStart")
+    local middleNode = createTransformGroup("fenceMiddle")
+    local endNode = createTransformGroup("fenceEnd")
+    link(i3dRoot, startNode)
+    link(i3dRoot, middleNode)
+    link(i3dRoot, endNode)
+    setTranslation(middleNode, 10, 0, 0)
+    setTranslation(endNode, 20, 0, 0)
+    setWorldTranslation(root, 10, 0, 20)
+
+    local definition = {
+        i3dMappings = {
+            fenceStart = "0>0",
+            fenceMiddle = "0>1",
+            fenceEnd = "0>2"
+        },
+        husbandryFence = {
+            sections = {{
+                index = 0,
+                segmentId = "testPanel",
+                customizable = true,
+                isReversed = false,
+                nodes = {"fenceStart", "fenceMiddle", "fenceEnd"}
+            }}
+        }
+    }
+
+    local ok, err = pcall(function()
+        local segmentInfo, segmentError = MPTFencePreview.getDefaultSegmentInfo(filename)
+        assertTrue(segmentInfo ~= nil, "Fence segment metadata was not read: " .. tostring(segmentError))
+        assertEqual(segmentInfo.id, "testPanel", "Fence segment metadata returned the wrong id")
+        assertTrue(math.abs(segmentInfo.panelLength - 3.6) < 0.000001,
+            "Fence segment metadata returned the wrong panel length")
+        assertTrue(math.abs(segmentInfo.minimumLength - 2.4) < 0.000001,
+            "Fence segment metadata returned the wrong minimum length")
+
+        local standardSegments, standardError = MPTFencePreview.buildHusbandryFenceSegments(
+            root,
+            definition,
+            filename,
+            "standard"
+        )
+        assertTrue(standardSegments ~= nil, "Standard husbandry fence was not built: " .. tostring(standardError))
+        assertEqual(#standardSegments, 2, "Standard husbandry fence has the wrong segment count")
+        assertTrue(MPTFencePreview.topologyPositionsMatch(standardSegments[1].start, "10 0 20"),
+            "Standard husbandry fence start does not match the building marker")
+        assertTrue(MPTFencePreview.topologyPositionsMatch(standardSegments[2]["end"], "30 0 20"),
+            "Standard husbandry fence end does not match the building marker")
+
+        local stubSegments, stubError, details = MPTFencePreview.buildHusbandryFenceSegments(
+            root,
+            definition,
+            filename,
+            "stubs"
+        )
+        assertTrue(stubSegments ~= nil, "Husbandry fence start/end pieces were not built: " .. tostring(stubError))
+        assertEqual(#stubSegments, 2, "Husbandry fence start/end mode has the wrong segment count")
+        assertTrue(math.abs(details.minimumLength - 2.4) < 0.000001,
+            "Husbandry fence start/end mode ignored maxScale")
+        assertTrue(MPTFencePreview.topologyPositionsMatch(stubSegments[1]["end"], "12.4 0 20"),
+            "Start piece does not use the minimum supported panel length")
+        assertTrue(MPTFencePreview.topologyPositionsMatch(stubSegments[2].start, "27.6 0 20"),
+            "End piece does not use the minimum supported panel length")
+
+        local anchorStart, anchorEnd, anchorError = MPTFencePreview.getHusbandryFenceAnchors(
+            root,
+            definition,
+            filename
+        )
+        assertTrue(anchorStart ~= nil and anchorEnd ~= nil, "Husbandry fence anchors were not resolved: " .. tostring(anchorError))
+        assertTrue(MPTFencePreview.topologyPositionsMatch(anchorStart, "10 0 20"), "Resolved start anchor differs")
+        assertTrue(MPTFencePreview.topologyPositionsMatch(anchorEnd, "30 0 20"), "Resolved end anchor differs")
+    end)
+
+    if entityExists(root) then delete(root) end
+    deleteTestFiles({filename})
+    if not ok then error(err, 0) end
+end
+
 function MPTTest:start()
     print("\n[MPT TEST] Starting ModPlaceableToolkit smoke tests")
 
@@ -6391,6 +6538,9 @@ function MPTTest:start()
     end)
     self:run("Fence control-point model and locks", function()
         return self:testFenceControlPointModel(toolkitClass)
+    end)
+    self:run("Husbandry fence anchors and panel-derived creation lengths", function()
+        return self:testHusbandryFenceCreationModel()
     end)
     self:run("Adjacent gates keep separate rigid controls in one fence series", function()
         return self:testAdjacentFenceGates()

@@ -26,8 +26,10 @@ Beide Varianten erstellen ein echtes `preplaced_*`-Objekt. Dies ist keine tempor
 3. Wähle **Add Placeable (Reference)** oder **Add Placeable (Import)**.
 4. Prüfe den im Dialog genannten Scenegraph-Parent und bestätige ihn nur, wenn er korrekt ist.
 5. Wähle die Placeable-XML aus der Map oder dem Basegame.
-6. Warte, bis das neue Objekt erstellt und im Toolkit-Baum ausgewählt wurde.
-7. Speichere die Map im GIANTS Editor.
+6. Warte, bis das neue Objekt im Scenegraph platziert wurde.
+7. Bei einem Stall mit konfiguriertem Zaun wählst Du danach **Standard fence**, **Start/end pieces** oder **Without fence**.
+8. Warte, bis Objekt und gewählte Zaunvariante gespeichert und im Toolkit-Baum ausgewählt wurden.
+9. Speichere die Map im GIANTS Editor.
 
 Ist vor dem Start bereits ein Preplaced-Objekt oder eines seiner Kinder ausgewählt, verwendet das Toolkit dessen direkten Parent und weist im Bestätigungsdialog darauf hin.
 
@@ -41,6 +43,8 @@ Das Toolkit:
 - setzt `boughtWithFarmlandOverwrite="true"`,
 - erstellt vor dem XML-Schreiben ein Backup,
 - ergänzt den passenden `isPreplaced`-Eintrag in der `placeables.xml`.
+
+Bei einem Stall mit `husbandry.fence` verwendet **Standard fence** sämtliche in der Stall-XML konfigurierten Abschnitte und Gebäudeanker. **Start/end pieces** behält feste Abschnitte bei und erzeugt am anpassbaren Zaun nur je ein kurzes Stück am Start- und Endanker. Seine Länge stammt aus der Fence-Definition (`panel#length / panels#maxScale`) und ist deshalb nicht fest auf `2 m` gesetzt. **Without fence** legt den Stall ohne `husbandryFence.fence.segment` an.
 
 Schlägt das Schreiben der XML fehl, entfernt das Toolkit den neu erzeugten Scenegraph-Node wieder.
 

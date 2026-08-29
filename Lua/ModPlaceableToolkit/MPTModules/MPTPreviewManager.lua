@@ -219,6 +219,8 @@ local function getPlaceableI3DRoot(placeableRoot)
     return placeableRoot
 end
 
+MPTPreviewManager.getPlaceableI3DRoot = getPlaceableI3DRoot
+
 local function findDynamicPartHolder(group, partIndex)
     for childIndex = 0, getNumOfChildren(group) - 1 do
         local child = getChildAt(group, childIndex)

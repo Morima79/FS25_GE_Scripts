@@ -134,9 +134,49 @@ Abnahme vom 2026-08-28: T80 wurde vollständig bestanden. Der aktuelle GE-Lauf e
 
 ________________________________________________________________________________
 
+## T81 – Stallzaun-Anker und Zaun beim Hinzufügen
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- Toolkit beziehungsweise GE nach den Lua-Änderungen vollständig neu starten; `Reload XML Data` allein genügt nicht.
+- Je einen Basegame- und Map-Stall mit `husbandry.fence.sections`, sichtbaren Start-/Endmarkern und einer Arbeitskopie der `placeables.xml` bereithalten.
+- Mindestens eine Fence-Definition mit einer Panel-Länge ungleich `2 m` oder einem von `1.3` abweichenden `maxScale` bereithalten.
+
+Prüfschritte:
+
+- [x] `Add Placeable (Reference)` mit einem Stall ausführen und nach der sichtbaren Platzierung `Standard fence` wählen.
+- [x] Prüfen, dass alle konfigurierten festen und anpassbaren Stallzaunabschnitte mit ihren ursprünglichen Segment-IDs in XML und Vorschau vorhanden sind.
+- [x] Den Vorgang mit `Add Placeable (Import)` und `Start/end pieces` wiederholen. Die beiden freien Stücke müssen die aus `panel#length / panels#maxScale` abgeleitete Minimal-Länge besitzen; feste Abschnitte bleiben vollständig.
+- [x] Den Vorgang mit `Without fence` wiederholen. Der Preplaced-Stall wird gespeichert, aber es entsteht kein `husbandryFence.fence.segment`.
+- [x] `Add Mod Placeable` mit einem entpackten Mod-Stall und `Standard fence` wiederholen. Stall und Zaun müssen in derselben XML-Transaktion entstehen, die Stallzaunvorschau muss direkt sichtbar sein und der Scenegraph-Node muss mindestens den XML-Dateinamen statt `(unnamed)` tragen.
+- [x] Bei einem Stallzaun wie `cowFence.xml`, dessen aktuelle Definition kein `FenceGate` enthält, `Insert Gate at Point` ausführen. Die Meldung muss erklären, dass Stallzäune nur Gates ihrer eigenen Fence-XML verwenden; es darf kein fremdes Gate angeboten werden.
+- [x] Einen neuen normalen Zaun über `Insert New Fence` sowie einen weiteren Abschnitt über `Insert New Fence Section` anlegen. Beide Startlängen müssen der ersten normalen `panel#length` der jeweiligen Fence-XML entsprechen und dürfen nicht pauschal `2 m` sein.
+- [x] In einem vorhandenen Stallzaun den ersten `#start`- und letzten `#end`-Wert kontrolliert vom Gebäudeanker wegsetzen, XML neu laden und `Validate Data` ausführen.
+- [x] Prüfen, dass beide Abweichungen getrennt als `HUSBANDRY_FENCE_START_MISMATCH` beziehungsweise `HUSBANDRY_FENCE_END_MISMATCH` gemeldet werden und der Korrekturdialog die betroffenen Punkte zählt.
+- [x] Die Korrektur bestätigen. Backup, Konfliktprüfung und Nachverifikation müssen bestehen; nur die beiden äusseren Koordinaten dürfen sich ändern und die betroffene Stallzaunvorschau wird gezielt neu aufgebaut.
+- [x] Mit einer noch ungespeicherten Preview-Änderung wiederholen. Die Korrektur muss abbrechen und zum Speichern oder Verwerfen auffordern, ohne XML zu schreiben.
+- [x] Einen externen XML-Konflikt zwischen Scan und Korrektur erzeugen. Die Transaktion muss vor dem Überschreiben abbrechen beziehungsweise nach einem Schreibfehler aus dem Backup zurückrollen.
+- [x] Map speichern, `Reload XML Data` ausführen, GE vollständig neu starten und prüfen, dass Stall, Stallzaun, Auswahl und Segmentreihenfolge unverändert wiederhergestellt werden.
+- [x] Den vollständigen Smoke-Test ausführen; erwartet werden neu `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- [x] Den relevanten GE-Logabschnitt auf neue MPT-, Lua-, XML-, I3D- oder Preview-Fehler prüfen.
+
+Erwartetes Ergebnis:
+
+- Stallzäune starten und enden an den in der Stall-XML konfigurierten Gebäudeankern; eindeutige Abweichungen können bestätigt und atomar korrigiert werden.
+- Neu platzierte Ställe erhalten genau die gewählte Zaunvariante. Normale Zaunstarts und kurze Stallzaunstücke verwenden die Grenzen ihrer tatsächlichen Fence-Definition.
+- Unbeteiligte Placeables, Segmente, Vorschauen, Scenegraph-Nodes, Metadaten und Dependencies bleiben unverändert.
+
+Bemerkungen:
+
+Abnahme vom 2026-08-29: Reference mit Standardzaun, Import mit Start-/Endstücken, Ankerkorrektur und Gate-Einfügung bei `fencesFarmLevel03.xml` waren erfolgreich. `Add Mod Placeable` liess im ersten Lauf den konfigurierten Stallzaun aus, der Vorschau-Name fiel auf `(unnamed)` zurück und der Smoke-Test erwartete noch einen Reparaturdialog für bereits synchronisierte Preplaced-Daten. Nach der Korrektur dieser drei Implementierungs-/Fixture-Fehler bestand der abschliessende Smoke-Test nach vollständigem GE-Neustart mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`. `cowFence.xml` definiert kein `FenceGate`, weshalb für `cowBarnSmall` absichtlich kein Gate angeboten wird. Die danach gemeldeten Nacharbeiten an Auswahlwiederherstellung, Terrainhöhe, Validierungsabfrage und Katalog-Fortschritt sind nicht Teil dieser T81-Abnahme.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [ ] Nacharbeit erforderlich
 - Offene Fehler/Tickets:
-- Nächste T-Nummer: T81
+- Nächste T-Nummer: T82
 - Unterschrift/Datum: __________________________________________________________

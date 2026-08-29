@@ -168,7 +168,7 @@ function M79Utils.getPlaceableDisplayName(entry)
         return tostring(name)
     end
 
-    local filename = entry.filename
+    local filename = entry.filename or entry.xmlFilename
     if (filename == nil or string.isNilOrWhitespace(filename)) and entry.sceneNode ~= nil and entityExists(entry.sceneNode) then
         filename = getUserAttribute(entry.sceneNode, "xmlFilename")
     end

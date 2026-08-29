@@ -105,8 +105,8 @@ end
 
 MPTFencePreview.readFenceData = readFenceData
 
-function MPTFencePreview.getDefaultSegmentId(xmlFilename)
-    local xmlFile = XMLFile.load("mptFenceDefaultSegment", xmlFilename)
+function MPTFencePreview.getSegmentInfo(xmlFilename, requestedSegmentId)
+    local xmlFile = XMLFile.load("mptFenceSegmentInfo", xmlFilename)
     if xmlFile == nil then
         return nil, "Could not load fence XML: " .. tostring(xmlFilename)
     end
@@ -116,8 +116,17 @@ function MPTFencePreview.getDefaultSegmentId(xmlFilename)
     while xmlFile:hasProperty(key) do
         local id = xmlFile:getString(key .. "#id")
         local className = xmlFile:getString(key .. "#class") or "FenceSegment"
-        if not isBlank(id) and className ~= "FenceGate" then
-            result = id
+        if not isBlank(id)
+            and className ~= "FenceGate"
+            and (isBlank(requestedSegmentId) or requestedSegmentId == id) then
+            local panelLength = xmlFile:getFloat(key .. ".panels.panel(0)#length") or 2
+            local maxScale = xmlFile:getFloat(key .. ".panels#maxScale") or 1.3
+            result = {
+                id = id,
+                panelLength = panelLength,
+                maxScale = maxScale,
+                minimumLength = maxScale > 0 and panelLength / maxScale or panelLength
+            }
             break
         end
         index = index + 1
@@ -125,9 +134,20 @@ function MPTFencePreview.getDefaultSegmentId(xmlFilename)
     end
     xmlFile:delete()
     if result == nil then
-        return nil, "Fence definition has no normal segment"
+        return nil, isBlank(requestedSegmentId)
+            and "Fence definition has no normal segment"
+            or "Fence definition has no normal segment with id '" .. tostring(requestedSegmentId) .. "'"
     end
     return result, nil
+end
+
+function MPTFencePreview.getDefaultSegmentInfo(xmlFilename)
+    return MPTFencePreview.getSegmentInfo(xmlFilename, nil)
+end
+
+function MPTFencePreview.getDefaultSegmentId(xmlFilename)
+    local info, infoError = MPTFencePreview.getDefaultSegmentInfo(xmlFilename)
+    return info ~= nil and info.id or nil, infoError
 end
 
 local function createFenceCache(i3dFilename, parent)
@@ -238,6 +258,143 @@ local function topologyPositionsMatch(a, b)
     local ax, ay, az = M79Utils.parseVec3(a)
     local bx, by, bz = M79Utils.parseVec3(b)
     return topologyVectorsMatch(ax, ay, az, bx, by, bz)
+end
+
+MPTFencePreview.topologyPositionsMatch = topologyPositionsMatch
+
+local function resolveHusbandryFenceSections(placeableRoot, placeableDefinition)
+    local husbandryFence = placeableDefinition ~= nil and placeableDefinition.husbandryFence or nil
+    if husbandryFence == nil or #(husbandryFence.sections or {}) == 0 then
+        return nil, "Placeable definition has no husbandry fence sections"
+    end
+    local i3dRoot = MPTPreviewManager.getPlaceableI3DRoot(placeableRoot)
+    if i3dRoot == nil or i3dRoot == 0 or not entityExists(i3dRoot) then
+        return nil, "Placeable I3D root is not available"
+    end
+
+    local resolvedSections = {}
+    for _, section in ipairs(husbandryFence.sections) do
+        if isBlank(section.segmentId) then
+            return nil, string.format("Husbandry fence section %d has no segmentId", section.index or (#resolvedSections + 1))
+        end
+        local points = {}
+        for _, nodeName in ipairs(section.nodes or {}) do
+            local node = MPTPathResolver.resolveI3DNode(i3dRoot, nodeName, placeableDefinition.i3dMappings)
+            if node == nil or node == 0 or not entityExists(node) then
+                return nil, string.format("Husbandry fence node '%s' could not be resolved", tostring(nodeName))
+            end
+            local x, y, z = getWorldTranslation(node)
+            table.insert(points, {x = x, y = y, z = z, position = M79Utils.fmtPos(x, y, z)})
+        end
+        if #points < 2 then
+            return nil, string.format("Husbandry fence section %d has fewer than two resolved nodes", section.index or (#resolvedSections + 1))
+        end
+        for pointIndex = 1, #points - 1 do
+            local dx = points[pointIndex + 1].x - points[pointIndex].x
+            local dz = points[pointIndex + 1].z - points[pointIndex].z
+            if dx * dx + dz * dz <= 0.00000001 then
+                return nil, string.format(
+                    "Husbandry fence section %d contains a zero-length horizontal segment",
+                    section.index or (#resolvedSections + 1)
+                )
+            end
+        end
+        table.insert(resolvedSections, {
+            segmentId = section.segmentId,
+            customizable = section.customizable == true,
+            isReversed = section.isReversed == true,
+            points = points
+        })
+    end
+    return resolvedSections, nil
+end
+
+local function appendHusbandrySegment(segments, section, startPoint, endPoint)
+    local startPosition = startPoint.position or M79Utils.fmtPos(startPoint.x, startPoint.y, startPoint.z)
+    local endPosition = endPoint.position or M79Utils.fmtPos(endPoint.x, endPoint.y, endPoint.z)
+    if section.isReversed then
+        startPosition, endPosition = endPosition, startPosition
+    end
+    table.insert(segments, {
+        id = section.segmentId,
+        start = startPosition,
+        ["end"] = endPosition
+    })
+end
+
+local function interpolatePoint(startPoint, endPoint, distanceFromStart)
+    local dx = endPoint.x - startPoint.x
+    local dy = endPoint.y - startPoint.y
+    local dz = endPoint.z - startPoint.z
+    local length = math.sqrt(dx * dx + dz * dz)
+    if length <= 0.000001 then return nil, length end
+    local factor = math.min(1, distanceFromStart / length)
+    return {
+        x = startPoint.x + dx * factor,
+        y = startPoint.y + dy * factor,
+        z = startPoint.z + dz * factor
+    }, length
+end
+
+function MPTFencePreview.buildHusbandryFenceSegments(placeableRoot, placeableDefinition, fenceXmlFilename, mode)
+    mode = mode or "standard"
+    if mode ~= "standard" and mode ~= "stubs" then
+        return nil, "Unsupported husbandry fence creation mode: " .. tostring(mode)
+    end
+    local sections, sectionError = resolveHusbandryFenceSections(placeableRoot, placeableDefinition)
+    if sections == nil then return nil, sectionError end
+
+    local customizableCount = 0
+    for sectionIndex, section in ipairs(sections) do
+        if section.customizable then customizableCount = customizableCount + 1 end
+        if section.customizable and sectionIndex ~= #sections then
+            return nil, "Customizable husbandry fence section must be the last section"
+        end
+    end
+    if mode == "stubs" and customizableCount ~= 1 then
+        return nil, string.format("Start/end pieces require exactly one customizable husbandry fence section; found %d", customizableCount)
+    end
+
+    local segments = {}
+    local minimumLength = nil
+    for _, section in ipairs(sections) do
+        local points = section.points
+        if mode == "standard" or not section.customizable then
+            for pointIndex = 1, #points - 1 do
+                appendHusbandrySegment(segments, section, points[pointIndex], points[pointIndex + 1])
+            end
+        else
+            local segmentInfo, segmentError = MPTFencePreview.getSegmentInfo(fenceXmlFilename, section.segmentId)
+            if segmentInfo == nil then return nil, segmentError end
+            minimumLength = segmentInfo.minimumLength
+            local firstInner, firstLength = interpolatePoint(points[1], points[2], minimumLength)
+            local lastInner, lastLength = interpolatePoint(points[#points], points[#points - 1], minimumLength)
+            if firstInner == nil or lastInner == nil then
+                return nil, "Customizable husbandry fence contains a zero-length boundary segment"
+            end
+            if #points == 2 and firstLength <= minimumLength * 2 + 0.000001 then
+                appendHusbandrySegment(segments, section, points[1], points[2])
+            else
+                appendHusbandrySegment(segments, section, points[1], firstInner)
+                appendHusbandrySegment(segments, section, lastInner, points[#points])
+            end
+        end
+    end
+    if #segments == 0 then
+        return nil, "Husbandry fence definition produced no segments"
+    end
+    return segments, nil, {minimumLength = minimumLength, sections = sections}
+end
+
+function MPTFencePreview.getHusbandryFenceAnchors(placeableRoot, placeableDefinition, fenceXmlFilename)
+    local segments, segmentError = MPTFencePreview.buildHusbandryFenceSegments(
+        placeableRoot,
+        placeableDefinition,
+        fenceXmlFilename,
+        "standard"
+    )
+    if segments == nil then return nil, nil, segmentError end
+    return segments[1].start, segments[#segments]["end"], nil
 end
 
 local function vectorMatches(ax, ay, az, bx, by, bz)

@@ -240,21 +240,19 @@ function MPTPathResolver.resolveHusbandryFence(placeableXmlFilename, context)
         return nil, nil, "Placeable XML filename is empty"
     end
 
-    local xmlId = loadXMLFile("mptHusbandryFence", placeableXmlFilename)
-    if xmlId == nil or xmlId == 0 or not hasXMLProperty(xmlId, "placeable") then
-        if xmlId ~= nil and xmlId ~= 0 then delete(xmlId) end
-        return nil, nil, "Invalid placeable XML: " .. tostring(placeableXmlFilename)
+    local placeableDefinition, placeableError = MPTPathResolver.resolvePlaceableDefinition(placeableXmlFilename, context)
+    if placeableDefinition == nil then
+        return nil, nil, placeableError
     end
-    local rawFenceFilename = getXMLString(xmlId, "placeable.husbandry.fence#xmlFilename")
-    delete(xmlId)
-    if isBlank(rawFenceFilename) then
+    local husbandryFence = placeableDefinition.husbandryFence
+    if husbandryFence == nil or isBlank(husbandryFence.rawFilename) then
         return nil, nil, "Husbandry fence XML is not configured in " .. tostring(placeableXmlFilename)
     end
 
     local fenceContext = {}
     for key, value in pairs(context or {}) do fenceContext[key] = value end
-    fenceContext.relativeBaseDirectory = M79Utils.dirname(placeableXmlFilename)
-    local resolvedFenceXml, _, resolveError = MPTPathResolver.resolveFile(rawFenceFilename, fenceContext)
+    fenceContext.relativeBaseDirectory = M79Utils.dirname(husbandryFence.sourceXmlFilename or placeableXmlFilename)
+    local resolvedFenceXml, _, resolveError = MPTPathResolver.resolveFile(husbandryFence.rawFilename, fenceContext)
     if resolvedFenceXml == nil then
         return nil, nil, resolveError
     end
@@ -263,7 +261,7 @@ function MPTPathResolver.resolveHusbandryFence(placeableXmlFilename, context)
     if definition == nil then
         return nil, nil, definitionError
     end
-    return definition, resolvedFenceXml, nil
+    return definition, resolvedFenceXml, nil, husbandryFence, placeableDefinition
 end
 
 local function readDeletedNodes(xmlId)
@@ -392,6 +390,46 @@ local function readRiceFieldPump(xmlId, xmlFilename, context)
     }
 end
 
+local function readHusbandryFence(xmlId, xmlFilename)
+    local rootKey = "placeable.husbandry.fence"
+    local rawFilename = getXMLString(xmlId, rootKey .. "#xmlFilename")
+    if isBlank(rawFilename) then
+        return nil
+    end
+
+    local sections = {}
+    local sectionIndex = 0
+    local sectionKey = string.format("%s.sections.section(%d)", rootKey, sectionIndex)
+    while hasXMLProperty(xmlId, sectionKey) do
+        local nodes = {}
+        local nodeIndex = 0
+        local nodeKey = string.format("%s.node(%d)", sectionKey, nodeIndex)
+        while hasXMLProperty(xmlId, nodeKey) do
+            local nodeName = getXMLString(xmlId, nodeKey .. "#node")
+            if not isBlank(nodeName) then
+                table.insert(nodes, nodeName)
+            end
+            nodeIndex = nodeIndex + 1
+            nodeKey = string.format("%s.node(%d)", sectionKey, nodeIndex)
+        end
+        table.insert(sections, {
+            index = sectionIndex,
+            segmentId = getXMLString(xmlId, sectionKey .. "#segmentId"),
+            customizable = getXMLBool(xmlId, sectionKey .. "#customizable") == true,
+            isReversed = getXMLBool(xmlId, sectionKey .. "#isReversed") == true,
+            nodes = nodes
+        })
+        sectionIndex = sectionIndex + 1
+        sectionKey = string.format("%s.sections.section(%d)", rootKey, sectionIndex)
+    end
+
+    return {
+        rawFilename = rawFilename,
+        sourceXmlFilename = xmlFilename,
+        sections = sections
+    }
+end
+
 function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
     context = context or {}
     state = state or {visited = {}, depth = 0, chain = {}}
@@ -430,6 +468,7 @@ function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
     local i3dMappings = readI3DMappings(xmlId)
     local dynamicallyLoadedParts = readDynamicallyLoadedParts(xmlId, normalizedXml, context)
     local riceFieldPump = readRiceFieldPump(xmlId, normalizedXml, context)
+    local husbandryFence = readHusbandryFence(xmlId, normalizedXml)
     local rawI3DFilename = getXMLString(xmlId, "placeable.base.filename")
     delete(xmlId)
 
@@ -455,6 +494,9 @@ function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
         appendDynamicallyLoadedParts(definition.dynamicallyLoadedParts, dynamicallyLoadedParts)
         if riceFieldPump ~= nil then
             definition.riceFieldPump = riceFieldPump
+        end
+        if husbandryFence ~= nil then
+            definition.husbandryFence = husbandryFence
         end
         definition.childXmlFilename = normalizedXml
         if not isBlank(displayName) then
@@ -486,6 +528,7 @@ function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
         i3dMappings = i3dMappings,
         dynamicallyLoadedParts = dynamicallyLoadedParts,
         riceFieldPump = riceFieldPump,
+        husbandryFence = husbandryFence,
         inheritanceChain = state.chain
     }
     return definition, nil

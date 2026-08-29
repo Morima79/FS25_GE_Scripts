@@ -201,8 +201,8 @@ Der Reiter **Fence** enthält alle strukturellen Zaunaktionen. Die meisten Aktio
 
 | Aktion | Funktion |
 |---|---|
-| **Insert New Fence** | Fügt einen neuen Zaun aus Basegame-, Map- oder Mod-Definitionen mit einem ersten 2-m-Abschnitt ein. |
-| **Insert New Fence Section** | Fügt dem ausgewählten normalen Zaun einen neuen, unabhängigen 2-m-Zaunabschnitt hinzu. |
+| **Insert New Fence** | Fügt einen neuen Zaun aus Basegame-, Map- oder Mod-Definitionen mit einem ersten Abschnitt in der Panel-Länge der gewählten Fence-XML ein. |
+| **Insert New Fence Section** | Fügt dem ausgewählten normalen Zaun einen neuen, unabhängigen Abschnitt in der Panel-Länge seiner Fence-XML hinzu. |
 | **Insert Segment at Point** | Fügt am ausgewählten bearbeitbaren Fencepoint ein Segment ein. |
 | **Insert Gate at Point** | Ersetzt beziehungsweise ergänzt den Bereich am ausgewählten Fencepoint durch ein ausgewähltes Gate. |
 | **Update Fence Preview** | Übernimmt verschobene Fencepoints beziehungsweise eine Ganzzaun-Verschiebung in das interne Vorschaumodell und baut die betroffene Vorschau neu auf. Die XML bleibt dabei unverändert. |
