@@ -50,6 +50,19 @@ Details: [ManualTestChecklist.md](ManualTestChecklist.md#t81--stallzaun-anker-un
 
 ## Priorität 1 – Bereinigung und technische Nacharbeit
 
+### T82: Stall-Speichern, Terrain und Aktionsfeedback nacharbeiten
+
+- [x] Nach `Save Selected Changes` die Auswahl eines verschobenen oder gedrehten Stallgebäudes über `uniqueId`/`runtimeKey` auf den aktualisierten Stall-Root zurückführen.
+- [x] Stallzaun-Nicht-Gate-Kontrollpunkte nach einer übernommenen Stall-Parent-Bewegung erneut auf Terrainhöhe ausrichten, ohne die XML-Höhendelta-Logik zu umgehen.
+- [x] Vor `Validate Data` ungespeicherte Preview-Änderungen erkennen und Speichern oder Abbruch anbieten.
+- [x] Fence- und Gate-Kataloge über den bestehenden Fortschritts-Task laden.
+- [x] Auswahl, Terrain-Joints, Speichern-Abfrage und beide Katalogdialoge nach vollständigem GE-Neustart im realen Stall-Workflow prüfen.
+- [ ] Abschliessenden Smoke-Test und relevanten GE-Logabschnitt prüfen.
+
+Stand 2026-08-29: Sämtliche manuellen T82-Fälle bestanden. Der Smoke-Test endete mit `43/1/0`; betroffen war nur die neue Phase-5-Assertion, die beim zweiten absichtlich ausgelösten Validierungslauf noch fest `reloadCount == 1` erwartete. Das Fixture ist korrigiert, der GE-Smoke-Nachtest bleibt offen.
+
+Details: [ManualTestChecklist.md](ManualTestChecklist.md#t82--stall-speichern-terrain-und-aktionsfeedback-nacharbeiten)
+
 ### Benutzerattribute der Zaunvorschau bereinigen
 
 - [ ] `mptFenceWholeMoveAllowed` und `mptFencePointEditing` entfernen; beide werden aktuell nur gesetzt.

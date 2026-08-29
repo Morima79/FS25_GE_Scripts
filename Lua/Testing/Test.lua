@@ -790,8 +790,12 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
     local originalSetUIStatus = toolkit.setUIStatus
     local originalGetMissingUniqueIdCount = toolkit.getMissingUniqueIdCount
     local originalPromptRepair = toolkit.promptRepairPreplacedSynchronization
+    local originalCollectUnsavedPreviewChanges = toolkit.collectUnsavedPreviewChanges
+    local originalSaveUnsavedPreviewChanges = toolkit.saveUnsavedPreviewChanges
+    local originalShowYesNo = MPTDialog.showYesNo
     local originalValidationResult = toolkit.validationResult
     local reloadCount = 0
+    local validationScanCount = 0
     local repairPromptCount = 0
     local reloadOk, reloadError = pcall(function()
         toolkit.loadPlaceablesCache = function()
@@ -799,7 +803,8 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
             return true
         end
         MPTValidation.scan = function()
-            assertEqual(reloadCount, 1, "Validate Data scanned before reloading the XML cache")
+            validationScanCount = validationScanCount + 1
+            assertEqual(reloadCount, validationScanCount, "Validate Data scanned before reloading the XML cache")
             return {
                 issues = {},
                 errors = 0,
@@ -816,12 +821,44 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         toolkit:runReadOnlyValidation()
         assertEqual(reloadCount, 1, "Validate Data did not reload the XML cache exactly once")
         assertEqual(repairPromptCount, 0, "Validate Data prompted a repair for synchronized preplaced data")
+
+        local saveCount = 0
+        toolkit.collectUnsavedPreviewChanges = function()
+            return {
+                transforms = {{entry = {runtimeKey = "placeable:validationPrompt"}}},
+                metadata = {},
+                fencePointChangeCount = 0,
+                fenceTransformErrors = {}
+            }
+        end
+        toolkit.saveUnsavedPreviewChanges = function(_, changes, options)
+            saveCount = saveCount + 1
+            assertEqual(#changes.transforms, 1, "Validate Data save prompt lost the unsaved transform")
+            assertTrue(options.suppressUIRefresh == true, "Validate Data save did not suppress the intermediate full UI refresh")
+            return true, {}
+        end
+        MPTDialog.showYesNo = function(title, prompt, callback)
+            assertEqual(title, "Save changes before validating?", "Validate Data used the wrong save-prompt title")
+            assertTrue(prompt:find("No: cancel validation", 1, true) ~= nil, "Validate Data save prompt did not explain the cancel path")
+            callback(true)
+        end
+        toolkit:validateDataFromUI()
+        assertEqual(saveCount, 1, "Validate Data did not save after confirmation")
+        assertEqual(reloadCount, 2, "Validate Data did not reload after the confirmed save")
+
+        MPTDialog.showYesNo = function(_, _, callback) callback(false) end
+        toolkit:validateDataFromUI()
+        assertEqual(saveCount, 1, "Validate Data saved after the save prompt was declined")
+        assertEqual(reloadCount, 2, "Validate Data continued after the save prompt was declined")
     end)
     toolkit.loadPlaceablesCache = originalLoadPlaceablesCache
     MPTValidation.scan = originalValidationScan
     toolkit.setUIStatus = originalSetUIStatus
     toolkit.getMissingUniqueIdCount = originalGetMissingUniqueIdCount
     toolkit.promptRepairPreplacedSynchronization = originalPromptRepair
+    toolkit.collectUnsavedPreviewChanges = originalCollectUnsavedPreviewChanges
+    toolkit.saveUnsavedPreviewChanges = originalSaveUnsavedPreviewChanges
+    MPTDialog.showYesNo = originalShowYesNo
     toolkit.validationResult = originalValidationResult
     if not reloadOk then error(reloadError, 0) end
 
@@ -5747,6 +5784,20 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
     wholeFenceEntry.husbandryFenceControlPoints = wholeFenceEntry.fenceControlPoints
     local husbandryStage, husbandryStageError = MPTFencePreview.stageFenceFromScene(wholeFenceEntry, sceneWrapper, true, true)
     assertTrue(husbandryStage ~= nil and husbandryStageError == nil, "Husbandry parent-driven translation was not staged")
+    assertTrue(MPTFencePreview.applyFenceSceneModel(wholeFenceEntry, husbandryStage, true),
+        "Husbandry parent-driven translation was not applied")
+    if getChild(getRootNode(), "terrain") ~= nil and getChild(getRootNode(), "terrain") ~= 0 then
+        assertTrue(math.abs(
+                select(2, getWorldTranslation(points[1].node))
+                - getTerrainHeightAtWorldPos(
+                    getChild(getRootNode(), "terrain"),
+                    select(1, getWorldTranslation(points[1].node)),
+                    0,
+                    select(3, getWorldTranslation(points[1].node))
+                )
+            ) < 0.001,
+            "Husbandry control point was not realigned to terrain after the parent transform")
+    end
     wholeFenceEntry.fenceSegmentChainValid = false
     local rejectedStage, rejectedStageError = MPTFencePreview.stageFenceFromScene(wholeFenceEntry, sceneWrapper, false, true)
     assertTrue(rejectedStage == nil and tostring(rejectedStageError):find("segment coordinates are invalid", 1, true) ~= nil, "Invalid normal-fence coordinates were translated")
@@ -6324,6 +6375,35 @@ function MPTTest:testIncrementalPreviewLoadState(toolkitClass)
     assertEqual(previewIndexRefreshes, 1, "Incremental preview load refreshed its final index more than once")
     assertTrue(finalIndexOptions ~= nil and finalIndexOptions.syncOptionalMetadata == true,
         "Incremental preview load lost the final preplaced-metadata synchronization option")
+
+    local originalRunProgressTask = MPTDialog.runProgressTask
+    local progressOk, progressError = pcall(function()
+        local capturedOptions = nil
+        local catalogTask = {fixture = true}
+        MPTDialog.runProgressTask = function(options)
+            capturedOptions = options
+            return catalogTask, nil
+        end
+        local completedCatalog = nil
+        assertTrue(fixture:loadCatalogWithProgress(
+            "Loading Test Catalog",
+            "Scanning test sources...",
+            function() return {{id = "testCatalogEntry"}} end,
+            function(items) completedCatalog = items end
+        ), "Catalog progress task did not start")
+        assertEqual(fixture.catalogLoadTask, catalogTask, "Catalog progress task was not retained for cancellation")
+        assertTrue(capturedOptions ~= nil and capturedOptions.delayUpdates == 2,
+            "Catalog progress task did not defer scanning until the dialog was visible")
+        local catalogStep = capturedOptions.step()
+        assertTrue(catalogStep.done and catalogStep.completed == 1,
+            "Catalog progress task did not finish its scan step")
+        capturedOptions.onComplete(catalogStep.result)
+        assertTrue(completedCatalog ~= nil and completedCatalog[1].id == "testCatalogEntry",
+            "Catalog progress task lost the collected entries")
+        assertTrue(fixture.catalogLoadTask == nil, "Completed catalog progress task was not cleared")
+    end)
+    MPTDialog.runProgressTask = originalRunProgressTask
+    if not progressOk then error(progressError, 0) end
 end
 
 function MPTTest:testHusbandryFenceCreationModel()

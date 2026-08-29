@@ -684,6 +684,10 @@ function ModPlaceableToolkit:onClose()
         MPTDialog.cancelProgressTask(self.previewLoadTask)
         self.previewLoadTask = nil
     end
+    if self.catalogLoadTask ~= nil then
+        MPTDialog.cancelProgressTask(self.catalogLoadTask)
+        self.catalogLoadTask = nil
+    end
     if not self.skipWindowGeometrySave then
         self:saveWindowGeometry()
     end
@@ -906,47 +910,83 @@ function ModPlaceableToolkit:addModPlaceableFromUI()
     return MPTPlaceableCreator.addModPlaceableFromUI(self)
 end
 
-function ModPlaceableToolkit:addFenceFromCatalogFromUI()
-    local fences = MPTFenceCatalog.collect(self)
-    if #fences == 0 then
-        self:setUIError("No Basegame, map or extracted-mod fences were found; verify the map sources or configure the Extracted Mods Folder")
+function ModPlaceableToolkit:loadCatalogWithProgress(title, text, collector, onComplete)
+    local task, taskError = MPTDialog.runProgressTask({
+        title = title,
+        total = 1,
+        text = text,
+        delayUpdates = 2,
+        step = function()
+            return {
+                completed = 1,
+                done = true,
+                text = "Catalog loaded",
+                result = collector()
+            }
+        end,
+        onComplete = function(items)
+            self.catalogLoadTask = nil
+            onComplete(items or {})
+        end,
+        onError = function(message)
+            self.catalogLoadTask = nil
+            self:setUIError(tostring(title) .. " failed: " .. tostring(message))
+        end
+    })
+    if task == nil then
+        self:setUIError(tostring(title) .. " failed: " .. tostring(taskError))
         return false
     end
-    MPTDialog.showChoice(
-        "Insert New Fence",
-        "Select a fence. The list includes Basegame, map and extracted-mod fences.",
-        fences,
-        function(fence)
-            if fence == nil then
-                self:setUIStatus("Fence insertion cancelled")
-                return
-            end
-            local inserted, result = MPTPlaceableCreator.addFenceFromCatalog(self, fence)
-            if not inserted then
-                self:setUIError("Fence insertion failed: " .. tostring(result))
-                return
-            end
-            local dependencySummary = result.dependencySummary or {}
-            self:setUIStatus(string.format(
-                "Inserted fence %s from %s with initial %.3f m panel; backup: %s; dependencies added: %d",
-                tostring(fence.fenceName),
-                tostring(fence.origin),
-                result.initialFenceLength,
-                tostring(result.backupFilename),
-                dependencySummary.added or 0
-            ))
-            print(string.format(
-                "[MPT] inserted fence '%s' from %s as '%s'; backup: %s",
-                tostring(fence.fenceName),
-                tostring(fence.origin),
-                tostring(result.uniqueId),
-                tostring(result.backupFilename)
-            ))
-        end,
-        "Insert",
-        "Cancel"
-    )
+    self.catalogLoadTask = task
     return true
+end
+
+function ModPlaceableToolkit:addFenceFromCatalogFromUI()
+    return self:loadCatalogWithProgress(
+        "Loading Fence Catalog",
+        "Scanning Basegame, map and extracted-mod fences...",
+        function() return MPTFenceCatalog.collect(self) end,
+        function(fences)
+            if #fences == 0 then
+                self:setUIError("No Basegame, map or extracted-mod fences were found; verify the map sources or configure the Extracted Mods Folder")
+                return
+            end
+            MPTDialog.showChoice(
+                "Insert New Fence",
+                "Select a fence. The list includes Basegame, map and extracted-mod fences.",
+                fences,
+                function(fence)
+                    if fence == nil then
+                        self:setUIStatus("Fence insertion cancelled")
+                        return
+                    end
+                    local inserted, result = MPTPlaceableCreator.addFenceFromCatalog(self, fence)
+                    if not inserted then
+                        self:setUIError("Fence insertion failed: " .. tostring(result))
+                        return
+                    end
+                    local dependencySummary = result.dependencySummary or {}
+                    self:setUIStatus(string.format(
+                        "Inserted fence %s from %s with initial %.3f m panel; backup: %s; dependencies added: %d",
+                        tostring(fence.fenceName),
+                        tostring(fence.origin),
+                        result.initialFenceLength,
+                        tostring(result.backupFilename),
+                        dependencySummary.added or 0
+                    ))
+                    print(string.format(
+                        "[MPT] inserted fence '%s' from %s as '%s'; backup: %s",
+                        tostring(fence.fenceName),
+                        tostring(fence.origin),
+                        tostring(result.uniqueId),
+                        tostring(result.backupFilename)
+                    ))
+                end,
+                "Insert",
+                "Cancel"
+            )
+        end
+    )
 end
 
 function ModPlaceableToolkit:addReferencedPlaceableFromUI()
@@ -1034,6 +1074,36 @@ function ModPlaceableToolkit:runReadOnlyValidation()
         self:promptRepairHusbandryFenceAnchors(husbandryFenceAnchorRepairs)
     end
     return result
+end
+
+function ModPlaceableToolkit:validateDataFromUI()
+    local changes = self:collectUnsavedPreviewChanges()
+    local changeCount = #changes.transforms + #changes.metadata + changes.fencePointChangeCount
+    if changeCount == 0 and #(changes.fenceTransformErrors or {}) == 0 then
+        return self:runReadOnlyValidation()
+    end
+    MPTDialog.showYesNo(
+        "Save changes before validating?",
+        string.format(
+            "Save %d changed placeable transform(s), %d changed metadata set(s) and %d changed fence point(s) before Validate Data reloads the XML?\n\nYes: save and validate. No: cancel validation.",
+            #changes.transforms,
+            #changes.metadata,
+            changes.fencePointChangeCount
+        ),
+        function(saveChanges)
+            if not saveChanges then
+                self:setUIStatus("Validation cancelled; preview changes remain unsaved")
+                return
+            end
+            local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {suppressUIRefresh = true})
+            if not saved then
+                self:setUIError("Validation cancelled: " .. tostring(saveResult))
+                return
+            end
+            self:runReadOnlyValidation()
+        end
+    )
+    return true
 end
 
 function ModPlaceableToolkit:repairPreplacedSceneXmlEntry(sceneEntry)
@@ -2907,6 +2977,37 @@ local function captureFenceSaveSelection(toolkit)
     return selection
 end
 
+local function capturePlaceableRootSaveSelection(toolkit, entry, selectedNode)
+    if entry == nil or selectedNode == nil or selectedNode == 0 or not entityExists(selectedNode) then
+        return nil
+    end
+    local placeableNode = entry.isPreplaced and entry.sceneNode
+        or (toolkit.previewNodesByRuntimeKey ~= nil and toolkit.previewNodesByRuntimeKey[entry.runtimeKey] or nil)
+    if placeableNode == nil or placeableNode == 0 or selectedNode ~= placeableNode then
+        return nil
+    end
+    return {
+        uniqueId = entry.uniqueId,
+        runtimeKey = entry.runtimeKey
+    }
+end
+
+local function restorePlaceableRootSaveSelection(toolkit, selection)
+    if selection == nil then return false end
+    local entry = toolkit.placeablesByUniqueId ~= nil and not string.isNilOrWhitespace(selection.uniqueId)
+        and toolkit.placeablesByUniqueId[selection.uniqueId]
+        or nil
+    entry = entry or (toolkit.placeablesByRuntimeKey ~= nil and toolkit.placeablesByRuntimeKey[selection.runtimeKey] or nil)
+    if entry == nil then return false end
+    local node = entry.isPreplaced and entry.sceneNode
+        or (toolkit.previewNodesByRuntimeKey ~= nil and toolkit.previewNodesByRuntimeKey[entry.runtimeKey] or nil)
+    if node == nil or node == 0 or not entityExists(node) then return false end
+    if toolkit.ui ~= nil then toolkit.ui:selectFromScenegraph(entry.runtimeKey) end
+    toolkit:selectScenegraphNodeFromUI(node)
+    toolkit:queueScenegraphNodeSelection(node)
+    return true
+end
+
 local function restoreFenceSaveSelection(toolkit, selection)
     if selection == nil then return false end
     local entry = toolkit.placeablesByUniqueId ~= nil and not string.isNilOrWhitespace(selection.entryUniqueId)
@@ -4021,18 +4122,18 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
         self:setUIError("Fence gate catalog could not resolve the selected fence: " .. tostring(resolveError))
         return false
     end
-    local gates = MPTFenceGateCatalog.collect(self, entry, auxiliary, fenceXml)
-    if #gates == 0 then
-        self:setUIError(auxiliary
-            and "The current husbandry-fence design defines no compatible gates; husbandry fences only use gates from their own fence XML"
-            or "No compatible fence gates were found; verify the fence sources and configure the Extracted Mods Folder for mod gates")
-        return false
-    end
+    local function showGateCatalog(gates)
+        if #gates == 0 then
+            self:setUIError(auxiliary
+                and "The current husbandry-fence design defines no compatible gates; husbandry fences only use gates from their own fence XML"
+                or "No compatible fence gates were found; verify the fence sources and configure the Extracted Mods Folder for mod gates")
+            return
+        end
 
-    local scopeText = auxiliary
-        and "Select a gate from the current husbandry-fence design."
-        or "Select a gate. The list includes the current fence, Basegame, map and extracted-mod fences."
-    MPTDialog.showChoice("Insert Gate at Point", scopeText, gates, function(gate)
+        local scopeText = auxiliary
+            and "Select a gate from the current husbandry-fence design."
+            or "Select a gate. The list includes the current fence, Basegame, map and extracted-mod fences."
+        MPTDialog.showChoice("Insert Gate at Point", scopeText, gates, function(gate)
         if gate == nil then
             self:setUIStatus("Gate insertion cancelled")
             return
@@ -4172,8 +4273,16 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
             tostring(result.backupFilename),
             dependencyText
         ))
-    end, "Insert", "Cancel")
-    return true
+        end, "Insert", "Cancel")
+    end
+    return self:loadCatalogWithProgress(
+        "Loading Gate Catalog",
+        auxiliary
+            and "Scanning the current husbandry-fence design..."
+            or "Scanning the current fence, Basegame, map and extracted-mod gates...",
+        function() return MPTFenceGateCatalog.collect(self, entry, auxiliary, fenceXml) end,
+        showGateCatalog
+    )
 end
 
 local function prepareFencePointGroups(toolkit, groups)
@@ -4425,6 +4534,9 @@ function ModPlaceableToolkit:saveSelectedChangesFromUI()
     end
     local entry = self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
     if entry ~= nil and entry.hasHusbandryFence then
+        local placeableSaveSelection = capturePlaceableRootSaveSelection(self, entry, selectedNode)
+        local entryUniqueId = entry.uniqueId
+        local entryRuntimeKey = entry.runtimeKey
         local changes = self:filterUnsavedPreviewChanges(self:collectUnsavedPreviewChanges(), entry)
         if #changes.transforms > 0 or #changes.metadata > 0
             or changes.fencePointChangeCount > 0 or #changes.fenceTransformErrors > 0 then
@@ -4442,10 +4554,14 @@ function ModPlaceableToolkit:saveSelectedChangesFromUI()
                 saveResult.metadata or 0,
                 saveResult.fencePoints or 0
             ))
+            local refreshedEntry = not string.isNilOrWhitespace(entryUniqueId)
+                and self.placeablesByUniqueId[entryUniqueId]
+                or nil
+            refreshedEntry = refreshedEntry or self.placeablesByRuntimeKey[entryRuntimeKey]
             if self.ui ~= nil then
-                local refreshedEntry = self.placeablesByRuntimeKey[entry.runtimeKey]
                 self.ui:refreshEntry(refreshedEntry, refreshedEntry ~= nil and refreshedEntry.hasHusbandryFence)
             end
+            restorePlaceableRootSaveSelection(self, placeableSaveSelection)
             return true
         end
     end

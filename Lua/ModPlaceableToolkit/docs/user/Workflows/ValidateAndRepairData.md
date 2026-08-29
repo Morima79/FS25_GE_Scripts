@@ -7,9 +7,10 @@ Dieser Workflow prüft die `placeables.xml`, die geladenen Vorschauen und die Zu
 ## Validierung ausführen
 
 1. Wähle **Validate Data**.
-2. Warte, bis die aktuelle `placeables.xml` neu in den Cache eingelesen und geprüft wurde.
-3. Prüfe Statuszeile, Dialoge und GE-Konsole.
-4. Entscheide bei jeder angebotenen Reparatur einzeln.
+2. Sind Preview-Änderungen ungespeichert, bestätige zuerst deren atomare Speicherung. Mit **No** wird die Validierung abgebrochen und die Vorschau bleibt unverändert.
+3. Warte, bis die aktuelle `placeables.xml` neu in den Cache eingelesen und geprüft wurde.
+4. Prüfe Statuszeile, Dialoge und GE-Konsole.
+5. Entscheide bei jeder angebotenen Reparatur einzeln.
 
 Vorhandene Preview-Nodes werden für den Scan nicht gelöscht oder neu aufgebaut. Externe XML-Änderungen werden deshalb auch ohne vorheriges **Reload XML Data** berücksichtigt.
 

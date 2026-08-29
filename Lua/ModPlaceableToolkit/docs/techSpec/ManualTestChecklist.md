@@ -99,7 +99,7 @@ ________________________________________________________________________________
 
 ## T80 – Restriktionen und Rückwege
 
-Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
@@ -174,9 +174,40 @@ Abnahme vom 2026-08-29: Reference mit Standardzaun, Import mit Start-/Endstücke
 
 ________________________________________________________________________________
 
+## T82 – Stall-Speichern, Terrain und Aktionsfeedback nacharbeiten
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- Toolkit beziehungsweise GE nach den Lua-Änderungen vollständig neu starten; `Reload XML Data` allein genügt nicht.
+- Einen geladenen Stall mit sichtbarem `husbandryFence`, mindestens einen normalen Zaun und einen Fencepoint für eine Gate-Einfügung bereithalten.
+
+Prüfschritte:
+
+- [x] Das Stallgebäude im Scenegraph auswählen, verschieben und um Y drehen; danach **Save Selected Changes** ausführen. Nach Transaktion, Cache- und Tree-Aktualisierung muss weiterhin der Stall-Root ausgewählt sein, nicht der interne Stallzaun-Root.
+- [x] Direkt nach derselben Stallbewegung prüfen, dass sämtliche Nicht-Gate-Joints des Stallzauns auf der aktuellen Terrainhöhe liegen. Es darf keine manuelle Joint-Bewegung nötig sein; XML-Diff und Geometrie müssen weiterhin dieselbe fachliche Zaunbewegung zeigen.
+- [x] Eine ungespeicherte Placeable- oder Fencepoint-Änderung erzeugen und **Validate Data** ausführen. Mit **Yes** muss das Toolkit zuerst atomar speichern und danach validieren.
+- [x] Den Fall erneut erzeugen und im Speicherdialog **No** wählen. Die Validierung muss abbrechen; Preview und XML bleiben unverändert beziehungsweise ungespeichert.
+- [x] **Insert New Fence** ausführen. Vor dem Choice-Dialog muss **Loading Fence Catalog** sichtbar sein; Abbruch verändert XML und Vorschau nicht.
+- [x] An einem normalen Zaun und an einem Stallzaun **Insert Gate at Point** ausführen. Vor dem Choice- oder Kein-Gate-Ergebnis muss **Loading Gate Catalog** sichtbar sein; Auswahl und Restriktionsmeldungen bleiben korrekt.
+- [x] Map speichern, GE vollständig neu starten und Auswahl-, Terrain- sowie Katalogfälle wiederholen.
+- [ ] Den vollständigen Smoke-Test und den relevanten GE-Logabschnitt auf neue MPT-, Lua-, XML-, I3D- oder Preview-Fehler prüfen.
+
+Erwartetes Ergebnis:
+
+- Der Stall bleibt nach dem Speichern ausgewählt, Stallzaun-Joints folgen dem Terrain und Validierung verliert keine ungespeicherten Änderungen.
+- Fence- und Gate-Quellenscans zeigen den vorhandenen nativen Fortschrittsdialog; es existiert kein paralleler Katalog- oder Speicherpfad.
+
+Bemerkungen:
+
+Teilabnahme vom 2026-08-29: Sämtliche manuellen Auswahl-, Terrain-, Validierungs- und Katalogfälle bestanden nach vollständigem GE-Neustart. Der Smoke-Test endete mit `43 bestanden, 1 fehlgeschlagen, 0 übersprungen`. Der einzige Fehler lag im erweiterten Phase-5-Fixture: Dessen zweiter beabsichtigter Validierungslauf verglich den Reload-Zähler weiterhin fest mit `1` statt mit der laufenden Scan-Nummer. Die Assertion wurde korrigiert; der Smoke-Nachtest ist offen. Im relevanten Log traten keine neuen Lua-Laufzeitfehler auf.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [ ] Nacharbeit erforderlich
 - Offene Fehler/Tickets:
-- Nächste T-Nummer: T82
+- Nächste T-Nummer: T83
 - Unterschrift/Datum: __________________________________________________________

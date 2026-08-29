@@ -4,6 +4,11 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-08-29
 
+- **Tested:** Die manuellen T82-Fälle für Stallauswahl, Terrain-Joints, Validierungsabfrage sowie Fence-/Gate-Katalogfortschritt bestanden nach vollständigem GE-Neustart. Der Smoke-Test endete mit `43 bestanden, 1 fehlgeschlagen, 0 übersprungen`; einzig die neue Phase-5-Assertion erwartete beim zweiten beabsichtigten Validierungslauf noch den ersten Reload-Zählerwert. Das Fixture ist korrigiert, der Smoke-Nachtest bleibt offen, und im relevanten Log traten keine neuen Lua-Laufzeitfehler auf.
+- **Fixed:** Nach `Save Selected Changes` für einen verschobenen oder gedrehten Stall wird der zuvor gewählte Stall-Root wieder im Scenegraph und Toolkit-Baum ausgewählt; der interne Stallzaun-Root übernimmt die Auswahl nicht mehr.
+- **Fixed:** Nicht-Gate-Kontrollpunkte eines Stallzauns werden nach der Übernahme einer Stall-Parent-Translation oder -Y-Rotation erneut auf die aktuelle Terrainhöhe gesetzt. Die gespeicherten XML-Höhendeltas und die bereits korrekte Geometrieprojektion bleiben erhalten.
+- **Changed:** `Validate Data` fragt bei ungespeicherten Preview-Änderungen zuerst nach dem Speichern. Bestätigen speichert atomar und validiert danach; Ablehnen bricht die Validierung ab, ohne die Vorschauänderungen zu verwerfen.
+- **Changed:** Fence- und Gate-Kataloge werden über den bestehenden Fortschritts-Task geladen und zeigen während des Quellen-Scans einen Fortschrittsdialog.
 - **Tested:** T81 wurde im realen GE abgenommen. Reference/Import, die drei Stallzaunvarianten, Ankerkorrektur, Gate-Behandlung, Mod-Stall-Pfad, Reload und vollständiger GE-Neustart bestanden; der abschliessende Smoke-Test endete mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Später gemeldete Nacharbeiten an Auswahlwiederherstellung, Terrainhöhe, Validierungsabfrage und Katalog-Fortschritt sind davon getrennt.
 - **Fixed:** `Add Mod Placeable` bietet bei entpackten Mod-Ställen dieselbe Standard-/Randstück-/Ohne-Zaun-Auswahl wie der Preplaced-Workflow. Die gewählten Segmente werden in der bestehenden atomaren Creator-Transaktion gespeichert und die eingebettete Stallzaunvorschau wird direkt geladen.
 - **Fixed:** Mod-Vorschauen ohne aufgelösten Anzeigenamen verwenden `xmlFilename` als Scenegraph-Namensfallback statt `(unnamed)`.

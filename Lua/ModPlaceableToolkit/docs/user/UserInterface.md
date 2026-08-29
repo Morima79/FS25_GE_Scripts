@@ -158,7 +158,7 @@ Die Gruppen **Data** und **Save** bleiben unabhängig vom aktiven Reiter sichtba
 | Aktion | Funktion |
 |---|---|
 | **Reload XML Data** | Liest die aktive `placeables.xml` neu ein und baut die erforderlichen Vorschauen sowie den Toolkit-Baum neu auf. Ungespeicherte Änderungen werden vorher geprüft. |
-| **Validate Data** | Lädt die XML-Daten für die Prüfung neu und führt zunächst einen nur lesenden Konsistenzscan aus. Mögliche Reparaturen werden getrennt angeboten und benötigen eine eigene Bestätigung. |
+| **Validate Data** | Fragt bei ungespeicherten Preview-Änderungen zuerst nach dem Speichern. Danach lädt es die XML-Daten für die Prüfung neu und führt zunächst einen nur lesenden Konsistenzscan aus. Mögliche Reparaturen werden getrennt angeboten und benötigen eine eigene Bestätigung. |
 | **Clear All Previews** | Entfernt alle temporären Toolkit-Vorschauen. Echte Preplaced-Objekte bleiben erhalten. Bei ungespeicherten Änderungen fragt das Toolkit, ob diese zuvor gespeichert werden sollen. |
 
 ### Save
@@ -201,10 +201,10 @@ Der Reiter **Fence** enthält alle strukturellen Zaunaktionen. Die meisten Aktio
 
 | Aktion | Funktion |
 |---|---|
-| **Insert New Fence** | Fügt einen neuen Zaun aus Basegame-, Map- oder Mod-Definitionen mit einem ersten Abschnitt in der Panel-Länge der gewählten Fence-XML ein. |
+| **Insert New Fence** | Lädt den Basegame-, Map- und Mod-Zaunkatalog mit Fortschrittsanzeige und fügt danach einen neuen Zaun mit einem ersten Abschnitt in der Panel-Länge der gewählten Fence-XML ein. |
 | **Insert New Fence Section** | Fügt dem ausgewählten normalen Zaun einen neuen, unabhängigen Abschnitt in der Panel-Länge seiner Fence-XML hinzu. |
 | **Insert Segment at Point** | Fügt am ausgewählten bearbeitbaren Fencepoint ein Segment ein. |
-| **Insert Gate at Point** | Ersetzt beziehungsweise ergänzt den Bereich am ausgewählten Fencepoint durch ein ausgewähltes Gate. |
+| **Insert Gate at Point** | Lädt den kompatiblen Gate-Katalog mit Fortschrittsanzeige und ersetzt beziehungsweise ergänzt danach den Bereich am ausgewählten Fencepoint durch das gewählte Gate. |
 | **Update Fence Preview** | Übernimmt verschobene Fencepoints beziehungsweise eine Ganzzaun-Verschiebung in das interne Vorschaumodell und baut die betroffene Vorschau neu auf. Die XML bleibt dabei unverändert. |
 | **Reverse Fence Section** | Kehrt die Richtung des ausgewählten Zaunabschnitts um. |
 | **Open/Close Fence at Point** | Öffnet einen geschlossenen Zaunabschnitt am ausgewählten Punkt oder schliesst eine zuvor geöffnete Stelle wieder. |

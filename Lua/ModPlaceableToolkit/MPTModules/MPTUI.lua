@@ -913,7 +913,7 @@ function MPTUI:buildWindow()
 
     addButtonGroup(toolbar, "Data", MPTUI.BUTTON_GROUP_COLORS.data, {
         {label = "Reload XML Data", callback = function() owner:reloadFromUI() end},
-        {label = "Validate Data", callback = function() owner:runReadOnlyValidation() end},
+        {label = "Validate Data", callback = function() owner:validateDataFromUI() end},
         {
             label = "Clear All Previews",
             callback = function() owner:clearTemporaryPreviewNodes(true) end,

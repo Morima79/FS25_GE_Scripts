@@ -149,7 +149,7 @@ Eindeutig über `uniqueId` oder `xmlFilename` zuordenbare Preplaced-Nodes werden
 
 Die Oberfläche zeigt Quellenfilter und einen gemeinsamen Placeable-Tree. Die Aktionsbereiche `Placeables`, `Fence` und `Advanced` teilen sich die zentralen Daten-, Speicher- und Bereinigungsaktionen.
 
-Tree und Scenegraph sind bidirektional synchronisiert. Auswahlzustände werden über fachliche Schlüssel erfasst und nach partiellen oder vollständigen Neuaufbauten wiederhergestellt. Verzögerte Auswahlaufträge dürfen eine spätere Benutzerauswahl nicht überschreiben. Zaununterbäume werden nur für den betroffenen Eintrag neu aufgebaut; globale Refreshes bleiben globalen Strukturänderungen vorbehalten.
+Tree und Scenegraph sind bidirektional synchronisiert. Auswahlzustände werden über fachliche Schlüssel erfasst und nach partiellen oder vollständigen Neuaufbauten wiederhergestellt. Speichert `Save Selected Changes` einen ausgewählten Stall samt eingebettetem Stallzaun, bleibt der Stall-Root über `uniqueId` mit `runtimeKey`-Fallback die Wiederherstellungsidentität; der interne Zaun-Root darf die Auswahl nicht übernehmen. Verzögerte Auswahlaufträge dürfen eine spätere Benutzerauswahl nicht überschreiben. Zaununterbäume werden nur für den betroffenen Eintrag neu aufgebaut; globale Refreshes bleiben globalen Strukturänderungen vorbehalten.
 
 ### UI-Aktualisierung, Dialoge und Meldungen
 

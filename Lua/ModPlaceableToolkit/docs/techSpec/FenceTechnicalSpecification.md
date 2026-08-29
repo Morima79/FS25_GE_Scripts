@@ -23,7 +23,7 @@ Die XML-Validierung prüft, ob Segmentkoordinaten vorhanden und numerisch gülti
 
 ## Kataloge und Erzeugung
 
-`Insert New Fence` liest Basegame-, Map- und extrahierte Mod-Zäune in einen gemeinsamen Katalog. Jede Zeile nennt Herkunft, lokalisierten Anzeigenamen und kurzen XML-Dateinamen. Der Dialog verwendet dieselbe native PNG-/DDS-Storebildvorschau wie der Gate-Katalog. Erst die bestätigte Auswahl startet den atomaren Creator-Pfad; Abbruch oder Schliessen verändert weder XML noch Vorschauen.
+`Insert New Fence` liest Basegame-, Map- und extrahierte Mod-Zäune in einen gemeinsamen Katalog. Fence- und Gate-Scan verwenden denselben generischen Fortschritts-Task wie der Vorschauaufbau; erst nach dessen Abschluss erscheint der jeweilige Choice-Dialog. Jede Zeile nennt Herkunft, lokalisierten Anzeigenamen und kurzen XML-Dateinamen. Der Dialog verwendet dieselbe native PNG-/DDS-Storebildvorschau wie der Gate-Katalog. Erst die bestätigte Auswahl startet den atomaren Creator-Pfad; Abbruch oder Schliessen verändert weder XML noch Vorschauen.
 
 Ein neuer Fence-Katalog-Eintrag erzeugt ein eigenständiges Fence-Placeable mit genau einem Standardsegment am Kamera-/Terrain-Spawnpunkt. Seine Länge stammt aus der ersten normalen `panels.panel(0)#length` der Fence-XML. Backup, Konfliktschutz, `uniqueId`, Dependency-Abgleich, Preview-Neuaufbau und Auswahl folgen den übrigen Creator-Aktionen. Wird beim allgemeinen Add-Workflow eine Fence-Definition gewählt, gilt derselbe Fence-Erstellungspfad. `Insert New Fence Section` bleibt davon getrennt und ergänzt ausschliesslich den bereits ausgewählten normalen Zaun, verwendet aber dieselbe Panel-Metadatenauflösung.
 
@@ -216,7 +216,7 @@ Eine weiterhin angebotene Ganzzaunbewegung des übergeordneten Fence-Roots darf 
 
 ## Terrainprojektion und Geometrie
 
-Die Preview-Geometrie wird aus den fachlichen Segmentseiten aufgebaut und auf die aktuelle Terrainhöhe projiziert. Segmentrahmen, Pole und Debug-Umrandungen verwenden die projizierten Zwischenpunkte; die XML-Koordinaten bleiben bis zum Speichern unverändert. Horizontale Segmente bis zur Nullsegmentgrenze werden nicht als belastbare Richtung verwendet.
+Die Preview-Geometrie wird aus den fachlichen Segmentseiten aufgebaut und auf die aktuelle Terrainhöhe projiziert. Segmentrahmen, Pole und Debug-Umrandungen verwenden die projizierten Zwischenpunkte; die XML-Koordinaten bleiben bis zum Speichern unverändert. Nach einer übernommenen Translation oder Y-Rotation des Stall-Parents werden zusätzlich alle Nicht-Gate-Kontrollpunkt-Nodes erneut auf Terrainhöhe gesetzt und ihre Scenegraph-Ausgangspositionen aktualisiert. Das gespeicherte XML verwendet weiterhin das Delta zur visuellen Ausgangsposition. Horizontale Segmente bis zur Nullsegmentgrenze werden nicht als belastbare Richtung verwendet.
 
 Nach einer Scenegraph-Transformation wartet die automatische Aktualisierung sechs stabile Frames. Erst danach werden serienlokale Punkte in Modellkoordinaten zurückgerechnet, Gate- und Transformregeln geprüft, ein möglicher Snap angewendet und die Geometrie neu aufgebaut. Damit reagiert die Vorschau nicht auf jeden Zwischenzustand des GE-Gizmos.
 

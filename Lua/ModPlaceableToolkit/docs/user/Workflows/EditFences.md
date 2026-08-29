@@ -8,9 +8,10 @@ Dieser Workflow beschreibt das Erstellen, Positionieren und strukturelle Bearbei
 
 1. Öffne den Reiter **Fence**.
 2. Wähle **Insert New Fence**.
-3. Wähle eine Fence-Definition aus Basegame, Map oder einem entpackten Mod.
-4. Das Toolkit erstellt einen neuen Zaun mit einem ersten Segment in der `panel#length` der gewählten Fence-Definition am Kamera-/Terrain-Spawnpunkt.
-5. Positioniere den neuen Zaun oder erweitere ihn an seinen Fencepoints.
+3. Warte, bis der Fortschrittsdialog den Fence-Katalog aus Basegame, Map und entpackten Mods geladen hat.
+4. Wähle eine Fence-Definition.
+5. Das Toolkit erstellt einen neuen Zaun mit einem ersten Segment in der `panel#length` der gewählten Fence-Definition am Kamera-/Terrain-Spawnpunkt.
+6. Positioniere den neuen Zaun oder erweitere ihn an seinen Fencepoints.
 
 Abbrechen oder Schliessen des Auswahldialogs verändert weder XML noch Vorschauen.
 
@@ -45,9 +46,10 @@ Vor strukturellen Änderungen speichert das Toolkit vorhandene Änderungen desse
 
 1. Wähle einen geeigneten Fencepoint.
 2. Wähle **Insert Gate at Point**.
-3. Wähle ein Gate aus dem angebotenen Katalog.
-4. Kontrolliere Breite, Herkunft und Vorschau des Gates.
-5. Bestätige mit **Insert**.
+3. Warte, bis der Fortschrittsdialog die für diesen Zaun kompatiblen Gate-Quellen geladen hat.
+4. Wähle ein Gate aus dem angebotenen Katalog.
+5. Kontrolliere Breite, Herkunft und Vorschau des Gates.
+6. Bestätige mit **Insert**.
 
 Das Segment muss mindestens so lang wie die feste Gate-Breite sein. Ein Gate des aktuellen Fence-Designs wird direkt eingefügt. Ein fremdes Gate wird als eigenes Einsegment-Fence-Placeable angelegt; benötigte Mod-Abhängigkeiten werden ergänzt. Stallzäune bieten nur Gates ihrer eigenen Fence-Definition an.
 

@@ -560,6 +560,30 @@ local function setPointScenePosition(pointNode, x, y, z)
     setUserAttribute(pointNode, "mptFenceScenePosition", UserAttributeType.STRING, formatPreciseVector(x, y, z))
 end
 
+local function alignAuxiliaryControlPointToTerrain(point)
+    if point == nil or point.gateSegmentIndex ~= nil
+        or point.node == nil or point.node == 0 or not entityExists(point.node) then
+        return false
+    end
+    local x, y, z = M79Utils.parseVec3(point.position)
+    if x == nil then return false end
+    local sceneY = resolveTerrainHeight(getTerrainNode(), x, z, y)
+    setWorldTranslation(point.node, x, sceneY, z)
+    local localX, localY, localZ = getTranslation(point.node)
+    setUserAttribute(
+        point.node,
+        "mptFenceExpectedTranslation",
+        UserAttributeType.STRING,
+        M79Utils.fmtPos(localX, localY, localZ)
+    )
+    local pole = getChild(point.node, "pole")
+    if pole ~= nil and pole ~= 0 then
+        setTranslation(pole, 0, 0, 0)
+    end
+    setPointScenePosition(point.node, x, sceneY, z)
+    return true
+end
+
 local function getObservedPointPosition(point)
     local worldX, worldY, worldZ = getWorldTranslation(point.node)
     local sceneX, sceneY, sceneZ = M79Utils.parseVec3(getUserAttribute(point.node, "mptFenceScenePosition"))
@@ -2044,12 +2068,14 @@ function MPTFencePreview.applyFenceSceneModel(entry, staged, auxiliary)
         point.position = stagedPoint.position
         point.wholeFenceMovePending = staged.wholeFenceTransform == true or point.wholeFenceMovePending == true
         if point.node ~= nil and entityExists(point.node) then
-            local localX, localY, localZ = getTranslation(point.node)
-            local worldX, worldY, worldZ = getWorldTranslation(point.node)
             setUserAttribute(point.node, "mptFenceOriginalPosition", UserAttributeType.STRING, point.position)
             setUserAttribute(point.node, "mptFenceWholeMovePending", UserAttributeType.BOOLEAN, point.wholeFenceMovePending)
-            setUserAttribute(point.node, "mptFenceExpectedTranslation", UserAttributeType.STRING, M79Utils.fmtPos(localX, localY, localZ))
-            setPointScenePosition(point.node, worldX, worldY, worldZ)
+            if not auxiliary or not alignAuxiliaryControlPointToTerrain(point) then
+                local localX, localY, localZ = getTranslation(point.node)
+                local worldX, worldY, worldZ = getWorldTranslation(point.node)
+                setUserAttribute(point.node, "mptFenceExpectedTranslation", UserAttributeType.STRING, M79Utils.fmtPos(localX, localY, localZ))
+                setPointScenePosition(point.node, worldX, worldY, worldZ)
+            end
         end
     end
     return true
