@@ -297,7 +297,7 @@ Prüfschritte:
 - [x] Erneut `Reload XML Data` ausführen. Die beiden Gates müssen direkt verbunden sein und weiterhin genau einen gerichteten Zaunabschnitt bilden.
 - [x] Ein Gate über das andere Gate hinweg auf dessen Gegenseite verschieben. Die vollständige Gate-Einheit muss sofort auf ihre letzte gültige Position zurückspringen; die Warnung muss das unzulässige Überqueren des benachbarten Gates eindeutig nennen. Es dürfen weder zusätzliche `Zaunabs. ###` noch Lua- oder `Unknown entity id`-Fehler entstehen. Den Fall direkt verbunden und mit genau einem normalen Segment dazwischen prüfen.
 - [x] Einen bereits aufgeteilten Zustand aus Einsegment-Gate, normalem Segment und weiterem Einsegment-Gate wiederherstellen. Bewegte reziprok eindeutige Ränder müssen innerhalb `0.500 m` nacheinander oder an beiden Panel-Seiten gleichzeitig einrasten; nach dem Speichern und Reload erscheint wieder genau eine gerichtete Serie.
-- [ ] Die Einsegment-Gate-Verbindung mit demselben Zauntyp zusätzlich über zwei Fence-Placeables hinweg prüfen.
+- [x] Die Einsegment-Gate-Verbindung mit demselben Zauntyp zusätzlich über zwei Fence-Placeables hinweg prüfen.
 - [ ] Den Ausgangszustand wiederherstellen und denselben Ablauf mit **Save All Changes** wiederholen.
 - [ ] Map speichern, GE vollständig neu starten und prüfen, dass weiterhin genau ein Zaunabschnitt und genau ein Füllsegment vorhanden sind; kein zweites Füllsegment darf entstehen.
 - [ ] Einen normalen Nicht-Doppel-Gate-Fall sowie ein nur gemeinsam verschobenes Doppel-Gate prüfen. Ohne neu getrennten gemeinsamen Gate-Joint darf kein Segment eingefügt werden.
@@ -321,11 +321,70 @@ Roundtrip-Abnahme vom 2026-08-30: Auseinanderziehen, sichtbares Füllsegment, Sp
 
 Abnahme der Nacharbeit vom 2026-08-30: Die einzeln gespeicherten Gate-/Panel-Serien konnten wieder zu einem gerichteten Zaunabschnitt zusammengesetzt werden. Das anschliessende Überkreuzen wurde korrekt zurückgesetzt; erneutes Zusammenschieben und Auseinanderziehen funktionierten. Der vollständige GE-Smoke-Test bestand mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 
+Erweiterte Abnahme vom 2026-08-30: Ein Einsegment-Gate in einem separaten Fence-Placeable wurde bei demselben Zauntyp erfolgreich mit der normalen Serie zusammengeführt.
+
+________________________________________________________________________________
+
+## T86 – Gate-Auswahl nach Save Selected Changes erhalten
+
+Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- Toolkit beziehungsweise GE nach den Lua-Änderungen vollständig neu starten; `Reload XML Data` allein genügt nicht.
+- Einen normalen Zaun mit mindestens einem vollständigen `gate_###` und einem bewegbaren Gate-Anschluss laden.
+
+Prüfschritte:
+
+- [x] Das vollständige `gate_###` im Scenegraph auswählen und horizontal verschieben.
+- [x] `Save Selected Changes` ausführen.
+- [x] Prüfen, dass nach Cache- und Preview-Neuaufbau wieder das vollständige neu erzeugte `gate_###` im Scenegraph ausgewählt ist.
+- [x] Prüfen, dass im Toolkit-Baum dasselbe Gate und nicht der Fence-Root, eine Serie oder ein einzelner Gate-Punkt ausgewählt ist.
+- [ ] Den Fall nach einer Segment-Neunummerierung und nach einem Fence-Placeable-Merge wiederholen; der aktuelle Gate-Segmentindex muss verwendet werden.
+- [x] Den vollständigen Smoke-Test ausführen und den relevanten GE-Logabschnitt auf neue MPT-, Lua-, XML-, I3D- oder Preview-Fehler prüfen.
+
+Erwartetes Ergebnis:
+
+- `Save Selected Changes` erhält dieselbe vollständige Gate-Auswahl wie `Save All Changes`; Scenegraph und Toolkit-Baum zeigen auf die neu aufgebaute `gate_###`-Einheit.
+
+Bemerkungen:
+
+Teilabnahme vom 2026-08-30: Das vollständige Gate blieb nach `Save Selected Changes` ausgewählt. Der vollständige Smoke-Test endete mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Die gesonderte Auswahlprüfung nach einer tatsächlichen Segment-Neunummerierung beziehungsweise einem Fence-Placeable-Merge bleibt offen.
+
+________________________________________________________________________________
+
+## T87 – Vollständiges Gate nach Joint-Löschung auswählen
+
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- Toolkit beziehungsweise GE nach den Lua-Änderungen vollständig neu starten; `Reload XML Data` allein genügt nicht.
+- Einen Zaun mit zwei Gates und einem löschbaren Joint in deren unmittelbarem Verbindungsbereich laden.
+
+Prüfschritte:
+
+- [x] Den Joint-Punkt zwischen den beiden Gates auswählen und `Delete Segment at Point` ausführen.
+- [x] Prüfen, dass nach dem partiellen Preview-Neuaufbau die vollständige verbleibende `gate_###`-Einheit im Scenegraph ausgewählt ist.
+- [x] Prüfen, dass im Toolkit-Baum dasselbe vollständige Gate und kein interner `gatePoint_###` ausgewählt ist.
+- [x] Backup und XML-Diff prüfen; die Auswahlkorrektur darf keine zusätzliche Struktur- oder Koordinatenänderung verursachen.
+- [x] Den vollständigen Smoke-Test ausführen und den relevanten GE-Logabschnitt auf neue MPT-, Lua-, XML-, I3D- oder Preview-Fehler prüfen.
+
+Erwartetes Ergebnis:
+
+- Jeder Auswahlfallback auf einen Gate-Kontrollpunkt wird nach der Joint-Löschung auf dessen vollständige `gate_###`-Einheit hochgestuft.
+
+Bemerkungen:
+
+Regressionsbefund vom 2026-08-30: Nach dem Löschen eines Joint-Punkts zwischen zwei Gates wurde erneut ein einzelner Gate-Punkt anstatt des vollständigen Gates ausgewählt.
+
+Abschluss vom 2026-08-30: Nach der Korrektur blieb die vollständige Gate-Einheit korrekt ausgewählt. Der vollständige GE-Smoke-Test bestand mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+
 ________________________________________________________________________________
 
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [ ] Nacharbeit erforderlich
 - Offene Fehler/Tickets:
-- Nächste T-Nummer: T86
+- Nächste T-Nummer: T88
 - Unterschrift/Datum: __________________________________________________________

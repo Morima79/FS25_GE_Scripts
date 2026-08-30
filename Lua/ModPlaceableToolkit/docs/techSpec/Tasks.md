@@ -49,9 +49,33 @@ Details: [ManualTestChecklist.md](ManualTestChecklist.md#t79--zwei-passende-fenc
 - [ ] Reale Vorschau, `Save Selected Changes`, `Save All Changes`, XML-Diff, Reload und vollständigen GE-Neustart mit einem Doppel-Gate prüfen.
 - [x] Vollständigen Smoke-Test und relevanten GE-Logabschnitt prüfen.
 
-Stand 2026-08-30: Der reale Roundtrip mit Auseinanderziehen, Füllsegment, Zusammenschieben, Entfernung sowie Reload zurück auf vier Segmente ist bestätigt. Der danach gespeicherte aufgeteilte Schadenszustand liess sich über die kontrollierten Einsegment-Gate-Ränder wieder vollständig zu einer Serie zusammensetzen. Der anschliessende Seitenwechsel wurde auf den letzten gültigen Gate-Stand zurückgesetzt; erneutes Zusammenschieben und Auseinanderziehen funktionierten weiterhin. Der vollständige Smoke-Test bestand mit `44/0/0`. Die umfassende `Save Selected Changes`-/`Save All Changes`-, XML-Diff- und Reload-Matrix bleibt offen.
+Stand 2026-08-30: Der reale Roundtrip mit Auseinanderziehen, Füllsegment, Zusammenschieben, Entfernung sowie Reload zurück auf vier Segmente ist bestätigt. Der danach gespeicherte aufgeteilte Schadenszustand liess sich über die kontrollierten Einsegment-Gate-Ränder wieder vollständig zu einer Serie zusammensetzen. Der anschliessende Seitenwechsel wurde auf den letzten gültigen Gate-Stand zurückgesetzt; erneutes Zusammenschieben und Auseinanderziehen funktionierten weiterhin. Ein Einsegment-Gate in einem separaten Fence-Placeable wurde bei gleichem Zauntyp ebenfalls erfolgreich mit der normalen Serie zusammengeführt. Der vollständige Smoke-Test bestand mit `44/0/0`. Die umfassende `Save Selected Changes`-/`Save All Changes`-, XML-Diff- und Reload-Matrix bleibt offen.
 
 Details: [ManualTestChecklist.md](ManualTestChecklist.md#t85--lücke-zwischen-getrennten-doppel-gates-füllen)
+
+### T86: Gate-Auswahl nach Save Selected Changes erhalten
+
+- [x] Den bestehenden Fence-Auswahl-Snapshot um vollständige `gate_###`-Einheiten und deren Segmentindex ergänzen.
+- [x] Nach dem partiellen Cache- und Preview-Neuaufbau Toolkit-Baum und Scenegraph wieder auf die neu erzeugte Gate-Einheit synchronisieren.
+- [x] Segmentindex-Verschiebungen durch entfernte frühere Segmente und Fence-Placeable-Merges auch auf eine gespeicherte Gate-Auswahl anwenden.
+- [x] Einen isolierten Smoke-Fixture ergänzen, der das alte Gate beim Speichern entfernt und die Auswahl auf dem neu aufgebauten Gate erwartet.
+- [x] `Save Selected Changes` nach vollständigem GE-Neustart an einem verschobenen Gate prüfen und danach den vollständigen Smoke-Test sowie den relevanten Logabschnitt kontrollieren.
+
+Teilabnahme vom 2026-08-30: Das vollständige Gate blieb nach `Save Selected Changes` ausgewählt; der vollständige Smoke-Test bestand mit `44/0/0`. Die gesonderte Auswahlprüfung nach Segment-Neunummerierung beziehungsweise Fence-Placeable-Merge bleibt offen.
+
+Details: [ManualTestChecklist.md](ManualTestChecklist.md#t86--gate-auswahl-nach-save-selected-changes-erhalten)
+
+### T87: Vollständiges Gate nach Joint-Löschung auswählen
+
+- [x] Den normalen Struktur-Edit-Auswahlfallback erkennen, wenn sein wiederhergestellter Punkt zu einem Gate-Segment gehört.
+- [x] Gate-Segmentindex und internen Gate-Punkt zentral auf die vollständige `gate_###`-Einheit mit `mptFenceGateControl` auflösen.
+- [x] Scenegraph- und Toolkit-Auswahl nach dem partiellen Preview-Neuaufbau auf das vollständige Gate statt auf den internen Punkt setzen.
+- [x] Einen Smoke-Fixture für die Hochstufung eines internen Gate-Punkts auf dessen Gate-Parent ergänzen.
+- [x] Nach vollständigem GE-Neustart einen Joint zwischen zwei Gates löschen und Auswahl, Smoke-Test sowie relevanten Logabschnitt prüfen.
+
+Abschluss vom 2026-08-30: Nach der Joint-Löschung blieb die vollständige Gate-Einheit korrekt ausgewählt. Der vollständige GE-Smoke-Test bestand mit `44/0/0`.
+
+Details: [ManualTestChecklist.md](ManualTestChecklist.md#t87--vollständiges-gate-nach-joint-löschung-auswählen)
 
 ### T81: Stallzaun-Anker und Zaun beim Hinzufügen
 

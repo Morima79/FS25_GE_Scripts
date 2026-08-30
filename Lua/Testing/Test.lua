@@ -5626,6 +5626,126 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
     delete(jumpGateNode)
     delete(jumpObjectNode)
 
+    self:testFenceGateSaveSelection(toolkitClass)
+    self:testFenceControlPointModelContinuation(toolkitClass)
+end
+
+function MPTTest:testFenceGateSaveSelection(toolkitClass)
+    local wrapper = createTransformGroup("MPT_SaveSelectedGateWrapper")
+    local selectedGateNode = createTransformGroup("gate_002")
+    link(wrapper, selectedGateNode)
+    setUserAttribute(selectedGateNode, "mptFenceGateControl", UserAttributeType.BOOLEAN, true)
+    setUserAttribute(selectedGateNode, "mptFenceGateSegment", UserAttributeType.INTEGER, 2)
+    MPTPreviewManager.setPreviewAttribute(selectedGateNode, "runtimeKey", "placeable:saveSelectedGate")
+    M79Utils.selectAndRefresh(selectedGateNode)
+
+    local originalSanitizeWrapperTransform = MPTFencePreview.sanitizeWrapperTransform
+    local originalSanitizeSeriesTransforms = MPTFencePreview.sanitizeSeriesTransforms
+    local originalResetControlPointTilts = MPTFencePreview.resetControlPointTilts
+    local originalResetGateTilts = MPTFencePreview.resetGateTilts
+    local originalResetLockedControlPoints = MPTFencePreview.resetLockedControlPoints
+    local originalGetWholeFenceMove = MPTFencePreview.getWholeFenceMove
+    local originalGetPendingXmlPoints = MPTFencePreview.getPendingXmlPoints
+    local originalGetMovedScenePoints = MPTFencePreview.getMovedScenePoints
+    local restoredScenegraphNode = nil
+    local queuedScenegraphNode = nil
+    local restoredTreeRuntimeKey = nil
+    local restoredTreeGateSegmentIndex = nil
+    local saveSelectedGateOk, saveSelectedGateError = pcall(function()
+        MPTFencePreview.sanitizeWrapperTransform = function() return false, nil end
+        MPTFencePreview.sanitizeSeriesTransforms = function() return 0 end
+        MPTFencePreview.resetControlPointTilts = function() return 0 end
+        MPTFencePreview.resetGateTilts = function() return 0 end
+        MPTFencePreview.resetLockedControlPoints = function() return 0 end
+        MPTFencePreview.getWholeFenceMove = function() return nil, nil end
+        MPTFencePreview.getPendingXmlPoints = function() return {{index = 1}} end
+        MPTFencePreview.getMovedScenePoints = function() return {} end
+
+        local entry = {
+            runtimeKey = "placeable:saveSelectedGate",
+            uniqueId = "saveSelectedGate",
+            isFence = true,
+            fenceSegmentChainValid = true,
+            fenceControlPoints = {}
+        }
+        entry.fenceControlPoints.series = {}
+        local context = setmetatable({
+            settings = {},
+            placeablesByRuntimeKey = {[entry.runtimeKey] = entry},
+            placeablesByUniqueId = {[entry.uniqueId] = entry},
+            previewNodesByRuntimeKey = {[entry.runtimeKey] = wrapper}
+        }, {__index = toolkitClass})
+        context.ui = {
+            refreshEntry = function() return true end,
+            selectFromScenegraph = function(_, runtimeKey, _, _, _, gateSegmentIndex)
+                restoredTreeRuntimeKey = runtimeKey
+                restoredTreeGateSegmentIndex = gateSegmentIndex
+                return true
+            end
+        }
+        context.saveFencePointsToXml = function()
+            return true, {
+                saved = 1,
+                backupFilename = "saveSelectedGateBackup.xml",
+                fencePlaceableMerges = {}
+            }
+        end
+        context.loadPlaceablesCache = function(self)
+            delete(selectedGateNode)
+            local rebuiltGateNode = createTransformGroup("gate_002")
+            link(wrapper, rebuiltGateNode)
+            setUserAttribute(rebuiltGateNode, "mptFenceGateControl", UserAttributeType.BOOLEAN, true)
+            setUserAttribute(rebuiltGateNode, "mptFenceGateSegment", UserAttributeType.INTEGER, 2)
+            MPTPreviewManager.setPreviewAttribute(rebuiltGateNode, "runtimeKey", entry.runtimeKey)
+            local refreshedPoints = {
+                {gateSegmentIndex = 2, gateNode = rebuiltGateNode}
+            }
+            refreshedPoints.series = {}
+            local refreshedEntry = {
+                runtimeKey = entry.runtimeKey,
+                uniqueId = entry.uniqueId,
+                isFence = true,
+                fenceControlPoints = refreshedPoints
+            }
+            self.placeablesByRuntimeKey[entry.runtimeKey] = refreshedEntry
+            self.placeablesByUniqueId[entry.uniqueId] = refreshedEntry
+            return true
+        end
+        context.selectScenegraphNodeFromUI = function(_, node)
+            restoredScenegraphNode = node
+            return true
+        end
+        context.queueScenegraphNodeSelection = function(_, node)
+            queuedScenegraphNode = node
+        end
+        context.setUIStatus = function() end
+        context.setUIError = function(_, message) error(message, 0) end
+
+        assertTrue(context:promptSaveSelectedFencePoints(),
+            "Save Selected Changes rejected the selected complete gate")
+        assertTrue(restoredScenegraphNode ~= nil and entityExists(restoredScenegraphNode),
+            "Save Selected Changes did not restore the rebuilt complete gate")
+        assertEqual(queuedScenegraphNode, restoredScenegraphNode,
+            "Save Selected Changes queued a different Scenegraph node")
+        assertEqual(restoredTreeRuntimeKey, entry.runtimeKey,
+            "Save Selected Changes restored the gate below the wrong toolkit entry")
+        assertEqual(restoredTreeGateSegmentIndex, 2,
+            "Save Selected Changes restored the wrong gate segment")
+    end)
+    MPTFencePreview.sanitizeWrapperTransform = originalSanitizeWrapperTransform
+    MPTFencePreview.sanitizeSeriesTransforms = originalSanitizeSeriesTransforms
+    MPTFencePreview.resetControlPointTilts = originalResetControlPointTilts
+    MPTFencePreview.resetGateTilts = originalResetGateTilts
+    MPTFencePreview.resetLockedControlPoints = originalResetLockedControlPoints
+    MPTFencePreview.getWholeFenceMove = originalGetWholeFenceMove
+    MPTFencePreview.getPendingXmlPoints = originalGetPendingXmlPoints
+    MPTFencePreview.getMovedScenePoints = originalGetMovedScenePoints
+    clearSelection()
+    if entityExists(wrapper) then delete(wrapper) end
+    if not saveSelectedGateOk then error(saveSelectedGateError, 0) end
+end
+
+function MPTTest:testFenceControlPointModelContinuation(toolkitClass)
     local selectedUpdateNode = createTransformGroup("MPT_SelectedFencePointUpdate")
     setUserAttribute(selectedUpdateNode, "mptFencePoint", UserAttributeType.BOOLEAN, true)
     setUserAttribute(selectedUpdateNode, "mptFencePointIndex", UserAttributeType.INTEGER, 1)
@@ -5720,6 +5840,26 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
         panel = {class = "FenceSegment"},
         gate = {class = "FenceGate"}
     }
+    do
+        local completeGateNode = createTransformGroup("gate_009")
+        local internalGatePointNode = createTransformGroup("gatePoint_009_joint")
+        link(completeGateNode, internalGatePointNode)
+        setUserAttribute(completeGateNode, "mptFenceGateControl", UserAttributeType.BOOLEAN, true)
+        local fallbackGatePoint = {
+            gateSegmentIndex = 9,
+            node = internalGatePointNode
+        }
+        local resolvedGateSegmentIndex, resolvedGateNode = MPTFencePreview.resolveGateSelection(
+            {fallbackGatePoint},
+            nil,
+            fallbackGatePoint
+        )
+        assertEqual(resolvedGateSegmentIndex, 9,
+            "Gate-point selection fallback returned the wrong gate segment")
+        assertEqual(resolvedGateNode, completeGateNode,
+            "Gate-point selection fallback did not promote the internal point to the complete gate")
+        delete(completeGateNode)
+    end
     local points = MPTFencePreview.buildControlPoints({
         {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
         {id = "panel", start = "2 0 0", ["end"] = "4 0 0"},

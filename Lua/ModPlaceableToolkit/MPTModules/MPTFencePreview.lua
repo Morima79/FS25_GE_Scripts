@@ -1859,6 +1859,30 @@ function MPTFencePreview.findControlPointBySegmentSides(points, beforeSegmentInd
     return sideMatch
 end
 
+function MPTFencePreview.resolveGateSelection(points, gateSegmentIndex, fallbackPoint)
+    gateSegmentIndex = tonumber(gateSegmentIndex)
+        or tonumber(fallbackPoint ~= nil and fallbackPoint.gateSegmentIndex or nil)
+    if gateSegmentIndex == nil then return nil, nil end
+    for _, point in ipairs(points or {}) do
+        if tonumber(point.gateSegmentIndex) == gateSegmentIndex then
+            local gateNode = point.gateNode
+            if gateNode ~= nil and gateNode ~= 0 and entityExists(gateNode)
+                and M79Utils.toBool(getUserAttribute(gateNode, "mptFenceGateControl")) then
+                return gateSegmentIndex, gateNode
+            end
+            local pointNode = point.node
+            if pointNode ~= nil and pointNode ~= 0 and entityExists(pointNode) then
+                local parent = getParent(pointNode)
+                if parent ~= nil and parent ~= 0 and entityExists(parent)
+                    and M79Utils.toBool(getUserAttribute(parent, "mptFenceGateControl")) then
+                    return gateSegmentIndex, parent
+                end
+            end
+        end
+    end
+    return nil, nil
+end
+
 function MPTFencePreview.findGateInsertionPoint(points, gateSegmentIndex)
     gateSegmentIndex = tonumber(gateSegmentIndex)
     if gateSegmentIndex == nil then return nil, nil end
