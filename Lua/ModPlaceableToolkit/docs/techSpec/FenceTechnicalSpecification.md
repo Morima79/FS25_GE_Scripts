@@ -1,6 +1,6 @@
 # Technische Spezifikation – Zaunbearbeitung
 
-Stand: 2026-08-27
+Stand: 2026-08-30
 
 Diese Spezifikation beschreibt das verbindliche Modell für normale `newFence`-Zäune und `husbandryFence`-Stallzäune. Allgemeine Toolkit-Architektur und XML-Transaktionen stehen in [TechnicalSpecification.md](TechnicalSpecification.md); aktuelle Schutzregeln und bewusste Grenzen in [Restrictions.md](Restrictions.md).
 
@@ -279,8 +279,11 @@ Ein Zusammenführungskandidat liegt vor, wenn alle folgenden Bedingungen erfüll
 - die gerichtete Verbindung lautet `end → start`; `start/start` und `end/end` sind ungültig,
 - die Verbindung erzeugt keine Verzweigung oder andere mehrdeutige Zuordnung,
 - der verschobene Randpunkt ist in den für diesen Speichervorgang freigegebenen `options.movedPoints` enthalten,
-- Gate- und Stallzaunregeln bleiben erfüllt. Ein Gate ist nur dann als Randpunkt zulässig, wenn es das erste oder letzte Segment einer mehrsegmentigen Serie desselben Fence-Placeables bildet. Ein Einsegment-Gate, ein enthaltenes beziehungsweise überlagertes Gate oder ein fremdes Gate-Placeable ist kein Kandidat.
+- Gate- und Stallzaunregeln bleiben erfüllt. Ein Gate ist als Randpunkt zulässig, wenn es das erste oder letzte Segment einer mehrsegmentigen Serie bildet. Zusätzlich darf ein eigenständiges Einsegment-Gate über seine natürliche Start- oder Endseite teilnehmen, sofern der Kontakt reziprok eindeutig `end -> start` verläuft und die beteiligten Fence-Placeables dieselbe aufgelöste Fence-XML verwenden. Wird das Einsegment-Gate bewegt, folgen sein Partnerpunkt und der vollständige Gate-Transform translationsgleich. Enthaltene beziehungsweise überlagerte Gates, andere Zaun-Designs und mehrdeutige Kandidaten bleiben ausgeschlossen.
 - Folgen zwei Gates desselben Fence-Placeables direkt aufeinander, bleibt ihr gerichteter `end -> start`-Anschluss Teil derselben Serie. Der gemeinsame logische XML-Joint wird im Scenegraph durch zwei deckungsgleiche gate-lokale Handles dargestellt, damit jedes Gate weiterhin genau zwei eigene Partnerpunkte und einen separaten starren `gate_###`-Transform besitzt.
+- Werden diese beiden zuvor gemeinsamen gate-lokalen Handles durch die tatsächliche Bewegung mindestens eines der beiden Gates getrennt, ergänzt der Speicherpfad genau ein normales Segment vom unveränderten `end` zur verschobenen `start`-Seite. Das neue Segment wird an die XML-Segmentliste angehängt, damit bestehende Segmentindizes und Gate-IDs stabil bleiben; Gate-Koordinaten und Füllsegment werden gemeinsam atomar geprüft, gespeichert und nachverifiziert.
+- Liegt genau ein normales Segment zwischen zwei Gates und wird dieses durch die tatsächliche Bewegung eines der Gates horizontal auf höchstens `0.500 m` verkürzt, rastet die vollständige bewegte Gate-Einheit zuerst exakt am unveränderten Gate-Punkt ein. Gate-Partnerpunkt und äussere Anschlussseite folgen translationsgleich; erst danach entfernt derselbe Speicherpfad das nun vollständig zusammengeschobene Segment. Das gilt auch für bereits vorhandene Segmente und für jede XML-Position. Die Entfernung erfolgt innerhalb derselben atomaren Transaktion; nachfolgende Segment- und Gate-Indizes werden neu zugeordnet, beide Gate-Seiten werden als direkte Verbindung nachverifiziert und die Preview-Topologie vollständig neu aufgebaut. Ausserhalb der Toleranz oder bei ungültiger Gate-Partnerzuordnung bleibt das Segment erhalten.
+- Ein Gate darf die gerichtete Reihenfolge mit dem unmittelbar benachbarten Gate nicht durch einen Seitenwechsel umkehren. Das gilt sowohl für direkt verbundene Gates als auch bei genau einem normalen Segment dazwischen. Überschreitet die bewegte Gate-Seite den benachbarten Gate-Rand um mehr als `0.001 m`, verwirft die Vorschau die vollständige Gate-Bewegung vor jeder Modelländerung, stellt Translation, Y-Rotation, Skalierung und beide Gate-Punkte auf den letzten gültigen Preview-Stand zurück und meldet das überquerte Gate ausdrücklich. Es werden weder Füll-/Entfernungspläne noch neue Serien erzeugt.
 
 Die beiden Randpunkte dürfen zu unterschiedlichen Serien oder zum Start und Ende derselben offenen Serie gehören. Der zweite Fall schliesst den Zaunabschnitt zu einem Ring.
 
@@ -296,6 +299,7 @@ Gehören der gerichtete End- und Startpunkt zu zwei normalen Fence-Placeables, i
 - Cache, Runtime-Keys, Ziel-Preview und Toolkit-Tree werden nach der XML-Neunummerierung neu aufgebaut. Eine Auswahl aus beiden ursprünglichen Placeables wird über Ziel-`uniqueId`, Einfügerichtung und Segmentindex-Versatz auf den gemeinsamen Zaun abgebildet.
 - Ein Placeable darf in einem Speichervorgang nur an einer solchen Zusammenführung teilnehmen. Unabhängige Placeable-Transform-, Metadaten- oder fremde Fence-Änderungen müssen zuerst separat gespeichert werden.
 - Verschiedene Fence-Definitionen, fehlende oder mehrdeutige Identitäten und nicht reziprok eindeutige Kandidaten bleiben getrennt.
+- Ein eigenständiges Einsegment-Gate darf als Quell- oder Ziel-Placeable teilnehmen, wenn es dasselbe Fence-Design verwendet. Bei gleicher Segmentanzahl sorgt die bestehende Gate-Anzahl-Regel dafür, dass das Gate-Placeable erhalten bleibt; die normale Gegenseite wird entsprechend vorangestellt oder angehängt.
 
 Die automatische Vorschau zeigt auch diese Verbindung vor dem XML-Schreibzugriff als exaktes Einschnappen. Bis zum Speichern bleiben jedoch beide Placeables und ihre Vorschauen getrennt; erst die erfolgreiche atomare Transaktion ersetzt sie durch das gemeinsame Ziel-Placeable.
 

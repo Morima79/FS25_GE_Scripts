@@ -2036,6 +2036,64 @@ function MPTTest:testFencePlaceableMerging(toolkit)
             assertEqual(tiePlans[1].sourcePlacement, "prepend", "Gate-rich start-side target did not request prepending")
         end
 
+        do
+            local recoveryEndEntry = {
+                runtimeKey = "placeable:gateRecoveryEnd",
+                uniqueId = "fenceMergeGateRecoveryEnd",
+                filename = targetEntry.filename,
+                isFence = true,
+                resolvedXmlFilename = targetEntry.resolvedXmlFilename,
+                status = {},
+                fenceSegments = {
+                    {id = "panel", start = "0.000 0.000 0.000", ["end"] = "2.000 0.000 0.000"}
+                }
+            }
+            recoveryEndEntry.fenceControlPoints = {
+                {index = 1, editable = true, seriesIndex = 1, afterSegmentIndex = 1, position = "0.000 0.000 0.000", xmlPosition = "0.000 0.000 0.000"},
+                {index = 2, editable = true, seriesIndex = 1, beforeSegmentIndex = 1, position = "2.000 0.000 0.000", xmlPosition = "2.000 0.000 0.000"}
+            }
+            recoveryEndEntry.fenceControlPoints.series = {{index = 1, key = "1", segmentIndices = {1}}}
+            local recoveryGateEntry = {
+                runtimeKey = "placeable:gateRecoveryStart",
+                uniqueId = "fenceMergeGateRecoveryStart",
+                filename = targetEntry.filename,
+                isFence = true,
+                resolvedXmlFilename = targetEntry.resolvedXmlFilename,
+                status = {},
+                fenceSegments = {
+                    {id = "gate", start = "2.100 0.000 0.000", ["end"] = "4.100 0.000 0.000"}
+                }
+            }
+            recoveryGateEntry.fenceControlPoints = {
+                {index = 1, editable = true, seriesIndex = 1, afterSegmentIndex = 1, position = "2.100 0.000 0.000", xmlPosition = "2.200 0.000 0.000", gateSegmentIndex = 1, gatePartnerPointIndex = 2, gateRecoveryBoundary = true, seriesJoinPending = true},
+                {index = 2, editable = true, seriesIndex = 1, beforeSegmentIndex = 1, position = "4.100 0.000 0.000", xmlPosition = "4.200 0.000 0.000", gateSegmentIndex = 1, gatePartnerPointIndex = 1, gateRecoveryBoundary = true}
+            }
+            recoveryGateEntry.fenceControlPoints.series = {{index = 1, key = "1", segmentIndices = {1}}}
+            local recoveryToolkit = {
+                placeablesCache = {recoveryEndEntry, recoveryGateEntry},
+                placeablesByUniqueId = {
+                    fenceMergeGateRecoveryEnd = recoveryEndEntry,
+                    fenceMergeGateRecoveryStart = recoveryGateEntry
+                }
+            }
+            local recoveryPlans, recoveryAmbiguousCount = MPTFencePreview.preparePendingFencePlaceableJoins(
+                recoveryToolkit,
+                {{entry = recoveryGateEntry, auxiliary = false, points = recoveryGateEntry.fenceControlPoints}}
+            )
+            assertEqual(#recoveryPlans, 1,
+                "Moved same-design one-segment gate did not produce a cross-placeable merge plan")
+            assertEqual(recoveryAmbiguousCount, 0,
+                "Unique same-design one-segment gate merge was reported as ambiguous")
+            assertTrue(recoveryPlans[1].targetEntry == recoveryGateEntry,
+                "One-segment gate placeable was not retained by the gate-count tie-break")
+            assertEqual(recoveryPlans[1].sourcePlacement, "prepend",
+                "Normal end-side placeable was not scheduled before the retained one-segment gate")
+            assertEqual(recoveryGateEntry.fenceControlPoints[1].position, "2.000 0.000 0.000",
+                "Cross-placeable one-segment gate start did not snap to the normal end")
+            assertEqual(recoveryGateEntry.fenceControlPoints[2].position, "4.000000000 0.000000000 0.000000000",
+                "Cross-placeable one-segment gate merge changed the rigid gate width")
+        end
+
         local xmlFile = XMLFile.create("mptFencePlaceableMergeFixture", filename, "placeables")
         assertTrue(xmlFile ~= nil, "Could not create fence-placeable merge fixture")
         xmlFile:setString("placeables.placeable(0)#filename", targetEntry.filename)
@@ -2174,6 +2232,39 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         xmlFile:setString(gateBoundaryKey .. ".newFence.segment(2)#id", "panel")
         xmlFile:setString(gateBoundaryKey .. ".newFence.segment(2)#start", "106.000 0.000 0.000")
         xmlFile:setString(gateBoundaryKey .. ".newFence.segment(2)#end", "110.000 0.000 0.000")
+        local adjacentGateKey = "placeables.placeable(5)"
+        xmlFile:setString(adjacentGateKey .. "#uniqueId", "fenceAdjacentGateFill")
+        xmlFile:setString(adjacentGateKey .. "#filename", "$data/placeables/fenceAdjacentGates.xml")
+        xmlFile:setString(adjacentGateKey .. ".newFence.segment(0)#id", "gate")
+        xmlFile:setString(adjacentGateKey .. ".newFence.segment(0)#start", "4.000 0.000 0.000")
+        xmlFile:setString(adjacentGateKey .. ".newFence.segment(0)#end", "6.000 0.000 0.000")
+        xmlFile:setString(adjacentGateKey .. ".newFence.segment(1)#id", "panel")
+        xmlFile:setString(adjacentGateKey .. ".newFence.segment(1)#start", "6.000 0.000 0.000")
+        xmlFile:setString(adjacentGateKey .. ".newFence.segment(1)#end", "8.000 0.000 0.000")
+        xmlFile:setString(adjacentGateKey .. ".newFence.segment(2)#id", "panel")
+        xmlFile:setString(adjacentGateKey .. ".newFence.segment(2)#start", "0.000 0.000 0.000")
+        xmlFile:setString(adjacentGateKey .. ".newFence.segment(2)#end", "2.000 0.000 0.000")
+        xmlFile:setString(adjacentGateKey .. ".newFence.segment(3)#id", "gate")
+        xmlFile:setString(adjacentGateKey .. ".newFence.segment(3)#start", "2.000 0.000 0.000")
+        xmlFile:setString(adjacentGateKey .. ".newFence.segment(3)#end", "4.000 0.000 0.000")
+        local middleGateSegmentKey = "placeables.placeable(6)"
+        xmlFile:setString(middleGateSegmentKey .. "#uniqueId", "fenceMiddleGateSegment")
+        xmlFile:setString(middleGateSegmentKey .. "#filename", "$data/placeables/fenceAdjacentGates.xml")
+        xmlFile:setString(middleGateSegmentKey .. ".newFence.segment(0)#id", "panel")
+        xmlFile:setString(middleGateSegmentKey .. ".newFence.segment(0)#start", "20.000 0.000 0.000")
+        xmlFile:setString(middleGateSegmentKey .. ".newFence.segment(0)#end", "22.000 0.000 0.000")
+        xmlFile:setString(middleGateSegmentKey .. ".newFence.segment(1)#id", "gate")
+        xmlFile:setString(middleGateSegmentKey .. ".newFence.segment(1)#start", "22.000 0.000 0.000")
+        xmlFile:setString(middleGateSegmentKey .. ".newFence.segment(1)#end", "24.000 0.000 0.000")
+        xmlFile:setString(middleGateSegmentKey .. ".newFence.segment(2)#id", "panel")
+        xmlFile:setString(middleGateSegmentKey .. ".newFence.segment(2)#start", "24.000 0.000 0.000")
+        xmlFile:setString(middleGateSegmentKey .. ".newFence.segment(2)#end", "26.000 0.000 0.000")
+        xmlFile:setString(middleGateSegmentKey .. ".newFence.segment(3)#id", "gate")
+        xmlFile:setString(middleGateSegmentKey .. ".newFence.segment(3)#start", "26.000 0.000 0.000")
+        xmlFile:setString(middleGateSegmentKey .. ".newFence.segment(3)#end", "28.000 0.000 0.000")
+        xmlFile:setString(middleGateSegmentKey .. ".newFence.segment(4)#id", "panel")
+        xmlFile:setString(middleGateSegmentKey .. ".newFence.segment(4)#start", "28.000 0.000 0.000")
+        xmlFile:setString(middleGateSegmentKey .. ".newFence.segment(4)#end", "30.000 0.000 0.000")
         xmlFile:save()
         xmlFile:delete()
 
@@ -2239,6 +2330,258 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
             gateBoundaryEntry.runtimeKey,
             {allowOpenEnds = true, allowGatePoints = true}
         )
+
+        local adjacentGateEntry = cache.placeablesCache[6]
+        adjacentGateEntry.fenceControlPoints = MPTFencePreview.buildControlPoints(
+            adjacentGateEntry.fenceSegments,
+            {panel = {class = "FenceSegment"}, gate = {class = "FenceGate"}},
+            adjacentGateEntry.runtimeKey,
+            {allowOpenEnds = true, allowGatePoints = true}
+        )
+        local movedGateStart = nil
+        local movedGateEnd = nil
+        for _, point in ipairs(adjacentGateEntry.fenceControlPoints) do
+            if point.gateSegmentIndex == 1 and point.afterSegmentIndex == 1 then movedGateStart = point end
+            if point.gateSegmentIndex == 1 and point.beforeSegmentIndex == 1 then movedGateEnd = point end
+        end
+        assertTrue(movedGateStart ~= nil and movedGateEnd ~= nil,
+            "Adjacent-gate fixture has no complete movable gate pair")
+        local unchangedAdjacentGateFills, unchangedAdjacentGateFillError = MPTFencePreview.preparePendingAdjacentGateFills(
+            adjacentGateEntry,
+            false,
+            {movedGateStart, movedGateEnd}
+        )
+        assertTrue(unchangedAdjacentGateFills ~= nil,
+            "Unchanged adjacent gates could not be inspected: " .. tostring(unchangedAdjacentGateFillError))
+        assertEqual(#unchangedAdjacentGateFills, 0,
+            "Unchanged adjacent gates prepared an unnecessary fill segment")
+        movedGateStart.position = "5.000 0.000 0.000"
+        movedGateEnd.position = "7.000 0.000 0.000"
+        adjacentGateEntry.fenceSegments[1].start = movedGateStart.position
+        adjacentGateEntry.fenceSegments[1]["end"] = movedGateEnd.position
+        adjacentGateEntry.fenceSegments[2].start = movedGateEnd.position
+        local adjacentGateFills, adjacentGateFillError = MPTFencePreview.preparePendingAdjacentGateFills(
+            adjacentGateEntry,
+            false,
+            {movedGateStart, movedGateEnd}
+        )
+        assertTrue(adjacentGateFills ~= nil,
+            "Separated adjacent gates could not prepare a fill segment: " .. tostring(adjacentGateFillError))
+        assertEqual(#adjacentGateFills, 1, "Separated adjacent gates prepared the wrong fill-segment count")
+        assertEqual(adjacentGateFills[1].segmentId, "panel", "Adjacent-gate gap selected the wrong normal segment")
+        assertEqual(adjacentGateFills[1].start, "4.000 0.000 0.000",
+            "Adjacent-gate fill starts at the wrong gate")
+        assertEqual(adjacentGateFills[1]["end"], "5.000 0.000 0.000",
+            "Adjacent-gate fill ends at the wrong moved gate")
+        adjacentGateFills, adjacentGateFillError = MPTFencePreview.preparePendingAdjacentGateFills(
+            adjacentGateEntry,
+            false,
+            {movedGateStart, movedGateEnd}
+        )
+        assertTrue(adjacentGateFills ~= nil,
+            "Adjacent-gate fill could not be prepared twice: " .. tostring(adjacentGateFillError))
+        assertEqual(#adjacentGateFills, 1,
+            "Repeated adjacent-gate preparation duplicated or lost the fill segment")
+        assertEqual(#adjacentGateEntry.fenceSegments, 5,
+            "Repeated adjacent-gate preparation appended a duplicate fill segment")
+        local adjacentGateSaved, adjacentGateTransaction = MPTXmlTransaction.saveChanges(
+            toolkit,
+            filename,
+            {},
+            {{
+                entry = adjacentGateEntry,
+                auxiliary = false,
+                points = {movedGateStart, movedGateEnd},
+                segmentInsertions = adjacentGateFills
+            }},
+            {}
+        )
+        assertTrue(adjacentGateSaved,
+            "Separated adjacent gates were not saved atomically: " .. tostring(adjacentGateTransaction))
+        assertEqual(adjacentGateTransaction.writeResult.fenceSegments, 1,
+            "Adjacent-gate transaction did not report its inserted segment")
+        assertTrue(fileExists(adjacentGateTransaction.backupFilename),
+            "Adjacent-gate fill transaction created no backup")
+        table.insert(filesToDelete, adjacentGateTransaction.backupFilename)
+        local adjacentGateResultCache, adjacentGateResultLoaded = MPTPlaceablesCache.load(
+            filename,
+            {modExtractFolder = ""}
+        )
+        assertTrue(adjacentGateResultLoaded, "Could not reload the adjacent-gate fill fixture")
+        local adjacentGateResultEntry = adjacentGateResultCache.placeablesCache[6]
+        assertEqual(#adjacentGateResultEntry.fenceSegments, 5,
+            "Adjacent-gate fill did not persist exactly one new segment")
+        adjacentGateResultEntry.fenceControlPoints = MPTFencePreview.buildControlPoints(
+            adjacentGateResultEntry.fenceSegments,
+            {panel = {class = "FenceSegment"}, gate = {class = "FenceGate"}},
+            adjacentGateResultEntry.runtimeKey,
+            {allowOpenEnds = true, allowGatePoints = true}
+        )
+        assertEqual(#adjacentGateResultEntry.fenceControlPoints.series, 1,
+            "Reload split the filled adjacent gates into separate fence sections")
+        assertEqual(table.concat(adjacentGateResultEntry.fenceControlPoints.series[1].segmentIndices, ":"),
+            "3:4:5:1:2", "Reload changed the directed adjacent-gate fill order")
+
+        local collapsedGateStart = nil
+        local collapsedGateEnd = nil
+        for _, point in ipairs(adjacentGateResultEntry.fenceControlPoints) do
+            if point.gateSegmentIndex == 1 and point.afterSegmentIndex == 1 then collapsedGateStart = point end
+            if point.gateSegmentIndex == 1 and point.beforeSegmentIndex == 1 then collapsedGateEnd = point end
+        end
+        assertTrue(collapsedGateStart ~= nil and collapsedGateEnd ~= nil,
+            "Reloaded adjacent-gate fixture has no complete movable gate pair")
+        collapsedGateStart.position = "4.501 0.000 0.000"
+        collapsedGateEnd.position = "6.501 0.000 0.000"
+        adjacentGateResultEntry.fenceSegments[1].start = collapsedGateStart.position
+        adjacentGateResultEntry.fenceSegments[1]["end"] = collapsedGateEnd.position
+        adjacentGateResultEntry.fenceSegments[2].start = collapsedGateEnd.position
+        adjacentGateResultEntry.fenceSegments[5]["end"] = collapsedGateStart.position
+        local distantGateFills, distantGateError, distantGateRemovals =
+            MPTFencePreview.preparePendingAdjacentGateFills(
+                adjacentGateResultEntry,
+                false,
+                {collapsedGateStart, collapsedGateEnd}
+            )
+        assertTrue(distantGateFills ~= nil,
+            "Distant adjacent gates could not be inspected: " .. tostring(distantGateError))
+        assertEqual(#(distantGateRemovals or {}), 0,
+            "A segment outside the 0.500 m gate-snap tolerance was removed")
+        collapsedGateStart.position = "4.018 0.000 0.000"
+        collapsedGateEnd.position = "6.018 0.000 0.000"
+        adjacentGateResultEntry.fenceSegments[1].start = collapsedGateStart.position
+        adjacentGateResultEntry.fenceSegments[1]["end"] = collapsedGateEnd.position
+        adjacentGateResultEntry.fenceSegments[2].start = collapsedGateEnd.position
+        adjacentGateResultEntry.fenceSegments[5]["end"] = collapsedGateStart.position
+        local collapsedGateFills, collapsedGateError, collapsedGateRemovals =
+            MPTFencePreview.preparePendingAdjacentGateFills(
+                adjacentGateResultEntry,
+                false,
+                {collapsedGateStart, collapsedGateEnd}
+            )
+        assertTrue(collapsedGateFills ~= nil,
+            "Collapsed adjacent gates could not be inspected: " .. tostring(collapsedGateError))
+        assertEqual(#collapsedGateFills, 0,
+            "Collapsed adjacent gates prepared a new fill segment")
+        assertEqual(#(collapsedGateRemovals or {}), 1,
+            "Collapsed adjacent gates prepared the wrong removal count")
+        assertEqual(collapsedGateRemovals[1].segmentIndex, 5,
+            "Collapsed adjacent gates selected the wrong normal segment for removal")
+        assertEqual(collapsedGateStart.position, "4.000 0.000 0.000",
+            "Collapsed adjacent gate did not snap exactly to the retained gate endpoint")
+        assertEqual(collapsedGateEnd.position, "6.000000000 0.000000000 0.000000000",
+            "Collapsed adjacent gate did not preserve its rigid width while snapping")
+        assertEqual(adjacentGateResultEntry.fenceSegments[2].start,
+            "6.000000000 0.000000000 0.000000000",
+            "Collapsed adjacent gate did not translate its outer normal connection")
+        local collapsedGateSaved, collapsedGateTransaction = MPTXmlTransaction.saveChanges(
+            toolkit,
+            filename,
+            {},
+            {{
+                entry = adjacentGateResultEntry,
+                auxiliary = false,
+                points = {collapsedGateStart, collapsedGateEnd},
+                segmentRemovals = collapsedGateRemovals
+            }},
+            {}
+        )
+        assertTrue(collapsedGateSaved,
+            "Collapsed adjacent gates were not saved atomically: " .. tostring(collapsedGateTransaction))
+        assertEqual(collapsedGateTransaction.writeResult.removedFenceSegments, 1,
+            "Adjacent-gate transaction did not report its removed segment")
+        assertTrue(fileExists(collapsedGateTransaction.backupFilename),
+            "Adjacent-gate removal transaction created no backup")
+        table.insert(filesToDelete, collapsedGateTransaction.backupFilename)
+        local collapsedGateCache, collapsedGateLoaded = MPTPlaceablesCache.load(
+            filename,
+            {modExtractFolder = ""}
+        )
+        assertTrue(collapsedGateLoaded, "Could not reload the collapsed adjacent-gate fixture")
+        local collapsedGateEntry = collapsedGateCache.placeablesCache[6]
+        assertEqual(#collapsedGateEntry.fenceSegments, 4,
+            "Collapsed adjacent-gate fill segment was not removed")
+        collapsedGateEntry.fenceControlPoints = MPTFencePreview.buildControlPoints(
+            collapsedGateEntry.fenceSegments,
+            {panel = {class = "FenceSegment"}, gate = {class = "FenceGate"}},
+            collapsedGateEntry.runtimeKey,
+            {allowOpenEnds = true, allowGatePoints = true}
+        )
+        assertEqual(#collapsedGateEntry.fenceControlPoints.series, 1,
+            "Reload split the rejoined adjacent gates into separate fence sections")
+        assertEqual(table.concat(collapsedGateEntry.fenceControlPoints.series[1].segmentIndices, ":"),
+            "3:4:1:2", "Reload changed the directed adjacent-gate order after filler removal")
+
+        local middleGateCache, middleGateLoaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
+        assertTrue(middleGateLoaded, "Could not load the middle-index gate-segment fixture")
+        local middleGateEntry = middleGateCache.placeablesCache[7]
+        middleGateEntry.fenceControlPoints = MPTFencePreview.buildControlPoints(
+            middleGateEntry.fenceSegments,
+            {panel = {class = "FenceSegment"}, gate = {class = "FenceGate"}},
+            middleGateEntry.runtimeKey,
+            {allowOpenEnds = true, allowGatePoints = true}
+        )
+        local middleGateStart = nil
+        local middleGateEnd = nil
+        for _, point in ipairs(middleGateEntry.fenceControlPoints) do
+            if point.gateSegmentIndex == 4 and point.afterSegmentIndex == 4 then middleGateStart = point end
+            if point.gateSegmentIndex == 4 and point.beforeSegmentIndex == 4 then middleGateEnd = point end
+        end
+        assertTrue(middleGateStart ~= nil and middleGateEnd ~= nil,
+            "Middle-index fixture has no complete movable gate pair")
+        middleGateStart.position = "24.000 0.000 0.000"
+        middleGateEnd.position = "26.000 0.000 0.000"
+        middleGateEntry.fenceSegments[3]["end"] = middleGateStart.position
+        middleGateEntry.fenceSegments[4].start = middleGateStart.position
+        middleGateEntry.fenceSegments[4]["end"] = middleGateEnd.position
+        middleGateEntry.fenceSegments[5].start = middleGateEnd.position
+        local middleGateFills, middleGateError, middleGateRemovals =
+            MPTFencePreview.preparePendingAdjacentGateFills(
+                middleGateEntry,
+                false,
+                {middleGateStart, middleGateEnd}
+            )
+        assertTrue(middleGateFills ~= nil,
+            "Middle-index gate segment could not be inspected: " .. tostring(middleGateError))
+        assertEqual(#middleGateFills, 0,
+            "Collapsed middle-index segment prepared an unexpected fill segment")
+        assertEqual(#(middleGateRemovals or {}), 1,
+            "Collapsed middle-index segment prepared the wrong removal count")
+        assertEqual(middleGateRemovals[1].segmentIndex, 3,
+            "Collapsed middle-index segment selected the wrong XML segment")
+        local middleGateSaved, middleGateTransaction = MPTXmlTransaction.saveChanges(
+            toolkit,
+            filename,
+            {},
+            {{
+                entry = middleGateEntry,
+                auxiliary = false,
+                points = {middleGateStart, middleGateEnd},
+                segmentRemovals = middleGateRemovals
+            }},
+            {}
+        )
+        assertTrue(middleGateSaved,
+            "Middle-index gate segment was not removed atomically: " .. tostring(middleGateTransaction))
+        assertEqual(middleGateTransaction.writeResult.removedFenceSegments, 1,
+            "Middle-index removal transaction reported the wrong segment count")
+        table.insert(filesToDelete, middleGateTransaction.backupFilename)
+        local middleGateResultCache, middleGateResultLoaded = MPTPlaceablesCache.load(
+            filename,
+            {modExtractFolder = ""}
+        )
+        assertTrue(middleGateResultLoaded, "Could not reload the middle-index removal fixture")
+        local middleGateResultEntry = middleGateResultCache.placeablesCache[7]
+        assertEqual(#middleGateResultEntry.fenceSegments, 4,
+            "Middle-index collapsed segment was not removed")
+        assertEqual(middleGateResultEntry.fenceSegments[2].id, "gate",
+            "Gate before the removed middle segment changed")
+        assertEqual(middleGateResultEntry.fenceSegments[3].id, "gate",
+            "Gate after the removed middle segment was not renumbered")
+        assertEqual(middleGateResultEntry.fenceSegments[2]["end"], "24.000 0.000 0.000",
+            "Gate before the removed middle segment has the wrong endpoint")
+        assertEqual(middleGateResultEntry.fenceSegments[3].start, "24.000 0.000 0.000",
+            "Renumbered gate after the removed middle segment has the wrong start point")
+
         local gateBoundaryDeletePlan, gateBoundaryDeleteError = MPTFenceSegmentEditor.analyze(
             filename,
             gateBoundaryEntry,
@@ -5458,6 +5801,8 @@ function MPTTest:testFenceControlPointModel(toolkitClass)
         "Contained gate and carrier share one fence-series identity")
     assertTrue(not overlappingGatePoints[3].gateSeriesBoundary and not overlappingGatePoints[4].gateSeriesBoundary,
         "Gate in an isolated overlapping series was accepted as a joinable boundary")
+    assertTrue(not overlappingGatePoints[3].gateRecoveryBoundary and not overlappingGatePoints[4].gateRecoveryBoundary,
+        "Contained gate was exposed as a one-segment recovery boundary")
 
     local rotatedGatePoints = MPTFencePreview.buildControlPoints({
         {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
@@ -6046,6 +6391,51 @@ function MPTTest:testAdjacentFenceGates()
     assertEqual(MPTFencePreview.findControlPointBySegmentSides(adjacentGatePoints, nil, 1).gateSegmentIndex, 1,
         "Second adjacent-gate handle could not be restored by its segment side")
 
+    local firstGateStart = MPTFencePreview.findControlPointBySegmentSides(adjacentGatePoints, nil, 1)
+    local firstGateEnd = MPTFencePreview.findControlPointBySegmentSides(adjacentGatePoints, 1, nil)
+    local allowedDirection = MPTFencePreview.getAdjacentGateCrossing(adjacentGatePoints, 1, {
+        {point = firstGateStart, observedPosition = "4.250 0 0"},
+        {point = firstGateEnd, observedPosition = "6.250 0 0"}
+    }, adjacentGateSegments, fenceData)
+    assertEqual(allowedDirection, nil, "Separating adjacent gates was incorrectly treated as a gate crossing")
+    local blockedDirection, crossedGateIndex = MPTFencePreview.getAdjacentGateCrossing(adjacentGatePoints, 1, {
+        {point = firstGateStart, observedPosition = "3.750 0 0"},
+        {point = firstGateEnd, observedPosition = "5.750 0 0"}
+    }, adjacentGateSegments, fenceData)
+    assertEqual(blockedDirection, "previous", "Moving a gate across its previous adjacent gate was not detected")
+    assertEqual(crossedGateIndex, 4, "Gate crossing detection returned the wrong adjacent gate")
+
+    local secondGateStart = MPTFencePreview.findControlPointBySegmentSides(adjacentGatePoints, nil, 4)
+    local secondGateEnd = MPTFencePreview.findControlPointBySegmentSides(adjacentGatePoints, 4, nil)
+    blockedDirection, crossedGateIndex = MPTFencePreview.getAdjacentGateCrossing(adjacentGatePoints, 4, {
+        {point = secondGateStart, observedPosition = "2.250 0 0"},
+        {point = secondGateEnd, observedPosition = "4.250 0 0"}
+    }, adjacentGateSegments, fenceData)
+    assertEqual(blockedDirection, "next", "Moving a gate across its next adjacent gate was not detected")
+    assertEqual(crossedGateIndex, 1, "Reverse gate crossing detection returned the wrong adjacent gate")
+
+    local filledAdjacentGateSegments = {
+        {id = "gate", start = "4.5 0 0", ["end"] = "6.5 0 0"},
+        {id = "panel", start = "6.5 0 0", ["end"] = "8 0 0"},
+        {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "gate", start = "2 0 0", ["end"] = "4 0 0"},
+        {id = "panel", start = "4 0 0", ["end"] = "4.5 0 0"}
+    }
+    local filledAdjacentGatePoints = MPTFencePreview.buildControlPoints(
+        filledAdjacentGateSegments,
+        fenceData,
+        "placeable:filledAdjacentGates",
+        {allowOpenEnds = true, allowGatePoints = true}
+    )
+    local filledGateStart = MPTFencePreview.findControlPointBySegmentSides(filledAdjacentGatePoints, 5, 1)
+    local filledGateEnd = MPTFencePreview.findControlPointBySegmentSides(filledAdjacentGatePoints, 1, 2)
+    blockedDirection, crossedGateIndex = MPTFencePreview.getAdjacentGateCrossing(filledAdjacentGatePoints, 1, {
+        {point = filledGateStart, observedPosition = "3.750 0 0"},
+        {point = filledGateEnd, observedPosition = "5.750 0 0"}
+    }, filledAdjacentGateSegments, fenceData)
+    assertEqual(blockedDirection, "previous", "A gate crossing over one intervening normal segment was not detected")
+    assertEqual(crossedGateIndex, 4, "Filled gate crossing detection returned the wrong adjacent gate")
+
     local closedAdjacentGatePoints = MPTFencePreview.buildControlPoints({
         {id = "gate", start = "0 0 0", ["end"] = "2 0 0"},
         {id = "gate", start = "2 0 0", ["end"] = "0 0 0"}
@@ -6389,6 +6779,7 @@ function MPTTest:testFenceSeriesJoining()
     assertEqual(gateEndSegments[2].start, movedGateEndPartner.position, "Gate-end snap changed the gate width")
     assertEqual(gateEndSegments[2]["end"], movedGateEnd.position, "Gate-end snap did not update the gate end side")
 
+    do
     local isolatedGateSegments = {
         {id = "gate", start = "0 0 0", ["end"] = "2 0 0"},
         {id = "panel", start = "2.3 0 0", ["end"] = "4 0 0"}
@@ -6401,12 +6792,65 @@ function MPTTest:testFenceSeriesJoining()
     )
     assertTrue(not isolatedGatePoints[1].gateSeriesBoundary and not isolatedGatePoints[2].gateSeriesBoundary,
         "Single-gate section was treated as a gate belonging to another fence series")
+    assertTrue(isolatedGatePoints[1].gateRecoveryBoundary and isolatedGatePoints[2].gateRecoveryBoundary,
+        "Single-gate section did not expose bounded same-placeable recovery sides")
     isolatedGatePoints[2].seriesJoinPending = true
-    local isolatedGateJoinCount = MPTFencePreview.preparePendingSeriesJoins({
+    local isolatedGateJoinCount, isolatedGateAmbiguousCount = MPTFencePreview.preparePendingSeriesJoins({
         fenceSegments = isolatedGateSegments,
         fenceControlPoints = isolatedGatePoints
     }, false, {isolatedGatePoints[1], isolatedGatePoints[2]})
-    assertEqual(isolatedGateJoinCount, 0, "Isolated gate section was joined automatically")
+    assertEqual(isolatedGateJoinCount, 1,
+        "Moved one-segment gate could not join a unique same-design normal series")
+    assertEqual(isolatedGateAmbiguousCount, 0,
+        "Unique moved one-segment gate join was reported as ambiguous")
+    assertEqual(isolatedGatePoints[2].position, "2.3 0 0",
+        "Moved one-segment gate end did not snap to the following normal start")
+    assertEqual(isolatedGatePoints[1].position, "0.300000000 0.000000000 0.000000000",
+        "Moved one-segment gate did not translate its rigid partner")
+    local isolatedNormalStart = MPTFencePreview.findControlPointByPosition(isolatedGatePoints, "2.3 0 0")
+    isolatedNormalStart.position = "2.2 0 0"
+    isolatedNormalStart.seriesJoinPending = true
+    local recoveredGateJoinCount, recoveredGateAmbiguousCount = MPTFencePreview.preparePendingSeriesJoins({
+        fenceSegments = isolatedGateSegments,
+        fenceControlPoints = isolatedGatePoints
+    }, false, {isolatedNormalStart})
+    assertEqual(recoveredGateJoinCount, 1,
+        "Moved normal boundary could not recover a stationary one-segment gate series")
+    assertEqual(recoveredGateAmbiguousCount, 0,
+        "Unique one-segment gate recovery was reported as ambiguous")
+    assertEqual(isolatedNormalStart.position, isolatedGatePoints[2].position,
+        "Recovered normal boundary did not snap to the stationary gate end")
+
+    local splitGateRecoverySegments = {
+        {id = "gate", start = "0 0 0", ["end"] = "2 0 0"},
+        {id = "panel", start = "2.02 0 0", ["end"] = "3.98 0 0"},
+        {id = "gate", start = "4 0 0", ["end"] = "6 0 0"}
+    }
+    local splitGateRecoveryPoints = MPTFencePreview.buildControlPoints(
+        splitGateRecoverySegments,
+        fenceData,
+        "placeable:splitGateRecovery",
+        {allowOpenEnds = true, allowGatePoints = true}
+    )
+    local recoveryPanelStart = MPTFencePreview.findControlPointByPosition(splitGateRecoveryPoints, "2.02 0 0")
+    local recoveryPanelEnd = MPTFencePreview.findControlPointByPosition(splitGateRecoveryPoints, "3.98 0 0")
+    recoveryPanelStart.position = "2.01 0 0"
+    recoveryPanelEnd.position = "3.99 0 0"
+    recoveryPanelStart.seriesJoinPending = true
+    recoveryPanelEnd.seriesJoinPending = true
+    local recoveredSandwichCount, recoveredSandwichAmbiguousCount = MPTFencePreview.preparePendingSeriesJoins({
+        fenceSegments = splitGateRecoverySegments,
+        fenceControlPoints = splitGateRecoveryPoints
+    }, false, {recoveryPanelStart, recoveryPanelEnd})
+    assertEqual(recoveredSandwichCount, 2,
+        "Moved middle panel did not recover both stationary one-segment gate series")
+    assertEqual(recoveredSandwichAmbiguousCount, 0,
+        "Two unique gate-recovery sides were reported as ambiguous")
+    assertEqual(splitGateRecoverySegments[2].start, "2 0 0",
+        "Recovered middle panel did not snap to the preceding gate end")
+    assertEqual(splitGateRecoverySegments[2]["end"], "4 0 0",
+        "Recovered middle panel did not snap to the following gate start")
+    end
 
     local sameEndPoints = MPTFencePreview.buildControlPoints({
         {id = "panel", start = "0 0 0", ["end"] = "2 0 0"},

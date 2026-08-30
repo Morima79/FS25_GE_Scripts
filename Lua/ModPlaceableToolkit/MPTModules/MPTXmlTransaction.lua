@@ -1087,12 +1087,108 @@ local function verifyFenceEntryIdentity(xmlFile, entry)
     return true, nil
 end
 
+local function verifyFenceSegmentInsertions(xmlFile, group, persisted)
+    for _, insertion in ipairs(group.segmentInsertions or {}) do
+        local segmentIndex = tonumber(insertion.segmentIndex)
+        local beforeGateIndex = tonumber(insertion.beforeGateSegmentIndex)
+        local afterGateIndex = tonumber(insertion.afterGateSegmentIndex)
+        if segmentIndex == nil or beforeGateIndex == nil or afterGateIndex == nil then
+            return false, tostring(group.entry.runtimeKey) .. ": Adjacent-gate fill plan is incomplete"
+        end
+        local segmentRoot = group.entry.key .. ".newFence.segment"
+        local insertionKey = string.format("%s(%d)", segmentRoot, segmentIndex - 1)
+        local beforeGateKey = string.format("%s(%d)", segmentRoot, beforeGateIndex - 1)
+        local afterGateKey = string.format("%s(%d)", segmentRoot, afterGateIndex - 1)
+        if persisted then
+            if not xmlFile:hasProperty(insertionKey)
+                or xmlFile:getString(insertionKey .. "#id") ~= insertion.segmentId
+                or xmlFile:getString(insertionKey .. "#start") ~= insertion.start
+                or xmlFile:getString(insertionKey .. "#end") ~= insertion["end"] then
+                return false, tostring(group.entry.runtimeKey) .. ": Saved adjacent-gate fill segment verification failed"
+            end
+            if xmlFile:getString(beforeGateKey .. "#end") ~= insertion.start
+                or xmlFile:getString(afterGateKey .. "#start") ~= insertion["end"] then
+                return false, tostring(group.entry.runtimeKey) .. ": Saved adjacent-gate fill is not connected to both gates"
+            end
+        else
+            if xmlFile:hasProperty(insertionKey) then
+                return false, tostring(group.entry.runtimeKey) .. ": Fence segment count changed externally; reload before saving"
+            end
+            if xmlFile:getString(beforeGateKey .. "#id") ~= insertion.beforeGateId
+                or xmlFile:getString(beforeGateKey .. "#end") ~= insertion.beforeXmlPosition
+                or xmlFile:getString(afterGateKey .. "#id") ~= insertion.afterGateId
+                or xmlFile:getString(afterGateKey .. "#start") ~= insertion.afterXmlPosition then
+                return false, tostring(group.entry.runtimeKey) .. ": Adjacent gate connection changed externally; reload before saving"
+            end
+        end
+    end
+    return true, nil
+end
+
+local function getFenceRemovalIndices(group)
+    local indices = {}
+    for _, removal in ipairs(group.segmentRemovals or {}) do
+        local segmentIndex = tonumber(removal.segmentIndex)
+        if segmentIndex ~= nil then indices[segmentIndex] = true end
+    end
+    return indices
+end
+
+local function mapFenceSegmentIndexAfterRemovals(group, segmentIndex)
+    local mappedIndex = segmentIndex
+    for _, removal in ipairs(group.segmentRemovals or {}) do
+        local removedIndex = tonumber(removal.segmentIndex)
+        if removedIndex ~= nil and removedIndex < segmentIndex then mappedIndex = mappedIndex - 1 end
+    end
+    return mappedIndex
+end
+
+local function verifyFenceSegmentRemovals(xmlFile, group, persisted)
+    local segmentRoot = group.entry.key .. ".newFence.segment"
+    local expectedCount = persisted
+        and (#(group.entry.fenceSegments or {}) - #(group.segmentRemovals or {}))
+        or (#(group.entry.fenceSegments or {}) - #(group.segmentInsertions or {}))
+    if xmlFile:getNumOfElements(segmentRoot) ~= expectedCount then
+        return false, tostring(group.entry.runtimeKey) .. ": Adjacent-gate fence segment count verification failed"
+    end
+    for _, removal in ipairs(group.segmentRemovals or {}) do
+        local segmentIndex = tonumber(removal.segmentIndex)
+        local beforeGateIndex = tonumber(removal.beforeGateSegmentIndex)
+        local afterGateIndex = tonumber(removal.afterGateSegmentIndex)
+        if segmentIndex == nil or beforeGateIndex == nil or afterGateIndex == nil then
+            return false, tostring(group.entry.runtimeKey) .. ": Adjacent-gate removal plan is incomplete"
+        end
+        if persisted then
+            local mappedBeforeGateIndex = mapFenceSegmentIndexAfterRemovals(group, beforeGateIndex)
+            local mappedAfterGateIndex = mapFenceSegmentIndexAfterRemovals(group, afterGateIndex)
+            local beforeGateKey = string.format("%s(%d)", segmentRoot, mappedBeforeGateIndex - 1)
+            local afterGateKey = string.format("%s(%d)", segmentRoot, mappedAfterGateIndex - 1)
+            if xmlFile:getString(beforeGateKey .. "#id") ~= removal.beforeGateId
+                or xmlFile:getString(afterGateKey .. "#id") ~= removal.afterGateId
+                or xmlFile:getString(beforeGateKey .. "#end") ~= removal.joinedPosition
+                or xmlFile:getString(afterGateKey .. "#start") ~= removal.joinedPosition then
+                return false, tostring(group.entry.runtimeKey) .. ": Removed adjacent-gate segment did not leave a direct gate connection"
+            end
+        else
+            local removalKey = string.format("%s(%d)", segmentRoot, segmentIndex - 1)
+            if not xmlFile:hasProperty(removalKey)
+                or xmlFile:getString(removalKey .. "#id") ~= removal.segmentId
+                or xmlFile:getString(removalKey .. "#start") ~= removal.startXmlPosition
+                or xmlFile:getString(removalKey .. "#end") ~= removal.endXmlPosition then
+                return false, tostring(group.entry.runtimeKey) .. ": Fence segment between the gates changed externally; reload before saving"
+            end
+        end
+    end
+    return true, nil
+end
+
 function MPTXmlTransaction.verifyFenceGroups(xmlFile, groups, persisted)
     for _, group in ipairs(groups or {}) do
         local identityOk, identityError = verifyFenceEntryIdentity(xmlFile, group.entry)
         if not identityOk then return false, tostring(group.entry.runtimeKey) .. ": " .. tostring(identityError) end
         local segments = group.auxiliary and group.entry.husbandryFenceSegments or group.entry.fenceSegments
         local segmentRoot = group.auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment"
+        local removalIndices = getFenceRemovalIndices(group)
         for _, point in ipairs(group.points or {}) do
             local beforeSegment = point.beforeSegmentIndex ~= nil and segments[point.beforeSegmentIndex] or nil
             local afterSegment = point.afterSegmentIndex ~= nil and segments[point.afterSegmentIndex] or nil
@@ -1106,32 +1202,48 @@ function MPTXmlTransaction.verifyFenceGroups(xmlFile, groups, persisted)
                 return false, tostring(group.entry.runtimeKey) .. ": The next fence segment no longer exists in the cache"
             end
             if beforeSegment ~= nil then
-                local key = string.format("%s%s(%d)", group.entry.key, segmentRoot, point.beforeSegmentIndex - 1)
-                if not xmlFile:hasProperty(key) or xmlFile:getString(key .. "#id") ~= beforeSegment.id then
-                    return false, tostring(group.entry.runtimeKey) .. ": The previous fence segment changed"
-                end
-                local expected = persisted and point.position or point.beforeXmlPosition or point.xmlPosition
-                if xmlFile:getString(key .. "#end") ~= expected then
-                    return false, tostring(group.entry.runtimeKey) .. (persisted and ": Saved fence point verification failed" or ": Fence point coordinates changed externally; reload before saving")
+                if not persisted or not removalIndices[point.beforeSegmentIndex] then
+                    local mappedIndex = persisted
+                        and mapFenceSegmentIndexAfterRemovals(group, point.beforeSegmentIndex)
+                        or point.beforeSegmentIndex
+                    local key = string.format("%s%s(%d)", group.entry.key, segmentRoot, mappedIndex - 1)
+                    if not xmlFile:hasProperty(key) or xmlFile:getString(key .. "#id") ~= beforeSegment.id then
+                        return false, tostring(group.entry.runtimeKey) .. ": The previous fence segment changed"
+                    end
+                    local expected = persisted and point.position or point.beforeXmlPosition or point.xmlPosition
+                    if xmlFile:getString(key .. "#end") ~= expected then
+                        return false, tostring(group.entry.runtimeKey) .. (persisted and ": Saved fence point verification failed" or ": Fence point coordinates changed externally; reload before saving")
+                    end
                 end
             end
             if afterSegment ~= nil then
-                local key = string.format("%s%s(%d)", group.entry.key, segmentRoot, point.afterSegmentIndex - 1)
-                if not xmlFile:hasProperty(key) or xmlFile:getString(key .. "#id") ~= afterSegment.id then
-                    return false, tostring(group.entry.runtimeKey) .. ": The next fence segment changed"
-                end
-                local expected = persisted and point.position or point.afterXmlPosition or point.xmlPosition
-                if xmlFile:getString(key .. "#start") ~= expected then
-                    return false, tostring(group.entry.runtimeKey) .. (persisted and ": Saved fence point verification failed" or ": Fence point coordinates changed externally; reload before saving")
+                if not persisted or not removalIndices[point.afterSegmentIndex] then
+                    local mappedIndex = persisted
+                        and mapFenceSegmentIndexAfterRemovals(group, point.afterSegmentIndex)
+                        or point.afterSegmentIndex
+                    local key = string.format("%s%s(%d)", group.entry.key, segmentRoot, mappedIndex - 1)
+                    if not xmlFile:hasProperty(key) or xmlFile:getString(key .. "#id") ~= afterSegment.id then
+                        return false, tostring(group.entry.runtimeKey) .. ": The next fence segment changed"
+                    end
+                    local expected = persisted and point.position or point.afterXmlPosition or point.xmlPosition
+                    if xmlFile:getString(key .. "#start") ~= expected then
+                        return false, tostring(group.entry.runtimeKey) .. (persisted and ": Saved fence point verification failed" or ": Fence point coordinates changed externally; reload before saving")
+                    end
                 end
             end
         end
+        local insertionsOk, insertionsError = verifyFenceSegmentInsertions(xmlFile, group, persisted)
+        if not insertionsOk then return false, insertionsError end
+        local removalsOk, removalsError = verifyFenceSegmentRemovals(xmlFile, group, persisted)
+        if not removalsOk then return false, removalsError end
     end
     return true, nil
 end
 
 function MPTXmlTransaction.applyFenceGroups(xmlFile, groups)
     local saved = 0
+    local inserted = 0
+    local removed = 0
     for _, group in ipairs(groups or {}) do
         local segmentRoot = group.auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment"
         for _, point in ipairs(group.points or {}) do
@@ -1145,8 +1257,22 @@ function MPTXmlTransaction.applyFenceGroups(xmlFile, groups)
             end
             saved = saved + 1
         end
+        for _, insertion in ipairs(group.segmentInsertions or {}) do
+            local key = string.format("%s.newFence.segment(%d)", group.entry.key, insertion.segmentIndex - 1)
+            xmlFile:setString(key .. "#id", insertion.segmentId)
+            xmlFile:setString(key .. "#start", insertion.start)
+            xmlFile:setString(key .. "#end", insertion["end"])
+            inserted = inserted + 1
+        end
+        local removals = group.segmentRemovals or {}
+        table.sort(removals, function(a, b) return (a.segmentIndex or 0) > (b.segmentIndex or 0) end)
+        for _, removal in ipairs(removals) do
+            local key = string.format("%s.newFence.segment(%d)", group.entry.key, removal.segmentIndex - 1)
+            xmlFile:removeProperty(key)
+            removed = removed + 1
+        end
     end
-    return saved
+    return saved, inserted, removed
 end
 
 function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenceGroups, options)
@@ -1162,7 +1288,17 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
         return false, fencePlaceableMergePlanError
     end
     local fencePlaceableMergeUniqueIds = {}
+    local hasFenceSegmentInsertions = false
+    for _, group in ipairs(fenceGroups) do
+        if #(group.segmentInsertions or {}) > 0 or #(group.segmentRemovals or {}) > 0 then
+            hasFenceSegmentInsertions = true
+            break
+        end
+    end
     if fencePlaceableMergePlan ~= nil then
+        if hasFenceSegmentInsertions then
+            return false, "Adjacent-gate segment insertion or removal cannot be combined with a fence-placeable merge; save the gate change first"
+        end
         if #placeableChanges > 0 then
             return false, "Fence-placeable merging cannot be combined with other placeable transform or metadata changes; save those changes first"
         end
@@ -1211,7 +1347,7 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
             local ok, writeResult = pcall(function()
                 local placeablesOk, placeableResult = MPTXmlTransaction.applyPlaceableChanges(xmlFile, placeableChanges)
                 if not placeablesOk then error(placeableResult) end
-                local fencePointCount = MPTXmlTransaction.applyFenceGroups(xmlFile, fenceGroups)
+                local fencePointCount, fenceSegmentCount, removedFenceSegmentCount = MPTXmlTransaction.applyFenceGroups(xmlFile, fenceGroups)
                 local normalizedEntryCount = options.normalizeTransforms ~= false and #placeableChanges > 0
                     and MPTXmlTransaction.normalizeTransforms(xmlFile)
                     or 0
@@ -1221,6 +1357,8 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                     transforms = placeableResult.transforms,
                     metadata = placeableResult.metadata,
                     fencePoints = fencePointCount,
+                    fenceSegments = fenceSegmentCount,
+                    removedFenceSegments = removedFenceSegmentCount,
                     normalizedTransforms = normalizedEntryCount,
                     fencePlaceableMerges = {}
                 }

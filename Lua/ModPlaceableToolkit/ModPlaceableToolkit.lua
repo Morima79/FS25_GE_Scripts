@@ -3268,7 +3268,7 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
         self:setUIError("Fence preview update failed: " .. tostring(wholeFenceMoveError))
         return false
     end
-    local ok, result, changedPointCount, previewJoinedCount
+    local ok, result, changedPointCount, previewJoinedCount, previewFilledSegmentCount, previewRemovedSegmentCount
     if wholeFenceMove ~= nil then
         ok, result, changedPointCount = MPTFencePreview.adoptWholeFenceMove(
             self,
@@ -3290,19 +3290,35 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
             end
         end
     elseif selectedPoint then
-        ok, result, changedPointCount, previewJoinedCount = MPTFencePreview.updateSelectedPoint(self, entry, wrapper, fenceXml, definition, options)
+        ok, result, changedPointCount, previewJoinedCount, previewFilledSegmentCount, previewRemovedSegmentCount = MPTFencePreview.updateSelectedPoint(self, entry, wrapper, fenceXml, definition, options)
     else
-        ok, result, changedPointCount, previewJoinedCount = MPTFencePreview.adoptMovedPoints(self, entry, wrapper, fenceXml, definition, options)
+        ok, result, changedPointCount, previewJoinedCount, previewFilledSegmentCount, previewRemovedSegmentCount = MPTFencePreview.adoptMovedPoints(self, entry, wrapper, fenceXml, definition, options)
     end
     if not ok then
         self:setUIError("Fence preview update failed: " .. tostring(result))
         return false
     end
+    local gateCrossingWarning = nil
     for _, warning in ipairs(result or {}) do
         printWarning(string.format("[MPT] %s (%s)", warning, tostring(fenceXml)))
+        if string.startsWith(warning, "Blocked crossing over adjacent gate segment") then
+            gateCrossingWarning = warning
+        end
     end
     if self.ui ~= nil then self.ui:refreshFenceNodeReferences(entry, isAuxiliary) end
-    if (previewJoinedCount or 0) > 0 then
+    if gateCrossingWarning ~= nil then
+        self:setUIStatus("Warning: " .. gateCrossingWarning)
+    elseif (previewRemovedSegmentCount or 0) > 0 then
+        self:setUIStatus(string.format(
+            "Fence preview removed %d collapsed segment(s) between adjacent gates; XML is unchanged",
+            previewRemovedSegmentCount
+        ))
+    elseif (previewFilledSegmentCount or 0) > 0 then
+        self:setUIStatus(string.format(
+            "Fence preview added %d pending segment(s) between separated adjacent gates; XML is unchanged",
+            previewFilledSegmentCount
+        ))
+    elseif (previewJoinedCount or 0) > 0 then
         self:setUIStatus(string.format(
             "Fence preview snapped %d moved end-to-start connection(s) horizontally; XML is unchanged",
             previewJoinedCount
@@ -3982,7 +3998,8 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
             and math.abs(targetY - pointY) < 0.001
             and math.abs(targetZ - pointZ) < 0.001
         if not alreadySnapped then
-            if point.gateSegmentIndex ~= nil and point.gateSeriesBoundary then
+            if point.gateSegmentIndex ~= nil
+                and (point.gateSeriesBoundary or point.gateRecoveryBoundary) then
                 local gateNode = getParent(point.node)
                 if gateNode == nil or gateNode == 0
                     or not M79Utils.toBool(getUserAttribute(gateNode, "mptFenceGateControl")) then
@@ -4346,11 +4363,39 @@ local function prepareFencePointGroups(toolkit, groups)
                     ambiguousJoinCount
                 ))
             end
+            local adjacentGateFills, adjacentGateFillError, adjacentGateRemovals = MPTFencePreview.preparePendingAdjacentGateFills(
+                group.entry,
+                group.auxiliary,
+                pendingPoints,
+                group.entry.resolvedXmlFilename
+            )
+            if adjacentGateFills == nil then
+                return nil, nil, string.format(
+                    "%s: %s",
+                    tostring(group.entry.runtimeKey),
+                    tostring(adjacentGateFillError)
+                )
+            end
+            local resultSegments = nil
+            if #(adjacentGateRemovals or {}) > 0 then
+                local removalIndices = {}
+                for _, removal in ipairs(adjacentGateRemovals) do
+                    removalIndices[removal.segmentIndex] = true
+                end
+                resultSegments = {}
+                for segmentIndex, segment in ipairs(group.entry.fenceSegments or {}) do
+                    if not removalIndices[segmentIndex] then table.insert(resultSegments, segment) end
+                end
+            end
             table.insert(preparedGroups, {
                 entry = group.entry,
                 auxiliary = group.auxiliary,
                 points = pendingPoints,
-                rebuildControlPoints = joinedSeriesCount > 0 or closesTemporaryOpen,
+                segmentInsertions = adjacentGateFills,
+                segmentRemovals = adjacentGateRemovals,
+                resultSegments = resultSegments,
+                rebuildControlPoints = joinedSeriesCount > 0 or closesTemporaryOpen
+                    or #adjacentGateFills > 0 or #(adjacentGateRemovals or {}) > 0,
                 closesTemporaryOpen = closesTemporaryOpen
             })
         end
@@ -4407,6 +4452,11 @@ function ModPlaceableToolkit:saveFencePointGroupsToXml(groups)
 
     for _, group in ipairs(preparedGroups) do
         MPTFencePreview.markPointsSaved(group.points)
+        if #(group.segmentInsertions or {}) > 0 then group.entry.fencePendingAdjacentGateFills = nil end
+        if #(group.segmentRemovals or {}) > 0 then
+            group.entry.fencePendingAdjacentGateRemovals = nil
+            group.entry.fenceSegments = group.resultSegments
+        end
         if group.closesTemporaryOpen then group.entry.fenceOpenedSeriesBreaks = nil end
     end
     local completedMerges = transaction.writeResult ~= nil and transaction.writeResult.fencePlaceableMerges or {}
@@ -4420,6 +4470,8 @@ function ModPlaceableToolkit:saveFencePointGroupsToXml(groups)
         saved = totalPoints,
         groups = #preparedGroups,
         backupFilename = transaction.backupFilename,
+        insertedFenceSegments = transaction.writeResult ~= nil and transaction.writeResult.fenceSegments or 0,
+        removedFenceSegments = transaction.writeResult ~= nil and transaction.writeResult.removedFenceSegments or 0,
         fencePlaceableMerges = completedMerges
     }
 end
@@ -5481,6 +5533,11 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
 
     for _, group in ipairs(preparedFenceGroups) do
         MPTFencePreview.markPointsSaved(group.points)
+        if #(group.segmentInsertions or {}) > 0 then group.entry.fencePendingAdjacentGateFills = nil end
+        if #(group.segmentRemovals or {}) > 0 then
+            group.entry.fencePendingAdjacentGateRemovals = nil
+            group.entry.fenceSegments = group.resultSegments
+        end
     end
     local completedMerges = transaction.writeResult ~= nil and transaction.writeResult.fencePlaceableMerges or {}
     if #completedMerges > 0 then
@@ -5498,13 +5555,17 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     local savedMetadata = writeResult.metadata or 0
     local normalizedTransformEntries = writeResult.normalizedTransforms or 0
     local savedFencePoints = writeResult.fencePoints or 0
+    local insertedFenceSegments = writeResult.fenceSegments or 0
+    local removedFenceSegments = writeResult.removedFenceSegments or 0
     local backupFilename = transaction.backupFilename
     print(string.format(
-        "[MPT] Saved one atomic XML transaction with %d changed preview transform(s), %d changed metadata set(s), %d fence point(s) from %d fence(s), %d merged fence placeable(s), and %d additional normalized transform entry/entries; backup: %s",
+        "[MPT] Saved one atomic XML transaction with %d changed preview transform(s), %d changed metadata set(s), %d fence point(s) from %d fence(s), %d inserted and %d removed fence segment(s), %d merged fence placeable(s), and %d additional normalized transform entry/entries; backup: %s",
         savedTransforms,
         savedMetadata,
         savedFencePoints,
         #preparedFenceGroups,
+        insertedFenceSegments,
+        removedFenceSegments,
         #completedMerges,
         normalizedTransformEntries,
         tostring(backupFilename)
@@ -5514,6 +5575,8 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
         metadata = savedMetadata,
         normalizedTransforms = normalizedTransformEntries,
         fencePoints = savedFencePoints,
+        insertedFenceSegments = insertedFenceSegments,
+        removedFenceSegments = removedFenceSegments,
         mergedFencePlaceables = #completedMerges,
         fencePlaceableMerges = completedMerges,
         adoptedFencePoints = adoptedFencePoints,

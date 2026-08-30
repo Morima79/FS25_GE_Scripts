@@ -978,6 +978,10 @@ local function buildControlPoints(segments, fenceData, runtimeKey, options)
                     and #(gateSeries.segmentIndices or {}) > 1
                     and not isolatedGateSegments[gateSegmentIndex]
                 local gateHasOpenSeriesBoundary = gateBelongsToSeries and gateSeries.closed ~= true
+                local gateHasRecoveryBoundary = gateSeries ~= nil
+                    and #(gateSeries.segmentIndices or {}) == 1
+                    and gateSeries.segmentIndices[1] == gateSegmentIndex
+                    and not isolatedGateSegments[gateSegmentIndex]
                 local firstGateSeriesSegment = gateHasOpenSeriesBoundary and gateSeries.segmentIndices[1] or nil
                 local lastGateSeriesSegment = gateHasOpenSeriesBoundary
                     and gateSeries.segmentIndices[#gateSeries.segmentIndices]
@@ -988,6 +992,12 @@ local function buildControlPoints(segments, fenceData, runtimeKey, options)
                     and startPoint.afterSegmentIndex == gateSegmentIndex
                 endPoint.gateSeriesBoundary = gateHasOpenSeriesBoundary
                     and lastGateSeriesSegment == gateSegmentIndex
+                    and endPoint.beforeSegmentIndex == gateSegmentIndex
+                    and endPoint.afterSegmentIndex == nil
+                startPoint.gateRecoveryBoundary = gateHasRecoveryBoundary
+                    and startPoint.beforeSegmentIndex == nil
+                    and startPoint.afterSegmentIndex == gateSegmentIndex
+                endPoint.gateRecoveryBoundary = gateHasRecoveryBoundary
                     and endPoint.beforeSegmentIndex == gateSegmentIndex
                     and endPoint.afterSegmentIndex == nil
             else
@@ -1031,9 +1041,11 @@ function MPTFencePreview.getOpenedSeriesBreak(points, point)
     return linkKey, nil
 end
 
-local function getSeriesBoundaryDirection(point)
+local function getSeriesBoundaryDirection(point, allowGateRecovery)
     if point == nil or point.seriesIndex == nil
-        or point.gateSegmentIndex ~= nil and not point.gateSeriesBoundary then
+        or point.gateSegmentIndex ~= nil
+            and not point.gateSeriesBoundary
+            and not (allowGateRecovery and point.gateRecoveryBoundary) then
         return nil
     end
     if point.beforeSegmentIndex ~= nil and point.afterSegmentIndex == nil then
@@ -1120,7 +1132,8 @@ local function applyFencePlaceableJoinPosition(record, position, pendingGroupsBy
     end
 
     local appliedPositions = {[point] = position}
-    if point.gateSegmentIndex ~= nil and point.gateSeriesBoundary then
+    if point.gateSegmentIndex ~= nil
+        and (point.gateSeriesBoundary or point.gateRecoveryBoundary) then
         local points = entry.fenceControlPoints
         local partner = points ~= nil and points[point.gatePartnerPointIndex] or nil
         local targetX, targetY, targetZ = M79Utils.parseVec3(position)
@@ -1210,7 +1223,7 @@ function MPTFencePreview.preparePendingFencePlaceableJoins(toolkit, groups)
             local pendingGroup = pendingGroupsByEntry[entry]
             local pendingSet = pendingGroup ~= nil and pendingGroup.pendingSet or nil
             for _, point in ipairs(entry.fenceControlPoints or {}) do
-                local direction = getSeriesBoundaryDirection(point)
+                local direction = getSeriesBoundaryDirection(point, true)
                 local scenePositionIsCurrent = point.node == nil or not entityExists(point.node)
                     or positionsMatch(getObservedPointPosition(point), point.position)
                 local allowed = pendingSet ~= nil and pendingSet[point]
@@ -1321,10 +1334,10 @@ canJoinSeriesBoundaries = function(points, point, candidate)
     return seriesEntry ~= nil and #(seriesEntry.segmentIndices or {}) > 1
 end
 
-local function buildSeriesJoinCandidates(points, currentPositions, tolerance, allowedPoints)
+local function buildSeriesJoinCandidates(points, currentPositions, tolerance, allowedPoints, allowGateRecovery)
     local boundaryPoints = {}
     for _, point in ipairs(points or {}) do
-        if point.editable and getSeriesBoundaryDirection(point) ~= nil
+        if point.editable and getSeriesBoundaryDirection(point, allowGateRecovery) ~= nil
             and (allowedPoints == nil or allowedPoints[point])
             and not string.isNilOrWhitespace(currentPositions[point]) then
             table.insert(boundaryPoints, point)
@@ -1334,12 +1347,12 @@ local function buildSeriesJoinCandidates(points, currentPositions, tolerance, al
     local toleranceSquared = tolerance * tolerance
     local candidatesByPoint = {}
     for _, point in ipairs(boundaryPoints) do
-        local direction = getSeriesBoundaryDirection(point)
+        local direction = getSeriesBoundaryDirection(point, allowGateRecovery)
         local px, _, pz = M79Utils.parseVec3(currentPositions[point])
         local candidates = {}
         if px ~= nil then
             for _, candidate in ipairs(boundaryPoints) do
-                local candidateDirection = getSeriesBoundaryDirection(candidate)
+                local candidateDirection = getSeriesBoundaryDirection(candidate, allowGateRecovery)
                 if candidate ~= point and direction ~= candidateDirection
                     and canJoinSeriesBoundaries(points, point, candidate) then
                     local cx, _, cz = M79Utils.parseVec3(currentPositions[candidate])
@@ -1363,12 +1376,12 @@ end
 
 function MPTFencePreview.findSeriesJoinCandidate(points, point, tolerance)
     tolerance = tonumber(tolerance) or SERIES_JOIN_TOLERANCE
-    if tolerance <= 0 or getSeriesBoundaryDirection(point) == nil then
+    if tolerance <= 0 or getSeriesBoundaryDirection(point, true) == nil then
         return nil, "Select one editable start or end point"
     end
     local currentPositions = {}
     for _, candidate in ipairs(points or {}) do currentPositions[candidate] = candidate.position end
-    local candidatesByPoint = buildSeriesJoinCandidates(points, currentPositions, tolerance, nil)
+    local candidatesByPoint = buildSeriesJoinCandidates(points, currentPositions, tolerance, nil, true)
     local candidates = candidatesByPoint[point] or {}
     if #candidates == 0 then
         return nil, string.format("No compatible end-to-start point lies within %.3f m horizontally; move the selected boundary closer to one compatible opposite boundary", tolerance)
@@ -1399,7 +1412,9 @@ local function resolveMovedSeriesJoins(points, movedPoints, tolerance, allowedPo
         end
     end
 
-    local candidatesByPoint = buildSeriesJoinCandidates(points, currentPositions, tolerance, allowedPoints)
+    -- A standalone one-segment gate may act as a recovery boundary. The
+    -- moved/unique/directed candidate rules still gate every automatic join.
+    local candidatesByPoint = buildSeriesJoinCandidates(points, currentPositions, tolerance, allowedPoints, true)
 
     local snappedPositions = {}
     local processedEnds = {}
@@ -1407,7 +1422,7 @@ local function resolveMovedSeriesJoins(points, movedPoints, tolerance, allowedPo
     local ambiguousCount = 0
     for _, moved in ipairs(movedPoints or {}) do
         local point = moved.point
-        local direction = getSeriesBoundaryDirection(point)
+        local direction = getSeriesBoundaryDirection(point, true)
         if direction ~= nil then
             local candidates = candidatesByPoint[point] or {}
             if #candidates == 1 then
@@ -1469,7 +1484,8 @@ function MPTFencePreview.preparePendingSeriesJoins(entry, auxiliary, pendingPoin
     local translatedGateNodes = {}
     for point, position in pairs(snappedPositions) do
         appliedPositions[point] = position
-        if point.gateSegmentIndex ~= nil and point.gateSeriesBoundary then
+        if point.gateSegmentIndex ~= nil
+            and (point.gateSeriesBoundary or point.gateRecoveryBoundary) then
             local partner = points ~= nil and points[point.gatePartnerPointIndex] or nil
             local targetX, targetY, targetZ = M79Utils.parseVec3(position)
             local currentX, currentY, currentZ = M79Utils.parseVec3(point.position)
@@ -1524,6 +1540,304 @@ function MPTFencePreview.preparePendingSeriesJoins(entry, auxiliary, pendingPoin
     return joinedCount, ambiguousCount
 end
 
+local function getAdjacentGateFillSegmentId(segments, points, seriesEntry, endGateIndex, startGateIndex, fenceData)
+    local gateSegments = {}
+    for _, point in ipairs(points or {}) do
+        if point.gateSegmentIndex ~= nil then gateSegments[point.gateSegmentIndex] = true end
+    end
+
+    local seriesIndices = seriesEntry ~= nil and seriesEntry.segmentIndices or {}
+    local startPosition = nil
+    local endPosition = nil
+    for position, segmentIndex in ipairs(seriesIndices) do
+        if segmentIndex == startGateIndex then startPosition = position end
+        if segmentIndex == endGateIndex then endPosition = position end
+    end
+    if startPosition ~= nil then
+        for offset = 1, #seriesIndices do
+            local position = ((startPosition - 1 + offset) % #seriesIndices) + 1
+            local segmentIndex = seriesIndices[position]
+            local segment = segments[segmentIndex]
+            local data = segment ~= nil and fenceData ~= nil and fenceData[segment.id] or nil
+            if segment ~= nil and not gateSegments[segmentIndex] and not isBlank(segment.id)
+                and (fenceData == nil or data ~= nil and data.class ~= "FenceGate") then
+                return segment.id
+            end
+        end
+    end
+    if endPosition ~= nil then
+        for offset = 1, #seriesIndices do
+            local position = ((endPosition - 1 - offset) % #seriesIndices) + 1
+            local segmentIndex = seriesIndices[position]
+            local segment = segments[segmentIndex]
+            local data = segment ~= nil and fenceData ~= nil and fenceData[segment.id] or nil
+            if segment ~= nil and not gateSegments[segmentIndex] and not isBlank(segment.id)
+                and (fenceData == nil or data ~= nil and data.class ~= "FenceGate") then
+                return segment.id
+            end
+        end
+    end
+    for segmentIndex, segment in ipairs(segments or {}) do
+        local data = fenceData ~= nil and fenceData[segment.id] or nil
+        if not gateSegments[segmentIndex] and not isBlank(segment.id)
+            and (fenceData == nil or data ~= nil and data.class ~= "FenceGate") then return segment.id end
+    end
+    return nil
+end
+
+local function getSegmentSideXmlPosition(points, segmentIndex, side, fallback)
+    for _, point in ipairs(points or {}) do
+        if side == "start" and point.afterSegmentIndex == segmentIndex then
+            return point.afterXmlPosition or point.xmlPosition or fallback
+        elseif side == "end" and point.beforeSegmentIndex == segmentIndex then
+            return point.beforeXmlPosition or point.xmlPosition or fallback
+        end
+    end
+    return fallback
+end
+
+local function findPointByExactSegmentSides(points, beforeSegmentIndex, afterSegmentIndex)
+    for _, point in ipairs(points or {}) do
+        if point.beforeSegmentIndex == beforeSegmentIndex
+            and point.afterSegmentIndex == afterSegmentIndex then return point end
+    end
+    return nil
+end
+
+local function positionsWithinHorizontalTolerance(first, second, tolerance)
+    local firstX, _, firstZ = M79Utils.parseVec3(first)
+    local secondX, _, secondZ = M79Utils.parseVec3(second)
+    if firstX == nil or secondX == nil then return false end
+    local dx, dz = secondX - firstX, secondZ - firstZ
+    local limit = tonumber(tolerance) or SERIES_JOIN_TOLERANCE
+    return dx * dx + dz * dz <= limit * limit + 0.000000001
+end
+
+local function snapGateEndpointForAdjacentRemoval(points, segments, pendingPoints, gatePoint, targetPosition)
+    if gatePoint == nil or gatePoint.gateSegmentIndex == nil or isBlank(targetPosition) then return false end
+    local partner = points ~= nil and points[gatePoint.gatePartnerPointIndex] or nil
+    if partner == nil or partner.gateSegmentIndex ~= gatePoint.gateSegmentIndex then return false end
+
+    local targetX, targetY, targetZ = M79Utils.parseVec3(targetPosition)
+    local currentX, currentY, currentZ = M79Utils.parseVec3(gatePoint.position)
+    local partnerX, partnerY, partnerZ = M79Utils.parseVec3(partner.position)
+    if targetX == nil or currentX == nil or partnerX == nil then return false end
+
+    local dx, dy, dz = targetX - currentX, targetY - currentY, targetZ - currentZ
+    local partnerPosition = string.format(
+        "%.9f %.9f %.9f",
+        partnerX + dx,
+        partnerY + dy,
+        partnerZ + dz
+    )
+    local gateNode = gatePoint.gateNode
+    if (gateNode == nil or gateNode == 0 or not entityExists(gateNode))
+        and gatePoint.node ~= nil and gatePoint.node ~= 0 and entityExists(gatePoint.node) then
+        gateNode = getParent(gatePoint.node)
+    end
+    if gateNode ~= nil and gateNode ~= 0 and entityExists(gateNode) then
+        local gateX, gateY, gateZ = getWorldTranslation(gateNode)
+        setWorldTranslation(gateNode, gateX + dx, gateY + dy, gateZ + dz)
+    end
+    local pendingSet = {}
+    for _, point in ipairs(pendingPoints or {}) do pendingSet[point] = true end
+    for point, position in pairs({[gatePoint] = targetPosition, [partner] = partnerPosition}) do
+        point.position = position
+        point.adjacentGateRemovalPending = true
+        if not pendingSet[point] then
+            pendingSet[point] = true
+            table.insert(pendingPoints, point)
+        end
+        local beforeSegment = point.beforeSegmentIndex ~= nil and segments[point.beforeSegmentIndex] or nil
+        local afterSegment = point.afterSegmentIndex ~= nil and segments[point.afterSegmentIndex] or nil
+        if beforeSegment ~= nil then beforeSegment["end"] = position end
+        if afterSegment ~= nil then afterSegment.start = position end
+        if point.node ~= nil and entityExists(point.node) then
+            setUserAttribute(point.node, "mptFenceOriginalPosition", UserAttributeType.STRING, position)
+            local x, y, z = M79Utils.parseVec3(position)
+            if x ~= nil then
+                setWorldTranslation(point.node, x, y, z)
+                local localX, localY, localZ = getTranslation(point.node)
+                setUserAttribute(point.node, "mptFenceExpectedTranslation", UserAttributeType.STRING, M79Utils.fmtPos(localX, localY, localZ))
+                setPointScenePosition(point.node, x, y, z)
+            end
+        end
+    end
+
+    return true
+end
+
+function MPTFencePreview.preparePendingAdjacentGateFills(entry, auxiliary, pendingPoints, resolvedXmlFilename, fenceData)
+    if entry == nil or auxiliary then return {}, nil, {} end
+    local segments = entry.fenceSegments or {}
+    local points = entry.fenceControlPoints or {}
+
+    local previousPlans = entry.fencePendingAdjacentGateFills or {}
+    local previousSegmentIdsByPair = {}
+    for _, plan in ipairs(previousPlans) do
+        if not isBlank(plan.pairKey) and not isBlank(plan.segmentId) then
+            previousSegmentIdsByPair[plan.pairKey] = plan.segmentId
+        end
+    end
+    table.sort(previousPlans, function(a, b) return (a.segmentIndex or 0) > (b.segmentIndex or 0) end)
+    for _, plan in ipairs(previousPlans) do
+        local segment = plan.segmentIndex ~= nil and segments[plan.segmentIndex] or nil
+        if segment ~= nil and segment.mptPendingAdjacentGateFill == true then
+            table.remove(segments, plan.segmentIndex)
+        end
+    end
+    entry.fencePendingAdjacentGateFills = nil
+    entry.fencePendingAdjacentGateRemovals = nil
+
+    local movedGateSegments = {}
+    for _, point in ipairs(pendingPoints or {}) do
+        if point.gateSegmentIndex ~= nil then movedGateSegments[point.gateSegmentIndex] = true end
+    end
+    if next(movedGateSegments) == nil then return {}, nil, {} end
+
+    local gateSegments = {}
+    for _, point in ipairs(points) do
+        if point.gateSegmentIndex ~= nil then gateSegments[point.gateSegmentIndex] = true end
+    end
+
+    local plans = {}
+    local removals = {}
+    local processedPairs = {}
+
+    -- Detect direct gate-to-gate links from the directed series order. This is
+    -- independent of the two special Scenegraph handles used at that joint.
+    for _, seriesEntry in ipairs(points.series or {}) do
+        local seriesIndices = seriesEntry.segmentIndices or {}
+        for position, endGateIndex in ipairs(seriesIndices) do
+            local startGateIndex = seriesIndices[position + 1]
+            if gateSegments[endGateIndex] and gateSegments[startGateIndex] then
+                local pairKey = string.format("%d:%d", endGateIndex, startGateIndex)
+                local endSegment = segments[endGateIndex]
+                local startSegment = segments[startGateIndex]
+                local endOriginal = getSegmentSideXmlPosition(
+                    points, endGateIndex, "end", endSegment ~= nil and endSegment["end"] or nil
+                )
+                local startOriginal = getSegmentSideXmlPosition(
+                    points, startGateIndex, "start", startSegment ~= nil and startSegment.start or nil
+                )
+                if not processedPairs[pairKey] and endSegment ~= nil and startSegment ~= nil
+                    and (movedGateSegments[endGateIndex] or movedGateSegments[startGateIndex])
+                    and topologyPositionsMatch(endOriginal, startOriginal)
+                    and not topologyPositionsMatch(endSegment["end"], startSegment.start) then
+                    processedPairs[pairKey] = true
+                    local segmentId = previousSegmentIdsByPair[pairKey]
+                        or getAdjacentGateFillSegmentId(
+                            segments,
+                            points,
+                            seriesEntry,
+                            endGateIndex,
+                            startGateIndex,
+                            fenceData
+                        )
+                    if isBlank(segmentId) and not isBlank(resolvedXmlFilename) then
+                        segmentId = MPTFencePreview.getDefaultSegmentId(resolvedXmlFilename)
+                    end
+                    if isBlank(segmentId) then
+                        return nil, "Adjacent gates were separated, but the fence definition has no normal segment for filling the gap", nil
+                    end
+                    local segmentIndex = #segments + 1
+                    local fillSegment = {
+                        id = segmentId,
+                        start = endSegment["end"],
+                        ["end"] = startSegment.start,
+                        mptPendingAdjacentGateFill = true
+                    }
+                    table.insert(segments, fillSegment)
+                    table.insert(plans, {
+                        entry = entry,
+                        pairKey = pairKey,
+                        segmentIndex = segmentIndex,
+                        segmentId = segmentId,
+                        start = fillSegment.start,
+                        ["end"] = fillSegment["end"],
+                        beforeGateSegmentIndex = endGateIndex,
+                        afterGateSegmentIndex = startGateIndex,
+                        beforeGateId = endSegment.id,
+                        afterGateId = startSegment.id,
+                        beforeXmlPosition = endOriginal,
+                        afterXmlPosition = startOriginal
+                    })
+                end
+            end
+        end
+    end
+
+    -- Symmetric roundtrip: collapse exactly one normal segment between two
+    -- gates and remove that segment, regardless of its XML array position.
+    for _, seriesEntry in ipairs(points.series or {}) do
+        local seriesIndices = seriesEntry.segmentIndices or {}
+        for position = 2, #seriesIndices - 1 do
+            local beforeGateIndex = seriesIndices[position - 1]
+            local segmentIndex = seriesIndices[position]
+            local afterGateIndex = seriesIndices[position + 1]
+            local segment = segments[segmentIndex]
+            if segment ~= nil and not gateSegments[segmentIndex]
+                and gateSegments[beforeGateIndex] and gateSegments[afterGateIndex]
+                and (movedGateSegments[beforeGateIndex] or movedGateSegments[afterGateIndex])
+                and positionsWithinHorizontalTolerance(
+                    segment.start,
+                    segment["end"],
+                    SERIES_JOIN_TOLERANCE
+                ) then
+                local beforeGate = segments[beforeGateIndex]
+                local afterGate = segments[afterGateIndex]
+                local beforeGatePoint = findPointByExactSegmentSides(
+                    points, beforeGateIndex, segmentIndex
+                )
+                local afterGatePoint = findPointByExactSegmentSides(
+                    points, segmentIndex, afterGateIndex
+                )
+                local snapPoint = nil
+                local snapTarget = nil
+                if movedGateSegments[afterGateIndex] then
+                    snapPoint = afterGatePoint
+                    snapTarget = segment.start
+                elseif movedGateSegments[beforeGateIndex] then
+                    snapPoint = beforeGatePoint
+                    snapTarget = segment["end"]
+                end
+                if not positionsWithinHorizontalTolerance(
+                    segment.start,
+                    segment["end"],
+                    SERIES_JOIN_TOLERANCE
+                )
+                    or not snapGateEndpointForAdjacentRemoval(
+                        points,
+                        segments,
+                        pendingPoints,
+                        snapPoint,
+                        snapTarget
+                    ) then
+                    return nil, "Collapsed adjacent-gate segment could not snap the complete moved gate to a direct connection", nil
+                end
+                table.insert(removals, {
+                    entry = entry,
+                    segmentIndex = segmentIndex,
+                    segmentId = segment.id,
+                    startXmlPosition = getSegmentSideXmlPosition(points, segmentIndex, "start", segment.start),
+                    endXmlPosition = getSegmentSideXmlPosition(points, segmentIndex, "end", segment["end"]),
+                    joinedPosition = snapTarget,
+                    beforeGateSegmentIndex = beforeGateIndex,
+                    afterGateSegmentIndex = afterGateIndex,
+                    beforeGateId = beforeGate ~= nil and beforeGate.id or nil,
+                    afterGateId = afterGate ~= nil and afterGate.id or nil
+                })
+            end
+        end
+    end
+    if #plans > 0 and #removals > 0 then
+        return nil, "One gate move cannot insert and remove normal adjacent-gate segments at the same time; save the changes separately", nil
+    end
+    entry.fencePendingAdjacentGateFills = #plans > 0 and plans or nil
+    entry.fencePendingAdjacentGateRemovals = #removals > 0 and removals or nil
+    return plans, nil, removals
+end
+
 function MPTFencePreview.findControlPointByPosition(points, position)
     for _, point in ipairs(points or {}) do
         if topologyPositionsMatch(point.position, position) then return point end
@@ -1570,6 +1884,29 @@ local function buildPreviewControlPoints(segments, fenceData, runtimeKey, option
         allowGatePoints = true,
         openedSeriesBreaks = options ~= nil and options.openedSeriesBreaks or nil
     })
+end
+
+local function buildStagedGeometryTopology(segments, fenceData, runtimeKey, currentTopology)
+    local topology = buildPreviewControlPoints(segments, fenceData, runtimeKey)
+    local usedSeriesNodes = {}
+    for _, seriesEntry in ipairs(topology.series or {}) do
+        local seriesNode = nil
+        for _, segmentIndex in ipairs(seriesEntry.segmentIndices or {}) do
+            local currentSeries = currentTopology ~= nil
+                and currentTopology.segmentSeries ~= nil
+                and currentTopology.segmentSeries[segmentIndex]
+                or nil
+            if currentSeries ~= nil and currentSeries.node ~= nil and entityExists(currentSeries.node)
+                and not usedSeriesNodes[currentSeries.node] then
+                seriesNode = currentSeries.node
+                usedSeriesNodes[seriesNode] = true
+                break
+            end
+        end
+        seriesEntry.node = seriesNode
+        for _, point in ipairs(seriesEntry.points or {}) do point.seriesNode = seriesNode end
+    end
+    return topology
 end
 
 function MPTFencePreview.stageFenceFromScene(entry, wrapper, auxiliary, includeLocked)
@@ -2018,6 +2355,7 @@ local function createControlPointNodes(wrapper, points, segments, fenceData, def
         setUserAttribute(pointNode, "mptFenceXmlPosition", UserAttributeType.STRING, point.xmlPosition)
         setUserAttribute(pointNode, "mptFenceSeriesJoinPending", UserAttributeType.BOOLEAN, point.seriesJoinPending == true)
         setUserAttribute(pointNode, "mptFenceGateSeriesBoundary", UserAttributeType.BOOLEAN, point.gateSeriesBoundary == true)
+        setUserAttribute(pointNode, "mptFenceGateRecoveryBoundary", UserAttributeType.BOOLEAN, point.gateRecoveryBoundary == true)
         if point.beforeXmlPosition ~= nil then
             setUserAttribute(pointNode, "mptFenceBeforeXmlPosition", UserAttributeType.STRING, point.beforeXmlPosition)
         end
@@ -2152,21 +2490,32 @@ local function rebuildGeometry(wrapper, segments, fenceData, definition, warning
         anchor = {x = anchorX, y = anchorY, z = anchorZ, rotationY = getNodeYaw(wrapper)}
     end
     local geometryGroups = {}
+    local geometryGroupsBySeriesNode = {}
     for _, seriesEntry in ipairs(topology ~= nil and topology.series or {}) do
         local seriesNode = seriesEntry.node
         if seriesNode ~= nil and entityExists(seriesNode) then
-            local oldGeometry = getChild(seriesNode, "fenceGeometry")
-            if oldGeometry ~= nil and oldGeometry ~= 0 then delete(oldGeometry) end
-            local geometryGroup = createTransformGroup("fenceGeometry")
-            link(seriesNode, geometryGroup)
-            setTranslation(geometryGroup, 0, 0, 0)
-            setLockedGroup(geometryGroup, true)
+            local geometryGroup = geometryGroupsBySeriesNode[seriesNode]
+            if geometryGroup == nil then
+                local oldGeometry = getChild(seriesNode, "fenceGeometry")
+                if oldGeometry ~= nil and oldGeometry ~= 0 then delete(oldGeometry) end
+                geometryGroup = createTransformGroup("fenceGeometry")
+                link(seriesNode, geometryGroup)
+                setTranslation(geometryGroup, 0, 0, 0)
+                setLockedGroup(geometryGroup, true)
+                geometryGroupsBySeriesNode[seriesNode] = geometryGroup
+            end
             geometryGroups[seriesEntry.index] = geometryGroup
         end
     end
     local cache = createFenceCache(definition.i3dFilename, wrapper)
     if cache == nil then
-        for _, geometryGroup in pairs(geometryGroups) do delete(geometryGroup) end
+        local deletedGeometryGroups = {}
+        for _, geometryGroup in pairs(geometryGroups) do
+            if not deletedGeometryGroups[geometryGroup] and entityExists(geometryGroup) then
+                deletedGeometryGroups[geometryGroup] = true
+                delete(geometryGroup)
+            end
+        end
         return false
     end
 
@@ -2185,9 +2534,24 @@ local function rebuildGeometry(wrapper, segments, fenceData, definition, warning
             local isGate = data.class == "FenceGate"
             local segmentNode = createTransformGroup(isGate and string.format("gate_%03d", segmentIndex) or string.format("segment%02d", segmentIndex))
             local seriesEntry = topology ~= nil and topology.segmentSeries[segmentIndex] or nil
-            local seriesNode = seriesEntry ~= nil and seriesEntry.node or wrapper
-            local geometryGroup = seriesEntry ~= nil and geometryGroups[seriesEntry.index] or wrapper
-            link(isGate and seriesNode or geometryGroup, segmentNode)
+            local seriesNode = seriesEntry ~= nil and seriesEntry.node or nil
+            if seriesNode == nil or seriesNode == 0 or not entityExists(seriesNode) then seriesNode = nil end
+            local geometryGroup = seriesEntry ~= nil and geometryGroups[seriesEntry.index] or nil
+            if geometryGroup == nil or geometryGroup == 0 or not entityExists(geometryGroup) then
+                geometryGroup = nil
+            end
+            local segmentParent = isGate and seriesNode or geometryGroup
+            if segmentParent == nil then segmentParent = wrapper end
+            if segmentNode == nil or segmentNode == 0 or not entityExists(segmentNode)
+                or segmentParent == nil or segmentParent == 0 or not entityExists(segmentParent) then
+                addWarning(warnings, string.format(
+                    "Fence segment %d could not create a valid preview parent",
+                    segmentIndex
+                ))
+                delete(cache)
+                return false
+            end
+            link(segmentParent, segmentNode)
             if isGate then
                 setUserAttribute(segmentNode, "mptFenceGateControl", UserAttributeType.BOOLEAN, true)
                 setUserAttribute(segmentNode, "mptFenceGateSegment", UserAttributeType.INTEGER, segmentIndex)
@@ -2714,6 +3078,100 @@ function MPTFencePreview.adoptWholeFenceMove(toolkit, entry, wrapper, resolvedXm
     return true, {}, #staged.points
 end
 
+function MPTFencePreview.getAdjacentGateCrossing(points, gateSegmentIndex, gatePoints, segments, fenceData)
+    local seriesEntry = points ~= nil
+        and points.segmentSeries ~= nil
+        and points.segmentSeries[gateSegmentIndex]
+        or nil
+    local seriesIndices = seriesEntry ~= nil and seriesEntry.segmentIndices or nil
+    if seriesIndices == nil or #seriesIndices < 2 then return nil end
+
+    local gateStart = nil
+    local gateEnd = nil
+    for _, gatePoint in ipairs(gatePoints or {}) do
+        if gatePoint.point ~= nil and gatePoint.point.afterSegmentIndex == gateSegmentIndex then
+            gateStart = gatePoint
+        end
+        if gatePoint.point ~= nil and gatePoint.point.beforeSegmentIndex == gateSegmentIndex then
+            gateEnd = gatePoint
+        end
+    end
+    if gateStart == nil or gateEnd == nil then return nil end
+
+    local gatePosition = nil
+    for position, segmentIndex in ipairs(seriesIndices) do
+        if segmentIndex == gateSegmentIndex then
+            gatePosition = position
+            break
+        end
+    end
+    if gatePosition == nil then return nil end
+
+    local function isGate(segmentIndex)
+        local segment = segmentIndex ~= nil and segments[segmentIndex] or nil
+        local data = segment ~= nil and fenceData[segment.id] or nil
+        return data ~= nil and data.class == "FenceGate"
+    end
+
+    local function nearestGate(position, step)
+        local candidatePosition = position + step
+        local candidateIndex = seriesIndices[candidatePosition]
+        if isGate(candidateIndex) then return candidateIndex end
+        -- The double-gate roundtrip may temporarily or persistently contain
+        -- exactly one normal filler segment between the two rigid gates.
+        if candidateIndex ~= nil and candidatePosition + step >= 1
+            and candidatePosition + step <= #seriesIndices then
+            candidateIndex = seriesIndices[candidatePosition + step]
+            if isGate(candidateIndex) then return candidateIndex end
+        end
+        return nil
+    end
+
+    local function crossedBoundary(observedPosition, originalPosition, boundaryPosition, fallbackX, fallbackZ)
+        local observedX, _, observedZ = M79Utils.parseVec3(observedPosition)
+        local originalX, _, originalZ = M79Utils.parseVec3(originalPosition)
+        local boundaryX, _, boundaryZ = M79Utils.parseVec3(boundaryPosition)
+        if observedX == nil or originalX == nil or boundaryX == nil then return false end
+        local directionX, directionZ = originalX - boundaryX, originalZ - boundaryZ
+        local directionLength = math.sqrt(directionX * directionX + directionZ * directionZ)
+        if directionLength < 0.000001 then
+            directionX, directionZ = fallbackX, fallbackZ
+            directionLength = math.sqrt(directionX * directionX + directionZ * directionZ)
+        end
+        if directionLength < 0.000001 then return false end
+        directionX, directionZ = directionX / directionLength, directionZ / directionLength
+        local distance = (observedX - boundaryX) * directionX + (observedZ - boundaryZ) * directionZ
+        return distance < -0.001
+    end
+
+    local startX, _, startZ = M79Utils.parseVec3(gateStart.point.position)
+    local endX, _, endZ = M79Utils.parseVec3(gateEnd.point.position)
+    if startX == nil or endX == nil then return nil end
+
+    local previousGateIndex = nearestGate(gatePosition, -1)
+    if previousGateIndex ~= nil and crossedBoundary(
+        gateStart.observedPosition,
+        gateStart.point.position,
+        segments[previousGateIndex]["end"],
+        endX - startX,
+        endZ - startZ
+    ) then
+        return "previous", previousGateIndex
+    end
+
+    local nextGateIndex = nearestGate(gatePosition, 1)
+    if nextGateIndex ~= nil and crossedBoundary(
+        gateEnd.observedPosition,
+        gateEnd.point.position,
+        segments[nextGateIndex].start,
+        startX - endX,
+        startZ - endZ
+    ) then
+        return "next", nextGateIndex
+    end
+    return nil
+end
+
 function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFilename, definition, options)
     options = options or {}
     local segments = options.segments or entry.fenceSegments or {}
@@ -2827,6 +3285,24 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
                 gateChanged, gatePositionError = refreshGatePointPositions(gatePoints)
                 if gateChanged == nil then return false, gatePositionError end
             end
+            local crossingDirection, crossedGateSegmentIndex = MPTFencePreview.getAdjacentGateCrossing(
+                points,
+                first.point.gateSegmentIndex,
+                gatePoints,
+                segments,
+                fenceData
+            )
+            if gateChanged and crossingDirection ~= nil then
+                if not MPTFencePreview.resetGateTransform(gateNode, gatePoints, false) then
+                    return false, "A gate crossing could not be reset; reload the fence preview"
+                end
+                table.insert(warnings, string.format(
+                    "Blocked crossing over adjacent gate segment %d; the complete gate was reset to its last valid position",
+                    crossedGateSegmentIndex
+                ))
+                gateChanged, gatePositionError = refreshGatePointPositions(gatePoints)
+                if gateChanged == nil then return false, gatePositionError end
+            end
             if gateChanged then
                 table.insert(changedPoints, {point = first.point, position = first.observedPosition})
                 table.insert(changedPoints, {point = second.point, position = second.observedPosition})
@@ -2885,7 +3361,9 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
     for _, changed in ipairs(changedPoints) do
         changed.point.position = changed.position
         if movedPointPositions ~= nil and movedPointPositions[changed.point] ~= nil
-            and (changed.point.gateSegmentIndex == nil or changed.point.gateSeriesBoundary) then
+            and (changed.point.gateSegmentIndex == nil
+                or changed.point.gateSeriesBoundary
+                or changed.point.gateRecoveryBoundary) then
             changed.point.seriesJoinPending = not positionsMatch(changed.position, changed.point.xmlPosition)
         end
         table.insert(previewJoinPoints, changed.point)
@@ -2925,6 +3403,26 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
             SERIES_JOIN_TOLERANCE
         ))
     end
+    local adjacentGateFills, adjacentGateFillError, adjacentGateRemovals = MPTFencePreview.preparePendingAdjacentGateFills(
+        entry,
+        options.auxiliary,
+        previewJoinPoints,
+        resolvedXmlFilename,
+        fenceData
+    )
+    if adjacentGateFills == nil then return false, adjacentGateFillError end
+    if #adjacentGateFills > 0 then
+        table.insert(warnings, string.format(
+            "Prepared %d normal fence segment(s) to fill newly separated adjacent gates when the fence is saved",
+            #adjacentGateFills
+        ))
+    end
+    if #(adjacentGateRemovals or {}) > 0 then
+        table.insert(warnings, string.format(
+            "Prepared removal of %d collapsed normal fence segment(s) between adjacent gates when the fence is saved",
+            #adjacentGateRemovals
+        ))
+    end
     local totalPreviewJoinedCount = previewJoinedCount + #previewPlaceableMerges
 
     local previewAnchor = getFenceAnchor(segments, getTerrainNode(), options.auxiliary, nil, points)
@@ -2932,9 +3430,13 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
         return false, "Fence preview anchor could not be calculated"
     end
     positionFenceSeriesRoots(wrapper, points, segments, fenceData, options.auxiliary, previewAnchor)
-    if not rebuildGeometry(wrapper, segments, fenceData, definition, warnings, previewAnchor, points) then
+    local geometryTopology = #adjacentGateFills > 0
+        and buildStagedGeometryTopology(segments, fenceData, entry.runtimeKey, points)
+        or points
+    if not rebuildGeometry(wrapper, segments, fenceData, definition, warnings, previewAnchor, geometryTopology) then
         return false, "Fence geometry could not be rebuilt"
     end
+    if geometryTopology ~= points then attachGateControlPoints(wrapper, points) end
     setWorldTranslation(wrapper, previewAnchor.x, previewAnchor.y, previewAnchor.z)
     setWorldRotation(wrapper, 0, previewAnchor.rotationY, 0)
     setWrapperOriginalTranslation(wrapper, previewAnchor.x, previewAnchor.y, previewAnchor.z)
@@ -2993,7 +3495,7 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
         M79Utils.selectAndRefresh(selectionNode)
     end
     refreshViewport(true)
-    return true, warnings, #changedPoints, totalPreviewJoinedCount
+    return true, warnings, #changedPoints, totalPreviewJoinedCount, #adjacentGateFills, #(adjacentGateRemovals or {})
 end
 
 function MPTFencePreview.updateSelectedPoint(toolkit, entry, wrapper, resolvedXmlFilename, definition, options)
@@ -3076,6 +3578,7 @@ function MPTFencePreview.restoreControlPoints(entry, wrapper, auxiliary)
                 wholeFenceMovePending = M79Utils.toBool(getUserAttribute(node, "mptFenceWholeMovePending")),
                 seriesJoinPending = M79Utils.toBool(getUserAttribute(node, "mptFenceSeriesJoinPending")),
                 gateSeriesBoundary = M79Utils.toBool(getUserAttribute(node, "mptFenceGateSeriesBoundary")),
+                gateRecoveryBoundary = M79Utils.toBool(getUserAttribute(node, "mptFenceGateRecoveryBoundary")),
                 runtimeKey = MPTPreviewManager.getPreviewAttribute(node, "runtimeKey"),
                 seriesIndex = getUserAttribute(node, "mptFenceSeriesIndex"),
                 seriesKey = getUserAttribute(node, "mptFenceSeriesKey"),

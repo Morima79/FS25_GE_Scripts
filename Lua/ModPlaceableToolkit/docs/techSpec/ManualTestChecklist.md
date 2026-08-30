@@ -81,7 +81,7 @@ Prüfschritte:
 - [x] Prüfen, dass der neue gemeinsame Joint sowie ein zuvor ausgewählter Quell-Fencepoint oder Quell-Zaunabschnitt im Scenegraph und Toolkit-Tree sinnvoll wieder ausgewählt werden.
 - [ ] Den Vorgang mit `Save All Changes` ohne weitere offene Transform-, Metadaten- oder fremde Fence-Änderungen wiederholen.
 - [ ] Prüfen, dass andere Zaun-Designs, `start/start`, `end/end`, mehrere Kandidaten und eine unberührte vorhandene Lücke nicht zusammengeführt werden.
-- [ ] Einen zulässigen Gate-Serienrand sowie ein isoliertes oder überlagertes Einsegment-Gate prüfen; nur der bereits freigegebene Serienrand darf teilnehmen.
+- [ ] Einen zulässigen Gate-Serienrand sowie ein Einsegment-Gate prüfen. Das Einsegment-Gate darf mit einem normalen Fence-Placeable desselben Zaun-Designs zusammengeführt werden; Gate-Breite und Partnerpunkt bleiben starr. Ein anderes Design sowie ein enthaltenes beziehungsweise überlagertes Gate dürfen nicht teilnehmen.
 - [ ] Backup und XML-Diff prüfen, `Reload XML Data`, `Validate Data`, Map-Save und einen vollständigen GE-Neustart ausführen.
 - [x] Vollständigen Smoke-Test und relevanten GE-Logabschnitt prüfen.
 
@@ -273,9 +273,59 @@ Abschluss vom 2026-08-29: Nach der Auswahlkorrektur wurde die vollständige `gat
 
 ________________________________________________________________________________
 
+## T85 – Lücke zwischen getrennten Doppel-Gates füllen
+
+Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+
+Vorbereitung:
+
+- Toolkit beziehungsweise GE nach den Lua-Änderungen vollständig neu starten; `Reload XML Data` allein genügt nicht.
+- Einen normalen Zaun mit zwei direkt gerichteten `end -> start` aufeinanderfolgenden Gates und mindestens einem normalen Panel desselben Zaun-Designs bereithalten.
+- XML-Diff und relevanten GE-Logabschnitt ab Testbeginn sichern.
+
+Prüfschritte:
+
+- [x] Eines der beiden vollständigen `gate_###` auswählen und so verschieben, dass sich die beiden zuvor deckungsgleichen gate-lokalen Handles sichtbar trennen.
+- [x] **Update Fence Preview** ausführen. Die Lücke zwischen den Gates muss durch genau ein normales Panel gefüllt werden; Gate-Breite und äussere Gate-/Panel-Verbindungen bleiben unverändert.
+- [x] **Save Selected Changes** ausführen. Backup und XML-Diff prüfen: Die beiden Gate-Koordinaten ändern sich und genau ein neues normales `newFence.segment` wird am Ende der bestehenden Segmentliste ergänzt; bestehende Segmentindizes, Gate-IDs und unbekannte XML-Nutzdaten bleiben erhalten.
+- [x] `Reload XML Data` ausführen. Beide Gates und das neue Panel müssen weiterhin unter genau einem `Zaunabs. ###` erscheinen und einzeln als starre `gate_###`-Einheiten auswählbar sein.
+- [x] Eines der Gates wieder bis auf höchstens `0.500 m` an das andere Gate zurückschieben. Die bewegte Gate-Einheit muss exakt am unveränderten Gate-Punkt einrasten; Gate-Breite und äussere Anschlussseite folgen translationsgleich. Bereits in der Vorschau darf kein Panel mehr zwischen den Gates sichtbar sein.
+- [ ] Den Gegenfall knapp ausserhalb von `0.500 m` prüfen. Dort darf weder ein Snap noch eine Entfernung vorbereitet werden.
+- [x] Speichern und XML-Diff prüfen: Genau das zusammengeschobene normale Segment wird entfernt; Gate-Nutzdaten und unbeteiligte Segmente bleiben erhalten.
+- [ ] Den Entfernungsfall mit einem Segment in der Mitte der XML-Segmentliste prüfen. Alle folgenden Segmente und `gate_###`-Indizes müssen korrekt neu nummeriert werden.
+- [ ] Den Entfernungsfall zusätzlich mit einem bereits vorhandenen normalen Segment zwischen zwei anderen Gates wiederholen; die Logik darf nicht davon abhängen, dass MPT das Segment zuvor am Listenende erzeugt hat.
+- [x] Erneut `Reload XML Data` ausführen. Die beiden Gates müssen direkt verbunden sein und weiterhin genau einen gerichteten Zaunabschnitt bilden.
+- [x] Ein Gate über das andere Gate hinweg auf dessen Gegenseite verschieben. Die vollständige Gate-Einheit muss sofort auf ihre letzte gültige Position zurückspringen; die Warnung muss das unzulässige Überqueren des benachbarten Gates eindeutig nennen. Es dürfen weder zusätzliche `Zaunabs. ###` noch Lua- oder `Unknown entity id`-Fehler entstehen. Den Fall direkt verbunden und mit genau einem normalen Segment dazwischen prüfen.
+- [x] Einen bereits aufgeteilten Zustand aus Einsegment-Gate, normalem Segment und weiterem Einsegment-Gate wiederherstellen. Bewegte reziprok eindeutige Ränder müssen innerhalb `0.500 m` nacheinander oder an beiden Panel-Seiten gleichzeitig einrasten; nach dem Speichern und Reload erscheint wieder genau eine gerichtete Serie.
+- [ ] Die Einsegment-Gate-Verbindung mit demselben Zauntyp zusätzlich über zwei Fence-Placeables hinweg prüfen.
+- [ ] Den Ausgangszustand wiederherstellen und denselben Ablauf mit **Save All Changes** wiederholen.
+- [ ] Map speichern, GE vollständig neu starten und prüfen, dass weiterhin genau ein Zaunabschnitt und genau ein Füllsegment vorhanden sind; kein zweites Füllsegment darf entstehen.
+- [ ] Einen normalen Nicht-Doppel-Gate-Fall sowie ein nur gemeinsam verschobenes Doppel-Gate prüfen. Ohne neu getrennten gemeinsamen Gate-Joint darf kein Segment eingefügt werden.
+- [x] Den vollständigen Smoke-Test ausführen und den relevanten GE-Logabschnitt auf neue MPT-, Lua-, XML-, I3D- oder Preview-Fehler prüfen.
+
+Erwartetes Ergebnis:
+
+- Eine neu erzeugte Lücke zwischen zwei zuvor direkt verbundenen Gates erhält genau ein normales Füllsegment. Beim exakten Zusammenschieben wird das einzelne normale Segment zwischen den Gates unabhängig von seiner XML-Position wieder entfernt; beide Zustände bleiben nach jedem Neuaufbau ein einzelner gerichteter Zaunabschnitt.
+- Ein Gate kann nicht auf die Gegenseite seines benachbarten Gates geschoben werden; die vollständige Einheit kehrt mit klarer Warnung auf den letzten gültigen Stand zurück, ohne die gerichtete Serie zu verändern.
+- Backup, Konfliktschutz, Gate-Starrheit, bestehende Segmentindizes, Auswahl und unbeteiligte XML bleiben erhalten.
+
+Bemerkungen:
+
+Teilbefund vom 2026-08-30: Die ersten manuellen Schritte waren nur teilweise erfolgreich; insbesondere zeigte die Vorschau das neue Füllsegment noch nicht. Das Entfernen beim Zusammenschieben war zu diesem Zeitpunkt noch nicht implementiert.
+
+Nacharbeit vom 2026-08-30: Die Vorschaugeometrie erhält für das temporär angehängte Segment eine neu berechnete gerichtete Topologie. Der synthetische XML-Fixture deckt neu den vollständigen Roundtrip sowie die Entfernung eines bestehenden Segments an einer mittleren XML-Position ab. Fixture-Ausführung und erneute reale GE-Abnahme sind offen.
+
+Entfernungsbefund vom 2026-08-30: Der reale Versuch auf `placeable:103` liess zwischen den Gates noch `0.018 m` Restlänge. Die Entfernung wurde vorbereitet, aber die direkte Gate-Verbindung fehlte in der Nachverifikation; die atomare Transaktion stellte die Original-XML korrekt wieder her. Der Nacharbeitsstand rastet deshalb innerhalb `0.500 m` zuerst die vollständige bewegte Gate-Einheit exakt ein und entfernt das Segment erst danach.
+
+Roundtrip-Abnahme vom 2026-08-30: Auseinanderziehen, sichtbares Füllsegment, Speichern, Reload, erneutes Zusammenschieben, exakter Gate-Snap und Entfernung funktionierten. `placeable:103` wurde danach wiederholt mit vier Segmenten geladen. Beim anschliessenden Verschieben eines Gates über das andere hinaus entstanden zunächst zwei `Unknown entity id ... in link`-Fehler und nach deren Preview-Root-Absicherung weiterhin ein einzelner Zaunabschnitt pro Segment. Der Nacharbeitsstand verhindert diesen strukturellen Seitenwechsel vollständig und setzt die Gate-Einheit vor der Modellübernahme zurück; die reale Bestätigung bleibt offen.
+
+Abnahme der Nacharbeit vom 2026-08-30: Die einzeln gespeicherten Gate-/Panel-Serien konnten wieder zu einem gerichteten Zaunabschnitt zusammengesetzt werden. Das anschliessende Überkreuzen wurde korrekt zurückgesetzt; erneutes Zusammenschieben und Auseinanderziehen funktionierten. Der vollständige GE-Smoke-Test bestand mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+
+________________________________________________________________________________
+
 ## Abschluss
 
 - Gesamtergebnis: [ ] freigegeben  [ ] Nacharbeit erforderlich
 - Offene Fehler/Tickets:
-- Nächste T-Nummer: T85
+- Nächste T-Nummer: T86
 - Unterschrift/Datum: __________________________________________________________

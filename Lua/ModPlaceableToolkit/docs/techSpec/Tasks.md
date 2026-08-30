@@ -34,6 +34,25 @@ Stand 2026-08-27: Der erste reale `Save Selected Changes`-Merge nach vollständi
 
 Details: [ManualTestChecklist.md](ManualTestChecklist.md#t79--zwei-passende-fence-placeables-zusammenführen)
 
+### T85: Lücke zwischen getrennten Doppel-Gates füllen
+
+- [x] Einen zuvor gemeinsamen gerichteten `end -> start`-Joint zweier direkt aufeinanderfolgender Gates erkennen, wenn mindestens eines der beiden starren Gates tatsächlich verschoben wurde.
+- [x] Für die neu entstandene Lücke genau ein normales Segment desselben Zaun-Designs vorbereiten und am Ende der XML-Segmentliste ergänzen, ohne bestehende Segmentindizes oder Gate-IDs zu verschieben.
+- [x] Gate-Koordinaten und Füllsegment in derselben atomaren Transaktion mit Backup, Konfliktprüfung und Nachverifikation speichern.
+- [x] Ein vorhandenes normales Segment zwischen zwei Gates erkennen, wenn es durch eine Gate-Bewegung auf Länge null zusammengeschoben wird, und es unabhängig von seiner XML-Position atomar entfernen und alle folgenden Segmentindizes neu zuordnen.
+- [x] Ein auf höchstens `0.500 m` zusammengeschobenes Segment vor der Entfernung exakt am unveränderten Gate-Punkt einrasten lassen; das vollständige bewegte Gate und seine äussere Anschlussseite müssen translationsgleich folgen.
+- [x] Einen synthetischen Roundtrip-Fixture für Einfügen, Backup, Reload, Zusammenschieben, Entfernen und erneuten Reload sowie die Entfernung an einer mittleren XML-Position ergänzen.
+- [x] Beim Verschieben eines Gates über das benachbarte Gate hinaus temporär aufgeteilte Serien nur einmal an einen vorhandenen Serien-Root binden und bei ungültigen Preview-Parents sicher auf den Fence-Wrapper zurückfallen.
+- [x] Einen Seitenwechsel über das benachbarte Gate vor der Modellübernahme erkennen, die vollständige Gate-Einheit auf den letzten gültigen Preview-Stand zurücksetzen und den Grund eindeutig melden.
+- [x] Bereits in Einzelsegmente aufgeteilte Gate-/Panel-Serien wieder zusammenführen können; Einsegment-Gates dürfen bei reziprok eindeutigem Kontakt mit demselben Zaun-Design innerhalb eines oder zwischen zwei Fence-Placeables teilnehmen.
+- [x] Den neuen Fixture im GE-Smoke-Test ausführen; beide Gates und das Füllsegment müssen danach weiterhin genau einen gerichteten Zaunabschnitt bilden.
+- [ ] Reale Vorschau, `Save Selected Changes`, `Save All Changes`, XML-Diff, Reload und vollständigen GE-Neustart mit einem Doppel-Gate prüfen.
+- [x] Vollständigen Smoke-Test und relevanten GE-Logabschnitt prüfen.
+
+Stand 2026-08-30: Der reale Roundtrip mit Auseinanderziehen, Füllsegment, Zusammenschieben, Entfernung sowie Reload zurück auf vier Segmente ist bestätigt. Der danach gespeicherte aufgeteilte Schadenszustand liess sich über die kontrollierten Einsegment-Gate-Ränder wieder vollständig zu einer Serie zusammensetzen. Der anschliessende Seitenwechsel wurde auf den letzten gültigen Gate-Stand zurückgesetzt; erneutes Zusammenschieben und Auseinanderziehen funktionierten weiterhin. Der vollständige Smoke-Test bestand mit `44/0/0`. Die umfassende `Save Selected Changes`-/`Save All Changes`-, XML-Diff- und Reload-Matrix bleibt offen.
+
+Details: [ManualTestChecklist.md](ManualTestChecklist.md#t85--lücke-zwischen-getrennten-doppel-gates-füllen)
+
 ### T81: Stallzaun-Anker und Zaun beim Hinzufügen
 
 - [x] `husbandry.fence.sections` einschliesslich geerbter Placeable-Definitionen auslesen und die konfigurierten I3D-Knoten als Stallzaun-Anker auflösen.
@@ -151,6 +170,6 @@ Details: [ManualTestChecklist.md](ManualTestChecklist.md#t83--endpunkt-auswahl-u
 Diese Punkte sind keine Fehler des aktuellen Modells:
 
 - [ ] Eigenen sicheren Öffnungspfad für Gate-Joints entwerfen.
-- [ ] Kontrollierte Verbindung isolierter Einsegment-Gates mit normalen Serien prüfen.
+- [x] Kontrollierte Verbindung isolierter Einsegment-Gates mit normalen Serien desselben Zaun-Designs innerhalb eines oder zwischen zwei Fence-Placeables umsetzen; enthaltene beziehungsweise überlagerte Gates bleiben ausgeschlossen.
 - [ ] Optional eine manuelle Zusammenführungsaktion für mehrdeutige Sonderfälle entwerfen.
 - [ ] Konfigurierbare Snap-Toleranz erst nach weiteren realen Abweichungen bewerten.
