@@ -46,8 +46,8 @@ Vor einer eigenen Hilfsimplementierung prüfen, ob dort bereits eine passende Re
 
 ## GIANTS Editor
 
-- Version: `10.0.13`
-- Log-Datei: `C:\Users\MoriMa\AppData\Local\GIANTS Editor 64bit 10.0.13\editor_log.txt`
+- Version: `10.0.14`
+- Log-Datei: `C:\Users\MoriMa\AppData\Local\GIANTS Editor 64bit 10.0.14\editor_log.txt`
 - Bei Editorfehlern oder Ladeproblemen das Log selbst prüfen, sofern der Zugriff möglich ist.
 - Die neuesten Logeinträge stehen am Dateiende.
 - Logmeldungen nicht isoliert interpretieren, sondern zusammen mit Mod-Pfad, XML-Datei, i3d-Datei und vorausgehenden Fehlern beurteilen.
