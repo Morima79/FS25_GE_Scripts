@@ -6561,6 +6561,18 @@ function MPTTest:testAdjacentFenceGates()
     assertEqual(blockedDirection, "previous", "Moving a gate across its previous adjacent gate was not detected")
     assertEqual(crossedGateIndex, 4, "Gate crossing detection returned the wrong adjacent gate")
 
+    local sharedMoveDirection = MPTFencePreview.getAdjacentGateCrossing(adjacentGatePoints, 1, {
+        {point = firstGateStart, observedPosition = "3.200 0 0", positionBeforeSeriesMove = "4 0 0"},
+        {point = firstGateEnd, observedPosition = "5.200 0 0", positionBeforeSeriesMove = "6 0 0"}
+    }, adjacentGateSegments, fenceData)
+    assertEqual(sharedMoveDirection, nil, "A shared series move was treated as a gate crossing")
+    local relativeDirection, relativeGateIndex = MPTFencePreview.getAdjacentGateCrossing(adjacentGatePoints, 1, {
+        {point = firstGateStart, observedPosition = "4.550 0 0", positionBeforeSeriesMove = "3.750 0 0"},
+        {point = firstGateEnd, observedPosition = "6.550 0 0", positionBeforeSeriesMove = "5.750 0 0"}
+    }, adjacentGateSegments, fenceData)
+    assertEqual(relativeDirection, "previous", "A series move hid a gate crossing within the section")
+    assertEqual(relativeGateIndex, 4, "A crossing within a moved section returned the wrong adjacent gate")
+
     local secondGateStart = MPTFencePreview.findControlPointBySegmentSides(adjacentGatePoints, nil, 4)
     local secondGateEnd = MPTFencePreview.findControlPointBySegmentSides(adjacentGatePoints, 4, nil)
     blockedDirection, crossedGateIndex = MPTFencePreview.getAdjacentGateCrossing(adjacentGatePoints, 4, {

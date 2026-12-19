@@ -3198,7 +3198,7 @@ function MPTFencePreview.getAdjacentGateCrossing(points, gateSegmentIndex, gateP
 
     local previousGateIndex = nearestGate(gatePosition, -1)
     if previousGateIndex ~= nil and crossedBoundary(
-        gateStart.observedPosition,
+        gateStart.positionBeforeSeriesMove or gateStart.observedPosition,
         gateStart.point.position,
         segments[previousGateIndex]["end"],
         endX - startX,
@@ -3209,7 +3209,7 @@ function MPTFencePreview.getAdjacentGateCrossing(points, gateSegmentIndex, gateP
 
     local nextGateIndex = nearestGate(gatePosition, 1)
     if nextGateIndex ~= nil and crossedBoundary(
-        gateEnd.observedPosition,
+        gateEnd.positionBeforeSeriesMove or gateEnd.observedPosition,
         gateEnd.point.position,
         segments[nextGateIndex].start,
         startX - endX,
@@ -3278,7 +3278,38 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
     local function refreshGatePointPositions(gatePoints)
         local changed = false
         for _, gatePoint in ipairs(gatePoints) do
-            gatePoint.observedPosition = getObservedPointPosition(gatePoint.point)
+            local point = gatePoint.point
+            gatePoint.observedPosition = getObservedPointPosition(point)
+            gatePoint.positionBeforeSeriesMove = nil
+            local series = points.segmentSeries and points.segmentSeries[point.gateSegmentIndex]
+            local seriesNode = series and series.node
+            if seriesNode ~= nil and seriesNode ~= 0 and entityExists(seriesNode) then
+                local expectedX, expectedY, expectedZ = getSeriesExpectedTranslation(seriesNode)
+                local expectedYaw = getSeriesExpectedRotationY(seriesNode)
+                local x, y, z = getTranslation(seriesNode)
+                local _, yaw = getRotation(seriesNode)
+                if not vectorMatchesTolerance(x, y, z, expectedX, expectedY, expectedZ, 0.0001)
+                    or math.abs(normalizeAngleRadians(yaw - expectedYaw)) >= 0.0001 then
+                    local anchorX, anchorY, anchorZ = localToWorld(wrapper, expectedX, expectedY, expectedZ)
+                    local anchorYaw = getNodeYaw(wrapper) + expectedYaw
+                    local scenePosition = getUserAttribute(point.node, "mptFenceScenePosition")
+                    local sceneX, sceneY, sceneZ = toWrapperLocalPosition(scenePosition, anchorX, anchorY, anchorZ, anchorYaw)
+                    local modelX, modelY, modelZ = toWrapperLocalPosition(point.position, anchorX, anchorY, anchorZ, anchorYaw)
+                    if sceneX ~= nil and modelX ~= nil then
+                        -- Preserve the XML endpoint and add only the gate's motion relative to its series.
+                        local observedX, observedY, observedZ = worldToLocal(seriesNode, getWorldTranslation(point.node))
+                        if not vectorMatchesTolerance(observedX, observedY, observedZ, sceneX, sceneY, sceneZ, 0.0001) then
+                            modelX = modelX + observedX - sceneX
+                            modelY = modelY + observedY - sceneY
+                            modelZ = modelZ + observedZ - sceneZ
+                        end
+                        gatePoint.positionBeforeSeriesMove = formatPreciseVector(
+                            toWorldPosition(modelX, modelY, modelZ, anchorX, anchorY, anchorZ, anchorYaw)
+                        )
+                        gatePoint.observedPosition = M79Utils.fmtPos(localToWorld(seriesNode, modelX, modelY, modelZ))
+                    end
+                end
+            end
             if not positionsMatch(gatePoint.observedPosition, gatePoint.point.position) then
                 local x = M79Utils.parseVec3(gatePoint.observedPosition)
                 local originalX = M79Utils.parseVec3(gatePoint.point.position)

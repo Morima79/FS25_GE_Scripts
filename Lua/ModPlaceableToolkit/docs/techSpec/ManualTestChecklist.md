@@ -302,7 +302,7 @@ ________________________________________________________________________________
 
 ## T85 – Lücke zwischen getrennten Doppel-Gates füllen
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
@@ -326,9 +326,9 @@ Prüfschritte:
 - [x] Einen bereits aufgeteilten Zustand aus Einsegment-Gate, normalem Segment und weiterem Einsegment-Gate wiederherstellen. Bewegte reziprok eindeutige Ränder müssen innerhalb `0.500 m` nacheinander oder an beiden Panel-Seiten gleichzeitig einrasten; nach dem Speichern und Reload erscheint wieder genau eine gerichtete Serie.
 - [x] Die Einsegment-Gate-Verbindung mit demselben Zauntyp zusätzlich über zwei Fence-Placeables hinweg prüfen.
 - [x] Den Ausgangszustand wiederherstellen und denselben Ablauf mit **Save All Changes** wiederholen.
-- [ ] Map speichern, GE vollständig neu starten und prüfen, dass weiterhin genau ein Zaunabschnitt und genau ein Füllsegment vorhanden sind; kein zweites Füllsegment darf entstehen.
+- [x] Map speichern, GE vollständig neu starten und prüfen, dass weiterhin genau ein Zaunabschnitt und genau ein Füllsegment vorhanden sind; kein zweites Füllsegment darf entstehen.
 - [x] Einen normalen Nicht-Doppel-Gate-Fall prüfen. Beim Verschieben eines einzelnen Gates darf kein Füllsegment eingefügt werden.
-- [ ] Ein direkt verbundenes Doppel-Gate gemeinsam verschieben. Die Gates müssen ihren gemeinsamen Anschluss ohne zusätzliches Füllsegment und ohne Überkreuzwarnung beibehalten.
+- [x] Ein direkt verbundenes Doppel-Gate gemeinsam verschieben. Die Gates müssen ihren gemeinsamen Anschluss ohne zusätzliches Füllsegment und ohne Überkreuzwarnung beibehalten.
 - [x] Den vollständigen Smoke-Test ausführen und den relevanten GE-Logabschnitt auf neue MPT-, Lua-, XML-, I3D- oder Preview-Fehler prüfen.
 
 Erwartetes Ergebnis:
@@ -364,7 +364,13 @@ Gegenproben vom 2026-12-19 mit GIANTS Editor 10.0.14 und `Save All Changes`:
 - **Einzel-Gate bestanden.** Bei `placeable:3` wurde `gate_001` um 0.300 m verschoben. Die Vorschau änderte sich, im XML blieben alle vier Segmente erhalten und es entstand kein Füllsegment.
 - **Gemeinsame Bewegung auffällig.** Der Abschnitt `fenceSeries_001` von `placeable:104` wurde mit beiden direkt verbundenen Gates lokal um 0.800 m auf X verschoben. Es blieb bei sieben Segmenten. Der GE meldete jedoch `Blocked crossing over adjacent gate segment 3`. Der zuvor deckungsgleiche Anschluss war nach dem Speichern horizontal um 0.001 m versetzt. Der Fall bleibt zur Klärung offen.
 
-Der Map-Save mit vollständigem GE-Neustart ist weiterhin offen. Beide Zaunänderungen aus den Gegenproben wurden mit dem Ausgangsbackup des Testblocks zurückgesetzt.
+Beide Zaunänderungen aus den Gegenproben wurden mit dem Ausgangsbackup des Testblocks zurückgesetzt.
+
+Abnahme nach der Korrektur vom 2026-12-19 in GIANTS Editor 10.0.14 auf einer Testkopie von Testkarte A (`placeable:104`, `fence12`):
+
+- `fenceSeries_001` wurde lokal um `0.800 m` auf X verschoben. `Update Fence Preview` übernahm acht bewegte Punkte ohne Überkreuzwarnung. `Save All Changes` behielt sieben Segmente bei. Nach I3D-Speicherung und vollständigem GE-Neustart lagen beide Gates weiterhin im selben Abschnitt, waren `4.000 m` und `6.000 m` breit und teilten im XML exakt den Anschlusspunkt `-170.348 57.525 690.180`.
+- Beim anschliessenden Trennen der Gates ergänzte die Vorschau genau ein `SEGMENT`. Nach `Save All Changes`, erneuter I3D-Speicherung und einem zweiten vollständigen GE-Neustart verband das `2.295 m` lange Füllsegment beide Gates im selben Zaunabschnitt. Im XML standen genau acht Segmente und ein einziges Füllsegment zwischen den Gates.
+- Der XML-Vergleich bestätigte, dass in beiden gespeicherten Zuständen nur `placeable:104` geändert wurde. Die Vorschauen wurden mit dem konfigurierten Ordner für extrahierte Mods ohne Ladefehler neu aufgebaut. Der vollständige Smoke-Test ohne vorhandene Vorschauen ergab `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 
 ________________________________________________________________________________
 
