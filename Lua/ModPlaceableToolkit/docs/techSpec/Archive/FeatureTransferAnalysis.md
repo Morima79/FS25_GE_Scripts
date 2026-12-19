@@ -30,7 +30,7 @@ Konsequenzen für die weitere Entwicklung:
 ## Quellen
 
 - Eigene Version: `D:\LS25Workspace\Projects\FS25_GE_Scripts\Lua\ModPlaceableToolkit\`
-- Internet-Script: `D:\OneDrive\Dokumente\FarmingSimulator25\ToolsAndScripts\Scripts\Aslan\PlaceableImporter_v2.0\`
+- Aslan. [GE10 Script – Placeable Importer (Prefab)](https://www.farming-simulator.com/mod.php?country=ch&lang=de&mod_id=351741). Version 2.0.0.0, GIANTS ModHub, 30. April 2026.
 - GIANTS Editor Original: `D:\LS25Workspace\References\GIANTS\FS25_API\GE_Scripts\map\`
 
 ## Aktueller Stand der eigenen Version
