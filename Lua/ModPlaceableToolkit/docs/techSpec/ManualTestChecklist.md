@@ -62,7 +62,7 @@ ________________________________________________________________________________
 
 ## T79 – Zwei passende Fence-Placeables zusammenführen
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
@@ -76,13 +76,13 @@ Prüfschritte:
 - [x] Prüfen, dass die automatische Vorschau exakt auf den gerichteten Gegenpunkt einrastet, ohne bereits XML zu schreiben.
 - [x] `Save Selected Changes` ausführen und prüfen, dass das Placeable mit mehr Segmenten seine `uniqueId` und Root-Metadaten behält, unabhängig davon, ob es auf der `end`- oder `start`-Seite liegt.
 - [x] Prüfen, dass sämtliche Segmente des kleineren Placeables vollständig und in ihrer bisherigen Reihenfolge vorangestellt oder angehängt wurden; unbekannte Segmentattribute und Subelemente müssen erhalten bleiben.
-- [ ] Den Gleichstand separat prüfen: zuerst muss die höhere Gate-Anzahl entscheiden, bei ebenfalls gleicher Gate-Anzahl die `end`-Seite.
+- [x] Den Gleichstand separat prüfen: zuerst muss die höhere Gate-Anzahl entscheiden, bei ebenfalls gleicher Gate-Anzahl die `end`-Seite.
 - [x] Prüfen, dass der Quell-Placeable-Eintrag und seine Preview entfernt wurden und nur die neu aufgebaute gemeinsame Fence-Preview verbleibt.
 - [x] Prüfen, dass der neue gemeinsame Joint sowie ein zuvor ausgewählter Quell-Fencepoint oder Quell-Zaunabschnitt im Scenegraph und Toolkit-Tree sinnvoll wieder ausgewählt werden.
-- [ ] Den Vorgang mit `Save All Changes` ohne weitere offene Transform-, Metadaten- oder fremde Fence-Änderungen wiederholen.
-- [ ] Prüfen, dass andere Zaun-Designs, `start/start`, `end/end`, mehrere Kandidaten und eine unberührte vorhandene Lücke nicht zusammengeführt werden.
-- [ ] Einen zulässigen Gate-Serienrand sowie ein Einsegment-Gate prüfen. Das Einsegment-Gate darf mit einem normalen Fence-Placeable desselben Zaun-Designs zusammengeführt werden; Gate-Breite und Partnerpunkt bleiben starr. Ein anderes Design sowie ein enthaltenes beziehungsweise überlagertes Gate dürfen nicht teilnehmen.
-- [ ] Backup und XML-Diff prüfen, `Reload XML Data`, `Validate Data`, Map-Save und einen vollständigen GE-Neustart ausführen.
+- [x] Den Vorgang mit `Save All Changes` ohne weitere offene Transform-, Metadaten- oder fremde Fence-Änderungen wiederholen.
+- [x] Prüfen, dass andere Zaun-Designs, `start/start`, `end/end`, mehrere Kandidaten und eine unberührte vorhandene Lücke nicht zusammengeführt werden.
+- [x] Einen zulässigen Gate-Serienrand sowie ein Einsegment-Gate prüfen. Das Einsegment-Gate darf mit einem normalen Fence-Placeable desselben Zaun-Designs zusammengeführt werden; Gate-Breite und Partnerpunkt bleiben starr. Ein anderes Design sowie ein enthaltenes beziehungsweise überlagertes Gate dürfen nicht teilnehmen.
+- [x] Backup und XML-Diff prüfen, `Reload XML Data`, `Validate Data`, Map-Save und einen vollständigen GE-Neustart ausführen.
 - [x] Vollständigen Smoke-Test und relevanten GE-Logabschnitt prüfen.
 
 Erwartetes Ergebnis:
@@ -94,6 +94,26 @@ Erwartetes Ergebnis:
 Bemerkungen:
 
 Teilabnahme vom 2026-08-27: Ein realer `Save Selected Changes`-Fall führte nach vollständigem GE-Neustart sechs und ein Segment zu sieben Segmenten zusammen. Ziel-`uniqueId` und Root-Metadaten blieben erhalten, der Quell-Eintrag verschwand, die gemeinsame Preview wurde neu aufgebaut und die Auswahl auf den neuen Joint wiederhergestellt. Der vollständige Smoke-Test endete mit `42 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Gleichstand, `Save All Changes`, Negativ- und Gate-Randfälle sowie Reload, Validierung, Map-Save und Rollback bleiben offen.
+
+Nachtest vom 2026-12-19 mit GIANTS Editor 10.0.14 auf Testkarte A. `Save All Changes` führte `fence02` von `placeable:102` und `placeable:103` zusammen (5 + 7 → 12 Segmente). Die `uniqueId` und Root-Attribute des grösseren Zielzauns blieben erhalten. Der Quell-Eintrag verschwand, die Segmente wurden in Reihenfolge übernommen und am Anschluss wieder deckungsgleich verbunden. Das Toolkit stellte die Auswahl als `gatePoint_006_joint` wieder her. Der XML-Vergleich zeigte keine Änderungen an unbeteiligten Einträgen. Der GE-Reload lud den Zielzaun mit zwölf Segmenten. Nach dem Leeren der temporären Vorschauen meldete `Validate Data` 0 Fehler und 0 Warnungen. Der GE-Smoke-Test bestand mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Am Ende des Testblocks wurde die Map-XML aus dem geprüften Ausgangsbackup wiederhergestellt und erneut geladen.
+
+T79-Gegenproben vom 2026-12-19 in GIANTS Editor 10.0.14 auf Testkarte A. Beim Endpunktkontakt `end/end` zwischen `placeable:102` und `placeable:103` (beide `fence02`) lagen die Endpunkte im XML exakt übereinander. Das Speichern über den Toolkit-Schliessdialog liess beide Zaun-Placeables getrennt. Beim Kontakt `end/start` von `placeable:102` (`fence02`) zu `placeable:89` (`fencesFarmLevel03`) speicherte `Save All Changes` ebenfalls nur den verschobenen Endpunkt. In beiden Fällen meldete das GE-Log 0 Merges, und der XML-Vergleich bestätigte 112 Placeables sowie unveränderte Ziel- und Nebeneinträge. Die Ausgangs-XML wurde per Prüfsummenvergleich verifiziert und wiederhergestellt. Der anschliessende Reload lud 75 Vorschauen neu, behielt 49 vorhandene und meldete 0 fehlgeschlagene Ladevorgänge. Weitere Gegenproben stehen im folgenden Lauf.
+
+Gezielter GE-Lauf vom 2026-12-19 in 10.0.14 mit Vorschauen auf Testkarte A und separaten XML-Testfällen. Jede Geometrie wurde im Scenegraph verschoben und über den gemeinsamen Speicherpfad von `Save All Changes` in einer eigenen Transaktion gespeichert. Der XML-Vergleich bestätigte für alle neun Läufe die erwarteten Backup-Prüfsummen und den Erhalt der unbeteiligten Einträge.
+
+- Beide Gleichstände bestanden. Bei 2 + 2 Segmenten gewann zuerst der gate-reiche Zaun auf der `start`-Seite. Bei gleicher Gate-Anzahl blieb der Zaun auf der `end`-Seite erhalten. Die Ziel-ID, Root-Metadaten und Segmentmarkierungen blieben erhalten. Der Scenegraph wählte den jeweiligen neuen Joint.
+- `start/start`, zwei Kandidaten in 0.05 m und 0.15 m Abstand, die unberührte Lücke von 0.20 m und das andersartige Gate blieben getrennt. Das vollständig enthaltene Gate blieb ebenfalls getrennt.
+- Der zulässige Rand eines mehrsegmentigen Zauns mit Gate wurde beim Gate-Gleichstand korrekt verbunden. Das Einsegment-Gate wurde sowohl beim Verschieben des normalen Zaunendes als auch beim Verschieben des Gates korrekt übernommen. Das unbewegte Gate behielt seine Endpunkte. Beim bewegten Gate blieben die Breite von 2.000 m und die vollständige Gate-Auswahl erhalten.
+- Fehlgeschlagen ist der Kontakt mit einem teilweise überlagerten Einsegment-Gate desselben Designs. Der gerade Zaun endete bei X = 210.000 m. Das Gate wurde von X = 209.000–211.000 m auf X = 209.650–211.650 m verschoben und überlappte damit noch 0.350 m. Der Speichervorgang führte die Placeables trotzdem zusammen, entfernte den normalen Zaun-Eintrag und verschob das Gate auf X = 210.000–212.000 m.
+
+Für die Neustartprüfung wurde das verifizierte Vier-Segment-Ergebnis des Gate-Gleichstands in einer vollständigen Testkarte A-Kartentestkopie geladen. Nach I3D-Speicherung und vollständigem GE-Neustart lud das Toolkit den Zielzaun mit derselben ID und vier Segmenten ohne Quell-Eintrag. Mit dem konfigurierten Ordner der entpackten Mods meldete der Reload 76 neu geladene und 49 vorhandene Vorschauen bei 0 fehlgeschlagenen Ladevorgängen. Nach dem Entfernen der temporären Vorschauen meldete `Validate Data` 0 Fehler und 0 Warnungen.
+
+Nachtest nach der Korrektur vom 2026-12-19 in einem frischen GIANTS Editor 10.0.14 auf Testkarte A mit separaten XML-Testkopien. Die Prüfung vergleicht die Gate- und Zaungeometrie vor dem Einrasten.
+
+- Der ursprüngliche Fall mit 0.350 m Überlappung bestand. Die Vorschau behielt das verschobene `GATE_2m` bei X = 209.650–211.650 m. `Save All Changes` speicherte nur dessen beiden Endpunkte. Nach dem Reload waren beide Placeables mit ihren ursprünglichen IDs vorhanden.
+- Die Gegenprobe mit verschobenem Zaunende bei X = 209.350 m und festem Gate bei X = 209.000–211.000 m bestand mit `Save Selected Changes`. Nur der Zaunendpunkt änderte sich. Beide Placeables blieben auch nach dem Reload getrennt.
+- Bei 0.200 m Abstand ohne Überlappung rastete das bewegte Einsegment-Gate am normalen Zaun ein. `Save All Changes` führte die Placeables zusammen. Die Ziel-ID, die drei Segmente und die Gate-Breite von 2.000 m blieben nach dem Reload erhalten. Die Auswahl direkt nach dem Speichern lag auf der vollständigen Einheit `gate_003`.
+- Die drei Backup-Prüfsummen entsprachen dem jeweiligen Ausgangsstand. Die XML-Vergleiche bestätigten unveränderte unbeteiligte Einträge. Der vollständige GE-Smoke-Test mit dem erweiterten Regressionstest endete mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 
 ________________________________________________________________________________
 

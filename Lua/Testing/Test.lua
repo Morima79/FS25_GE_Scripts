@@ -2076,6 +2076,22 @@ function MPTTest:testFencePlaceableMerging(toolkit)
                     fenceMergeGateRecoveryStart = recoveryGateEntry
                 }
             }
+            local gate = recoveryGateEntry.fenceSegments[1]
+            local gatePoints = recoveryGateEntry.fenceControlPoints
+            local originalStart, originalEnd = gate.start, gate["end"]
+            gate.start, gate["end"] = "1.650 0.000 0.000", "3.650 0.000 0.000"
+            gatePoints[1].position, gatePoints[2].position = gate.start, gate["end"]
+            local overlapPlans = MPTFencePreview.preparePendingFencePlaceableJoins(
+                recoveryToolkit,
+                {{entry = recoveryGateEntry, auxiliary = false, points = gatePoints}}
+            )
+            assertEqual(#overlapPlans, 0, "Partially overlapping one-segment gate was accepted for merge")
+            assertEqual(gate.start, "1.650 0.000 0.000", "Rejected merge snapped the gate start")
+            assertEqual(gate["end"], "3.650 0.000 0.000", "Rejected merge moved the rigid gate partner")
+            assertTrue(not gatePoints[1].fencePlaceableJoinPending, "Rejected merge left a pending snap")
+
+            gate.start, gate["end"] = originalStart, originalEnd
+            gatePoints[1].position, gatePoints[2].position = originalStart, originalEnd
             local recoveryPlans, recoveryAmbiguousCount = MPTFencePreview.preparePendingFencePlaceableJoins(
                 recoveryToolkit,
                 {{entry = recoveryGateEntry, auxiliary = false, points = recoveryGateEntry.fenceControlPoints}}

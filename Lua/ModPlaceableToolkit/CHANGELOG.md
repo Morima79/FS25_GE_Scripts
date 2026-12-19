@@ -2,6 +2,11 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## 2026-12-19
+
+- **Fixed:** Bei einem teilweise überlagerten Gate bleiben beide Zaun-Placeables beim Aktualisieren der Vorschau und beim Speichern getrennt. Ein eindeutiger End-Start-Kontakt ohne Überlappung rastet weiterhin ein.
+- **Tested:** T79 bestand in GIANTS Editor 10.0.14 für das bewegte Gate, das bewegte Zaunende und den zulässigen Einsegment-Gate-Merge. Der vollständige Smoke-Test endete mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+
 ## 2026-08-30
 
 - **Tested:** T87 bestand nach vollständigem GE-Neustart: Nach dem Löschen des Joints zwischen zwei Gates blieb die vollständige Gate-Einheit korrekt ausgewählt. Der anschliessende Smoke-Test endete mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`.

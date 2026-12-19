@@ -1193,6 +1193,57 @@ local function applyFencePlaceableJoinPosition(record, position, pendingGroupsBy
     return true
 end
 
+local function getSegmentEndpoints(segment)
+    local sx, sy, sz = M79Utils.parseVec3(segment.start)
+    local ex, ey, ez = M79Utils.parseVec3(segment["end"])
+    if sx == nil or ex == nil then return nil end
+    return {sx = sx, sy = sy, sz = sz, ex = ex, ey = ey, ez = ez}
+end
+
+local function findOverlapSpan(first, second, minimumLength)
+    if first == nil or second == nil then return nil end
+    local dx, dy, dz = first.ex - first.sx, first.ey - first.sy, first.ez - first.sz
+    local lengthSquared = dx * dx + dy * dy + dz * dz
+    if lengthSquared < 0.0001 then return nil end
+    local function project(x, y, z)
+        local t = ((x - first.sx) * dx + (y - first.sy) * dy + (z - first.sz) * dz) / lengthSquared
+        local nearestX = first.sx + t * dx
+        local nearestY = first.sy + t * dy
+        local nearestZ = first.sz + t * dz
+        local distanceSquared = (x - nearestX)^2 + (y - nearestY)^2 + (z - nearestZ)^2
+        return t, distanceSquared
+    end
+    local startT, startDistance = project(second.sx, second.sy, second.sz)
+    local endT, endDistance = project(second.ex, second.ey, second.ez)
+    if startDistance >= 0.0001 or endDistance >= 0.0001 then return nil end
+    local overlapStart = math.max(0, math.min(startT, endT))
+    local overlapEnd = math.min(1, math.max(startT, endT))
+    local minimumFraction = minimumLength ~= nil and minimumLength / math.sqrt(lengthSquared) or 0.001
+    if overlapEnd - overlapStart < minimumFraction then return nil end
+    return {
+        sx = first.sx + overlapStart * dx,
+        sy = first.sy + overlapStart * dy,
+        sz = first.sz + overlapStart * dz,
+        ex = first.sx + overlapEnd * dx,
+        ey = first.sy + overlapEnd * dy,
+        ez = first.sz + overlapEnd * dz
+    }
+end
+
+local function gateOverlapsPlaceable(gateRecord, otherEntry)
+    local gateIndex = gateRecord.point.gateSegmentIndex
+    local gate = gateIndex ~= nil and gateRecord.entry.fenceSegments[gateIndex] or nil
+    if gate == nil then return false end
+
+    local gateEndpoints = getSegmentEndpoints(gate)
+    for _, segment in ipairs(otherEntry.fenceSegments or {}) do
+        if findOverlapSpan(getSegmentEndpoints(segment), gateEndpoints, 0.001) ~= nil then
+            return true
+        end
+    end
+    return false
+end
+
 function MPTFencePreview.preparePendingFencePlaceableJoins(toolkit, groups)
     if toolkit == nil then return {}, 0 end
 
@@ -1283,7 +1334,10 @@ function MPTFencePreview.preparePendingFencePlaceableJoins(toolkit, groups)
             if #(candidatesByRecord[candidate] or {}) == 1 then
                 local endRecord = record.direction == "end" and record or candidate
                 local startRecord = record.direction == "start" and record or candidate
-                if endRecord.entry ~= startRecord.entry and not processedEnds[endRecord.point] then
+                -- Use the current geometry before snapping can erase the overlap.
+                if endRecord.entry ~= startRecord.entry and not processedEnds[endRecord.point]
+                    and not gateOverlapsPlaceable(endRecord, startRecord.entry)
+                    and not gateOverlapsPlaceable(startRecord, endRecord.entry) then
                     processedEnds[endRecord.point] = true
                     if usedEntries[endRecord.entry] or usedEntries[startRecord.entry] then
                         ambiguousCount = ambiguousCount + 1
@@ -2803,43 +2857,13 @@ end
 MPTFencePreview.transformDrawPosition = transformDrawPosition
 
 local function getDrawSegmentEndpoints(segment, wrapperTransform, seriesTransform)
-    local sx, sy, sz = M79Utils.parseVec3(segment.start)
-    local ex, ey, ez = M79Utils.parseVec3(segment["end"])
-    if sx == nil or ex == nil then return nil end
-    sx, sy, sz = transformDrawPosition(sx, sy, sz, wrapperTransform)
-    ex, ey, ez = transformDrawPosition(ex, ey, ez, wrapperTransform)
+    local endpoints = getSegmentEndpoints(segment)
+    if endpoints == nil then return nil end
+    local sx, sy, sz = transformDrawPosition(endpoints.sx, endpoints.sy, endpoints.sz, wrapperTransform)
+    local ex, ey, ez = transformDrawPosition(endpoints.ex, endpoints.ey, endpoints.ez, wrapperTransform)
     sx, sy, sz = transformDrawPosition(sx, sy, sz, seriesTransform)
     ex, ey, ez = transformDrawPosition(ex, ey, ez, seriesTransform)
     return {sx = sx, sy = sy, sz = sz, ex = ex, ey = ey, ez = ez}
-end
-
-local function findOverlapSpan(first, second)
-    if first == nil or second == nil then return nil end
-    local dx, dy, dz = first.ex - first.sx, first.ey - first.sy, first.ez - first.sz
-    local lengthSquared = dx * dx + dy * dy + dz * dz
-    if lengthSquared < 0.0001 then return nil end
-    local function project(x, y, z)
-        local t = ((x - first.sx) * dx + (y - first.sy) * dy + (z - first.sz) * dz) / lengthSquared
-        local nearestX = first.sx + t * dx
-        local nearestY = first.sy + t * dy
-        local nearestZ = first.sz + t * dz
-        local distanceSquared = (x - nearestX)^2 + (y - nearestY)^2 + (z - nearestZ)^2
-        return t, distanceSquared
-    end
-    local startT, startDistance = project(second.sx, second.sy, second.sz)
-    local endT, endDistance = project(second.ex, second.ey, second.ez)
-    if startDistance >= 0.0001 or endDistance >= 0.0001 then return nil end
-    local overlapStart = math.max(0, math.min(startT, endT))
-    local overlapEnd = math.min(1, math.max(startT, endT))
-    if overlapEnd - overlapStart < 0.001 then return nil end
-    return {
-        sx = first.sx + overlapStart * dx,
-        sy = first.sy + overlapStart * dy,
-        sz = first.sz + overlapStart * dz,
-        ex = first.sx + overlapEnd * dx,
-        ey = first.sy + overlapEnd * dy,
-        ez = first.sz + overlapEnd * dz
-    }
 end
 
 local OVERLAP_COLORS = {
