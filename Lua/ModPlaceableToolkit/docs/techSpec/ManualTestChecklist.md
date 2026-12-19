@@ -33,7 +33,7 @@ ________________________________________________________________________________
 
 ## T78 – Testkarte B-Restprüfungen
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
@@ -42,13 +42,13 @@ Vorbereitung:
 
 Prüfschritte:
 
-- [ ] Einen normalen zusammenhängenden Joint verschieben.
-- [ ] Die automatische Vorschau beobachten und bei Bedarf `Update Fence Preview` als Kontrollpfad ausführen.
-- [ ] Die Bewegung wieder vollständig zurücksetzen und prüfen, dass kein anderer Zaunabschnitt verändert wurde.
-- [ ] Je einen XML-Eintrag ohne `boughtWithFarmlandOverwrite`, mit `boughtWithFarmlandOverwrite="false"` und mit `boughtWithFarmlandOverwrite="true"` auswählen.
-- [ ] Im Scenegraph prüfen: Attribut fehlt, ist explizit `false` beziehungsweise explizit `true`.
-- [ ] `Reload XML Data` und `Validate Data` ausführen; die drei Zustände bleiben unverändert und es entstehen keine falschen Metadatenänderungen.
-- [ ] Vollständigen Smoke-Test und relevanten GE-Logabschnitt prüfen.
+- [x] Einen normalen zusammenhängenden Joint verschieben.
+- [x] Die automatische Vorschau beobachten und bei Bedarf `Update Fence Preview` als Kontrollpfad ausführen.
+- [x] Die Bewegung wieder vollständig zurücksetzen und prüfen, dass kein anderer Zaunabschnitt verändert wurde.
+- [x] Je einen XML-Eintrag ohne `boughtWithFarmlandOverwrite`, mit `boughtWithFarmlandOverwrite="false"` und mit `boughtWithFarmlandOverwrite="true"` auswählen.
+- [x] Im Scenegraph prüfen: Attribut fehlt, ist explizit `false` beziehungsweise explizit `true`.
+- [x] `Reload XML Data` und `Validate Data` ausführen; die drei Zustände bleiben unverändert und es entstehen keine falschen Metadatenänderungen.
+- [x] Vollständigen Smoke-Test und relevanten GE-Logabschnitt prüfen.
 
 Erwartetes Ergebnis:
 
@@ -57,6 +57,13 @@ Erwartetes Ergebnis:
 - Es entstehen keine neuen Lua-, XML- oder Preview-Fehler.
 
 Bemerkungen:
+
+GE-Lauf vom 2026-12-19 mit GIANTS Editor 10.0.14 auf Testkarte B und dem eingerichteten Ordner der entpackten Mods.
+
+- Das normale Gelenk `fencePoint_004_joint` von `placeable:375` (`fence13`) wurde auf der Welt-X-Achse um 0.800 m verschoben. Die automatische Vorschau aktualisierte nur die beiden verbundenen Segmente. Nach Rücksetzen stimmten alle 1’523 erfassten normalen und Stallzaunsegmente mit dem Ausgangsstand überein. Es blieben keine ungespeicherten Zaunänderungen.
+- Die Testkarte B-XML-Testkopie enthielt genau eine fachliche Änderung, `boughtWithFarmlandOverwrite="false"` für `placeable:1`. Im Scenegraph ergaben `placeable:0`, `placeable:1` und `placeable:2` die Werte `true`, `false` und Attribut fehlt. Alle drei Zustände blieben nach XML-Reload und `Validate Data` erhalten. Das Toolkit erkannte in keiner der Prüfungen ungespeicherte Metadatenänderungen.
+- Der Reload baute 387 Vorschauen auf. Wie beim ersten Laden scheiterte nur die Vorschau für den bereits verwaisten Preplaced-Eintrag `placeable:379` (Bauernkiosk). `Validate Data` meldete diesen Eintrag, vorhandene temporäre Vorschauen und 15 Stallzaunanker-Warnungen. Der Vergleich mit der Original-XML ergab dieselben Zuordnungs- und Ankerbefunde.
+- Der GE-Smoke-Test lief auf der Original-XML ohne vorhandene temporäre Vorschauen mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Die Prüfsummen der Original-XML und der Testkopie blieben während der GE-Prüfung unverändert.
 
 ________________________________________________________________________________
 
@@ -310,17 +317,18 @@ Prüfschritte:
 - [x] **Save Selected Changes** ausführen. Backup und XML-Diff prüfen: Die beiden Gate-Koordinaten ändern sich und genau ein neues normales `newFence.segment` wird am Ende der bestehenden Segmentliste ergänzt; bestehende Segmentindizes, Gate-IDs und unbekannte XML-Nutzdaten bleiben erhalten.
 - [x] `Reload XML Data` ausführen. Beide Gates und das neue Panel müssen weiterhin unter genau einem `Zaunabs. ###` erscheinen und einzeln als starre `gate_###`-Einheiten auswählbar sein.
 - [x] Eines der Gates wieder bis auf höchstens `0.500 m` an das andere Gate zurückschieben. Die bewegte Gate-Einheit muss exakt am unveränderten Gate-Punkt einrasten; Gate-Breite und äussere Anschlussseite folgen translationsgleich. Bereits in der Vorschau darf kein Panel mehr zwischen den Gates sichtbar sein.
-- [ ] Den Gegenfall knapp ausserhalb von `0.500 m` prüfen. Dort darf weder ein Snap noch eine Entfernung vorbereitet werden.
+- [x] Den Gegenfall knapp ausserhalb von `0.500 m` prüfen. Dort darf weder ein Snap noch eine Entfernung vorbereitet werden.
 - [x] Speichern und XML-Diff prüfen: Genau das zusammengeschobene normale Segment wird entfernt; Gate-Nutzdaten und unbeteiligte Segmente bleiben erhalten.
-- [ ] Den Entfernungsfall mit einem Segment in der Mitte der XML-Segmentliste prüfen. Alle folgenden Segmente und `gate_###`-Indizes müssen korrekt neu nummeriert werden.
-- [ ] Den Entfernungsfall zusätzlich mit einem bereits vorhandenen normalen Segment zwischen zwei anderen Gates wiederholen; die Logik darf nicht davon abhängen, dass MPT das Segment zuvor am Listenende erzeugt hat.
+- [x] Den Entfernungsfall mit einem Segment in der Mitte der XML-Segmentliste prüfen. Alle folgenden Segmente und `gate_###`-Indizes müssen korrekt neu nummeriert werden.
+- [x] Den Entfernungsfall zusätzlich mit einem bereits vorhandenen normalen Segment zwischen zwei anderen Gates wiederholen; die Logik darf nicht davon abhängen, dass MPT das Segment zuvor am Listenende erzeugt hat.
 - [x] Erneut `Reload XML Data` ausführen. Die beiden Gates müssen direkt verbunden sein und weiterhin genau einen gerichteten Zaunabschnitt bilden.
 - [x] Ein Gate über das andere Gate hinweg auf dessen Gegenseite verschieben. Die vollständige Gate-Einheit muss sofort auf ihre letzte gültige Position zurückspringen; die Warnung muss das unzulässige Überqueren des benachbarten Gates eindeutig nennen. Es dürfen weder zusätzliche `Zaunabs. ###` noch Lua- oder `Unknown entity id`-Fehler entstehen. Den Fall direkt verbunden und mit genau einem normalen Segment dazwischen prüfen.
 - [x] Einen bereits aufgeteilten Zustand aus Einsegment-Gate, normalem Segment und weiterem Einsegment-Gate wiederherstellen. Bewegte reziprok eindeutige Ränder müssen innerhalb `0.500 m` nacheinander oder an beiden Panel-Seiten gleichzeitig einrasten; nach dem Speichern und Reload erscheint wieder genau eine gerichtete Serie.
 - [x] Die Einsegment-Gate-Verbindung mit demselben Zauntyp zusätzlich über zwei Fence-Placeables hinweg prüfen.
-- [ ] Den Ausgangszustand wiederherstellen und denselben Ablauf mit **Save All Changes** wiederholen.
+- [x] Den Ausgangszustand wiederherstellen und denselben Ablauf mit **Save All Changes** wiederholen.
 - [ ] Map speichern, GE vollständig neu starten und prüfen, dass weiterhin genau ein Zaunabschnitt und genau ein Füllsegment vorhanden sind; kein zweites Füllsegment darf entstehen.
-- [ ] Einen normalen Nicht-Doppel-Gate-Fall sowie ein nur gemeinsam verschobenes Doppel-Gate prüfen. Ohne neu getrennten gemeinsamen Gate-Joint darf kein Segment eingefügt werden.
+- [x] Einen normalen Nicht-Doppel-Gate-Fall prüfen. Beim Verschieben eines einzelnen Gates darf kein Füllsegment eingefügt werden.
+- [ ] Ein direkt verbundenes Doppel-Gate gemeinsam verschieben. Die Gates müssen ihren gemeinsamen Anschluss ohne zusätzliches Füllsegment und ohne Überkreuzwarnung beibehalten.
 - [x] Den vollständigen Smoke-Test ausführen und den relevanten GE-Logabschnitt auf neue MPT-, Lua-, XML-, I3D- oder Preview-Fehler prüfen.
 
 Erwartetes Ergebnis:
@@ -343,11 +351,26 @@ Abnahme der Nacharbeit vom 2026-08-30: Die einzeln gespeicherten Gate-/Panel-Ser
 
 Erweiterte Abnahme vom 2026-08-30: Ein Einsegment-Gate in einem separaten Fence-Placeable wurde bei demselben Zauntyp erfolgreich mit der normalen Serie zusammengeführt.
 
+Nachtest vom 2026-12-19 in GIANTS Editor 10.0.14 auf Testkarte A (`placeable:104`, `fence12`, 4- und 6-Meter-Gate) mit `Save All Changes`:
+
+- Bei `0.550 m` Abstand blieb das vorhandene Panel an XML-Position 4 erhalten. Die Transaktion meldete weder Einfügen noch Entfernen.
+- Innerhalb der Fangdistanz rasteten die Gates exakt ein. Das vorhandene Panel an Position 4 verschwand beim Speichern, die Segmentzahl sank von acht auf sieben und das 6-Meter-Gate wurde von `gate_005` zu `gate_004`.
+- Beim erneuten Öffnen der Lücke ergänzte die Vorschau genau ein Füllsegment. `Save All Changes` hängte es als achtes Segment mit `2.295 m` Länge an. Nach XML-Reload lagen beide Gates im selben Zaunabschnitt. Beim erneuten Zusammenschieben entfernte `Save All Changes` genau dieses Füllsegment. Der abschliessende Reload zeigte beide Gates direkt verbunden im selben Abschnitt.
+
+Die Transaktionsbackups und der XML-Vergleich bestätigten die Zustände mit acht, sieben, acht und sieben Segmenten. Nur `placeable:104` wurde verändert. Beide Reloads meldeten keine fehlgeschlagenen Vorschauen und der Testabschnitt im GE-Log enthielt keine Lua-Laufzeitfehler. Der Map-Save mit vollständigem GE-Neustart sowie die Gegenproben für einen Einzel-Gate-Abschnitt und ein gemeinsam verschobenes Doppel-Gate bleiben offen.
+
+Gegenproben vom 2026-12-19 mit GIANTS Editor 10.0.14 und `Save All Changes`:
+
+- **Einzel-Gate bestanden.** Bei `placeable:3` wurde `gate_001` um 0.300 m verschoben. Die Vorschau änderte sich, im XML blieben alle vier Segmente erhalten und es entstand kein Füllsegment.
+- **Gemeinsame Bewegung auffällig.** Der Abschnitt `fenceSeries_001` von `placeable:104` wurde mit beiden direkt verbundenen Gates lokal um 0.800 m auf X verschoben. Es blieb bei sieben Segmenten. Der GE meldete jedoch `Blocked crossing over adjacent gate segment 3`. Der zuvor deckungsgleiche Anschluss war nach dem Speichern horizontal um 0.001 m versetzt. Der Fall bleibt zur Klärung offen.
+
+Der Map-Save mit vollständigem GE-Neustart ist weiterhin offen. Beide Zaunänderungen aus den Gegenproben wurden mit dem Ausgangsbackup des Testblocks zurückgesetzt.
+
 ________________________________________________________________________________
 
 ## T86 – Gate-Auswahl nach Save Selected Changes erhalten
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
@@ -360,7 +383,7 @@ Prüfschritte:
 - [x] `Save Selected Changes` ausführen.
 - [x] Prüfen, dass nach Cache- und Preview-Neuaufbau wieder das vollständige neu erzeugte `gate_###` im Scenegraph ausgewählt ist.
 - [x] Prüfen, dass im Toolkit-Baum dasselbe Gate und nicht der Fence-Root, eine Serie oder ein einzelner Gate-Punkt ausgewählt ist.
-- [ ] Den Fall nach einer Segment-Neunummerierung und nach einem Fence-Placeable-Merge wiederholen; der aktuelle Gate-Segmentindex muss verwendet werden.
+- [x] Den Fall nach einer Segment-Neunummerierung und nach einem Fence-Placeable-Merge wiederholen; der aktuelle Gate-Segmentindex muss verwendet werden.
 - [x] Den vollständigen Smoke-Test ausführen und den relevanten GE-Logabschnitt auf neue MPT-, Lua-, XML-, I3D- oder Preview-Fehler prüfen.
 
 Erwartetes Ergebnis:
@@ -370,6 +393,19 @@ Erwartetes Ergebnis:
 Bemerkungen:
 
 Teilabnahme vom 2026-08-30: Das vollständige Gate blieb nach `Save Selected Changes` ausgewählt. Der vollständige Smoke-Test endete mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Die gesonderte Auswahlprüfung nach einer tatsächlichen Segment-Neunummerierung beziehungsweise einem Fence-Placeable-Merge bleibt offen.
+
+Nachtest vom 2026-12-19 mit GIANTS Editor 10.0.14 auf Testkarte A: Nach dem Verschieben und Speichern meldete das Toolkit die wiederhergestellte Auswahl von `gate_002` bei `placeable:103`. Der XML-Vergleich mit dem Backup zeigte ausschliesslich Koordinatenänderungen an diesem Zaun. Alle 112 Placeable-Einträge und die sieben Segmente des Zauns blieben erhalten. Beide GE-Smoke-Läufe endeten mit `43 bestanden, 0 fehlgeschlagen, 1 übersprungen`. Phase 2 wurde wegen bereits vorhandener temporärer Vorschauen übersprungen. Im Log erschienen keine Lua-Laufzeitfehler. Die Auswahl nach Segment-Neunummerierung oder Fence-Placeable-Merge bleibt offen.
+
+Weiterer GE-Smoke-Lauf am 2026-12-19 um 16:54: Über das Skriptmenü von GIANTS Editor 10.0.14 auf Testkarte A gestartet. Der Editor schloss dabei das Toolkit-Fenster und der Test lief ohne Toolkit-Fenster weiter. Ergebnis `43 bestanden, 0 fehlgeschlagen, 1 übersprungen`. Phase 2 übersprang den Lebenszyklus temporärer Vorschauen, weil bereits Vorschauen im Scenegraph vorhanden waren. Im neuen Logabschnitt erschienen keine Lua-Laufzeitfehler. Die Prüfsumme der Map-Datei `placeables.xml` war vor und nach dem Lauf identisch.
+
+Vollständiger GE-Smoke-Lauf am 2026-12-19 um 16:58 mit GIANTS Editor 10.0.14 auf Testkarte A. `Clear All Previews` entfernte vor dem Start 75 temporäre Vorschauknoten. Der Test wurde über das Symbol ganz rechts in der Editor-Symbolleiste gestartet. Ergebnis `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Der zuvor übersprungene Lebenszyklus temporärer Vorschauen (Phase 2) bestand. Im neuen Logabschnitt erschienen keine Lua-Laufzeitfehler. Die Prüfsumme der Map-Datei `placeables.xml` war vor und nach diesem Lauf identisch.
+
+Abnahme der beiden Restfälle vom 2026-12-19 mit GIANTS Editor 10.0.14. Die geöffnete Map Testkarte A blieb geladen. Für die Speichertests verwendete das Toolkit eine separate Test-XML mit drei Zauneinträgen auf Basis von `fence02` und einem eigenen Backup-Ordner.
+
+- **Segment-Neunummerierung:** Beim Zusammenschieben der beiden Gates entfernte `Save Selected Changes` das normale Zwischensegment an Position 2. Der Zaun hatte danach drei statt vier Segmente. Das vorher ausgewählte vollständige `gate_003` war als `gate_002` im Scenegraph und im Toolkit-Baum ausgewählt. Die beiden Merge-Testeinträge blieben dabei unverändert.
+- **Fence-Placeable-Merge:** Das ausgewählte `gate_001` des Einsegment-Zauns rastete am Ende des Zauns mit zwei Segmenten ein. `Save Selected Changes` führte beide Einträge zusammen. Das Ziel behielt seine `uniqueId`, der Quell-Eintrag verschwand und das vollständige Gate war am dritten Segment als `gate_003` in beiden Ansichten ausgewählt.
+
+Zwei Transaktionsbackups, XML-Vergleich und GE-Log bestätigten die Ergebnisse. Die ursprüngliche `placeables.xml` der Map hatte vor und nach den Tests dieselbe Prüfsumme.
 
 ________________________________________________________________________________
 
