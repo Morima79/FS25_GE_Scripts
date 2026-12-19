@@ -10,43 +10,45 @@
 
     <description>
         <de><![CDATA[
-Das ModPlaceableToolkit erweitert den GIANTS Editor 10 um eine zentrale Arbeitsoberfläche für die Placeables einer FS25-Map. Es lädt Mod-, Map- und Preplaced-Placeables aus der aktiven placeables.xml, stellt sie im Scenegraph dar und unterstützt die kontrollierte Bearbeitung ihrer freigegebenen Daten.
+Das ModPlaceableToolkit ist ein Werkzeug für den GIANTS Editor 10 zur Bearbeitung von Placeables in Karten für Farming Simulator 25. Es zeigt Placeables aus der aktiven placeables.xml im Scenegraph an und speichert unterstützte Änderungen in der Karten-XML.
 
-Funktionen:
-- Mod-Placeables als temporäre Referenzvorschau laden und positionieren
-- Preplaced-Placeables als Referenz oder importierte Geometrie erstellen
-- Position, Rotation, editierbare Metadaten und Zaunpunkte sicher speichern
-- Fehlende Placeables aus einer Savegame-placeables.xml importieren
-- Mod-Abhängigkeiten prüfen und abgleichen
-- Daten validieren sowie Placeables und Zäune im Viewport hervorheben
-- Schreibvorgänge mit Backup, Konfliktprüfung, Nachverifikation und Rollback absichern
+Funktionen
+- Placeables aus Basisspiel, Karte und Mods als temporäre Vorschauen laden und positionieren.
+- Preplaced-Placeables als Referenz oder importierte Geometrie hinzufügen und geeignete Placeables aus einem Spielstand übernehmen.
+- Position, Rotation und unterstützte Metadaten bearbeiten sowie Zaunpunkte, Zaunabschnitte und Tore anpassen.
+- Karteneigene Ställe in Preplaced-Placeables umwandeln und dabei Stallzäune und Metadaten erhalten.
+- Kartendaten, eindeutige IDs und Mod-Abhängigkeiten prüfen und Abhängigkeiten abgleichen.
+- Unterstützte XML-Änderungen mit Sicherung, Konfliktprüfung, Nachverifikation und Wiederherstellung bei Fehlern speichern.
 
-Installation:
-1.) Den vollständigen Ordner "ModPlaceableToolkit" in den Scripts-Ordner des GIANTS Editors kopieren. Die Datei "ModPlaceableToolkit.lua" und der Unterordner "MPTModules" müssen ihre relative Struktur behalten.
-2.) Den GIANTS Editor neu starten.
-3.) Das Werkzeug über das Menü "Scripts" öffnen.
+Voraussetzungen und Installation
+Farming Simulator 25 und GIANTS Editor 10. Getestet mit GIANTS Editor 10.0.14.
 
-Vor dem ersten Einsatz wird eine Versionsverwaltung oder eine zusätzliche Sicherung der Map empfohlen. Temporäre Vorschauen sind reine Editor-Hilfen und müssen vor der Veröffentlichung der Map mit "Clear All Previews" entfernt werden. Anschliessend sollte "Validate Data" keine temporären oder veralteten Vorschauen mehr melden.
+1. Im Benutzerskriptordner des GIANTS Editors einen Ordner "ModPlaceableToolkit" anlegen und das ZIP dort entpacken.
+2. "ModPlaceableToolkit.lua" und den Unterordner "MPTModules" in ihrer relativen Struktur belassen.
+3. Den Editor neu starten, die Karte öffnen und "ModPlaceableToolkit" im Menü "Scripts" starten.
+
+Vor dem ersten Einsatz wird eine zusätzliche Kartensicherung oder Versionsverwaltung empfohlen. Vor der Veröffentlichung der Karte die temporären Vorschauen mit "Clear All Previews" entfernen und das Ergebnis mit "Validate Data" prüfen.
 ]]></de>
 
         <en><![CDATA[
-ModPlaceableToolkit extends GIANTS Editor 10 with a central workspace for the placeables of an FS25 map. It loads mod, map and preplaced placeables from the active placeables.xml, represents them in the Scenegraph and supports controlled editing of their supported data.
+ModPlaceableToolkit is a GIANTS Editor 10 tool for editing placeables on Farming Simulator 25 maps. It shows placeables from the active placeables.xml in the scenegraph and saves supported changes to the map XML.
 
-Features:
-- Load and position mod placeables as temporary reference previews
-- Create preplaced placeables as references or imported geometry
-- Safely save position, rotation, editable metadata and fence points
-- Import missing placeables from a savegame placeables.xml
-- Check and synchronize mod dependencies
-- Validate data and highlight placeables and fences in the viewport
-- Protect write operations with backups, conflict checks, post-verification and rollback
+Features
+- Load and position base-game, map and mod placeables as temporary previews.
+- Add preplaced objects as references or imported geometry and bring eligible placeables over from a savegame.
+- Edit position, rotation and supported metadata, and adjust fence points, fence sections and gates.
+- Convert map-owned husbandries to preplaced objects while preserving their fences and metadata.
+- Validate map data, unique IDs and mod dependencies, and synchronize dependencies.
+- Save supported XML changes with backups, conflict checks, post-save verification and rollback on failure.
 
-Installation:
-1.) Copy the complete "ModPlaceableToolkit" folder into the GIANTS Editor scripts folder. "ModPlaceableToolkit.lua" and the "MPTModules" subfolder must retain their relative structure.
-2.) Restart GIANTS Editor.
-3.) Open the tool from the "Scripts" menu.
+Requirements and installation
+Farming Simulator 25 and GIANTS Editor 10. Tested with GIANTS Editor 10.0.14.
 
-Version control or an additional map backup is recommended before first use. Temporary previews are editor-only helpers and must be removed with "Clear All Previews" before publishing the map. Afterwards, "Validate Data" should no longer report temporary previews.
+1. Create a "ModPlaceableToolkit" folder in the GIANTS Editor user scripts directory and extract the ZIP into it.
+2. Keep "ModPlaceableToolkit.lua" and the "MPTModules" subfolder in their relative positions.
+3. Restart the editor, open the map and launch "ModPlaceableToolkit" from the "Scripts" menu.
+
+Use version control or make a separate map backup before the first use. Before publishing the map, remove temporary previews with "Clear All Previews" and check the result with "Validate Data".
 ]]></en>
     </description>
 

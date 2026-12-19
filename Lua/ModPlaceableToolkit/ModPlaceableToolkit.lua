@@ -4891,7 +4891,7 @@ local function buildTransformAttrsFromNode(node, entry)
     return attrs
 end
 
--- Import alle Mod Placeables aus dem xml
+-- Import all mod placeables from the XML file.
 function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
     if entry == nil then
         return false, "Missing entry"
@@ -5803,7 +5803,7 @@ function ModPlaceableToolkit:CheckDependencies(options)
         return nil
     end
 
-    -- 1) Required Mods aus placeables.xml sammeln
+    -- 1) Collect required mods from placeables.xml.
     local requiredMods = {}
 
     local cfg = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
@@ -5821,8 +5821,8 @@ function ModPlaceableToolkit:CheckDependencies(options)
 
     cfg:delete()
 
-    -- Fahrzeug-Mods aus der benachbarten vehicles.xml ebenfalls schützen und
-    -- bei Bedarf ergänzen. Ein Mod kann Fahrzeuge und Placeables enthalten.
+    -- Keep dependencies used by vehicles in the adjacent vehicles.xml and add
+    -- any that are missing. A mod can provide both vehicles and placeables.
     local vehiclesConfigFilename = options.vehiclesConfigFilename
     if string.isNilOrWhitespace(vehiclesConfigFilename) then
         vehiclesConfigFilename = M79Utils.dirname(self.settings.placeablesConfigFilename) .. "/vehicles.xml"
@@ -5843,17 +5843,17 @@ function ModPlaceableToolkit:CheckDependencies(options)
         vehicles:delete()
     end
 
-    -- 2) modDesc.xml Pfad bestimmen (override möglich)
+    -- 2) Resolve the modDesc.xml path, using the override when provided.
     local modDescFilename = self.settings.modDescFilename
     if string.isNilOrWhitespace(modDescFilename) then
         local p = M79Utils.normalizeSlashes(self.settings.placeablesConfigFilename)
 
-        -- bevorzugt: alles vor "/maps/" nehmen => <modRoot>/modDesc.xml
+        -- Use the directory before "/maps/" as the mod root.
         local modRoot = p:match("^(.-)/maps/")
         if not string.isNilOrWhitespace(modRoot) then
             modDescFilename = modRoot .. "/modDesc.xml"
         else
-            -- fallback: 4 Ebenen hoch ( .../maps/mapEU/config/placeables.xml -> .../<modRoot>/ )
+            -- Fall back to moving four directories up from placeables.xml.
             local up = p
             for i = 1, 4 do
                 up = M79Utils.dirname(up)
@@ -5868,20 +5868,20 @@ function ModPlaceableToolkit:CheckDependencies(options)
         requiredMods[ownModName] = nil
     end
 
-    -- 3) modDesc.xml laden
+    -- 3) Load modDesc.xml.
     local md = XMLFile.load("modDesc", modDescFilename)
     if md == nil then
         printError("[MPT] CheckDependencies: Konnte modDesc.xml nicht laden: " .. tostring(modDescFilename))
         return nil
     end
 
-    -- Dependency-Basis-Pfad (für Robustheit)
+    -- Find the dependency element under either supported XML root.
     local depRoot = "modDesc.dependencies"
     if not md:hasProperty(depRoot) and md:hasProperty("dependencies") then
         depRoot = "dependencies"
     end
 
-    -- 4) Existierende Dependencies in ihrer bisherigen Reihenfolge lesen
+    -- 4) Read existing dependencies in their original order.
     local depEntries = {}
 
     if md:hasProperty(depRoot) then
@@ -5894,9 +5894,9 @@ function ModPlaceableToolkit:CheckDependencies(options)
         end
     end
 
-    -- 5) Bestehende Dependencies behalten. Nur explizit als Placeable-Mod markierte
-    --    Kandidaten, Duplikate und die eigene Map-Mod-Dependency entfernen.
-    --    Unbekannte Einträge können z. B. von vehicles.xml benötigt werden.
+    -- 5) Keep existing dependencies except duplicates, the map mod itself,
+    --    and explicitly removable placeable mods that are no longer required.
+    --    Other dependencies may still be needed, for example by vehicles.xml.
     local desiredDependencies = {}
     local desiredSet = {}
     local removedNames = {}
@@ -5913,7 +5913,7 @@ function ModPlaceableToolkit:CheckDependencies(options)
         end
     end
 
-    -- 6) Fehlende Dependencies deterministisch am Ende ergänzen
+    -- 6) Append missing dependencies in sorted order.
     local missing = {}
     for modName, _ in pairs(requiredMods) do
         if not desiredSet[modName] then
