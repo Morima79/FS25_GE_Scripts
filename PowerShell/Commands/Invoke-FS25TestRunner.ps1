@@ -13,6 +13,15 @@ Test Runner output is written to:
 .PARAMETER ModFolderPath
 Path to the deployable mod directory, normally <ProjectRoot>\mod.
 
+.PARAMETER TestRunnerPath
+Path to TestRunner_public.exe. Defaults to the FS25_TEST_RUNNER_PATH environment variable.
+
+.PARAMETER GamePath
+Path to the Farming Simulator 25 installation. Defaults to the FS25_GAME_PATH environment variable.
+
+.PARAMETER GiantsEditorPath
+Path to editor.exe. Defaults to FS25_GIANTS_EDITOR_PATH or the GE 10.0.14 installation under ProgramFiles.
+
 .NOTES
 Based on execute_TestRunner.ps1 by Miguel Pacheco.
 Original license: MIT.
@@ -22,16 +31,21 @@ Original license: MIT.
 param (
   [Parameter(Mandatory)]
   [ValidateNotNullOrEmpty()]
-  [string] $ModFolderPath
+  [string] $ModFolderPath,
+
+  [string] $TestRunnerPath = $env:FS25_TEST_RUNNER_PATH,
+
+  [string] $GamePath = $env:FS25_GAME_PATH,
+
+  [string] $GiantsEditorPath = $env:FS25_GIANTS_EDITOR_PATH
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-# Tool installation paths
-$testRunnerPath = 'D:\LS25Workspace\Tools\TestRunner\TestRunner_public.exe'
-$gamePath = 'E:\Steam\steamapps\common\Farming Simulator 25'
-$giantsEditorPath = 'C:\Program Files\GIANTS Software\GIANTS_Editor_10.0.14\editor.exe'
+if ([string]::IsNullOrWhiteSpace($GiantsEditorPath) -and $env:ProgramFiles) {
+  $GiantsEditorPath = Join-Path $env:ProgramFiles 'GIANTS Software\GIANTS_Editor_10.0.14\editor.exe'
+}
 
 function Assert-FileExists {
   param (
@@ -62,9 +76,19 @@ function Assert-DirectoryExists {
 }
 
 try {
-  Assert-FileExists -LiteralPath $testRunnerPath -Description 'GIANTS Test Runner'
-  Assert-FileExists -LiteralPath $giantsEditorPath -Description 'GIANTS Editor'
-  Assert-DirectoryExists -LiteralPath $gamePath -Description 'Farming-Simulator-Installation'
+  if ([string]::IsNullOrWhiteSpace($TestRunnerPath)) {
+    throw 'Set -TestRunnerPath or the FS25_TEST_RUNNER_PATH environment variable.'
+  }
+  if ([string]::IsNullOrWhiteSpace($GamePath)) {
+    throw 'Set -GamePath or the FS25_GAME_PATH environment variable.'
+  }
+  if ([string]::IsNullOrWhiteSpace($GiantsEditorPath)) {
+    throw 'Set -GiantsEditorPath or the FS25_GIANTS_EDITOR_PATH environment variable.'
+  }
+
+  Assert-FileExists -LiteralPath $TestRunnerPath -Description 'GIANTS Test Runner'
+  Assert-FileExists -LiteralPath $GiantsEditorPath -Description 'GIANTS Editor'
+  Assert-DirectoryExists -LiteralPath $GamePath -Description 'Farming-Simulator-Installation'
   Assert-DirectoryExists -LiteralPath $ModFolderPath -Description 'Mod-Ordner'
 
   $resolvedModPath = (Resolve-Path -LiteralPath $ModFolderPath).Path
@@ -96,12 +120,12 @@ try {
   Write-Host "Projektpfad:  $projectPath"
   Write-Host "Mod-Ordner:   $resolvedModPath"
   Write-Host "Ausgabe:      $runFolderPath"
-  Write-Host "Test Runner:  $testRunnerPath"
+  Write-Host "Test Runner:  $TestRunnerPath"
 
-  & $testRunnerPath `
+  & $TestRunnerPath `
     $resolvedModPath `
-    '-e' $giantsEditorPath `
-    '-g' $gamePath `
+    '-e' $GiantsEditorPath `
+    '-g' $GamePath `
     '--outputPath' $runFolderPath
 
   if ($LASTEXITCODE -ne 0) {

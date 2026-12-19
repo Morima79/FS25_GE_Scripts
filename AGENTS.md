@@ -35,18 +35,18 @@ Vor Änderungen zuerst vorhandene Repository-Regeln, README-Dateien, Dokumentati
 
 ### Skripte und Werkzeuge
 
-- `D:\OneDrive\Dokumente\FarmingSimulator25\ToolsAndScripts`
+- Optionaler lokaler Ordner unter `$env:FS25_TOOLS_DIR`.
 
 ### GIANTS-API
 
-- `D:\LS25Workspace\References\GIANTS\FS25_API`
+- Lokale, nicht versionierte GIANTS-API-Referenzen unter `fs25_api/` im Repository.
 
 Vor einer eigenen Hilfsimplementierung prüfen, ob dort bereits eine passende Referenz oder ein wiederverwendbares Skript vorhanden ist.
 
 ## GIANTS Editor
 
 - Version: `10.0.14`
-- Log-Datei: `C:\Users\MoriMa\AppData\Local\GIANTS Editor 64bit 10.0.14\editor_log.txt`
+- Log-Datei unter `%LOCALAPPDATA%\GIANTS Editor 64bit 10.0.14\editor_log.txt`.
 - Bei Editorfehlern oder Ladeproblemen das Log selbst prüfen, sofern der Zugriff möglich ist.
 - Die neuesten Logeinträge stehen am Dateiende.
 - Logmeldungen nicht isoliert interpretieren, sondern zusammen mit Mod-Pfad, XML-Datei, i3d-Datei und vorausgehenden Fehlern beurteilen.

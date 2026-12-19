@@ -4,7 +4,7 @@
     "runtime.version": "Lua 5.1",
 
     "workspace.library": [
-        "D:\\LS25Workspace\\References\\GIANTS\\FS25_API"
+        "./fs25_api"
     ],
     
     "runtime.path": [

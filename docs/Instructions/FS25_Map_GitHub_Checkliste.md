@@ -3,7 +3,7 @@
 - [ ] Projektordner anlegen, z. B.:
 
   ```text
-  D:\LS25Workspace\Projects\FS25_ExampleMap
+  D:\FS25\Projects\FS25_ExampleMap
   ```
 
 - [ ] Unterordner anlegen:
@@ -32,7 +32,7 @@
 - [ ] PowerShell im Projektordner öffnen:
 
   ```powershell
-  Set-Location 'D:\LS25Workspace\Projects\FS25_ExampleMap'
+  Set-Location 'D:\FS25\Projects\FS25_ExampleMap'
   ```
 
 - [ ] Git initialisieren:

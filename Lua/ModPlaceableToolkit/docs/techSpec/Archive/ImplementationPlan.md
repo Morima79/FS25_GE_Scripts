@@ -118,7 +118,7 @@ Aufgaben:
   - Pending-IDs und bereits im Scenegraph vorhandene Preplaced-IDs in die Belegtliste aufnehmen,
   - einen deterministischen Zusatz wie `#self.pendingUniqueIds` in den Seed aufnehmen.
 - Vor jedem schreibenden XML-Zugriff zentral prüfen, ob `placeablesConfigFilename` gesetzt und ladbar ist.
-- Den aktuell fest codierten `source("D:/LS25Workspace/repos/...")`-Pfad durch eine skriptrelative oder gemeinsam konfigurierte Auflösung ersetzen; ohne dies ist das Toolkit nicht aus dem aktuellen Repository portabel.
+- Den aktuell fest codierten `source("D:/FS25/ExampleWorkspace/...")`-Pfad durch eine skriptrelative oder gemeinsam konfigurierte Auflösung ersetzen; ohne dies ist das Toolkit nicht aus dem aktuellen Repository portabel.
 - Die Szenarien 1–3 mit konkreten manuellen Smoke-Tests ausfüllen.
 
 Abnahme:

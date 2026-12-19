@@ -9,7 +9,7 @@ Die empfohlene Projektstruktur basiert auf einem separaten Projektordner mit ein
 Beispiel:
 
 ```text
-D:\LS25Workspace\Projects\FS25_ExampleMap
+D:\FS25\Projects\FS25_ExampleMap
 ├─ .gitattributes
 ├─ .gitignore
 ├─ README.md
@@ -44,7 +44,7 @@ Wichtig:
 Angenommen, die vorhandene Map liegt hier:
 
 ```text
-D:\LS25Workspace\References\Maps\FS25_ExampleMap
+D:\FS25\SourceMaps\FS25_ExampleMap
 ```
 
 Erstelle den neuen Projektordner:
@@ -52,14 +52,14 @@ Erstelle den neuen Projektordner:
 ```powershell
 New-Item `
     -ItemType Directory `
-    -Path 'D:\LS25Workspace\Projects\FS25_ExampleMap' `
+    -Path 'D:\FS25\Projects\FS25_ExampleMap' `
     -Force
 ```
 
 Erstelle die Unterordner:
 
 ```powershell
-$projectPath = 'D:\LS25Workspace\Projects\FS25_ExampleMap'
+$projectPath = 'D:\FS25\Projects\FS25_ExampleMap'
 
 'backups', 'build', 'docs', 'logs', 'mod', 'sources', 'temp', 'tools' | ForEach-Object {
     New-Item `
@@ -72,15 +72,15 @@ $projectPath = 'D:\LS25Workspace\Projects\FS25_ExampleMap'
 Kopiere anschließend den vollständigen Map-Inhalt nach:
 
 ```text
-D:\LS25Workspace\Projects\FS25_ExampleMap\mod
+D:\FS25\Projects\FS25_ExampleMap\mod
 ```
 
 Beispiel:
 
 ```powershell
 Copy-Item `
-    -Path 'D:\LS25Workspace\References\Maps\FS25_ExampleMap\*' `
-    -Destination 'D:\LS25Workspace\Projects\FS25_ExampleMap\mod' `
+    -Path 'D:\FS25\SourceMaps\FS25_ExampleMap\*' `
+    -Destination 'D:\FS25\Projects\FS25_ExampleMap\mod' `
     -Recurse `
     -Force
 ```
@@ -88,7 +88,7 @@ Copy-Item `
 Prüfe danach, ob diese Datei vorhanden ist:
 
 ```text
-D:\LS25Workspace\Projects\FS25_ExampleMap\mod\modDesc.xml
+D:\FS25\Projects\FS25_ExampleMap\mod\modDesc.xml
 ```
 
 ## 3. Leeres Repository auf GitHub erstellen
@@ -112,7 +112,7 @@ Dadurch vermeidest Du beim ersten Push unnötige Merge-Konflikte.
 Öffne PowerShell im Projektordner:
 
 ```powershell
-Set-Location 'D:\LS25Workspace\Projects\FS25_ExampleMap'
+Set-Location 'D:\FS25\Projects\FS25_ExampleMap'
 ```
 
 Initialisiere Git:
@@ -426,7 +426,7 @@ git push
 Öffne das Projekt:
 
 ```powershell
-code 'D:\LS25Workspace\Projects\FS25_ExampleMap'
+code 'D:\FS25\Projects\FS25_ExampleMap'
 ```
 
 VS Code sollte das Git-Repository automatisch erkennen.
@@ -499,13 +499,13 @@ git rev-parse --show-toplevel
 Erwartet wird:
 
 ```text
-D:/LS25Workspace/Projects/FS25_ExampleMap
+D:/FS25/Projects/FS25_ExampleMap
 ```
 
 Nicht:
 
 ```text
-D:/LS25Workspace/Projects/FS25_ExampleMap/mod
+D:/FS25/Projects/FS25_ExampleMap/mod
 ```
 
 ### Große oder temporäre Dateien wurden bereits committed
@@ -557,7 +557,7 @@ git remote set-url origin https://github.com/DEIN-BENUTZERNAME/FS25_ExampleMap.g
 ## 16. Empfohlene Endstruktur
 
 ```text
-D:\LS25Workspace\Projects\FS25_ExampleMap
+D:\FS25\Projects\FS25_ExampleMap
 ├─ .git
 ├─ .gitattributes
 ├─ .gitignore

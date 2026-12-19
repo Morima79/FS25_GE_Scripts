@@ -44,7 +44,7 @@ MPTDialog.configurePosition(nil, nil, function()
     return 100, 100, 1166, 1059
 end, nil)
 
-local longPath = "D:/LS25Workspace/Projects/FS25_GE_Scripts/Lua/ModPlaceableToolkit/MPTModules/Examples/ExtremelyLongPlaceableDirectory/AnotherDirectory/placeables.xml"
+local longPath = "D:/FS25/ExampleProjects/ExampleMap/maps/mapEU/placeables/Examples/ExtremelyLongPlaceableDirectory/AnotherDirectory/placeables.xml"
 local longUniqueId = "placeable2f8e803f076eed71817e60a742b054ab_placeable2f8e803f076eed71817e60a742b054ab"
 local tests = {
     {

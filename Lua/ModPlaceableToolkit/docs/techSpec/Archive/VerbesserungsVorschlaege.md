@@ -77,7 +77,7 @@ Zaun
 - wenn ja die enthaltenen `dynamicallyLoadedPart` lesen und die i3d pfade korrekt auflösen
 - i3d in den temporären Transformgroup laden, dazu eine neue hauptgruppe `dynamicallyLoadedPart` anlegen/verwenden.
 - Diese werden nur zum visualisieren verwendet und werden auch nicht benötigt um etwas zu bearbeiten.
-- Beispiel: `E:\Steam\steamapps\common\Farming Simulator 25\data\placeables\mapEU\brandless\buildings\farmBuildings\farmBuilding01\farmBuilding01Preplaced.xml`
+- Beispiel: `D:\Games\Farming Simulator 25\data\placeables\mapEU\brandless\buildings\farmBuildings\farmBuilding01\farmBuilding01Preplaced.xml`
 - Bei Fehler wird die i3d nicht geladen und nur eine Warnung in die Konsole geschrieben und mit dem nächsten Eintrag weitergefahren.
 
 ## Zaunpunkte verschieben
@@ -93,7 +93,7 @@ Zaun
 ## Fehler
 
 - **Fixed** Wenn das Toolfenster geöffnet und wieder geschlossen wird, wird es jedes Mal etwas grösser. Nach meinem Test genau um 59 Pixel.
-  Getestet: Die Höhe in `C:\Users\MoriMa\AppData\Local\GIANTS Editor 64bit 10.0.13\modPlaceableToolkit.xml` wurde auf 1100 gesetzt. Danach wurde das Fenster geöffnet und wieder geschlossen; der Wert lag anschliessend bei 1159.
+  Getestet: Die Höhe in `%LOCALAPPDATA%\GIANTS Editor 64bit 10.0.13\modPlaceableToolkit.xml` wurde auf 1100 gesetzt. Danach wurde das Fenster geöffnet und wieder geschlossen; der Wert lag anschliessend bei 1159.
 
 - **Fixed** Es dürfen keine Position und Rotation gespeichert werden, wenn ein Preplaced-Objekt ausgewählt ist (`Save Selected Changes`). `boughtWithFarmlandOverwrite` wird dabei weiterhin aktualisiert.
 - **Fixed** Beim Hinzufügen eines Preplaced-Placeables wird `boughtWithFarmlandOverwrite` in die Map-`placeables.xml` geschrieben.

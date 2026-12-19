@@ -63,7 +63,15 @@ Beschreibung des Skripts `PowerShell/Helpers/Convert-FS25Textures.ps1`
 
 ## Invoke Test Runner
 
-Beschreibung des Skripts `PowerShell/Commands/Invoke-FS25TestRunner.ps1`
+`PowerShell/Commands/Invoke-FS25TestRunner.ps1` prüft einen FS25-Mod mit dem GIANTS Test Runner. Installationspfade lassen sich je Aufruf mit `-TestRunnerPath`, `-GamePath` und `-GiantsEditorPath` angeben. Die entsprechenden Standardwerte kommen aus `FS25_TEST_RUNNER_PATH`, `FS25_GAME_PATH` und `FS25_GIANTS_EDITOR_PATH`.
+
+Ohne Angabe des Editor-Pfads sucht das Skript GE 10.0.14 unter `%ProgramFiles%\GIANTS Software\GIANTS_Editor_10.0.14\editor.exe`.
+
+```powershell
+$env:FS25_TEST_RUNNER_PATH = 'D:\FS25\Tools\TestRunner_public.exe'
+$env:FS25_GAME_PATH = 'D:\Games\Farming Simulator 25'
+& '.\PowerShell\Commands\Invoke-FS25TestRunner.ps1' -ModFolderPath 'D:\FS25\Projects\FS25_ExampleMap\mod'
+```
 
 ## Mod Zip Datei erstellen
 
