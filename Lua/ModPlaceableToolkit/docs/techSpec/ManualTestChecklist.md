@@ -29,7 +29,7 @@ Erwartetes Ergebnis:
 
 Bemerkungen:
 
-Abnahme vom 2026-12-19 in GIANTS Editor 10.0.14 auf einer Testkopie von Testkarte A. Für `placeable:105` (`horseBarnSmall`) wurde die Stalldefinition als map-eigene Datei unter `placeables/t77HorseBarn/horseBarnSmall.xml` bereitgestellt. Konvertiert wurde über den regulären `Convert Placeable`-Dialog mit Quelle `map`.
+Abnahme vom 2026-12-19 in GIANTS Editor 10.0.14 auf einer Kopie der Testkarte A. Für `placeable:105` (`horseBarnSmall`) wurde die Stalldefinition als map-eigene Datei unter `placeables/t77HorseBarn/horseBarnSmall.xml` bereitgestellt. Konvertiert wurde über den regulären `Convert Placeable`-Dialog mit Quelle `map`.
 
 - Das Transaktionsbackup stimmte bytegenau mit der vorbereiteten `placeables.xml` überein. Der XML-Diff änderte nur den ausgewählten Eintrag von insgesamt 112. Die Konvertierung setzte `isPreplaced="true"`, übernahm die bestehende ID-Identität in die Preplaced-ID und entfernte die bisherigen XML-Attribute für Quelle, Position und Rotation. `boughtWithFarmlandOverwrite`, `husbandry` und `husbandryFence` mit allen sieben Segmenten blieben unverändert.
 - `Save Selected Changes` bestätigte den unveränderten XML- und Transformstand. `Reload XML Data` lud alle Vorschauen ohne Fehler. `Validate Data` ergab nach dem Entfernen der temporären Vorschauen `0 Fehler, 0 Warnungen`. Die gespeicherte I3D enthielt die map-relative `xmlFilename` und keine temporären Vorschauen.
@@ -37,7 +37,7 @@ Abnahme vom 2026-12-19 in GIANTS Editor 10.0.14 auf einer Testkopie von Testkart
 
 ________________________________________________________________________________
 
-## T78 – Testkarte B-Restprüfungen
+## T78 – Restprüfungen auf Testkarte B
 
 Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
@@ -67,7 +67,7 @@ Bemerkungen:
 GE-Lauf vom 2026-12-19 mit GIANTS Editor 10.0.14 auf Testkarte B und dem eingerichteten Ordner der entpackten Mods.
 
 - Das normale Gelenk `fencePoint_004_joint` von `placeable:375` (`fence13`) wurde auf der Welt-X-Achse um 0.800 m verschoben. Die automatische Vorschau aktualisierte nur die beiden verbundenen Segmente. Nach Rücksetzen stimmten alle 1’523 erfassten normalen und Stallzaunsegmente mit dem Ausgangsstand überein. Es blieben keine ungespeicherten Zaunänderungen.
-- Die Testkarte B-XML-Testkopie enthielt genau eine fachliche Änderung, `boughtWithFarmlandOverwrite="false"` für `placeable:1`. Im Scenegraph ergaben `placeable:0`, `placeable:1` und `placeable:2` die Werte `true`, `false` und Attribut fehlt. Alle drei Zustände blieben nach XML-Reload und `Validate Data` erhalten. Das Toolkit erkannte in keiner der Prüfungen ungespeicherte Metadatenänderungen.
+- Die XML-Testkopie der Testkarte B enthielt genau eine fachliche Änderung, `boughtWithFarmlandOverwrite="false"` für `placeable:1`. Im Scenegraph ergaben `placeable:0`, `placeable:1` und `placeable:2` die Werte `true`, `false` und Attribut fehlt. Alle drei Zustände blieben nach XML-Reload und `Validate Data` erhalten. Das Toolkit erkannte in keiner der Prüfungen ungespeicherte Metadatenänderungen.
 - Der Reload baute 387 Vorschauen auf. Wie beim ersten Laden scheiterte nur die Vorschau für den bereits verwaisten Preplaced-Eintrag `placeable:379` (Bauernkiosk). `Validate Data` meldete diesen Eintrag, vorhandene temporäre Vorschauen und 15 Stallzaunanker-Warnungen. Der Vergleich mit der Original-XML ergab dieselben Zuordnungs- und Ankerbefunde.
 - Der GE-Smoke-Test lief auf der Original-XML ohne vorhandene temporäre Vorschauen mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Die Prüfsummen der Original-XML und der Testkopie blieben während der GE-Prüfung unverändert.
 
@@ -119,7 +119,7 @@ Gezielter GE-Lauf vom 2026-12-19 in 10.0.14 mit Vorschauen auf Testkarte A und s
 - Der zulässige Rand eines mehrsegmentigen Zauns mit Gate wurde beim Gate-Gleichstand korrekt verbunden. Das Einsegment-Gate wurde sowohl beim Verschieben des normalen Zaunendes als auch beim Verschieben des Gates korrekt übernommen. Das unbewegte Gate behielt seine Endpunkte. Beim bewegten Gate blieben die Breite von 2.000 m und die vollständige Gate-Auswahl erhalten.
 - Fehlgeschlagen ist der Kontakt mit einem teilweise überlagerten Einsegment-Gate desselben Designs. Der gerade Zaun endete bei X = 210.000 m. Das Gate wurde von X = 209.000–211.000 m auf X = 209.650–211.650 m verschoben und überlappte damit noch 0.350 m. Der Speichervorgang führte die Placeables trotzdem zusammen, entfernte den normalen Zaun-Eintrag und verschob das Gate auf X = 210.000–212.000 m.
 
-Für die Neustartprüfung wurde das verifizierte Vier-Segment-Ergebnis des Gate-Gleichstands in einer vollständigen Testkarte A-Kartentestkopie geladen. Nach I3D-Speicherung und vollständigem GE-Neustart lud das Toolkit den Zielzaun mit derselben ID und vier Segmenten ohne Quell-Eintrag. Mit dem konfigurierten Ordner der entpackten Mods meldete der Reload 76 neu geladene und 49 vorhandene Vorschauen bei 0 fehlgeschlagenen Ladevorgängen. Nach dem Entfernen der temporären Vorschauen meldete `Validate Data` 0 Fehler und 0 Warnungen.
+Für die Neustartprüfung wurde das verifizierte Vier-Segment-Ergebnis des Gate-Gleichstands in einer vollständigen Kopie der Testkarte A geladen. Nach I3D-Speicherung und vollständigem GE-Neustart lud das Toolkit den Zielzaun mit derselben ID und vier Segmenten ohne Quell-Eintrag. Mit dem konfigurierten Ordner der entpackten Mods meldete der Reload 76 neu geladene und 49 vorhandene Vorschauen bei 0 fehlgeschlagenen Ladevorgängen. Nach dem Entfernen der temporären Vorschauen meldete `Validate Data` 0 Fehler und 0 Warnungen.
 
 Nachtest nach der Korrektur vom 2026-12-19 in einem frischen GIANTS Editor 10.0.14 auf Testkarte A mit separaten XML-Testkopien. Die Prüfung vergleicht die Gate- und Zaungeometrie vor dem Einrasten.
 
@@ -132,7 +132,7 @@ ________________________________________________________________________________
 
 ## T80 – Restriktionen und Rückwege
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
@@ -372,7 +372,7 @@ Gegenproben vom 2026-12-19 mit GIANTS Editor 10.0.14 und `Save All Changes`:
 
 Beide Zaunänderungen aus den Gegenproben wurden mit dem Ausgangsbackup des Testblocks zurückgesetzt.
 
-Abnahme nach der Korrektur vom 2026-12-19 in GIANTS Editor 10.0.14 auf einer Testkopie von Testkarte A (`placeable:104`, `fence12`):
+Abnahme nach der Korrektur vom 2026-12-19 in GIANTS Editor 10.0.14 auf einer Kopie der Testkarte A (`placeable:104`, `fence12`):
 
 - `fenceSeries_001` wurde lokal um `0.800 m` auf X verschoben. `Update Fence Preview` übernahm acht bewegte Punkte ohne Überkreuzwarnung. `Save All Changes` behielt sieben Segmente bei. Nach I3D-Speicherung und vollständigem GE-Neustart lagen beide Gates weiterhin im selben Abschnitt, waren `4.000 m` und `6.000 m` breit und teilten im XML exakt den Anschlusspunkt `-170.348 57.525 690.180`.
 - Beim anschliessenden Trennen der Gates ergänzte die Vorschau genau ein `SEGMENT`. Nach `Save All Changes`, erneuter I3D-Speicherung und einem zweiten vollständigen GE-Neustart verband das `2.295 m` lange Füllsegment beide Gates im selben Zaunabschnitt. Im XML standen genau acht Segmente und ein einziges Füllsegment zwischen den Gates.
@@ -412,7 +412,7 @@ Weiterer GE-Smoke-Lauf am 2026-12-19 um 16:54: Über das Skriptmenü von GIANTS 
 
 Vollständiger GE-Smoke-Lauf am 2026-12-19 um 16:58 mit GIANTS Editor 10.0.14 auf Testkarte A. `Clear All Previews` entfernte vor dem Start 75 temporäre Vorschauknoten. Der Test wurde über das Symbol ganz rechts in der Editor-Symbolleiste gestartet. Ergebnis `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`. Der zuvor übersprungene Lebenszyklus temporärer Vorschauen (Phase 2) bestand. Im neuen Logabschnitt erschienen keine Lua-Laufzeitfehler. Die Prüfsumme der Map-Datei `placeables.xml` war vor und nach diesem Lauf identisch.
 
-Abnahme der beiden Restfälle vom 2026-12-19 mit GIANTS Editor 10.0.14. Die geöffnete Map Testkarte A blieb geladen. Für die Speichertests verwendete das Toolkit eine separate Test-XML mit drei Zauneinträgen auf Basis von `fence02` und einem eigenen Backup-Ordner.
+Abnahme der beiden Restfälle vom 2026-12-19 mit GIANTS Editor 10.0.14. Die geöffnete Testkarte A blieb geladen. Für die Speichertests verwendete das Toolkit eine separate Test-XML mit drei Zauneinträgen auf Basis von `fence02` und einem eigenen Backup-Ordner.
 
 - **Segment-Neunummerierung:** Beim Zusammenschieben der beiden Gates entfernte `Save Selected Changes` das normale Zwischensegment an Position 2. Der Zaun hatte danach drei statt vier Segmente. Das vorher ausgewählte vollständige `gate_003` war als `gate_002` im Scenegraph und im Toolkit-Baum ausgewählt. Die beiden Merge-Testeinträge blieben dabei unverändert.
 - **Fence-Placeable-Merge:** Das ausgewählte `gate_001` des Einsegment-Zauns rastete am Ende des Zauns mit zwei Segmenten ein. `Save Selected Changes` führte beide Einträge zusammen. Das Ziel behielt seine `uniqueId`, der Quell-Eintrag verschwand und das vollständige Gate war am dritten Segment als `gate_003` in beiden Ansichten ausgewählt.
@@ -452,7 +452,10 @@ ________________________________________________________________________________
 
 ## Abschluss
 
-- Gesamtergebnis: [ ] freigegeben  [ ] Nacharbeit erforderlich
-- Offene Fehler/Tickets:
+- Technische Abnahme für ModPlaceableToolkit 1.0.0: [x] freigegeben  [ ] Nacharbeit erforderlich
+- Alle anwendbaren Fälle T77–T87 sind bestanden. Bei T80 gilt die dokumentierte Ausnahme für den gesperrten Stallzaun-Randpunkt.
+- Release-ZIP in einem frischen Nutzerskript-Ordner installiert und über das Skriptmenü in GIANTS Editor 10.0.14 gestartet. Der Installationspfad von Hauptskript und Zaunmodul wurde im Editor verifiziert.
+- Die Testkarte enthielt 112 Placeables. Mit eingerichtetem Abhängigkeitsordner wurden 75 Vorschauen neu geladen und 49 vorhandene zugeordnet. Es gab keine fehlgeschlagene Vorschau. `Validate Data` meldete nach dem Entfernen der Vorschauen `0 Fehler, 0 Warnungen`.
+- Der statische Referenzcheck bestand. Der vollständige GE-Smoke-Test mit den aus dem ZIP geladenen Modulen ergab `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 - Nächste T-Nummer: T88
-- Unterschrift/Datum: __________________________________________________________
+- Datum der technischen Abnahme: 2026-12-19

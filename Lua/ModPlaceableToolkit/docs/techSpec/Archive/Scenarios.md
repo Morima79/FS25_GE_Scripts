@@ -151,14 +151,14 @@ Hinweis zur Nummerierung: Ein früher möglicherweise vorgesehener ZIP-Extraktio
 
 ### T62: Reihenfolgeunabhängige Zauntopologie
 
-- Vorbereitung: Toolkit beziehungsweise GIANTS Editor nach der Lua-Änderung vollständig neu starten und auf der Testkarte B den MeadowFence `placeable:13` laden.
+- Vorbereitung: Toolkit beziehungsweise GIANTS Editor nach der Lua-Änderung vollständig neu starten und auf Testkarte B den MeadowFence `placeable:13` laden.
 - Aktion: Prüfen, dass die zuvor als `fencePoint_320_locked` und `fencePoint_416_locked` angezeigten räumlichen Verbindungen als editierbare Joints erscheinen; ihre Punktnummer darf sich durch die topologische Cache-Reihenfolge ändern. Einen solchen Joint verschieben und speichern sowie Einfügen und Löschen an einem nicht direkt benachbarten XML-Segmentpaar prüfen.
 - Erwartung: Zusammenhängende Segmente bilden unabhängig von ihrer XML-Reihenfolge einen gemeinsamen Joint. Grosse räumliche Lücken bleiben getrennte Start-/Endpunkte. Die Aktionen ändern nur die adressierten Segmentseiten beziehungsweise Segmente und sortieren die XML nicht um; Vorschau, Toolkit-Unterbaum und Auswahl werden partiell aktualisiert.
 - Ergebnis: am 2026-08-09 vollständig bestanden.
 
 ### T63: Stallzaun-Kontrollpunkte auf Terrainhöhe
 
-- Vorbereitung: Toolkit beziehungsweise GIANTS Editor nach der Lua-Änderung vollständig neu starten und auf der Testkarte B einen Stall laden, dessen rohe Zaun-Y-Koordinate sichtbar von der Terrainhöhe abweicht.
+- Vorbereitung: Toolkit beziehungsweise GIANTS Editor nach der Lua-Änderung vollständig neu starten und auf Testkarte B einen Stall laden, dessen rohe Zaun-Y-Koordinate sichtbar von der Terrainhöhe abweicht.
 - Aktion: Den internen Stallzaun-Root, den ersten Nicht-Gate-Kontrollpunkt und dessen sichtbaren Pfosten vergleichen. Danach ohne Bewegung nach geänderten Zaunpunkten suchen, den Punkt kontrolliert verschieben und die Änderung speichern. Zusätzlich den Stall als Ganzes verschieben und den Stallzaun speichern. Abschliessend ein Gate um einen seiner unveränderten Endpunkte drehen und speichern.
 - Erwartung: Root, Kontrollpunkt und sichtbarer Pfosten liegen gemeinsam auf Terrainhöhe. Die reine Vorschauprojektion erzeugt keine ungespeicherte XML-Änderung. Punkt- und Stallbewegungen behalten ihren vollständigen räumlichen Versatz und werden weiterhin atomar gespeichert. Eine Gate-Drehung mit positionsgleichem Drehpunkt speichert den bewegten Partner bei unveränderter Torbreite; normale Zäune verhalten sich unverändert.
 - Ergebnis: am 2026-08-09 vollständig bestanden.
@@ -171,14 +171,14 @@ Hinweis zur Nummerierung: Ein früher möglicherweise vorgesehener ZIP-Extraktio
 
 ### T65: Stallzaun-Reset ohne falsche Punktänderungen
 
-- Vorbereitung: Toolkit beziehungsweise GIANTS Editor nach der Lua-Änderung vollständig neu starten und auf der Testkarte B einen Stallzaun mit vielen Kontrollpunkten laden.
+- Vorbereitung: Toolkit beziehungsweise GIANTS Editor nach der Lua-Änderung vollständig neu starten und auf Testkarte B einen Stallzaun mit vielen Kontrollpunkten laden.
 - Aktion: Nur den internen Stallzaun-Root verschieben oder um Y drehen und `Update Fence Preview` ausführen. Danach ohne weitere Änderung `Clear All Previews` ausführen.
 - Erwartung: Der gesperrte Root-Transform wird exakt zurückgesetzt. `Update Fence Preview` übernimmt keine Kontrollpunkte als verschoben und `Clear All Previews` entfernt die Vorschauen direkt, ohne nach dem Speichern der Stallzaunpunkte zu fragen.
 - Ergebnis: am 2026-08-09 erfolgreich bestanden.
 
 ### T66: Fortschrittsdialog beim initialen Vorschau-Laden
 
-- Vorbereitung: Toolkit beziehungsweise GIANTS Editor vollständig neu starten und die Testkarte B mit ihren ungefähr 400 Placeable-Einträgen öffnen.
+- Vorbereitung: Toolkit beziehungsweise GIANTS Editor vollständig neu starten und Testkarte B mit ihren ungefähr 400 Placeable-Einträgen öffnen.
 - Aktion: Das Toolkit starten und den vollständigen initialen Ladevorgang beobachten. Währenddessen Hauptfenster, Fortschrittsfenster, Fortschrittstext und Editor-Reaktion prüfen. Nach Abschluss den Toolkit-Tree und mehrere normale Placeables, Zäune sowie Stallzäune kontrollieren. Anschliessend den vollständigen Smoke-Test ausführen.
 - Erwartung: Das Hauptfenster erscheint vor dem Vorschau-Laden. Darüber zeigt ein Fortschrittsdialog nacheinander Placeable-Vorschauen, dynamische Teile und Stallzäune mit fortlaufendem Zähler und Prozentwert. Der Editor aktualisiert die Fenster zwischen den Ladepaketen. Nach 100 Prozent schliesst der Dialog selbständig; Tree, Vorschauen und Ladezusammenfassung entsprechen dem bisherigen synchronen Ergebnis.
 - Ergebnis: am 2026-08-09 vollständig bestanden. Hauptfenster und Fortschrittsdialog wurden korrekt angezeigt; 375 Placeables, 8 Stallzäune und 137 dynamische Teile luden ohne Fehler. Der bereinigte Smoke-Test bestand anschliessend mit `36 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
@@ -188,4 +188,4 @@ Hinweis zur Nummerierung: Ein früher möglicherweise vorgesehener ZIP-Extraktio
 - Vorbereitung: Toolkit beziehungsweise GIANTS Editor vollständig neu starten und die Testkarte A öffnen.
 - Aktion: Das Toolkit starten und die Konsole vom Aufbau des Hauptfensters bis zum Abschluss des Hintergrund-Ladevorgangs beobachten.
 - Erwartung: Während des laufenden Hintergrund-Ladens erscheinen keine vorzeitigen `MISSING_PREVIEW`-Warnungen für Objekte, die durch denselben Vorgang noch geladen werden. Erst nach dessen Abschluss werden echte weiterhin ungelöste Validierungsprobleme ausgegeben. Ladefortschritt, Toolkit-Tree und abschliessende Ladezusammenfassung bleiben unverändert.
-- Ergebnis: am 2026-08-09 auf der Testkarte A erfolgreich bestanden; während des Ladens erschienen keine falschen Warnungen mehr.
+- Ergebnis: am 2026-08-09 auf Testkarte A erfolgreich bestanden; während des Ladens erschienen keine falschen Warnungen mehr.

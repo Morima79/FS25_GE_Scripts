@@ -1,14 +1,15 @@
-﻿# Maps mit Abhängigkeiten auspacken
-Clear-Host
+﻿#requires -Version 5.1
 
-# Map Testkarte B auspacken
-& "$PSScriptRoot\..\Helpers\Expand-FS25MapWithDependencies.ps1" `
-  -MapZipFilePath 'D:\OneDrive\Dokumente\My Games\FarmingSimulator2025\mods\FS25_TestMapB.zip' `
-  -DependencyFolderPath 'D:\OneDrive\Dokumente\My Games\FarmingSimulator2025\mods' `
-  -OutputFolderPath 'D:\LS25Workspace\References\Testing\Testkarte B'
+[CmdletBinding(SupportsShouldProcess = $true)]
+param(
+  [Parameter(Mandatory)]
+  [string] $MapZipFilePath,
 
-# Map Testkarte C auspacken
-& "$PSScriptRoot\..\Helpers\Expand-FS25MapWithDependencies.ps1" `
-  -MapZipFilePath 'D:\OneDrive\Dokumente\My Games\FarmingSimulator2025\mods\FS25_TestMapC.zip' `
-  -DependencyFolderPath 'D:\OneDrive\Dokumente\My Games\FarmingSimulator2025\mods' `
-  -OutputFolderPath 'D:\LS25Workspace\References\Testing\Testkarte C'
+  [Parameter(Mandatory)]
+  [string] $DependencyFolderPath,
+
+  [Parameter(Mandatory)]
+  [string] $OutputFolderPath
+)
+
+& "$PSScriptRoot\..\Helpers\Expand-FS25MapWithDependencies.ps1" @PSBoundParameters

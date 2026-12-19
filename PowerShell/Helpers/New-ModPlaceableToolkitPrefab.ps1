@@ -6,7 +6,7 @@ Erstellt ein veröffentlichungsfähiges ZIP-Paket des ModPlaceableToolkits.
 
 .DESCRIPTION
 Packt nur die für das GIANTS-Prefab benötigten Dateien. prefabDesc.xml,
-Hauptskript und Prefab-Icon liegen direkt in der ZIP-Wurzel; die Lua-Module
+Hauptskript, Prefab-Icon und MIT-Lizenz liegen direkt in der ZIP-Wurzel; die Lua-Module
 behalten den relativen Unterordner MPTModules.
 
 Entwicklungsdateien wie imgSources, README, Changelog, Tests und Szenarien
@@ -237,6 +237,7 @@ try {
 
   Add-ReleaseFile -Files $releaseFiles -ToolkitRoot $resolvedToolkitPath -RelativePath 'prefabDesc.xml'
   Add-ReleaseFile -Files $releaseFiles -ToolkitRoot $resolvedToolkitPath -RelativePath $iconFilename
+  Add-ReleaseFile -Files $releaseFiles -ToolkitRoot (Split-Path -Parent $powerShellDirectory) -RelativePath 'LICENSE'
 
   foreach ($prefabEntry in $prefabEntries) {
     $xmlFilename = [string] $prefabEntry.xmlFilename

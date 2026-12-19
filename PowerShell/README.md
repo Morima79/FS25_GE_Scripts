@@ -4,7 +4,7 @@ Die PowerShell-Skripte sind nach ihrem Einsatzzweck gegliedert:
 
 - `Commands`: Aufrufskripte für externe Werkzeuge und Abläufe.
 - `Helpers`: Hilfsskripte zum Konvertieren, Entpacken und Paketieren.
-- `Run`: Skripts, die die Hilfsskripte ausführen um sie zu verwenden.
+- `Run`: Aufrufskripte für lokale Abläufe. `StartExtractMaps.ps1` übernimmt die drei Parameter des folgenden Beispiels.
 - `Tests`: Prüfskripte für Repository- und Quellcodekontrollen.
 
 Alle Skripte werden aus dem Repository-Stamm mit ihrem vollständigen relativen
@@ -23,3 +23,5 @@ zuerst vollständig unter eindeutigen temporären Namen. Ein mit `-Force` zu
 ersetzendes Paket wird erst nach erfolgreichem Aufbau und erfolgreicher
 Verifikation atomar ausgetauscht. Scheitert das Lesen, Packen oder Prüfen,
 bleiben vorhandenes ZIP und vorhandene Prüfsumme unverändert.
+
+Der Pakethelfer für das ModPlaceableToolkit übernimmt die MIT-Lizenz aus dem Repository in das ZIP. Der GitHub-Workflow kann manuell ein ZIP mit Prüfsumme als Build-Artefakt erzeugen. Ein gepushter Tag, der zur Version in `prefabDesc.xml` passt, erzeugt einen Release-Entwurf mit beiden Dateien.

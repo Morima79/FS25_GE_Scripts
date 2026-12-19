@@ -328,7 +328,7 @@ Alle Strukturaktionen bleiben auf den ausgewählten normalen Zaunabschnitt und s
 
 Die Gate-Transaktion erstellt ein Backup, prüft den unveränderten XML-Ausgangszustand erneut und baut nur den betroffenen Zaun sowie gegebenenfalls die neue fremde Gate-Vorschau auf. Andere Vorschauen und deren ungespeicherte Änderungen bleiben erhalten. Das neue `gate_###` wird danach in Toolkit-Tree und Scenegraph ausgewählt; seine Tree-Eltern werden geöffnet.
 
-## Testkarte B-Referenzfälle
+## Referenzfälle der Testkarte B
 
 ### Kleines Gate 38
 

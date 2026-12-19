@@ -1,5 +1,7 @@
 # Erweiterung des Standard Placeable Toolkit
 
+[English](README.en.md)
+
 Das **ModPlaceableToolkit** erweitert das GIANTS Placeable Toolkit im **GIANTS Editor für Farming Simulator 25**. Es stellt Placeables, Zäune, RiceFields und echte Preplaced-Placeables in einer gemeinsamen Arbeitsansicht bereit und synchronisiert freigegebene Änderungen kontrolliert mit der Map-`placeables.xml`.
 
 ## Funktionsumfang
@@ -13,8 +15,9 @@ Das **ModPlaceableToolkit** erweitert das GIANTS Placeable Toolkit im **GIANTS E
 
 ## Voraussetzungen und Installation
 
-- Farming Simulator 25 und eine dazu passende Version des GIANTS Editors
-- Der vollständige Ordner `ModPlaceableToolkit` im Editor-Scripts-Ordner; `ModPlaceableToolkit.lua` und `MPTModules` müssen ihre relative Struktur behalten
+- Farming Simulator 25 und GIANTS Editor 10. Die Version 1.0.0 wurde mit GE 10.0.14 geprüft.
+- Entpacke das Release-ZIP in einen Ordner `ModPlaceableToolkit` im Skriptordner des Editors. `ModPlaceableToolkit.lua` und `MPTModules` behalten ihre relative Struktur.
+- Starte den Editor neu, öffne Deine Karte und starte `ModPlaceableToolkit` im Skriptmenü.
 - Empfohlen: Versionsverwaltung oder eine zusätzliche Sicherung der Map
 
 Die Einrichtung und der erste Arbeitsablauf sind in [Erste Schritte](docs/user/GettingStarted.md) beschrieben.
@@ -50,4 +53,4 @@ Die visuelle Prüfung der Toolkit-Dialoge erfolgt im GIANTS Editor mit `Lua/Test
 
 ## Lizenz / Nutzung
 
-Interne Projekt- und Modding-Nutzung. Beachte die GIANTS EULA und die Lizenzbedingungen der verwendeten Mods.
+Das ModPlaceableToolkit steht unter der [MIT-Lizenz](../../LICENSE). Das Release-ZIP enthält den Lizenztext. Für GIANTS-Inhalte und verwendete Mods gelten deren eigene Lizenzbedingungen.

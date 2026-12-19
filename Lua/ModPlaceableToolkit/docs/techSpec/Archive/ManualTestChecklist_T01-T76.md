@@ -1369,14 +1369,14 @@ ________________________________________________________________________________
 - [x] Bei erkannten ungespeicherten Änderungen erscheint genau ein Speicherdialog; `Yes` speichert die Änderungen und löscht anschliessend die Vorschauen.
 - [x] Den Ablauf mit weiteren ungespeicherten Änderungen wiederholen; `No` verwirft die Änderungen und löscht die Vorschauen ohne zweiten Dialog.
 - [x] In den Einstellungen ist `Extracted Mod Folder` mit der Aktion `Select Mod Folder` vollständig lesbar.
-- [x] Den gemeinsamen Ordner der entpackten Mods auswählen; Status und Konsole zeigen einen tatsächlichen vollständigen Mod-Unterordner (beispielsweise `D:/LS25Workspace/References/Mods/FS25_ExampleDisplay/`), und die Mod-Placeables bleiben auflösbar.
+- [x] Den gemeinsamen Ordner der entpackten Mods auswählen; Status und Konsole zeigen einen tatsächlichen vollständigen Mod-Unterordner (beispielsweise `D:/FS25/ExtractedMods/FS25_ExamplePlaceable/`), und die Mod-Placeables bleiben auflösbar.
 - [x] Der Smoke-Test mit geladenen Vorschauen endet ohne Fehler und nur mit dem erwarteten Lifecycle-Skip.
 - [x] Nach dem bestätigten Clear endet der vollständige Smoke-Test ohne Fehler oder Übersprünge.
 - [x] Im relevanten GE-Log treten keine neuen Lua-Laufzeitfehler auf.
 
 Ergebnis:
 
-- Am 2026-08-06 vollständig bestanden. Der vereinfachte Clear-Ablauf ohne redundante Löschbestätigung sowie die Speicher- und Verwerfen-Varianten wurden im realen GE-Test bestätigt. Die endgültige Beschriftung `Extracted Mod Folder` / `Select Mod Folder` war vollständig sichtbar und passend. Status und Konsole zeigten `D:/LS25Workspace/References/Mods/FS25_ExampleDisplay/`; der vollständige Smoke-Test nach Clear bestand mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`, und im relevanten Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
+- Am 2026-08-06 vollständig bestanden. Der vereinfachte Clear-Ablauf ohne redundante Löschbestätigung sowie die Speicher- und Verwerfen-Varianten wurden im realen GE-Test bestätigt. Die endgültige Beschriftung `Extracted Mod Folder` / `Select Mod Folder` war vollständig sichtbar und passend. Status und Konsole zeigten `D:/FS25/ExtractedMods/FS25_ExamplePlaceable/`; der vollständige Smoke-Test nach Clear bestand mit `30 bestanden, 0 fehlgeschlagen, 0 übersprungen`, und im relevanten Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
 
 ________________________________________________________________________________
 
@@ -1534,7 +1534,7 @@ Ergebnis:
 
 ________________________________________________________________________________
 
-## T55 – Testkarte B-Vorschauen und getrennte Zaunläufe
+## T55 – Vorschauen auf Testkarte B und getrennte Zaunläufe
 
 Status: [ ] bestanden  [ ] fehlgeschlagen
 
@@ -1585,17 +1585,17 @@ Status: [x] bestanden  [ ] fehlgeschlagen
 
 - [x] Testkarte A und Testkarte C in zwei getrennten GE-Instanzen öffnen und vor dem Toolkit-Lauf den gemeinsamen Log leeren beziehungsweise einen eindeutigen Zeitmarker setzen.
 - [x] Toolkit auf Testkarte A starten. `greenHousesSaplings.xml`, `horseBarnSmall.xml` und `garageSmall.xml` werden unter dem Basegame-`data`-Verzeichnis gefunden; es erscheinen dafür keine `MISSING_XML`-Befunde.
-- [x] Der Stallzaun des Testkarte A-`horseBarnSmall` wird geladen; die Zusammenfassung enthält keinen dadurch verursachten fehlgeschlagenen Husbandry Fence.
-- [x] Toolkit auf Testkarte C starten. Die sechs Definitionen aus `FS25_ExampleProductionPack` lösen ihre I3Ds direkt unter dem Mod-Root auf; kein Pfad enthält den verdoppelten Abschnitt `production/<name>/production/<name>`.
+- [x] Der Stallzaun von `horseBarnSmall` wird geladen; die Zusammenfassung enthält keinen dadurch verursachten fehlgeschlagenen Husbandry Fence.
+- [x] Toolkit auf Testkarte C starten. Die sechs Definitionen aus einem Produktionspaket lösen ihre I3Ds direkt unter dem Mod-Root auf; kein Pfad enthält den verdoppelten Abschnitt `production/<name>/production/<name>`.
 - [x] Für `bakeryUS`, `carpenterUS`, `dairyUS`, `oilPlant`, `raisinFactory` und `spinneryUS` erscheinen keine `UNRESOLVED_I3D`-Befunde.
-- [x] Die vorhandenen `MISSING_UNIQUE_ID`-Befunde der unveränderten Testkarte C-XML getrennt beurteilen; sie gehören nicht zur Pfadauflösung und dürfen den Ladetest nicht verfälschen.
+- [x] Die vorhandenen `MISSING_UNIQUE_ID`-Befunde der unveränderten XML der Testkarte C getrennt beurteilen; sie gehören nicht zur Pfadauflösung und dürfen den Ladetest nicht verfälschen.
 - [x] Danach Testkarte B laden und prüfen, dass ihre map-/modlokalen unpräfigierten `data/...`-Referenzen weiterhin aus dem jeweiligen Quell-Root geladen werden.
 - [x] `Lua/Testing/Test.lua` ausführen; alle Smoke-Tests bestehen ohne ungeklärte Übersprünge.
 - [x] Das GE-Log ab Testbeginn prüfen; ausser den bekannten unabhängigen Map-Befunden treten keine neuen Lua-Laufzeit- oder Toolkit-Ladefehler auf.
 
 Ergebnis:
 
-- Am 2026-08-08 vollständig bestanden. Testkarte A und Testkarte C wurden in parallelen GE-Instanzen ohne die früheren Basegame- beziehungsweise verdoppelten Mod-Unterpfade geladen; der Testkarte A-Stallzaun und alle sechs Testkarte C-Produktionsdefinitionen lösten korrekt auf. Testkarte B behielt anschliessend ihre map- und modlokalen `data/...`-Pfade. Smoke-Test und Logprüfung waren ohne neue Toolkit-Lade- oder Lua-Laufzeitfehler erfolgreich.
+- Am 2026-08-08 vollständig bestanden. Testkarte A und Testkarte C wurden in parallelen GE-Instanzen ohne die früheren Basegame- beziehungsweise verdoppelten Mod-Unterpfade geladen; der Stallzaun auf Testkarte A und alle sechs Produktionsdefinitionen auf Testkarte C lösten korrekt auf. Testkarte B behielt anschliessend ihre map- und modlokalen `data/...`-Pfade. Smoke-Test und Logprüfung waren ohne neue Toolkit-Lade- oder Lua-Laufzeitfehler erfolgreich.
 
 ________________________________________________________________________________
 
@@ -1665,7 +1665,7 @@ Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Ergebnis:
 
-- Am 2026-08-09 auf der Testkarte B vollständig bestanden. Einfügen und Löschen wurden an normalen und eingebetteten Stallzäunen für innere Joints sowie offene Start- und Endpunkte bestätigt. Beim Pferdestall wurde `fencePoint_014_end` entfernt; `fencePoint_013_joint` übernahm dessen Position und wurde wie erwartet zu `fencePoint_013_end`. Der symmetrische Startfall, Schutzpfade, Backups, Preview-Neuaufbau und Auswahlwiederherstellung funktionierten ebenfalls wie vorgesehen.
+- Am 2026-08-09 auf Testkarte B vollständig bestanden. Einfügen und Löschen wurden an normalen und eingebetteten Stallzäunen für innere Joints sowie offene Start- und Endpunkte bestätigt. Beim Pferdestall wurde `fencePoint_014_end` entfernt; `fencePoint_013_joint` übernahm dessen Position und wurde wie erwartet zu `fencePoint_013_end`. Der symmetrische Startfall, Schutzpfade, Backups, Preview-Neuaufbau und Auswahlwiederherstellung funktionierten ebenfalls wie vorgesehen.
 - Der abschliessende Smoke-Test bestand mit `35 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im relevanten GE-Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
 
 ________________________________________________________________________________
@@ -1693,8 +1693,8 @@ Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Ergebnis:
 
-- Die erste Testkarte B-Zwischenprüfung bestätigte eine deutlich bessere Performance des partiellen Zaun-Neuaufbaus.
-- Am 2026-08-09 auf der Testkarte B vollständig bestanden. Partieller Preview- und Tree-Neuaufbau, Auswahlwiederherstellung, Gate-Jump, Toolbar-Farben, grüne Stall-Roots, gelbe ungeladene Fence-Roots sowie die gezielten Clear-, Load-, Save-, Boolean- und Segmentaktionen verhielten sich wie vorgesehen. Der korrigierte Nachtest bestand mit `35 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im relevanten GE-Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
+- Die erste Zwischenprüfung auf Testkarte B bestätigte eine deutlich bessere Performance des partiellen Zaun-Neuaufbaus.
+- Am 2026-08-09 auf Testkarte B vollständig bestanden. Partieller Preview- und Tree-Neuaufbau, Auswahlwiederherstellung, Gate-Jump, Toolbar-Farben, grüne Stall-Roots, gelbe ungeladene Fence-Roots sowie die gezielten Clear-, Load-, Save-, Boolean- und Segmentaktionen verhielten sich wie vorgesehen. Der korrigierte Nachtest bestand mit `35 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im relevanten GE-Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
 
 ________________________________________________________________________________
 
@@ -1726,12 +1726,12 @@ Ergebnis:
 - Abschlusslauf vom 2026-08-25 bestanden. Gate-Katalog, Dialogabbruch, aktuelle und fremde Gate-Quellen, Stallzaun-Einschränkung, Schutzpfade, Backups, XML-Diff, Auswahlwiederherstellung, Reload und Map-Save wurden real bestätigt.
 - Der aktuelle Log belegt unter anderem erfolgreiche Gate-Einfügungen mit atomarem Backup, partielle Preview-Neuaufbauten und keine neue Lua-Laufzeitmeldung. Der abschliessende Smoke-Test endete mit `41 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 - Früherer Ausgangsstand: Statische Referenz- und Diff-Prüfungen ersetzten die reale Gate-, Dialog-, Quellen- und Reload-Abnahme noch nicht.
-- Die ersten drei Testkarte A-Tests vom 2026-08-10 brachen vor dem Auswahldialog in `Utils.getFilename` ab. Der Smoke-Test reproduzierte den Fehler mit `36 bestanden, 1 fehlgeschlagen, 0 übersprungen`. Da GIANTS `$dataS` in diesem späteren GE-Callback auch mit explizitem `baseDir` nicht zuverlässig auflöste, verwendet der Gate-Katalog `Utils.getFilename` nicht mehr. `$dataS`, `$data`, `$mapdir$`, absolute und relative StoreItem-Pfade werden nun deterministisch mit dem beim Toolkit-Start gesicherten Basisverzeichnis zusammengesetzt; der Nachtest benötigt erneut einen vollständigen Toolkit-Neustart.
+- Die ersten drei Tests auf Testkarte A vom 2026-08-10 brachen vor dem Auswahldialog in `Utils.getFilename` ab. Der Smoke-Test reproduzierte den Fehler mit `36 bestanden, 1 fehlgeschlagen, 0 übersprungen`. Da GIANTS `$dataS` in diesem späteren GE-Callback auch mit explizitem `baseDir` nicht zuverlässig auflöste, verwendet der Gate-Katalog `Utils.getFilename` nicht mehr. `$dataS`, `$data`, `$mapdir$`, absolute und relative StoreItem-Pfade werden nun deterministisch mit dem beim Toolkit-Start gesicherten Basisverzeichnis zusammengesetzt; der Nachtest benötigt erneut einen vollständigen Toolkit-Neustart.
 - Beim anschliessenden Skriptneustart wurden `XMLFile`, `XMLManager` und `Files` in derselben GE-Lua-Sitzung erneut ausgeführt. Diese GIANTS-Module brachen beim zweiten `source`-Aufruf ab und hinterliessen unter anderem `XMLFile.loadIfExists` undefiniert, weshalb das Toolkit nicht mehr startete. Toolkit und Smoke-Test überspringen diese drei Includes nun, sobald die Module bereits geladen sind. Die beschädigte laufende Lua-Sitzung benötigt einmalig einen vollständigen GE-Prozessneustart.
 - Nach dem vollständigen GE-Neustart öffnete das Toolkit wieder und lud die Karte samt Vorschauen fehlerfrei. Die Gate-Suche brach danach beim rekursiven Öffnen einer fremden Placeable-XML mit `parentFile` in `XMLFile.initInheritance` ab, weil GIANTS intern erneut `Utils.getFilename` ohne Basisverzeichnis aufrief. Fence-Kandidaten werden deshalb nun über native XML-Handles auf direkte Gate-Segmente geprüft; Placeable-Vererbung einer unbeteiligten XML wird bei der Katalogsuche nicht mehr initialisiert.
-- Der folgende Testkarte A-Nachtest erreichte erstmals das erfolgreiche native Lesen des aktuellen Fence, brach danach jedoch bei der Freigabe des Handles ab: `deleteXMLFile` existiert in dieser GE-Lua-Umgebung nicht. Der Katalog verwendet nun wie die übrigen nativen XML-Pfade den zentralen und bereits bewährten `MPTXmlTransaction.closeXml`-Helfer.
+- Der folgende Nachtest auf Testkarte A erreichte erstmals das erfolgreiche native Lesen des aktuellen Fence, brach danach jedoch bei der Freigabe des Handles ab: `deleteXMLFile` existiert in dieser GE-Lua-Umgebung nicht. Der Katalog verwendet nun wie die übrigen nativen XML-Pfade den zentralen und bereits bewährten `MPTXmlTransaction.closeXml`-Helfer.
 - Der nächste Nachtest lief danach mehrere Sekunden bis zur rekursiven Map-Suche weiter. Dort zeigte sich, dass `Files.getFilesRecursive` in GE strukturierte Einträge mit `path`, `filename` und `isDirectory` statt Stringpfaden liefert. Beide rekursiven Katalogpfade normalisieren nun diese Einträge, überspringen Verzeichnisse und verarbeiten ausschliesslich den vollständigen `path` einer XML-Datei.
-- Der folgende Testkarte A-Lauf fügte erstmals erfolgreich `GATE_4m` des aktuellen `fence11`-Designs mit exakt 4,00 m XML-Breite ein. Der neue Gate-Node wurde danach jedoch nicht stabil selektiert, weil der zuvor ausgewählte und beim Neuaufbau gelöschte Fencepoint noch eine verzögerte Auswahländerung auslöste. Der Gate-Pfad leert und sperrt die Auswahl nun während des Neuaufbaus analog zur bereits abgenommenen Segmentbearbeitung.
+- Der folgende Lauf auf Testkarte A fügte erstmals erfolgreich `GATE_4m` des aktuellen `fence11`-Designs mit exakt 4,00 m XML-Breite ein. Der neue Gate-Node wurde danach jedoch nicht stabil selektiert, weil der zuvor ausgewählte und beim Neuaufbau gelöschte Fencepoint noch eine verzögerte Auswahländerung auslöste. Der Gate-Pfad leert und sperrt die Auswahl nun während des Neuaufbaus analog zur bereits abgenommenen Segmentbearbeitung.
 - Ein zweiter erfolgreicher Lauf fügte `GATE_postGate` aus dem aktuellen Basegame-`fence05` ein. Die sichtbare Breite von nur 0,30 m entspricht sowohl der originalen GIANTS-Definition `length="0.3"` als auch den geschriebenen Start-/Endkoordinaten und ist kein Skalierungs- oder Berechnungsfehler. Das technisch als `FenceGate` klassifizierte Pfostenelement bleibt mit seiner im Dialog sichtbaren Breite in der Auswahl.
 - Der abschliessende Smoke-Test vom 2026-08-10 endete mit `36 bestanden, 1 fehlgeschlagen, 0 übersprungen`. Offen ist das Fixture `Fence gates are discovered and inserted atomically at selected points`: Beim Erstellen des XML-Backups meldet es `Could not copy source XML: nil`. Dieser Testfehler sowie der reale Nachtest der korrigierten Gate-Auswahl werden im nächsten Lauf fortgesetzt.
 

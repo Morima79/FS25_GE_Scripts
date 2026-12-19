@@ -1,0 +1,67 @@
+name: ModPlaceableToolkit release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: toolkit-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check Lua references and build the release ZIP
+        shell: powershell
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_REF: ${{ github.ref_name }}
+        run: |
+          .\PowerShell\Tests\Test-ModPlaceableToolkitReferences.ps1
+          if (-not $?) { throw 'Toolkit reference check failed' }
+          [xml]$descriptor = Get-Content -Raw -LiteralPath 'Lua/ModPlaceableToolkit/prefabDesc.xml'
+          $version = [string]$descriptor.prefabDesc.version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid toolkit version: $version" }
+          if ($env:EVENT_NAME -eq 'push' -and $env:RELEASE_REF -cne "v$version") {
+            throw "Tag $env:RELEASE_REF does not match prefab version $version"
+          }
+          $archive = Join-Path $env:RUNNER_TEMP "toolkit-release\ModPlaceableToolkit-$version.zip"
+          .\PowerShell\Helpers\New-ModPlaceableToolkitPrefab.ps1 -OutputPath $archive -CreateChecksum
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mod-placeable-toolkit
+          path: ${{ runner.temp }}/toolkit-release/*
+          if-no-files-found: error
+
+  draft-release:
+    if: github.event_name == 'push'
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: mod-placeable-toolkit
+          path: ${{ runner.temp }}/toolkit-release
+      - name: Verify assets and create a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        shell: bash
+        working-directory: ${{ runner.temp }}/toolkit-release
+        run: |
+          archive="ModPlaceableToolkit-${RELEASE_TAG#v}.zip"
+          sha256sum --check "$archive.sha256"
+          gh release create "$RELEASE_TAG" "$archive" "$archive.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "ModPlaceableToolkit $RELEASE_TAG" \
+            --notes 'GIANTS Editor script ZIP and SHA-256 checksum. See the project README for installation.'

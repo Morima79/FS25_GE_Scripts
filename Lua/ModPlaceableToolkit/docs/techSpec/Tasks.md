@@ -2,45 +2,7 @@
 
 Diese Datei enthält ausschliesslich offene Implementierungen, Prüfungen und bewusst zurückgestellte Erweiterungen. Abgeschlossene Arbeiten stehen im [CHANGELOG](../../CHANGELOG.md); ältere Planungsstände liegen unter [Archive](Archive/).
 
-## Priorität 0 – offene Abnahmen
-
-### T77: Map-Stall als Preplaced Placeable konvertieren
-
-- [ ] Einen Map-Stall mit `husbandryFence` konvertieren.
-- [ ] Die map-relative `xmlFilename` am Scenegraph-Node prüfen.
-- [ ] Sicherstellen, dass sämtliche Stallzaun-Subelemente unverändert erhalten bleiben.
-- [ ] Stall, Stallzaun, XML-Diff, Backup, Reload und GE-Neustart prüfen.
-
-Details: [ManualTestChecklist.md](ManualTestChecklist.md#t77--map-stall-als-preplaced-placeable-konvertieren)
-
-### T78: Verbleibende Testkarte B-Stichproben
-
-- [ ] Einen normalen zusammenhängenden Joint verschieben, die Vorschau automatisch beziehungsweise manuell aktualisieren und die Änderung wieder zurücksetzen.
-- [ ] Je einen XML-Eintrag ohne `boughtWithFarmlandOverwrite`, mit `false` und mit `true` prüfen; der Scenegraph muss fehlend, explizit `false` beziehungsweise explizit `true` abbilden.
-- [ ] Abschliessend Reload, Validierung, Smoke-Test und relevanten GE-Logabschnitt prüfen.
-
-Details: [ManualTestChecklist.md](ManualTestChecklist.md#t78--Testkarte B-restprüfungen)
-
-### T79: Zwei passende Fence-Placeables zusammenführen
-
-- [ ] Prüfen, dass das Placeable mit mehr Segmenten erhalten bleibt; bei gleicher Segmentanzahl entscheiden mehr Gates und danach die `end`-Seite.
-- [ ] Quell-Placeable, Preview, XML-Neunummerierung und Auswahlwiederherstellung nach `Save Selected Changes` und `Save All Changes` prüfen.
-- [ ] Andere Zaun-Designs, `start/start`, `end/end`, Mehrdeutigkeiten, vorhandene unberührte Lücken und nicht freigegebene Gate-Fälle getrennt lassen.
-- [ ] Backup, Rollback, XML-Diff, Reload, vollständigen GE-Neustart und Smoke-Test prüfen.
-
-Details: [ManualTestChecklist.md](ManualTestChecklist.md#t79--zwei-passende-fence-placeables-zusammenführen)
-
-### T85: Lücke zwischen getrennten Doppel-Gates füllen
-
-- [ ] Reale Vorschau, `Save Selected Changes`, `Save All Changes`, XML-Diff, Reload und vollständigen GE-Neustart mit einem Doppel-Gate in der noch offenen Abnahmematrix prüfen.
-
-Details: [ManualTestChecklist.md](ManualTestChecklist.md#t85--lücke-zwischen-getrennten-doppel-gates-füllen)
-
-### T86: Gate-Auswahl nach Segment-Neunummerierung und Merge abnehmen
-
-- [ ] Die Auswahl der vollständigen `gate_###`-Einheit nach `Save Selected Changes` gesondert prüfen, wenn sich der Segmentindex durch entfernte frühere Segmente beziehungsweise einen Fence-Placeable-Merge ändert.
-
-Details: [ManualTestChecklist.md](ManualTestChecklist.md#t86--gate-auswahl-nach-save-selected-changes-erhalten)
+Die abgeschlossenen GE-Abnahmen stehen in der [manuellen Testcheckliste](ManualTestChecklist.md).
 
 ## Priorität 1 – Bereinigung und technische Nacharbeit
 
