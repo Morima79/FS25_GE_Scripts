@@ -19,7 +19,7 @@ validiert. Das fertige ZIP wird anschliessend nochmals geöffnet und geprüft.
 
 .EXAMPLE
 .\PowerShell\Helpers\New-ModPlaceableToolkitPrefab.ps1 `
-  -OutputPath 'D:\Releases\ModPlaceableToolkit.zip' `
+  -OutputPath 'D:\Releases\FS25_GEScript_ModPlaceableToolkit_prefab.zip' `
   -Force `
   -CreateChecksum
 #>
@@ -210,7 +210,7 @@ try {
   }
 
   if ([string]::IsNullOrWhiteSpace($OutputPath)) {
-    $packageFilename = 'FS25_GEScript_ModPlaceableToolkit.zip'
+    $packageFilename = 'FS25_GEScript_ModPlaceableToolkit_prefab.zip'
     $OutputPath = Join-Path $powerShellDirectory "..\build\prefab\$packageFilename"
   }
 

@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 
+env:
+  ARCHIVE_NAME: FS25_GEScript_ModPlaceableToolkit_prefab.zip
+
 concurrency:
   group: toolkit-release-${{ github.ref }}
   cancel-in-progress: false
@@ -50,7 +53,7 @@ jobs:
           }
 
           $output = Join-Path $env:RUNNER_TEMP 'toolkit-release'
-          $archive = Join-Path $output "ModPlaceableToolkit-$version.zip"
+          $archive = Join-Path $output $env:ARCHIVE_NAME
           .\PowerShell\Helpers\New-ModPlaceableToolkitPrefab.ps1 -OutputPath $archive -CreateChecksum
           [IO.File]::WriteAllText((Join-Path $output 'release-notes.md'), $notes + [char]10, [Text.UTF8Encoding]::new($false))
       - uses: actions/upload-artifact@v7
@@ -77,7 +80,7 @@ jobs:
         shell: bash
         working-directory: ${{ runner.temp }}/toolkit-release
         run: |
-          archive="ModPlaceableToolkit-${RELEASE_TAG#v}.zip"
+          archive="$ARCHIVE_NAME"
           sha256sum --check "$archive.sha256"
           test -s release-notes.md
           gh release create "$RELEASE_TAG" "$archive" "$archive.sha256" \
