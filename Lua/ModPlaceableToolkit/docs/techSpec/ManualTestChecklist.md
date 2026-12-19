@@ -4,7 +4,7 @@ Diese Datei enthält nur neue oder weiterhin offene manuelle GE-Prüfungen. Die 
 
 ## T77 – Map-Stall als Preplaced Placeable konvertieren
 
-Status: [ ] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
+Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Vorbereitung:
 
@@ -13,14 +13,14 @@ Vorbereitung:
 
 Prüfschritte:
 
-- [ ] Den Map-Stall im Toolkit auswählen und `Convert Placeable` bestätigen.
-- [ ] Prüfen, dass der Scenegraph-Node eine map-relative `xmlFilename` besitzt.
-- [ ] Prüfen, dass `husbandryFence` und sämtliche übrigen Subelemente und Werte unverändert erhalten bleiben.
-- [ ] Stallgebäude und Stallzaun vor und nach der Konvertierung auf deckungsgleiche Position und Rotation vergleichen.
-- [ ] Backup und XML-Diff prüfen; nur die erwartete Preplaced-Konvertierung darf enthalten sein.
-- [ ] `Save Selected Changes`, `Validate Data`, `Reload XML Data`, Map-Save und einen vollständigen GE-Neustart ausführen.
-- [ ] Prüfen, dass Stall und Stallzaun danach eindeutig zugeordnet und nicht als zusätzliche temporäre Vorschau dupliziert werden.
-- [ ] Vollständigen Smoke-Test und relevanten GE-Logabschnitt prüfen.
+- [x] Den Map-Stall im Toolkit auswählen und `Convert Placeable` bestätigen.
+- [x] Prüfen, dass der Scenegraph-Node eine map-relative `xmlFilename` besitzt.
+- [x] Prüfen, dass `husbandryFence` und sämtliche übrigen Subelemente und Werte unverändert erhalten bleiben.
+- [x] Stallgebäude und Stallzaun vor und nach der Konvertierung auf deckungsgleiche Position und Rotation vergleichen.
+- [x] Backup und XML-Diff prüfen; nur die erwartete Preplaced-Konvertierung darf enthalten sein.
+- [x] `Save Selected Changes`, `Validate Data`, `Reload XML Data`, Map-Save und einen vollständigen GE-Neustart ausführen.
+- [x] Prüfen, dass Stall und Stallzaun danach eindeutig zugeordnet und nicht als zusätzliche temporäre Vorschau dupliziert werden.
+- [x] Vollständigen Smoke-Test und relevanten GE-Logabschnitt prüfen.
 
 Erwartetes Ergebnis:
 
@@ -28,6 +28,12 @@ Erwartetes Ergebnis:
 - Es entstehen keine neuen Lua-, XML-, Lade- oder Zuordnungsfehler.
 
 Bemerkungen:
+
+Abnahme vom 2026-12-19 in GIANTS Editor 10.0.14 auf einer Testkopie von Testkarte A. Für `placeable:105` (`horseBarnSmall`) wurde die Stalldefinition als map-eigene Datei unter `placeables/t77HorseBarn/horseBarnSmall.xml` bereitgestellt. Konvertiert wurde über den regulären `Convert Placeable`-Dialog mit Quelle `map`.
+
+- Das Transaktionsbackup stimmte bytegenau mit der vorbereiteten `placeables.xml` überein. Der XML-Diff änderte nur den ausgewählten Eintrag von insgesamt 112. Die Konvertierung setzte `isPreplaced="true"`, übernahm die bestehende ID-Identität in die Preplaced-ID und entfernte die bisherigen XML-Attribute für Quelle, Position und Rotation. `boughtWithFarmlandOverwrite`, `husbandry` und `husbandryFence` mit allen sieben Segmenten blieben unverändert.
+- `Save Selected Changes` bestätigte den unveränderten XML- und Transformstand. `Reload XML Data` lud alle Vorschauen ohne Fehler. `Validate Data` ergab nach dem Entfernen der temporären Vorschauen `0 Fehler, 0 Warnungen`. Die gespeicherte I3D enthielt die map-relative `xmlFilename` und keine temporären Vorschauen.
+- Nach dem vollständigen Neustart waren genau ein dauerhafter Stall und eine zugehörige Stallzaunvorschau vorhanden. Position und Ausrichtung des Stalls, des Zauns und aller acht Zaunkontrollpunkte stimmten innerhalb der Messgenauigkeit mit dem Ausgangsstand überein. Der vollständige Smoke-Test ohne vorhandene Vorschauen endete mit `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 
 ________________________________________________________________________________
 

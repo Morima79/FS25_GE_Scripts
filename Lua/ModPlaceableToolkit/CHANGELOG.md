@@ -4,6 +4,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## 2026-12-19
 
+- **Tested:** T77 bestand in GIANTS Editor 10.0.14. Ein map-eigener Pferdestall und sein Stallzaun blieben nach Konvertierung, Kartenspeicherung und vollständigem Neustart eindeutig zugeordnet und deckungsgleich. Der vollständige Smoke-Test ergab `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+- **Fixed:** Der statische Referenzcheck erkennt Lua-Kommentare und Zeichenketten in einem Durchlauf. Apostrophe in Kommentaren und Kommentarzeichen in Zeichenketten blendeten zuvor gültige Referenzen aus.
 - **Tested:** T85 bestand in GIANTS Editor 10.0.14 nach Kartenspeicherung und vollständigem Neustart sowohl mit direkt verbundenen Doppel-Gates als auch mit genau einem Füllsegment. Der vollständige Smoke-Test ergab `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
 - **Fixed:** Werden zwei benachbarte Gates mit ihrem gemeinsamen Zaunabschnitt verschoben, prüft das Toolkit die Gate-Reihenfolge relativ zum Abschnitt und erhält den gemeinsamen Anschlusspunkt exakt.
 - **Fixed:** Bei einem teilweise überlagerten Gate bleiben beide Zaun-Placeables beim Aktualisieren der Vorschau und beim Speichern getrennt. Ein eindeutiger End-Start-Kontakt ohne Überlappung rastet weiterhin ein.

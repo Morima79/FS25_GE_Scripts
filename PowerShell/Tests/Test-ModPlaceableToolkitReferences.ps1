@@ -55,20 +55,15 @@ function Remove-LuaNonCode {
     return [regex]::Replace($match.Value, '[^\r\n]', ' ')
   }
 
-  $result = [regex]::Replace(
-    $Content,
-    '--\[(?<equals>=*)\[(?s:.*?)\]\k<equals>\]',
-    $preserveLines
-  )
-  $result = [regex]::Replace($result, '"(?:\\.|[^"\\])*"', $preserveLines)
-  $result = [regex]::Replace($result, "'(?:\\.|[^'\\])*'", $preserveLines)
-  $result = [regex]::Replace($result, '--[^\r\n]*', '')
-  $result = [regex]::Replace(
-    $result,
-    '\[(?<equals>=*)\[(?s:.*?)\]\k<equals>\]',
-    $preserveLines
-  )
-  return $result
+  # Scan left to right so delimiters inside a comment or string are consumed with that token.
+  $nonCodePattern = @'
+(?x)
+  (?:--)? \[ (?<equals>=*) \[ (?s:.*?) \] \k<equals> \]
+| -- [^\r\n]*
+| " (?: \\ (?:z\s*|\r\n|[\s\S]) | [^"\\\r\n] )* "
+| ' (?: \\ (?:z\s*|\r\n|[\s\S]) | [^'\\\r\n] )* '
+'@
+  return [regex]::Replace($Content, $nonCodePattern, $preserveLines)
 }
 
 $resolvedToolkitPath = (Resolve-Path -LiteralPath $ToolkitPath).Path
