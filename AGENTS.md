@@ -84,13 +84,20 @@ Vor einer eigenen Hilfsimplementierung prüfen, ob dort bereits eine passende Re
 - Secrets, Tokens, persönliche Pfade, lokale Einstellungen, Logs, Cache-Dateien und generierte temporäre Artefakte nicht committen.
 - Vor einem vorgeschlagenen Commit prüfen, ob `.gitignore` und Repository-Status plausibel sind.
 
-## Changelog
+## Changelog und Release-Beschreibung
 
 - Wenn bereits eine Changelog-Datei vorhanden ist, fachlich relevante Änderungen fortlaufend ergänzen.
 - Kein neues Changelog erstellen, wenn keines vorhanden ist.
-- Neue Einträge im obersten passenden Datumsabschnitt ergänzen.
-- Fehlt der Abschnitt für das aktuelle Datum, diesen oben ergänzen und das bestehende Datumsformat übernehmen.
-- Innerhalb des Datumsabschnitts die neuesten Einträge zuerst einfügen.
+- Neue Änderungen zunächst im obersten Abschnitt `## [Unreleased]` sammeln.
+- Vor dem Tag im `CHANGELOG.md` des jeweiligen Projekts einen eindeutigen, nicht
+  leeren Versionsabschnitt `## [vX.Y.Z] - YYYY-MM-DD` mit `### English` und
+  `### Deutsch` erstellen und committen. Beide Fassungen decken dieselben
+  Änderungen ab. Beim ModPlaceableToolkit entspricht der Tag der Version in
+  `prefabDesc.xml` mit vorangestelltem `v`.
+- Die GitHub-Release-Beschreibung aus dem vollständigen zweisprachigen
+  Versionsabschnitt des getaggten Commits erzeugen. Den Abschnitt vor der
+  Veröffentlichung im Release-Entwurf prüfen.
+- Innerhalb eines Abschnitts die neuesten Einträge zuerst einfügen.
 - Einträge verwenden bevorzugt dieses Format:
 
 ```markdown

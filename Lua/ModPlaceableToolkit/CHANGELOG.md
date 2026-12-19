@@ -2,6 +2,30 @@
 
 Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Stand in dieser Datei dokumentiert.
 
+## [Unreleased]
+
+## [v1.0.0] - 2026-12-19
+
+### English
+
+First release of ModPlaceableToolkit for Farming Simulator 25, tested in GIANTS Editor 10.0.14.
+
+- Load and position base-game, map and mod placeables as temporary previews. Add referenced or imported preplaced objects and bring eligible placeables over from a savegame.
+- Edit placeable metadata, fence sections and gates. Convert map-owned husbandries to preplaced objects while preserving their fences and metadata.
+- Validate map data, unique IDs and mod dependencies. Save supported XML changes with backups, conflict checks and verification.
+- Extract the ZIP into the editor's scripts folder, restart GIANTS Editor and launch ModPlaceableToolkit from the Scripts menu. The ZIP includes the MIT license and the release provides a separate SHA-256 checksum.
+- A fresh ZIP installation passed validation and all 44 smoke tests in GIANTS Editor 10.0.14.
+
+### Deutsch
+
+Erster Release des ModPlaceableToolkits für Farming Simulator 25, geprüft in GIANTS Editor 10.0.14.
+
+- Placeables aus dem Basisspiel, der Karte und Mods als temporäre Vorschauen laden und positionieren. Preplaced-Objekte als Referenz oder importierte Geometrie hinzufügen und geeignete Placeables aus einem Spielstand übernehmen.
+- Placeable-Metadaten, Zaunabschnitte und Tore bearbeiten. Karteneigene Ställe als Preplaced-Objekte konvertieren und dabei Stallzäune und Metadaten erhalten.
+- Kartendaten, eindeutige IDs und Mod-Abhängigkeiten prüfen. Unterstützte XML-Änderungen mit Backups, Konfliktprüfung und Nachverifikation speichern.
+- Das ZIP in den Skriptordner des Editors entpacken, GIANTS Editor neu starten und ModPlaceableToolkit im Skriptmenü öffnen. Das ZIP enthält die MIT-Lizenz. Zum Release gehört eine separate SHA-256-Prüfsumme.
+- Eine frische ZIP-Installation bestand die Validierung und alle 44 Smoke-Tests in GIANTS Editor 10.0.14.
+
 ## 2026-12-19
 
 - **Tested:** Das Release-ZIP 1.0.0 mit MIT-Lizenz und SHA-256-Prüfsumme wurde frisch in GE 10.0.14 installiert. Der Start über das Nutzerskript-Menü, der Vorschauaufbau und die Validierung waren erfolgreich. Der Smoke-Test ergab `44 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
