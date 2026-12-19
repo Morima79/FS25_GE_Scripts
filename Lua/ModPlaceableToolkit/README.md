@@ -1,56 +1,37 @@
-# Erweiterung des Standard Placeable Toolkit
+# ModPlaceableToolkit
 
-[English](README.en.md)
+[Deutsch](README.de.md)
 
-Das **ModPlaceableToolkit** erweitert das GIANTS Placeable Toolkit im **GIANTS Editor für Farming Simulator 25**. Es stellt Placeables, Zäune, RiceFields und echte Preplaced-Placeables in einer gemeinsamen Arbeitsansicht bereit und synchronisiert freigegebene Änderungen kontrolliert mit der Map-`placeables.xml`.
+ModPlaceableToolkit extends the GIANTS Placeable Toolkit for Farming Simulator 25. It brings standard placeables, preplaced objects, fences and rice fields into one workspace and saves supported changes to your map's `placeables.xml`.
 
-## Funktionsumfang
+## Features
 
-- Basegame-, Map- und Mod-Placeables als temporäre Vorschauen laden und positionieren
-- Mod-Placeables sowie referenzierte oder importierte Preplaced-Placeables hinzufügen
-- konfigurierte Placeables aus einem Savegame übernehmen
-- Placeable-Metadaten und Zaunstrukturen bearbeiten
-- Daten, `uniqueId`-Zuordnungen und Mod-Dependencies prüfen
-- XML-Änderungen mit Backup, Konfliktprüfung und Nachverifikation speichern
+- Load and position base-game, map and mod placeables as temporary previews.
+- Add mod placeables and create referenced or imported preplaced objects.
+- Import eligible placeables from a savegame.
+- Edit placeable metadata, fence sections and gates.
+- Validate map data, unique IDs and mod dependencies.
+- Save XML changes with backups, conflict checks and verification.
 
-## Voraussetzungen und Installation
+## Installation
 
-- Farming Simulator 25 und GIANTS Editor 10. Die Version 1.0.0 wurde mit GE 10.0.14 geprüft.
-- Entpacke das Release-ZIP in einen Ordner `ModPlaceableToolkit` im Skriptordner des Editors. `ModPlaceableToolkit.lua` und `MPTModules` behalten ihre relative Struktur.
-- Starte den Editor neu, öffne Deine Karte und starte `ModPlaceableToolkit` im Skriptmenü.
-- Empfohlen: Versionsverwaltung oder eine zusätzliche Sicherung der Map
+1. Install Farming Simulator 25 and GIANTS Editor 10. Toolkit version 1.0.0 was tested in GIANTS Editor 10.0.14.
+2. Extract the release ZIP into a `ModPlaceableToolkit` folder inside the editor's scripts directory. Keep `ModPlaceableToolkit.lua` alongside the `MPTModules` directory.
+3. Restart GIANTS Editor, open your map and launch `ModPlaceableToolkit` from the Scripts menu.
+4. If your map uses external mods, select the folder containing the extracted mods. Keep your map under version control or make a backup before editing.
 
-Die Einrichtung und der erste Arbeitsablauf sind in [Erste Schritte](docs/user/GettingStarted.md) beschrieben.
+Before saving a map for distribution, use **Clear All Previews** and then **Validate Data**.
 
-## Dokumentation
+## Documentation
 
-### Benutzerdokumentation
+The detailed guides are in German.
 
-- [Erste Schritte](docs/user/GettingStarted.md)
-- [Benutzeroberfläche](docs/user/UserInterface.md)
-- [Arbeitsabläufe](docs/user/Workflows.md)
-- [Fehlerbehebung](docs/user/Troubleshooting.md)
-
-### Technische Dokumentation
-
-- [Technische Spezifikation des Toolkits](docs/techSpec/TechnicalSpecification.md)
-- [Technische Spezifikation der Zaunbearbeitung](docs/techSpec/FenceTechnicalSpecification.md)
-- [Aktuelle Restriktionen](docs/techSpec/Restrictions.md)
-- [Offene Aufgaben und Prüfungen](docs/techSpec/Tasks.md)
+- [Getting started](docs/user/GettingStarted.md)
+- [User interface](docs/user/UserInterface.md)
+- [Workflows](docs/user/Workflows.md)
+- [Troubleshooting](docs/user/Troubleshooting.md)
 - [Changelog](CHANGELOG.md)
 
-Die technischen Details zu Konfiguration, Modulstruktur, Identitätsmodell, Pfadauflösung, Scenegraph, XML-Transaktionen, Validierung und Dependencies werden ausschliesslich in den technischen Spezifikationen gepflegt.
+## License
 
-## Entwicklung und Prüfung
-
-Der statische Referenzcheck wird vom Repository-Root ausgeführt:
-
-```powershell
-.\PowerShell\Tests\Test-ModPlaceableToolkitReferences.ps1
-```
-
-Die visuelle Prüfung der Toolkit-Dialoge erfolgt im GIANTS Editor mit `Lua/Testing/TestMPTDialogs.lua`.
-
-## Lizenz / Nutzung
-
-Das ModPlaceableToolkit steht unter der [MIT-Lizenz](../../LICENSE). Das Release-ZIP enthält den Lizenztext. Für GIANTS-Inhalte und verwendete Mods gelten deren eigene Lizenzbedingungen.
+ModPlaceableToolkit is licensed under the [MIT License](../../LICENSE). The release ZIP includes the license text. GIANTS content and third-party mods remain subject to their own terms.

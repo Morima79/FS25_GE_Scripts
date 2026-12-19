@@ -9,7 +9,6 @@
 
 ## Allgemein
 
-- Antworte auf Deutsch und verwende Schweizer Hochdeutsch mit `ss` statt `ß`.
 - Sprich den Benutzer mit `Du` an.
 - Der Schwerpunkt liegt auf Modding für Farming Simulator 25.
 - Bestehendes beobachtbares Verhalten, Spielkompatibilität, Dateiformate und Repository-Struktur schützen.
@@ -52,36 +51,38 @@ Vor einer eigenen Hilfsimplementierung prüfen, ob dort bereits eine passende Re
 - Die neuesten Logeinträge stehen am Dateiende.
 - Logmeldungen nicht isoliert interpretieren, sondern zusammen mit Mod-Pfad, XML-Datei, i3d-Datei und vorausgehenden Fehlern beurteilen.
 
-## Git und GitHub
+## Sprache und Git
 
+- Mit dem Benutzer Deutsch in Schweizer Schreibweise kommunizieren (`ss`).
+- Code, technische Datei-, Funktions- und Variablennamen, Kommentare, Docstrings,
+  Konfigurationsschlüssel und CLI-Parameter auf Englisch verfassen.
+- **Commit-Texte sind Englisch**, auch wenn die Aufgabe auf Deutsch gestellt wird.
+  Der feste Zusatz am Ende der Betreffzeile lautet **` - Mithilfe von Codex`**. Beispiel:
+  `fix: verify the toolkit release archive - Mithilfe von Codex`.
+  Ein einzelner abweichender Commit begründet keinen Wechsel der Konvention.
+- `README.md` ist Englisch, `README.de.md` Deutsch, jeweils im Repository-Stamm
+  und im Ordner des ModPlaceableToolkits. Betroffene Sprachfassungen und Verweise
+  gemeinsam aktualisieren. Bereits zweisprachige Fachanleitungen ebenfalls in
+  beiden Fassungen pflegen.
+- Commit, Push, Tag und Veröffentlichung nur im beauftragten Umfang ausführen.
+  «Committen und pushen» umfasst beides; reine Implementierungsaufträge nicht.
+  Eine beauftragte Veröffentlichung umfasst die dafür nötigen Release-Schritte.
+- Vor einem Commit den vollständigen betroffenen Diff prüfen, nur passende Dateien
+  stagen und `git diff --cached --check` ausführen. Kodierung und Zeilenenden der
+  geänderten Textdateien prüfen und CRLF bevorzugen, sofern keine andere
+  Repository-Regel gilt.
+- Push und Tag-Push getrennt nachprüfen. Remote-Commit bzw. Remote-Tag muss auf den
+  beabsichtigten Stand zeigen. Bestehende veröffentlichte Historie nicht wegen
+  einer abweichenden Commit-Sprache umschreiben.
 - Arbeitsbereiche verwenden Git-Repositories, typischerweise mit GitHub als Remote-Plattform.
 - Vor Änderungen den Repository-Status mit `git status --short` prüfen.
 - Vor Umbenennungen oder Verschiebungen getrackter Dateien `git mv` verwenden.
 - Getrackte Dateien nicht unnötig löschen und neu anlegen, wenn eine direkte Änderung oder ein Rename möglich ist.
 - Keine zusätzlichen Sicherungskopien wie `.bak`, `.old` oder `.copy` erstellen.
 - Nach Änderungen erneut `git status --short` prüfen und nur erwartete Änderungen akzeptieren.
-- Keine Commits, Pushes, Tags, Releases, Pull Requests oder Branch-Löschungen ohne ausdrückliche Freigabe.
+- Pull Requests und Branch-Löschungen nur mit ausdrücklicher Freigabe ausführen.
 - Secrets, Tokens, persönliche Pfade, lokale Einstellungen, Logs, Cache-Dateien und generierte temporäre Artefakte nicht committen.
 - Vor einem vorgeschlagenen Commit prüfen, ob `.gitignore` und Repository-Status plausibel sind.
-
-## Commits
-
-Vor einem Commit sind Kodierung und Zeilenenden der geänderten Textdateien zu prüfen. Bevorzugt werden CRLF-Zeilenenden, sofern keine Repository-Regel etwas anderes verlangt.
-
-Commit-Nachrichten:
-
-1. Aussagekräftig, so kurz wie möglich und so ausführlich wie nötig formulieren.
-2. Den abgeschlossenen Zustand in der Vergangenheitsform beschreiben.
-3. Bei mehreren zusammengehörenden Änderungen eine kurze Betreffzeile und bei Bedarf einen erläuternden Text verwenden.
-4. Als letzte Zeile immer folgendes Suffix ergänzen:  
-
-    ```text
-    Mithilfe von Codex
-    ```
-
-5. Ohne ausdrückliche Freigabe keinen Commit ausführen. Das Vorbereiten oder Vorschlagen einer Commit-Nachricht gilt nicht als Freigabe.
-
-Push wird nie automatisch ausgeführt, explizite freigabe ist immer erforderlich.
 
 ## Changelog
 
@@ -113,7 +114,7 @@ Push wird nie automatisch ausgeführt, explizite freigabe ist immer erforderlich
 
 ### Sprache und Struktur
 
-- Schweizer Hochdeutsch verwenden.
+- Für deutschsprachige Dokumentation Schweizer Hochdeutsch verwenden.
 - Rechtschreibung, Grammatik und Satzstellung korrigieren, ohne die fachliche Aussage zu verändern.
 - Genau einen H1-Titel verwenden, sofern der Haupttitel eindeutig bestimmbar ist.
 - Weitere Überschriften logisch unterordnen und Ebenensprünge korrigieren.
