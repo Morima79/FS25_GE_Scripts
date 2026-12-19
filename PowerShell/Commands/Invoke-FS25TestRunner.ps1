@@ -31,7 +31,7 @@ $ErrorActionPreference = 'Stop'
 # Tool installation paths
 $testRunnerPath = 'D:\LS25Workspace\Tools\TestRunner\TestRunner_public.exe'
 $gamePath = 'E:\Steam\steamapps\common\Farming Simulator 25'
-$giantsEditorPath = 'C:\Program Files\GIANTS Software\GIANTS_Editor_10.0.13\editor.exe'
+$giantsEditorPath = 'C:\Program Files\GIANTS Software\GIANTS_Editor_10.0.14\editor.exe'
 
 function Assert-FileExists {
   param (
