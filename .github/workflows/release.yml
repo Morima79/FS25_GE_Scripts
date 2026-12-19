@@ -32,12 +32,15 @@ jobs:
           if (-not $?) { throw 'Toolkit reference check failed' }
           [xml]$descriptor = Get-Content -Raw -LiteralPath 'Lua/ModPlaceableToolkit/prefabDesc.xml'
           $version = [string]$descriptor.prefabDesc.version
-          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid toolkit version: $version" }
-          if ($env:EVENT_NAME -eq 'push' -and $env:RELEASE_REF -cne "v$version") {
-            throw "Tag $env:RELEASE_REF does not match prefab version $version"
+          $versionMatch = [regex]::Match($version, '\A(?<release>[0-9]+\.[0-9]+\.[0-9]+)\.0\z')
+          if (-not $versionMatch.Success) {
+            throw "Expected prefab version X.Y.Z.0, got '$version'"
+          }
+          $tag = 'v' + $versionMatch.Groups['release'].Value
+          if ($env:EVENT_NAME -eq 'push' -and $env:RELEASE_REF -cne $tag) {
+            throw "Tag $env:RELEASE_REF does not match prefab version $version (expected $tag)"
           }
 
-          $tag = "v$version"
           $changelog = Get-Content -Raw -Encoding UTF8 -LiteralPath 'Lua/ModPlaceableToolkit/CHANGELOG.md'
           $heading = [regex]::Escape("## [$tag]")
           $sections = [regex]::Matches($changelog, "(?ms)^$heading(?<date>[^\r\n]*)\r?\n(?<notes>.*?)(?=^##[ \t]+|\z)")

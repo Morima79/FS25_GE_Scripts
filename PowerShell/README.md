@@ -24,4 +24,4 @@ ersetzendes Paket wird erst nach erfolgreichem Aufbau und erfolgreicher
 Verifikation atomar ausgetauscht. Scheitert das Lesen, Packen oder Prüfen,
 bleiben vorhandenes ZIP und vorhandene Prüfsumme unverändert.
 
-Der Pakethelfer für das ModPlaceableToolkit übernimmt die MIT-Lizenz aus dem Repository in das ZIP. Der GitHub-Workflow kann manuell ein ZIP mit Prüfsumme als Build-Artefakt erzeugen. Ein gepushter Tag, der zur Version in `prefabDesc.xml` passt, erzeugt einen Release-Entwurf mit beiden Dateien.
+Der Pakethelfer für das ModPlaceableToolkit übernimmt die MIT-Lizenz aus dem Repository in das ZIP. Der GitHub-Workflow erzeugt ein gemeinsames ZIP mit SHA-256-Prüfsumme für GitHub und ModHub. Die `prefabDesc.xml` verwendet `X.Y.Z.0`. Ein Push des zugehörigen Tags `vX.Y.Z` erzeugt den GitHub-Release-Entwurf mit ZIP und Prüfsumme. Ein manueller Lauf stellt dieselben Dateien als Workflow-Artefakt bereit. Für ModHub das bereits gebaute ZIP herunterladen und unverändert hochladen.

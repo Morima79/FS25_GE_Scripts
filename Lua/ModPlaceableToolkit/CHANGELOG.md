@@ -4,6 +4,14 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## [Unreleased]
 
+### English
+
+- **Changed:** The release workflow builds one ZIP for GitHub and ModHub. The prefab version `X.Y.Z.0` maps to Git tag `vX.Y.Z`.
+
+### Deutsch
+
+- **Changed:** Der Release-Workflow baut ein gemeinsames ZIP für GitHub und ModHub. Die Prefab-Version `X.Y.Z.0` entspricht dem Git-Tag `vX.Y.Z`.
+
 ## [v1.0.0] - 2026-12-19
 
 ### English
