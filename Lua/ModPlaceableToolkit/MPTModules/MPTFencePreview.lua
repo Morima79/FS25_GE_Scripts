@@ -2863,9 +2863,9 @@ local function getDrawSegmentEndpoints(segment, wrapperTransform, seriesTransfor
     if endpoints == nil then return nil end
     local sx, sy, sz = transformDrawPosition(endpoints.sx, endpoints.sy, endpoints.sz, wrapperTransform)
     local ex, ey, ez = transformDrawPosition(endpoints.ex, endpoints.ey, endpoints.ez, wrapperTransform)
-    sx, sy, sz = transformDrawPosition(sx, sy, sz, seriesTransform)
-    ex, ey, ez = transformDrawPosition(ex, ey, ez, seriesTransform)
-    return {sx = sx, sy = sy, sz = sz, ex = ex, ey = ey, ez = ez}
+    endpoints.sx, endpoints.sy, endpoints.sz = transformDrawPosition(sx, sy, sz, seriesTransform)
+    endpoints.ex, endpoints.ey, endpoints.ez = transformDrawPosition(ex, ey, ez, seriesTransform)
+    return endpoints
 end
 
 local OVERLAP_COLORS = {
@@ -2898,18 +2898,10 @@ local function drawOverlapOutline(overlap, terrainNode, color, lateralOffset, he
     drawDebugLine(leftEndX, endY, leftEndZ, r, g, b, rightEndX, endY, rightEndZ, r, g, b, false)
 end
 
-local function drawFenceSegment(segment, terrainNode, offsetX, offsetY, offsetZ, wrapperTransform, seriesTransform)
-    local sx, sy, sz = M79Utils.parseVec3(segment.start)
-    local ex, ey, ez = M79Utils.parseVec3(segment["end"])
-    if sx == nil or ex == nil then
-        return
-    end
-    sx, sy, sz = sx + offsetX, sy + offsetY, sz + offsetZ
-    ex, ey, ez = ex + offsetX, ey + offsetY, ez + offsetZ
-    sx, sy, sz = transformDrawPosition(sx, sy, sz, wrapperTransform)
-    ex, ey, ez = transformDrawPosition(ex, ey, ez, wrapperTransform)
-    sx, sy, sz = transformDrawPosition(sx, sy, sz, seriesTransform)
-    ex, ey, ez = transformDrawPosition(ex, ey, ez, seriesTransform)
+local function drawFenceSegment(endpoints, terrainNode)
+    if endpoints == nil then return end
+    local sx, sy, sz = endpoints.sx, endpoints.sy, endpoints.sz
+    local ex, ey, ez = endpoints.ex, endpoints.ey, endpoints.ez
     sy = resolveTerrainHeight(terrainNode, sx, sz, sy)
     ey = resolveTerrainHeight(terrainNode, ex, ez, ey)
     local dx, dz = ex - sx, ez - sz
@@ -3097,9 +3089,10 @@ function MPTFencePreview.drawEntry(toolkit, entry)
                     observedRotationY = getNodeYaw(seriesNode)
                 }
             end
-            drawFenceSegment(segment, terrainNode, 0, 0, 0, wrapperTransform, seriesTransform)
+            local endpoints = getDrawSegmentEndpoints(segment, wrapperTransform, seriesTransform)
+            drawFenceSegment(endpoints, terrainNode)
             drawnSegments[segmentIndex] = {
-                endpoints = getDrawSegmentEndpoints(segment, wrapperTransform, seriesTransform),
+                endpoints = endpoints,
                 series = seriesEntry
             }
         end

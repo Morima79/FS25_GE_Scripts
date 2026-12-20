@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Fence previews transform each segment’s endpoints once for both segment drawing and overlap checks.
 - **Changed:** Fence previews use segment bounds to skip unrelated overlap checks while preserving the existing overlap tolerance and outline order.
 - **Changed:** Husbandry-fence previews share one runtime-key implementation across selection, remapping and cleanup.
 - **Changed:** Fence edits share the preview rebuild. Each action still restores its own selection and handles rollback.
@@ -15,6 +16,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Die Zaunvorschau transformiert die Segmentendpunkte einmal für die Darstellung und die Überlappungsprüfung.
 - **Changed:** Die Zaunvorschau grenzt Überlappungsprüfungen anhand der Segmentgrenzen ein. Die bisherige Toleranz und Zeichenreihenfolge bleiben erhalten.
 - **Changed:** Stallzaun-Vorschauen verwenden bei Auswahl, Neuzuordnung und Bereinigung dieselbe Laufzeitschlüssel-Logik.
 - **Changed:** Zaunaktionen verwenden denselben Vorschau-Neuaufbau. Jede Aktion stellt ihre Auswahl selbst wieder her und behandelt ihre eigene Rückabwicklung.
