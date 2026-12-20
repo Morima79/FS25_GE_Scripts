@@ -216,13 +216,20 @@ function MPTXmlTransaction.verifyFenceOrder(xmlId, root, order)
     return true
 end
 
+local function checkSnapshot(xmlId, expected, changedMessage)
+    local ok, snapshot = pcall(MPTXmlTransaction.readElementSnapshot, xmlId, "placeables")
+    if not ok then return false, tostring(snapshot) end
+    if snapshot ~= expected then return false, changedMessage end
+    return true
+end
+
 local function openFenceEdit(plan, changedMessage)
     local xmlId = loadXMLFile("mptFenceEdit", plan.filename)
     if xmlId == nil or xmlId == 0 then return false, "Could not load placeables XML: " .. tostring(plan.filename) end
-    local ok, snapshot = pcall(MPTXmlTransaction.readElementSnapshot, xmlId, "placeables")
-    if not ok or snapshot ~= plan.sourceSnapshot then
+    local valid, err = checkSnapshot(xmlId, plan.sourceSnapshot, changedMessage)
+    if not valid then
         MPTXmlTransaction.closeXml(xmlId)
-        return false, ok and changedMessage or tostring(snapshot)
+        return false, err
     end
     return true, xmlId
 end
@@ -392,11 +399,24 @@ function MPTXmlTransaction.readPlaceablesState(filename, handleName, options)
     return state, err
 end
 
+-- The writer owns the file only after a successful post-backup comparison.
+function MPTXmlTransaction.openVerifiedXml(filename, expected, changedMessage)
+    local xmlFile = XMLFile.load("mptVerifiedPlaceables", filename)
+    if xmlFile == nil then return false, "Could not reopen map placeables XML after backup" end
+    local valid, err = checkSnapshot(xmlFile.handle, expected, changedMessage)
+    if not valid then
+        xmlFile:delete()
+        return false, err
+    end
+    return true, xmlFile
+end
+
 function MPTXmlTransaction.convertToPreplaced(toolkit, filename, entry, uniqueId)
     if entry == nil or isBlank(entry.key) or isBlank(uniqueId) then
         return false, "Placeable conversion data is incomplete"
     end
 
+    local targetKey = entry.key
     local function inspectTarget()
         local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, "mptConvertPlaceableState")
         if state == nil then return nil, stateError end
@@ -429,18 +449,12 @@ function MPTXmlTransaction.convertToPreplaced(toolkit, filename, entry, uniqueId
             return true, state
         end,
         revalidate = function(beforeState)
-            local state, stateError = inspectTarget()
-            if state == nil then return false, stateError end
-            if state.snapshot ~= beforeState.snapshot then
-                return false, "Placeables XML changed while the backup was created"
-            end
-            return true, state
+            return MPTXmlTransaction.openVerifiedXml(filename, beforeState.snapshot,
+                "Placeables XML changed while the backup was created")
         end,
-        write = function(currentState)
-            local xmlFile = XMLFile.load("mptConvertPlaceable", filename)
-            if xmlFile == nil then return false, "Could not reopen map placeables XML" end
+        write = function(xmlFile)
             local ok, writeError = pcall(function()
-                local key = currentState.target.key
+                local key = targetKey
                 for _, attributePath in ipairs({"#modName", "#filename", "#position", "#rotation"}) do
                     local path = key .. attributePath
                     if xmlFile:hasProperty(path) then xmlFile:removeProperty(path) end
@@ -452,7 +466,7 @@ function MPTXmlTransaction.convertToPreplaced(toolkit, filename, entry, uniqueId
             end)
             xmlFile:delete()
             if not ok then return false, writeError end
-            return true, {key = currentState.target.key}
+            return true, {key = targetKey}
         end,
         writeErrorPrefix = "Could not convert the selected placeable: ",
         restoredSuffix = "; the original map XML was restored",
@@ -748,24 +762,18 @@ function MPTXmlTransaction.savePreplacedMetadata(toolkit, filename, entry, value
             return true, current
         end,
         revalidate = function(beforeState)
-            local valid, verified = readAndValidate("mptPreplacedMetadataAfterBackup")
-            if not valid then return false, verified end
-            if verified.state.snapshot ~= beforeState.state.snapshot then
-                return false, "Preplaced XML state changed while the backup was created"
-            end
-            return true, verified
+            return MPTXmlTransaction.openVerifiedXml(filename, beforeState.state.snapshot,
+                "Preplaced XML state changed while the backup was created")
         end,
-        write = function(currentState)
-            local xmlFile = XMLFile.load("mptPreplacedMetadataWrite", filename)
-            if xmlFile == nil then return false, "Could not reopen map placeables XML after backup" end
+        write = function(xmlFile)
             local ok, writeError = pcall(function()
-                MPTPlaceableMetadata.writeXml(xmlFile, currentState.entry.key, values)
+                MPTPlaceableMetadata.writeXml(xmlFile, current.entry.key, values)
                 local saveResult = xmlFile:save()
                 if saveResult == false then error("XMLFile.save returned false") end
             end)
             xmlFile:delete()
             if not ok then return false, writeError end
-            return true, currentState.entry.key
+            return true, current.entry.key
         end,
         writeErrorPrefix = "Could not save preplaced metadata: ",
         verify = function(beforeState)
@@ -815,7 +823,7 @@ function MPTXmlTransaction.addMissingUniqueIds(toolkit, filename, entries)
     entries = entries or {}
     if #entries == 0 then return true, {added = 0, backupFilename = nil} end
     local assignedIds = {}
-    local function verifyEntries(handleName, expectAssigned)
+    local function verifyEntries(handleName, expectAssigned, keepOpen)
         local xmlFile = XMLFile.load(handleName, filename)
         if xmlFile == nil then return false, "Could not load map placeables XML" end
         for index, entry in ipairs(entries) do
@@ -831,6 +839,7 @@ function MPTXmlTransaction.addMissingUniqueIds(toolkit, filename, entries)
                 return false, matchError
             end
         end
+        if keepOpen then return true, xmlFile end
         xmlFile:delete()
         return true, true
     end
@@ -838,10 +847,8 @@ function MPTXmlTransaction.addMissingUniqueIds(toolkit, filename, entries)
     local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
         filename = filename,
         preflight = function() return verifyEntries("mptVerifyMissingUniqueIdsBefore", false) end,
-        revalidate = function() return verifyEntries("mptVerifyMissingUniqueIdsAfterBackup", false) end,
-        write = function()
-            local xmlFile = XMLFile.load("mptAddMissingUniqueIds", filename)
-            if xmlFile == nil then return false, "Could not reload map placeables XML" end
+        revalidate = function() return verifyEntries("mptVerifyMissingUniqueIdsAfterBackup", false, true) end,
+        write = function(xmlFile)
             local ok, writeError = pcall(function()
                 local existingUniqueIds = {}
                 for _, key in xmlFile:iterator("placeables.placeable") do
@@ -849,6 +856,7 @@ function MPTXmlTransaction.addMissingUniqueIds(toolkit, filename, entries)
                     if not isBlank(uniqueId) then existingUniqueIds[uniqueId] = true end
                 end
                 for index, entry in ipairs(entries) do
+                    -- Earlier assignments in this batch may have touched this key.
                     local matches, matchError = cachedEntryStillMatches(xmlFile, entry)
                     if not matches then error(matchError) end
                     local identity = table.concat({entry.filename or "", entry.position or "", entry.rotation or "", entry.key}, "|")
@@ -913,17 +921,13 @@ function MPTXmlTransaction.appendPreplacedEntries(toolkit, filename, entries)
             return valid, state
         end,
         revalidate = function(beforeState)
-            local valid, state = inspect("mptAppendPreplacedAfterBackup")
-            if not valid then return false, state end
-            if state.snapshot ~= beforeState.snapshot then return false, "Map placeables XML changed while the backup was created" end
-            return true, state
+            return MPTXmlTransaction.openVerifiedXml(filename, beforeState.snapshot,
+                "Map placeables XML changed while the backup was created")
         end,
-        write = function(currentState)
-            local xmlFile = XMLFile.load("mptAppendPendingPreplaced", filename)
-            if xmlFile == nil then return false, "Could not load map placeables XML" end
+        write = function(xmlFile)
             local ok, writeError = pcall(function()
                 for offset, request in ipairs(requests) do
-                    local key = string.format("placeables.placeable(%d)", #currentState.entries + offset - 1)
+                    local key = string.format("placeables.placeable(%d)", beforeCount + offset - 1)
                     xmlFile:setBool(key .. "#isPreplaced", true)
                     xmlFile:setString(key .. "#uniqueId", request.uniqueId)
                     if request.values ~= nil then

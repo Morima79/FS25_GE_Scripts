@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Conversion, deletion, metadata, new entries and missing IDs write directly to the document verified after backup.
 - **Changed:** Savegame import normalizes only missing entries and copies from the XML handles checked after backup.
 - **Changed:** Savegame import, deletion and external gate insertion share dependency error handling after XML changes.
 - **Changed:** Fence actions and stall saves share a single pending-save path. Cached metadata keeps a separate XML baseline.
@@ -53,6 +54,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Umwandlung, Löschen, Metadaten, neue Einträge und fehlende IDs nutzen zum Schreiben direkt das nach der Sicherung geprüfte Dokument.
 - **Changed:** Der Spielstandimport bereitet nur fehlende Einträge auf und verwendet die nach der Sicherung geprüften XML-Dateien direkt zum Kopieren.
 - **Changed:** Spielstandimport, Löschen und das Einfügen externer Tore behandeln Fehler beim Aktualisieren der Abhängigkeiten einheitlich.
 - **Changed:** Zaunaktionen und Stall-Speicherung verwenden denselben Speicherablauf. Die ursprünglichen XML-Metadaten bleiben getrennt von den bearbeitbaren Werten.

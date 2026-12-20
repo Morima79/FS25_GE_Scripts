@@ -6098,6 +6098,10 @@ function MPTTest:testSelectedPlaceableDeletion(toolkit)
         assertEqual(plan.targetEntry.index, 1, "Placeable deletion selected the wrong XML entry")
         assertEqual(plan.targetEntry.modName, "FS25_DeleteTarget", "Placeable deletion did not retain the target modName")
 
+        local accepted, conflict = MPTXmlTransaction.openVerifiedXml(filename, plan.sourceSnapshot .. "stale", "conflict")
+        if accepted then conflict:delete() end
+        assertTrue(not accepted and conflict == "conflict", "Stale placeables snapshot was accepted for writing")
+
         toolkit.settings.backupFolder = backupFolder
         toolkit.CheckDependencies = function(_, options)
             assertTrue(options ~= nil and options.suppressMessage, "Placeable deletion dependency update was not silent")

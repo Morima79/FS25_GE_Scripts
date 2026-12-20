@@ -60,17 +60,10 @@ function MPTPlaceableDeleter.execute(toolkit, plan)
         filename = plan.filename,
         backupErrorPrefix = "Could not create map placeables XML backup: ",
         revalidate = function()
-            local revalidatedPlan, revalidateError = MPTPlaceableDeleter.analyze(plan.filename, plan.uniqueId)
-            if revalidatedPlan == nil or not planMatches(plan, revalidatedPlan) then
-                return false, revalidateError or "Map placeables XML changed after backup"
-            end
-            return true, revalidatedPlan
+            return MPTXmlTransaction.openVerifiedXml(plan.filename, currentPlan.sourceSnapshot,
+                "Map placeables XML changed after backup")
         end,
-        write = function()
-            local xmlFile = XMLFile.load("mptDeleteSelectedPlaceable", plan.filename)
-            if xmlFile == nil then
-                return false, "Could not reopen map placeables XML after backup"
-            end
+        write = function(xmlFile)
             local ok, writeError = pcall(function()
                 xmlFile:removeProperty(plan.targetEntry.key)
                 local saveResult = xmlFile:save()
