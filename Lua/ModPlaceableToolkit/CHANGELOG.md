@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** Preview updates and both save paths use the same whole-fence validation. Invalid stall fence coordinates block saving a moved stall. During rejection the fence preview keeps its local alignment to the stall.
 - **Fixed:** Saving a husbandry fence section updates the preview transform relative to the stall. Closing the toolkit no longer reports a whole-fence move after the save.
 - **Changed:** Saving one placeable uses the verified XML transaction. External changes and duplicate IDs stop the save, and unchanged XML is left untouched.
 - **Fixed:** Save All and Save Selected both reconcile saved fence previews, including temporary section openings.
@@ -27,6 +28,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Fixed:** Vorschau-Aktualisierung und beide Speicherwege prüfen vollständige Zaunbewegungen gleich. Ungültige Stallzaunkoordinaten blockieren das Speichern eines verschobenen Stalls. Bei der Ablehnung behält die Zaunvorschau ihre Ausrichtung relativ zum Stall.
 - **Fixed:** Beim Speichern eines Stallzaunabschnitts werden Position und Drehung der Vorschau relativ zum Stall aktualisiert. Beim Schliessen wird der gespeicherte Zaun dadurch nicht erneut als verschoben gemeldet.
 - **Changed:** Einzeln gespeicherte Placeables nutzen die geprüfte XML-Transaktion. Externe Änderungen und doppelte IDs stoppen das Speichern. Unveränderte XML-Daten werden nicht erneut geschrieben.
 - **Fixed:** Beim Speichern aller Änderungen und beim Speichern der Auswahl werden die Zaunvorschauen gleich aktualisiert, einschliesslich temporärer Abschnittsöffnungen.

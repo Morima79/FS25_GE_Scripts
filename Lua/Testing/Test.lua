@@ -5842,6 +5842,14 @@ function MPTTest:testFenceGateSaveSelection(toolkitClass)
     if not saveSelectedGateOk then error(saveSelectedGateError, 0) end
 end
 
+local function prepareAndReadFenceMove(wrapper, auxiliary, segmentChainValid)
+    MPTFencePreview.sanitizeWrapperTransform(wrapper, auxiliary)
+    return MPTFencePreview.getWholeFenceMove({
+        fenceSegmentChainValid = segmentChainValid,
+        husbandryFenceSegmentChainValid = segmentChainValid
+    }, wrapper, auxiliary)
+end
+
 function MPTTest:testFenceControlPointModelContinuation(toolkitClass)
     local selectedUpdateNode = createTransformGroup("MPT_SelectedFencePointUpdate")
     setUserAttribute(selectedUpdateNode, "mptFencePoint", UserAttributeType.BOOLEAN, true)
@@ -6237,7 +6245,7 @@ function MPTTest:testFenceControlPointModelContinuation(toolkitClass)
     setTranslation(wrapperMovedPointNode, 2, 0, 0)
     setUserAttribute(wrapperMovedPointNode, "mptFenceExpectedTranslation", UserAttributeType.STRING, "2.000 0.000 0.000")
     points[2].node = wrapperMovedPointNode
-    assertTrue(MPTFencePreview.getWholeFenceMove(wrapperMovedPoint, false, true) == nil, "Initial wrapper transform was not captured")
+    assertTrue(prepareAndReadFenceMove(wrapperMovedPoint, false, true) == nil, "Initial wrapper transform was not captured")
     setTranslation(wrapperMovedPoint, 5, 0, 7)
     setRotation(wrapperMovedPoint, 0, math.pi * 0.5, 0)
     assertEqual(#MPTFencePreview.getMovedScenePoints(movedEntry, false), 0, "Whole-fence transform was misclassified as an individual point movement")
@@ -6390,14 +6398,14 @@ function MPTTest:testFenceControlPointModelContinuation(toolkitClass)
     local wrapper = createTransformGroup("MPT_WholeFenceMoveTest")
     setTranslation(wrapper, 20, 0, 30)
     setRotation(wrapper, 0, anchor.rotationY, 0)
-    local noMove, noMoveError = MPTFencePreview.getWholeFenceMove(wrapper, false, true)
+    local noMove, noMoveError = prepareAndReadFenceMove(wrapper, false, true)
     assertTrue(noMove == nil and noMoveError == nil, "Unchanged normal fence reported a complete movement")
     setRotation(wrapper, 0, anchor.rotationY + math.pi * 2, 0)
-    local equivalentRotationMove, equivalentRotationError = MPTFencePreview.getWholeFenceMove(wrapper, false, true)
+    local equivalentRotationMove, equivalentRotationError = prepareAndReadFenceMove(wrapper, false, true)
     assertTrue(equivalentRotationMove == nil and equivalentRotationError == nil, "Equivalent whole-fence rotation reported a change")
     setRotation(wrapper, 0, anchor.rotationY, 0)
     setTranslation(wrapper, 30, 2, 27)
-    local wholeMove, wholeMoveError = MPTFencePreview.getWholeFenceMove(wrapper, false, true)
+    local wholeMove, wholeMoveError = prepareAndReadFenceMove(wrapper, false, true)
     assertTrue(wholeMove ~= nil and wholeMoveError == nil, "Normal-fence translation was not detected")
     assertEqual(M79Utils.fmtPos(wholeMove.x, wholeMove.y, wholeMove.z), "10.000 2.000 -3.000", "Normal-fence translation offset differs")
     setScale(wrapper, 1.5, 1, 1)
@@ -6408,12 +6416,12 @@ function MPTTest:testFenceControlPointModelContinuation(toolkitClass)
     assertEqual(M79Utils.fmtPos(resetFenceSx, resetFenceSy, resetFenceSz), "1.000 1.000 1.000", "Fence scale reset restored the wrong scale")
     assertEqual(M79Utils.fmtPos(scaledFenceX, scaledFenceY, scaledFenceZ), "30.000 2.000 27.000", "Fence scale reset removed a valid translation")
     setTranslation(wrapper, 25, 1, 28)
-    local invalidChainMove, invalidChainError = MPTFencePreview.getWholeFenceMove(wrapper, false, false)
+    local invalidChainMove, invalidChainError = prepareAndReadFenceMove(wrapper, false, false)
     local invalidResetX, invalidResetY, invalidResetZ = getTranslation(wrapper)
     assertTrue(invalidChainMove == nil and tostring(invalidChainError):find("segment coordinates", 1, true) ~= nil, "Invalid fence chain accepted a complete movement")
     assertEqual(M79Utils.fmtPos(invalidResetX, invalidResetY, invalidResetZ), "20.000 0.000 30.000", "Blocked complete fence movement was not restored")
     setRotation(wrapper, 0.15, anchor.rotationY + 0.3, -0.2)
-    local husbandryMove, husbandryMoveError = MPTFencePreview.getWholeFenceMove(wrapper, true, true)
+    local husbandryMove, husbandryMoveError = prepareAndReadFenceMove(wrapper, true, true)
     assertTrue(husbandryMove == nil and husbandryMoveError == nil, "Husbandry preview transform was not reset automatically")
     local husbandryX, husbandryY, husbandryZ = getTranslation(wrapper)
     local husbandryRx, husbandryRy, husbandryRz = getRotation(wrapper)
@@ -6439,7 +6447,7 @@ function MPTTest:testFenceControlPointModelContinuation(toolkitClass)
         husbandryFenceSegments = {{id = "panel", start = precisePointPosition, ["end"] = precisePointPosition}},
         husbandryFenceControlPoints = {preciseHusbandryPoint}
     }
-    assertTrue(MPTFencePreview.getWholeFenceMove(preciseHusbandryWrapper, true, true) == nil,
+    assertTrue(prepareAndReadFenceMove(preciseHusbandryWrapper, true, true) == nil,
         "Precise husbandry wrapper transform was not captured")
     setRotation(preciseHusbandryWrapper, 0, 0.5, 0)
     local preciseReset, preciseResetWarning = MPTFencePreview.sanitizeWrapperTransform(preciseHusbandryWrapper, true)
@@ -6459,10 +6467,10 @@ function MPTTest:testFenceControlPointModelContinuation(toolkitClass)
     link(husbandryParent, husbandryChild)
     setWorldTranslation(husbandryChild, 20, 0, 30)
     setWorldRotation(husbandryChild, 0, anchor.rotationY, 0)
-    assertTrue(MPTFencePreview.getWholeFenceMove(husbandryChild, true, true) == nil, "Initial husbandry child transform was not captured")
+    assertTrue(prepareAndReadFenceMove(husbandryChild, true, true) == nil, "Initial husbandry child transform was not captured")
     setTranslation(husbandryParent, 3, 1, -2)
     setRotation(husbandryParent, 0.2, 0.25, -0.1)
-    local parentMove, parentMoveError = MPTFencePreview.getWholeFenceMove(husbandryChild, true, true)
+    local parentMove, parentMoveError = prepareAndReadFenceMove(husbandryChild, true, true)
     assertTrue(parentMove ~= nil and parentMoveError == nil, "Husbandry parent transform was not detected")
     local parentUpX, parentUpY, parentUpZ = localDirectionToWorld(husbandryParent, 0, 1, 0)
     assertTrue(math.abs(parentUpX) < 0.001 and math.abs(parentUpY - 1) < 0.001 and math.abs(parentUpZ) < 0.001, "Stall parent X/Z rotation was not reset")
@@ -6470,13 +6478,13 @@ function MPTTest:testFenceControlPointModelContinuation(toolkitClass)
     assertEqual(M79Utils.fmtPos(childLocalX, childLocalY, childLocalZ), "20.000 0.000 30.000", "Husbandry child local translation changed with its parent")
     delete(husbandryParent)
     setRotation(wrapper, 0, anchor.rotationY + 0.1, 0)
-    local rotatedMove, rotatedMoveError = MPTFencePreview.getWholeFenceMove(wrapper, false, true)
+    local rotatedMove, rotatedMoveError = prepareAndReadFenceMove(wrapper, false, true)
     assertTrue(rotatedMove ~= nil and rotatedMoveError == nil, "Whole-fence Y rotation was not detected")
     assertTrue(math.abs(rotatedMove.rotationY - 0.1) < 0.001, "Whole-fence rotation offset differs")
     setRotation(wrapper, 0.1, anchor.rotationY, 0)
     local tiltReset, tiltWarning = MPTFencePreview.sanitizeWrapperTransform(wrapper, false)
     assertTrue(tiltReset and tostring(tiltWarning):find("X/Z rotation", 1, true) ~= nil, "Unsupported whole-fence tilt was not reset")
-    local tiltedMove, tiltedMoveError = MPTFencePreview.getWholeFenceMove(wrapper, false, true)
+    local tiltedMove, tiltedMoveError = prepareAndReadFenceMove(wrapper, false, true)
     local resetTiltX, _, resetTiltZ = getRotation(wrapper)
     assertTrue(tiltedMove == nil and tiltedMoveError == nil and math.abs(resetTiltX) < 0.001 and math.abs(resetTiltZ) < 0.001, "Reset whole-fence tilt still reported a movement")
     delete(wrapper)
@@ -7310,6 +7318,62 @@ function MPTTest:testIncrementalPreviewLoadState(toolkitClass)
     if not progressOk then error(progressError, 0) end
 end
 
+function MPTTest:testFenceVariantValidation(toolkitClass)
+    local parent = createTransformGroup("MPT_FenceVariantValidation")
+    link(getRootNode(), parent)
+    local ok, err = pcall(function()
+        local function check(auxiliary, valid)
+            local runtimeKey = "placeable:mptFenceVariantValidation"
+            local entry = {
+                runtimeKey = runtimeKey,
+                isFence = not auxiliary,
+                hasHusbandryFence = auxiliary
+            }
+            if auxiliary then
+                entry.husbandryFenceSegmentChainValid = valid
+                entry.fenceSegmentChainValid = not valid
+            else
+                entry.fenceSegmentChainValid = valid
+                entry.husbandryFenceSegmentChainValid = not valid
+            end
+            local stall = createTransformGroup("MPT_ValidationStall")
+            link(parent, stall)
+            local root = createTransformGroup("MPT_ValidationFence")
+            link(auxiliary and stall or parent, root)
+            local variantKey = MPTPreviewManager.getFencePreviewRuntimeKey(runtimeKey, auxiliary)
+            local context = setmetatable({
+                placeablesByRuntimeKey = {[runtimeKey] = entry},
+                previewNodesByRuntimeKey = {[variantKey] = root}
+            }, {__index = toolkitClass})
+            context:collectUnsavedPreviewChanges(runtimeKey)
+            setTranslation(auxiliary and stall or root, 2, 0, 0)
+
+            local changes = context:collectUnsavedPreviewChanges(runtimeKey)
+            assertEqual(#changes.movedWholeFenceGroups, valid and 1 or 0, "Fence movement used the wrong variant's validity")
+            assertEqual(#changes.fenceTransformErrors, valid and 0 or 1, "Fence validation reported the wrong number of errors")
+            if valid then return end
+
+            local error = changes.fenceTransformErrors[1]
+            assertEqual(error.auxiliary, auxiliary, "Invalid movement was reported on the wrong fence variant")
+            assertTrue(error.message:find("segment coordinates are invalid", 1, true) ~= nil,
+                "Invalid fence movement did not explain the coordinate error")
+            assertEqual(getTranslation(root), 0, "A rejected movement displaced the fence root locally")
+            if auxiliary then
+                local retry = context:collectUnsavedPreviewChanges(runtimeKey)
+                assertEqual(#retry.fenceTransformErrors, 1, "A repeated save check should still reject the moved stall")
+                assertEqual(getTranslation(root), 0, "Repeated validation displaced the embedded preview")
+            end
+        end
+        check(false, true)
+        check(false, false)
+        check(true, true)
+        check(true, false)
+    end)
+    clearSelection()
+    if entityExists(parent) then delete(parent) end
+    if not ok then error(err, 0) end
+end
+
 function MPTTest:testHusbandryFenceReanchor()
     local resolver = {gamePath = gamePath, sourceType = "basegame"}
     local horseXml = gamePath .. "data/placeables/rudolfHormann/horseBarnBig/horseBarnBig.xml"
@@ -7351,7 +7415,7 @@ function MPTTest:testHusbandryFenceReanchor()
         assertTrue(getUserAttribute(wrapper, "mptFenceOriginalLocalRotation") ~= oldLocalRotation,
             "Section edit left the original local rotation unchanged")
         MPTFencePreview.markPointsSaved({point})
-        local move, moveError = MPTFencePreview.getWholeFenceMove(wrapper, true, true)
+        local move, moveError = prepareAndReadFenceMove(wrapper, true, true)
         assertTrue(move == nil and moveError == nil, "A saved section was detected as a whole-fence move")
         local x, y, z = getTranslation(wrapper)
         setTranslation(wrapper, x + 0.5, y, z)
@@ -7579,6 +7643,9 @@ function MPTTest:start()
     end)
     self:run("Husbandry fence anchors and panel-derived creation lengths", function()
         return self:testHusbandryFenceCreationModel()
+    end)
+    self:run("Fence movement validation uses the selected fence variant", function()
+        return self:testFenceVariantValidation(toolkitClass)
     end)
     self:run("A saved stall-fence section keeps its local transform reference", function()
         return self:testHusbandryFenceReanchor()

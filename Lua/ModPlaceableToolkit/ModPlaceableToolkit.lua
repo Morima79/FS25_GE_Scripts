@@ -3212,6 +3212,14 @@ local function resetFenceControlPointTilts(entry, auxiliary)
     return pointResetCount + gateResetCount
 end
 
+local function prepareFenceTransform(entry, wrapper, auxiliary)
+    sanitizeFenceWrapperTransform(wrapper, auxiliary)
+    MPTFencePreview.sanitizeSeriesTransforms(entry, auxiliary)
+    resetFenceControlPointTilts(entry, auxiliary)
+    MPTFencePreview.resetLockedControlPoints(entry, wrapper, auxiliary)
+    return MPTFencePreview.getWholeFenceMove(entry, wrapper, auxiliary)
+end
+
 function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
     local selectedPoint = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint"))
@@ -3268,16 +3276,8 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
         options.movedPoints = filteredMovedPoints
     end
     local editedTransform = self.autoFenceTransformUpdating and getFenceTransformSnapshot(selectedNode) or nil
-    sanitizeFenceWrapperTransform(wrapper, isAuxiliary)
-    MPTFencePreview.sanitizeSeriesTransforms(entry, isAuxiliary)
-    resetFenceControlPointTilts(entry, isAuxiliary)
-    MPTFencePreview.resetLockedControlPoints(entry, wrapper, isAuxiliary)
+    local wholeFenceMove, wholeFenceMoveError = prepareFenceTransform(entry, wrapper, isAuxiliary)
     local selectedTransformWasReset = editedTransform ~= nil and editedTransform ~= getFenceTransformSnapshot(selectedNode)
-    local wholeFenceMove, wholeFenceMoveError = MPTFencePreview.getWholeFenceMove(
-        wrapper,
-        isAuxiliary,
-        isAuxiliary and entry.husbandryFenceSegmentChainValid or entry.fenceSegmentChainValid
-    )
     if wholeFenceMoveError ~= nil then
         self:setUIError("Fence preview update failed: " .. tostring(wholeFenceMoveError))
         return false
@@ -4462,15 +4462,7 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
     end
     local wrapper = self.previewNodesByRuntimeKey[runtimeKey]
     local placeableSaveSelection = selectedFence and capturePlaceableRootSaveSelection(self, entry, selectedNode) or nil
-    sanitizeFenceWrapperTransform(wrapper, auxiliary)
-    MPTFencePreview.sanitizeSeriesTransforms(entry, auxiliary)
-    resetFenceControlPointTilts(entry, auxiliary)
-    MPTFencePreview.resetLockedControlPoints(entry, wrapper, auxiliary)
-    local wholeFenceMove, wholeFenceMoveError = MPTFencePreview.getWholeFenceMove(
-        wrapper,
-        auxiliary,
-        auxiliary and entry.husbandryFenceSegmentChainValid or entry.fenceSegmentChainValid
-    )
+    local wholeFenceMove, wholeFenceMoveError = prepareFenceTransform(entry, wrapper, auxiliary)
     if wholeFenceMoveError ~= nil then
         self:setUIError("Fence save failed: " .. tostring(wholeFenceMoveError))
         return false
@@ -5182,15 +5174,7 @@ function ModPlaceableToolkit:collectUnsavedPreviewChanges(runtimeKeyFilter)
             if variant.enabled then
                 local variantRuntimeKey = MPTPreviewManager.getFencePreviewRuntimeKey(entry.runtimeKey, variant.auxiliary)
                 local wrapper = self.previewNodesByRuntimeKey[variantRuntimeKey]
-                sanitizeFenceWrapperTransform(wrapper, variant.auxiliary)
-                MPTFencePreview.sanitizeSeriesTransforms(entry, variant.auxiliary)
-                resetFenceControlPointTilts(entry, variant.auxiliary)
-                MPTFencePreview.resetLockedControlPoints(entry, wrapper, variant.auxiliary)
-                local wholeFenceMove, transformError = MPTFencePreview.getWholeFenceMove(
-                    wrapper,
-                    variant.auxiliary,
-                    variant.auxiliary and entry.husbandryFenceSegmentChainValid or entry.fenceSegmentChainValid
-                )
+                local wholeFenceMove, transformError = prepareFenceTransform(entry, wrapper, variant.auxiliary)
                 if transformError ~= nil then
                     table.insert(changes.fenceTransformErrors, {
                         entry = entry,

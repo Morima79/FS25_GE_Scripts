@@ -679,12 +679,20 @@ function MPTFencePreview.sanitizeWrapperTransform(wrapper, auxiliary)
     return false, nil
 end
 
-function MPTFencePreview.getWholeFenceMove(wrapper, auxiliary, segmentChainValid)
+local INVALID_FENCE_MOVE = "The complete fence cannot be moved because its segment coordinates are invalid; correct the fence XML coordinates and reload XML data"
+
+local function hasInvalidSegmentChain(entry, auxiliary)
+    if auxiliary then
+        return entry.husbandryFenceSegmentChainValid == false
+    end
+    return entry.fenceSegmentChainValid == false
+end
+
+-- The caller prepares the wrapper and its controls before checking the move.
+function MPTFencePreview.getWholeFenceMove(entry, wrapper, auxiliary)
     if wrapper == nil or wrapper == 0 or not entityExists(wrapper) then
         return nil, nil
     end
-    captureWrapperTransform(wrapper, auxiliary)
-    MPTFencePreview.sanitizeWrapperTransform(wrapper, auxiliary)
 
     local originalX, originalY, originalZ = M79Utils.parseVec3(getUserAttribute(wrapper, "mptFenceOriginalTranslation"))
     local originalRx, originalRy, originalRz = M79Utils.parseVec3(getUserAttribute(wrapper, "mptFenceOriginalRotation"))
@@ -710,12 +718,16 @@ function MPTFencePreview.getWholeFenceMove(wrapper, auxiliary, segmentChainValid
     if math.abs(upX) >= 0.001 or math.abs(upY - 1) >= 0.001 or math.abs(upZ) >= 0.001 then
         return nil, "A complete fence may only be rotated around the Y axis; reset its X/Z rotation before updating or saving"
     end
-    if segmentChainValid == false then
-        setWorldTranslation(wrapper, originalX, originalY, originalZ)
-        setWorldRotation(wrapper, originalRx, originalRy, originalRz)
-        setScale(wrapper, originalSx, originalSy, originalSz)
-        refreshViewport(true)
-        return nil, "The complete fence cannot be moved because its segment coordinates are invalid; correct the fence XML coordinates and reload XML data"
+    if hasInvalidSegmentChain(entry, auxiliary) then
+        -- Moving an embedded wrapper here would offset it from the stall. Keep
+        -- the inherited movement visible so subsequent saves still reject it.
+        if not auxiliary then
+            setWorldTranslation(wrapper, originalX, originalY, originalZ)
+            setWorldRotation(wrapper, originalRx, originalRy, originalRz)
+            setScale(wrapper, originalSx, originalSy, originalSz)
+            refreshViewport(true)
+        end
+        return nil, INVALID_FENCE_MOVE
     end
     return {
         x = x - originalX,
@@ -1997,8 +2009,8 @@ function MPTFencePreview.stageFenceFromScene(entry, wrapper, auxiliary, includeL
     if entry == nil or wrapper == nil or wrapper == 0 or not entityExists(wrapper) then
         return nil, "Fence entry or preview root is missing"
     end
-    if includeLocked and (auxiliary and entry.husbandryFenceSegmentChainValid == false or not auxiliary and entry.fenceSegmentChainValid == false) then
-        return nil, "The complete fence cannot be moved because its segment coordinates are invalid; correct the fence XML coordinates and reload XML data"
+    if includeLocked and hasInvalidSegmentChain(entry, auxiliary) then
+        return nil, INVALID_FENCE_MOVE
     end
 
     local sourceSegments = auxiliary and entry.husbandryFenceSegments or entry.fenceSegments
