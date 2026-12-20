@@ -2839,6 +2839,16 @@ createSegmentGeometry = function(segment, nextSegment, data, nextData, segmentNo
     end
 end
 
+local function makeDrawTransform(originalX, originalY, originalZ, originalYaw, observedX, observedY, observedZ, observedYaw)
+    return {
+        originalX = originalX, originalY = originalY, originalZ = originalZ,
+        observedX = observedX, observedY = observedY, observedZ = observedZ,
+        originalRotationY = originalYaw, observedRotationY = observedYaw,
+        originalCos = math.cos(originalYaw), originalSin = math.sin(originalYaw),
+        observedCos = math.cos(observedYaw), observedSin = math.sin(observedYaw)
+    }
+end
+
 local function transformDrawPosition(x, y, z, move)
     if move == nil then return x, y, z end
     if move.originalX == nil or move.observedX == nil
@@ -2846,11 +2856,13 @@ local function transformDrawPosition(x, y, z, move)
         return x + move.x, y + move.y, z + move.z
     end
     local dx, dz = x - move.originalX, z - move.originalZ
-    local originalCos, originalSin = math.cos(move.originalRotationY), math.sin(move.originalRotationY)
+    local originalCos = move.originalCos or math.cos(move.originalRotationY)
+    local originalSin = move.originalSin or math.sin(move.originalRotationY)
     local localX = dx * originalCos - dz * originalSin
     local localY = y - move.originalY
     local localZ = dx * originalSin + dz * originalCos
-    local observedCos, observedSin = math.cos(move.observedRotationY), math.sin(move.observedRotationY)
+    local observedCos = move.observedCos or math.cos(move.observedRotationY)
+    local observedSin = move.observedSin or math.sin(move.observedRotationY)
     return move.observedX + localX * observedCos + localZ * observedSin,
         move.observedY + localY,
         move.observedZ - localX * observedSin + localZ * observedCos
@@ -2875,7 +2887,7 @@ local OVERLAP_COLORS = {
     {0.55, 0.2, 1.0}
 }
 
-local function drawOverlapOutline(overlap, terrainNode, color, lateralOffset, heightOffset, halfWidth)
+local function drawOverlapOutline(overlap, terrainNode, color, lateralOffset, heightOffset, halfWidth, drawLine)
     local dx, dz = overlap.ex - overlap.sx, overlap.ez - overlap.sz
     local length = math.sqrt(dx * dx + dz * dz)
     if length <= 0.001 then return end
@@ -2892,13 +2904,13 @@ local function drawOverlapOutline(overlap, terrainNode, color, lateralOffset, he
     local startY = resolveTerrainHeight(terrainNode, centerStartX, centerStartZ, overlap.sy) + heightOffset
     local endY = resolveTerrainHeight(terrainNode, centerEndX, centerEndZ, overlap.ey) + heightOffset
     local r, g, b = color[1], color[2], color[3]
-    drawDebugLine(leftStartX, startY, leftStartZ, r, g, b, leftEndX, endY, leftEndZ, r, g, b, false)
-    drawDebugLine(rightStartX, startY, rightStartZ, r, g, b, rightEndX, endY, rightEndZ, r, g, b, false)
-    drawDebugLine(leftStartX, startY, leftStartZ, r, g, b, rightStartX, startY, rightStartZ, r, g, b, false)
-    drawDebugLine(leftEndX, endY, leftEndZ, r, g, b, rightEndX, endY, rightEndZ, r, g, b, false)
+    drawLine(leftStartX, startY, leftStartZ, r, g, b, leftEndX, endY, leftEndZ, r, g, b, false)
+    drawLine(rightStartX, startY, rightStartZ, r, g, b, rightEndX, endY, rightEndZ, r, g, b, false)
+    drawLine(leftStartX, startY, leftStartZ, r, g, b, rightStartX, startY, rightStartZ, r, g, b, false)
+    drawLine(leftEndX, endY, leftEndZ, r, g, b, rightEndX, endY, rightEndZ, r, g, b, false)
 end
 
-local function drawFenceSegment(endpoints, terrainNode)
+local function drawFenceSegment(endpoints, terrainNode, drawLine)
     if endpoints == nil then return end
     local sx, sy, sz = endpoints.sx, endpoints.sy, endpoints.sz
     local ex, ey, ez = endpoints.ex, endpoints.ey, endpoints.ez
@@ -2922,18 +2934,18 @@ local function drawFenceSegment(endpoints, terrainNode)
     local t4x, t4y, t4z = b4x, b4y + height, b4z
     local r, g, b = 0, 0.8, 1
 
-    drawDebugLine(b1x,b1y,b1z, r,g,b, b2x,b2y,b2z, r,g,b, false)
-    drawDebugLine(b2x,b2y,b2z, r,g,b, b3x,b3y,b3z, r,g,b, false)
-    drawDebugLine(b3x,b3y,b3z, r,g,b, b4x,b4y,b4z, r,g,b, false)
-    drawDebugLine(b4x,b4y,b4z, r,g,b, b1x,b1y,b1z, r,g,b, false)
-    drawDebugLine(t1x,t1y,t1z, r,g,b, t2x,t2y,t2z, r,g,b, false)
-    drawDebugLine(t2x,t2y,t2z, r,g,b, t3x,t3y,t3z, r,g,b, false)
-    drawDebugLine(t3x,t3y,t3z, r,g,b, t4x,t4y,t4z, r,g,b, false)
-    drawDebugLine(t4x,t4y,t4z, r,g,b, t1x,t1y,t1z, r,g,b, false)
-    drawDebugLine(b1x,b1y,b1z, r,g,b, t1x,t1y,t1z, r,g,b, false)
-    drawDebugLine(b2x,b2y,b2z, r,g,b, t2x,t2y,t2z, r,g,b, false)
-    drawDebugLine(b3x,b3y,b3z, r,g,b, t3x,t3y,t3z, r,g,b, false)
-    drawDebugLine(b4x,b4y,b4z, r,g,b, t4x,t4y,t4z, r,g,b, false)
+    drawLine(b1x,b1y,b1z, r,g,b, b2x,b2y,b2z, r,g,b, false)
+    drawLine(b2x,b2y,b2z, r,g,b, b3x,b3y,b3z, r,g,b, false)
+    drawLine(b3x,b3y,b3z, r,g,b, b4x,b4y,b4z, r,g,b, false)
+    drawLine(b4x,b4y,b4z, r,g,b, b1x,b1y,b1z, r,g,b, false)
+    drawLine(t1x,t1y,t1z, r,g,b, t2x,t2y,t2z, r,g,b, false)
+    drawLine(t2x,t2y,t2z, r,g,b, t3x,t3y,t3z, r,g,b, false)
+    drawLine(t3x,t3y,t3z, r,g,b, t4x,t4y,t4z, r,g,b, false)
+    drawLine(t4x,t4y,t4z, r,g,b, t1x,t1y,t1z, r,g,b, false)
+    drawLine(b1x,b1y,b1z, r,g,b, t1x,t1y,t1z, r,g,b, false)
+    drawLine(b2x,b2y,b2z, r,g,b, t2x,t2y,t2z, r,g,b, false)
+    drawLine(b3x,b3y,b3z, r,g,b, t3x,t3y,t3z, r,g,b, false)
+    drawLine(b4x,b4y,b4z, r,g,b, t4x,t4y,t4z, r,g,b, false)
 end
 
 local function collectOverlapBounds(drawnSegments)
@@ -2986,7 +2998,7 @@ end
 -- bounds by the exact test's distance tolerance, with room for rounding.
 local OVERLAP_BOUNDS_PADDING = math.sqrt(OVERLAP_DISTANCE_SQUARED) + 0.0000001
 
-local function drawFenceOverlaps(drawnSegments, terrainNode)
+local function drawFenceOverlaps(drawnSegments, terrainNode, drawLine)
     local first = drawnSegments[1]
     if first == nil then return end
     local index = 2
@@ -3032,71 +3044,58 @@ local function drawFenceOverlaps(drawnSegments, terrainNode)
                     local heightOffset = 2.05 + ((seriesIndex - 1) % #OVERLAP_COLORS) * 0.06
                     local lateralOffset = overlapIndex == 1 and -0.04 or 0.04
                     local halfWidth = 0.18 + (overlapIndex - 1) * 0.08
-                    drawOverlapOutline(overlap.span, terrainNode, color, lateralOffset, heightOffset, halfWidth)
+                    drawOverlapOutline(overlap.span, terrainNode, color, lateralOffset, heightOffset, halfWidth, drawLine)
                 end
             end
         end
     end
 end
 
-function MPTFencePreview.drawEntry(toolkit, entry)
+function MPTFencePreview.drawEntry(toolkit, entry, drawLine)
+    drawLine = drawLine or drawDebugLine
     if entry ~= nil and (entry.isFence or entry.hasHusbandryFence) and entry.status ~= nil and entry.status.previewLoaded then
         local segments = entry.isFence and entry.fenceSegments or entry.husbandryFenceSegments
         local terrainNode = getTerrainNode()
         local runtimeKey = MPTPreviewManager.getFencePreviewRuntimeKey(entry.runtimeKey, not entry.isFence)
         local wrapper = toolkit.previewNodesByRuntimeKey ~= nil and toolkit.previewNodesByRuntimeKey[runtimeKey] or nil
         local wrapperTransform = nil
+        local wrapperYaw
         local points = entry.isFence and entry.fenceControlPoints or entry.husbandryFenceControlPoints
         if wrapper ~= nil and wrapper ~= 0 and entityExists(wrapper) then
             local originalX, originalY, originalZ = getWrapperOriginalTranslation(wrapper)
             local x, y, z = getWorldTranslation(wrapper)
-            wrapperTransform = {
-                x = x - originalX,
-                y = y - originalY,
-                z = z - originalZ,
-                originalX = originalX,
-                originalY = originalY,
-                originalZ = originalZ,
-                observedX = x,
-                observedY = y,
-                observedZ = z,
-                originalRotationY = getWrapperOriginalYaw(wrapper),
-                observedRotationY = getNodeYaw(wrapper)
-            }
+            wrapperYaw = getNodeYaw(wrapper)
+            wrapperTransform = makeDrawTransform(originalX, originalY, originalZ, getWrapperOriginalYaw(wrapper), x, y, z, wrapperYaw)
         end
         local drawnSegments = {}
+        local seriesTransforms = {}
         for segmentIndex, segment in ipairs(segments or {}) do
             local seriesTransform = nil
             local seriesEntry = points ~= nil and points.segmentSeries ~= nil and points.segmentSeries[segmentIndex] or nil
             local seriesNode = seriesEntry ~= nil and seriesEntry.node or nil
-            if wrapper ~= nil and wrapper ~= 0 and entityExists(wrapper)
-                and seriesNode ~= nil and seriesNode ~= 0 and entityExists(seriesNode) then
-                local expectedX, expectedY, expectedZ = M79Utils.parseVec3(
-                    getUserAttribute(seriesNode, "mptFenceExpectedTranslation")
-                )
-                expectedX, expectedY, expectedZ = expectedX or 0, expectedY or 0, expectedZ or 0
-                local originalX, originalY, originalZ = localToWorld(wrapper, expectedX, expectedY, expectedZ)
-                local observedX, observedY, observedZ = getWorldTranslation(seriesNode)
-                local _, expectedRotationY = M79Utils.parseVec3(getUserAttribute(seriesNode, "mptFenceExpectedRotation"))
-                seriesTransform = {
-                    originalX = originalX,
-                    originalY = originalY,
-                    originalZ = originalZ,
-                    observedX = observedX,
-                    observedY = observedY,
-                    observedZ = observedZ,
-                    originalRotationY = getNodeYaw(wrapper) + (expectedRotationY or 0),
-                    observedRotationY = getNodeYaw(seriesNode)
-                }
+            if wrapperTransform ~= nil and seriesNode ~= nil and seriesNode ~= 0 then
+                if seriesTransforms[seriesNode] == nil and entityExists(seriesNode) then
+                    local expectedX, expectedY, expectedZ = M79Utils.parseVec3(
+                        getUserAttribute(seriesNode, "mptFenceExpectedTranslation")
+                    )
+                    local originalX, originalY, originalZ = localToWorld(wrapper, expectedX or 0, expectedY or 0, expectedZ or 0)
+                    local observedX, observedY, observedZ = getWorldTranslation(seriesNode)
+                    local _, expectedRotationY = M79Utils.parseVec3(getUserAttribute(seriesNode, "mptFenceExpectedRotation"))
+                    seriesTransforms[seriesNode] = makeDrawTransform(
+                        originalX, originalY, originalZ, wrapperYaw + (expectedRotationY or 0),
+                        observedX, observedY, observedZ, getNodeYaw(seriesNode)
+                    )
+                end
+                seriesTransform = seriesTransforms[seriesNode]
             end
             local endpoints = getDrawSegmentEndpoints(segment, wrapperTransform, seriesTransform)
-            drawFenceSegment(endpoints, terrainNode)
+            drawFenceSegment(endpoints, terrainNode, drawLine)
             drawnSegments[segmentIndex] = {
                 endpoints = endpoints,
                 series = seriesEntry
             }
         end
-        drawFenceOverlaps(drawnSegments, terrainNode)
+        drawFenceOverlaps(drawnSegments, terrainNode, drawLine)
     end
 end
 
