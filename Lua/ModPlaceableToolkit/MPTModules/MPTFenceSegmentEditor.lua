@@ -1,7 +1,7 @@
 -- Name: MPTFenceSegmentEditor
 -- Description: Atomic insertion and removal of fence segments at selected control points
 -- Hide: yes
--- Version: 1.0.0
+-- Version: 1.0.1
 
 MPTFenceSegmentEditor = {}
 

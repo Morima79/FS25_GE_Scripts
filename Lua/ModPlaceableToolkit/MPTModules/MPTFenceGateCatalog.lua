@@ -1,7 +1,7 @@
 -- Name: MPTFenceGateCatalog
 -- Description: Discover available fence designs and gates from Basegame, map and extracted mods
 -- Hide: yes
--- Version: 1.0.0
+-- Version: 1.0.1
 
 MPTFenceGateCatalog = {}
 

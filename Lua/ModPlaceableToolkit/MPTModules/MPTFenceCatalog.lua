@@ -1,7 +1,7 @@
 -- Name: MPTFenceCatalog
 -- Description: Fence selection catalog for creating independent new fence placeables
 -- Hide: yes
--- Version: 1.0.0
+-- Version: 1.0.1
 
 MPTFenceCatalog = {}
 

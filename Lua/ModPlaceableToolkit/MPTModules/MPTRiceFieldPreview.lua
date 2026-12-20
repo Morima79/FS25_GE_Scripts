@@ -2,7 +2,7 @@
 -- Name: MPTRiceFieldPreview
 -- Description: Read-only world-space previews for placeables.xml rice fields
 -- Hide: yes
--- Version: 1.0.0
+-- Version: 1.0.1
 
 MPTRiceFieldPreview = {}
 MPTRiceFieldPreview.PUMP_NODE_NAME = "riceFieldPump"

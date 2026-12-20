@@ -2,7 +2,7 @@
 -- Name: MPTUI
 -- Description: Main window and read-only list model for ModPlaceableToolkit
 -- Hide: yes
--- Version: 1.0.0
+-- Version: 1.0.1
 
 MPTUI = {}
 MPTUI.__index = MPTUI

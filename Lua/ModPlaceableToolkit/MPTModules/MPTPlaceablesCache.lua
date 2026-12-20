@@ -2,7 +2,7 @@
 -- Name: MPTPlaceablesCache
 -- Description: Read-only cache for map placeables.xml entries
 -- Hide: yes
--- Version: 1.0.0
+-- Version: 1.0.1
 
 MPTPlaceablesCache = {}
 

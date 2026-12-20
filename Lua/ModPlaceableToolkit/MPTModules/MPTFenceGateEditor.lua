@@ -1,7 +1,7 @@
 -- Name: MPTFenceGateEditor
 -- Description: Atomically insert a fixed-width gate at a selected fence control point
 -- Hide: yes
--- Version: 1.0.0
+-- Version: 1.0.1
 
 MPTFenceGateEditor = {}
 

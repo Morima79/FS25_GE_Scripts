@@ -3,7 +3,7 @@
 -- Description: Helper Functions
 -- Icon:
 -- Hide: yes
--- Version: 1.0.0
+-- Version: 1.0.1
 
 source("editorUtils.lua")
 local gamePath = EditorUtils.getGameBasePath()

@@ -2,7 +2,7 @@
 -- Name: MPTValidation
 -- Description: Read-only validation and XML backup support for ModPlaceableToolkit
 -- Hide: yes
--- Version: 1.0.0
+-- Version: 1.0.1
 
 MPTValidation = {}
 

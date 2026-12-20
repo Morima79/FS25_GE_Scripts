@@ -2,7 +2,7 @@
 -- Name: MPTDebugRenderer
 -- Description: Optional OBB, fence and transform debug rendering for loaded placeables
 -- Hide: yes
--- Version: 1.0.0
+-- Version: 1.0.1
 
 MPTDebugRenderer = {}
 

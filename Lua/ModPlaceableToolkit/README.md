@@ -15,7 +15,7 @@ ModPlaceableToolkit extends the GIANTS Placeable Toolkit for Farming Simulator 2
 
 ## Installation
 
-1. Install Farming Simulator 25 and GIANTS Editor 10. Toolkit version 1.0.0 was tested in GIANTS Editor 10.0.14.
+1. Install Farming Simulator 25 and GIANTS Editor 10. The toolkit was tested in GIANTS Editor 10.0.14.
 2. Extract the release ZIP into a `ModPlaceableToolkit` folder inside the editor's scripts directory. Keep `ModPlaceableToolkit.lua` alongside the `MPTModules` directory.
 3. Restart GIANTS Editor, open your map and launch `ModPlaceableToolkit` from the Scripts menu.
 4. If your map uses external mods, select the folder containing the extracted mods. Keep your map under version control or make a backup before editing.

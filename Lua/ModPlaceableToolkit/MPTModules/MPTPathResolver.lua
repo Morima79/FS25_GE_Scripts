@@ -2,7 +2,7 @@
 -- Name: MPTPathResolver
 -- Description: Path and parent-placeable resolution for ModPlaceableToolkit
 -- Hide: yes
--- Version: 1.0.0
+-- Version: 1.0.1
 
 MPTPathResolver = {
     MAX_PARENT_DEPTH = 16

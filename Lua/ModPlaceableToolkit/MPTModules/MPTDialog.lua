@@ -2,7 +2,7 @@
 -- Name: MPTDialog
 -- Description: Consistently sized toolkit message and confirmation dialogs
 -- Hide: yes
--- Version: 1.0.0
+-- Version: 1.0.1
 
 MPTDialog = {}
 

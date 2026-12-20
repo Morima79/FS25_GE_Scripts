@@ -2,7 +2,7 @@
 -- Name: MPTSavegameImporter
 -- Description: Safe import of missing savegame placeables
 -- Hide: yes
--- Version: 1.0.0
+-- Version: 1.0.1
 
 MPTSavegameImporter = {}
 

@@ -2,7 +2,7 @@
 -- Name: MPTPlaceableCreator
 -- Description: Creation workflows for mod previews and GIANTS preplaced placeables
 -- Hide: yes
--- Version: 1.0.0
+-- Version: 1.0.1
 
 MPTPlaceableCreator = {}
 MPTPlaceableCreator.CONVERTED_PARENT_NAME = "preplacedPlaceables"

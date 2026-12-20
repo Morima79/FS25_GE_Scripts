@@ -6,105 +6,41 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
-- **Changed:** Fence previews reuse overlap results while world endpoints and series membership stay unchanged.
-- **Changed:** Five XML operations now share save and cleanup handling, including failed edits and writes.
-- **Changed:** Preplaced verification checks metadata and unaffected entries in the same saved XML document.
-- **Changed:** Conversion, deletion, metadata, new entries and missing IDs write directly to the document verified after backup.
-- **Changed:** Savegame import normalizes only missing entries and copies from the XML handles checked after backup.
-- **Changed:** Savegame import, deletion and external gate insertion share dependency error handling after XML changes.
-- **Changed:** Fence actions and stall saves share a single pending-save path. Cached metadata keeps a separate XML baseline.
-- **Changed:** Creation and conversion share the preplaced hierarchy. Preview loading and dialog cleanup reuse common completion steps.
-- **Changed:** Section deletion uses a spatial index for directed neighbours and keeps the existing selection priority.
-- **Changed:** Gate and segment editors read each edit plan from a single XML handle. Gate verification also reuses the open file.
-- **Changed:** Preview actions share change detection, metadata comparison and fence selection lookup.
-- **Changed:** Adjacent gates reuse segment-side lookups and search each fence run only once per gap.
-- **Changed:** Fence joins and gap removal share rigid gate translation and preview updates.
-- **Changed:** Simultaneous merges calculate final XML indices in one pass. Prepending and structural edits share in-memory segment staging.
-- **Changed:** Fence and gate catalogs inspect each successfully opened design once per scan and reuse the open map modDesc.
-- **Changed:** Single fence runs skip overlap preparation. Multiple runs reuse the list of detected overlaps within each frame.
-- **Changed:** Merge cleanup scans previews once per batch. XML checks reuse entry snapshots, fence tools reuse parsed coordinates and ambiguous joins produce one warning per save.
-- **Changed:** Fence sections now use the same spatial search as separate fences to find unique end-to-start connections. Catalogs skip store data and images for unsuitable entries.
-- **Changed:** Automatic fence merges reuse the verified XML document after backup and rebuild the preview index once.
-- **Fixed:** When two automatic merges compete for the same fence, both contacts are skipped. Save All keeps the moved endpoints without snapping them.
-- **Changed:** Save All checks cross-fence contacts once. The catalog, editing tools and previews reuse parsed fence definitions until XML reload. Inherited preview data stays separate from raw catalog data. Gate and segment edits rebuild the verified XML document using in-memory copies.
-- **Fixed:** Inserting a new fence section after an automatic merge follows the retained fence by its unique ID.
-- **Changed:** Fence merge candidates and overlapping gate carriers use spatial bounds. Gate endpoints are collected in one pass.
-- **Changed:** Fence editors share XML snapshot revalidation. Fence design data is reused until XML data is reloaded.
-- **Fixed:** Fence edits keep the same point, gate or section after an automatic save reorders the segments.
-- **Changed:** Fence edits and sorting share one XML write. Segment copying and post-save verification include element text.
-- **Changed:** Fence topology looks up nearby segment starts in both horizontal axes, and fence XML operations share the segment paths.
-- **Changed:** Editing and saving a fence orders its XML segments by their directed runs and writes segment attributes as `id`, `start`, `end`, then other attributes alphabetically. Unedited fences retain their XML order.
-- **Changed:** Save All refreshes change detection only for adopted fences, and a save can reuse up-to-date preview geometry when the topology and segment indices still match.
-- **Fixed:** Preview updates and both save paths use the same whole-fence validation. Invalid stall fence coordinates block saving a moved stall. During rejection the fence preview keeps its local alignment to the stall.
-- **Fixed:** Saving a husbandry fence section updates the preview transform relative to the stall. Closing the toolkit no longer reports a whole-fence move after the save.
-- **Changed:** Saving one placeable uses the verified XML transaction. External changes and duplicate IDs stop the save, and unchanged XML is left untouched.
-- **Fixed:** Save All and Save Selected both reconcile saved fence previews, including temporary section openings.
-- **Changed:** Fence actions and selected stall saves inspect the selected placeable and its fence directly.
-- **Changed:** The fence overlay reuses each section transformation for all of its segments during a draw.
-- **Fixed:** A later Scenegraph selection on the same fence takes precedence over a pending Attributes panel refresh.
-- **Changed:** The PowerShell map extractor and texture converter share literal file path validation.
-- **Fixed:** The GIANTS Editor Attributes panel reloads the selected placeable or fence node after toolkit selection, saving changes or an automatic fence preview rebuild. Editing can continue without reselecting the node in the Scenegraph.
-- **Tested:** In GIANTS Editor 10.0.14, the Attributes panel stayed populated when saving a horse barn with its full fence and when saving a selected fence section. The locked fence root displayed its restored coordinates after a rejected move.
-- **Docs:** Completed the quick start and fence workflows with GIANTS Editor screenshots covering setup, editing, validation and troubleshooting.
-- **Docs:** Updated the technical and user references, archived the release 1.0.0 test record, and added an active GE gate-selection regression check.
-- **Changed:** Fence previews transform each segment’s endpoints once for both segment drawing and overlap checks.
-- **Changed:** Fence previews use segment bounds to skip unrelated overlap checks while preserving the existing overlap tolerance and outline order.
-- **Changed:** Husbandry-fence previews share one runtime-key implementation across selection, remapping and cleanup.
-- **Changed:** Fence edits share the preview rebuild. Each action still restores its own selection and handles rollback.
-- **Changed:** The prefab packer shares its ZIP writing, checksum and file replacement with the other PowerShell archive helpers.
-- **Changed:** Fence editing and savegame import share XML copying. The import preview and the XML write use the same attribute rules.
-- **Changed:** The release workflow builds one ZIP for GitHub and ModHub. The prefab version `X.Y.Z.0` maps to Git tag `vX.Y.Z`.
+### Deutsch
+
+## [v1.0.1] - 2026-12-20
+
+### English
+
+- **Changed:** Fence previews reuse overlap results while world endpoints and fence runs stay unchanged. Moving a section triggers a fresh check. Single runs skip the check entirely. Outline order and distance tolerance stay the same.
+- **Changed:** The preview calculates each segment’s endpoints once and shares transforms across a section. Spatial indexing reduces the work needed to find neighbours, overlapping gates and possible joins.
+- **Fixed:** Competing automatic merges now skip both contacts. Save All preserves the moved endpoints without snapping them. Ambiguous joins produce one warning per save.
+- **Fixed:** After a merge, adding a section targets the retained fence by its unique ID. Points, gates and sections remain selected after segment renumbering and preview rebuilds.
+- **Changed:** Saving an edited fence orders its segments by directed run in the same XML write. Attributes start with `id`, `start`, `end`, followed by other attributes alphabetically. Unedited fences keep their order.
+- **Fixed:** Saving a husbandry fence section updates its position and rotation relative to the barn. Closing the toolkit no longer reports six unsaved points after a successful save.
+- **Fixed:** Preview updates, Save Selected Changes and Save All apply the same movement checks. Invalid fence coordinates block a barn move and preserve the fence’s alignment. Both save actions also reconcile temporarily opened sections.
+- **Fixed:** The GIANTS Editor Attributes panel keeps the selected placeable or fence node available after saving or rebuilding the preview. A new Scenegraph selection takes priority over a pending refresh.
+- **Changed:** Fence and gate catalogs reuse design data until XML reload. Batch merges rebuild the preview index once. The editors share preview updates, XML copying and verification, including element text.
+- **Changed:** Placeable edits reuse the XML document checked after backup. External changes or duplicate IDs stop a single-placeable save. Unchanged XML stays untouched. Savegame import applies the same attribute rules to the preview and the saved copy and processes only missing entries.
+- **Changed:** Creation and conversion share the preplaced object hierarchy. Import, deletion and external gate insertion handle dependency errors consistently. PowerShell helpers share path validation, ZIP creation and checksum handling. GitHub and ModHub use the same prefab ZIP.
+- **Docs:** The quick start and fence workflows now include GIANTS Editor screenshots. The technical reference and gate-selection checklist have been updated.
+- **Tested:** All 51 smoke tests passed in GIANTS Editor 10.0.14 on `1e02e61`. Additional checks covered 30 preview rebuilds, both T88 gate-selection cases, barn and fence section saves, and loading the unpacked prefab.
 
 ### Deutsch
 
-- **Changed:** Die Zaunvorschau verwendet Überlappungsergebnisse erneut, solange Weltkoordinaten der Endpunkte und Zaunzugzuordnung gleich bleiben.
-- **Changed:** Fünf XML-Aktionen verwenden denselben Ablauf zum Speichern und Schliessen, auch bei Bearbeitungs- und Schreibfehlern.
-- **Changed:** Die Nachprüfung vorplatzierter Objekte kontrolliert Metadaten und unveränderte Einträge in derselben gespeicherten XML-Datei.
-- **Changed:** Umwandlung, Löschen, Metadaten, neue Einträge und fehlende IDs nutzen zum Schreiben direkt das nach der Sicherung geprüfte Dokument.
-- **Changed:** Der Spielstandimport bereitet nur fehlende Einträge auf und verwendet die nach der Sicherung geprüften XML-Dateien direkt zum Kopieren.
-- **Changed:** Spielstandimport, Löschen und das Einfügen externer Tore behandeln Fehler beim Aktualisieren der Abhängigkeiten einheitlich.
-- **Changed:** Zaunaktionen und Stall-Speicherung verwenden denselben Speicherablauf. Die ursprünglichen XML-Metadaten bleiben getrennt von den bearbeitbaren Werten.
-- **Changed:** Erstellung und Umwandlung verwenden denselben Preplaced-Aufbau. Vorschau und Dialoge bündeln wiederkehrende Schritte beim Abschluss.
-- **Changed:** Beim Löschen von Abschnitten findet ein räumlicher Index gerichtete Nachbarn. Die bisherige Auswahlpriorität bleibt erhalten.
-- **Changed:** Tor- und Segmenteditor lesen jeden Änderungsplan aus einer einmal geöffneten XML-Datei. Auch die Torprüfung nutzt die bereits geöffnete Datei.
-- **Changed:** Vorschauaktionen prüfen Änderungen, vergleichen Metadaten und ermitteln die Zaunauswahl mit gemeinsamen Funktionen.
-- **Changed:** Benachbarte Tore nutzen einen gemeinsamen Index der Segmentseiten und durchsuchen den Zaunzug pro Lücke nur einmal.
-- **Changed:** Zaunverbindungen und das Schliessen von Lücken nutzen dieselbe Torverschiebung und Vorschauaktualisierung.
-- **Changed:** Gleichzeitige Zusammenführungen berechnen die endgültigen XML-Indizes in einem Durchlauf. Vorangestellte Segmente und Strukturänderungen nutzen dieselbe Zwischenablage im Arbeitsspeicher.
-- **Changed:** Zaun- und Torkataloge prüfen jedes erfolgreich geöffnete Design einmal pro Suche und verwenden die geöffnete modDesc der Karte weiter.
-- **Changed:** Einzelne Zaunzüge überspringen die Vorbereitung der Überlappungsprüfung. Bei mehreren Zaunzügen wird die Trefferliste innerhalb eines Bildes wiederverwendet.
-- **Changed:** Die Merge-Bereinigung durchsucht die Vorschau einmal pro Gruppe. XML-Prüfungen nutzen vorhandene Einzelsnapshots, Zaunwerkzeuge bereits gelesene Koordinaten. Mehrdeutige Verbindungen erzeugen eine Meldung pro Speichervorgang.
-- **Changed:** Zaunabschnitte suchen eindeutige Ende-zu-Start-Verbindungen mit demselben räumlichen Raster wie separate Zäune. Die Kataloge überspringen Store-Daten und Bilder ungeeigneter Einträge.
-- **Changed:** Automatische Zaunzusammenführungen verwenden nach dem Backup das geprüfte XML-Dokument weiter und bauen den Vorschauindex nur einmal neu auf.
-- **Fixed:** Konkurrieren zwei automatische Zusammenführungen um denselben Zaun, werden beide Verbindungen übersprungen. «Save All» speichert die verschobenen Endpunkte ohne Einrasten.
-- **Changed:** «Save All» prüft zaunübergreifende Kontakte einmal. Katalog, Bearbeitung und Vorschau verwenden eingelesene Zaundefinitionen bis zum XML-Neuladen wieder. Geerbte Vorschaudaten bleiben von den Katalog-Rohdaten getrennt. Tor- und Abschnittsänderungen bauen das geprüfte XML-Dokument mit Kopien im Arbeitsspeicher um.
-- **Fixed:** Ein neuer Zaunabschnitt wird nach einem automatischen Merge anhand der eindeutigen ID dem beibehaltenen Zaun zugeordnet.
-- **Changed:** Die Suche nach Merge-Kandidaten und überlagerten Toren verwendet räumliche Grenzen. Gate-Endpunkte werden in einem Durchlauf erfasst.
-- **Changed:** Die Zauneditoren nutzen dieselbe XML-Nachprüfung. Zaundefinitionen werden bis zum erneuten Laden der XML-Daten wiederverwendet.
-- **Fixed:** Zaunaktionen behalten nach einer automatischen Speichersortierung denselben Punkt, dasselbe Tor oder denselben Abschnitt als Ziel.
-- **Changed:** Zaunänderung und Sortierung werden zusammen in einem XML-Schreibvorgang gespeichert. Kopie und Nachprüfung berücksichtigen auch den Elementtext.
-- **Changed:** Die Zauntopologie sucht benachbarte Segmentanfänge in beiden horizontalen Achsen. Die XML-Vorgänge verwenden gemeinsame Segmentpfade.
-- **Changed:** Beim Bearbeiten und Speichern eines Zauns werden dessen XML-Segmente nach gerichteten Zaunläufen geordnet. Die Segmentattribute stehen in der Reihenfolge `id`, `start`, `end`, danach folgen weitere Attribute alphabetisch. Unbearbeitete Zäune behalten ihre XML-Reihenfolge.
-- **Changed:** Beim Speichern aller Änderungen werden nach der Übernahme nur die betroffenen Zäune erneut geprüft. Aktuelle Vorschaugeometrie wird weiterverwendet, wenn sich Topologie und Segmentindizes beim Speichern nicht ändern.
-- **Fixed:** Vorschau-Aktualisierung und beide Speicherwege prüfen vollständige Zaunbewegungen gleich. Ungültige Stallzaunkoordinaten blockieren das Speichern eines verschobenen Stalls. Bei der Ablehnung behält die Zaunvorschau ihre Ausrichtung relativ zum Stall.
-- **Fixed:** Beim Speichern eines Stallzaunabschnitts werden Position und Drehung der Vorschau relativ zum Stall aktualisiert. Beim Schliessen wird der gespeicherte Zaun dadurch nicht erneut als verschoben gemeldet.
-- **Changed:** Einzeln gespeicherte Placeables nutzen die geprüfte XML-Transaktion. Externe Änderungen und doppelte IDs stoppen das Speichern. Unveränderte XML-Daten werden nicht erneut geschrieben.
-- **Fixed:** Beim Speichern aller Änderungen und beim Speichern der Auswahl werden die Zaunvorschauen gleich aktualisiert, einschliesslich temporärer Abschnittsöffnungen.
-- **Changed:** Zaunaktionen und das Speichern ausgewählter Ställe prüfen direkt das gewählte Placeable und seinen Zaun.
-- **Changed:** Die Zaunvorschau verwendet beim Zeichnen dieselbe Abschnittstransformation für alle Segmente eines Abschnitts.
-- **Fixed:** Eine spätere Auswahl am selben Zaun hat Vorrang vor einer ausstehenden Aktualisierung des Attributfensters.
-- **Changed:** Die PowerShell-Helfer für Map-Archive und Texturkonvertierung nutzen dieselbe Prüfung für wörtliche Dateipfade.
-- **Fixed:** Das Attributfenster im GIANTS Editor lädt das ausgewählte Placeable oder den gewählten Zaun-Node nach einer Auswahl im Toolkit, nach dem Speichern oder nach einem automatischen Vorschau-Neuaufbau. Die Bearbeitung kann ohne erneute Auswahl im Scenegraph fortgesetzt werden.
-- **Tested:** In GIANTS Editor 10.0.14 blieben die Attribute beim Speichern eines Pferdestalls mit vollständigem Zaun und beim Speichern eines ausgewählten Zaunabschnitts sichtbar. Nach einer unzulässigen Verschiebung zeigte das Attributfenster die zurückgesetzten Koordinaten des gesperrten Stallzaun-Roots an.
-- **Docs:** Schnellstart und Zaun-Workflows fertiggestellt und die Benutzerhilfe mit Aufnahmen aus dem GIANTS Editor ergänzt.
-- **Docs:** Technische Spezifikation und Benutzerreferenz abgeglichen, die Abnahme von Release 1.0.0 archiviert und einen aktiven GE-Regressionstest für die Gate-Auswahl ergänzt.
-- **Changed:** Die Zaunvorschau transformiert die Segmentendpunkte einmal für die Darstellung und die Überlappungsprüfung.
-- **Changed:** Die Zaunvorschau grenzt Überlappungsprüfungen anhand der Segmentgrenzen ein. Die bisherige Toleranz und Zeichenreihenfolge bleiben erhalten.
-- **Changed:** Stallzaun-Vorschauen verwenden bei Auswahl, Neuzuordnung und Bereinigung dieselbe Laufzeitschlüssel-Logik.
-- **Changed:** Zaunaktionen verwenden denselben Vorschau-Neuaufbau. Jede Aktion stellt ihre Auswahl selbst wieder her und behandelt ihre eigene Rückabwicklung.
-- **Changed:** Der Prefab-Packer nutzt dieselbe PowerShell-Logik für ZIP-Erstellung, Prüfsummen und Dateiaustausch wie die übrigen Archivhelfer.
-- **Changed:** Zaunbearbeitung und Spielstandimport verwenden denselben XML-Kopierer. Importvorschau und XML-Schreibvorgang nutzen dieselben Attributregeln.
-- **Changed:** Der Release-Workflow baut ein gemeinsames ZIP für GitHub und ModHub. Die Prefab-Version `X.Y.Z.0` entspricht dem Git-Tag `vX.Y.Z`.
+- **Changed:** Die Zaunvorschau verwendet erkannte Überlappungen erneut, solange die Weltkoordinaten der Endpunkte und die Zuordnung zu den Zaunzügen gleich bleiben. Nach einer Verschiebung prüft sie erneut. Bei einem einzelnen Zaunzug entfällt die Prüfung. Zeichenreihenfolge und Abstandstoleranz bleiben gleich.
+- **Changed:** Die Vorschau berechnet die Endpunkte jedes Segments einmal und verwendet dieselbe Transformation für den ganzen Abschnitt. Ein räumlicher Index beschleunigt die Suche nach Nachbarn, überlappenden Toren und möglichen Verbindungen.
+- **Fixed:** Bei konkurrierenden automatischen Zusammenführungen entfallen beide Verbindungen. «Save All» speichert die verschobenen Endpunkte ohne Einrasten. Mehrdeutige Verbindungen erzeugen eine Warnung pro Speichervorgang.
+- **Fixed:** Nach einer Zusammenführung ordnet das Toolkit neue Abschnitte über die eindeutige ID dem beibehaltenen Zaun zu. Punkte, Tore und Abschnitte bleiben nach einer Neunummerierung oder einem Neuaufbau der Vorschau ausgewählt.
+- **Changed:** Beim Speichern eines bearbeiteten Zauns ordnet das Toolkit die Segmente im selben XML-Schreibvorgang nach gerichteten Zaunzügen. Auf `id`, `start` und `end` folgen weitere Attribute alphabetisch. Unbearbeitete Zäune behalten ihre Reihenfolge.
+- **Fixed:** Beim Speichern eines Stallzaunabschnitts aktualisiert das Toolkit dessen Position und Drehung relativ zum Stall. Nach erfolgreichem Speichern meldet es beim Schliessen keine sechs offenen Zaunpunkte mehr.
+- **Fixed:** Die Vorschau, «Save Selected Changes» und «Save All» prüfen Bewegungen einheitlich. Ungültige Zaunkoordinaten blockieren das Speichern eines verschobenen Stalls. Der Zaun behält seine Ausrichtung zum Stall. Beide Speicherwege berücksichtigen auch vorübergehend geöffnete Abschnitte.
+- **Fixed:** Das Attributfenster im GIANTS Editor zeigt das gewählte Placeable oder den Zaunknoten nach dem Speichern oder einem Neuaufbau der Vorschau weiter an. Eine neue Auswahl im Scenegraph hat Vorrang vor einer ausstehenden Aktualisierung.
+- **Changed:** Zaun- und Torkataloge verwenden die eingelesenen Definitionen bis zum erneuten Laden der XML-Daten. Mehrere Zusammenführungen benötigen nur einen Neuaufbau des Vorschauindex. Die Editoren nutzen gemeinsame Funktionen für Vorschau, XML-Kopie und Nachprüfung einschliesslich Elementtext.
+- **Changed:** Placeable-Änderungen verwenden das nach dem Backup geprüfte XML-Dokument. Externe Änderungen oder doppelte IDs stoppen das Speichern eines einzelnen Placeables. Unveränderte XML-Daten bleiben unangetastet. Der Spielstandimport verwendet dieselben Attributregeln für Vorschau und Kopie und verarbeitet nur fehlende Einträge.
+- **Changed:** Erstellung und Umwandlung nutzen dieselbe Hierarchie für vorplatzierte Objekte. Import, Löschen und das Einfügen externer Tore behandeln Abhängigkeitsfehler einheitlich. Die PowerShell-Helfer teilen Funktionen für Pfadprüfung, ZIP-Erstellung und Prüfsummen. GitHub und ModHub verwenden dasselbe Prefab-ZIP.
+- **Docs:** Der Schnellstart und die Anleitungen zur Zaunbearbeitung enthalten jetzt Aufnahmen aus dem GIANTS Editor. Die technische Referenz und die Prüfliste zur Torauswahl wurden aktualisiert.
+- **Tested:** Alle 51 Smoke-Tests bestanden in GIANTS Editor 10.0.14 auf `1e02e61`. Weitere Prüfungen umfassten 30 Vorschau-Neuaufbauten, beide T88-Fälle zur Torauswahl, das Speichern von Stall und Zaunabschnitt sowie den Start des entpackten Prefabs.
 
 ## [v1.0.0] - 2026-12-19
 

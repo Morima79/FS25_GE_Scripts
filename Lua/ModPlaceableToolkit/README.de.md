@@ -15,7 +15,7 @@ Das **ModPlaceableToolkit** erweitert das GIANTS Placeable Toolkit im **GIANTS E
 
 ## Voraussetzungen und Installation
 
-- Farming Simulator 25 und GIANTS Editor 10. Die Version 1.0.0 wurde mit GE 10.0.14 geprüft.
+- Farming Simulator 25 und GIANTS Editor 10. Das Toolkit wurde mit GE 10.0.14 geprüft.
 - Entpacke das Release-ZIP in einen Ordner `ModPlaceableToolkit` im Skriptordner des Editors. `ModPlaceableToolkit.lua` und `MPTModules` behalten ihre relative Struktur.
 - Starte den Editor neu, öffne Deine Karte und starte `ModPlaceableToolkit` im Skriptmenü.
 - Empfohlen: Versionsverwaltung oder eine zusätzliche Sicherung der Map

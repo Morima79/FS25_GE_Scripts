@@ -2,7 +2,7 @@
 -- Name: MPTFencePreview
 -- Description: Temporary newFence and husbandry-fence geometry previews for ModPlaceableToolkit
 -- Hide: yes
--- Version: 1.0.0
+-- Version: 1.0.1
 
 MPTFencePreview = {}
 
