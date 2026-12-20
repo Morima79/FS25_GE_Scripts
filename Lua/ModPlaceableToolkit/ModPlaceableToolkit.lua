@@ -4128,12 +4128,7 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
 
         local dependencySummary, dependencyError = nil, nil
         if gate.sourceType == "mod" and not gate.currentDesign then
-            local dependencyCallOk, dependencyResult = pcall(self.CheckDependencies, self, {suppressMessage = true})
-            if dependencyCallOk and dependencyResult ~= nil then
-                dependencySummary = dependencyResult
-            else
-                dependencyError = dependencyCallOk and "dependency update returned no result" or dependencyResult
-            end
+            dependencySummary, dependencyError = MPTXmlTransaction.updateDependencies(self)
         end
         if auxiliary then entry.husbandryFenceSegments = result.segments else entry.fenceSegments = result.segments end
         local currentWrapper, currentFenceXml, currentDefinition, rebuildOptions, rebuildError = resolveFencePreviewEditContext(

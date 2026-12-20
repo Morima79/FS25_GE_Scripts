@@ -105,28 +105,9 @@ function MPTPlaceableDeleter.execute(toolkit, plan)
     })
     if not transactionOk then return false, transaction end
 
-    local dependencySummary = nil
-    local dependencyError = nil
+    local dependencySummary, dependencyError
     if not isBlank(plan.targetEntry.modName) then
-        if toolkit.CheckDependencies == nil then
-            dependencyError = "Dependency update is not available"
-        else
-            local dependencyOk, dependencyResult = pcall(
-                toolkit.CheckDependencies,
-                toolkit,
-                {
-                    suppressMessage = true,
-                    removableModNames = {[plan.targetEntry.modName] = true}
-                }
-            )
-            if dependencyOk and dependencyResult ~= nil then
-                dependencySummary = dependencyResult
-            elseif dependencyOk then
-                dependencyError = "Dependency update returned no result"
-            else
-                dependencyError = tostring(dependencyResult)
-            end
-        end
+        dependencySummary, dependencyError = MPTXmlTransaction.updateDependencies(toolkit, {[plan.targetEntry.modName] = true})
     end
 
     return true, {

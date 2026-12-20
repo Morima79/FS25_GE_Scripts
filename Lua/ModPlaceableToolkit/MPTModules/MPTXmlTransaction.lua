@@ -8,6 +8,22 @@ MPTXmlTransaction = {}
 
 local isBlank = M79Utils.isBlank
 
+-- Called after a successful XML edit. Dependency errors must not undo that edit.
+function MPTXmlTransaction.updateDependencies(toolkit, removableModNames, errorPrefix)
+    if toolkit.CheckDependencies == nil then return nil, "Dependency update is not available" end
+    local ok, result = pcall(toolkit.CheckDependencies, toolkit, {
+        suppressMessage = true,
+        removableModNames = removableModNames
+    })
+    if not ok then
+        local message = tostring(result)
+        if errorPrefix ~= nil then printError(errorPrefix .. message) end
+        return nil, message
+    end
+    if result == nil then return nil, "Dependency update returned no result" end
+    return result, nil
+end
+
 local function encode(value)
     value = tostring(value or "")
     return tostring(#value) .. ":" .. value

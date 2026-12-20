@@ -271,26 +271,9 @@ function MPTSavegameImporter.execute(toolkit, plan)
     })
     if not transactionOk then return false, transaction end
 
-    local dependencySummary = nil
-    local dependencyError = nil
-    if toolkit.CheckDependencies ~= nil then
-        local dependencyOk, dependencyResult = pcall(
-            toolkit.CheckDependencies,
-            toolkit,
-            {suppressMessage = true}
-        )
-        if dependencyOk then
-            dependencySummary = dependencyResult
-            if dependencySummary == nil then
-                dependencyError = "Dependency update returned no result"
-            end
-        else
-            dependencyError = tostring(dependencyResult)
-            printError("[MPT] Savegame dependency update failed: " .. dependencyError)
-        end
-    else
-        dependencyError = "Dependency update is not available"
-    end
+    local dependencySummary, dependencyError = MPTXmlTransaction.updateDependencies(
+        toolkit, nil, "[MPT] Savegame dependency update failed: "
+    )
 
     return true, {
         imported = plan.missingCount,

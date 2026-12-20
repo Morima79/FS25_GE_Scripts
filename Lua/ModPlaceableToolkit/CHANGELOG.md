@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Savegame import, deletion and external gate insertion share dependency error handling after XML changes.
 - **Changed:** Fence actions and stall saves share a single pending-save path. Cached metadata keeps a separate XML baseline.
 - **Changed:** Creation and conversion share the preplaced hierarchy. Preview loading and dialog cleanup reuse common completion steps.
 - **Changed:** Section deletion uses a spatial index for directed neighbours and keeps the existing selection priority.
@@ -51,6 +52,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Spielstandimport, Löschen und das Einfügen externer Tore behandeln Fehler beim Aktualisieren der Abhängigkeiten einheitlich.
 - **Changed:** Zaunaktionen und Stall-Speicherung verwenden denselben Speicherablauf. Die ursprünglichen XML-Metadaten bleiben getrennt von den bearbeitbaren Werten.
 - **Changed:** Erstellung und Umwandlung verwenden denselben Preplaced-Aufbau. Vorschau und Dialoge bündeln wiederkehrende Schritte beim Abschluss.
 - **Changed:** Beim Löschen von Abschnitten findet ein räumlicher Index gerichtete Nachbarn. Die bisherige Auswahlpriorität bleibt erhalten.

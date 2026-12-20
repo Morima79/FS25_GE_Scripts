@@ -5921,6 +5921,14 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
     local backupFolder = testRoot .. "backups/"
     local backupFilename = nil
     local originalBackupFolder = toolkit.settings.backupFolder
+    do
+        local _, unavailable = MPTXmlTransaction.updateDependencies({})
+        local _, empty = MPTXmlTransaction.updateDependencies({CheckDependencies = function() end})
+        local _, failure = MPTXmlTransaction.updateDependencies({CheckDependencies = function() error("test failure") end})
+        assertEqual(unavailable, "Dependency update is not available", "Missing dependency callback was not reported")
+        assertEqual(empty, "Dependency update returned no result", "Empty dependency result was not reported")
+        assertTrue(failure:find("test failure", 1, true) ~= nil, "Dependency error was lost after XML commit")
+    end
     local originalCheckDependencies = toolkit.CheckDependencies
     local dependencyUpdateCount = 0
     local sharedIdentity = "0123456789abcdef0123456789abcdef"
