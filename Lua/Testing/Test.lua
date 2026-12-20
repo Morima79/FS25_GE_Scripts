@@ -3542,6 +3542,10 @@ local function saveIndexedMerge(toolkit)
     local boundary = MPTFencePreview.findControlPointBySegmentSides(points, 1, nil)
     local x, y, z = getWorldTranslation(boundary.node)
     setWorldTranslation(boundary.node, x + 0.35, y, z)
+    local otherPoints = toolkit.placeablesByUniqueId.mptSecondSource.fenceControlPoints
+    local other = MPTFencePreview.findControlPointBySegmentSides(otherPoints, nil, 1)
+    local ox, oy, oz = getWorldTranslation(other.node)
+    setWorldTranslation(other.node, ox - 0.35, oy, oz)
     local refresh, calls = toolkit.refreshPreviewNodeIndex, 0
     local iterate, scans = MPTPreviewManager.iteratePreviewNodes, 0
     local remove = MPTPreviewManager.deletePreviewNodesByRuntimeKeys
@@ -3562,10 +3566,13 @@ local function saveIndexedMerge(toolkit)
     MPTPreviewManager.iteratePreviewNodes = iterate
     MPTPreviewManager.deletePreviewNodesByRuntimeKeys = remove
     assertTrue(ok and saved, tostring(ok and toolkit.lastUIStatus or saved))
-    assertEqual(scans, 1, "Merge should delete both previews in a single scan")
+    assertEqual(scans, 1, "Two merges should delete four previews in a single scan")
     assertEqual(calls, 1, "Merge should reindex surviving previews once")
     assertTrue(toolkit.previewNodesByUniqueId.mptMergedSource == nil, "Removed preview still indexed")
-    for _, uid in ipairs({"mptRetainedFence", "mptUnrelatedFence"}) do
+    assertTrue(toolkit.placeablesByUniqueId.mptSecondSource == nil, "Second source remained in XML")
+    assertEqual(#toolkit.placeablesByUniqueId.mptRetainedFence.fenceSegments, 3, "Wrong prepended segment count")
+    assertEqual(#toolkit.placeablesByUniqueId.mptSecondTarget.fenceSegments, 3, "Wrong appended segment count")
+    for _, uid in ipairs({"mptRetainedFence", "mptUnrelatedFence", "mptSecondTarget"}) do
         local entry = toolkit.placeablesByUniqueId[uid]
         assertTrue(entry.sceneNode ~= nil and entityExists(entry.sceneNode), "Missing preview after merge")
         assertEqual(toolkit.previewNodesByUniqueId[uid], entry.sceneNode, "Wrong preview by unique ID")
@@ -3599,6 +3606,9 @@ function MPTTest:testInsertFenceSectionAfterMerge(toolkitClass)
             if internal then
                 fixtures = {{uid = "mptInternalFence", z = -200,
                     x = scenario == "ambiguous" and {-10, -0.6, 8, 16} or {-10, -0.6, 8}}}
+            elseif scenario == "index" then
+                table.insert(fixtures, 2, {uid = "mptSecondSource", z = -300, x = {16.6, 24}})
+                table.insert(fixtures, {uid = "mptSecondTarget", z = -300, x = {0, 8, 16}})
             elseif competing then
                 fixtures[2].x, fixtures[2].z = {26.6, 36}, -200
                 fixtures[2], fixtures[3] = fixtures[3], fixtures[2]

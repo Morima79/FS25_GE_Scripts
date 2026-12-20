@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Simultaneous merges calculate final XML indices in one pass. Prepending and structural edits share in-memory segment staging.
 - **Changed:** Fence and gate catalogs inspect each successfully opened design once per scan and reuse the open map modDesc.
 - **Changed:** Single fence runs skip overlap preparation. Multiple runs reuse the list of detected overlaps within each frame.
 - **Changed:** Merge cleanup scans previews once per batch. XML checks reuse entry snapshots, fence tools reuse parsed coordinates and ambiguous joins produce one warning per save.
@@ -43,6 +44,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Gleichzeitige Zusammenführungen berechnen die endgültigen XML-Indizes in einem Durchlauf. Vorangestellte Segmente und Strukturänderungen nutzen dieselbe Zwischenablage im Arbeitsspeicher.
 - **Changed:** Zaun- und Torkataloge prüfen jedes erfolgreich geöffnete Design einmal pro Suche und verwenden die geöffnete modDesc der Karte weiter.
 - **Changed:** Einzelne Zaunzüge überspringen die Vorbereitung der Überlappungsprüfung. Bei mehreren Zaunzügen wird die Trefferliste innerhalb eines Bildes wiederverwendet.
 - **Changed:** Die Merge-Bereinigung durchsucht die Vorschau einmal pro Gruppe. XML-Prüfungen nutzen vorhandene Einzelsnapshots, Zaunwerkzeuge bereits gelesene Koordinaten. Mehrdeutige Verbindungen erzeugen eine Meldung pro Speichervorgang.
