@@ -360,6 +360,19 @@ function MPTDialog.cancelProgressTask(task)
     return true
 end
 
+local function rememberPosition(window)
+    local currentX, currentY = window:getPosition()
+    if currentX == nil or currentY == nil then return end
+    local anchorX, anchorY = getAnchorGeometry()
+    if anchorX ~= nil and anchorY ~= nil then
+        MPTDialog.offsetX = currentX - anchorX
+        MPTDialog.offsetY = currentY - anchorY
+        if MPTDialog.savePositionCallback ~= nil then
+            MPTDialog.savePositionCallback(MPTDialog.offsetX, MPTDialog.offsetY)
+        end
+    end
+end
+
 local function createDialog(title, text, buttons, closeValue, callback, windowX, windowY)
     local wrappedText = MPTDialog.wrapText(text)
     local initialX, initialY = MPTDialog.resolvePosition(wrappedText, windowX, windowY)
@@ -404,22 +417,10 @@ local function createDialog(title, text, buttons, closeValue, callback, windowX,
     UILabel.new(buttonSizer, "", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
 
     local completed = false
-    local function rememberPosition()
-        local currentX, currentY = window:getPosition()
-        if currentX == nil or currentY == nil then return end
-        local anchorX, anchorY = getAnchorGeometry()
-        if anchorX ~= nil and anchorY ~= nil then
-            MPTDialog.offsetX = currentX - anchorX
-            MPTDialog.offsetY = currentY - anchorY
-            if MPTDialog.savePositionCallback ~= nil then
-                MPTDialog.savePositionCallback(MPTDialog.offsetX, MPTDialog.offsetY)
-            end
-        end
-    end
     local function complete(value)
         if completed then return end
         completed = true
-        rememberPosition()
+        rememberPosition(window)
         window:close()
         if callback ~= nil then callback(value) end
     end
@@ -443,7 +444,7 @@ local function createDialog(title, text, buttons, closeValue, callback, windowX,
     window:setOnCloseCallback(function()
         if completed then return end
         completed = true
-        rememberPosition()
+        rememberPosition(window)
         window:close()
         deferCallback(callback, closeValue)
     end)
@@ -570,26 +571,19 @@ function MPTDialog.showChoice(title, text, choices, callback, selectText, cancel
     UILabel.new(buttons, "", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1,
         BorderDirection.NONE, 0, 1)
     local completed = false
-    local function rememberPosition()
-        local currentX, currentY = window:getPosition()
-        local anchorX, anchorY = getAnchorGeometry()
-        if currentX ~= nil and currentY ~= nil and anchorX ~= nil and anchorY ~= nil then
-            MPTDialog.offsetX = currentX - anchorX
-            MPTDialog.offsetY = currentY - anchorY
-            if MPTDialog.savePositionCallback ~= nil then
-                MPTDialog.savePositionCallback(MPTDialog.offsetX, MPTDialog.offsetY)
-            end
-        end
-    end
-    local function complete(value)
+    local function complete(value, deferred)
         if completed then return end
         completed = true
         deleteChoiceImagePreview(imagePreview)
         imagePreview = nil
-        rememberPosition()
+        rememberPosition(window)
         if MPTDialog.activeChoiceWindow == window then MPTDialog.activeChoiceWindow = nil end
         window:close()
-        if callback ~= nil then callback(value) end
+        if deferred then
+            deferCallback(callback, value)
+        elseif callback ~= nil then
+            callback(value)
+        end
     end
     UIButton.new(buttons, selectText or "Select", function()
         local index = list:getSelectedItem()
@@ -598,16 +592,7 @@ function MPTDialog.showChoice(title, text, choices, callback, selectText, cancel
         BorderDirection.RIGHT, MPTDialog.BUTTON_GAP, 0)
     UIButton.new(buttons, cancelText or "Cancel", function() complete(nil) end, nil,
         -1, -1, MPTDialog.BUTTON_WIDTH, MPTDialog.BUTTON_HEIGHT)
-    window:setOnCloseCallback(function()
-        if completed then return end
-        completed = true
-        deleteChoiceImagePreview(imagePreview)
-        imagePreview = nil
-        rememberPosition()
-        if MPTDialog.activeChoiceWindow == window then MPTDialog.activeChoiceWindow = nil end
-        window:close()
-        deferCallback(callback, nil)
-    end)
+    window:setOnCloseCallback(function() complete(nil, true) end)
     window:fit()
     window:refresh()
     MPTDialog.activeChoiceWindow = window

@@ -393,6 +393,21 @@ local function hasCompletePreviewNodeSet(toolkit)
     return true
 end
 
+local function finishPreviewLoad(toolkit, summary, refresh)
+    if toolkit.ui ~= nil and not toolkit.ui:refreshAllEntries(true, true) then
+        toolkit.ui:refreshWidgets(nil, true)
+    end
+    toolkit:printUIIssues()
+    if refresh then refreshViewport(true) end
+    local husbandry = summary.husbandryFences
+    toolkit:setUIStatusSilent(string.format(
+        "Previews loaded: %d placeables, %d husbandry fences, %d failed",
+        summary.loaded,
+        husbandry.loaded,
+        summary.failed + husbandry.failed
+    ))
+end
+
 function ModPlaceableToolkit.new()
     local self = setmetatable({}, { __index = ModPlaceableToolkit })
 
@@ -434,17 +449,7 @@ function ModPlaceableToolkit.new()
         printWarning("[MPT] Background loading is unavailable; loading previews synchronously: " .. tostring(backgroundError))
         local summary = self:loadAllPlaceablePreviews({skipInitialIndexRefresh = true})
         _G["g_modPlaceableToolkitPreviewLoadSession"] = previewLoadSessionKey
-        if self.ui ~= nil and not self.ui:refreshAllEntries(true, true) then
-            self.ui:refreshWidgets(nil, true)
-        end
-        self:printUIIssues()
-        local husbandry = summary.husbandryFences
-        self:setUIStatusSilent(string.format(
-            "Previews loaded: %d placeables, %d husbandry fences, %d failed",
-            summary.loaded,
-            husbandry.loaded,
-            summary.failed + husbandry.failed
-        ))
+        finishPreviewLoad(self, summary, false)
     end
 
     return self
@@ -5061,18 +5066,7 @@ function ModPlaceableToolkit:startPlaceablePreviewLoad(options)
         onComplete = function(summary)
             self.previewLoadTask = nil
             self.rebuildingPreviews = false
-            if self.ui ~= nil and not self.ui:refreshAllEntries(true, true) then
-                self.ui:refreshWidgets(nil, true)
-            end
-            self:printUIIssues()
-            refreshViewport(true)
-            local husbandry = summary.husbandryFences
-            self:setUIStatusSilent(string.format(
-                "Previews loaded: %d placeables, %d husbandry fences, %d failed",
-                summary.loaded,
-                husbandry.loaded,
-                summary.failed + husbandry.failed
-            ))
+            finishPreviewLoad(self, summary, true)
             if options.onComplete ~= nil then options.onComplete(summary) end
         end,
         onError = function(message)

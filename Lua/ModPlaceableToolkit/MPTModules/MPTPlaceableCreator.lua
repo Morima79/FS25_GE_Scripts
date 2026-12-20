@@ -287,6 +287,22 @@ local function hasPreplacedIdentityCollision(node, ownNode, comparisonKey)
     return false
 end
 
+local function buildPreplacedHierarchy(parentNode, i3d, definition, filename)
+    local rootNode = createTransformGroup("preplaced_" .. getName(i3d))
+    setLockedGroup(rootNode, true)
+    link(parentNode, rootNode)
+    local placeableNode = createTransformGroup("placeable")
+    link(rootNode, placeableNode)
+    link(placeableNode, i3d)
+    local propsNode = createTransformGroup("props")
+    link(rootNode, propsNode)
+    local aiSplinesNode = createTransformGroup("aiSplines")
+    link(rootNode, aiSplinesNode)
+    MPTPreviewManager.loadDynamicallyLoadedParts(rootNode, definition, filename)
+    MPTPreviewManager.hideAuxiliaryNodes(rootNode)
+    return rootNode, aiSplinesNode
+end
+
 local function createConvertedPreplacedNode(toolkit, entry, uniqueId, position, rotation)
     local definition, definitionError = resolveConversionDefinition(toolkit, entry)
     if definition == nil then return nil, nil, false, definitionError end
@@ -304,18 +320,7 @@ local function createConvertedPreplacedNode(toolkit, entry, uniqueId, position, 
         delete(i3d)
         return nil, nil, false, parentError
     end
-    local rootNode = createTransformGroup("preplaced_" .. getName(i3d))
-    setLockedGroup(rootNode, true)
-    link(parentNode, rootNode)
-    local placeableNode = createTransformGroup("placeable")
-    link(rootNode, placeableNode)
-    link(placeableNode, i3d)
-    local propsNode = createTransformGroup("props")
-    link(rootNode, propsNode)
-    local aiSplinesNode = createTransformGroup("aiSplines")
-    link(rootNode, aiSplinesNode)
-    MPTPreviewManager.loadDynamicallyLoadedParts(rootNode, definition, entry.filename)
-    MPTPreviewManager.hideAuxiliaryNodes(rootNode)
+    local rootNode = buildPreplacedHierarchy(parentNode, i3d, definition, entry.filename)
 
     local preplacedEntry = {
         isPreplaced = true,
@@ -1086,21 +1091,7 @@ local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
         printWarning("[MPT] " .. warning)
     end
 
-    local rootName = getName(i3d)
-    local rootNode = createTransformGroup("preplaced_" .. rootName)
-    setLockedGroup(rootNode, true)
-    link(parentNode, rootNode)
-
-    local placeableNode = createTransformGroup("placeable")
-    link(rootNode, placeableNode)
-    link(placeableNode, i3d)
-
-    local propsNode = createTransformGroup("props")
-    link(rootNode, propsNode)
-    local aiSplinesNode = createTransformGroup("aiSplines")
-    link(rootNode, aiSplinesNode)
-    MPTPreviewManager.loadDynamicallyLoadedParts(rootNode, definition, gameXmlFilename)
-    MPTPreviewManager.hideAuxiliaryNodes(rootNode)
+    local rootNode, aiSplinesNode = buildPreplacedHierarchy(parentNode, i3d, definition, gameXmlFilename)
 
     local uniqueId = toolkit:createNewUniqueId(i3d)
     setUserAttribute(rootNode, "onCreate", UserAttributeType.CALLBACK, "Placeable.onCreate")
