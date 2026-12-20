@@ -209,9 +209,7 @@ local function initializeToolkitState(self, isHeadless)
     self.previewNodesByRuntimeKey = {}
     self.modNames = {}
     self.validationIssues = {}
-    self.pendingScenegraphSelectionNode = nil
-    self.pendingScenegraphSelectionFrames = 0
-    self.pendingScenegraphSelectionRuntimeKey = nil
+    self.pendingScenegraphSelection = nil
     self.autoFenceTransformNode = nil
     self.autoFenceTransformSnapshot = nil
     self.autoFenceTransformStableFrames = 0
@@ -922,8 +920,7 @@ local function selectFenceControlPoint(toolkit, entry, point)
             point.index
         )
     end
-    toolkit:selectScenegraphNodeFromUI(pointNode)
-    toolkit:queueScenegraphNodeSelection(pointNode)
+    toolkit:selectScenegraphNodeFromUI(pointNode, true)
     return true
 end
 
@@ -1316,9 +1313,7 @@ local function resetPreviewSelection(toolkit)
     toolkit.syncingSelectionFromToolkit = false
     toolkit.lastScenegraphSelectionCount = 0
     toolkit.lastScenegraphSelectionNode = nil
-    toolkit.pendingScenegraphSelectionNode = nil
-    toolkit.pendingScenegraphSelectionFrames = 0
-    toolkit.pendingScenegraphSelectionRuntimeKey = nil
+    toolkit.pendingScenegraphSelection = nil
     toolkit.selectedPlaceableUniqueId = nil
     toolkit.selectedPlaceableRuntimeKey = nil
     if toolkit.ui ~= nil then
@@ -1862,10 +1857,7 @@ function ModPlaceableToolkit:queueScenegraphNodeSelection(node)
         return false
     end
 
-    self.pendingScenegraphSelectionNode = node
-    self.pendingScenegraphSelectionFrames = 2
-    self.pendingScenegraphSelectionRuntimeKey = MPTPreviewManager.getPreviewAttribute(node, "runtimeKey")
-        or self:getToolkitSelectionTarget(node)
+    self.pendingScenegraphSelection = {node = node, frames = 2}
     return true
 end
 
@@ -1974,52 +1966,27 @@ function ModPlaceableToolkit:updateSelectionFromScenegraph()
 
     ModPlaceableToolkit.updateFencePreviewAfterTransform(self)
 
-    local pendingNode = self.pendingScenegraphSelectionNode
-    if pendingNode ~= nil then
-        if pendingNode == 0 or not entityExists(pendingNode) or getNumSelected() > 1 then
-            self.pendingScenegraphSelectionNode = nil
-            self.pendingScenegraphSelectionFrames = 0
-            self.pendingScenegraphSelectionRuntimeKey = nil
+    local selectionCount = getNumSelected()
+    local node = selectionCount == 1 and getSelection(0) or nil
+    local pending = self.pendingScenegraphSelection
+    if pending ~= nil then
+        local hasDifferentSelection = selectionCount > 1
+            or (node ~= nil and node ~= 0 and node ~= pending.node and entityExists(node))
+        if hasDifferentSelection or not entityExists(pending.node) then
+            self.pendingScenegraphSelection = nil
         else
-            local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
-            local selectionMatches = selectedNode == pendingNode
-            if not selectionMatches then
-                local selectedRuntimeKey = nil
-                if selectedNode ~= nil and selectedNode ~= 0 and entityExists(selectedNode) then
-                    selectedRuntimeKey = self:getToolkitSelectionTarget(selectedNode)
-                    if string.isNilOrWhitespace(selectedRuntimeKey) then
-                        self.pendingScenegraphSelectionNode = nil
-                        self.pendingScenegraphSelectionFrames = 0
-                        self.pendingScenegraphSelectionRuntimeKey = nil
-                        return
-                    end
-                end
-                if not string.isNilOrWhitespace(selectedRuntimeKey)
-                    and MPTPreviewManager.splitFencePreviewRuntimeKey(selectedRuntimeKey)
-                        ~= MPTPreviewManager.splitFencePreviewRuntimeKey(self.pendingScenegraphSelectionRuntimeKey) then
-                    self.pendingScenegraphSelectionNode = nil
-                    self.pendingScenegraphSelectionFrames = 0
-                    self.pendingScenegraphSelectionRuntimeKey = nil
-                    return
-                end
-                self:selectScenegraphNodeFromUI(pendingNode)
-            end
-            self.pendingScenegraphSelectionFrames = math.max(0, (self.pendingScenegraphSelectionFrames or 1) - 1)
-            if self.pendingScenegraphSelectionFrames == 0 then
-                self.pendingScenegraphSelectionNode = nil
-                self.pendingScenegraphSelectionRuntimeKey = nil
-                -- Refresh after GE has had time to settle the replacement selection.
-                if type(refreshPanels) == "function"
-                    and getNumSelected() == 1 and getSelection(0) == pendingNode then
+            if node ~= pending.node then self:selectScenegraphNodeFromUI(pending.node) end
+            pending.frames = pending.frames - 1
+            if pending.frames == 0 then
+                self.pendingScenegraphSelection = nil
+                -- GE can clear the selection while settling a preview rebuild.
+                if type(refreshPanels) == "function" and getNumSelected() == 1 and getSelection(0) == pending.node then
                     refreshPanels()
                 end
             end
             return
         end
     end
-
-    local selectionCount = getNumSelected()
-    local node = selectionCount == 1 and getSelection(0) or nil
     if selectionCount == self.lastScenegraphSelectionCount and node == self.lastScenegraphSelectionNode then
         return
     end
@@ -3026,8 +2993,7 @@ local function restorePlaceableRootSaveSelection(toolkit, selection)
     end
     if node == nil or node == 0 or not entityExists(node) then return false end
     if toolkit.ui ~= nil then toolkit.ui:selectFromScenegraph(entry.runtimeKey) end
-    toolkit:selectScenegraphNodeFromUI(node)
-    toolkit:queueScenegraphNodeSelection(node)
+    toolkit:selectScenegraphNodeFromUI(node, true)
     return true
 end
 
@@ -3091,8 +3057,7 @@ local function restoreFenceSaveSelection(toolkit, selection)
                 selection.gateSegmentIndex
             )
         end
-        toolkit:selectScenegraphNodeFromUI(gateNode)
-        toolkit:queueScenegraphNodeSelection(gateNode)
+        toolkit:selectScenegraphNodeFromUI(gateNode, true)
         print(string.format(
             "[MPT] Restored fence-gate selection: %s / gate_%03d",
             tostring(selection.variantRuntimeKey),
@@ -3154,8 +3119,7 @@ local function restoreFenceSaveSelection(toolkit, selection)
             seriesEntry.index
         )
     end
-    toolkit:selectScenegraphNodeFromUI(seriesNode)
-    toolkit:queueScenegraphNodeSelection(seriesNode)
+    toolkit:selectScenegraphNodeFromUI(seriesNode, true)
     print(string.format(
         "[MPT] Restored fence-series selection: %s / fenceSeries_%03d",
         tostring(selection.variantRuntimeKey),
@@ -3645,8 +3609,7 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
                 selectedSeries ~= nil and selectedSeries.index or nil
             )
         end
-        self:selectScenegraphNodeFromUI(selectedNode)
-        self:queueScenegraphNodeSelection(selectedNode)
+        self:selectScenegraphNodeFromUI(selectedNode, true)
     end
 
     local action = operation == "insert" and ("inserted at " .. tostring(plan.pointKind) .. " point")
@@ -3883,8 +3846,7 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
         if self.ui ~= nil then
             self.ui:selectFromScenegraph(entry.runtimeKey, nil, nil, nil, nil, refreshedSeries.index)
         end
-        self:selectScenegraphNodeFromUI(refreshedSeries.node)
-        self:queueScenegraphNodeSelection(refreshedSeries.node)
+        self:selectScenegraphNodeFromUI(refreshedSeries.node, true)
     end
     self:setUIStatus(string.format(
         "Reversed fence section %03d; %d segment(s); backup: %s",
@@ -3984,8 +3946,7 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
                 if self.ui ~= nil then
                     self.ui:selectFromScenegraph(entry.runtimeKey, entry.runtimeKey, closedJoint.index)
                 end
-                self:selectScenegraphNodeFromUI(closedJoint.node)
-                self:queueScenegraphNodeSelection(closedJoint.node)
+                self:selectScenegraphNodeFromUI(closedJoint.node, true)
             end
             self:setUIStatus(string.format(
                 "Closed temporary fence opening at segment connection %d -> %d; XML is unchanged",
@@ -4097,8 +4058,7 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
         if self.ui ~= nil then
             self.ui:selectFromScenegraph(entry.runtimeKey, entry.runtimeKey, openedEndPoint.index)
         end
-        self:selectScenegraphNodeFromUI(openedEndPoint.node)
-        self:queueScenegraphNodeSelection(openedEndPoint.node)
+        self:selectScenegraphNodeFromUI(openedEndPoint.node, true)
     end
     self:setUIStatus(string.format(
         "Opened fence section at segment connection %d -> %d; move one of the two coincident boundary points before saving",
@@ -4293,8 +4253,7 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
                 end
             end
             if selectedGateNode ~= nil and entityExists(selectedGateNode) then
-                self:selectScenegraphNodeFromUI(selectedGateNode)
-                self:queueScenegraphNodeSelection(selectedGateNode)
+                self:selectScenegraphNodeFromUI(selectedGateNode, true)
             else
                 self:setUIError(string.format(
                     "Gate was inserted, but gate_%03d could not be selected in the rebuilt preview",

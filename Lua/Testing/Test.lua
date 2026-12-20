@@ -4967,13 +4967,19 @@ function MPTTest:testPhase4UIModel(toolkit)
     clearSelection()
     toolkit.updateSelectionFromScenegraph(selectionContext)
     assertEqual(getSelection(0), fenceGateNode, "A delayed clear overrode the deferred gate selection")
-    assertTrue(selectionContext.pendingScenegraphSelectionNode == nil, "Deferred gate selection remained queued after confirmation")
+    assertTrue(selectionContext.pendingScenegraphSelection == nil, "Deferred gate selection remained queued after confirmation")
 
     assertTrue(toolkit.queueScenegraphNodeSelection(selectionContext, fenceGateNode), "Second deferred gate selection was not queued")
     M79Utils.selectAndRefresh(previewGeometry)
     toolkit.updateSelectionFromScenegraph(selectionContext)
     assertEqual(getSelection(0), previewGeometry, "Deferred gate selection overrode a later user selection")
-    assertTrue(selectionContext.pendingScenegraphSelectionNode == nil, "Obsolete deferred gate selection was not cancelled")
+    assertTrue(selectionContext.pendingScenegraphSelection == nil, "Obsolete deferred gate selection was not cancelled")
+
+    assertTrue(toolkit.queueScenegraphNodeSelection(selectionContext, fenceGateNode), "Same-fence selection test could not queue the gate")
+    M79Utils.selectAndRefresh(selectionSeriesNode)
+    toolkit.updateSelectionFromScenegraph(selectionContext)
+    assertEqual(getSelection(0), selectionSeriesNode, "Deferred gate selection overrode a section of the same fence")
+    assertTrue(selectionContext.pendingScenegraphSelection == nil, "Deferred selection on the same fence was not cancelled")
 
     ui.selectedUniqueId = "fenceSelection"
     ui.selectedRuntimeKey = "placeable:3"
@@ -5732,12 +5738,10 @@ function MPTTest:testFenceGateSaveSelection(toolkitClass)
             self.placeablesByUniqueId[entry.uniqueId] = refreshedEntry
             return true
         end
-        context.selectScenegraphNodeFromUI = function(_, node)
+        context.selectScenegraphNodeFromUI = function(_, node, refreshAttributePanels)
             restoredScenegraphNode = node
+            if refreshAttributePanels then queuedScenegraphNode = node end
             return true
-        end
-        context.queueScenegraphNodeSelection = function(_, node)
-            queuedScenegraphNode = node
         end
         context.setUIStatus = function() end
         context.setUIError = function(_, message) error(message, 0) end
