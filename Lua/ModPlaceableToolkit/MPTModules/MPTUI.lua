@@ -723,7 +723,7 @@ function MPTUI:onPlaceableChanged()
         self.selectedFenceGateSegmentIndex = nil
         self.selectedFenceSeriesRuntimeKey = fenceSeries.runtimeKey
         self.selectedFenceSeriesIndex = fenceSeries.index
-        self.toolkit:selectScenegraphNodeFromUI(fenceSeries.node)
+        self.toolkit:selectScenegraphNodeFromUI(fenceSeries.node, true)
         selectedNode = fenceSeries.node
         self.toolkit:setUIStatus("Zaunabschnitt ausgewählt: " .. string.format("fenceSeries_%03d", fenceSeries.index))
     elseif fenceGate ~= nil and fenceGate.node ~= nil and entityExists(fenceGate.node) then
@@ -733,7 +733,7 @@ function MPTUI:onPlaceableChanged()
         self.selectedFenceGateSegmentIndex = fenceGate.segmentIndex
         self.selectedFenceSeriesRuntimeKey = nil
         self.selectedFenceSeriesIndex = nil
-        self.toolkit:selectScenegraphNodeFromUI(fenceGate.node)
+        self.toolkit:selectScenegraphNodeFromUI(fenceGate.node, true)
         selectedNode = fenceGate.node
         self.toolkit:setUIStatus("Fence gate selected: " .. string.format("gate_%03d", fenceGate.segmentIndex))
     elseif fencePoint ~= nil and fencePoint.node ~= nil and entityExists(fencePoint.node) then
@@ -743,7 +743,7 @@ function MPTUI:onPlaceableChanged()
         self.selectedFenceGateSegmentIndex = nil
         self.selectedFenceSeriesRuntimeKey = nil
         self.selectedFenceSeriesIndex = nil
-        self.toolkit:selectScenegraphNodeFromUI(fencePoint.node)
+        self.toolkit:selectScenegraphNodeFromUI(fencePoint.node, true)
         selectedNode = fencePoint.node
         self.toolkit:setUIStatus(fencePoint.editable and ("Fence point selected: " .. fencePoint.name) or ("Locked fence point selected: " .. fencePoint.name))
     elseif not isBlank(self.selectedRuntimeKey) then

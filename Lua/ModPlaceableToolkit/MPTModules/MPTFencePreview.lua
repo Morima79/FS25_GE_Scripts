@@ -3199,7 +3199,8 @@ function MPTFencePreview.adoptWholeFenceMove(toolkit, entry, wrapper, resolvedXm
     setWrapperOriginalTranslation(wrapper, x, y, z)
     setWrapperOriginalRotation(wrapper, 0, yaw, 0)
     local selectionNode = options.selectionNode
-    if selectionNode ~= nil and selectionNode ~= 0 and entityExists(selectionNode) then
+    if selectionNode ~= nil and selectionNode ~= 0 and entityExists(selectionNode)
+        and (getNumSelected() ~= 1 or getSelection(0) ~= selectionNode) then
         M79Utils.selectAndRefresh(selectionNode)
     end
     refreshViewport(true)
@@ -3650,7 +3651,8 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
         local gateParent = gateSeries ~= nil and gateSeries.node or wrapper
         selectionNode = getChild(gateParent, string.format("gate_%03d", selectedGateSegment))
     end
-    if selectionNode ~= nil and selectionNode ~= 0 and entityExists(selectionNode) then
+    if selectionNode ~= nil and selectionNode ~= 0 and entityExists(selectionNode)
+        and (getNumSelected() ~= 1 or getSelection(0) ~= selectionNode) then
         M79Utils.selectAndRefresh(selectionNode)
     end
     refreshViewport(true)
