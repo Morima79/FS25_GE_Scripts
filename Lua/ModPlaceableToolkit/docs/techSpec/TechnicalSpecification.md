@@ -1,10 +1,10 @@
 # Technische Spezifikation – ModPlaceableToolkit
 
-Stand: 2026-08-28
+Stand der Quellprüfung 2026-12-20 auf `5575265`
 
 Dieses Dokument beschreibt die verbindliche technische Struktur des gesamten Toolkits. Die ausführliche Zaunlogik steht getrennt in [FenceTechnicalSpecification.md](FenceTechnicalSpecification.md). Aktuelle Einschränkungen stehen in [Restrictions.md](Restrictions.md), offene Arbeiten in [Tasks.md](Tasks.md).
 
-Der Stand wurde am 2026-08-29 direkt mit `ModPlaceableToolkit.lua`, allen 19 Produktionsmodulen unter `MPTModules` und den 44 in `Lua/Testing/Test.lua` registrierten Smoke-Tests abgeglichen. Der letzte vollständige GE-Lauf vom 2026-08-28 endete vor der T81-Erweiterung mit `43 bestanden, 0 fehlgeschlagen, 0 übersprungen`; der neue 44. Test sowie die manuellen T81-Prüfungen benötigen deshalb einen vollständigen GE-Neustart und stehen noch aus. Der reale Fence-Placeable-Merge vom 2026-08-27 führte sechs und ein Segment zu sieben Segmenten zusammen, behielt Ziel-`uniqueId` und Root-Metadaten, entfernte den Quell-Eintrag und stellte die Auswahl am neuen Joint wieder her. Die offenen T79- und T81-Prüfungen stehen in [Tasks.md](Tasks.md) und [ManualTestChecklist.md](ManualTestChecklist.md).
+Die [Release-Abnahme für 1.0.0](Archive/ManualTestChecklist_T77-T87.md#abschluss) vom 19. Dezember 2026 belegt T79, T81 und einen vollständigen GE-Smoke-Lauf mit 44 bestandenen Tests. Der geprüfte Quellstand registriert 45 Smoke-Tests einschliesslich des neuen Tests für Toleranz und Zeichenreihenfolge bei Zaunüberlappungen. Aktuelle GE-Prüfaufträge stehen in der [aktiven Testcheckliste](ManualTestChecklist.md).
 
 ## Zweck und Datenhoheit
 
@@ -62,7 +62,7 @@ Dialog- und Fenstergeometrie werden kompakt als Attribute der jeweiligen Profile
 | `MPTRiceFieldPreview` | RiceField-Konturen und Pumpenvorschau |
 | `MPTDebugRenderer` | OBBs, Labels, Auswahl- und Fence-Diagnose |
 | `MPTValidation` | read-only Prüfungen und strukturierte Befunde |
-| `MPTXmlTransaction` | Snapshot, Backup, atomare Änderung, Rollback und Nachverifikation |
+| `MPTXmlTransaction` | XML-Kopie, Snapshot, Backup, atomare Änderung, Rollback und Nachverifikation |
 | `MPTPlaceableCreator` | Placeables und Preplaced-Objekte hinzufügen oder konvertieren |
 | `MPTSavegameImporter` | Savegame-Vorschau, Zuordnung und Import |
 | `MPTPlaceableDeleter` | atomare Löschung und Preview-/Dependency-Nachführung |
@@ -82,7 +82,7 @@ GIANTS-Module, die in derselben Lua-Sitzung nicht sicher erneut geladen werden k
 
 `uniqueId` ist der dauerhafte Join-Key. Der Runtime-Key hält auch Einträge mit fehlender oder kollidierender ID adressierbar, darf aber nicht als dauerhafte Identität geschrieben werden. Generierte `placeable...`- und `preplaced_...`-IDs werden für Savegame-Zuordnung zusätzlich über ihr 32-stelliges Hashsuffix verglichen. Benutzerdefinierte IDs werden vollständig verglichen.
 
-Zusätzliche Indizes ordnen Cache-Einträge, Previews und Scenegraph-Nodes über `uniqueId` und Runtime-Key zu. Nach XML-Neunummerierungen werden Runtime-Keys rekursiv in betroffenen Preview-Unterbäumen nachgeführt.
+Zusätzliche Indizes ordnen Cache-Einträge, Previews und Scenegraph-Nodes über `uniqueId` und Runtime-Key zu. Nach XML-Neunummerierungen werden Runtime-Keys rekursiv in betroffenen Preview-Unterbäumen nachgeführt. `MPTPreviewManager` bildet und zerlegt Zaun-Laufzeitschlüssel zentral. Die Stallzaun-Vorschau verwendet den Laufzeitschlüssel des Placeables mit dem Suffix `:husbandryFence`.
 
 ## Quellen- und Pfadauflösung
 
@@ -141,7 +141,7 @@ Echte `preplaced_*`-Nodes verwenden die offiziellen GIANTS-Namen `onCreate`, `xm
 
 Das schrittweise Startladen bleibt im GE-Hauptthread, verteilt die Arbeit aber auf kleine Pakete im Update-Loop. Der Fortschrittsdialog unterscheidet Placeable-Vorschauen, dynamisch geladene Teile und Stallzäune. Bereits erzeugte Root-Einträge bleiben während des Ladens bestehen; nach Abschluss werden Status und betroffene Zaununterbäume aktualisiert.
 
-Nicht-Preplaced-Einträge werden unter `ModPlaceableToolkit_Temporary` geladen. RiceFields erhalten für jeden `field`-Block eine eigene Pumpenvorschau am Mittelpunkt der ersten Feldkante und auf deren `worldHeight`. Echte Preplaced-Einträge werden im bestehenden Scenegraph gesucht und nicht dupliziert.
+Die Hauptvorschauen für Nicht-Preplaced-Einträge werden unter `ModPlaceableToolkit_Temporary` geladen. Die zusätzliche Stallzaun-Vorschau hängt unter dem zugehörigen Stall-Node, auch bei einem echten Preplaced-Stall. RiceFields erhalten für jeden `field`-Block eine eigene Pumpenvorschau am Mittelpunkt der ersten Feldkante und auf deren `worldHeight`. Echte Preplaced-Einträge werden im bestehenden Scenegraph gesucht und nicht dupliziert.
 
 Eindeutig über `uniqueId` oder `xmlFilename` zuordenbare Preplaced-Nodes werden bei Bedarf mit den offiziellen Attributen vervollständigt. Innerhalb geladener Vorschauen und echter Preplaced-Objekte werden Hilfsnodes namens `aiSpline`, `pipeEffect` und `pipeEffectSmoke` rekursiv ausgeblendet. Fehlende oder doppelte `uniqueId` verhindern die reine Anzeige nicht, weil der Runtime-Key die UI-Zuordnung übernimmt; schreibende XML-Synchronisation bleibt in diesem Zustand gesperrt.
 
@@ -218,7 +218,7 @@ Beim Erstellen eines normalen Fence-Placeables und bei `Insert New Fence Section
 
 Vor dem Schreiben müssen Map und Savegame eindeutige vollständige IDs beziehungsweise eindeutige generierte Hashidentitäten besitzen. Fehlende Map-IDs sind zuerst mit `Add Missing Unique IDs` zu ergänzen; danach müssen Map und Spielstand neu gespeichert werden. Zusätzlich müssen echte `Placeable.onCreate`-Nodes und `isPreplaced`-Einträge vollständig synchron sein. Diese Voraussetzungen werden vor der Bestätigung und unmittelbar vor dem Schreiben erneut geprüft.
 
-Nur tatsächlich fehlende Placeables werden angehängt. Der Import kopiert die übrigen Attribute und Subelemente rekursiv, entfernt jedoch im gesamten importierten Teilbaum `age`, `price` und `farmId` und setzt am Placeable-Root `boughtWithFarmlandOverwrite="true"`.
+Nur tatsächlich fehlende Placeables werden angehängt. Der Import kopiert die übrigen Attribute und Subelemente rekursiv, entfernt jedoch im gesamten importierten Teilbaum `age`, `price` und `farmId` und setzt am Placeable-Root `boughtWithFarmlandOverwrite="true"`. `MPTSavegameImporter` definiert die Attributregeln einmal. `MPTXmlTransaction` wendet sie beim XML-Kopieren und beim Lesen des erwarteten Snapshots an.
 
 Verweist ein Savegame-Eintrag mit `$moddir$<ModName>/...` auf denselben relativen Pfad innerhalb des aktuellen Map-Mod-Roots, wird er als Map-Placeable normalisiert: `modName` entfällt und `filename` wird map-relativ gespeichert. Externe Mods bleiben Mod-Placeables. Der vollständige importierte Teilbaum wird nach dem Schreiben verifiziert und fehlende Dependencies werden ergänzt. Ein identischer zweiter Import erzeugt weder XML-Änderung noch Backup oder Dependency-Aktualisierung.
 

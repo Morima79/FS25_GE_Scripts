@@ -2,7 +2,7 @@
 
 Diese Datei enthält ausschliesslich offene Implementierungen, Prüfungen und bewusst zurückgestellte Erweiterungen. Abgeschlossene Arbeiten stehen im [CHANGELOG](../../CHANGELOG.md); ältere Planungsstände liegen unter [Archive](Archive/).
 
-Die abgeschlossenen GE-Abnahmen stehen in der [manuellen Testcheckliste](ManualTestChecklist.md).
+Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen und verweist auf die abgeschlossenen Abnahmen.
 
 ## Priorität 1 – Bereinigung und technische Nacharbeit
 
@@ -44,10 +44,8 @@ Die abgeschlossenen GE-Abnahmen stehen in der [manuellen Testcheckliste](ManualT
 - [ ] Fehlende Übersetzungen kontrolliert auf die Standardsprache zurückfallen lassen.
 - [ ] Dialoge, Reiter, Buttons, Statusmeldungen und Katalogtexte gemeinsam prüfen.
 
-### Benutzerdokumentation vervollständigen
+### Vorstellung des Toolkits
 
-- [ ] Fehlende Workflow-Anleitungen unter `Lua/ModPlaceableToolkit/docs/user/Workflows/` ergänzen.
-- [ ] Screenshot-Markierungen bei tatsächlich reproduzierbaren Zuständen pflegen.
 - [ ] Einen separaten Marketing-/Vorstellungstext mit Highlights und geeigneten Screenshots erstellen.
 
 ### Detailansicht für Placeables

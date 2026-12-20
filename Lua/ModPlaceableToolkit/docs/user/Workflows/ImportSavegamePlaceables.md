@@ -58,8 +58,6 @@ Ein zweiter identischer Import führt zu keiner XML-Änderung und erstellt kein 
 - Erforderliche Dependencies stehen in der `modDesc.xml`.
 - Die importierten Placeables und Vorschauen werden ohne neue Fehler geladen.
 
-<!-- SCREENSHOT
-Datei: ../images/WorkflowImportSavegame.png
-Motiv: Bestätigungsdialog des Savegame-Imports mit sichtbaren Zählwerten für Map, Savegame, Überschneidung und Importmenge; keine privaten Pfade im Bild.
-Bildunterschrift: Importprüfung vor dem Übernehmen fehlender Savegame-Placeables.
--->
+![Importprüfung mit den Eintragszahlen und einem Hinweis bei fehlender Übereinstimmung der IDs.](../images/09SavegameReview.jpg)
+
+*Importprüfung mit den Eintragszahlen und einem Hinweis bei fehlender Übereinstimmung der IDs.*

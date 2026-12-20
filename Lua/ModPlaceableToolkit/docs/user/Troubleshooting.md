@@ -17,11 +17,9 @@ Gehe bei einem unbekannten Problem in dieser Reihenfolge vor:
 
 Wiederhole eine fehlgeschlagene schreibende Aktion nicht mehrfach, ohne die Ursache zu prüfen. Sich wiederholende Versuche können zusätzliche Backups erzeugen und die spätere Analyse erschweren.
 
-<!-- SCREENSHOT
-Datei: images/TroubleshootingConsole.png
-Motiv: GIANTS-Editor-Konsole mit mehreren zusammenhängenden [MPT]-Meldungen zu einer fehlgeschlagenen Vorschau. Lokale Benutzernamen und nicht benötigte private Pfade unkenntlich machen.
-Bildunterschrift: Technische Diagnoseinformationen des Toolkits in der GE-Konsole.
--->
+![Fehlende I3D-Datei beim Hinzufügen eines Mods. Die Konsole nennt die geprüften Pfade.](images/11MissingI3D.jpg)
+
+*Fehlende I3D-Datei beim Hinzufügen eines Mods. Die Konsole nennt die geprüften Pfade.*
 
 ## Status im Placeable-Baum
 
@@ -241,11 +239,9 @@ Reparaturen sind nicht Bestandteil des schreibgeschützten Scans. Sie werden ein
 
 Wird ein Scenegraph-Objekt gelöscht, speichere danach die Map. Führe anschliessend **Reload XML Data** und erneut **Validate Data** aus.
 
-<!-- SCREENSHOT
-Datei: images/TroubleshootingPreplacedSync.png
-Motiv: Preplaced-Reparaturdialog mit vollständig sichtbarer Fehlerbeschreibung und den Konsequenzen beider Entscheidungen.
-Bildunterschrift: Bestätigungspflichtige Reparatur einer Preplaced-Inkonsistenz.
--->
+![Bestätigungspflichtige Reparatur einer Preplaced-Inkonsistenz.](images/06PreplacedRepair.jpg)
+
+*Bestätigungspflichtige Reparatur einer Preplaced-Inkonsistenz.*
 
 ## Savegame-Import schlägt fehl
 

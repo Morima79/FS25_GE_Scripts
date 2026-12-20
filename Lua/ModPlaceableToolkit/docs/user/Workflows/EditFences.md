@@ -6,18 +6,17 @@ Dieser Workflow beschreibt das Erstellen, Positionieren und strukturelle Bearbei
 
 ## Neuen Zaun erstellen
 
-1. Öffne den Reiter **Fence**.
-2. Wähle **Insert New Fence**.
-3. Warte, bis der Fortschrittsdialog den Fence-Katalog aus Basegame, Map und entpackten Mods geladen hat.
-4. Wähle eine Fence-Definition.
-5. Das Toolkit erstellt einen neuen Zaun mit einem ersten Segment in der `panel#length` der gewählten Fence-Definition am Kamera-/Terrain-Spawnpunkt.
-6. Der Endpunkt des ersten Panels wird automatisch ausgewählt. Du kannst seine Länge deshalb direkt mit dem Transform-Gizmo ändern.
+1. Richte die GE-Ansicht auf die Stelle, an der der neue Zaun beginnen soll. Das Toolkit bestimmt den Startpunkt aus Kamera und Terrain.
+2. Öffne den Reiter **Fence** und wähle **Insert New Fence**.
+3. Warte auf den Katalog und wähle ein Design aus Basegame, Map oder entpackten Mods.
+4. Bestätige die Auswahl. Das erste Segment hat die Panel-Länge des gewählten Designs. Das Toolkit schreibt den neuen Eintrag mit Backup und wählt dessen Endpunkt aus.
+5. Verschiebe den Endpunkt mit dem Transform-Gizmo auf die gewünschte Position und speichere diese Änderung mit **Save Selected Changes**.
 
 Abbrechen oder Schliessen des Auswahldialogs verändert weder XML noch Vorschauen.
 
 ## Zaun oder Abschnitt positionieren
 
-Du kannst je nach Auswahl unterschiedliche Bereiche verschieben und um die Y-Achse drehen:
+Klappe den Zaun und den gewünschten Abschnitt im Toolkit-Baum auf. Mit **Jump to** und **Jump Fence Points** springt der Editor bei Auswahl eines Kontrollpunkts zu dessen Position. Je nach Auswahl kannst Du einen ganzen Zaun, einen Abschnitt oder einen Punkt bearbeiten.
 
 | Auswahl | Wirkung |
 |---|---|
@@ -30,6 +29,10 @@ Skalierung und X-/Z-Neigungen sind nicht zulässig und werden zurückgesetzt. St
 
 Die Vorschaugeometrie aktualisiert sich nach einem stabilen Transform automatisch. Mit **Update Fence Preview** kannst Du die Übernahme der aktuellen Punktpositionen ausdrücklich auslösen. Die XML bleibt dabei unverändert.
 
+![Bearbeitung eines Fencepoints innerhalb eines Zaunabschnitts.](../images/05FencePointSelection.jpg)
+
+*Bearbeitung eines Fencepoints innerhalb eines Zaunabschnitts.*
+
 ## Segmente und Abschnitte bearbeiten
 
 | Aktion | Verwendung |
@@ -40,7 +43,7 @@ Die Vorschaugeometrie aktualisiert sich nach einem stabilen Transform automatisc
 | **Open/Close Fence at Point** | Öffnet eine geschlossene Serie an einem Joint zunächst nur in der Vorschau oder schliesst eine unveränderte temporäre Öffnung wieder. |
 | **Delete Segment at Point** | Löscht oder verschmilzt das eindeutig ausgewählte Segment, Gate oder den vollständigen Abschnitt. Liegt am verbleibenden Rand ein Gate, wird dessen starre Einheit mitsamt einer eindeutigen inneren Verbindung verschoben und danach als vollständiges `gate_###` ausgewählt. |
 
-Vor strukturellen Änderungen speichert das Toolkit vorhandene Änderungen desselben Zauns automatisch über den gesicherten XML-Pfad.
+Einfügen, Umkehren und partielles Löschen sichern nötige offene Änderungen desselben Zauns vor der Strukturaktion. **Open/Close Fence at Point** bearbeitet die temporäre Öffnung zunächst in der Vorschau. Nach dem Öffnen kannst Du die beiden Enden auseinanderziehen und anschliessend speichern.
 
 ## Gate einfügen
 
@@ -48,12 +51,22 @@ Vor strukturellen Änderungen speichert das Toolkit vorhandene Änderungen desse
 2. Wähle **Insert Gate at Point**.
 3. Warte, bis der Fortschrittsdialog die für diesen Zaun kompatiblen Gate-Quellen geladen hat.
 4. Wähle ein Gate aus dem angebotenen Katalog.
-5. Kontrolliere Breite, Herkunft und Vorschau des Gates.
+5. Prüfe Breite und Herkunft in der Liste. Ist ein Storebild vorhanden, wird es im GE-Ansichtsfenster angezeigt.
 6. Bestätige mit **Insert**.
 
 Das Segment muss mindestens so lang wie die feste Gate-Breite sein. Ein Gate des aktuellen Fence-Designs wird direkt eingefügt. Ein fremdes Gate wird als eigenes Einsegment-Fence-Placeable angelegt; benötigte Mod-Abhängigkeiten werden ergänzt. Stallzäune bieten nur Gates ihrer eigenen Fence-Definition an.
 
 Nach erfolgreichem Einfügen wird `gate_###` im Toolkit-Baum und im Scenegraph ausgewählt.
+
+![Auswahl eines Gates für den markierten Fencepoint.](../images/04GateCatalog.jpg)
+
+*Auswahl eines Gates für den markierten Fencepoint.*
+
+![Eingefügtes Gate im Toolkit-Baum und im Scenegraph](../images/15InsertedGate.jpg)
+
+## Stallzaun bearbeiten
+
+Klappe den Stall im Toolkit-Baum auf und wähle einen freigegebenen Zaunpunkt oder ein vollständiges Gate. Randpunkte, die an die Stallgeometrie gebunden sind, erscheinen als `[LOCKED]`. Der Gate-Katalog bietet für Stallzäune nur Gates der aktuellen Zaun-Definition an. Verschiebst oder drehst Du den Stall als Ganzes, folgt ihm die Zaunvorschau. Bei einem echten Preplaced-Stall speicherst Du die Position des Stalls in der Map-I3D und die freigegebenen Zaunpunktänderungen über das Toolkit.
 
 ## Abschnitte verbinden und schliessen
 
@@ -69,7 +82,7 @@ Speichere andere offene Placeable-, Metadaten- oder unabhängige Fence-Änderung
 
 1. Kontrolliere die sichtbare Zaungeometrie.
 2. Verwende bei Bedarf **Update Fence Preview**.
-3. Wähle **Save Selected Changes** für den ausgewählten Zaun oder Abschnitt.
+3. Wähle **Save Selected Changes**. Ein ausgewählter Abschnitt oder Fencepoint bestimmt den zugehörigen Zaun für den Speichervorgang.
 4. Verwende **Save All Changes**, wenn mehrere Zäune bearbeitet wurden.
 5. Kontrolliere Statuszeile, GE-Konsole und Git-Diff.
 
@@ -80,15 +93,3 @@ Speichere andere offene Placeable-, Metadaten- oder unabhängige Fence-Änderung
 - Stallzaun-Terrainanpassung allein erzeugt keine XML-Änderung.
 - Andere Vorschauen und deren ungespeicherte Änderungen bleiben bei gezielten Strukturaktionen erhalten.
 - Das letzte Element eines normalen temporären Fence-Placeables kann dessen vollständige Löschung auslösen; echte Preplaced- und Stall-Placeables werden dadurch nicht automatisch vollständig gelöscht.
-
-<!-- SCREENSHOT
-Datei: ../images/WorkflowEditFencePoints.png
-Motiv: Geöffneter Zaunabschnitt im Toolkit-Baum mit ausgewähltem normalem Fencepoint und sichtbarem Transform-Gizmo in der 3D-Ansicht.
-Bildunterschrift: Bearbeitung eines Fencepoints innerhalb eines Zaunabschnitts.
--->
-
-<!-- SCREENSHOT
-Datei: ../images/WorkflowInsertFenceGate.png
-Motiv: Gate-Auswahldialog mit Textzeilen und Storebildvorschau; keine künstliche Fehler- oder LOCKED-Konstellation verwenden.
-Bildunterschrift: Auswahl eines Gates für den markierten Fencepoint.
--->

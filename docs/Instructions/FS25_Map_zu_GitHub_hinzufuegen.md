@@ -4,6 +4,15 @@ Diese Anleitung beschreibt, wie eine bereits vorhandene Farming-Simulator-25-Map
 
 Die empfohlene Projektstruktur basiert auf einem separaten Projektordner mit einem Unterordner `mod`, der ausschließlich den später auslieferbaren Mod-Inhalt enthält.
 
+## Kurzcheckliste
+
+- [ ] Projektstruktur anlegen und die Map so nach `mod/` kopieren, dass `mod/modDesc.xml` existiert.
+- [ ] Ein leeres GitHub-Repository erstellen und lokal im Projektordner Git auf `main` initialisieren.
+- [ ] Git LFS einrichten und `.gitattributes` sowie `.gitignore` vor dem ersten `git add` anlegen.
+- [ ] Die vorgemerkten Dateien mit `git status` und die LFS-Dateien mit `git lfs ls-files` prüfen.
+- [ ] Den ersten Commit erstellen, `origin` hinzufügen und den Remote mit `git remote -v` prüfen.
+- [ ] `main` hochladen, das GitHub-Repository kontrollieren und einen kleinen Test-Commit durchführen.
+
 ## 1. Zielstruktur festlegen
 
 Beispiel:

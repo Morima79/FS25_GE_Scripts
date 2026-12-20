@@ -1,6 +1,6 @@
-# Hilfs-PowerShell Skripte fürs mapping
+# PowerShell-Helfer für FS25
 
-## Mod Zips entpacken
+## Mod-ZIPs entpacken
 
 Skript: `PowerShell/Helpers/Expand-FS25ModArchives.ps1`
 
@@ -22,7 +22,7 @@ Beispiel:
   -ExcludeVehicleMods
 ```
 
-### Map-ZIP mit Abhängigkeiten entpacken
+## Map-ZIP mit Abhängigkeiten entpacken
 
 Skript: `PowerShell/Helpers/Expand-FS25MapWithDependencies.ps1`
 
@@ -57,9 +57,24 @@ Beispiel:
   -OutputFolderPath 'D:\FS25\modsExtracted'
 ```
 
-## Convert Textures
+## Texturen konvertieren
 
-Beschreibung des Skripts `PowerShell/Helpers/Convert-FS25Textures.ps1`
+[Convert-FS25Textures.ps1](../Helpers/Convert-FS25Textures.ps1) konvertiert PNG-Dateien mit einer gemeinsamen GIM-Vorlage und dem GIANTS Texture Tool in DDS-Dateien. Die relative Verzeichnisstruktur bleibt erhalten.
+
+- `-SourceFolderPath` wählt den PNG-Quellordner.
+- `-GimFilePath` wählt die GIM-Vorlage.
+- `-OutputFolderPath` wählt den DDS-Zielordner.
+- `-TextureToolPath` gibt die ausführbare Datei des GIANTS Texture Tool an.
+- `-Recurse` bezieht Unterordner ein. Mit `-Force` werden bereits vorhandene DDS-Dateien ersetzt.
+
+```powershell
+& '.\PowerShell\Helpers\Convert-FS25Textures.ps1' `
+  -SourceFolderPath 'D:\FS25\textures\source' `
+  -GimFilePath 'D:\FS25\textures\template.gim' `
+  -OutputFolderPath 'D:\FS25\textures\dds' `
+  -TextureToolPath 'D:\FS25\Tools\textureTool.exe' `
+  -Recurse
+```
 
 ## Invoke Test Runner
 
@@ -73,17 +88,22 @@ $env:FS25_GAME_PATH = 'D:\Games\Farming Simulator 25'
 & '.\PowerShell\Commands\Invoke-FS25TestRunner.ps1' -ModFolderPath 'D:\FS25\Projects\FS25_ExampleMap\mod'
 ```
 
-## Mod Zip Datei erstellen
+## Mod-ZIP erstellen
 
 Skript: `PowerShell/Helpers/New-FS25ModPackage.ps1`
 
 Das Skript erstellt aus einem FS25-`mod`-Ordner ein ZIP-Paket und optional eine
-SHA-256-Datei. Mit `-Force` werden vorhandene Ausgabedateien erst ersetzt,
-nachdem das neue ZIP vollständig erstellt wurde. Ein Fehler beim Lesen oder
-Packen lässt das bisherige Paket und dessen Prüfsumme unverändert. Wird nach
-einem früheren Prüfsummenlauf bewusst ohne `-CreateChecksum` neu paketiert,
-wird die dadurch veraltete Prüfsumme erst nach erfolgreichem ZIP-Austausch
-entfernt.
+SHA-256-Datei. Es erstellt das ZIP und die optionale Prüfsumme zuerst unter
+temporären Namen. Mit `-Force` ersetzt es danach zuerst das ZIP und dann die
+Prüfsummendatei. Wird ohne `-CreateChecksum` neu paketiert, entfernt das
+Skript eine frühere Prüfsummendatei erst nach dem ZIP-Austausch.
+
+```powershell
+& '.\PowerShell\Helpers\New-FS25ModPackage.ps1' `
+  -ModFolderPath 'D:\FS25\Projects\FS25_ExampleMap\mod' `
+  -OutputFolderPath 'D:\FS25\Projects\FS25_ExampleMap\build' `
+  -CreateChecksum
+```
 
 ## ModPlaceableToolkit-Prefab erstellen
 
@@ -91,7 +111,15 @@ Skript: `PowerShell/Helpers/New-ModPlaceableToolkitPrefab.ps1`
 
 Der Prefab-Helfer validiert `prefabDesc.xml`, die vom Hauptskript geladenen
 Module und die vollständige Release-Allowlist. Anschliessend vergleicht er die
-Dateigrössen und SHA-256-Inhalte im temporären ZIP mit den Quelldateien. Erst
-nach erfolgreicher Verifikation werden ein vorhandenes ZIP und die optionale
-Prüfsumme atomar ersetzt. Bei einem Fehler bleiben die bisherigen Artefakte
-erhalten.
+Dateigrössen und SHA-256-Hashes im erneut geöffneten temporären ZIP mit
+den Quelldateien. Nach dieser Verifikation werden das ZIP und die optionale
+Prüfsummendatei nacheinander ausgetauscht.
+
+```powershell
+& '.\PowerShell\Helpers\New-ModPlaceableToolkitPrefab.ps1' `
+  -OutputPath 'D:\Releases\FS25_GEScript_ModPlaceableToolkit_prefab.zip' `
+  -CreateChecksum
+```
+
+Beide Pakethelfer tauschen vorhandene Ausgabedateien einzeln atomar aus.
+Scheitert der zweite Austausch, kann das neue ZIP bereits am Ziel liegen.

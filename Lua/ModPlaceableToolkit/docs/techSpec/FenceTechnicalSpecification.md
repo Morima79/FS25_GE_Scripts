@@ -1,10 +1,10 @@
 # Technische Spezifikation – Zaunbearbeitung
 
-Stand: 2026-08-30
+Stand der Quellprüfung 2026-12-20 auf `5575265`
 
 Diese Spezifikation beschreibt das verbindliche Modell für normale `newFence`-Zäune und `husbandryFence`-Stallzäune. Allgemeine Toolkit-Architektur und XML-Transaktionen stehen in [TechnicalSpecification.md](TechnicalSpecification.md); aktuelle Schutzregeln und bewusste Grenzen in [Restrictions.md](Restrictions.md).
 
-Die Implementierung mit gerichteten Serien, eigenen Preview-Roots, getrennten Berührungs- und Verzweigungspunkten, serienbegrenzter Bewegung, geschlossenen Abschnitten und starren Gates ist im realen GIANTS Editor abgenommen. Der Referenzlauf vom 2026-08-26 endete mit `41 bestanden, 0 fehlgeschlagen, 0 übersprungen`.
+Die [Release-Abnahme T77–T87](Archive/ManualTestChecklist_T77-T87.md) dokumentiert die GE-Prüfungen für 1.0.0. Die Migration vom früheren Punktmodell und die GE-Zwischenstände aus August 2026 stehen in der [Zaunmodell-Historie](Archive/FenceModelHistory.md).
 
 Räumliche Übereinstimmung ist nur ein Kandidat für eine Verbindung. Erst eine reziprok eindeutige gerichtete Beziehung `end → start` begründet einen gemeinsamen logischen Joint.
 
@@ -266,7 +266,9 @@ Darstellungsregeln:
 - rechteckige Debug-Umrandungen mit unterschiedlichen Breiten, Höhen und einem kleinen seitlichen Versatz halten vollständig deckungsgleiche Abschnitte gleichzeitig sichtbar,
 - die GE-Auswahlfarbe muss sich klar von allen normalen Darstellungsfarben unterscheiden.
 
-Die Farbe kennzeichnet die Zaunabschnittszugehörigkeit, verändert aber weder Auswahl noch Topologie.
+Die Farbe kennzeichnet die Zaunabschnittszugehörigkeit. Auswahl und Topologie bleiben erhalten.
+
+`MPTFencePreview` berechnet die transformierten Segmentendpunkte einmal pro Zeichenvorgang. Segmentdarstellung und Überlappungsprüfung verwenden dieselben Weltkoordinaten vor der Terrainprojektion. Für Segmente verschiedener Zaunzüge grenzt die Vorschau Kandidaten anhand erweiterter X-, Y- und Z-Segmentgrenzen ein. Die genaue Prüfung verwendet weiterhin 0,01 m Abstandstoleranz. Treffer werden in der ursprünglichen Segmentreihenfolge gezeichnet.
 
 ## Automatisches Zusammenführen kompatibler Zaunzüge
 
@@ -315,6 +317,8 @@ Nicht zulässige Skalierungen, X-/Z-Neigungen, Gate-Breitenänderungen oder gesp
 
 ## Strukturaktionen
 
+Die Zaunaktionen verwenden den gemeinsamen Vorschau-Neuaufbau. Die jeweilige Aktion stellt ihre Auswahl wieder her und wickelt eigene Änderungen bei einem Fehler zurück. Segment- und Gate-Editor kopieren vollständige XML-Teilbäume über `MPTXmlTransaction.copyXmlElement`.
+
 Alle Strukturaktionen bleiben auf den ausgewählten normalen Zaunabschnitt und seine eindeutig zugeordneten XML-Seiten begrenzt. Räumlich deckungsgleiche Punkte anderer Abschnitte bleiben unverändert. Bereits vorhandene Änderungen desselben Zauns werden vor Einfügen, Umkehren oder partiellem Löschen automatisch über den atomaren Backup-Pfad gespeichert.
 
 - `Insert New Fence Section` erzeugt einen unabhängigen Abschnitt mit einem Einzelsegment in der Panel-Länge der aktuellen Fence-XML am Kamera-/Terrain-Spawnpunkt und selektiert dessen fachlichen Endpunkt. Eine zufällig deckungsgleiche Startlage verbindet ihn nicht automatisch.
@@ -357,24 +361,6 @@ Erwartetes Modell:
 
 Treffen drei normale Zaunabschnittseiten an derselben Position zusammen und ist keine eindeutige gegenseitige `end → start`-Zuordnung möglich, bleiben alle beteiligten Grenzpunkte getrennt und bewegbar. Sie werden nicht als ein gemeinsamer gesperrter Punkt dargestellt.
 
-## Migration vom bisherigen Punktmodell
-
-Folgende bereits begonnene Arbeiten bleiben fachlich verwendbar:
-
-- Erkennung und farbliche Darstellung überlagerter Abschnitte,
-- unterschiedliche Umrandungsbreiten für deckungsgleiche Geometrie,
-- stabilisierte Auswahl eines neu aufgebauten Gates,
-- Gate-Schutz für Breite, Skalierung und X-/Z-Neigung,
-- atomare XML-Transaktionen und exakte Konfliktprüfung.
-
-Folgende Ansätze werden durch dieses Modell ersetzt:
-
-- ein gemeinsamer Kontrollpunkt für `start/start`,
-- ein gemeinsamer Kontrollpunkt für `end/end`,
-- vollständige Sperre aller Seiten einer echten Dreiweg-Verzweigung,
-- atomare Mehrseiten-Speicherung über Zaunabschnittgrenzen hinweg,
-- die Annahme, dass ein räumlicher Cluster genau einem logischen Punkt entspricht.
-
 ## Abnahmekriterien
 
 ### Synthetische Tests
@@ -403,9 +389,7 @@ Folgende Ansätze werden durch dieses Modell ersetzt:
 - Die Farbdarstellung verwendet kein Gelb und zeigt deckungsgleiche Abschnitte unterscheidbar.
 - `Save Selected Changes`, `Save All Changes`, `Reload XML Data` und Map-Save verändern keine unbeteiligten Zaunzüge.
 - Der Test erfolgt nach einem vollständigen Toolkit- oder GE-Neustart; `Reload XML Data` allein gilt nicht als Lua-Neustart.
-- Die Fence-Placeable-Zusammenführung wird gemäss T79 zusätzlich mit `Save Selected Changes`, `Save All Changes`, XML-Diff, Auswahlwiederherstellung und einem Negativfall mit anderem Fence-Design geprüft.
-- Am 2026-08-27 bestätigte ein erster realer `Save Selected Changes`-Fall nach vollständigem GE-Neustart den Merge von sechs und einem Segment zu sieben Segmenten, den Erhalt der Zielidentität, das Entfernen des Quell-Eintrags und die Auswahlwiederherstellung am neuen Joint; der Smoke-Test endete mit `42/0/0`. Gleichstand, `Save All Changes`, Negativ- und Gate-Randfälle bleiben offen.
-
+- Die Fence-Placeable-Zusammenführung wird gemäss [T79](Archive/ManualTestChecklist_T77-T87.md#t79--zwei-passende-fence-placeables-zusammenführen) zusätzlich mit `Save Selected Changes`, `Save All Changes`, XML-Diff, Auswahlwiederherstellung und einem Negativfall mit anderem Fence-Design geprüft.
 
 ## Bewusste Erweiterungspunkte
 

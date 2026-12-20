@@ -6,6 +6,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Docs:** Completed the quick start and fence workflows with GIANTS Editor screenshots covering setup, editing, validation and troubleshooting.
+- **Docs:** Updated the technical and user references, archived the release 1.0.0 test record, and added an active GE gate-selection regression check.
 - **Changed:** Fence previews transform each segment’s endpoints once for both segment drawing and overlap checks.
 - **Changed:** Fence previews use segment bounds to skip unrelated overlap checks while preserving the existing overlap tolerance and outline order.
 - **Changed:** Husbandry-fence previews share one runtime-key implementation across selection, remapping and cleanup.
@@ -16,6 +18,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Docs:** Schnellstart und Zaun-Workflows fertiggestellt und die Benutzerhilfe mit Aufnahmen aus dem GIANTS Editor ergänzt.
+- **Docs:** Technische Spezifikation und Benutzerreferenz abgeglichen, die Abnahme von Release 1.0.0 archiviert und einen aktiven GE-Regressionstest für die Gate-Auswahl ergänzt.
 - **Changed:** Die Zaunvorschau transformiert die Segmentendpunkte einmal für die Darstellung und die Überlappungsprüfung.
 - **Changed:** Die Zaunvorschau grenzt Überlappungsprüfungen anhand der Segmentgrenzen ein. Die bisherige Toleranz und Zeichenreihenfolge bleiben erhalten.
 - **Changed:** Stallzaun-Vorschauen verwenden bei Auswahl, Neuzuordnung und Bereinigung dieselbe Laufzeitschlüssel-Logik.

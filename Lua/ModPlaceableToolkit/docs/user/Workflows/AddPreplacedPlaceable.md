@@ -60,8 +60,8 @@ Kontrolliere nach dem Vorgang:
 - Die Map wurde gespeichert.
 - Nach erneutem Öffnen der Map wird das Objekt erkannt und nicht dupliziert.
 
-<!-- SCREENSHOT
-Datei: ../images/WorkflowAddPreplacedPlaceable.png
-Motiv: Parent-Bestätigungsdialog oder neu erstelltes preplaced-Objekt unter der gewählten Transformgroup; die identische Auswahl soll im Toolkit-Baum sichtbar sein.
-Bildunterschrift: Echtes Preplaced-Placeable unter dem ausgewählten Scenegraph-Parent.
--->
+![GE bestätigt die gewählte Transformgroup als Parent](../images/13ConfirmPreplacedParent.jpg)
+
+![Neue Silo-Referenz unter preplacedPlaceables und zugehöriger PREPLACED-Eintrag im Toolkit-Baum.](../images/14AddedPreplaced.jpg)
+
+*Neue Silo-Referenz unter preplacedPlaceables und zugehöriger PREPLACED-Eintrag im Toolkit-Baum.*

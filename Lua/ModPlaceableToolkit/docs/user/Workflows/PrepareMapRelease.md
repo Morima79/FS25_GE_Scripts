@@ -53,8 +53,6 @@ Echte `preplaced_*`-Objekte werden durch **Clear All Previews** nicht gelöscht.
 - [ ] Git-Diff geprüft
 - [ ] Map im Spiel getestet
 
-<!-- SCREENSHOT
-Datei: ../images/WorkflowPrepareMapRelease.png
-Motiv: Toolkit nach Clear All Previews mit leerem temporärem Preview-Bereich und erfolgreicher abschliessender Statusmeldung oder Validierung.
-Bildunterschrift: Bereinigter Toolkit-Stand vor dem Speichern und Veröffentlichen der Map.
--->
+![Nach dem Entfernen der temporären Vorschauen meldet Validate Data 0 Fehler und 0 Warnungen.](../images/16ClearedPreviews.jpg)
+
+*Nach dem Entfernen der temporären Vorschauen meldet Validate Data 0 Fehler und 0 Warnungen.*

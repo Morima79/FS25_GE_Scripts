@@ -1,5 +1,7 @@
 # FS25-Map zu GitHub hinzufügen – Checkliste
 
+> Archivierte Fassung. Die aktuelle Kurzcheckliste steht im [Map-Leitfaden](../FS25_Map_zu_GitHub_hinzufuegen.md#kurzcheckliste).
+
 - [ ] Projektordner anlegen, z. B.:
 
   ```text

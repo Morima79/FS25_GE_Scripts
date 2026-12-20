@@ -107,18 +107,7 @@ Eine Benutzerfehlermeldung nennt zuerst den konkreten Auslöser und danach nach 
 
 Stallzaun- und Gate-Schutzregeln wurden bei dieser Inventur nicht gelockert. Ihre gültigen Bearbeitungen sind bereits an atomare Speicherpfade gebunden; neue Ausnahmen benötigen weiterhin einen eigenen realen GE-Nachweis.
 
-## Bewusst entfernte Einschränkungen
-
-- Zulässige offene Änderungen blockieren `Insert Segment`, `Insert Gate`, `Insert New Fence Section` und `Reverse Fence Section` nicht mehr pauschal. Der betroffene Fence wird zuerst atomar gespeichert und die Auswahl über stabile Segmentseiten beziehungsweise den Serienschlüssel wiederhergestellt.
-- Das unmittelbar zu löschende Zaunelement wird nicht mehr vorsorglich gespeichert. Andere offene Änderungen desselben Placeables bleiben über den partiellen Speicher- und Neuaufbaupfad geschützt.
-- Das letzte Segment eines normalen temporären Fence-Placeables wird nicht mehr als unlöschbar gemeldet; die Aktion löscht stattdessen das vollständige Fence-Placeable atomar. Stallzäune und echte Preplaced-Placeables bleiben von dieser Ausnahme ausgeschlossen.
-- Ein Zaunabschnitt mit Gate kann umgekehrt werden, weil Start und Ende jedes vollständigen Segment-Teilbaums atomar getauscht werden.
-- Die Verbindung ist nicht mehr auf unterschiedliche Zaunserien beschränkt.
-- Der Höhenunterschied Y zählt nicht mehr zur 0,5-m-Verbindungstoleranz.
-- Das Einschnappen wird nicht mehr erst beim Speichern sichtbar, sondern bereits durch die automatische Vorschauaktualisierung.
-- Eine temporär geöffnete, unveränderte Stelle kann ausdrücklich wieder geschlossen werden.
-
-Die aktuelle Quellprüfung fand keine weitere Sperre, deren Schutzgrund durch die vorhandenen atomaren Speicher-, Identitäts- oder Wiederherstellungspfade entfallen ist. Insbesondere bleiben die Parent-, Preplaced-, Stallzaun-, Gate-, Mehrdeutigkeits- und Quelldatenregeln auf den jeweils gefährlichen Fall begrenzt.
+Frühere aufgehobene Einschränkungen sind in der [Zaunmodell-Historie](Archive/FenceModelHistory.md#aufgehobene-einschränkungen) dokumentiert.
 
 ## Weiterhin offene Vereinfachungen
 
@@ -134,4 +123,3 @@ Diese Punkte sind fehlende Erweiterungen und keine pauschalen Sperren eines bere
 Die Inventur wurde gegen alle Produktionsmodule unter `MPTModules`, die sichtbaren Aktionen in `ModPlaceableToolkit.lua`, die technischen Spezifikationen und die registrierten Smoke-Tests in `Lua/Testing/Test.lua` abgeglichen. Der Test `Restriction messages name the recovery path` prüft exemplarisch die Rückweg-Hinweise für Mod-Quellen, ID-Kollisionen, Gate-Kontext, Gate-Joints, nicht passende Zaunränder und die Savegame-Quelle.
 
 Statische Prüfungen belegen Meldungstexte und Guard-Zweige. Das tatsächliche Verhalten von Auswahl, automatischem Reset, Dialogen und atomarem Schreiben bleibt getrennt im GIANTS Editor zu prüfen; `Reload XML Data` ersetzt nach Lua-Änderungen keinen vollständigen Toolkit- oder GE-Neustart.
-

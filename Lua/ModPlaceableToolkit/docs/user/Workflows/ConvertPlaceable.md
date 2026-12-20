@@ -54,8 +54,6 @@ Bei einem Stall wird dessen `husbandryFence` nach der Konvertierung unter dem ne
 
 > Ohne Speichern der Map-I3D geht das neu erstellte Preplaced-Objekt verloren, obwohl die `placeables.xml` bereits konvertiert wurde.
 
-<!-- SCREENSHOT
-Datei: ../images/WorkflowConvertPlaceable.png
-Motiv: Konvertiertes preplaced-Objekt unter preplacedPlaceables im Scenegraph und der zugehörige PREPLACED-Eintrag im Toolkit-Baum.
-Bildunterschrift: Ergebnis einer erfolgreichen Konvertierung in ein echtes Preplaced-Placeable.
--->
+![Konvertiertes Warehouse als Preplaced-Objekt im Scenegraph und im Toolkit-Baum.](../images/10ConvertedPlaceable.jpg)
+
+*Konvertiertes Warehouse als Preplaced-Objekt im Scenegraph und im Toolkit-Baum.*

@@ -16,11 +16,9 @@ Der Name der aktuell geöffneten Map wird oben links fett angezeigt. Dies hilft 
 
 Die Fensterposition, Fenstergrösse und der aktive Aktionsreiter werden mapbezogen gespeichert. Beim nächsten Start für dieselbe Map stellt das Toolkit diese Einstellungen wieder her.
 
-<!-- SCREENSHOT
-Datei: images/UserInterfaceOverview.png
-Motiv: Vollständiges Toolkit-Fenster nach abgeschlossenem Startladen; Reiter Placeables aktiv. Mapname, Data-/Save-Gruppen, die drei Pfadzeilen, Sources, Placeable-Baum und Statuszeile müssen sichtbar sein.
-Bildunterschrift: Hauptfenster des ModPlaceableToolkits mit aktivem Reiter Placeables.
--->
+![Hauptfenster des ModPlaceableToolkits mit aktivem Reiter Placeables.](images/01ToolkitOverview.jpg)
+
+*Hauptfenster des ModPlaceableToolkits mit aktivem Reiter Placeables.*
 
 ## Pfadeinstellungen
 
@@ -109,11 +107,7 @@ Die Hintergrundfarben unterstützen die schnelle Orientierung:
 
 Bei einem geladenen normalen Zaun ist bereits der Root-Eintrag hellbraun. Bei einem Stall bleibt der Placeable-Root grün; dessen Zaun-Untergruppe und Zaunelemente sind hellbraun.
 
-<!-- SCREENSHOT
-Datei: images/PlaceableTreeAndFence.png
-Motiv: Ausschnitt aus Sources und Placeable-Baum mit regulär geladenen Placeables sowie einem geöffneten normalen Zaun. Mindestens ein Zaunabschnitt und mehrere normale Fencepoints sollen sichtbar sein; ein Gate nur, wenn es im gewählten Beispiel ohnehin vorhanden ist. Für den Screenshot keine Fehler- oder [LOCKED]-Konstellation künstlich erzeugen.
-Bildunterschrift: Quellenfilter und aufgeklappte Zaunstruktur im Placeable-Baum.
--->
+Das [Beispiel im Reiter Fence](#reiter-fence) zeigt den Filter **Fences** und einen aufgeklappten Zaunabschnitt mit Gates und Kontrollpunkten.
 
 ## Auswahl und Scenegraph-Synchronisierung
 
@@ -143,11 +137,9 @@ Die Checkbox **Jump Fence Points** erweitert die Kameranavigation auf:
 
 Sie wirkt nur zusammen mit **Jump to**. Die Auswahl und Scenegraph-Synchronisierung funktionieren unabhängig von beiden Checkboxen.
 
-<!-- SCREENSHOT
-Datei: images/ScenegraphSelectionSync.png
-Motiv: GIANTS Editor mit gleichzeitig sichtbarem Toolkit und Scenegraph. Dasselbe Gate oder derselbe Fencepoint soll in beiden Ansichten ausgewählt sein; Jump to und Jump Fence Points sind aktiviert.
-Bildunterschrift: Synchronisierte Auswahl zwischen Toolkit-Baum und Scenegraph.
--->
+![Synchronisierte Auswahl zwischen Toolkit-Baum und Scenegraph.](images/05FencePointSelection.jpg)
+
+*Synchronisierte Auswahl zwischen Toolkit-Baum und Scenegraph.*
 
 ## Dauerhaft verfügbare Aktionen
 
@@ -210,13 +202,11 @@ Der Reiter **Fence** enthält alle strukturellen Zaunaktionen. Die meisten Aktio
 | **Open/Close Fence at Point** | Öffnet einen geschlossenen Zaunabschnitt am ausgewählten Punkt oder schliesst eine zuvor geöffnete Stelle wieder. |
 | **Delete Segment at Point** | Löscht das Segment am ausgewählten Punkt beziehungsweise das eindeutig ausgewählte Zaunelement. |
 
-**Delete Segment at Point** ist als Warnaktion farblich abgesetzt. Strukturänderungen erstellen ein XML-Backup und bauen möglichst nur den betroffenen Zaun-Unterbaum neu auf.
+**Delete Segment at Point** ist als Warnaktion farblich abgesetzt. Schreibt eine Strukturaktion in die XML-Datei, erstellt das Toolkit zuerst ein Backup. `Open/Close Fence at Point` ändert eine temporäre Öffnung zunächst nur in der Vorschau. Der Ablauf steht unter [Zäune bearbeiten](Workflows/EditFences.md).
 
-<!-- SCREENSHOT
-Datei: images/FenceTab.png
-Motiv: Linke Seitenleiste mit aktivem Reiter Fence. Alle Aktionen von Insert New Fence bis Delete Segment at Point müssen vollständig lesbar sein; im Placeable-Baum ist ein Zaunabschnitt ausgewählt.
-Bildunterschrift: Aktionen für die strukturelle Bearbeitung eines ausgewählten Zauns.
--->
+![Aktionen für die strukturelle Bearbeitung eines ausgewählten Zauns.](images/03FenceTab.jpg)
+
+*Aktionen für die strukturelle Bearbeitung eines ausgewählten Zauns.*
 
 ## Reiter Advanced
 
@@ -245,11 +235,9 @@ Ein nicht vorhandenes Attribut ist nicht dasselbe wie ein explizit auf `false` g
 | **Debug Draw: Off/On** | Schaltet die grafische Diagnose für geladene Placeables und Zäune in der 3D-Ansicht um. |
 | **Reset Window Size** | Setzt Position und Grösse des Toolkit-Fensters auf die Standardwerte zurück. |
 
-<!-- SCREENSHOT
-Datei: images/AdvancedTab.png
-Motiv: Linke Seitenleiste mit aktivem Reiter Advanced. Optional Attribute, Value is true, Add / Update Attribute, Delete Attribute und alle Tools müssen sichtbar sein.
-Bildunterschrift: Optionale Attribute und Diagnosewerkzeuge im Reiter Advanced.
--->
+![Optionale Attribute und Diagnosewerkzeuge im Reiter Advanced.](images/02AdvancedTab.jpg)
+
+*Optionale Attribute und Diagnosewerkzeuge im Reiter Advanced.*
 
 ## Statuszeile und Meldungen
 

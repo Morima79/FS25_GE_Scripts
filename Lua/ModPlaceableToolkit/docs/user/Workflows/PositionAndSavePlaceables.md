@@ -57,8 +57,6 @@ Skalierung sowie X-/Z-Neigung sind für Zäune und Gates nicht zulässig und wer
 - Bei Preplaced-Objekten wurde zusätzlich die Map gespeichert.
 - Nach **Reload XML Data** erscheinen die gespeicherten Positionen wieder korrekt.
 
-<!-- SCREENSHOT
-Datei: ../images/WorkflowPositionAndSave.png
-Motiv: Ausgewählte normale Placeable-Vorschau mit Transform-Gizmo sowie sichtbare Save Selected Changes-Schaltfläche.
-Bildunterschrift: Positionieren einer temporären Vorschau vor dem Speichern in die placeables.xml.
--->
+![Ausgewählte temporäre Vorschau mit GE-Transform-Gizmo und Save Selected Changes.](../images/07PositionPlaceable.jpg)
+
+*Ausgewählte temporäre Vorschau mit GE-Transform-Gizmo und Save Selected Changes.*

@@ -62,8 +62,6 @@ Soll eine im Spiel gewählte Konfiguration übernommen werden, platziere das Pla
 - Die benötigte Mod-Abhängigkeit ist in der `modDesc.xml` vorhanden.
 - Das XML-Backup wurde im konfigurierten Backup-Ordner erstellt.
 
-<!-- SCREENSHOT
-Datei: ../images/WorkflowAddModPlaceable.png
-Motiv: Neu hinzugefügtes Mod-Placeable im Toolkit-Baum und die ausgewählte mptPreview-Vorschau im Scenegraph.
-Bildunterschrift: Neu hinzugefügtes Mod-Placeable mit temporärer Vorschau.
--->
+![Neu hinzugefügtes Mod-Placeable mit ausgewählter temporärer Vorschau.](../images/12AddedModPlaceable.jpg)
+
+*Neu hinzugefügtes Mod-Placeable mit ausgewählter temporärer Vorschau.*

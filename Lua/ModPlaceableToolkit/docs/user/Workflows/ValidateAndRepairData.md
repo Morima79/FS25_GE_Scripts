@@ -57,8 +57,6 @@ Es ergänzt fehlende Abhängigkeiten und entfernt Duplikate sowie die eigene Map
 4. Prüfe, ob die ursprüngliche Meldung verschwunden ist und keine neue Inkonsistenz entstanden ist.
 5. Kontrolliere XML, `modDesc.xml` und Map-I3D mit Git.
 
-<!-- SCREENSHOT
-Datei: ../images/WorkflowValidateData.png
-Motiv: Validierungsergebnis oder Reparaturdialog mit vollständig sichtbarer Fehlerart und Konsequenz; lange Pfade und uniqueId müssen lesbar bleiben.
-Bildunterschrift: Getrennte Validierung und bestätigungspflichtige Reparatur eines Preplaced-Eintrags.
--->
+![Getrennte Validierung und bestätigungspflichtige Reparatur eines Preplaced-Eintrags.](../images/06PreplacedRepair.jpg)
+
+*Getrennte Validierung und bestätigungspflichtige Reparatur eines Preplaced-Eintrags.*

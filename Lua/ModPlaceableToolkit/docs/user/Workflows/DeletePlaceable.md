@@ -40,8 +40,6 @@ Bei einem echten Preplaced-Placeable löscht das Toolkit zusätzlich den realen 
 
 > Ohne Speichern der Map kann ein gelöschtes Preplaced-Objekt nach erneutem Öffnen wieder im Scenegraph erscheinen, während sein XML-Eintrag bereits entfernt ist.
 
-<!-- SCREENSHOT
-Datei: ../images/WorkflowDeletePlaceable.png
-Motiv: Sicherheitsdialog Delete selected object mit sichtbarem Namen, uniqueId und XML-Index; keine sensiblen lokalen Pfade anzeigen.
-Bildunterschrift: Sicherheitsprüfung vor dem vollständigen Löschen eines Placeables.
--->
+![Löschbestätigung mit Name, UniqueId und XML-Eintrag.](../images/08DeleteConfirmation.jpg)
+
+*Löschbestätigung mit Name, UniqueId und XML-Eintrag.*
