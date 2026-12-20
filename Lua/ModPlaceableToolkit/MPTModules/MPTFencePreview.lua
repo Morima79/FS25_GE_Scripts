@@ -37,149 +37,163 @@ local function resolveFenceNodePath(nodeName, i3dMappings)
     return nil
 end
 
-local function readFenceData(xmlFilename, i3dMappings, classesOnly)
-    local xmlFile = XMLFile.load("mptFenceDefinition", xmlFilename)
-    if xmlFile == nil then
-        return nil, "Could not load fence XML: " .. tostring(xmlFilename)
-    end
-
-    local fenceData = {}
-    local segmentIndex = 0
-    local segmentKey = string.format("placeable.fence.segment(%d)", segmentIndex)
-    while xmlFile:hasProperty(segmentKey) do
-        local id = xmlFile:getString(segmentKey .. "#id")
-        local className = xmlFile:getString(segmentKey .. "#class") or "FenceSegment"
-        if not isBlank(id) then
-            if classesOnly then
-                fenceData[id] = {class = className}
-            elseif className == "FenceGate" then
-                local nodeName = xmlFile:getString(segmentKey .. ".gate#node")
-                fenceData[id] = {
-                    class = className,
-                    nodeName = nodeName,
-                    nodePath = resolveFenceNodePath(nodeName, i3dMappings),
-                    length = xmlFile:getFloat(segmentKey .. ".gate#length") or 2
-                }
-            else
-                local data = {
-                    class = "FenceSegment",
-                    poles = {},
-                    panels = {},
-                    maxScale = xmlFile:getFloat(segmentKey .. ".panels#maxScale") or 1.3
-                }
-
-                local poleIndex = 0
-                local poleKey = string.format("%s.poles.pole(%d)", segmentKey, poleIndex)
-                while xmlFile:hasProperty(poleKey) do
-                    local nodeName = xmlFile:getString(poleKey .. "#node")
-                    local nodePath = resolveFenceNodePath(nodeName, i3dMappings)
-                    if not isBlank(nodePath) then
-                        table.insert(data.poles, {nodeName = nodeName, nodePath = nodePath})
-                    end
-                    poleIndex = poleIndex + 1
-                    poleKey = string.format("%s.poles.pole(%d)", segmentKey, poleIndex)
-                end
-
-                local panelIndex = 0
-                local panelKey = string.format("%s.panels.panel(%d)", segmentKey, panelIndex)
-                while xmlFile:hasProperty(panelKey) do
-                    local nodeName = xmlFile:getString(panelKey .. "#node")
-                    local nodePath = resolveFenceNodePath(nodeName, i3dMappings)
-                    if not isBlank(nodePath) then
-                        table.insert(data.panels, {
-                            nodeName = nodeName,
-                            nodePath = nodePath,
-                            length = xmlFile:getFloat(panelKey .. "#length") or 2
-                        })
-                    end
-                    panelIndex = panelIndex + 1
-                    panelKey = string.format("%s.panels.panel(%d)", segmentKey, panelIndex)
-                end
-                fenceData[id] = data
-            end
-        end
-        segmentIndex = segmentIndex + 1
-        segmentKey = string.format("placeable.fence.segment(%d)", segmentIndex)
-    end
-
-    xmlFile:delete()
-    return fenceData, nil
-end
-
-MPTFencePreview.readFenceData = readFenceData
-
-local fenceDefinitions = {}
+local fenceDefinitions, catalogSegments = {}, {}
 local emptyMappings = {}
 
 function MPTFencePreview.clearFenceDefinitionCache()
-    fenceDefinitions = {}
+    fenceDefinitions, catalogSegments = {}, {}
 end
 
-local function getFenceDefinitionCache(xmlFilename)
-    local key = M79Utils.normalizeSlashes(xmlFilename)
-    local cached = fenceDefinitions[key]
-    if cached == nil then
-        cached = {geometry = setmetatable({}, {__mode = "k"})}
-        fenceDefinitions[key] = cached
+local function readParts(xmlId, root, panel)
+    local parts = {}
+    local index = 0
+    while true do
+        local key = string.format("%s(%d)", root, index)
+        if not hasXMLProperty(xmlId, key) then break end
+        local part = {nodeName = getXMLString(xmlId, key .. "#node")}
+        if panel then part.length = getXMLFloat(xmlId, key .. "#length") or 2 end
+        table.insert(parts, part)
+        index = index + 1
     end
-    return cached
+    return parts
 end
 
-local function getFenceData(xmlFilename, i3dMappings)
-    local cached = getFenceDefinitionCache(xmlFilename)
-    local mappings = i3dMappings or emptyMappings
-    if cached.geometry[mappings] ~= nil then return cached.geometry[mappings] end
-    local data, err = readFenceData(xmlFilename, mappings)
-    if data ~= nil then
-        cached.geometry[mappings] = data
-        if cached.classes == nil then
-            cached.classes = {}
-            for id, segment in pairs(data) do cached.classes[id] = {class = segment.class} end
+local function readDefinition(xmlId)
+    local definition = {segments = {}, classes = {}, geometry = setmetatable({}, {__mode = "k"})}
+    local index = 0
+    while true do
+        local key = string.format("placeable.fence.segment(%d)", index)
+        if not hasXMLProperty(xmlId, key) then break end
+        local id = getXMLString(xmlId, key .. "#id")
+        if not isBlank(id) then
+            local segment = {id = id, class = getXMLString(xmlId, key .. "#class") or "FenceSegment"}
+            if segment.class == "FenceGate" then
+                segment.nodeName = getXMLString(xmlId, key .. ".gate#node")
+                segment.length = getXMLFloat(xmlId, key .. ".gate#length")
+            else
+                segment.maxScale = getXMLFloat(xmlId, key .. ".panels#maxScale") or 1.3
+                segment.poles = readParts(xmlId, key .. ".poles.pole", false)
+                segment.panels = readParts(xmlId, key .. ".panels.panel", true)
+            end
+            table.insert(definition.segments, segment)
+            definition.classes[id] = {class = segment.class}
+        end
+        index = index + 1
+    end
+    return definition
+end
+
+-- Catalog scans already hold the raw XML. Parent overrides are resolved by
+-- XMLFile.load for rendering, so never substitute the raw child for that view.
+function MPTFencePreview.getCatalogSegments(filename, xmlId)
+    local key = M79Utils.normalizeSlashes(filename)
+    if catalogSegments[key] ~= nil then return catalogSegments[key] end
+    if xmlId == nil then
+        local handle = loadXMLFile("mptFenceCatalogSelection", filename)
+        if handle == nil or handle == 0 then return nil, "Could not inspect selected fence XML" end
+        local ok, result = pcall(MPTFencePreview.getCatalogSegments, filename, handle)
+        MPTXmlTransaction.closeXml(handle)
+        if not ok then return nil, tostring(result) end
+        return result
+    end
+    if not hasXMLProperty(xmlId, "placeable.fence.segment(0)") then return {} end
+    local definition
+    if hasXMLProperty(xmlId, "placeable.parentFile") then
+        definition = readDefinition(xmlId)
+    else
+        definition = fenceDefinitions[key] or readDefinition(xmlId)
+        fenceDefinitions[key] = definition
+    end
+    catalogSegments[key] = definition.segments
+    return definition.segments
+end
+
+local function getFenceDefinition(xmlFilename)
+    local key = M79Utils.normalizeSlashes(xmlFilename)
+    if fenceDefinitions[key] ~= nil then return fenceDefinitions[key] end
+    local xmlFile = XMLFile.load("mptFenceDefinition", xmlFilename)
+    if xmlFile == nil then return nil, "Could not load fence XML: " .. tostring(xmlFilename) end
+    local ok, definition = pcall(readDefinition, xmlFile.handle)
+    if ok and not xmlFile:hasProperty("placeable.parentFile") and catalogSegments[key] == nil then
+        catalogSegments[key] = definition.segments
+    end
+    xmlFile:delete()
+    if not ok then return nil, tostring(definition) end
+    fenceDefinitions[key] = definition
+    return definition
+end
+
+local function resolveParts(parts, mappings)
+    local result = {}
+    for _, part in ipairs(parts) do
+        local path = resolveFenceNodePath(part.nodeName, mappings)
+        if not isBlank(path) then
+            table.insert(result, {nodeName = part.nodeName, nodePath = path, length = part.length})
         end
     end
-    return data, err
+    return result
 end
 
-local function getFenceClasses(xmlFilename)
-    local cached = getFenceDefinitionCache(xmlFilename)
-    if cached.classes == nil then cached.classes = readFenceData(xmlFilename, nil, true) end
-    return cached.classes
+local function getFenceData(xmlFilename, i3dMappings, classesOnly)
+    local definition, err = getFenceDefinition(xmlFilename)
+    if definition == nil then return nil, err end
+    if classesOnly then return definition.classes end
+    local mappings = i3dMappings or emptyMappings
+    if definition.geometry[mappings] ~= nil then return definition.geometry[mappings] end
+    local data = {}
+    for _, segment in ipairs(definition.segments) do
+        if segment.class == "FenceGate" then
+            data[segment.id] = {
+                class = segment.class, nodeName = segment.nodeName, length = segment.length or 2,
+                nodePath = resolveFenceNodePath(segment.nodeName, mappings)
+            }
+        else
+            data[segment.id] = {
+                class = "FenceSegment", maxScale = segment.maxScale,
+                poles = resolveParts(segment.poles, mappings), panels = resolveParts(segment.panels, mappings)
+            }
+        end
+    end
+    definition.geometry[mappings] = data
+    return data
+end
+
+MPTFencePreview.readFenceData = getFenceData
+
+local function firstNormalSegment(segments, requestedSegmentId)
+    for _, segment in ipairs(segments) do
+        if segment.class ~= "FenceGate" and (isBlank(requestedSegmentId) or requestedSegmentId == segment.id) then
+            return segment
+        end
+    end
+end
+
+function MPTFencePreview.getCatalogSegmentId(filename, xmlId)
+    local segments, err = MPTFencePreview.getCatalogSegments(filename, xmlId)
+    if segments == nil then return nil, err end
+    local segment = firstNormalSegment(segments)
+    if segment == nil then return nil, "Fence definition has no normal segment" end
+    return segment.id
 end
 
 function MPTFencePreview.getSegmentInfo(xmlFilename, requestedSegmentId)
-    local xmlFile = XMLFile.load("mptFenceSegmentInfo", xmlFilename)
-    if xmlFile == nil then
-        return nil, "Could not load fence XML: " .. tostring(xmlFilename)
+    local definition, err = getFenceDefinition(xmlFilename)
+    if definition == nil then return nil, err end
+    local segment = firstNormalSegment(definition.segments, requestedSegmentId)
+    if segment ~= nil then
+        -- Editing uses the first XML panel even when its node cannot be displayed.
+        local panelLength = segment.panels[1] and segment.panels[1].length or 2
+        local maxScale = segment.maxScale
+        return {
+            id = segment.id,
+            panelLength = panelLength,
+            maxScale = maxScale,
+            minimumLength = maxScale > 0 and panelLength / maxScale or panelLength
+        }
     end
-    local result = nil
-    local index = 0
-    local key = string.format("placeable.fence.segment(%d)", index)
-    while xmlFile:hasProperty(key) do
-        local id = xmlFile:getString(key .. "#id")
-        local className = xmlFile:getString(key .. "#class") or "FenceSegment"
-        if not isBlank(id)
-            and className ~= "FenceGate"
-            and (isBlank(requestedSegmentId) or requestedSegmentId == id) then
-            local panelLength = xmlFile:getFloat(key .. ".panels.panel(0)#length") or 2
-            local maxScale = xmlFile:getFloat(key .. ".panels#maxScale") or 1.3
-            result = {
-                id = id,
-                panelLength = panelLength,
-                maxScale = maxScale,
-                minimumLength = maxScale > 0 and panelLength / maxScale or panelLength
-            }
-            break
-        end
-        index = index + 1
-        key = string.format("placeable.fence.segment(%d)", index)
-    end
-    xmlFile:delete()
-    if result == nil then
-        return nil, isBlank(requestedSegmentId)
-            and "Fence definition has no normal segment"
-            or "Fence definition has no normal segment with id '" .. tostring(requestedSegmentId) .. "'"
-    end
-    return result, nil
+    return nil, isBlank(requestedSegmentId)
+        and "Fence definition has no normal segment"
+        or "Fence definition has no normal segment with id '" .. tostring(requestedSegmentId) .. "'"
 end
 
 function MPTFencePreview.getDefaultSegmentInfo(xmlFilename)
@@ -969,7 +983,7 @@ function MPTFencePreview.getSegmentWriteOrder(segments, fenceXml)
         if keyedPositions[index] == nil then return sortedIndices end
     end
     if #sortedIndices < 2 then return sortedIndices end
-    local fenceData = not isBlank(fenceXml) and getFenceClasses(fenceXml) or {}
+    local fenceData = not isBlank(fenceXml) and getFenceData(fenceXml, nil, true) or {}
     local successor, predecessor = getDirectedSegmentLinks(segments, fenceData or {})
     local function positionLess(left, right)
         for axis, value in ipairs(keyedPositions[left]) do
@@ -1531,7 +1545,7 @@ function MPTFencePreview.preparePendingFencePlaceableJoins(toolkit, groups)
     end
 
     local mergePlans = {}
-    local usedEntries = {}
+    local contacts, contactCounts = {}, {}
     local processedEnds = {}
     local ambiguousCount = 0
     local translatedGateNodes = {}
@@ -1548,37 +1562,9 @@ function MPTFencePreview.preparePendingFencePlaceableJoins(toolkit, groups)
                     and not gateOverlapsPlaceable(endRecord, startRecord.entry)
                     and not gateOverlapsPlaceable(startRecord, endRecord.entry) then
                     processedEnds[endRecord.point] = true
-                    if usedEntries[endRecord.entry] or usedEntries[startRecord.entry] then
-                        ambiguousCount = ambiguousCount + 1
-                    else
-                        local snappedRecord = movedByPoint[endRecord.point] and endRecord
-                            or movedByPoint[startRecord.point] and startRecord
-                            or nil
-                        local targetPosition = snappedRecord == endRecord and startRecord.position or endRecord.position
-                        if snappedRecord ~= nil and applyFencePlaceableJoinPosition(
-                            snappedRecord,
-                            targetPosition,
-                            pendingGroupsByEntry,
-                            translatedGateNodes
-                        ) then
-                            usedEntries[endRecord.entry] = true
-                            usedEntries[startRecord.entry] = true
-                            local retainStart = shouldRetainStartPlaceable(endRecord.entry, startRecord.entry)
-                            local retainedRecord = retainStart and startRecord or endRecord
-                            local removedRecord = retainStart and endRecord or startRecord
-                            table.insert(mergePlans, {
-                                targetEntry = retainedRecord.entry,
-                                sourceEntry = removedRecord.entry,
-                                targetPoint = retainedRecord.point,
-                                sourcePoint = removedRecord.point,
-                                endPoint = endRecord.point,
-                                startPoint = startRecord.point,
-                                sourcePlacement = retainStart and "prepend" or "append",
-                                targetSegmentCount = #(retainedRecord.entry.fenceSegments or {}),
-                                sourceSegmentCount = #(removedRecord.entry.fenceSegments or {})
-                            })
-                        end
-                    end
+                    table.insert(contacts, {finish = endRecord, start = startRecord})
+                    contactCounts[endRecord.entry] = (contactCounts[endRecord.entry] or 0) + 1
+                    contactCounts[startRecord.entry] = (contactCounts[startRecord.entry] or 0) + 1
                 end
             else
                 ambiguousCount = ambiguousCount + 1
@@ -1588,6 +1574,40 @@ function MPTFencePreview.preparePendingFencePlaceableJoins(toolkit, groups)
         end
     end
 
+    -- Decide all contacts before snapping. A shared placeable cannot participate
+    -- in two edits, even if each endpoint has a unique reciprocal neighbour.
+    for _, contact in ipairs(contacts) do
+        local endRecord, startRecord = contact.finish, contact.start
+        if contactCounts[endRecord.entry] > 1 or contactCounts[startRecord.entry] > 1 then
+            ambiguousCount = ambiguousCount + 1
+        else
+            local snappedRecord = movedByPoint[endRecord.point] and endRecord
+                or movedByPoint[startRecord.point] and startRecord
+                or nil
+            local targetPosition = snappedRecord == endRecord and startRecord.position or endRecord.position
+            if snappedRecord ~= nil and applyFencePlaceableJoinPosition(
+                snappedRecord,
+                targetPosition,
+                pendingGroupsByEntry,
+                translatedGateNodes
+            ) then
+                local retainStart = shouldRetainStartPlaceable(endRecord.entry, startRecord.entry)
+                local retainedRecord = retainStart and startRecord or endRecord
+                local removedRecord = retainStart and endRecord or startRecord
+                table.insert(mergePlans, {
+                    targetEntry = retainedRecord.entry,
+                    sourceEntry = removedRecord.entry,
+                    targetPoint = retainedRecord.point,
+                    sourcePoint = removedRecord.point,
+                    endPoint = endRecord.point,
+                    startPoint = startRecord.point,
+                    sourcePlacement = retainStart and "prepend" or "append",
+                    targetSegmentCount = #(retainedRecord.entry.fenceSegments or {}),
+                    sourceSegmentCount = #(removedRecord.entry.fenceSegments or {})
+                })
+            end
+        end
+    end
     return mergePlans, ambiguousCount
 end
 
@@ -3767,22 +3787,26 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
             SERIES_JOIN_TOLERANCE
         ))
     end
-    local previewPlaceableMerges, previewPlaceableAmbiguousCount = MPTFencePreview.preparePendingFencePlaceableJoins(
-        toolkit,
-        {{entry = entry, auxiliary = options.auxiliary, points = previewJoinPoints}}
-    )
-    if #previewPlaceableMerges > 0 then
-        table.insert(warnings, string.format(
-            "Prepared automatic merge of %d matching fence placeable(s) when the fence is saved",
-            #previewPlaceableMerges
-        ))
-    end
-    if previewPlaceableAmbiguousCount > 0 then
-        table.insert(warnings, string.format(
-            "Skipped automatic fence-placeable snap for %d ambiguous moved boundary/boundaries within %.3f m horizontally",
-            previewPlaceableAmbiguousCount,
-            SERIES_JOIN_TOLERANCE
-        ))
+    local placeableJoinCount = 0
+    if not options.deferPlaceableJoins then
+        local previewPlaceableMerges, previewPlaceableAmbiguousCount = MPTFencePreview.preparePendingFencePlaceableJoins(
+            toolkit,
+            {{entry = entry, auxiliary = options.auxiliary, points = previewJoinPoints}}
+        )
+        if #previewPlaceableMerges > 0 then
+            table.insert(warnings, string.format(
+                "Prepared automatic merge of %d matching fence placeable(s) when the fence is saved",
+                #previewPlaceableMerges
+            ))
+        end
+        if previewPlaceableAmbiguousCount > 0 then
+            table.insert(warnings, string.format(
+                "Skipped automatic fence-placeable snap for %d ambiguous moved boundary/boundaries within %.3f m horizontally",
+                previewPlaceableAmbiguousCount,
+                SERIES_JOIN_TOLERANCE
+            ))
+        end
+        placeableJoinCount = #previewPlaceableMerges
     end
     local adjacentGateFills, adjacentGateFillError, adjacentGateRemovals = MPTFencePreview.preparePendingAdjacentGateFills(
         entry,
@@ -3804,7 +3828,7 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
             #adjacentGateRemovals
         ))
     end
-    local totalPreviewJoinedCount = previewJoinedCount + #previewPlaceableMerges
+    local totalPreviewJoinedCount = previewJoinedCount + placeableJoinCount
 
     local previewAnchor = getFenceAnchor(segments, getTerrainNode(), options.auxiliary, nil, points)
     if previewAnchor == nil then

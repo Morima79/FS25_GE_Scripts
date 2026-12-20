@@ -242,15 +242,13 @@ local function addFenceFile(result, seen, candidate, currentXml, catalogKind)
     local imageFilename = getImageFilename(storeData, candidate)
     local isCurrent = not isBlank(currentXml)
         and normalizedKey(candidate.resolvedFilename) == normalizedKey(currentXml)
-    local defaultSegmentId = nil
-    local segmentIndex = 0
-    while hasXMLProperty(xmlId, string.format("placeable.fence.segment(%d)", segmentIndex)) do
-        local key = string.format("placeable.fence.segment(%d)", segmentIndex)
-        local className = getXMLString(xmlId, key .. "#class") or "FenceSegment"
-        if className == "FenceGate" and catalogKind ~= "fences" then
-            local id = getXMLString(xmlId, key .. "#id")
-            local length = getXMLFloat(xmlId, key .. ".gate#length")
-            if not isBlank(id) and length ~= nil and length > 0 then
+    local defaultSegmentId
+    if catalogKind == "fences" then
+        defaultSegmentId = MPTFencePreview.getCatalogSegmentId(candidate.resolvedFilename, xmlId)
+    else
+        for _, segment in ipairs(MPTFencePreview.getCatalogSegments(candidate.resolvedFilename, xmlId)) do
+            local id, length = segment.id, segment.length
+            if segment.class == "FenceGate" and length ~= nil and length > 0 then
                 local dedupeKey = normalizedKey(candidate.resolvedFilename) .. "#" .. string.lower(id)
                 if not seen[dedupeKey] then
                     seen[dedupeKey] = true
@@ -278,10 +276,7 @@ local function addFenceFile(result, seen, candidate, currentXml, catalogKind)
                     })
                 end
             end
-        elseif className ~= "FenceGate" and defaultSegmentId == nil then
-            defaultSegmentId = getXMLString(xmlId, key .. "#id")
         end
-        segmentIndex = segmentIndex + 1
     end
     if catalogKind == "fences" and not isBlank(defaultSegmentId) then
         local dedupeKey = normalizedKey(candidate.resolvedFilename)

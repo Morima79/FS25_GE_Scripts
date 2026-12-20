@@ -6,6 +6,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** When two automatic merges compete for the same fence, both contacts are skipped. Save All keeps the moved endpoints without snapping them.
+- **Changed:** Save All checks cross-fence contacts once. The catalog, editing tools and previews reuse parsed fence definitions until XML reload. Inherited preview data stays separate from raw catalog data. Gate and segment edits rebuild the verified XML document using in-memory copies.
 - **Fixed:** Inserting a new fence section after an automatic merge follows the retained fence by its unique ID.
 - **Changed:** Fence merge candidates and overlapping gate carriers use spatial bounds. Gate endpoints are collected in one pass.
 - **Changed:** Fence editors share XML snapshot revalidation. Fence design data is reused until XML data is reloaded.
@@ -36,6 +38,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Fixed:** Konkurrieren zwei automatische Zusammenführungen um denselben Zaun, werden beide Verbindungen übersprungen. «Save All» speichert die verschobenen Endpunkte ohne Einrasten.
+- **Changed:** «Save All» prüft zaunübergreifende Kontakte einmal. Katalog, Bearbeitung und Vorschau verwenden eingelesene Zaundefinitionen bis zum XML-Neuladen wieder. Geerbte Vorschaudaten bleiben von den Katalog-Rohdaten getrennt. Tor- und Abschnittsänderungen bauen das geprüfte XML-Dokument mit Kopien im Arbeitsspeicher um.
 - **Fixed:** Ein neuer Zaunabschnitt wird nach einem automatischen Merge anhand der eindeutigen ID dem beibehaltenen Zaun zugeordnet.
 - **Changed:** Die Suche nach Merge-Kandidaten und überlagerten Toren verwendet räumliche Grenzen. Gate-Endpunkte werden in einem Durchlauf erfasst.
 - **Changed:** Die Zauneditoren nutzen dieselbe XML-Nachprüfung. Zaundefinitionen werden bis zum erneuten Laden der XML-Daten wiederverwendet.

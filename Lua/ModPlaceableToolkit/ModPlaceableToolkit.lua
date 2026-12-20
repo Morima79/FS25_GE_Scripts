@@ -5225,6 +5225,8 @@ function ModPlaceableToolkit:adoptMovedFencePoints(changes)
         end
         sanitizeFenceWrapperTransform(wrapper, group.auxiliary)
         options.seriesIndex = group.seriesIndex
+        -- Save builds one spatial index after all groups have adopted their moves.
+        options.deferPlaceableJoins = true
         options.movedPoints = group.movedPoints
         resetFenceControlPointTilts(group.entry, group.auxiliary)
         MPTFencePreview.resetLockedControlPoints(group.entry, wrapper, group.auxiliary)

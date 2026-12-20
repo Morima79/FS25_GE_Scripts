@@ -463,77 +463,53 @@ function MPTFenceSegmentEditor.analyzeReverseSeries(filename, entry, auxiliary, 
     return plan, nil
 end
 
-local function writePlan(plan)
-    local sourceId = loadXMLFile("mptFenceSegmentEditSource", plan.filename)
-    local targetId = loadXMLFile("mptFenceSegmentEditTarget", plan.filename)
-    if sourceId == nil or sourceId == 0 or targetId == nil or targetId == 0 then
-        closeXml(sourceId)
-        closeXml(targetId)
-        return false, "Could not reopen map placeables XML for fence segment editing"
-    end
-
-    local ok, result = pcall(function()
-        for index = plan.segmentCount - 1, 0, -1 do
-            removeXMLProperty(targetId, string.format("%s(%d)", plan.segmentRoot, index))
-        end
-
-        local targetIndex = 0
-        for sourceIndex = 1, plan.segmentCount do
-            local sourceKey = string.format("%s(%d)", plan.segmentRoot, sourceIndex - 1)
-            if plan.operation == "insert" and sourceIndex == plan.splitIndex then
-                local firstKey = string.format("%s(%d)", plan.segmentRoot, targetIndex)
-                MPTXmlTransaction.copyXmlElement(sourceId, sourceKey, targetId, firstKey)
-                setXMLString(targetId, firstKey .. "#end", plan.midpoint)
-                targetIndex = targetIndex + 1
-                local secondKey = string.format("%s(%d)", plan.segmentRoot, targetIndex)
-                MPTXmlTransaction.copyXmlElement(sourceId, sourceKey, targetId, secondKey)
-                setXMLString(targetId, secondKey .. "#start", plan.midpoint)
-                targetIndex = targetIndex + 1
-            elseif plan.operation == "delete" and sourceIndex == plan.removeIndex
-                or plan.operation == "deleteElement" and plan.removeIndices[sourceIndex] then
-                -- The selected endpoint segment is removed, or the following
-                -- segment is absorbed into the previous segment at a joint.
-            else
-                local targetKey = string.format("%s(%d)", plan.segmentRoot, targetIndex)
-                MPTXmlTransaction.copyXmlElement(sourceId, sourceKey, targetId, targetKey)
-                if plan.operation == "delete" and sourceIndex == plan.extendIndex then
-                    setXMLString(targetId, targetKey .. "#" .. plan.extendAttribute, plan.extendValue)
-                elseif plan.operation == "deleteElement" and sourceIndex == plan.extendIndex then
-                    setXMLString(targetId, targetKey .. "#" .. plan.extendAttribute, plan.extendValue)
-                elseif plan.operation == "reverseSeries" and plan.reverseIndices[sourceIndex] then
-                    setXMLString(targetId, targetKey .. "#start", plan.segments[sourceIndex]["end"])
-                    setXMLString(targetId, targetKey .. "#end", plan.segments[sourceIndex].start)
-                end
-                local coordinateUpdate = plan.coordinateUpdates ~= nil and plan.coordinateUpdates[sourceIndex] or nil
-                if coordinateUpdate ~= nil then
-                    if coordinateUpdate.start ~= nil then
-                        setXMLString(targetId, targetKey .. "#start", coordinateUpdate.start)
-                    end
-                    if coordinateUpdate["end"] ~= nil then
-                        setXMLString(targetId, targetKey .. "#end", coordinateUpdate["end"])
-                    end
-                end
-                targetIndex = targetIndex + 1
-            end
-        end
-        if plan.operation == "addSeries" then
+local function editSegments(plan, sourceId, targetId)
+    local targetIndex = 0
+    for sourceIndex = 1, plan.segmentCount do
+        local sourceKey = string.format("segments.segment(%d)", sourceIndex - 1)
+        if plan.operation == "insert" and sourceIndex == plan.splitIndex then
+            local firstKey = string.format("%s(%d)", plan.segmentRoot, targetIndex)
+            MPTXmlTransaction.copyXmlElement(sourceId, sourceKey, targetId, firstKey)
+            setXMLString(targetId, firstKey .. "#end", plan.midpoint)
+            targetIndex = targetIndex + 1
+            local secondKey = string.format("%s(%d)", plan.segmentRoot, targetIndex)
+            MPTXmlTransaction.copyXmlElement(sourceId, sourceKey, targetId, secondKey)
+            setXMLString(targetId, secondKey .. "#start", plan.midpoint)
+            targetIndex = targetIndex + 1
+        elseif plan.operation == "delete" and sourceIndex == plan.removeIndex
+            or plan.operation == "deleteElement" and plan.removeIndices[sourceIndex] then
+            -- The selected endpoint segment is removed, or the following
+            -- segment is absorbed into the previous segment at a joint.
+        else
             local targetKey = string.format("%s(%d)", plan.segmentRoot, targetIndex)
-            setXMLString(targetId, targetKey .. "#id", plan.addedSegment.id)
-            setXMLString(targetId, targetKey .. "#start", plan.addedSegment.start)
-            setXMLString(targetId, targetKey .. "#end", plan.addedSegment["end"])
+            MPTXmlTransaction.copyXmlElement(sourceId, sourceKey, targetId, targetKey)
+            if plan.operation == "delete" and sourceIndex == plan.extendIndex then
+                setXMLString(targetId, targetKey .. "#" .. plan.extendAttribute, plan.extendValue)
+            elseif plan.operation == "deleteElement" and sourceIndex == plan.extendIndex then
+                setXMLString(targetId, targetKey .. "#" .. plan.extendAttribute, plan.extendValue)
+            elseif plan.operation == "reverseSeries" and plan.reverseIndices[sourceIndex] then
+                setXMLString(targetId, targetKey .. "#start", plan.segments[sourceIndex]["end"])
+                setXMLString(targetId, targetKey .. "#end", plan.segments[sourceIndex].start)
+            end
+            local coordinateUpdate = plan.coordinateUpdates ~= nil and plan.coordinateUpdates[sourceIndex] or nil
+            if coordinateUpdate ~= nil then
+                if coordinateUpdate.start ~= nil then
+                    setXMLString(targetId, targetKey .. "#start", coordinateUpdate.start)
+                end
+                if coordinateUpdate["end"] ~= nil then
+                    setXMLString(targetId, targetKey .. "#end", coordinateUpdate["end"])
+                end
+            end
             targetIndex = targetIndex + 1
         end
-        local order = MPTXmlTransaction.orderFenceSegments(
-            targetId, plan.segmentRoot, MPTFencePreview.getSegmentDesignFilename(plan.entry, plan.auxiliary)
-        )
-        local saveResult = saveXMLFile(targetId)
-        if saveResult == false then error("Could not save map placeables XML") end
-        return order
-    end)
-    closeXml(sourceId)
-    closeXml(targetId)
-    if not ok then return false, result end
-    return true, result
+    end
+    if plan.operation == "addSeries" then
+        local targetKey = string.format("%s(%d)", plan.segmentRoot, targetIndex)
+        setXMLString(targetId, targetKey .. "#id", plan.addedSegment.id)
+        setXMLString(targetId, targetKey .. "#start", plan.addedSegment.start)
+        setXMLString(targetId, targetKey .. "#end", plan.addedSegment["end"])
+        targetIndex = targetIndex + 1
+    end
 end
 
 local function buildExpectedSegments(plan)
@@ -567,7 +543,8 @@ local function buildExpectedSegments(plan)
     return expected
 end
 
-local function verifyPlan(plan, order)
+local function verifyPlan(plan, writeResult)
+    local order = writeResult.order
     local xmlId = loadXMLFile("mptFenceSegmentEditVerify", plan.filename)
     if xmlId == nil or xmlId == 0 then
         return false, "Could not verify edited fence segments"
@@ -607,28 +584,12 @@ function MPTFenceSegmentEditor.execute(toolkit, plan)
     if toolkit == nil or plan == nil then
         return false, "Fence segment edit plan is missing"
     end
-    local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
-        filename = plan.filename,
-        backupErrorPrefix = "Could not create map placeables XML backup: ",
-        preflight = function()
-            return MPTXmlTransaction.verifyPlaceablesSnapshot(plan.filename, plan.sourceSnapshot,
-                "Map placeables XML changed before the fence edit")
-        end,
-        revalidate = function()
-            return MPTXmlTransaction.verifyPlaceablesSnapshot(plan.filename, plan.sourceSnapshot,
-                "Map placeables XML changed before the fence edit")
-        end,
-        write = function()
-            return writePlan(plan)
-        end,
-        writeErrorPrefix = "Fence segment edit failed: ",
-        verify = function(_, _, order)
-            return verifyPlan(plan, order)
-        end,
-        restoredSuffix = "; the original map XML was restored from backup"
-    })
+    local transactionOk, transaction = MPTXmlTransaction.executeFenceEdit(
+        toolkit, plan, plan.segmentRoot, editSegments, verifyPlan,
+        "Map placeables XML changed before the fence edit", "Fence segment edit failed: "
+    )
     if not transactionOk then return false, transaction end
-    local order = transaction.writeResult
+    local order = transaction.writeResult.order
     return true, {
         backupFilename = transaction.backupFilename,
         segmentCount = transaction.verificationResult,

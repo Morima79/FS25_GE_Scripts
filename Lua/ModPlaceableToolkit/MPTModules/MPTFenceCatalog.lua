@@ -9,27 +9,9 @@ function MPTFenceCatalog.getDefaultSegmentId(filename)
     if M79Utils.isBlank(filename) or not fileExists(filename) then
         return nil, "Fence XML is missing"
     end
-    local loadOk, xmlId = pcall(loadXMLFile, "mptFenceCatalogSelection", filename)
-    if not loadOk or xmlId == nil or xmlId == 0 then
-        return nil, "Could not inspect selected fence XML"
-    end
-    local inspectOk, segmentId = pcall(function()
-        local segmentIndex = 0
-        while hasXMLProperty(xmlId, string.format("placeable.fence.segment(%d)", segmentIndex)) do
-            local key = string.format("placeable.fence.segment(%d)", segmentIndex)
-            local className = getXMLString(xmlId, key .. "#class") or "FenceSegment"
-            local candidateId = getXMLString(xmlId, key .. "#id")
-            if className ~= "FenceGate" and not M79Utils.isBlank(candidateId) then
-                return candidateId
-            end
-            segmentIndex = segmentIndex + 1
-        end
-        return nil
-    end)
-    MPTXmlTransaction.closeXml(xmlId)
-    if not inspectOk then return nil, "Could not inspect selected fence segments: " .. tostring(segmentId) end
-    if segmentId == nil then return nil, "Fence definition has no normal segment" end
-    return segmentId, nil
+    local ok, id, err = pcall(MPTFencePreview.getCatalogSegmentId, filename)
+    if not ok then return nil, "Could not inspect selected fence XML" end
+    return id, err
 end
 
 function MPTFenceCatalog.collect(toolkit)

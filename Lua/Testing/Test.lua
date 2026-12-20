@@ -1961,7 +1961,7 @@ function MPTTest:testFencePlaceableMerging(toolkit)
             key = "placeables.placeable(0)",
             runtimeKey = "placeable:0",
             uniqueId = "fenceMergeTarget",
-            filename = "$data/placeables/fence.xml",
+            filename = "$data/placeables/brandless/fences/EU/fence02/fence02.xml",
             modName = nil,
             isFence = true,
             resolvedXmlFilename = nil,
@@ -1973,7 +1973,7 @@ function MPTTest:testFencePlaceableMerging(toolkit)
             key = "placeables.placeable(1)",
             runtimeKey = "placeable:1",
             uniqueId = "fenceMergeSource",
-            filename = "$data/placeables/fence.xml",
+            filename = "$data/placeables/brandless/fences/EU/fence02/fence02.xml",
             modName = nil,
             isFence = true,
             resolvedXmlFilename = nil,
@@ -2786,6 +2786,28 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         assertTrue(insertPlan ~= nil, "Fence segment insert analysis failed: " .. tostring(insertError))
         assertEqual(insertPlan.splitIndex, 1, "Joint insert did not select the preceding segment")
         assertEqual(insertPlan.midpoint, "1.000 0.000 0.000", "Fence segment midpoint is wrong")
+        -- Simulate a different writer between backup and the verified edit.
+        local conflictToolkit = {
+            createPlaceablesXmlBackup = function(_, path)
+                local backup, backupError = toolkit:createPlaceablesXmlBackup(path)
+                if backup == nil then return nil, backupError end
+                table.insert(filesToDelete, backup)
+                local external = loadXMLFile("mptExternalEdit", path)
+                setXMLString(external, "placeables#externalEdit", "keep")
+                saveXMLFile(external)
+                MPTXmlTransaction.closeXml(external)
+                return backup
+            end
+        }
+        local conflictOk, conflictError = MPTFenceSegmentEditor.execute(conflictToolkit, insertPlan)
+        local conflictXml = loadXMLFile("mptVerifyExternalEdit", filename)
+        local marker = getXMLString(conflictXml, "placeables#externalEdit")
+        removeXMLProperty(conflictXml, "placeables#externalEdit")
+        saveXMLFile(conflictXml)
+        MPTXmlTransaction.closeXml(conflictXml)
+        assertTrue(not conflictOk and tostring(conflictError):find("changed before", 1, true) ~= nil,
+            "Fence edit did not detect the external XML change")
+        assertEqual(marker, "keep", "Fence edit rolled back over the external change")
         local inserted, insertResult = MPTFenceSegmentEditor.execute(toolkit, insertPlan)
         assertTrue(inserted, "Fence segment insert failed: " .. tostring(insertResult))
         assertEqual(insertResult.segmentCount, 3, "Fence segment insert count is wrong")
@@ -3444,6 +3466,37 @@ function MPTTest:testFenceActionAfterAutosort(toolkitClass)
     if not ok then error(err, 0) end
 end
 
+local function saveCompetingFenceMerges(toolkit, filename)
+    local function move(uid, before, after, offset)
+        local points = toolkit.placeablesByUniqueId[uid].fenceControlPoints
+        local point = MPTFencePreview.findControlPointBySegmentSides(points, before, after)
+        local x, y, z = getWorldTranslation(point.node)
+        setWorldTranslation(point.node, x + offset, y, z)
+    end
+    move("mptMergedSource", 1, nil, 0.35)
+    move("mptUnrelatedFence", nil, 1, -0.35)
+    local prepare = MPTFencePreview.preparePendingFencePlaceableJoins
+    local calls, skipped = 0, 0
+    MPTFencePreview.preparePendingFencePlaceableJoins = function(...)
+        local plans, ambiguous = prepare(...)
+        calls, skipped = calls + 1, skipped + ambiguous
+        return plans, ambiguous
+    end
+    local ok, saved = pcall(toolkit.syncAllFromUI, toolkit)
+    MPTFencePreview.preparePendingFencePlaceableJoins = prepare
+    assertTrue(ok and saved, tostring(ok and toolkit.lastUIStatus or saved))
+    assertEqual(calls, 1, "Save All repeated the cross-placeable search")
+    assertEqual(skipped, 2, "Both competing contacts must be rejected")
+    local state, loaded = MPTPlaceablesCache.load(filename, {})
+    assertTrue(loaded, "Could not reload competing fences")
+    local entries = state.placeablesByUniqueId
+    assertEqual(#entries.mptRetainedFence.fenceSegments, 2, "The middle fence absorbed a neighbour")
+    assertEqual(entries.mptMergedSource.fenceSegments[1]["end"], M79Utils.fmtPos(9.75, 68, -200),
+        "The first boundary snapped despite a competing contact")
+    assertEqual(entries.mptUnrelatedFence.fenceSegments[1].start, M79Utils.fmtPos(26.25, 68, -200),
+        "The last boundary snapped despite a competing contact")
+end
+
 function MPTTest:testInsertFenceSectionAfterMerge(toolkitClass)
     if MPTPreviewManager.getTemporaryRoot() ~= nil then
         return skip("A temporary preview root already exists; preserving the current previews")
@@ -3457,13 +3510,20 @@ function MPTTest:testInsertFenceSectionAfterMerge(toolkitClass)
     local originalSpawn = MPTPlaceableCreator.getTerrainSpawnPosition
     local ok, err = pcall(function()
         MPTPlaceableCreator.getTerrainSpawnPosition = function() return 70, 68, -200 end
-        for _, selectedSource in ipairs({true, false}) do
-            local filename = directory .. (selectedSource and "source.xml" or "retained.xml")
+        for _, scenario in ipairs({"source", "retained", "competing", "reversed"}) do
+            local selectedSource = scenario == "source"
+            local competing = scenario == "competing" or scenario == "reversed"
+            local filename = directory .. scenario .. ".xml"
             local fixtures = {
                 {uid = "mptMergedSource", z = -200, x = {0, 9.4}},
                 {uid = "mptUnrelatedFence", z = -260, x = {38, 46}},
                 {uid = "mptRetainedFence", z = -200, x = {10, 18, 26}}
             }
+            if competing then
+                fixtures[2].x, fixtures[2].z = {26.6, 36}, -200
+                fixtures[2], fixtures[3] = fixtures[3], fixtures[2]
+                if scenario == "reversed" then fixtures[1], fixtures[3] = fixtures[3], fixtures[1] end
+            end
             xmlId = createXMLFile("mptFenceInsertMergeFixture", filename, "placeables")
             assertTrue(xmlId ~= nil and xmlId ~= 0, "Could not create fence merge fixture")
             for index, fixture in ipairs(fixtures) do
@@ -3494,34 +3554,38 @@ function MPTTest:testInsertFenceSectionAfterMerge(toolkitClass)
                 assertTrue(loaded, tostring(loadError))
             end
 
-            local selectedId = selectedSource and "mptMergedSource" or "mptRetainedFence"
-            local entry = toolkit.placeablesByUniqueId[selectedId]
-            local points = entry.fenceControlPoints
-            local boundary
-            if selectedSource then
-                boundary = MPTFencePreview.findControlPointBySegmentSides(points, 1, nil)
+            if competing then
+                saveCompetingFenceMerges(toolkit, filename)
             else
-                boundary = MPTFencePreview.findControlPointBySegmentSides(points, nil, 1)
-            end
-            assertTrue(boundary ~= nil, "Could not find the moved merge boundary")
-            toolkit:selectScenegraphNodeFromUI(boundary.node)
-            local x, y, z = getWorldTranslation(boundary.node)
-            setWorldTranslation(boundary.node, x + (selectedSource and 0.35 or -0.35), y, z)
-            assertTrue(toolkit:insertNewFenceSeriesFromUI(), tostring(toolkit.lastUIStatus))
+                local selectedId = selectedSource and "mptMergedSource" or "mptRetainedFence"
+                local entry = toolkit.placeablesByUniqueId[selectedId]
+                local points = entry.fenceControlPoints
+                local boundary
+                if selectedSource then
+                    boundary = MPTFencePreview.findControlPointBySegmentSides(points, 1, nil)
+                else
+                    boundary = MPTFencePreview.findControlPointBySegmentSides(points, nil, 1)
+                end
+                assertTrue(boundary ~= nil, "Could not find the moved merge boundary")
+                toolkit:selectScenegraphNodeFromUI(boundary.node)
+                local x, y, z = getWorldTranslation(boundary.node)
+                setWorldTranslation(boundary.node, x + (selectedSource and 0.35 or -0.35), y, z)
+                assertTrue(toolkit:insertNewFenceSeriesFromUI(), tostring(toolkit.lastUIStatus))
 
-            local state, loaded = MPTPlaceablesCache.load(filename, {})
-            assertTrue(loaded, "Could not reload merged fence fixture")
-            assertTrue(state.placeablesByUniqueId.mptMergedSource == nil, "The automatic merge did not remove its source")
-            local retained = state.placeablesByUniqueId.mptRetainedFence
-            assertEqual(#retained.fenceSegments, 4, "New section was not written to the retained fence")
-            assertEqual(M79Utils.parseVec3(retained.fenceSegments[4].start), 70, "Wrong new-section coordinates")
-            local unrelated = state.placeablesByUniqueId.mptUnrelatedFence.fenceSegments
-            assertEqual(#unrelated, 1, "The unrelated fence received a new section")
-            assertEqual(M79Utils.parseVec3(unrelated[1].start), 38, "The unrelated fence changed")
-            local selected = getNumSelected() == 1 and getSelection(0) or nil
-            assertTrue(selected ~= nil, "The newly inserted fence point was not selected")
-            assertEqual(MPTPreviewManager.getPreviewAttribute(selected, "runtimeKey"), retained.runtimeKey,
-                "Scenegraph selection did not follow the retained fence")
+                local state, loaded = MPTPlaceablesCache.load(filename, {})
+                assertTrue(loaded, "Could not reload merged fence fixture")
+                assertTrue(state.placeablesByUniqueId.mptMergedSource == nil, "The automatic merge did not remove its source")
+                local retained = state.placeablesByUniqueId.mptRetainedFence
+                assertEqual(#retained.fenceSegments, 4, "New section was not written to the retained fence")
+                assertEqual(M79Utils.parseVec3(retained.fenceSegments[4].start), 70, "Wrong new-section coordinates")
+                local unrelated = state.placeablesByUniqueId.mptUnrelatedFence.fenceSegments
+                assertEqual(#unrelated, 1, "The unrelated fence received a new section")
+                assertEqual(M79Utils.parseVec3(unrelated[1].start), 38, "The unrelated fence changed")
+                local selected = getNumSelected() == 1 and getSelection(0) or nil
+                assertTrue(selected ~= nil, "The newly inserted fence point was not selected")
+                assertEqual(MPTPreviewManager.getPreviewAttribute(selected, "runtimeKey"), retained.runtimeKey,
+                    "Scenegraph selection did not follow the retained fence")
+            end
             clearSelection()
             MPTPreviewManager.clearTemporaryRoot()
         end
@@ -3544,6 +3608,8 @@ function MPTTest:testFenceDefinitionCache()
         xmlId = createXMLFile("mptFenceCacheFixture", filename, "placeable")
         assertTrue(xmlId ~= nil and xmlId ~= 0, "Could not create fence cache fixture")
         setXMLString(xmlId, panel .. "#id", "panel")
+        setXMLString(xmlId, panel .. ".panels.panel(0)#node", "namedPanel")
+        setXMLFloat(xmlId, panel .. ".panels.panel(0)#length", 4)
         setXMLString(xmlId, gate .. "#id", "gate")
         setXMLString(xmlId, gate .. "#class", "FenceGate")
         assertTrue(saveXMLFile(xmlId) ~= false, "Could not save fence cache fixture")
@@ -3562,11 +3628,19 @@ function MPTTest:testFenceDefinitionCache()
         assertEqual(order(), "3,1,4,2", "Contained gate interrupted the carrier's directed run")
         xmlId = loadXMLFile("mptFenceCacheChange", filename)
         setXMLString(xmlId, gate .. "#class", "FenceSegment")
+        setXMLString(xmlId, panel .. "#id", "changed")
         assertTrue(saveXMLFile(xmlId) ~= false, "Could not change the fixture segment class")
         MPTXmlTransaction.closeXml(xmlId)
         xmlId = nil
         assertEqual(order(), "3,1,4,2", "The cached definition was unexpectedly parsed again")
+        assertEqual(MPTFenceCatalog.getDefaultSegmentId(filename), "panel", "Catalog bypassed the snapshot")
+        assertEqual(MPTFencePreview.getDefaultSegmentInfo(filename).panelLength, 4, "Unmapped panel length lost")
+        local first = MPTFencePreview.readFenceData(filename, {namedPanel = "1>0"})
+        local second = MPTFencePreview.readFenceData(filename, {namedPanel = "2>0"})
+        assertEqual(first.panel.panels[1].nodePath, "1>0", "First mapping was overwritten")
+        assertEqual(second.panel.panels[1].nodePath, "2>0", "Second mapping reused stale geometry")
         MPTFencePreview.clearFenceDefinitionCache()
+        assertEqual(MPTFenceCatalog.getDefaultSegmentId(filename), "changed", "Catalog retained stale data")
         assertEqual(order(), "3,2,1,4", "Clearing the cache did not load the modified class")
     end)
     MPTXmlTransaction.closeXml(xmlId)
@@ -7922,7 +7996,7 @@ function MPTTest:start()
     self:run("A section edit keeps its target through automatic XML sorting", function()
         return self:testFenceActionAfterAutosort(toolkitClass)
     end)
-    self:run("New fence sections follow the retained placeable after an automatic merge", function()
+    self:run("Competing merges stay separate and new sections follow an unambiguous merge", function()
         return self:testInsertFenceSectionAfterMerge(toolkitClass)
     end)
     self:run("Phase 3 path resolution strategies", function()

@@ -116,89 +116,63 @@ function MPTFenceGateEditor.analyze(filename, entry, auxiliary, point, gate)
     return result, nil
 end
 
-local function writePlan(plan)
-    local sourceId = loadXMLFile("mptFenceGateInsertSource", plan.filename)
-    local targetId = loadXMLFile("mptFenceGateInsertTarget", plan.filename)
-    if sourceId == nil or sourceId == 0 or targetId == nil or targetId == 0 then
-        closeXml(sourceId)
-        closeXml(targetId)
-        return false, "Could not reopen map placeables XML for gate insertion"
-    end
-    local ok, result = pcall(function()
-        for index = plan.segmentCount - 1, 0, -1 do
-            removeXMLProperty(targetId, string.format("%s(%d)", plan.root, index))
-        end
-        local targetOutputIndex, insertedGateIndex = 0, nil
-        for sourceIndex = 1, plan.segmentCount do
-            local sourceKey = string.format("%s(%d)", plan.root, sourceIndex - 1)
-            if sourceIndex == plan.targetIndex then
-                local function writeOriginal(startValue, endValue)
-                    local key = string.format("%s(%d)", plan.root, targetOutputIndex)
-                    MPTXmlTransaction.copyXmlElement(sourceId, sourceKey, targetId, key)
-                    setXMLString(targetId, key .. "#start", startValue)
-                    setXMLString(targetId, key .. "#end", endValue)
-                    targetOutputIndex = targetOutputIndex + 1
-                end
-                local function writeGate()
-                    local key = string.format("%s(%d)", plan.root, targetOutputIndex)
-                    setXMLString(targetId, key .. "#id", plan.gate.id)
-                    setXMLString(targetId, key .. "#start", plan.gateStart)
-                    setXMLString(targetId, key .. "#end", plan.gateEnd)
-                    insertedGateIndex = targetOutputIndex + 1
-                    targetOutputIndex = targetOutputIndex + 1
-                end
-                if plan.gate.currentDesign then
-                    if plan.pointKind == "start" then
-                        writeGate()
-                        if plan.hasRemainder then writeOriginal(plan.gateEnd, plan.segments[sourceIndex]["end"]) end
-                    else
-                        if plan.hasRemainder then writeOriginal(plan.segments[sourceIndex].start, plan.gateStart) end
-                        writeGate()
-                    end
-                elseif plan.pointKind == "start" then
-                    writeOriginal(plan.gateEnd, plan.segments[sourceIndex]["end"])
-                else
-                    writeOriginal(plan.segments[sourceIndex].start, plan.gateStart)
-                end
-            else
+local function editSegments(plan, sourceId, targetId)
+    local targetOutputIndex, insertedGateIndex = 0, nil
+    for sourceIndex = 1, plan.segmentCount do
+        local sourceKey = string.format("segments.segment(%d)", sourceIndex - 1)
+        if sourceIndex == plan.targetIndex then
+            local function writeOriginal(startValue, endValue)
                 local key = string.format("%s(%d)", plan.root, targetOutputIndex)
                 MPTXmlTransaction.copyXmlElement(sourceId, sourceKey, targetId, key)
+                setXMLString(targetId, key .. "#start", startValue)
+                setXMLString(targetId, key .. "#end", endValue)
                 targetOutputIndex = targetOutputIndex + 1
             end
-        end
-        local foreignRoot
-        if not plan.gate.currentDesign then
-            local placeableKey = string.format("placeables.placeable(%d)", plan.placeableCount)
-            setXMLString(targetId, placeableKey .. "#filename", plan.gate.placeableFilename)
-            setXMLString(targetId, placeableKey .. "#uniqueId", plan.foreignUniqueId)
-            if plan.gate.sourceType == "mod" and not isBlank(plan.gate.modName) then
-                setXMLString(targetId, placeableKey .. "#modName", plan.gate.modName)
+            local function writeGate()
+                local key = string.format("%s(%d)", plan.root, targetOutputIndex)
+                setXMLString(targetId, key .. "#id", plan.gate.id)
+                setXMLString(targetId, key .. "#start", plan.gateStart)
+                setXMLString(targetId, key .. "#end", plan.gateEnd)
+                insertedGateIndex = targetOutputIndex + 1
+                targetOutputIndex = targetOutputIndex + 1
             end
-            setXMLString(targetId, placeableKey .. "#position", plan.entry.position or "0.000 0.000 0.000")
-            setXMLString(targetId, placeableKey .. "#rotation", plan.entry.rotation or "0.00 0.00 0.00")
-            foreignRoot = M79Utils.getFenceSegmentRoot(placeableKey, false)
-            local gateKey = foreignRoot .. "(0)"
-            setXMLString(targetId, gateKey .. "#id", plan.gate.id)
-            setXMLString(targetId, gateKey .. "#start", plan.gateStart)
-            setXMLString(targetId, gateKey .. "#end", plan.gateEnd)
-            insertedGateIndex = 1
-        end
-        local order = MPTXmlTransaction.orderFenceSegments(
-            targetId, plan.root, MPTFencePreview.getSegmentDesignFilename(plan.entry, plan.auxiliary)
-        )
-        local foreignOrder
-        if foreignRoot ~= nil then
-            foreignOrder = MPTXmlTransaction.orderFenceSegments(targetId, foreignRoot)
+            if plan.gate.currentDesign then
+                if plan.pointKind == "start" then
+                    writeGate()
+                    if plan.hasRemainder then writeOriginal(plan.gateEnd, plan.segments[sourceIndex]["end"]) end
+                else
+                    if plan.hasRemainder then writeOriginal(plan.segments[sourceIndex].start, plan.gateStart) end
+                    writeGate()
+                end
+            elseif plan.pointKind == "start" then
+                writeOriginal(plan.gateEnd, plan.segments[sourceIndex]["end"])
+            else
+                writeOriginal(plan.segments[sourceIndex].start, plan.gateStart)
+            end
         else
-            insertedGateIndex = order.newIndexByOld[insertedGateIndex]
+            local key = string.format("%s(%d)", plan.root, targetOutputIndex)
+            MPTXmlTransaction.copyXmlElement(sourceId, sourceKey, targetId, key)
+            targetOutputIndex = targetOutputIndex + 1
         end
-        if saveXMLFile(targetId) == false then error("Could not save map placeables XML") end
-        return {order = order, foreignOrder = foreignOrder, gateSegmentIndex = insertedGateIndex}
-    end)
-    closeXml(sourceId)
-    closeXml(targetId)
-    if not ok then return false, result end
-    return true, result
+    end
+    local foreignRoot
+    if not plan.gate.currentDesign then
+        local placeableKey = string.format("placeables.placeable(%d)", plan.placeableCount)
+        setXMLString(targetId, placeableKey .. "#filename", plan.gate.placeableFilename)
+        setXMLString(targetId, placeableKey .. "#uniqueId", plan.foreignUniqueId)
+        if plan.gate.sourceType == "mod" and not isBlank(plan.gate.modName) then
+            setXMLString(targetId, placeableKey .. "#modName", plan.gate.modName)
+        end
+        setXMLString(targetId, placeableKey .. "#position", plan.entry.position or "0.000 0.000 0.000")
+        setXMLString(targetId, placeableKey .. "#rotation", plan.entry.rotation or "0.00 0.00 0.00")
+        foreignRoot = M79Utils.getFenceSegmentRoot(placeableKey, false)
+        local gateKey = foreignRoot .. "(0)"
+        setXMLString(targetId, gateKey .. "#id", plan.gate.id)
+        setXMLString(targetId, gateKey .. "#start", plan.gateStart)
+        setXMLString(targetId, gateKey .. "#end", plan.gateEnd)
+        insertedGateIndex = 1
+    end
+    return insertedGateIndex, foreignRoot
 end
 
 local function verifyPlan(plan, writeResult)
@@ -260,20 +234,10 @@ local function verifyPlan(plan, writeResult)
 end
 
 function MPTFenceGateEditor.execute(toolkit, plan)
-    local ok, transaction = MPTXmlTransaction.execute(toolkit, {
-        filename = plan.filename,
-        backupErrorPrefix = "Could not create map placeables XML backup: ",
-        preflight = function() return MPTXmlTransaction.verifyPlaceablesSnapshot(plan.filename, plan.sourceSnapshot,
-                "Map placeables XML changed before gate insertion") end,
-        revalidate = function() return MPTXmlTransaction.verifyPlaceablesSnapshot(plan.filename, plan.sourceSnapshot,
-                "Map placeables XML changed before gate insertion") end,
-        write = function() return writePlan(plan) end,
-        writeErrorPrefix = "Fence gate insertion failed: ",
-        verify = function(_, _, writeResult)
-            return verifyPlan(plan, writeResult)
-        end,
-        restoredSuffix = "; the original map XML was restored from backup"
-    })
+    local ok, transaction = MPTXmlTransaction.executeFenceEdit(
+        toolkit, plan, plan.root, editSegments, verifyPlan,
+        "Map placeables XML changed before gate insertion", "Fence gate insertion failed: "
+    )
     if not ok then return false, transaction end
     local result = transaction.verificationResult
     result.backupFilename = transaction.backupFilename

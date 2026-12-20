@@ -195,16 +195,63 @@ function MPTXmlTransaction.verifyFenceOrder(xmlId, root, order)
     return true
 end
 
--- Structural edit plans already captured the whole document. Revalidation only
--- needs that same snapshot, without rebuilding the per-placeable index or the plan.
-function MPTXmlTransaction.verifyPlaceablesSnapshot(filename, expected, changedMessage)
-    local xmlId = loadXMLFile("mptVerifyPlaceablesSnapshot", filename)
-    if xmlId == nil or xmlId == 0 then return false, "Could not load placeables XML: " .. tostring(filename) end
+local function openFenceEdit(plan, changedMessage)
+    local xmlId = loadXMLFile("mptFenceEdit", plan.filename)
+    if xmlId == nil or xmlId == 0 then return false, "Could not load placeables XML: " .. tostring(plan.filename) end
     local ok, snapshot = pcall(MPTXmlTransaction.readElementSnapshot, xmlId, "placeables")
-    MPTXmlTransaction.closeXml(xmlId)
-    if not ok then return false, snapshot end
-    if snapshot ~= expected then return false, changedMessage end
-    return true
+    if not ok or snapshot ~= plan.sourceSnapshot then
+        MPTXmlTransaction.closeXml(xmlId)
+        return false, ok and changedMessage or tostring(snapshot)
+    end
+    return true, xmlId
+end
+
+function MPTXmlTransaction.executeFenceEdit(toolkit, plan, root, edit, verify, changedMessage, writeErrorPrefix)
+    return MPTXmlTransaction.execute(toolkit, {
+        filename = plan.filename,
+        backupErrorPrefix = "Could not create map placeables XML backup: ",
+        preflight = function()
+            local ok, result = openFenceEdit(plan, changedMessage)
+            if not ok then return false, result end
+            MPTXmlTransaction.closeXml(result)
+            return true
+        end,
+        -- Pass the verified handle directly to write. A conflict here must never
+        -- trigger rollback over an external edit made during backup.
+        revalidate = function() return openFenceEdit(plan, changedMessage) end,
+        write = function(targetId)
+            local sourceId
+            local ok, result = pcall(function()
+                sourceId = createXMLFile("mptFenceEditSource", "", "segments")
+                if sourceId == nil or sourceId == 0 then error("Could not stage fence segments") end
+                for index = 0, plan.segmentCount - 1 do
+                    MPTXmlTransaction.copyXmlElement(targetId, string.format("%s(%d)", root, index),
+                        sourceId, string.format("segments.segment(%d)", index))
+                end
+                for index = plan.segmentCount - 1, 0, -1 do
+                    removeXMLProperty(targetId, string.format("%s(%d)", root, index))
+                end
+                local gateIndex, foreignRoot = edit(plan, sourceId, targetId)
+                local order = MPTXmlTransaction.orderFenceSegments(
+                    targetId, root, MPTFencePreview.getSegmentDesignFilename(plan.entry, plan.auxiliary)
+                )
+                local foreignOrder
+                if foreignRoot ~= nil then
+                    foreignOrder = MPTXmlTransaction.orderFenceSegments(targetId, foreignRoot)
+                elseif gateIndex ~= nil then
+                    gateIndex = order.newIndexByOld[gateIndex]
+                end
+                if saveXMLFile(targetId) == false then error("Could not save map placeables XML") end
+                return {order = order, foreignOrder = foreignOrder, gateSegmentIndex = gateIndex}
+            end)
+            MPTXmlTransaction.closeXml(sourceId)
+            MPTXmlTransaction.closeXml(targetId)
+            return ok, result
+        end,
+        writeErrorPrefix = writeErrorPrefix,
+        verify = function(_, _, result) return verify(plan, result) end,
+        restoredSuffix = "; the original map XML was restored from backup"
+    })
 end
 
 function MPTXmlTransaction.readPlaceablesState(filename, handleName, options)
