@@ -6457,23 +6457,42 @@ function MPTTest:testFenceControlPointModelContinuation(toolkitClass)
     local rejectedStage, rejectedStageError = MPTFencePreview.stageFenceFromScene(wholeFenceEntry, sceneWrapper, false, true)
     assertTrue(rejectedStage == nil and tostring(rejectedStageError):find("segment coordinates are invalid", 1, true) ~= nil, "Invalid normal-fence coordinates were translated")
 
-    local selectedFilterEntry = {runtimeKey = "placeable:selected", husbandryFenceControlPoints = {{index = 1}}}
-    local unrelatedFilterEntry = {runtimeKey = "placeable:other", husbandryFenceControlPoints = {{index = 2}}}
-    local filteredChanges = toolkitClass.filterUnsavedPreviewChanges({}, {
-        transforms = {{entry = selectedFilterEntry}, {entry = unrelatedFilterEntry}},
-        metadata = {{entry = unrelatedFilterEntry}},
-        pendingFenceGroups = {},
-        movedFenceGroups = {},
-        movedWholeFenceGroups = {
-            {entry = selectedFilterEntry, auxiliary = true},
-            {entry = unrelatedFilterEntry, auxiliary = true}
-        },
-        fenceTransformErrors = {}
-    }, selectedFilterEntry)
-    assertEqual(#filteredChanges.transforms, 1, "Selected-stall save retained an unrelated transform")
-    assertEqual(#filteredChanges.metadata, 0, "Selected-stall save retained unrelated metadata")
-    assertEqual(#filteredChanges.movedWholeFenceGroups, 1, "Selected-stall save retained an unrelated fence transform")
-    assertEqual(filteredChanges.fencePointChangeCount, 1, "Selected-stall fence-point count differs")
+    local stallRoot = createTransformGroup("MPT scoped stall root")
+    link(sceneWrapper, stallRoot)
+    local stall = {
+        runtimeKey = "placeable:scopedStall",
+        position = "0 0 0",
+        rotation = "0 0 0",
+        hasHusbandryFence = true,
+        husbandryFenceControlPoints = {{editable = true, position = "1 0 0", xmlPosition = "0 0 0"}}
+    }
+    MPTPreviewManager.applyPreviewAttributes(stallRoot, {runtimeKey = stall.runtimeKey, sourceType = "mod"})
+    setTranslation(stallRoot, 2, 0, 0)
+
+    local otherFence = {
+        runtimeKey = "placeable:scopedOther",
+        isFence = true,
+        fenceControlPoints = {{editable = true, position = "2 0 0", xmlPosition = "0 0 0"}}
+    }
+    local otherWrapper = createTransformGroup("MPT unrelated fence")
+    link(sceneWrapper, otherWrapper)
+    setRotation(otherWrapper, 0.2, 0, 0)
+
+    local context = {
+        placeablesCache = {stall, otherFence},
+        placeablesByRuntimeKey = {[stall.runtimeKey] = stall, [otherFence.runtimeKey] = otherFence},
+        previewNodesByRuntimeKey = {[stall.runtimeKey] = stallRoot, [otherFence.runtimeKey] = otherWrapper}
+    }
+    local scoped = toolkitClass.collectUnsavedPreviewChanges(context, stall.runtimeKey)
+    assertEqual(#scoped.transforms, 1, "Selected stall transform was not collected from its indexed preview")
+    assertEqual(scoped.transforms[1].node, stallRoot, "Selected stall returned a different preview")
+    assertEqual(#scoped.pendingFenceGroups, 1, "Selected-stall save retained an unrelated fence")
+    assertTrue(scoped.pendingFenceGroups[1].auxiliary, "Selected-stall save lost the auxiliary fence")
+    assertEqual(scoped.fencePointChangeCount, 1, "Selected-stall fence point count differs")
+    assertTrue(math.abs(getRotation(otherWrapper) - 0.2) < 0.001, "Selected save normalized an unrelated fence")
+    local all = toolkitClass.collectUnsavedPreviewChanges(context)
+    assertEqual(all.fencePointChangeCount, 2, "Save All failed to collect both fence changes")
+    assertTrue(math.abs(getRotation(otherWrapper)) < 0.001, "Save All skipped unrelated fence normalization")
     delete(sceneWrapper)
 end
 
