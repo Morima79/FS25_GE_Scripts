@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Section deletion uses a spatial index for directed neighbours and keeps the existing selection priority.
 - **Changed:** Gate and segment editors read each edit plan from a single XML handle. Gate verification also reuses the open file.
 - **Changed:** Preview actions share change detection, metadata comparison and fence selection lookup.
 - **Changed:** Adjacent gates reuse segment-side lookups and search each fence run only once per gap.
@@ -48,6 +49,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Beim Löschen von Abschnitten findet ein räumlicher Index gerichtete Nachbarn. Die bisherige Auswahlpriorität bleibt erhalten.
 - **Changed:** Tor- und Segmenteditor lesen jeden Änderungsplan aus einer einmal geöffneten XML-Datei. Auch die Torprüfung nutzt die bereits geöffnete Datei.
 - **Changed:** Vorschauaktionen prüfen Änderungen, vergleichen Metadaten und ermitteln die Zaunauswahl mit gemeinsamen Funktionen.
 - **Changed:** Benachbarte Tore nutzen einen gemeinsamen Index der Segmentseiten und durchsuchen den Zaunzug pro Lücke nur einmal.

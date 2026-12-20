@@ -937,6 +937,45 @@ local function getIsolatedGateSegments(segments, fenceData)
     return isolated
 end
 
+-- Index only removed sides. Several matches to one surviving segment still
+-- count as a single candidate, just as in the directed neighbour selection.
+function MPTFencePreview.findRemovalNeighbours(segments, removed)
+    local starts, ends = {}, {}
+    for index in pairs(removed) do
+        local c = coordinatesFor(segments[index])
+        indexHorizontalPoint(starts, c.sx, c.sz, TOPOLOGY_TOLERANCE, c)
+        indexHorizontalPoint(ends, c.ex, c.ez, TOPOLOGY_TOLERANCE, c)
+    end
+    local predecessor, successor
+    local function record(previous, index)
+        if previous == nil then return index end
+        return false
+    end
+    for index, segment in ipairs(segments) do
+        if not removed[index] then
+            local c = coordinatesFor(segment)
+            if predecessor ~= false then
+                visitNearbyPoints(starts, c.ex, c.ez, TOPOLOGY_TOLERANCE, function(other)
+                    if topologyVectorsMatch(c.ex, c.ey, c.ez, other.sx, other.sy, other.sz) then
+                        predecessor = record(predecessor, index)
+                        return false
+                    end
+                end)
+            end
+            if successor ~= false then
+                visitNearbyPoints(ends, c.sx, c.sz, TOPOLOGY_TOLERANCE, function(other)
+                    if topologyVectorsMatch(c.sx, c.sy, c.sz, other.ex, other.ey, other.ez) then
+                        successor = record(successor, index)
+                        return false
+                    end
+                end)
+            end
+            if predecessor == false and successor == false then break end
+        end
+    end
+    return predecessor or nil, successor or nil, predecessor == false, successor == false
+end
+
 local function getDirectedSegmentLinks(segments, fenceData)
     -- Contained gates form independent series and must not obstruct carrier joints.
     local isolatedGateSegments = getIsolatedGateSegments(segments, fenceData)

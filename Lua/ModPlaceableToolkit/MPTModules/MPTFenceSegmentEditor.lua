@@ -282,55 +282,22 @@ function MPTFenceSegmentEditor.analyzeDeleteElement(filename, entry, auxiliary, 
     if removeCount >= plan.segmentCount then
         return nil, "The last fence section cannot be deleted; delete the fence placeable instead"
     end
-    local predecessorCandidates = {}
-    local successorCandidates = {}
-    for removedIndex in pairs(removeIndices) do
-        local removedSegment = plan.segments[removedIndex]
-        for candidateIndex, candidate in ipairs(plan.segments) do
-            if not removeIndices[candidateIndex] then
-                if topologyPositionsMatch(candidate["end"], removedSegment.start) then
-                    predecessorCandidates[candidateIndex] = true
-                end
-                if topologyPositionsMatch(removedSegment["end"], candidate.start) then
-                    successorCandidates[candidateIndex] = true
-                end
-            end
-        end
-    end
-
-    local function getUniqueCandidate(candidates)
-        local result = nil
-        for index in pairs(candidates) do
-            if result ~= nil then return nil end
-            result = index
-        end
-        return result
-    end
-
-    local function countCandidates(candidates)
-        local count = 0
-        for _ in pairs(candidates) do count = count + 1 end
-        return count
-    end
-
-    local predecessorIndex = getUniqueCandidate(predecessorCandidates)
-    local successorIndex = getUniqueCandidate(successorCandidates)
+    local predecessorIndex, successorIndex, multiplePredecessors, multipleSuccessors =
+        MPTFencePreview.findRemovalNeighbours(plan.segments, removeIndices)
     if selectionKind == "gate" and removeCount == 1 then
         local removedIndex = next(removeIndices)
         local removedSegment = plan.segments[removedIndex]
-        local predecessorCount = countCandidates(predecessorCandidates)
-        local successorCount = countCandidates(successorCandidates)
-        if predecessorCount == 1 then
+        if predecessorIndex ~= nil then
             plan.extendIndex = predecessorIndex
             plan.extendAttribute = "end"
             plan.extendValue = removedSegment["end"]
-        elseif predecessorCount > 1 then
+        elseif multiplePredecessors then
             return nil, "Selected gate has multiple preceding segments and cannot be closed safely; remove the ambiguity or edit the XML explicitly"
-        elseif successorCount == 1 then
+        elseif successorIndex ~= nil then
             plan.extendIndex = successorIndex
             plan.extendAttribute = "start"
             plan.extendValue = removedSegment.start
-        elseif successorCount > 1 then
+        elseif multipleSuccessors then
             return nil, "Selected gate has multiple following segments and cannot be closed safely; remove the ambiguity or edit the XML explicitly"
         end
     end
@@ -343,27 +310,15 @@ function MPTFenceSegmentEditor.analyzeDeleteElement(filename, entry, auxiliary, 
         selectionSourceSegmentIndex = successorIndex
     end
     if selectionSourceSegmentIndex == nil then
-        for distance = 1, plan.segmentCount - 1 do
-            for removedIndex = 1, plan.segmentCount do
-                local candidateIndex = removedIndex - distance
-                if removeIndices[removedIndex]
-                    and candidateIndex >= 1 and not removeIndices[candidateIndex] then
-                    selectionSourceSegmentIndex = candidateIndex
-                    selectAtEnd = true
-                    break
-                end
-            end
-            if selectionSourceSegmentIndex ~= nil then break end
-            for removedIndex = 1, plan.segmentCount do
-                local candidateIndex = removedIndex + distance
-                if removeIndices[removedIndex]
-                    and candidateIndex <= plan.segmentCount and not removeIndices[candidateIndex] then
-                    selectionSourceSegmentIndex = candidateIndex
-                    break
-                end
-            end
-            if selectionSourceSegmentIndex ~= nil then
+        -- A non-empty proper subset always has a surviving immediate neighbour.
+        -- Prefer the first predecessor over the first successor in XML order.
+        for index = 1, plan.segmentCount - 1 do
+            if not removeIndices[index] and removeIndices[index + 1] then
+                selectionSourceSegmentIndex = index
+                selectAtEnd = true
                 break
+            elseif selectionSourceSegmentIndex == nil and removeIndices[index] and not removeIndices[index + 1] then
+                selectionSourceSegmentIndex = index + 1
             end
         end
     end

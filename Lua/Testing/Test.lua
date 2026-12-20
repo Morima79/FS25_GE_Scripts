@@ -2398,6 +2398,23 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         local unorderedSeries = unorderedEntry.fenceControlPoints.series[1]
         assertEqual(unorderedSeries.segmentIndices[1], 1, "Unordered section starts with the wrong XML segment")
         assertEqual(unorderedSeries.segmentIndices[2], 3, "Unordered section lost its non-consecutive XML segment")
+        do
+            local sides = {
+                {start = "-2 0 0", ["end"] = "-0.004 0 0"},
+                {start = "0.004 0 0", ["end"] = "2 0 0"},
+                {start = "0 0 0", ["end"] = "2 0 0"},
+                {start = "2 0 0", ["end"] = "4 0 0"},
+                {start = "2 1 0", ["end"] = "0 1 0"}
+            }
+            local removed = {[2] = true, [3] = true}
+            local before, after = MPTFencePreview.findRemovalNeighbours(sides, removed)
+            assertEqual(before, 1, "Duplicate removed starts must count the same predecessor only once")
+            assertEqual(after, 4, "Height-separated segment must not affect successor selection")
+            sides[5] = {start = "2 0 0", ["end"] = "0 0 0"}
+            local first, last, manyBefore, manyAfter = MPTFencePreview.findRemovalNeighbours(sides, removed)
+            assertTrue(first == nil and last == nil and manyBefore and manyAfter,
+                "Ambiguous gate neighbours must not be used for gap closure")
+        end
         local unorderedSeriesDeletePlan, unorderedSeriesDeleteError = MPTFenceSegmentEditor.analyzeDeleteElement(
             filename, unorderedEntry, false, unorderedSeries.segmentIndices, "section"
         )
