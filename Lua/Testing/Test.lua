@@ -6623,6 +6623,58 @@ function MPTTest:testAdjacentFenceGates()
     end
 end
 
+function MPTTest:testFenceOverlapOutlines()
+    local originalDrawLine = drawDebugLine
+    local outlineStarts = {}
+    local emittedLines = 0
+    local function draw(segments, series)
+        outlineStarts = {}
+        emittedLines = 0
+        MPTFencePreview.drawEntry({}, {
+            isFence = true,
+            runtimeKey = "placeable:mptOverlapOutlineTest",
+            status = {previewLoaded = true},
+            fenceSegments = segments,
+            fenceControlPoints = {segmentSeries = series}
+        })
+    end
+
+    local ok, err = pcall(function()
+        drawDebugLine = function(_, _, z, r, g, b)
+            if r == 0 and g == 0.8 and b == 1 then return end
+            emittedLines = emittedLines + 1
+            if (emittedLines - 1) % 8 == 0 then
+                table.insert(outlineStarts, z)
+            end
+        end
+        local first, second = {index = 1}, {index = 2}
+        local segments = {
+            {start = "1 0 0", ["end"] = "1 0 4"},
+            {start = "1.009 0 2", ["end"] = "1.009 0 4"},
+            {start = "1.009 0 1", ["end"] = "1.009 0 3"},
+            {start = "1.011 0 0", ["end"] = "1.011 0 4"},
+            {start = "1 0 4", ["end"] = "1 0 6"},
+            {start = "1 0 0", ["end"] = "1 0 4"}
+        }
+        draw(segments, {first, second, second, second, first, second})
+        assertEqual(emittedLines, 24, "Sweep changed overlap detection at the distance tolerance or segment boundary")
+        assertEqual(#outlineStarts, 3, "Expected three pairs with outline lines")
+        assertTrue(math.abs(outlineStarts[1] - 2) < 0.00001 and math.abs(outlineStarts[2] - 1) < 0.00001,
+            "Fence overlaps were drawn in coordinate order instead of segment order")
+
+        draw({segments[1], segments[6]}, {first, first})
+        assertEqual(emittedLines, 0, "Segments in the same series drew an overlap")
+
+        draw({
+            {start = "0 0 0", ["end"] = "4 0 0"},
+            {start = "3 0.009 0", ["end"] = "1 0.009 0"}
+        }, {first, second})
+        assertEqual(emittedLines, 8, "A reversed overlap within the vertical tolerance was pruned")
+    end)
+    drawDebugLine = originalDrawLine
+    if not ok then error(err, 0) end
+end
+
 function MPTTest:testClosedFenceSeriesOpening()
     local fenceData = {panel = {class = "FenceSegment"}}
     local closedSegments = {
@@ -7389,6 +7441,9 @@ function MPTTest:start()
     end)
     self:run("Closed fence sections open into two temporary boundary points", function()
         return self:testClosedFenceSeriesOpening()
+    end)
+    self:run("Fence overlap outlines preserve tolerance and order", function()
+        return self:testFenceOverlapOutlines()
     end)
     self:run("Moved fence series join only at unique directed boundaries", function()
         return self:testFenceSeriesJoining()

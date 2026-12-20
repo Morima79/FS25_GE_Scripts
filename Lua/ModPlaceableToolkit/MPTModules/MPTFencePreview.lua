@@ -1200,6 +1200,8 @@ local function getSegmentEndpoints(segment)
     return {sx = sx, sy = sy, sz = sz, ex = ex, ey = ey, ez = ez}
 end
 
+local OVERLAP_DISTANCE_SQUARED = 0.0001
+
 local function findOverlapSpan(first, second, minimumLength)
     if first == nil or second == nil then return nil end
     local dx, dy, dz = first.ex - first.sx, first.ey - first.sy, first.ez - first.sz
@@ -1215,7 +1217,7 @@ local function findOverlapSpan(first, second, minimumLength)
     end
     local startT, startDistance = project(second.sx, second.sy, second.sz)
     local endT, endDistance = project(second.ex, second.ey, second.ez)
-    if startDistance >= 0.0001 or endDistance >= 0.0001 then return nil end
+    if startDistance >= OVERLAP_DISTANCE_SQUARED or endDistance >= OVERLAP_DISTANCE_SQUARED then return nil end
     local overlapStart = math.max(0, math.min(startT, endT))
     local overlapEnd = math.min(1, math.max(startT, endT))
     local minimumFraction = minimumLength ~= nil and minimumLength / math.sqrt(lengthSquared) or 0.001
@@ -2942,6 +2944,109 @@ local function drawFenceSegment(segment, terrainNode, offsetX, offsetY, offsetZ,
     drawDebugLine(b4x,b4y,b4z, r,g,b, t4x,t4y,t4z, r,g,b, false)
 end
 
+local function collectOverlapBounds(drawnSegments)
+    local byIndex = {}
+    local sorted = {}
+    local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+    for index, segment in ipairs(drawnSegments) do
+        local endpoints = segment.endpoints
+        if endpoints ~= nil then
+            local bounds = {
+                index = index,
+                minX = math.min(endpoints.sx, endpoints.ex),
+                maxX = math.max(endpoints.sx, endpoints.ex),
+                minY = math.min(endpoints.sy, endpoints.ey),
+                maxY = math.max(endpoints.sy, endpoints.ey),
+                minZ = math.min(endpoints.sz, endpoints.ez),
+                maxZ = math.max(endpoints.sz, endpoints.ez)
+            }
+            sorted[#sorted + 1] = bounds
+            byIndex[index] = bounds
+            minX, maxX = math.min(minX, bounds.minX), math.max(maxX, bounds.maxX)
+            minZ, maxZ = math.min(minZ, bounds.minZ), math.max(maxZ, bounds.maxZ)
+        end
+    end
+    local lower, upper = "minX", "maxX"
+    if maxZ - minZ > maxX - minX then lower, upper = "minZ", "maxZ" end
+    table.sort(sorted, function(a, b) return a[lower] < b[lower] end)
+    local maxUpper = -math.huge
+    for _, bounds in ipairs(sorted) do
+        maxUpper = math.max(maxUpper, bounds[upper])
+        bounds.maxUpper = maxUpper
+    end
+    return sorted, byIndex, lower, upper
+end
+
+local function firstOverlapCandidate(sorted, minBound)
+    local low, high = 1, #sorted + 1
+    while low < high do
+        local middle = math.floor((low + high) / 2)
+        if sorted[middle].maxUpper < minBound then
+            low = middle + 1
+        else
+            high = middle
+        end
+    end
+    return low
+end
+
+-- A projected overlap can still have a small offset on any axis. Pad the
+-- bounds by the exact test's distance tolerance, with room for rounding.
+local OVERLAP_BOUNDS_PADDING = math.sqrt(OVERLAP_DISTANCE_SQUARED) + 0.0000001
+
+local function drawFenceOverlaps(drawnSegments, terrainNode)
+    local first = drawnSegments[1]
+    if first == nil then return end
+    local index = 2
+    while index <= #drawnSegments and drawnSegments[index].series == first.series do
+        index = index + 1
+    end
+    if index > #drawnSegments then return end
+
+    local sorted, byIndex, lower, upper = collectOverlapBounds(drawnSegments)
+    for firstIndex, first in ipairs(drawnSegments) do
+        local bounds = byIndex[firstIndex]
+        if bounds ~= nil then
+            local minX, maxX = bounds.minX - OVERLAP_BOUNDS_PADDING, bounds.maxX + OVERLAP_BOUNDS_PADDING
+            local minY, maxY = bounds.minY - OVERLAP_BOUNDS_PADDING, bounds.maxY + OVERLAP_BOUNDS_PADDING
+            local minZ, maxZ = bounds.minZ - OVERLAP_BOUNDS_PADDING, bounds.maxZ + OVERLAP_BOUNDS_PADDING
+            local minBound = bounds[lower] - OVERLAP_BOUNDS_PADDING
+            local maxBound = bounds[upper] + OVERLAP_BOUNDS_PADDING
+            local overlaps = {}
+            for candidateIndex = firstOverlapCandidate(sorted, minBound), #sorted do
+                local candidate = sorted[candidateIndex]
+                if candidate[lower] > maxBound then break end
+                local secondIndex = candidate.index
+                local second = drawnSegments[secondIndex]
+                if secondIndex > firstIndex and first.series ~= second.series
+                    and candidate.maxX >= minX and candidate.minX <= maxX
+                    and candidate.maxY >= minY and candidate.minY <= maxY
+                    and candidate.maxZ >= minZ and candidate.minZ <= maxZ then
+                    local overlap = findOverlapSpan(first.endpoints, second.endpoints)
+                    if overlap ~= nil then
+                        overlaps[#overlaps + 1] = {index = secondIndex, span = overlap}
+                    end
+                end
+            end
+            -- The coordinate order can differ from the original segment order.
+            if #overlaps > 1 then
+                table.sort(overlaps, function(a, b) return a.index < b.index end)
+            end
+            for _, overlap in ipairs(overlaps) do
+                local second = drawnSegments[overlap.index]
+                for overlapIndex, seriesEntry in ipairs({first.series, second.series}) do
+                    local seriesIndex = seriesEntry ~= nil and seriesEntry.index or 1
+                    local color = OVERLAP_COLORS[((seriesIndex - 1) % #OVERLAP_COLORS) + 1]
+                    local heightOffset = 2.05 + ((seriesIndex - 1) % #OVERLAP_COLORS) * 0.06
+                    local lateralOffset = overlapIndex == 1 and -0.04 or 0.04
+                    local halfWidth = 0.18 + (overlapIndex - 1) * 0.08
+                    drawOverlapOutline(overlap.span, terrainNode, color, lateralOffset, heightOffset, halfWidth)
+                end
+            end
+        end
+    end
+end
+
 function MPTFencePreview.drawEntry(toolkit, entry)
     if entry ~= nil and (entry.isFence or entry.hasHusbandryFence) and entry.status ~= nil and entry.status.previewLoaded then
         local segments = entry.isFence and entry.fenceSegments or entry.husbandryFenceSegments
@@ -2998,25 +3103,7 @@ function MPTFencePreview.drawEntry(toolkit, entry)
                 series = seriesEntry
             }
         end
-        for firstIndex = 1, #drawnSegments do
-            local first = drawnSegments[firstIndex]
-            for secondIndex = firstIndex + 1, #drawnSegments do
-                local second = drawnSegments[secondIndex]
-                if first ~= nil and second ~= nil and first.series ~= second.series then
-                    local overlap = findOverlapSpan(first.endpoints, second.endpoints)
-                    if overlap ~= nil then
-                        for overlapIndex, seriesEntry in ipairs({first.series, second.series}) do
-                            local seriesIndex = seriesEntry ~= nil and seriesEntry.index or 1
-                            local color = OVERLAP_COLORS[((seriesIndex - 1) % #OVERLAP_COLORS) + 1]
-                            local heightOffset = 2.05 + ((seriesIndex - 1) % #OVERLAP_COLORS) * 0.06
-                            local lateralOffset = overlapIndex == 1 and -0.04 or 0.04
-                            local halfWidth = 0.18 + (overlapIndex - 1) * 0.08
-                            drawOverlapOutline(overlap, terrainNode, color, lateralOffset, heightOffset, halfWidth)
-                        end
-                    end
-                end
-            end
-        end
+        drawFenceOverlaps(drawnSegments, terrainNode)
     end
 end
 
