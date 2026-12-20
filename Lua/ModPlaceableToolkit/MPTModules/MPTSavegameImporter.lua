@@ -61,32 +61,6 @@ local function getImportXmlOptions(entry)
     }
 end
 
-local function readPlaceables(filename, handleName, mapRoot)
-    local data, readError = MPTXmlTransaction.readPlaceablesState(filename, handleName)
-    if data == nil then
-        return nil, readError
-    end
-    local xmlId = loadXMLFile(handleName .. "ImportedSnapshots", filename)
-    if xmlId == nil or xmlId == 0 then
-        return nil, "Could not reopen placeables XML for import normalization: " .. tostring(filename)
-    end
-    for _, entry in ipairs(data.entries) do
-        local mapLocalFilename = getMapLocalFilename(entry, mapRoot)
-        entry.importAsMapPlaceable = not isBlank(mapLocalFilename)
-        entry.importFilename = entry.importAsMapPlaceable and mapLocalFilename or entry.filename
-        entry.importModName = entry.modName
-        if entry.importAsMapPlaceable then entry.importModName = nil end
-        entry.importedSnapshot = MPTXmlTransaction.readElementSnapshot(
-            xmlId,
-            entry.key,
-            getImportXmlOptions(entry),
-            true
-        )
-    end
-    MPTXmlTransaction.closeXml(xmlId)
-    return data, nil
-end
-
 local function countKeys(values)
     local count = 0
     for _ in pairs(values or {}) do count = count + 1 end
@@ -107,15 +81,11 @@ local function indexEntriesByUniqueIdIdentity(entries)
     return entriesByIdentity, duplicateIdentities
 end
 
-function MPTSavegameImporter.analyze(sourceFilename, targetFilename)
-    if normalizedFilename(sourceFilename) == normalizedFilename(targetFilename) then
-        return nil, "Savegame source and map target must be different XML files; select the savegame's placeables.xml as the source"
-    end
-
+local function analyzeOpen(sourceFilename, targetFilename, sourceId, targetId, preview)
     local mapRoot = getMapRoot(targetFilename)
-    local source, sourceError = readPlaceables(sourceFilename, "mptAnalyzeSavegamePlaceables", mapRoot)
+    local source, sourceError = MPTXmlTransaction.readOpenPlaceablesState(sourceId, sourceFilename)
     if source == nil then return nil, sourceError end
-    local target, targetError = readPlaceables(targetFilename, "mptAnalyzeMapPlaceables")
+    local target, targetError = MPTXmlTransaction.readOpenPlaceablesState(targetId, targetFilename)
     if target == nil then return nil, targetError end
 
     if #source.missingUniqueIds > 0 then
@@ -166,6 +136,14 @@ function MPTSavegameImporter.analyze(sourceFilename, targetFilename)
 
     local importSignatureParts = {}
     for _, entry in ipairs(missingEntries) do
+        local mapLocalFilename = getMapLocalFilename(entry, mapRoot)
+        entry.importAsMapPlaceable = not isBlank(mapLocalFilename)
+        entry.importFilename = entry.importAsMapPlaceable and mapLocalFilename or entry.filename
+        entry.importModName = entry.modName
+        if entry.importAsMapPlaceable then entry.importModName = nil end
+        if preview then
+            entry.importedSnapshot = MPTXmlTransaction.readElementSnapshot(sourceId, entry.key, getImportXmlOptions(entry), true)
+        end
         table.insert(importSignatureParts, table.concat({
             tostring(entry.uniqueId),
             tostring(entry.importModName),
@@ -200,12 +178,40 @@ local function plansMatch(expected, actual)
         and expected.importSignature == actual.importSignature
 end
 
+local function inspectImport(sourceFilename, targetFilename, expected, preview)
+    if normalizedFilename(sourceFilename) == normalizedFilename(targetFilename) then
+        return nil, "Savegame source and map target must be different XML files; select the savegame's placeables.xml as the source"
+    end
+
+    local sourceId, sourceError = MPTXmlTransaction.openPlaceablesXml(sourceFilename, "mptAnalyzeSavegamePlaceables")
+    if sourceId == nil then return nil, sourceError end
+    local targetId, targetError = MPTXmlTransaction.openPlaceablesXml(targetFilename, "mptAnalyzeMapPlaceables")
+    if targetId == nil then
+        MPTXmlTransaction.closeXml(sourceId)
+        return nil, targetError
+    end
+    local ok, plan, err = pcall(analyzeOpen, sourceFilename, targetFilename, sourceId, targetId, preview)
+    -- Only the verified post-backup pair passes ownership to the writer.
+    if ok and expected ~= nil and plansMatch(expected, plan) then
+        return {sourceId = sourceId, targetId = targetId, plan = plan}
+    end
+    MPTXmlTransaction.closeXml(sourceId)
+    MPTXmlTransaction.closeXml(targetId)
+    if not ok then return nil, tostring(plan) end
+    if expected ~= nil then return nil, err or "Savegame or map placeables XML changed after backup" end
+    return plan, err
+end
+
+function MPTSavegameImporter.analyze(sourceFilename, targetFilename)
+    return inspectImport(sourceFilename, targetFilename, nil, true)
+end
+
 function MPTSavegameImporter.execute(toolkit, plan)
     if toolkit == nil or plan == nil then
         return false, "Savegame import plan is missing"
     end
 
-    local currentPlan, analyzeError = MPTSavegameImporter.analyze(plan.sourceFilename, plan.targetFilename)
+    local currentPlan, analyzeError = inspectImport(plan.sourceFilename, plan.targetFilename)
     if currentPlan == nil then return false, analyzeError end
     if not plansMatch(plan, currentPlan) then
         return false, "Savegame or map placeables XML changed after the import preview"
@@ -218,19 +224,14 @@ function MPTSavegameImporter.execute(toolkit, plan)
         filename = plan.targetFilename,
         backupErrorPrefix = "Could not create map placeables XML backup: ",
         revalidate = function()
-            local revalidatedPlan, revalidateError = MPTSavegameImporter.analyze(plan.sourceFilename, plan.targetFilename)
-            if revalidatedPlan == nil or not plansMatch(plan, revalidatedPlan) then
-                return false, revalidateError or "Savegame or map placeables XML changed after backup"
-            end
-            return true, revalidatedPlan
+            local files, err = inspectImport(plan.sourceFilename, plan.targetFilename, plan)
+            if files == nil then return false, err end
+            return true, files
         end,
-        write = function()
-            local sourceId = loadXMLFile("mptImportSavegameSource", plan.sourceFilename)
-            local targetId = loadXMLFile("mptImportSavegameTarget", plan.targetFilename)
+        write = function(files)
+            local sourceId, targetId = files.sourceId, files.targetId
             local ok, writeError = pcall(function()
-                if sourceId == nil or sourceId == 0 then error("Could not reopen savegame placeables XML") end
-                if targetId == nil or targetId == 0 then error("Could not reopen map placeables XML") end
-                for offset, entry in ipairs(plan.missingEntries) do
+                for offset, entry in ipairs(files.plan.missingEntries) do
                     local targetKey = string.format("placeables.placeable(%d)", plan.targetCount + offset - 1)
                     MPTXmlTransaction.copyXmlElement(
                         sourceId,
@@ -250,7 +251,7 @@ function MPTSavegameImporter.execute(toolkit, plan)
         end,
         writeErrorPrefix = "Savegame import failed: ",
         verify = function()
-            local finalState, finalError = readPlaceables(plan.targetFilename, "mptVerifySavegameImport")
+            local finalState, finalError = MPTXmlTransaction.readPlaceablesState(plan.targetFilename, "mptVerifySavegameImport")
             if finalState == nil then return false, finalError end
             if #finalState.entries ~= plan.targetCount + plan.missingCount then
                 return false, "Imported map XML has an unexpected placeable count"

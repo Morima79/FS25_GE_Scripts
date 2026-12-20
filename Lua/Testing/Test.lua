@@ -5997,6 +5997,9 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
         assertEqual(plan.mapOnlyCount, 1, "Map-only placeable count differs")
         assertEqual(plan.missingCount, 3, "Missing savegame placeable count differs")
 
+        assertTrue(plan.sourceEntries[1].importedSnapshot == nil and plan.targetEntries[1].importedSnapshot == nil,
+            "Import normalization should skip existing source and target entries")
+        assertTrue(plan.missingEntries[1].importedSnapshot ~= nil, "Missing import verification snapshot")
         toolkit.settings.backupFolder = backupFolder
         local imported, result = MPTSavegameImporter.execute(toolkit, plan)
         assertTrue(imported, "Savegame import failed: " .. tostring(result))
