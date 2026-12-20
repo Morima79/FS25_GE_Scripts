@@ -499,6 +499,35 @@ local function snapshotPlaceablesXml(filename)
     return snapshot, existingUniqueIds, nil
 end
 
+local function readAppendState(filename)
+    local snapshot, existingUniqueIds, snapshotError = snapshotPlaceablesXml(filename)
+    if snapshot == nil then return false, snapshotError end
+    return true, {snapshot = snapshot, existingUniqueIds = existingUniqueIds}
+end
+
+local function revalidateAppendState(filename, beforeState)
+    local ok, currentState = readAppendState(filename)
+    if not ok then return false, currentState end
+    if not MPTXmlTransaction.snapshotsMatch(beforeState.snapshot, currentState.snapshot) then
+        return false, "Map placeables XML changed while the backup was created"
+    end
+    return true, currentState
+end
+
+local function verifyAppendedPlaceable(filename, beforeState)
+    local finalSnapshot, _, snapshotError = snapshotPlaceablesXml(filename)
+    if finalSnapshot == nil then return false, snapshotError end
+    if #finalSnapshot ~= #beforeState.snapshot + 1 then
+        return false, "XML append changed the placeable count unexpectedly"
+    end
+    for index, value in ipairs(beforeState.snapshot) do
+        if finalSnapshot[index] ~= value then
+            return false, "XML append changed existing entries"
+        end
+    end
+    return true, finalSnapshot
+end
+
 local function writeHusbandryFenceSegments(xmlFile, key, segments)
     for segmentIndex, segment in ipairs(segments or {}) do
         local segmentKey = string.format("%s.husbandryFence.fence.segment(%d)", key, segmentIndex - 1)
@@ -534,20 +563,15 @@ local function appendPreplacedPlaceable(toolkit, uniqueId, boughtWithFarmlandOve
     local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
         filename = mapFilename,
         preflight = function()
-            local snapshot, existingUniqueIds, snapshotError = snapshotPlaceablesXml(mapFilename)
-            if snapshot == nil then return false, snapshotError end
-            return true, {snapshot = snapshot, existingUniqueIds = existingUniqueIds}
+            return readAppendState(mapFilename)
         end,
         revalidate = function(beforeState)
-            local snapshot, existingUniqueIds, snapshotError = snapshotPlaceablesXml(mapFilename)
-            if snapshot == nil then return false, snapshotError end
-            if not MPTXmlTransaction.snapshotsMatch(beforeState.snapshot, snapshot) then
-                return false, "Map placeables XML changed while the backup was created"
-            end
-            if existingUniqueIds[uniqueId] then
+            local ok, currentState = revalidateAppendState(mapFilename, beforeState)
+            if not ok then return false, currentState end
+            if currentState.existingUniqueIds[uniqueId] then
                 return false, "The generated unique ID already exists in placeables.xml"
             end
-            return true, {snapshot = snapshot, existingUniqueIds = existingUniqueIds}
+            return true, currentState
         end,
         write = function(currentState)
             local xmlFile = XMLFile.load("mptAddPreplacedPlaceable", mapFilename)
@@ -580,17 +604,7 @@ local function appendPreplacedPlaceable(toolkit, uniqueId, boughtWithFarmlandOve
             verified = verified and verifyHusbandryFenceSegments(verifyFile, key, husbandryFenceSegments)
             verifyFile:delete()
             if not verified then return false, "New preplaced placeable entry could not be verified" end
-            local finalSnapshot, _, snapshotError = snapshotPlaceablesXml(mapFilename)
-            if finalSnapshot == nil then return false, snapshotError end
-            if #finalSnapshot ~= #beforeState.snapshot + 1 then
-                return false, "XML append changed the placeable count unexpectedly"
-            end
-            for index, value in ipairs(beforeState.snapshot) do
-                if finalSnapshot[index] ~= value then
-                    return false, "XML append changed existing entries"
-                end
-            end
-            return true, finalSnapshot
+            return verifyAppendedPlaceable(mapFilename, beforeState)
         end
     })
     if not transactionOk then return false, transaction end
@@ -644,17 +658,10 @@ local function appendModPlaceable(toolkit, selected)
     local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
         filename = mapFilename,
         preflight = function()
-            local snapshot, existingUniqueIds, snapshotError = snapshotPlaceablesXml(mapFilename)
-            if snapshot == nil then return false, snapshotError end
-            return true, {snapshot = snapshot, existingUniqueIds = existingUniqueIds}
+            return readAppendState(mapFilename)
         end,
         revalidate = function(beforeState)
-            local snapshot, existingUniqueIds, snapshotError = snapshotPlaceablesXml(mapFilename)
-            if snapshot == nil then return false, snapshotError end
-            if not MPTXmlTransaction.snapshotsMatch(beforeState.snapshot, snapshot) then
-                return false, "Map placeables XML changed while the backup was created"
-            end
-            return true, {snapshot = snapshot, existingUniqueIds = existingUniqueIds}
+            return revalidateAppendState(mapFilename, beforeState)
         end,
         write = function(currentState)
             local identity = table.concat({selected.gameFilename, position, rotation, tostring(#currentState.snapshot)}, "|")
@@ -706,17 +713,7 @@ local function appendModPlaceable(toolkit, selected)
                 and verifyHusbandryFenceSegments(verifyFile, key, selected.husbandryFenceSegments)
             verifyFile:delete()
             if not verified then return false, "New placeable entry could not be verified" end
-            local finalSnapshot, _, snapshotError = snapshotPlaceablesXml(mapFilename)
-            if finalSnapshot == nil then return false, snapshotError end
-            if #finalSnapshot ~= #beforeState.snapshot + 1 then
-                return false, "XML append changed the placeable count unexpectedly"
-            end
-            for index, value in ipairs(beforeState.snapshot) do
-                if finalSnapshot[index] ~= value then
-                    return false, "XML append changed existing entries"
-                end
-            end
-            return true, finalSnapshot
+            return verifyAppendedPlaceable(mapFilename, beforeState)
         end
     })
     if not transactionOk then return false, transaction end

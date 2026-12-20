@@ -2508,22 +2508,26 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         assertEqual(#adjacentGateResultEntry.fenceControlPoints.series, 1,
             "Reload split the filled adjacent gates into separate fence sections")
         assertEqual(table.concat(adjacentGateResultEntry.fenceControlPoints.series[1].segmentIndices, ":"),
-            "3:4:5:1:2", "Reload changed the directed adjacent-gate fill order")
+            "1:2:3:4:5", "Filled adjacent gates were not written in directed order")
 
+        local order = adjacentGateTransaction.writeResult.fenceOrder[adjacentGateEntry.key .. ".newFence.segment"]
+        local movedGateIndex = order.newIndexByOld[1]
+        local outerPanelIndex = order.newIndexByOld[2]
+        local fillerIndex = order.newIndexByOld[5]
         local collapsedGateStart = nil
         local collapsedGateEnd = nil
         for _, point in ipairs(adjacentGateResultEntry.fenceControlPoints) do
-            if point.gateSegmentIndex == 1 and point.afterSegmentIndex == 1 then collapsedGateStart = point end
-            if point.gateSegmentIndex == 1 and point.beforeSegmentIndex == 1 then collapsedGateEnd = point end
+            if point.gateSegmentIndex == movedGateIndex and point.afterSegmentIndex == movedGateIndex then collapsedGateStart = point end
+            if point.gateSegmentIndex == movedGateIndex and point.beforeSegmentIndex == movedGateIndex then collapsedGateEnd = point end
         end
         assertTrue(collapsedGateStart ~= nil and collapsedGateEnd ~= nil,
             "Reloaded adjacent-gate fixture has no complete movable gate pair")
         collapsedGateStart.position = "4.501 0.000 0.000"
         collapsedGateEnd.position = "6.501 0.000 0.000"
-        adjacentGateResultEntry.fenceSegments[1].start = collapsedGateStart.position
-        adjacentGateResultEntry.fenceSegments[1]["end"] = collapsedGateEnd.position
-        adjacentGateResultEntry.fenceSegments[2].start = collapsedGateEnd.position
-        adjacentGateResultEntry.fenceSegments[5]["end"] = collapsedGateStart.position
+        adjacentGateResultEntry.fenceSegments[movedGateIndex].start = collapsedGateStart.position
+        adjacentGateResultEntry.fenceSegments[movedGateIndex]["end"] = collapsedGateEnd.position
+        adjacentGateResultEntry.fenceSegments[outerPanelIndex].start = collapsedGateEnd.position
+        adjacentGateResultEntry.fenceSegments[fillerIndex]["end"] = collapsedGateStart.position
         local distantGateFills, distantGateError, distantGateRemovals =
             MPTFencePreview.preparePendingAdjacentGateFills(
                 adjacentGateResultEntry,
@@ -2536,10 +2540,10 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
             "A segment outside the 0.500 m gate-snap tolerance was removed")
         collapsedGateStart.position = "4.018 0.000 0.000"
         collapsedGateEnd.position = "6.018 0.000 0.000"
-        adjacentGateResultEntry.fenceSegments[1].start = collapsedGateStart.position
-        adjacentGateResultEntry.fenceSegments[1]["end"] = collapsedGateEnd.position
-        adjacentGateResultEntry.fenceSegments[2].start = collapsedGateEnd.position
-        adjacentGateResultEntry.fenceSegments[5]["end"] = collapsedGateStart.position
+        adjacentGateResultEntry.fenceSegments[movedGateIndex].start = collapsedGateStart.position
+        adjacentGateResultEntry.fenceSegments[movedGateIndex]["end"] = collapsedGateEnd.position
+        adjacentGateResultEntry.fenceSegments[outerPanelIndex].start = collapsedGateEnd.position
+        adjacentGateResultEntry.fenceSegments[fillerIndex]["end"] = collapsedGateStart.position
         local collapsedGateFills, collapsedGateError, collapsedGateRemovals =
             MPTFencePreview.preparePendingAdjacentGateFills(
                 adjacentGateResultEntry,
@@ -2552,13 +2556,13 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
             "Collapsed adjacent gates prepared a new fill segment")
         assertEqual(#(collapsedGateRemovals or {}), 1,
             "Collapsed adjacent gates prepared the wrong removal count")
-        assertEqual(collapsedGateRemovals[1].segmentIndex, 5,
+        assertEqual(collapsedGateRemovals[1].segmentIndex, fillerIndex,
             "Collapsed adjacent gates selected the wrong normal segment for removal")
         assertEqual(collapsedGateStart.position, "4.000 0.000 0.000",
             "Collapsed adjacent gate did not snap exactly to the retained gate endpoint")
         assertEqual(collapsedGateEnd.position, "6.000000000 0.000000000 0.000000000",
             "Collapsed adjacent gate did not preserve its rigid width while snapping")
-        assertEqual(adjacentGateResultEntry.fenceSegments[2].start,
+        assertEqual(adjacentGateResultEntry.fenceSegments[outerPanelIndex].start,
             "6.000000000 0.000000000 0.000000000",
             "Collapsed adjacent gate did not translate its outer normal connection")
         local collapsedGateSaved, collapsedGateTransaction = MPTXmlTransaction.saveChanges(
@@ -2597,7 +2601,7 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         assertEqual(#collapsedGateEntry.fenceControlPoints.series, 1,
             "Reload split the rejoined adjacent gates into separate fence sections")
         assertEqual(table.concat(collapsedGateEntry.fenceControlPoints.series[1].segmentIndices, ":"),
-            "3:4:1:2", "Reload changed the directed adjacent-gate order after filler removal")
+            "1:2:3:4", "Rejoined adjacent gates were not written in directed order")
 
         local middleGateCache, middleGateLoaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
         assertTrue(middleGateLoaded, "Could not load the middle-index gate-segment fixture")
@@ -3087,10 +3091,11 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         assertTrue(reversed, "Fence-section reversal failed: " .. tostring(reverseResult))
         assertEqual(reverseResult.segmentCount, 3, "Fence-section reversal changed the segment count")
         assertEqual(reverseResult.selectionSeriesIndex, connectedSeries.index, "Fence-section reversal lost its selection target")
-        assertEqual(reverseResult.segments[2].start, "22.000 0.000 10.000", "Reversed first segment has the wrong start")
-        assertEqual(reverseResult.segments[2]["end"], "20.000 0.000 10.000", "Reversed first segment has the wrong end")
-        assertEqual(reverseResult.segments[3].start, "24.000 0.000 10.000", "Reversed second segment has the wrong start")
-        assertEqual(reverseResult.segments[3]["end"], "22.000 0.000 10.000", "Reversed second segment has the wrong end")
+        assertEqual(reverseResult.segments[2].start, "24.000 0.000 10.000", "Reversed run has the wrong starting position")
+        assertEqual(reverseResult.segments[2]["end"], "22.000 0.000 10.000", "Reversed run has the wrong joint")
+        assertEqual(reverseResult.segments[3].start, "22.000 0.000 10.000", "Reversed segment does not start at the joint")
+        assertEqual(reverseResult.segments[3]["end"], "20.000 0.000 10.000", "Reversed run has the wrong ending position")
+        assertEqual(reverseResult.newIndexByOld[2], 3, "Reversing did not retain the original selection segment")
         table.insert(filesToDelete, reverseResult.backupFilename)
 
         cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
@@ -3373,6 +3378,80 @@ function MPTTest:testFenceGateInsertion(toolkit)
     deleteTestFiles(filesToDelete)
     deleteTestFolder(backupFolder)
     if not ok then error(err, 0) end
+end
+
+function MPTTest:testFenceXmlOrdering(toolkit)
+    local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    local filename = getAppDataPath() .. "mpt_fence_order_" .. suffix .. ".xml"
+    local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_fence_order_backups_" .. suffix)
+    local originalBackupFolder = toolkit.settings.backupFolder
+    createFolder(backupFolder)
+    toolkit.settings.backupFolder = backupFolder
+    local xmlId
+    local ok, err = pcall(function()
+        local normal = "placeables.placeable(0)"
+        local stall = "placeables.placeable(1)"
+        local untouched = "placeables.placeable(2)"
+        xmlId = createXMLFile("mptFenceOrderFixture", filename, "placeables")
+        local groups = {}
+        for index, placeableKey in ipairs({normal, stall, untouched}) do
+            local auxiliary = placeableKey == stall
+            local root = placeableKey .. (auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment")
+            setXMLString(xmlId, placeableKey .. "#uniqueId", "mptFenceOrder" .. index)
+            local coordinates = {{"10 0 0", "5 0 0"}, {"100 0 0", "110 0 0"}, {"15 0 0", "10 0 0"}}
+            for segmentIndex, pair in ipairs(coordinates) do
+                local key = string.format("%s(%d)", root, segmentIndex - 1)
+                setXMLString(xmlId, key .. "#zPayload", "payload" .. segmentIndex)
+                setXMLString(xmlId, key .. "#end", pair[2])
+                setXMLString(xmlId, key .. "#aPayload", "kept")
+                setXMLString(xmlId, key .. "#id", "panel")
+                setXMLString(xmlId, key .. "#start", pair[1])
+                setXMLString(xmlId, key .. ".custom#value", "child" .. segmentIndex)
+            end
+            if placeableKey ~= untouched then
+                local entry = {key = placeableKey, uniqueId = "mptFenceOrder" .. index, runtimeKey = "placeable:" .. (index - 1)}
+                local segments = {{id = "panel"}, {id = "panel"}, {id = "panel"}}
+                if auxiliary then entry.husbandryFenceSegments = segments else entry.fenceSegments = segments end
+                groups[index] = {
+                    entry = entry, auxiliary = auxiliary,
+                    points = {{beforeSegmentIndex = 1, xmlPosition = "5 0 0", position = "4 0 0"}}
+                }
+            end
+        end
+        assertTrue(saveXMLFile(xmlId) ~= false, "Could not write unsorted fence fixture")
+        MPTXmlTransaction.closeXml(xmlId)
+        xmlId = nil
+        local saved, transaction = MPTXmlTransaction.saveChanges(toolkit, filename, {}, groups)
+        assertTrue(saved, tostring(transaction))
+        xmlId = loadXMLFile("mptFenceOrderResult", filename)
+        for _, root in ipairs({normal .. ".newFence.segment", stall .. ".husbandryFence.fence.segment"}) do
+            local sorted = transaction.writeResult.fenceOrder[root]
+            assertTrue(sorted.positionChanged, "Fence order should change")
+            local first, second, third = root .. "(0)", root .. "(1)", root .. "(2)"
+            assertEqual(sorted.newIndexByOld[1], 2, "Selection should map to new position")
+            assertEqual(getXMLString(xmlId, first .. "#start"), "15 0 0", "Directed run must start before its connected segment")
+            assertEqual(getXMLString(xmlId, second .. "#end"), "4 0 0", "Edited end must survive the reorder")
+            assertEqual(getXMLString(xmlId, third .. "#start"), "100 0 0", "Disconnected run must stay separate")
+            assertEqual(getXMLString(xmlId, first .. ".custom#value"), "child3", "Unknown XML child must follow the segment")
+            assertEqual(getXMLString(xmlId, first .. "#zPayload"), "payload3", "Unknown XML attribute must follow the segment")
+            for index, name in ipairs({"id", "start", "end", "aPayload", "zPayload"}) do
+                assertEqual(getXMLAttributeName(xmlId, first, index - 1), name, "Segment attribute order")
+            end
+        end
+        assertEqual(getXMLString(xmlId, untouched .. ".newFence.segment(0)#start"), "10 0 0", "An unedited fence must stay untouched")
+        assertEqual(getXMLAttributeName(xmlId, untouched .. ".newFence.segment(0)", 0), "zPayload", "Unedited attribute order changed")
+        local loop = {
+            {start = "2 0 2", ["end"] = "0 0 0"},
+            {start = "0 0 0", ["end"] = "2 0 0"},
+            {start = "2 0 0", ["end"] = "2 0 2"}
+        }
+        assertEqual(table.concat(MPTFencePreview.getSegmentWriteOrder(loop), ","), "2,3,1", "Closed runs must start at a stable position")
+    end)
+    MPTXmlTransaction.closeXml(xmlId)
+    toolkit.settings.backupFolder = originalBackupFolder
+    deleteTestFiles({filename})
+    deleteTestFolder(backupFolder)
+    if not ok then error(err) end
 end
 
 function MPTTest:testAtomicXmlTransaction(toolkit)
@@ -7697,6 +7776,9 @@ function MPTTest:start()
     end)
     self:run("Fence gates are discovered and inserted atomically at selected points", function()
         return self:testFenceGateInsertion(toolkit)
+    end)
+    self:run("Changed fences are written in directed order with consistent XML attributes", function()
+        return self:testFenceXmlOrdering(toolkit)
     end)
     self:run("Atomic XML transaction saves once and rolls back verification failures", function()
         return self:testAtomicXmlTransaction(toolkit)

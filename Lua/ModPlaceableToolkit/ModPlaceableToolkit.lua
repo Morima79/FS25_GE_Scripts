@@ -2795,7 +2795,9 @@ end
 local function refreshSavedFenceGroups(toolkit, groups)
     for _, group in ipairs(groups or {}) do
         local liveEntry = toolkit.placeablesByRuntimeKey ~= nil and toolkit.placeablesByRuntimeKey[group.entry.runtimeKey] or nil
-        if liveEntry == group.entry then
+        local geometryCurrent = not group.rebuildControlPoints
+            and MPTFencePreview.hasCurrentSavedGeometry(group.entry, group.auxiliary)
+        if liveEntry == group.entry and not geometryCurrent then
             local wrapper, fenceXml, definition, options = resolveFencePreviewEditContext(toolkit, group.entry, group.auxiliary)
             if wrapper ~= nil then
                 options.rebuildControlPoints = options.rebuildControlPoints or group.rebuildControlPoints == true
@@ -3128,62 +3130,59 @@ local function restoreFenceSaveSelection(toolkit, selection)
     return true
 end
 
+local function mapFenceSelectionSegments(selection, map)
+    selection.beforeSegmentIndex = map(selection.beforeSegmentIndex)
+    selection.afterSegmentIndex = map(selection.afterSegmentIndex)
+    selection.gateSegmentIndex = map(selection.gateSegmentIndex)
+    if not string.isNilOrWhitespace(selection.seriesKey) then
+        local parts = {}
+        for segmentText in tostring(selection.seriesKey):gmatch("[^:]+") do
+            local index = map(tonumber(segmentText))
+            if index ~= nil then table.insert(parts, tostring(index)) end
+        end
+        selection.seriesKey = table.concat(parts, ":")
+    end
+end
+
 local function remapFenceSaveSelectionForPlaceableMerges(selection, merges)
     if selection == nil then return end
-    local function shiftSegmentReferences(segmentOffset)
-        if segmentOffset == nil or segmentOffset == 0 then return end
-        if selection.beforeSegmentIndex ~= nil then
-            selection.beforeSegmentIndex = selection.beforeSegmentIndex + segmentOffset
-        end
-        if selection.afterSegmentIndex ~= nil then
-            selection.afterSegmentIndex = selection.afterSegmentIndex + segmentOffset
-        end
-        if selection.gateSegmentIndex ~= nil then
-            selection.gateSegmentIndex = selection.gateSegmentIndex + segmentOffset
-        end
-        if not string.isNilOrWhitespace(selection.seriesKey) then
-            local shiftedParts = {}
-            for segmentText in tostring(selection.seriesKey):gmatch("[^:]+") do
-                local segmentIndex = tonumber(segmentText)
-                table.insert(shiftedParts, tostring(segmentIndex ~= nil and segmentIndex + segmentOffset or segmentText))
-            end
-            selection.seriesKey = table.concat(shiftedParts, ":")
-        end
+    local function shiftSegmentReferences(merge, offset)
+        mapFenceSelectionSegments(selection, function(index)
+            if index == nil then return nil end
+            local shifted = index + offset
+            return merge.newIndexByOld ~= nil and merge.newIndexByOld[shifted] or shifted
+        end)
     end
     for _, merge in ipairs(merges or {}) do
         if selection.entryUniqueId == merge.sourceUniqueId then
             selection.entryUniqueId = merge.targetUniqueId
             selection.entryRuntimeKey = merge.targetRuntimeKey
             selection.variantRuntimeKey = merge.targetRuntimeKey
-            shiftSegmentReferences(merge.sourcePlacement == "append" and (merge.targetSegmentCount or 0) or 0)
+            shiftSegmentReferences(merge, merge.sourcePlacement == "append" and (merge.targetSegmentCount or 0) or 0)
             return
         elseif selection.entryUniqueId == merge.targetUniqueId then
             selection.entryRuntimeKey = merge.targetRuntimeKey
             selection.variantRuntimeKey = merge.targetRuntimeKey
-            shiftSegmentReferences(merge.sourcePlacement == "prepend" and (merge.sourceSegmentCount or 0) or 0)
+            shiftSegmentReferences(merge, merge.sourcePlacement == "prepend" and (merge.sourceSegmentCount or 0) or 0)
             return
         end
     end
 end
 
-local function remapFenceGateSaveSelectionForSegmentRemovals(selection, groups)
-    if selection == nil or selection.kind ~= "gate" or selection.gateSegmentIndex == nil then return end
-    for _, group in ipairs(groups or {}) do
-        local sameEntry = selection.entryUniqueId ~= nil
-            and selection.entryUniqueId == group.entry.uniqueId
-            or selection.entryRuntimeKey == group.entry.runtimeKey
-        if sameEntry and selection.auxiliary == (group.auxiliary == true) then
-            local originalIndex = selection.gateSegmentIndex
-            local mappedIndex = originalIndex
-            for _, removal in ipairs(group.segmentRemovals or {}) do
-                if removal.segmentIndex ~= nil and removal.segmentIndex < originalIndex then
-                    mappedIndex = mappedIndex - 1
-                end
-            end
-            selection.gateSegmentIndex = mappedIndex
-            return
+local function remapSavedFenceSelection(selection, group, order)
+    if selection == nil then return end
+    local sameEntry = selection.entryUniqueId ~= nil and selection.entryUniqueId == group.entry.uniqueId
+        or selection.entryRuntimeKey == group.entry.runtimeKey
+    if not sameEntry or selection.auxiliary ~= (group.auxiliary == true) then return end
+    mapFenceSelectionSegments(selection, function(originalIndex)
+        if originalIndex == nil then return nil end
+        local index = originalIndex
+        for _, removal in ipairs(group.segmentRemovals or {}) do
+            if removal.segmentIndex == originalIndex then return nil end
+            if removal.segmentIndex < originalIndex then index = index - 1 end
         end
-    end
+        return order ~= nil and order.newIndexByOld[index] or index
+    end)
 end
 
 local function sanitizeFenceWrapperTransform(wrapper, auxiliary)
@@ -3425,7 +3424,6 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
     local unsavedCount = #changes.transforms + #changes.metadata + changes.fencePointChangeCount
     if unsavedCount > 0 or #changes.fenceTransformErrors > 0 then
         local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {
-            runtimeKeyFilter = entryRuntimeKey,
             suppressUIRefresh = true
         })
         if not saved then
@@ -3656,7 +3654,6 @@ function ModPlaceableToolkit:insertNewFenceSeriesFromUI()
     if #changes.transforms + #changes.metadata + changes.fencePointChangeCount > 0
         or #changes.fenceTransformErrors > 0 then
         local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {
-            runtimeKeyFilter = runtimeKey,
             suppressUIRefresh = true
         })
         if not saved then
@@ -3763,7 +3760,6 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
     if #changes.transforms + #changes.metadata + changes.fencePointChangeCount > 0
         or #changes.fenceTransformErrors > 0 then
         local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {
-            runtimeKeyFilter = runtimeKey,
             suppressUIRefresh = true
         })
         if not saved then
@@ -3822,7 +3818,7 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
 
     local refreshedSeries = entry.fenceControlPoints ~= nil
         and entry.fenceControlPoints.segmentSeries ~= nil
-        and entry.fenceControlPoints.segmentSeries[selectionSegmentIndex]
+        and entry.fenceControlPoints.segmentSeries[result.newIndexByOld[selectionSegmentIndex]]
         or nil
     if refreshedSeries == nil then
         for _, candidate in ipairs(entry.fenceControlPoints ~= nil and entry.fenceControlPoints.series or {}) do
@@ -4100,7 +4096,6 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
     local unsavedCount = #changes.transforms + #changes.metadata + changes.fencePointChangeCount
     if unsavedCount > 0 or #changes.fenceTransformErrors > 0 then
         local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {
-            runtimeKeyFilter = entryRuntimeKey,
             suppressUIRefresh = true
         })
         if not saved then
@@ -4381,7 +4376,7 @@ local function prepareFencePointGroups(toolkit, groups)
 end
 
 local function reconcileSavedFenceGroups(toolkit, preparedGroups, transaction, fenceSaveSelection)
-    remapFenceGateSaveSelectionForSegmentRemovals(fenceSaveSelection, preparedGroups)
+    local fenceOrder = transaction.writeResult ~= nil and transaction.writeResult.fenceOrder or {}
 
     for _, group in ipairs(preparedGroups) do
         MPTFencePreview.markPointsSaved(group.points)
@@ -4389,6 +4384,17 @@ local function reconcileSavedFenceGroups(toolkit, preparedGroups, transaction, f
         if #(group.segmentRemovals or {}) > 0 then
             group.entry.fencePendingAdjacentGateRemovals = nil
             group.entry.fenceSegments = group.resultSegments
+        end
+        local root = group.entry.key .. (group.auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment")
+        local order = fenceOrder[root]
+        remapSavedFenceSelection(fenceSaveSelection, group, order)
+        if order ~= nil and order.positionChanged then
+            group.rebuildControlPoints = true
+            if group.auxiliary then
+                group.entry.husbandryFenceSegments = order.segments
+            else
+                group.entry.fenceSegments = order.segments
+            end
         end
         if group.closesTemporaryOpen then group.entry.fenceOpenedSeriesBreaks = nil end
     end
@@ -4576,7 +4582,6 @@ function ModPlaceableToolkit:saveSelectedChangesFromUI()
         if #changes.transforms > 0 or #changes.metadata > 0
             or changes.fencePointChangeCount > 0 or #changes.fenceTransformErrors > 0 then
             local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {
-                runtimeKeyFilter = entry.runtimeKey,
                 suppressUIRefresh = true
             })
             if not saved then
@@ -5305,6 +5310,28 @@ function ModPlaceableToolkit:adoptMovedWholeFences(changes)
     return true, adoptedPointCount
 end
 
+local function refreshAdoptedFenceChanges(toolkit, changes, adoptedGroups)
+    local refreshed = {}
+    for _, group in ipairs(adoptedGroups) do
+        local runtimeKey = group.entry.runtimeKey
+        if refreshed[runtimeKey] == nil then
+            refreshed[runtimeKey] = toolkit:collectUnsavedPreviewChanges(runtimeKey)
+        end
+    end
+    for _, field in ipairs({"pendingFenceGroups", "movedWholeFenceGroups", "fenceTransformErrors"}) do
+        local groups = {}
+        for _, group in ipairs(changes[field] or {}) do
+            if refreshed[group.entry.runtimeKey] == nil then table.insert(groups, group) end
+        end
+        for _, group in ipairs(adoptedGroups) do
+            local partial = refreshed[group.entry.runtimeKey]
+            for _, item in ipairs(partial[field] or {}) do table.insert(groups, item) end
+            partial[field] = nil
+        end
+        changes[field] = groups
+    end
+end
+
 function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     options = options or {}
     local fenceSaveSelection = captureFenceSaveSelection(self)
@@ -5325,16 +5352,21 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
             return false, "Moved fence points could not be adopted: " .. tostring(adoptResult)
         end
         adoptedFencePoints = adoptResult or 0
-        changes = self:collectUnsavedPreviewChanges(options.runtimeKeyFilter)
+        refreshAdoptedFenceChanges(self, changes, changes.movedFenceGroups)
     end
     local adoptedWholeFencePoints = 0
-    if changes.movedWholeFenceCount > 0 then
+    if #(changes.movedWholeFenceGroups or {}) > 0 then
         local adopted, adoptResult = self:adoptMovedWholeFences(changes)
         if not adopted then
             return false, "Complete fence movement could not be adopted: " .. tostring(adoptResult)
         end
         adoptedWholeFencePoints = adoptResult or 0
-        changes = self:collectUnsavedPreviewChanges(options.runtimeKeyFilter)
+        refreshAdoptedFenceChanges(self, changes, changes.movedWholeFenceGroups)
+    end
+
+    if #(changes.fenceTransformErrors or {}) > 0 then
+        local firstError = changes.fenceTransformErrors[1]
+        return false, string.format("%s: %s", tostring(firstError.entry.runtimeKey), tostring(firstError.message))
     end
 
     local placeableChanges = {}

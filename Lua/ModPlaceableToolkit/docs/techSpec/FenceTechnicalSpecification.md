@@ -227,7 +227,6 @@ Fencepoints, Serien-Roots und Gates tragen interne `mptFence*`-Benutzerattribute
 - `mptFenceSeriesKey` wird gegenwärtig auch auf Fencepoints von der Auswahlwiederherstellung gelesen und darf erst nach einer entsprechenden Auswahlrefaktorierung entfernt werden.
 - `mptFenceExpectedScale` schützt Gate-Skalierung. Der Serien-Reset verwendet aktuell dagegen fest `1 1 1`.
 - `mptFenceOriginalLocalTranslation` und `mptFenceOriginalLocalRotation` werden im Auxiliary-/Husbandry-Pfad ausgewertet.
-- `mptFenceWholeMoveAllowed` und `mptFencePointEditing` werden gesetzt, im aktuellen Produktionscode aber nicht gelesen.
 
 Diese Attribute sind Implementierungszustand und kein dauerhaftes Map-Datenmodell.
 

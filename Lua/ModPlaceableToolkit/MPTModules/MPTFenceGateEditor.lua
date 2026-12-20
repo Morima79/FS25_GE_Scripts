@@ -270,7 +270,24 @@ function MPTFenceGateEditor.execute(toolkit, plan)
         revalidate = function() return stillMatches(plan) end,
         write = function() return writePlan(plan) end,
         writeErrorPrefix = "Fence gate insertion failed: ",
-        verify = function() return verifyPlan(plan) end,
+        verify = function()
+            local verified, result = verifyPlan(plan)
+            if not verified then return false, result end
+            local targets = {{
+                root = plan.root,
+                fenceXml = MPTFencePreview.getSegmentDesignFilename(plan.entry, plan.auxiliary)
+            }}
+            if not plan.gate.currentDesign then
+                table.insert(targets, {root = string.format("placeables.placeable(%d).newFence.segment", plan.placeableCount)})
+            end
+            local sorted, order = MPTXmlTransaction.normalizeFenceSegments(plan.filename, targets)
+            if not sorted then return false, order end
+            result.segments = order[plan.root].segments
+            if plan.gate.currentDesign then
+                result.gateSegmentIndex = order[plan.root].newIndexByOld[result.gateSegmentIndex]
+            end
+            return true, result
+        end,
         restoredSuffix = "; the original map XML was restored from backup"
     })
     if not ok then return false, transaction end

@@ -86,6 +86,8 @@ Speichere andere offene Placeable-, Metadaten- oder unabhängige Fence-Änderung
 4. Verwende **Save All Changes**, wenn mehrere Zäune bearbeitet wurden.
 5. Kontrolliere Statuszeile, GE-Konsole und Git-Diff.
 
+Beim Speichern einer Zaunänderung ordnet das Toolkit die XML-Segmente des bearbeiteten Zauns in Laufrichtung. Getrennte Abschnitte bleiben getrennt. Die Segmentattribute stehen in der Reihenfolge `id`, `start`, `end`, danach folgen weitere Attribute alphabetisch.
+
 ## Wichtige Schutzmechanismen
 
 - Gate-Breite, interne Gate-Anschlüsse und Skalierung werden geschützt.

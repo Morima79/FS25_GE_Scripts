@@ -654,20 +654,30 @@ function MPTFenceSegmentEditor.execute(toolkit, plan)
         end,
         writeErrorPrefix = "Fence segment edit failed: ",
         verify = function()
-            return verifyPlan(plan)
+            local ok, result = verifyPlan(plan)
+            if not ok then return false, result end
+            local sorted, order = MPTXmlTransaction.normalizeFenceSegments(plan.filename, {{
+                root = plan.segmentRoot,
+                fenceXml = MPTFencePreview.getSegmentDesignFilename(plan.entry, plan.auxiliary)
+            }})
+            if not sorted then return false, order end
+            result.order = order[plan.segmentRoot]
+            return true, result
         end,
         restoredSuffix = "; the original map XML was restored from backup"
     })
     if not transactionOk then return false, transaction end
+    local order = transaction.verificationResult.order
     return true, {
         backupFilename = transaction.backupFilename,
         segmentCount = transaction.verificationResult.segmentCount,
-        segments = transaction.verificationResult.segments,
+        segments = order.segments,
+        newIndexByOld = order.newIndexByOld,
         selectionPointIndex = plan.selectionPointIndex,
         selectionPosition = plan.selectionPosition,
-        selectionBeforeSegmentIndex = plan.selectionBeforeSegmentIndex,
-        selectionAfterSegmentIndex = plan.selectionAfterSegmentIndex,
-        selectionSegmentIndex = plan.selectionSegmentIndex,
+        selectionBeforeSegmentIndex = order.newIndexByOld[plan.selectionBeforeSegmentIndex],
+        selectionAfterSegmentIndex = order.newIndexByOld[plan.selectionAfterSegmentIndex],
+        selectionSegmentIndex = order.newIndexByOld[plan.selectionSegmentIndex],
         selectionSeriesIndex = plan.selectionSeriesIndex
     }
 end

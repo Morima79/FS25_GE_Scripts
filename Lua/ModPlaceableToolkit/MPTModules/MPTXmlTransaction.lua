@@ -41,10 +41,21 @@ end
 function MPTXmlTransaction.copyXmlElement(sourceId, sourcePath, targetId, targetPath, options, isRoot)
     options = options or {}
     local hasAttributes = false
-    visitElementAttributes(sourceId, sourcePath, options, isRoot ~= false, function(attributeName, value)
+    local function copyAttribute(attributeName, value)
         setXMLString(targetId, targetPath .. "#" .. attributeName, value or "")
         hasAttributes = true
-    end, "")
+    end
+    if isRoot ~= false and options.rootAttributeOrder ~= nil then
+        local values, names = {}, {}
+        visitElementAttributes(sourceId, sourcePath, options, true, function(name, value)
+            values[name] = value
+            table.insert(names, name)
+        end, "")
+        table.sort(names, options.rootAttributeOrder)
+        for _, name in ipairs(names) do copyAttribute(name, values[name]) end
+    else
+        visitElementAttributes(sourceId, sourcePath, options, isRoot ~= false, copyAttribute, "")
+    end
 
     local numChildren = getXMLNumOfChildren(sourceId, sourcePath) or 0
     if not hasAttributes and numChildren == 0 then
@@ -96,6 +107,112 @@ function MPTXmlTransaction.readElementSnapshot(xmlId, path, options, isRoot)
         table.insert(parts, MPTXmlTransaction.readElementSnapshot(xmlId, childPath, options, false))
     end
     return table.concat(parts, "|")
+end
+
+local fenceAttributeRanks = {id = 1, start = 2, ["end"] = 3}
+
+local function fenceAttributeLess(left, right)
+    local leftRank = fenceAttributeRanks[left] or 4
+    local rightRank = fenceAttributeRanks[right] or 4
+    if leftRank ~= rightRank then return leftRank < rightRank end
+    return left < right
+end
+
+local function fenceAttributesAreOrdered(xmlId, key)
+    local previous
+    for index = 0, (getXMLNumOfAttributes(xmlId, key) or 0) - 1 do
+        local name = getXMLAttributeName(xmlId, key, index)
+        if previous ~= nil and fenceAttributeLess(name, previous) then return false end
+        previous = name
+    end
+    return true
+end
+
+-- Called within an XML transaction after its index-based edit verification.
+-- Sorting retains a permutation so the live preview can still address the same segments.
+function MPTXmlTransaction.normalizeFenceSegments(filename, targets)
+    if #targets == 0 then return true, {} end
+    local sourceId = loadXMLFile("mptFenceOrderSource", filename)
+    if sourceId == nil or sourceId == 0 then return false, "Could not open fence XML for sorting" end
+    local targetId, verifyId
+    local ok, result = pcall(function()
+        local ordered = {}
+        for _, target in ipairs(targets) do
+            local root = target.root
+            local segmentCount = getXMLNumOfElements(sourceId, root) or 0
+            local segments, originals = {}, {}
+            local needsWrite = false
+            for index = 1, segmentCount do
+                local key = string.format("%s(%d)", root, index - 1)
+                segments[index] = {
+                    id = getXMLString(sourceId, key .. "#id"),
+                    start = getXMLString(sourceId, key .. "#start"),
+                    ["end"] = getXMLString(sourceId, key .. "#end")
+                }
+                needsWrite = needsWrite or not fenceAttributesAreOrdered(sourceId, key)
+            end
+            local sortedSegments, newIndexByOld = {}, {}
+            local positionChanged = false
+            if segmentCount > 0 then
+                for index, sourceIndex in ipairs(MPTFencePreview.getSegmentWriteOrder(segments, target.fenceXml)) do
+                    newIndexByOld[sourceIndex] = index
+                    sortedSegments[index] = segments[sourceIndex]
+                    positionChanged = positionChanged or index ~= sourceIndex
+                end
+            end
+            ordered[root] = {
+                segments = sortedSegments,
+                newIndexByOld = newIndexByOld,
+                positionChanged = positionChanged
+            }
+            if needsWrite or positionChanged then
+                ordered[root].snapshots = originals
+                if targetId == nil then
+                    targetId = loadXMLFile("mptFenceOrderWrite", filename)
+                    if targetId == nil or targetId == 0 then error("Could not reopen fence XML for sorting") end
+                end
+                for index = segmentCount - 1, 0, -1 do
+                    removeXMLProperty(targetId, string.format("%s(%d)", root, index))
+                end
+                for oldIndex = 1, segmentCount do
+                    local newIndex = newIndexByOld[oldIndex]
+                    local sourceKey = string.format("%s(%d)", root, oldIndex - 1)
+                    MPTXmlTransaction.copyXmlElement(
+                        sourceId, sourceKey, targetId, string.format("%s(%d)", root, newIndex - 1),
+                        {rootAttributeOrder = fenceAttributeLess}
+                    )
+                    originals[newIndex] = MPTXmlTransaction.readElementSnapshot(sourceId, sourceKey)
+                end
+            end
+        end
+        if targetId ~= nil then
+            if saveXMLFile(targetId) == false then error("Could not save sorted fence XML") end
+            MPTXmlTransaction.closeXml(targetId)
+            targetId = nil
+            verifyId = loadXMLFile("mptFenceOrderVerify", filename)
+            if verifyId == nil or verifyId == 0 then error("Could not reopen sorted fence XML") end
+            for root, data in pairs(ordered) do
+                if data.snapshots ~= nil then
+                    if (getXMLNumOfElements(verifyId, root) or 0) ~= #data.snapshots then
+                        error("Sorted fence segment count changed at " .. root)
+                    end
+                    for index, expected in ipairs(data.snapshots) do
+                        local key = string.format("%s(%d)", root, index - 1)
+                        if MPTXmlTransaction.readElementSnapshot(verifyId, key) ~= expected
+                            or not fenceAttributesAreOrdered(verifyId, key) then
+                            error("Sorted fence segment could not be verified at " .. key)
+                        end
+                    end
+                    data.snapshots = nil
+                end
+            end
+        end
+        return ordered
+    end)
+    MPTXmlTransaction.closeXml(sourceId)
+    MPTXmlTransaction.closeXml(targetId)
+    MPTXmlTransaction.closeXml(verifyId)
+    return ok, result
 end
 
 function MPTXmlTransaction.readPlaceablesState(filename, handleName, options)
@@ -835,7 +952,8 @@ local function inspectFencePlaceableMerges(filename, requests, handleName)
                 sourceKey = source.key,
                 targetSegmentCount = targetSegmentCount,
                 sourceSegmentCount = sourceSegmentCount,
-                sourcePlacement = sourcePlacement
+                sourcePlacement = sourcePlacement,
+                fenceXml = targetEntry.resolvedXmlFilename
             })
         end
     end)
@@ -953,7 +1071,8 @@ local function applyFencePlaceableMerges(filename, plan)
                 targetSegmentCount = merge.targetSegmentCount,
                 sourceSegmentCount = merge.sourceSegmentCount,
                 sourcePlacement = merge.sourcePlacement,
-                expectedSegmentSnapshots = expectedSegmentSnapshots
+                expectedSegmentSnapshots = expectedSegmentSnapshots,
+                fenceXml = merge.fenceXml
             })
         end
 
@@ -1403,6 +1522,30 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                 writeResult.fencePlaceableMerges
             )
             if not mergedOk then return false, mergedError end
+            local targets = {}
+            for _, group in ipairs(persistedFenceGroups) do
+                local entry = group.entry
+                table.insert(targets, {
+                    root = entry.key .. (group.auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment"),
+                    fenceXml = MPTFencePreview.getSegmentDesignFilename(entry, group.auxiliary)
+                })
+            end
+            if #writeResult.fencePlaceableMerges > 0 then
+                local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, "mptFenceOrderMergeTargets")
+                if state == nil then return false, stateError end
+                for _, merge in ipairs(writeResult.fencePlaceableMerges) do
+                    local target = state.entriesByUniqueId[merge.targetUniqueId][1]
+                    merge.segmentRoot = target.key .. ".newFence.segment"
+                    table.insert(targets, {root = merge.segmentRoot, fenceXml = merge.fenceXml})
+                end
+            end
+            local sorted, order = MPTXmlTransaction.normalizeFenceSegments(filename, targets)
+            if not sorted then return false, order end
+            writeResult.fenceOrder = order
+            for _, merge in ipairs(writeResult.fencePlaceableMerges) do
+                merge.newIndexByOld = order[merge.segmentRoot].newIndexByOld
+            end
+
             return true, writeResult
         end
     })

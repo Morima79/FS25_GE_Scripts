@@ -8,21 +8,11 @@ Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen 
 
 ### Benutzerattribute der Zaunvorschau bereinigen
 
-- [ ] `mptFenceWholeMoveAllowed` und `mptFencePointEditing` entfernen; beide werden aktuell nur gesetzt.
 - [ ] `mptFenceSeriesKey` auf Fencepoints beibehalten, bis die Auswahlwiederherstellung nicht mehr darauf zugreift; erst danach auf `fenceSeries_###` begrenzen.
 - [ ] `mptFenceExpectedScale` getrennt prüfen: Gates lesen den Wert, Serien-Roots werden aktuell fest auf `1 1 1` zurückgesetzt.
 - [ ] `mptFenceOriginalLocalTranslation` und `mptFenceOriginalLocalRotation` erst nach Prüfung des Auxiliary-/Stallzaun-Pfads begrenzen; dort werden sie aktuell gelesen.
 - [ ] Identitäts-, Segmentseiten-, XML-Ausgangs-, Gate- und Konfliktschutzattribute unverändert beibehalten.
 - [ ] Nach der Bereinigung Auswahl, automatische Vorschau, Snap, Öffnen/Schliessen, beide Speicherpfade, Doppel-Gates, Reload und vollständigen Smoke-Test prüfen.
-
-### XML-Segmentreihenfolge ausdrücklich sortieren
-
-- [ ] Eine separate, ausdrücklich ausgelöste Sortieraktion entwerfen; Cache und Vorschau bleiben reihenfolgeunabhängig.
-- [ ] Zusammenhängende gerichtete `end → start`-Läufe nachvollziehbar ordnen.
-- [ ] Getrennte Läufe und echte grosse Lücken als getrennte Gruppen erhalten.
-- [ ] Segmentdaten, IDs, unbekannte Attribute und Subelemente unverändert übernehmen.
-- [ ] Vor dem Schreiben Backup, Konfliktprüfung, Nachverifikation und einen verständlichen XML-Diff sicherstellen.
-- [ ] Offene, geschlossene, ungeordnete, überlagerte Gate- und Husbandry-Fence-Fälle mit Smoke-Test und realem GE-Test abnehmen.
 
 ### Modellkoordinaten für Fencepoints
 

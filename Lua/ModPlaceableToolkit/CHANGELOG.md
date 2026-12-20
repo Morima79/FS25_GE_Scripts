@@ -6,6 +6,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Editing and saving a fence orders its XML segments by their directed runs and writes segment attributes as `id`, `start`, `end`, then other attributes alphabetically. Unedited fences retain their XML order.
+- **Changed:** Save All refreshes change detection only for adopted fences, and a save can reuse up-to-date preview geometry when the topology and segment indices still match.
 - **Fixed:** Preview updates and both save paths use the same whole-fence validation. Invalid stall fence coordinates block saving a moved stall. During rejection the fence preview keeps its local alignment to the stall.
 - **Fixed:** Saving a husbandry fence section updates the preview transform relative to the stall. Closing the toolkit no longer reports a whole-fence move after the save.
 - **Changed:** Saving one placeable uses the verified XML transaction. External changes and duplicate IDs stop the save, and unchanged XML is left untouched.
@@ -28,6 +30,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Beim Bearbeiten und Speichern eines Zauns werden dessen XML-Segmente nach gerichteten Zaunläufen geordnet. Die Segmentattribute stehen in der Reihenfolge `id`, `start`, `end`, danach folgen weitere Attribute alphabetisch. Unbearbeitete Zäune behalten ihre XML-Reihenfolge.
+- **Changed:** Beim Speichern aller Änderungen werden nach der Übernahme nur die betroffenen Zäune erneut geprüft. Aktuelle Vorschaugeometrie wird weiterverwendet, wenn sich Topologie und Segmentindizes beim Speichern nicht ändern.
 - **Fixed:** Vorschau-Aktualisierung und beide Speicherwege prüfen vollständige Zaunbewegungen gleich. Ungültige Stallzaunkoordinaten blockieren das Speichern eines verschobenen Stalls. Bei der Ablehnung behält die Zaunvorschau ihre Ausrichtung relativ zum Stall.
 - **Fixed:** Beim Speichern eines Stallzaunabschnitts werden Position und Drehung der Vorschau relativ zum Stall aktualisiert. Beim Schliessen wird der gespeicherte Zaun dadurch nicht erneut als verschoben gemeldet.
 - **Changed:** Einzeln gespeicherte Placeables nutzen die geprüfte XML-Transaktion. Externe Änderungen und doppelte IDs stoppen das Speichern. Unveränderte XML-Daten werden nicht erneut geschrieben.

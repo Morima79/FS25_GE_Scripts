@@ -461,7 +461,6 @@ local function captureWrapperTransform(wrapper, auxiliary)
     if isBlank(getUserAttribute(wrapper, "mptFenceOriginalLocalTranslation")) then
         captureWrapperLocalTransform(wrapper)
     end
-    setUserAttribute(wrapper, "mptFenceWholeMoveAllowed", UserAttributeType.BOOLEAN, auxiliary ~= true)
     return true
 end
 
@@ -745,6 +744,162 @@ function MPTFencePreview.getWholeFenceMove(entry, wrapper, auxiliary)
     }, nil
 end
 
+local function isGateSegment(segments, fenceData, segmentIndex)
+    local segment = segments[segmentIndex]
+    local data = segment ~= nil and fenceData[segment.id] or nil
+    return data ~= nil and data.class == "FenceGate"
+end
+
+local function getDirectedSegmentLinks(segments, fenceData)
+    local function pointLiesOnSegment(value, segment)
+        if segment == nil then return false end
+        local px, py, pz = M79Utils.parseVec3(value)
+        local sx, sy, sz = M79Utils.parseVec3(segment.start)
+        local ex, ey, ez = M79Utils.parseVec3(segment["end"])
+        if px == nil or sx == nil or ex == nil then return false end
+        local dx, dy, dz = ex - sx, ey - sy, ez - sz
+        local lengthSquared = dx * dx + dy * dy + dz * dz
+        if lengthSquared < 0.000001 then return false end
+        local t = ((px - sx) * dx + (py - sy) * dy + (pz - sz) * dz) / lengthSquared
+        if t < -0.001 or t > 1.001 then return false end
+        local nearestX, nearestY, nearestZ = sx + t * dx, sy + t * dy, sz + t * dz
+        return topologyVectorsMatch(px, py, pz, nearestX, nearestY, nearestZ)
+    end
+
+    -- A gate fully contained by a foreign normal segment is an independent
+    -- overlapping series. Its sides must not make the carrier's otherwise
+    -- unambiguous end-to-start relationship ambiguous.
+    local isolatedGateSegments = {}
+    for gateIndex, gateSegment in ipairs(segments) do
+        if isGateSegment(segments, fenceData, gateIndex) then
+            for carrierIndex, carrierSegment in ipairs(segments) do
+                if carrierIndex ~= gateIndex and not isGateSegment(segments, fenceData, carrierIndex)
+                    and pointLiesOnSegment(gateSegment.start, carrierSegment)
+                    and pointLiesOnSegment(gateSegment["end"], carrierSegment) then
+                    isolatedGateSegments[gateIndex] = true
+                    break
+                end
+            end
+        end
+    end
+
+    -- Automatic joints are only reciprocal unique directed matches. Equal
+    -- start/start, end/end and ambiguous branches remain independent sides.
+    local starts = {}
+    for index, segment in ipairs(segments) do
+        if not isolatedGateSegments[index] then
+            local x, y, z = M79Utils.parseVec3(segment.start)
+            if x ~= nil then table.insert(starts, {index = index, x = x, y = y, z = z}) end
+        end
+    end
+    table.sort(starts, function(left, right) return left.x < right.x end)
+    local function firstCandidate(x)
+        local low, high = 1, #starts + 1
+        while low < high do
+            local mid = math.floor((low + high) / 2)
+            if starts[mid].x < x then
+                low = mid + 1
+            else
+                high = mid
+            end
+        end
+        return low
+    end
+    local startCandidates = {}
+    local endCandidates = {}
+    for endIndex, endSegment in ipairs(segments) do
+        endCandidates[endIndex] = {}
+        if not isolatedGateSegments[endIndex] then
+            local endX, endY, endZ = M79Utils.parseVec3(endSegment["end"])
+            if endX ~= nil then
+                for index = firstCandidate(endX - 0.01), #starts do
+                    local candidate = starts[index]
+                    if candidate.x > endX + 0.01 then break end
+                    local startIndex = candidate.index
+                    if startIndex ~= endIndex
+                        and topologyVectorsMatch(endX, endY, endZ, candidate.x, candidate.y, candidate.z) then
+                        table.insert(endCandidates[endIndex], startIndex)
+                        startCandidates[startIndex] = startCandidates[startIndex] or {}
+                        table.insert(startCandidates[startIndex], endIndex)
+                    end
+                end
+            end
+        end
+    end
+    local successor = {}
+    local predecessor = {}
+    for endIndex, candidates in ipairs(endCandidates) do
+        if #candidates == 1 then
+            local startIndex = candidates[1]
+            if #(startCandidates[startIndex] or {}) == 1 then
+                successor[endIndex] = startIndex
+                predecessor[startIndex] = endIndex
+            end
+        end
+    end
+
+    return successor, predecessor, isolatedGateSegments
+end
+
+function MPTFencePreview.getSegmentDesignFilename(entry, auxiliary)
+    if auxiliary then return entry.husbandryFenceResolvedXmlFilename end
+    return entry.resolvedXmlFilename
+end
+
+function MPTFencePreview.getSegmentWriteOrder(segments, fenceXml)
+    local keyedPositions, sortedIndices = {}, {}
+    for index, segment in ipairs(segments) do
+        local sx, sy, sz = M79Utils.parseVec3(segment.start)
+        local ex, ey, ez = M79Utils.parseVec3(segment["end"])
+        table.insert(sortedIndices, index)
+        if sx ~= nil and ex ~= nil then
+            keyedPositions[index] = {sx, sz, sy, ex, ez, ey}
+        end
+    end
+    -- Invalid coordinates cannot establish a reliable run. Keep their original indices.
+    for index in ipairs(segments) do
+        if keyedPositions[index] == nil then return sortedIndices end
+    end
+    if #sortedIndices < 2 then return sortedIndices end
+    local fenceData = not isBlank(fenceXml) and readFenceData(fenceXml, {}) or {}
+    local successor, predecessor = getDirectedSegmentLinks(segments, fenceData or {})
+    local function positionLess(left, right)
+        for axis, value in ipairs(keyedPositions[left]) do
+            local other = keyedPositions[right][axis]
+            if value ~= other then return value < other end
+        end
+        local leftId, rightId = segments[left].id or "", segments[right].id or ""
+        if leftId ~= rightId then return leftId < rightId end
+        return left < right
+    end
+    table.sort(sortedIndices, positionLess)
+    local starts, visited = {}, {}
+    local function addRun(index)
+        if visited[index] then return end
+        table.insert(starts, index)
+        while index ~= nil and not visited[index] do
+            visited[index] = true
+            index = successor[index]
+        end
+    end
+    for _, index in ipairs(sortedIndices) do
+        if predecessor[index] == nil then addRun(index) end
+    end
+    -- A closed run starts at its lowest position, independent of the old XML order.
+    for _, index in ipairs(sortedIndices) do addRun(index) end
+    table.sort(starts, positionLess)
+    local order = {}
+    visited = {}
+    for _, index in ipairs(starts) do
+        while index ~= nil and not visited[index] do
+            visited[index] = true
+            table.insert(order, index)
+            index = successor[index]
+        end
+    end
+    return order
+end
+
 local function buildControlPoints(segments, fenceData, runtimeKey, options)
     options = options or {}
     local allowOpenEnds = options.allowOpenEnds == true
@@ -774,76 +929,9 @@ local function buildControlPoints(segments, fenceData, runtimeKey, options)
         table.insert(seriesEntry.points, point)
     end
 
+    local successor, predecessor, isolatedGateSegments = getDirectedSegmentLinks(segments, fenceData)
     local function isGate(segmentIndex)
-        local segment = segments[segmentIndex]
-        local data = segment ~= nil and fenceData[segment.id] or nil
-        return data ~= nil and data.class == "FenceGate"
-    end
-
-    local function pointLiesOnSegment(value, segment)
-        if segment == nil then return false end
-        local px, py, pz = M79Utils.parseVec3(value)
-        local sx, sy, sz = M79Utils.parseVec3(segment.start)
-        local ex, ey, ez = M79Utils.parseVec3(segment["end"])
-        if px == nil or sx == nil or ex == nil then return false end
-        local dx, dy, dz = ex - sx, ey - sy, ez - sz
-        local lengthSquared = dx * dx + dy * dy + dz * dz
-        if lengthSquared < 0.000001 then return false end
-        local t = ((px - sx) * dx + (py - sy) * dy + (pz - sz) * dz) / lengthSquared
-        if t < -0.001 or t > 1.001 then return false end
-        local nearestX, nearestY, nearestZ = sx + t * dx, sy + t * dy, sz + t * dz
-        return topologyVectorsMatch(px, py, pz, nearestX, nearestY, nearestZ)
-    end
-
-    -- A gate fully contained by a foreign normal segment is an independent
-    -- overlapping series. Its sides must not make the carrier's otherwise
-    -- unambiguous end-to-start relationship ambiguous.
-    local isolatedGateSegments = {}
-    for gateIndex, gateSegment in ipairs(segments) do
-        if isGate(gateIndex) then
-            for carrierIndex, carrierSegment in ipairs(segments) do
-                if carrierIndex ~= gateIndex and not isGate(carrierIndex)
-                    and pointLiesOnSegment(gateSegment.start, carrierSegment)
-                    and pointLiesOnSegment(gateSegment["end"], carrierSegment) then
-                    isolatedGateSegments[gateIndex] = true
-                    break
-                end
-            end
-        end
-    end
-
-    -- Automatic joints are only reciprocal unique directed matches. Equal
-    -- start/start, end/end and ambiguous branches remain independent sides.
-    local startCandidates = {}
-    local endCandidates = {}
-    for endIndex, endSegment in ipairs(segments) do
-        endCandidates[endIndex] = {}
-        if not isolatedGateSegments[endIndex] then
-            local endX, endY, endZ = M79Utils.parseVec3(endSegment["end"])
-            if endX ~= nil then
-                for startIndex, startSegment in ipairs(segments) do
-                    if startIndex ~= endIndex and not isolatedGateSegments[startIndex] then
-                        local startX, startY, startZ = M79Utils.parseVec3(startSegment.start)
-                        if startX ~= nil and topologyVectorsMatch(endX, endY, endZ, startX, startY, startZ) then
-                            table.insert(endCandidates[endIndex], startIndex)
-                            startCandidates[startIndex] = startCandidates[startIndex] or {}
-                            table.insert(startCandidates[startIndex], endIndex)
-                        end
-                    end
-                end
-            end
-        end
-    end
-    local successor = {}
-    local predecessor = {}
-    for endIndex, candidates in ipairs(endCandidates) do
-        if #candidates == 1 then
-            local startIndex = candidates[1]
-            if #(startCandidates[startIndex] or {}) == 1 then
-                successor[endIndex] = startIndex
-                predecessor[startIndex] = endIndex
-            end
-        end
+        return isGateSegment(segments, fenceData, segmentIndex)
     end
 
     local appliedOpenedSeriesBreaks = {}
@@ -2696,6 +2784,21 @@ local function removeControlPointNodes(node)
     end
 end
 
+local function getSegmentGeometrySignature(segments)
+    local values = {}
+    for index, segment in ipairs(segments or {}) do
+        values[index] = table.concat({segment.id or "", segment.start or "", segment["end"] or ""}, "\t")
+    end
+    return table.concat(values, "\n")
+end
+
+function MPTFencePreview.hasCurrentSavedGeometry(entry, auxiliary)
+    local points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
+    local segments = auxiliary and entry.husbandryFenceSegments or entry.fenceSegments
+    return points ~= nil and points.stagedGeometrySignature ~= nil
+        and points.stagedGeometrySignature == getSegmentGeometrySignature(segments)
+end
+
 function MPTFencePreview.rebuildFromModel(entry, wrapper, resolvedXmlFilename, definition, options)
     options = options or {}
     local segments = options.segments or (options.auxiliary and entry.husbandryFenceSegments or entry.fenceSegments) or {}
@@ -2735,6 +2838,7 @@ function MPTFencePreview.rebuildFromModel(entry, wrapper, resolvedXmlFilename, d
     if not rebuildGeometry(wrapper, segments, fenceData, definition, warnings, nil, controlPoints) then
         return false, "Fence geometry could not be rebuilt"
     end
+    controlPoints.stagedGeometrySignature = nil
     if options.rebuildControlPoints then
         createControlPointNodes(wrapper, controlPoints, segments, fenceData, definition, options.auxiliary)
     end
@@ -3172,7 +3276,6 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
         customImageFilename = entry.customImageFilename
     })
     setUserAttribute(wrapper, "mptFencePreview", UserAttributeType.BOOLEAN, true)
-    setUserAttribute(wrapper, "mptFencePointEditing", UserAttributeType.BOOLEAN, true)
     if options.auxiliary then setUserAttribute(wrapper, "mptAuxiliaryPreview", UserAttributeType.BOOLEAN, true) end
     if options.auxiliary and type(excludeFromSave) == "function" then excludeFromSave(wrapper, true) end
     captureWrapperTransform(wrapper, options.auxiliary)
@@ -3611,6 +3714,7 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
     if not rebuildGeometry(wrapper, segments, fenceData, definition, warnings, previewAnchor, geometryTopology) then
         return false, "Fence geometry could not be rebuilt"
     end
+    points.stagedGeometrySignature = geometryTopology == points and getSegmentGeometrySignature(segments) or nil
     if geometryTopology ~= points then attachGateControlPoints(wrapper, points) end
     setWorldTranslation(wrapper, previewAnchor.x, previewAnchor.y, previewAnchor.z)
     setWorldRotation(wrapper, 0, previewAnchor.rotationY, 0)
