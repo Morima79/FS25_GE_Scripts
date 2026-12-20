@@ -254,17 +254,7 @@ function MPTXmlTransaction.executeFenceEdit(toolkit, plan, root, edit, verify, c
     })
 end
 
-function MPTXmlTransaction.readPlaceablesState(filename, handleName, options)
-    options = options or {}
-    if isBlank(filename) or not fileExists(filename) then
-        return nil, "Placeables XML does not exist: " .. tostring(filename)
-    end
-
-    local xmlId = loadXMLFile(handleName, filename)
-    if xmlId == nil or xmlId == 0 then
-        return nil, "Could not load placeables XML: " .. tostring(filename)
-    end
-
+local function readOpenPlaceablesState(xmlId, filename, options)
     local ok, state = pcall(function()
         if not hasXMLProperty(xmlId, "placeables") then
             error("XML root 'placeables' is missing")
@@ -322,11 +312,26 @@ function MPTXmlTransaction.readPlaceablesState(filename, handleName, options)
         end
         return result
     end)
-    MPTXmlTransaction.closeXml(xmlId)
     if not ok then
         return nil, string.format("Could not inspect placeables XML '%s': %s", tostring(filename), tostring(state))
     end
     return state, nil
+end
+
+function MPTXmlTransaction.readPlaceablesState(filename, handleName, options)
+    options = options or {}
+    if isBlank(filename) or not fileExists(filename) then
+        return nil, "Placeables XML does not exist: " .. tostring(filename)
+    end
+
+    local xmlId = loadXMLFile(handleName, filename)
+    if xmlId == nil or xmlId == 0 then
+        return nil, "Could not load placeables XML: " .. tostring(filename)
+    end
+
+    local state, err = readOpenPlaceablesState(xmlId, filename, options)
+    MPTXmlTransaction.closeXml(xmlId)
+    return state, err
 end
 
 function MPTXmlTransaction.convertToPreplaced(toolkit, filename, entry, uniqueId)
@@ -923,14 +928,9 @@ function MPTXmlTransaction.appendPreplacedEntries(toolkit, filename, entries)
     return true, {added = #requests, backupFilename = transaction.backupFilename}
 end
 
-local function inspectFencePlaceableMerges(filename, requests, handleName)
-    if #(requests or {}) == 0 then return nil, nil end
-    local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, handleName .. "State")
+local function inspectFencePlaceableMerges(xmlId, filename, requests)
+    local state, stateError = readOpenPlaceablesState(xmlId, filename, {})
     if state == nil then return nil, stateError end
-    local xmlId = loadXMLFile(handleName, filename)
-    if xmlId == nil or xmlId == 0 then
-        return nil, "Could not inspect placeables XML for fence-placeable merging"
-    end
 
     local usedUniqueIds = {}
     local merges = {}
@@ -996,7 +996,6 @@ local function inspectFencePlaceableMerges(filename, requests, handleName)
             })
         end
     end)
-    MPTXmlTransaction.closeXml(xmlId)
     if not ok then return nil, tostring(inspectError) end
 
     local unrelatedSnapshots = {}
@@ -1013,25 +1012,6 @@ local function inspectFencePlaceableMerges(filename, requests, handleName)
         participatingUniqueIds = usedUniqueIds,
         unrelatedSnapshots = unrelatedSnapshots
     }, nil
-end
-
-local function fencePlaceableMergePlansMatch(expected, actual)
-    if expected == nil or actual == nil or expected.sourceSnapshot ~= actual.sourceSnapshot
-        or #expected.merges ~= #actual.merges then
-        return false
-    end
-    for index, expectedMerge in ipairs(expected.merges) do
-        local actualMerge = actual.merges[index]
-        if actualMerge == nil
-            or expectedMerge.targetUniqueId ~= actualMerge.targetUniqueId
-            or expectedMerge.sourceUniqueId ~= actualMerge.sourceUniqueId
-            or expectedMerge.targetSegmentCount ~= actualMerge.targetSegmentCount
-            or expectedMerge.sourceSegmentCount ~= actualMerge.sourceSegmentCount
-            or expectedMerge.sourcePlacement ~= actualMerge.sourcePlacement then
-            return false
-        end
-    end
-    return true
 end
 
 local function applyFencePlaceableMerges(xmlId, plan)
@@ -1377,58 +1357,47 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
     placeableChanges = placeableChanges or {}
     fenceGroups = fenceGroups or {}
     options = options or {}
-    local fencePlaceableMergePlan, fencePlaceableMergePlanError = inspectFencePlaceableMerges(
-        filename,
-        options.fencePlaceableMerges,
-        "mptAnalyzeFencePlaceableMerges"
-    )
-    if fencePlaceableMergePlanError ~= nil then
-        return false, fencePlaceableMergePlanError
-    end
-    local fencePlaceableMergeUniqueIds = {}
-    local hasFenceSegmentInsertions = false
-    for _, group in ipairs(fenceGroups) do
-        if #(group.segmentInsertions or {}) > 0 or #(group.segmentRemovals or {}) > 0 then
-            hasFenceSegmentInsertions = true
-            break
+    local fencePlaceableMergePlan
+    local function verifyChanges(xmlFile, afterBackup)
+        local placeablesOk, placeablesError = MPTXmlTransaction.verifyPlaceableChanges(xmlFile, placeableChanges)
+        if not placeablesOk then return false, placeablesError end
+        local fencesOk, fencesError = MPTXmlTransaction.verifyFenceGroups(xmlFile, fenceGroups, false)
+        if not fencesOk then return false, fencesError end
+        if afterBackup then
+            -- The plan is frozen at preflight. Recheck the complete source on
+            -- the same handle that will be edited, without rebuilding the plan.
+            if fencePlaceableMergePlan ~= nil and MPTXmlTransaction.readElementSnapshot(xmlFile.handle, "placeables")
+                ~= fencePlaceableMergePlan.sourceSnapshot then
+                return false, "Fence placeables XML changed before the merge"
+            end
+            return true
         end
-    end
-    if fencePlaceableMergePlan ~= nil then
-        if hasFenceSegmentInsertions then
-            return false, "Adjacent-gate segment insertion or removal cannot be combined with a fence-placeable merge; save the gate change first"
-        end
+        if #(options.fencePlaceableMerges or {}) == 0 then return true end
+        local plan, err = inspectFencePlaceableMerges(xmlFile.handle, filename, options.fencePlaceableMerges)
+        if plan == nil then return false, err end
         if #placeableChanges > 0 then
             return false, "Fence-placeable merging cannot be combined with other placeable transform or metadata changes; save those changes first"
         end
-        for _, merge in ipairs(fencePlaceableMergePlan.merges) do
-            fencePlaceableMergeUniqueIds[merge.targetUniqueId] = true
-            fencePlaceableMergeUniqueIds[merge.sourceUniqueId] = true
-        end
         for _, group in ipairs(fenceGroups) do
-            if group.entry == nil or not fencePlaceableMergeUniqueIds[group.entry.uniqueId] then
+            if #(group.segmentInsertions or {}) > 0 or #(group.segmentRemovals or {}) > 0 then
+                return false, "Adjacent-gate segment insertion or removal cannot be combined with a fence-placeable merge; save the gate change first"
+            end
+            if group.entry == nil or not plan.participatingUniqueIds[group.entry.uniqueId] then
                 return false, "Fence-placeable merging cannot be combined with unrelated fence changes; save those changes first"
             end
         end
+        fencePlaceableMergePlan = plan
+        return true
     end
-    local function verifyCurrentXml(handleName)
+
+    local function verifyCurrentXml(handleName, afterBackup)
         local xmlFile = XMLFile.load(handleName, filename)
         if xmlFile == nil then return false, "Could not load placeables.xml for transaction verification" end
-        local placeablesOk, placeablesError = MPTXmlTransaction.verifyPlaceableChanges(xmlFile, placeableChanges)
-        local fencesOk, fencesError = MPTXmlTransaction.verifyFenceGroups(xmlFile, fenceGroups, false)
+        local ok, verified, err = pcall(verifyChanges, xmlFile, afterBackup)
+        if ok and verified and afterBackup then return true, xmlFile end
         xmlFile:delete()
-        if not placeablesOk then return false, placeablesError end
-        if not fencesOk then return false, fencesError end
-        if fencePlaceableMergePlan ~= nil then
-            local currentMergePlan, currentMergeError = inspectFencePlaceableMerges(
-                filename,
-                options.fencePlaceableMerges,
-                handleName .. "FencePlaceableMerges"
-            )
-            if currentMergePlan == nil or not fencePlaceableMergePlansMatch(fencePlaceableMergePlan, currentMergePlan) then
-                return false, currentMergeError or "Fence placeables XML changed before the merge"
-            end
-        end
-        return true, true
+        if not ok then return false, tostring(verified) end
+        return verified, err
     end
 
     return MPTXmlTransaction.execute(toolkit, {
@@ -1437,11 +1406,9 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
             return verifyCurrentXml("mptVerifyXmlTransactionBefore")
         end,
         revalidate = function()
-            return verifyCurrentXml("mptVerifyXmlTransactionAfterBackup")
+            return verifyCurrentXml("mptVerifyXmlTransactionAfterBackup", true)
         end,
-        write = function()
-            local xmlFile = XMLFile.load("mptWriteXmlTransaction", filename)
-            if xmlFile == nil then return false, "Could not reopen placeables.xml after backup" end
+        write = function(xmlFile)
             local ok, writeResult = pcall(function()
                 local placeablesOk, placeableResult = MPTXmlTransaction.applyPlaceableChanges(xmlFile, placeableChanges)
                 if not placeablesOk then error(placeableResult) end

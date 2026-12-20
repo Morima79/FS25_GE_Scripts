@@ -2864,7 +2864,8 @@ local function reloadFencePlaceableMergePreviews(toolkit, merges, includeSources
             end
         end
     end
-    toolkit:refreshPreviewNodeIndex()
+    -- Cache reload remaps surviving nodes. Recreated fences register both keys directly.
+    MPTDebugRenderer.invalidate(toolkit)
     if toolkit.ui ~= nil then toolkit.ui:refreshWidgets() end
     refreshViewport(true)
     return true, nil

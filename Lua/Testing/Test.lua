@@ -2210,11 +2210,26 @@ function MPTTest:testFencePlaceableMerging(toolkit)
 
         toolkit.settings.placeablesConfigFilename = filename
         toolkit.settings.backupFolder = backupFolder
-        local saved, transaction = MPTXmlTransaction.saveChanges(toolkit, filename, {}, {
-            {entry = targetEntry, auxiliary = false, points = {targetEntry.fenceControlPoints[2]}}
-        }, {
-            fencePlaceableMerges = mergePlans
+        local function saveMerge(owner)
+            return MPTXmlTransaction.saveChanges(owner, filename, {}, {
+                {entry = targetEntry, auxiliary = false, points = {targetEntry.fenceControlPoints[2]}}
+            }, {fencePlaceableMerges = mergePlans})
+        end
+        local conflictSaved, conflictError = saveMerge({
+            createPlaceablesXmlBackup = function(_, path)
+                local backup, err = toolkit:createPlaceablesXmlBackup(path)
+                if backup == nil then return nil, err end
+                table.insert(filesToDelete, backup)
+                local external = loadXMLFile("mptMergeExternalChange", path)
+                setXMLString(external, "placeables.placeable(2).customData#value", "external")
+                saveXMLFile(external)
+                MPTXmlTransaction.closeXml(external)
+                return backup
+            end
         })
+        assertTrue(not conflictSaved and tostring(conflictError):find("changed before the merge", 1, true) ~= nil,
+            "Merge did not detect an external change to an unrelated entry")
+        local saved, transaction = saveMerge(toolkit)
         assertTrue(saved, "Fence-placeable XML merge failed: " .. tostring(transaction))
         assertTrue(transaction.writeResult ~= nil and #transaction.writeResult.fencePlaceableMerges == 1,
             "Fence-placeable XML merge result is missing")
@@ -2234,7 +2249,7 @@ function MPTTest:testFencePlaceableMerging(toolkit)
         assertEqual(verify:getString("placeables.placeable(0).newFence.segment(1)#mptRetainedUnknown"), "keep-retained-attribute", "Shifted target segment data was lost")
         assertEqual(verify:getString("placeables.placeable(0).newFence.segment(2)#id"), "gate", "Retained gate segment was not shifted correctly")
         assertEqual(verify:getString("placeables.placeable(1)#uniqueId"), "fenceMergeUnchanged", "Unrelated placeable changed identity")
-        assertEqual(verify:getString("placeables.placeable(1).customData#value"), "unchanged", "Unrelated placeable data changed")
+        assertEqual(verify:getString("placeables.placeable(1).customData#value"), "external", "Unrelated placeable data changed")
         verify:delete()
     end)
 
@@ -3497,6 +3512,45 @@ local function saveCompetingFenceMerges(toolkit, filename)
         "The last boundary snapped despite a competing contact")
 end
 
+local function saveInternalFenceJoin(toolkit, filename, ambiguous)
+    local points = toolkit.placeablesByUniqueId.mptInternalFence.fenceControlPoints
+    local boundary = MPTFencePreview.findControlPointBySegmentSides(points, 1, nil)
+    local x, y, z = getWorldTranslation(boundary.node)
+    setWorldTranslation(boundary.node, x + 0.35, y, z)
+    assertTrue(toolkit:syncAllFromUI(), tostring(toolkit.lastUIStatus))
+    local state, loaded = MPTPlaceablesCache.load(filename, {})
+    assertTrue(loaded, "Could not reload internal join fixture")
+    local segments = state.placeablesByUniqueId.mptInternalFence.fenceSegments
+    assertEqual(#segments, ambiguous and 3 or 2, "Internal join changed the segment count")
+    assertEqual(segments[1]["end"], M79Utils.fmtPos(ambiguous and -0.25 or 0, 68, -200),
+        "Wrong saved boundary for internal join")
+    local updated = toolkit.placeablesByUniqueId.mptInternalFence.fenceControlPoints
+    assertEqual(#updated.series, ambiguous and 3 or 1, "Internal join rebuilt the wrong series")
+    assertEqual(#MPTFencePreview.getPendingXmlPoints(toolkit.placeablesByUniqueId.mptInternalFence, false), 0,
+        "Internal join left pending points")
+end
+
+local function saveIndexedMerge(toolkit)
+    local points = toolkit.placeablesByUniqueId.mptMergedSource.fenceControlPoints
+    local boundary = MPTFencePreview.findControlPointBySegmentSides(points, 1, nil)
+    local x, y, z = getWorldTranslation(boundary.node)
+    setWorldTranslation(boundary.node, x + 0.35, y, z)
+    local refresh, calls = toolkit.refreshPreviewNodeIndex, 0
+    toolkit.refreshPreviewNodeIndex = function(...)
+        calls = calls + 1
+        return refresh(...)
+    end
+    assertTrue(toolkit:syncAllFromUI(), tostring(toolkit.lastUIStatus))
+    assertEqual(calls, 1, "Merge should reindex surviving previews once")
+    assertTrue(toolkit.previewNodesByUniqueId.mptMergedSource == nil, "Removed preview still indexed")
+    for _, uid in ipairs({"mptRetainedFence", "mptUnrelatedFence"}) do
+        local entry = toolkit.placeablesByUniqueId[uid]
+        assertTrue(entry.sceneNode ~= nil and entityExists(entry.sceneNode), "Missing preview after merge")
+        assertEqual(toolkit.previewNodesByUniqueId[uid], entry.sceneNode, "Wrong preview by unique ID")
+        assertEqual(toolkit.previewNodesByRuntimeKey[entry.runtimeKey], entry.sceneNode, "Wrong preview by runtime key")
+    end
+end
+
 function MPTTest:testInsertFenceSectionAfterMerge(toolkitClass)
     if MPTPreviewManager.getTemporaryRoot() ~= nil then
         return skip("A temporary preview root already exists; preserving the current previews")
@@ -3510,7 +3564,7 @@ function MPTTest:testInsertFenceSectionAfterMerge(toolkitClass)
     local originalSpawn = MPTPlaceableCreator.getTerrainSpawnPosition
     local ok, err = pcall(function()
         MPTPlaceableCreator.getTerrainSpawnPosition = function() return 70, 68, -200 end
-        for _, scenario in ipairs({"source", "retained", "competing", "reversed"}) do
+        for _, scenario in ipairs({"internal", "ambiguous", "index", "source", "retained", "competing", "reversed"}) do
             local selectedSource = scenario == "source"
             local competing = scenario == "competing" or scenario == "reversed"
             local filename = directory .. scenario .. ".xml"
@@ -3519,7 +3573,11 @@ function MPTTest:testInsertFenceSectionAfterMerge(toolkitClass)
                 {uid = "mptUnrelatedFence", z = -260, x = {38, 46}},
                 {uid = "mptRetainedFence", z = -200, x = {10, 18, 26}}
             }
-            if competing then
+            local internal = scenario == "internal" or scenario == "ambiguous"
+            if internal then
+                fixtures = {{uid = "mptInternalFence", z = -200,
+                    x = scenario == "ambiguous" and {-10, -0.6, 8, 16} or {-10, -0.6, 8}}}
+            elseif competing then
                 fixtures[2].x, fixtures[2].z = {26.6, 36}, -200
                 fixtures[2], fixtures[3] = fixtures[3], fixtures[2]
                 if scenario == "reversed" then fixtures[1], fixtures[3] = fixtures[3], fixtures[1] end
@@ -3536,7 +3594,12 @@ function MPTTest:testInsertFenceSectionAfterMerge(toolkitClass)
                 for segmentIndex = 1, #fixture.x - 1 do
                     local key = string.format("%s(%d)", root, segmentIndex - 1)
                     setXMLString(xmlId, key .. "#id", "SEGMENT")
-                    setXMLString(xmlId, key .. "#start", M79Utils.fmtPos(fixture.x[segmentIndex], 68, fixture.z))
+                    local startX, startZ = fixture.x[segmentIndex], fixture.z
+                    if internal and segmentIndex > 1 then
+                        startX = 0
+                        if segmentIndex == 3 then startZ = startZ + 0.2 end
+                    end
+                    setXMLString(xmlId, key .. "#start", M79Utils.fmtPos(startX, 68, startZ))
                     setXMLString(xmlId, key .. "#end", M79Utils.fmtPos(fixture.x[segmentIndex + 1], 68, fixture.z))
                 end
             end
@@ -3554,7 +3617,11 @@ function MPTTest:testInsertFenceSectionAfterMerge(toolkitClass)
                 assertTrue(loaded, tostring(loadError))
             end
 
-            if competing then
+            if internal then
+                saveInternalFenceJoin(toolkit, filename, scenario == "ambiguous")
+            elseif scenario == "index" then
+                saveIndexedMerge(toolkit)
+            elseif competing then
                 saveCompetingFenceMerges(toolkit, filename)
             else
                 local selectedId = selectedSource and "mptMergedSource" or "mptRetainedFence"
@@ -3837,13 +3904,16 @@ function MPTTest:testAtomicXmlTransaction(toolkit)
 
         local originalLoad = XMLFile.load
         local originalSave = XMLFile.save
-        local writeLoadCount = 0
+        local documents = {}
+        local savedDocument
         local saveCount = 0
-        XMLFile.load = function(handleName, ...)
-            if handleName == "mptWriteXmlTransaction" then writeLoadCount = writeLoadCount + 1 end
-            return originalLoad(handleName, ...)
+        XMLFile.load = function(handleName, path, ...)
+            local document = originalLoad(handleName, path, ...)
+            if path == filename then table.insert(documents, document) end
+            return document
         end
         XMLFile.save = function(self, ...)
+            savedDocument = self
             saveCount = saveCount + 1
             return originalSave(self, ...)
         end
@@ -3858,7 +3928,8 @@ function MPTTest:testAtomicXmlTransaction(toolkit)
         XMLFile.save = originalSave
         if not callOk then error(saved) end
         assertTrue(saved, "Atomic multi-change transaction failed: " .. tostring(transaction))
-        assertEqual(writeLoadCount, 1, "Atomic transaction opened more than one write handle")
+        assertEqual(#documents, 3, "Expected preflight, revalidation and final verification only")
+        assertTrue(savedDocument == documents[2], "The document verified after backup was not reused for writing")
         assertEqual(saveCount, 1, "Atomic transaction saved placeables.xml more than once")
         assertTrue(fileExists(transaction.backupFilename), "Atomic transaction backup is missing")
         assertEqual(transaction.writeResult.transforms, 2, "Atomic transaction transform count is wrong")
@@ -7996,7 +8067,7 @@ function MPTTest:start()
     self:run("A section edit keeps its target through automatic XML sorting", function()
         return self:testFenceActionAfterAutosort(toolkitClass)
     end)
-    self:run("Competing merges stay separate and new sections follow an unambiguous merge", function()
+    self:run("Internal joins, competing merges, preview indexing and insertion survive Save All", function()
         return self:testInsertFenceSectionAfterMerge(toolkitClass)
     end)
     self:run("Phase 3 path resolution strategies", function()

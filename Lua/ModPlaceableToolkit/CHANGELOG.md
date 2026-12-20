@@ -6,6 +6,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Fence sections now use the same spatial search as separate fences to find unique end-to-start connections. Catalogs skip store data and images for unsuitable entries.
+- **Changed:** Automatic fence merges reuse the verified XML document after backup and rebuild the preview index once.
 - **Fixed:** When two automatic merges compete for the same fence, both contacts are skipped. Save All keeps the moved endpoints without snapping them.
 - **Changed:** Save All checks cross-fence contacts once. The catalog, editing tools and previews reuse parsed fence definitions until XML reload. Inherited preview data stays separate from raw catalog data. Gate and segment edits rebuild the verified XML document using in-memory copies.
 - **Fixed:** Inserting a new fence section after an automatic merge follows the retained fence by its unique ID.
@@ -38,6 +40,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Zaunabschnitte suchen eindeutige Ende-zu-Start-Verbindungen mit demselben räumlichen Raster wie separate Zäune. Die Kataloge überspringen Store-Daten und Bilder ungeeigneter Einträge.
+- **Changed:** Automatische Zaunzusammenführungen verwenden nach dem Backup das geprüfte XML-Dokument weiter und bauen den Vorschauindex nur einmal neu auf.
 - **Fixed:** Konkurrieren zwei automatische Zusammenführungen um denselben Zaun, werden beide Verbindungen übersprungen. «Save All» speichert die verschobenen Endpunkte ohne Einrasten.
 - **Changed:** «Save All» prüft zaunübergreifende Kontakte einmal. Katalog, Bearbeitung und Vorschau verwenden eingelesene Zaundefinitionen bis zum XML-Neuladen wieder. Geerbte Vorschaudaten bleiben von den Katalog-Rohdaten getrennt. Tor- und Abschnittsänderungen bauen das geprüfte XML-Dokument mit Kopien im Arbeitsspeicher um.
 - **Fixed:** Ein neuer Zaunabschnitt wird nach einem automatischen Merge anhand der eindeutigen ID dem beibehaltenen Zaun zugeordnet.

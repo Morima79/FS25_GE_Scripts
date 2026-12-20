@@ -230,7 +230,18 @@ local function addFenceFile(result, seen, candidate, currentXml, catalogKind)
     if not fileExists(candidate.resolvedFilename) then return end
     local loadOk, xmlId = pcall(loadXMLFile, "mptFenceGateCatalog", candidate.resolvedFilename)
     if not loadOk or xmlId == nil or xmlId == 0 then return end
-    if not hasXMLProperty(xmlId, "placeable") then
+    local defaultSegmentId, gates
+    if catalogKind == "fences" then
+        defaultSegmentId = MPTFencePreview.getCatalogSegmentId(candidate.resolvedFilename, xmlId)
+    else
+        gates = {}
+        for _, segment in ipairs(MPTFencePreview.getCatalogSegments(candidate.resolvedFilename, xmlId)) do
+            if segment.class == "FenceGate" and segment.length ~= nil and segment.length > 0 then
+                table.insert(gates, segment)
+            end
+        end
+    end
+    if isBlank(defaultSegmentId) and (gates == nil or #gates == 0) then
         MPTXmlTransaction.closeXml(xmlId)
         return
     end
@@ -242,40 +253,33 @@ local function addFenceFile(result, seen, candidate, currentXml, catalogKind)
     local imageFilename = getImageFilename(storeData, candidate)
     local isCurrent = not isBlank(currentXml)
         and normalizedKey(candidate.resolvedFilename) == normalizedKey(currentXml)
-    local defaultSegmentId
-    if catalogKind == "fences" then
-        defaultSegmentId = MPTFencePreview.getCatalogSegmentId(candidate.resolvedFilename, xmlId)
-    else
-        for _, segment in ipairs(MPTFencePreview.getCatalogSegments(candidate.resolvedFilename, xmlId)) do
-            local id, length = segment.id, segment.length
-            if segment.class == "FenceGate" and length ~= nil and length > 0 then
-                local dedupeKey = normalizedKey(candidate.resolvedFilename) .. "#" .. string.lower(id)
-                if not seen[dedupeKey] then
-                    seen[dedupeKey] = true
-                    local origin = isCurrent and "Current fence" or candidate.origin
-                    table.insert(result, {
-                        id = id,
-                        length = length,
-                        fenceName = fenceName,
-                        fenceFilename = fenceFilename,
-                        origin = origin,
-                        currentDesign = isCurrent,
-                        resolvedFilename = candidate.resolvedFilename,
-                        placeableFilename = candidate.placeableFilename,
-                        sourceType = candidate.sourceType,
-                        modName = candidate.modName,
-                        imageFilename = imageFilename,
-                        label = string.format(
-                            "[%s] %s (%.2f m) - %s [%s]",
-                            origin,
-                            id,
-                            length,
-                            fenceName,
-                            fenceFilename
-                        )
-                    })
-                end
-            end
+    for _, segment in ipairs(gates or {}) do
+        local id, length = segment.id, segment.length
+        local dedupeKey = normalizedKey(candidate.resolvedFilename) .. "#" .. string.lower(id)
+        if not seen[dedupeKey] then
+            seen[dedupeKey] = true
+            local origin = isCurrent and "Current fence" or candidate.origin
+            table.insert(result, {
+                id = id,
+                length = length,
+                fenceName = fenceName,
+                fenceFilename = fenceFilename,
+                origin = origin,
+                currentDesign = isCurrent,
+                resolvedFilename = candidate.resolvedFilename,
+                placeableFilename = candidate.placeableFilename,
+                sourceType = candidate.sourceType,
+                modName = candidate.modName,
+                imageFilename = imageFilename,
+                label = string.format(
+                    "[%s] %s (%.2f m) - %s [%s]",
+                    origin,
+                    id,
+                    length,
+                    fenceName,
+                    fenceFilename
+                )
+            })
         end
     end
     if catalogKind == "fences" and not isBlank(defaultSegmentId) then

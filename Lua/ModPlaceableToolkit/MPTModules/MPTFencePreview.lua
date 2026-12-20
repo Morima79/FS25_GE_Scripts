@@ -1279,7 +1279,11 @@ local function getSeriesBoundaryDirection(point, allowGateRecovery)
     return nil
 end
 
-local canJoinSeriesBoundaries
+local function canJoinSeriesBoundaries(points, point, candidate)
+    if point.seriesIndex ~= candidate.seriesIndex then return true end
+    local seriesEntry = points ~= nil and points.series ~= nil and points.series[point.seriesIndex] or nil
+    return seriesEntry ~= nil and #(seriesEntry.segmentIndices or {}) > 1
+end
 
 local function getFencePlaceableDesignIdentity(toolkit, entry)
     if entry == nil or not entry.isFence or entry.isPreplaced
@@ -1326,10 +1330,6 @@ local function shouldRetainStartPlaceable(endEntry, startEntry)
     local endGateCount = getFenceGateCount(endEntry)
     local startGateCount = getFenceGateCount(startEntry)
     return startGateCount > endGateCount
-end
-
-local function getFencePlaceableJoinRecord(recordsByPoint, point)
-    return point ~= nil and recordsByPoint[point] or nil
 end
 
 local function applyFencePlaceableJoinPosition(record, position, pendingGroupsByEntry, translatedGateNodes)
@@ -1468,6 +1468,41 @@ local function gateOverlapsPlaceable(gateRecord, otherEntry)
     return false
 end
 
+-- Index each eligible boundary once. Only queried endpoints and their
+-- reciprocal matches need a search. Two hits already establish ambiguity.
+local function createBoundaryIndex(tolerance)
+    local records = {}
+    local toleranceSquared = tolerance * tolerance + 0.000000001
+    local cellSize = math.sqrt(toleranceSquared)
+    local function add(grids, points, entry, point, direction, position)
+        if string.isNilOrWhitespace(position) then return end
+        local x, _, z = M79Utils.parseVec3(position)
+        if x == nil or z == nil then return end
+        local record = {point = point, entry = entry, points = points, grids = grids,
+            direction = direction, position = position, x = x, z = z}
+        records[point] = record
+        indexHorizontalPoint(grids[direction], x, z, cellSize, record)
+    end
+    local function candidatesFor(point)
+        local record = records[point]
+        if record == nil then return {} end
+        if record.candidates ~= nil then return record.candidates, record end
+        local candidates = {}
+        local opposite = record.direction == "end" and "start" or "end"
+        visitNearbyPoints(record.grids[opposite], record.x, record.z, cellSize, function(candidate)
+            local dx, dz = candidate.x - record.x, candidate.z - record.z
+            if dx * dx + dz * dz <= toleranceSquared and (candidate.entry ~= record.entry
+                or canJoinSeriesBoundaries(record.points, point, candidate.point)) then
+                table.insert(candidates, candidate)
+                if #candidates == 2 then return false end
+            end
+        end)
+        record.candidates = candidates
+        return candidates, record
+    end
+    return add, candidatesFor
+end
+
 function MPTFencePreview.preparePendingFencePlaceableJoins(toolkit, groups)
     if toolkit == nil then return {}, 0 end
 
@@ -1488,10 +1523,8 @@ function MPTFencePreview.preparePendingFencePlaceableJoins(toolkit, groups)
     end
     if next(movedByPoint) == nil then return {}, 0 end
 
-    local recordsByPoint = {}
     local gridsByDesign = {}
-    local toleranceSquared = SERIES_JOIN_TOLERANCE * SERIES_JOIN_TOLERANCE + 0.000000001
-    local cellSize = math.sqrt(toleranceSquared)
+    local add, candidatesFor = createBoundaryIndex(SERIES_JOIN_TOLERANCE)
     for _, entry in ipairs(toolkit.placeablesCache or {}) do
         local designIdentity = #(entry.fenceControlPoints or {}) > 0 and getFencePlaceableDesignIdentity(toolkit, entry) or nil
         if designIdentity ~= nil and toolkit.placeablesByUniqueId ~= nil
@@ -1506,42 +1539,17 @@ function MPTFencePreview.preparePendingFencePlaceableJoins(toolkit, groups)
                         or positionsMatch(point.position, point.xmlPosition)
                         and (point.node == nil or not entityExists(point.node)
                             or positionsMatch(getObservedPointPosition(point), point.position))
-                    local x, _, z = M79Utils.parseVec3(point.position)
-                    if allowed and x ~= nil and z ~= nil then
+                    if allowed then
                         local grids = gridsByDesign[designIdentity]
                         if grids == nil then
                             grids = {start = {}, ["end"] = {}}
                             gridsByDesign[designIdentity] = grids
                         end
-                        local record = {entry = entry, point = point, direction = direction,
-                            position = point.position, x = x, z = z, grids = grids}
-                        recordsByPoint[point] = record
-                        indexHorizontalPoint(grids[direction], x, z, cellSize, record)
+                        add(grids, entry.fenceControlPoints, entry, point, direction, point.position)
                     end
                 end
             end
         end
-    end
-
-    local candidatesByRecord = {}
-    local function getCandidates(record)
-        if record == nil then return {} end
-        local candidates = candidatesByRecord[record]
-        if candidates ~= nil then return candidates end
-        candidates = {}
-        local otherDirection = record.direction == "end" and "start" or "end"
-        visitNearbyPoints(record.grids[otherDirection], record.x, record.z, cellSize, function(candidate)
-            local dx, dz = candidate.x - record.x, candidate.z - record.z
-            if dx * dx + dz * dz <= toleranceSquared
-                and (candidate.entry ~= record.entry
-                    or canJoinSeriesBoundaries(record.entry.fenceControlPoints, record.point, candidate.point)) then
-                table.insert(candidates, candidate)
-                -- A second candidate is sufficient to disqualify the connection.
-                if #candidates == 2 then return false end
-            end
-        end)
-        candidatesByRecord[record] = candidates
-        return candidates
     end
 
     local mergePlans = {}
@@ -1550,11 +1558,10 @@ function MPTFencePreview.preparePendingFencePlaceableJoins(toolkit, groups)
     local ambiguousCount = 0
     local translatedGateNodes = {}
     for point in pairs(movedByPoint) do
-        local record = getFencePlaceableJoinRecord(recordsByPoint, point)
-        local candidates = getCandidates(record)
+        local candidates, record = candidatesFor(point)
         if #candidates == 1 then
             local candidate = candidates[1]
-            if #getCandidates(candidate) == 1 then
+            if #candidatesFor(candidate.point) == 1 then
                 local endRecord = record.direction == "end" and record or candidate
                 local startRecord = record.direction == "start" and record or candidate
                 -- Use the current geometry before snapping can erase the overlap.
@@ -1611,50 +1618,18 @@ function MPTFencePreview.preparePendingFencePlaceableJoins(toolkit, groups)
     return mergePlans, ambiguousCount
 end
 
-canJoinSeriesBoundaries = function(points, point, candidate)
-    if point.seriesIndex ~= candidate.seriesIndex then return true end
-    local seriesEntry = points ~= nil and points.series ~= nil and points.series[point.seriesIndex] or nil
-    return seriesEntry ~= nil and #(seriesEntry.segmentIndices or {}) > 1
-end
-
-local function buildSeriesJoinCandidates(points, currentPositions, tolerance, allowedPoints, allowGateRecovery)
-    local boundaryPoints = {}
+local function buildSeriesJoinLookup(points, currentPositions, tolerance, allowedPoints)
+    local add, candidatesFor = createBoundaryIndex(tolerance)
+    local grids = {start = {}, ["end"] = {}}
     for _, point in ipairs(points or {}) do
-        if point.editable and getSeriesBoundaryDirection(point, allowGateRecovery) ~= nil
-            and (allowedPoints == nil or allowedPoints[point])
-            and not string.isNilOrWhitespace(currentPositions[point]) then
-            table.insert(boundaryPoints, point)
-        end
-    end
-
-    local toleranceSquared = tolerance * tolerance
-    local candidatesByPoint = {}
-    for _, point in ipairs(boundaryPoints) do
-        local direction = getSeriesBoundaryDirection(point, allowGateRecovery)
-        local px, _, pz = M79Utils.parseVec3(currentPositions[point])
-        local candidates = {}
-        if px ~= nil then
-            for _, candidate in ipairs(boundaryPoints) do
-                local candidateDirection = getSeriesBoundaryDirection(candidate, allowGateRecovery)
-                if candidate ~= point and direction ~= candidateDirection
-                    and canJoinSeriesBoundaries(points, point, candidate) then
-                    local cx, _, cz = M79Utils.parseVec3(currentPositions[candidate])
-                    if cx ~= nil then
-                        -- Fence joins are assessed in the horizontal X/Z plane.
-                        -- Terrain height differences remain visible in the preview
-                        -- and are resolved by snapping all XYZ coordinates to the
-                        -- selected directed counterpart.
-                        local dx, dz = cx - px, cz - pz
-                        if dx * dx + dz * dz <= toleranceSquared + 0.000000001 then
-                            table.insert(candidates, candidate)
-                        end
-                    end
-                end
+        if point.editable and (allowedPoints == nil or allowedPoints[point]) then
+            local direction = getSeriesBoundaryDirection(point, true)
+            if direction ~= nil then
+                add(grids, points, nil, point, direction, currentPositions[point])
             end
         end
-        candidatesByPoint[point] = candidates
     end
-    return candidatesByPoint
+    return candidatesFor
 end
 
 function MPTFencePreview.findSeriesJoinCandidate(points, point, tolerance)
@@ -1664,16 +1639,16 @@ function MPTFencePreview.findSeriesJoinCandidate(points, point, tolerance)
     end
     local currentPositions = {}
     for _, candidate in ipairs(points or {}) do currentPositions[candidate] = candidate.position end
-    local candidatesByPoint = buildSeriesJoinCandidates(points, currentPositions, tolerance, nil, true)
-    local candidates = candidatesByPoint[point] or {}
+    local candidatesFor = buildSeriesJoinLookup(points, currentPositions, tolerance, nil)
+    local candidates = candidatesFor(point)
     if #candidates == 0 then
         return nil, string.format("No compatible end-to-start point lies within %.3f m horizontally; move the selected boundary closer to one compatible opposite boundary", tolerance)
     end
     if #candidates > 1 then
         return nil, string.format("More than one compatible point lies within %.3f m horizontally; move competing boundaries apart until exactly one match remains", tolerance)
     end
-    local candidate = candidates[1]
-    if #(candidatesByPoint[candidate] or {}) ~= 1 then
+    local candidate = candidates[1].point
+    if #candidatesFor(candidate) ~= 1 then
         return nil, string.format("The nearby point is not a reciprocal unique match within %.3f m horizontally; move competing boundaries apart until both sides select only each other", tolerance)
     end
     return candidate, nil
@@ -1697,7 +1672,7 @@ local function resolveMovedSeriesJoins(points, movedPoints, tolerance, allowedPo
 
     -- A standalone one-segment gate may act as a recovery boundary. The
     -- moved/unique/directed candidate rules still gate every automatic join.
-    local candidatesByPoint = buildSeriesJoinCandidates(points, currentPositions, tolerance, allowedPoints, true)
+    local candidatesFor = buildSeriesJoinLookup(points, currentPositions, tolerance, allowedPoints)
 
     local snappedPositions = {}
     local processedEnds = {}
@@ -1707,10 +1682,10 @@ local function resolveMovedSeriesJoins(points, movedPoints, tolerance, allowedPo
         local point = moved.point
         local direction = getSeriesBoundaryDirection(point, true)
         if direction ~= nil then
-            local candidates = candidatesByPoint[point] or {}
+            local candidates = candidatesFor(point)
             if #candidates == 1 then
-                local candidate = candidates[1]
-                if #(candidatesByPoint[candidate] or {}) == 1 then
+                local candidate = candidates[1].point
+                if #candidatesFor(candidate) == 1 then
                     local endPoint = direction == "end" and point or candidate
                     local startPoint = direction == "start" and point or candidate
                     if not processedEnds[endPoint] then
