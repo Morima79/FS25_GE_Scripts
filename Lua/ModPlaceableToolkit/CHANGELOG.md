@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** The GIANTS Editor Attributes panel reloads the selected gate after an automatic fence preview rebuild or after saving gate changes. Editing can continue without reselecting the gate in the Scenegraph.
 - **Docs:** Completed the quick start and fence workflows with GIANTS Editor screenshots covering setup, editing, validation and troubleshooting.
 - **Docs:** Updated the technical and user references, archived the release 1.0.0 test record, and added an active GE gate-selection regression check.
 - **Changed:** Fence previews transform each segment’s endpoints once for both segment drawing and overlap checks.
@@ -18,6 +19,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Fixed:** Das Attributfenster im GIANTS Editor lädt das ausgewählte Gate nach dem automatischen Vorschau-Neuaufbau und nach dem Speichern erneut. Das Gate lässt sich ohne erneute Auswahl im Scenegraph weiterbearbeiten.
 - **Docs:** Schnellstart und Zaun-Workflows fertiggestellt und die Benutzerhilfe mit Aufnahmen aus dem GIANTS Editor ergänzt.
 - **Docs:** Technische Spezifikation und Benutzerreferenz abgeglichen, die Abnahme von Release 1.0.0 archiviert und einen aktiven GE-Regressionstest für die Gate-Auswahl ergänzt.
 - **Changed:** Die Zaunvorschau transformiert die Segmentendpunkte einmal für die Darstellung und die Überlappungsprüfung.
