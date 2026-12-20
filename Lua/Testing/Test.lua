@@ -661,6 +661,8 @@ function MPTTest:testPreplacedScenegraphIndex(toolkit)
     if not ok then error(err, 0) end
 end
 
+local deleteTestFolder
+
 function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
     assertTrue(MPTValidation ~= nil, "MPTValidation is not loaded")
     local fakeEntry = {
@@ -897,6 +899,9 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
     local filename = getAppDataPath() .. "mpt_phase5_sync_test_" .. testSuffix .. ".xml"
     local backupFilename = nil
     local originalFilename = toolkit.settings.placeablesConfigFilename
+    local backupFolder = getAppDataPath() .. "mpt_phase5_sync_backups_" .. testSuffix
+    local preview
+    createFolder(backupFolder)
     local ok, err = pcall(function()
         local xmlFile = XMLFile.create("mptPhase5Sync", filename, "placeables")
         assertTrue(xmlFile ~= nil, "Could not create Phase 5 test XML")
@@ -932,14 +937,38 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
             preplacedEntries.phase5PreplacedHandleTest ~= nil,
             "Preplaced config scan did not return the expected entry"
         )
-        local updated, changed, normalizedEntryCount = toolkit:upsertPlaceableByUniqueIdXML({
+        local currentEntry
+        local context = setmetatable({
+            settings = {placeablesConfigFilename = filename, backupFolder = backupFolder},
+            loadPlaceablesCache = function(self, options)
+                local cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
+                assertTrue(loaded, "Could not reload the selected-save XML cache")
+                assertTrue(options.suppressUIRefresh, "Selected sync did not suppress the intermediate interface refresh")
+                currentEntry = cache.placeablesCache[1]
+                self.placeablesByRuntimeKey = cache.placeablesByRuntimeKey
+                self.placeablesByUniqueId = cache.placeablesByUniqueId
+                self.selectedPlaceableRuntimeKey = currentEntry.runtimeKey
+                return true
+            end
+        }, {__index = toolkit})
+        local function saveTransformOnly(attrs)
+            local applied, transaction = MPTXmlTransaction.saveChanges(context, filename, {{
+                entry = currentEntry,
+                attrs = attrs
+            }})
+            assertTrue(applied, "Transform-only transaction failed: " .. tostring(transaction))
+            context:loadPlaceablesCache({suppressUIRefresh = true})
+            return transaction.writeResult
+        end
+        context:loadPlaceablesCache({suppressUIRefresh = true})
+        local writeResult = saveTransformOnly({
             uniqueId = "phase5Test",
             position = "1.23456 2 -0.0004",
             rotation = "4.56789 5 6",
             displayName = "Must not overwrite"
-        }, {skipReload = true, existingOnly = true})
-        assertTrue(updated and changed, "Transform-only upsert did not report a change")
-        assertEqual(normalizedEntryCount, 1, "Unchanged XML transforms were not normalized in the same save")
+        })
+        assertEqual(writeResult.transforms, 1, "Transform-only transaction did not report a change")
+        assertEqual(writeResult.normalizedTransforms, 1, "Unchanged XML transforms were not normalized in the same save")
         local resultXml = XMLFile.load("mptPhase5Result", filename)
         assertTrue(resultXml ~= nil, "Could not reload Phase 5 test XML")
         local position = resultXml:getString("placeables.placeable(0)#position")
@@ -953,29 +982,34 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         assertEqual(resultXml:getString("placeables.placeable(1)#name"), "Untouched metadata", "Normalization changed unrelated metadata")
         resultXml:delete()
 
-        updated, changed, normalizedEntryCount = toolkit:upsertPlaceableByUniqueIdXML({
+        writeResult = saveTransformOnly({
             uniqueId = "phase5Test",
             position = "1.23456 2 -0.0004",
             rotation = "4.56789 5 6"
-        }, {skipReload = true, existingOnly = true})
-        assertTrue(updated and not changed, "Repeated normalized transform sync reported another change")
-        assertEqual(normalizedEntryCount, 0, "Repeated sync normalized XML transforms again")
+        })
+        assertEqual(writeResult.transforms, 0, "Repeated normalized transform sync reported another change")
+        assertEqual(writeResult.normalizedTransforms, 0, "Repeated sync normalized XML transforms again")
         assertEqual(M79Utils.fmtRotDeg(0, M79Utils.degToRad(12.3456), 0), "0.00 12.35 0.00", "Scenegraph rotation was not formatted with two decimals")
 
-        local metadataChanged
-        updated, changed, normalizedEntryCount, metadataChanged = toolkit:upsertPlaceableByUniqueIdXML({
-            uniqueId = "phase5Test",
-            position = "1.235 2.000 0.000",
-            rotation = "4.568 5.000 6.000",
+        preview = createTransformGroup("MPT selected XML save")
+        link(getRootNode(), preview)
+        setWorldTranslation(preview, 1.235, 2, 0)
+        setWorldRotation(preview, M79Utils.degToRad(4.57), M79Utils.degToRad(5), M79Utils.degToRad(6))
+        MPTPreviewManager.applyPreviewAttributes(preview, {
+            sourceType = "mod",
+            runtimeKey = currentEntry.runtimeKey,
+            uniqueId = currentEntry.uniqueId,
             boughtWithFarmlandOverwrite = true,
             canBeDeletedOverwrite = false,
             farmId = -1,
             displayName = "",
             nameL10nKey = "newNameKey",
             customImageFilename = ""
-        }, {skipReload = true, existingOnly = true, syncMetadata = true})
-        assertTrue(updated and not changed and metadataChanged, "Metadata-only sync did not report the XML change")
-        assertEqual(normalizedEntryCount, 0, "Metadata-only sync unexpectedly normalized transforms")
+        })
+        M79Utils.selectAndRefresh(preview)
+        local saved, saveError, changed, message = context:updateSelectedModPlaceableInXml({suppressUIRefresh = true})
+        assertTrue(saved and changed, "Selected metadata sync failed: " .. tostring(saveError))
+        assertTrue(message:find("transformChanged=false metadataChanged=true", 1, true) ~= nil, "Selected sync reported incorrect change flags")
 
         local metadataXml = XMLFile.load("mptPhase5MetadataResult", filename)
         assertTrue(metadataXml ~= nil, "Could not reload metadata sync test XML")
@@ -1016,21 +1050,39 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         assertTrue(not emptyCustomImageXml:hasProperty("placeables.placeable(0).customImage"), "Existing empty customImage element was not removed")
         emptyCustomImageXml:delete()
 
-        updated, changed, normalizedEntryCount, metadataChanged = toolkit:upsertPlaceableByUniqueIdXML({
-            uniqueId = "phase5Test",
-            position = "1.235 2.000 0.000",
-            rotation = "4.568 5.000 6.000",
-            boughtWithFarmlandOverwrite = true,
-            canBeDeletedOverwrite = false,
-            farmId = -1,
-            displayName = "",
-            nameL10nKey = "newNameKey",
-            customImageFilename = ""
-        }, {skipReload = true, existingOnly = true, syncMetadata = true})
-        assertTrue(updated and not changed and not metadataChanged, "Repeated metadata sync reported another change")
-        assertEqual(normalizedEntryCount, 0, "Repeated metadata sync normalized transforms again")
+        local originalSave = XMLFile.save
+        local writes = 0
+        XMLFile.save = function(self, ...)
+            writes = writes + 1
+            return originalSave(self, ...)
+        end
+        local repeatOk, repeated, repeatError, repeatChanged = pcall(
+            context.updateSelectedModPlaceableInXml, context, {suppressUIRefresh = true}
+        )
+        XMLFile.save = originalSave
+        assertTrue(repeatOk and repeated and not repeatChanged, "Unchanged selected sync failed: " .. tostring(repeatError or repeated))
+        assertEqual(writes, 0, "Unchanged selected sync rewrote XML")
+
+        local externalXml = XMLFile.load("mptPhase5ExternalEdit", filename)
+        externalXml:setString(currentEntry.key .. "#position", "30 40 50")
+        externalXml:save()
+        externalXml:delete()
+        local conflictSaved, conflictError = context:updateSelectedModPlaceableInXml({suppressUIRefresh = true})
+        assertTrue(not conflictSaved and tostring(conflictError):find("position changed externally", 1, true) ~= nil,
+            "Selected sync did not detect an external XML edit")
+        local conflictXml = XMLFile.load("mptPhase5ConflictResult", filename)
+        assertEqual(conflictXml:getString(currentEntry.key .. "#position"), "30 40 50", "Selected sync overwrote an external XML edit")
+        conflictXml:setString("placeables.placeable(1)#uniqueId", currentEntry.uniqueId)
+        conflictXml:save()
+        conflictXml:delete()
+        local duplicateSaved, duplicateError = context:updateSelectedModPlaceableInXml({suppressUIRefresh = true})
+        assertTrue(not duplicateSaved and tostring(duplicateError):find("uniqueId is not unique", 1, true) ~= nil,
+            "Selected sync accepted a second occurrence of the cached unique ID")
     end)
+    clearSelection()
+    if preview ~= nil and entityExists(preview) then delete(preview) end
     toolkit.settings.placeablesConfigFilename = originalFilename
+    deleteTestFolder(backupFolder)
     deleteTestFiles({filename, backupFilename})
     if not ok then error(err, 0) end
 end
@@ -1052,7 +1104,7 @@ local function getOwnedTestFolder(folder)
     return normalizedFolder
 end
 
-local function deleteTestFolder(folder)
+deleteTestFolder = function(folder)
     local testFolder, scopeError = getOwnedTestFolder(folder)
     if testFolder == nil then
         return false, scopeError

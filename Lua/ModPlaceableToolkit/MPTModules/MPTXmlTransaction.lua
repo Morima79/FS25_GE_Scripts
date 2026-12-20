@@ -377,8 +377,8 @@ function MPTXmlTransaction.execute(toolkit, spec)
     }
 end
 
-local function findPlaceableKey(xmlFile, entry, existingOnly)
-    if entry ~= nil and not isBlank(entry.key) and xmlFile:hasProperty(entry.key) then
+local function findPlaceableKey(xmlFile, entry, existingOnly, requireUniqueId)
+    if not requireUniqueId and entry ~= nil and not isBlank(entry.key) and xmlFile:hasProperty(entry.key) then
         local keyUniqueId = xmlFile:getString(entry.key .. "#uniqueId")
         if isBlank(entry.uniqueId) or keyUniqueId == entry.uniqueId then
             return entry.key, false
@@ -405,7 +405,7 @@ end
 function MPTXmlTransaction.verifyPlaceableChanges(xmlFile, changes)
     for _, change in ipairs(changes or {}) do
         local entry = change.entry
-        local key, _, keyError = findPlaceableKey(xmlFile, entry, true)
+        local key, _, keyError = findPlaceableKey(xmlFile, entry, true, change.requireUniqueId)
         if key == nil then return false, keyError end
         if entry.position ~= nil and xmlFile:getString(key .. "#position") ~= entry.position then
             return false, tostring(entry.runtimeKey) .. ": position changed externally; reload before saving"
@@ -425,7 +425,9 @@ function MPTXmlTransaction.applyPlaceableChanges(xmlFile, changes)
     local savedTransforms = 0
     local savedMetadata = 0
     for _, change in ipairs(changes or {}) do
-        local key, isNew, keyError = findPlaceableKey(xmlFile, change.entry or change.attrs, change.existingOnly ~= false)
+        local key, isNew, keyError = findPlaceableKey(
+            xmlFile, change.entry or change.attrs, change.existingOnly ~= false, change.requireUniqueId
+        )
         if key == nil and not isNew then return false, keyError end
         if isNew then
             local attrs = change.attrs
@@ -471,8 +473,6 @@ function MPTXmlTransaction.applyPlaceableChanges(xmlFile, changes)
         change.xmlKey = key
         change.persistedPosition = normalizedPosition
         change.persistedRotation = normalizedRotation
-        change.persistedTransformChanged = transformChanged
-        change.persistedMetadataChanged = metadataChanged
     end
     return true, {transforms = savedTransforms, metadata = savedMetadata}
 end
@@ -494,42 +494,6 @@ function MPTXmlTransaction.normalizeTransforms(xmlFile)
         end
     end
     return normalizedEntryCount
-end
-
-function MPTXmlTransaction.upsertPlaceable(filename, attrs, options)
-    options = options or {}
-    if attrs == nil or isBlank(attrs.uniqueId) then
-        return false, "Missing attrs.uniqueId"
-    end
-    local change = {
-        entry = {
-            key = options.key,
-            uniqueId = attrs.uniqueId,
-            runtimeKey = attrs.runtimeKey or attrs.uniqueId
-        },
-        attrs = attrs,
-        existingOnly = options.existingOnly == true,
-        syncMetadata = options.syncMetadata == true
-    }
-    local xmlFile = XMLFile.load("mptUpsertPlaceable", filename)
-    if xmlFile == nil then return false, "Could not load map placeables config file" end
-    local ok, result = pcall(function()
-        local applied, applyResult = MPTXmlTransaction.applyPlaceableChanges(xmlFile, {change})
-        if not applied then error(applyResult) end
-        local normalizedEntryCount = MPTXmlTransaction.normalizeTransforms(xmlFile)
-        if applyResult.transforms > 0 or applyResult.metadata > 0 or normalizedEntryCount > 0 then
-            local saveResult = xmlFile:save()
-            if saveResult == false then error("XMLFile.save returned false") end
-        end
-        return {
-            changed = change.persistedTransformChanged == true,
-            metadataChanged = change.persistedMetadataChanged == true,
-            normalizedTransforms = normalizedEntryCount
-        }
-    end)
-    xmlFile:delete()
-    if not ok then return false, tostring(result) end
-    return true, result
 end
 
 local function getUniqueStateEntry(state, uniqueId)
@@ -1354,8 +1318,13 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                 local normalizedEntryCount = options.normalizeTransforms ~= false and #placeableChanges > 0
                     and MPTXmlTransaction.normalizeTransforms(xmlFile)
                     or 0
-                local saveResult = xmlFile:save()
-                if saveResult == false then error("XMLFile.save returned false") end
+                local hasChanges = placeableResult.transforms > 0 or placeableResult.metadata > 0
+                    or fencePointCount > 0 or fenceSegmentCount > 0 or removedFenceSegmentCount > 0
+                    or normalizedEntryCount > 0
+                if hasChanges or not options.skipUnchangedWrite then
+                    local saveResult = xmlFile:save()
+                    if saveResult == false then error("XMLFile.save returned false") end
+                end
                 return {
                     transforms = placeableResult.transforms,
                     metadata = placeableResult.metadata,

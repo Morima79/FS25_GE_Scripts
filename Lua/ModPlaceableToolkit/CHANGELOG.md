@@ -6,6 +6,12 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Saving one placeable uses the verified XML transaction. External changes and duplicate IDs stop the save, and unchanged XML is left untouched.
+- **Fixed:** Save All and Save Selected both reconcile saved fence previews, including temporary section openings.
+- **Changed:** Fence actions and selected stall saves inspect the selected placeable and its fence directly.
+- **Changed:** The fence overlay reuses each section transformation for all of its segments during a draw.
+- **Fixed:** A later Scenegraph selection on the same fence takes precedence over a pending Attributes panel refresh.
+- **Changed:** The PowerShell map extractor and texture converter share literal file path validation.
 - **Fixed:** The GIANTS Editor Attributes panel reloads the selected placeable or fence node after toolkit selection, saving changes or an automatic fence preview rebuild. Editing can continue without reselecting the node in the Scenegraph.
 - **Tested:** In GIANTS Editor 10.0.14, the Attributes panel stayed populated when saving a horse barn with its full fence and when saving a selected fence section. The locked fence root displayed its restored coordinates after a rejected move.
 - **Docs:** Completed the quick start and fence workflows with GIANTS Editor screenshots covering setup, editing, validation and troubleshooting.
@@ -20,6 +26,12 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Einzeln gespeicherte Placeables nutzen die geprüfte XML-Transaktion. Externe Änderungen und doppelte IDs stoppen das Speichern. Unveränderte XML-Daten werden nicht erneut geschrieben.
+- **Fixed:** Beim Speichern aller Änderungen und beim Speichern der Auswahl werden die Zaunvorschauen gleich aktualisiert, einschliesslich temporärer Abschnittsöffnungen.
+- **Changed:** Zaunaktionen und das Speichern ausgewählter Ställe prüfen direkt das gewählte Placeable und seinen Zaun.
+- **Changed:** Die Zaunvorschau verwendet beim Zeichnen dieselbe Abschnittstransformation für alle Segmente eines Abschnitts.
+- **Fixed:** Eine spätere Auswahl am selben Zaun hat Vorrang vor einer ausstehenden Aktualisierung des Attributfensters.
+- **Changed:** Die PowerShell-Helfer für Map-Archive und Texturkonvertierung nutzen dieselbe Prüfung für wörtliche Dateipfade.
 - **Fixed:** Das Attributfenster im GIANTS Editor lädt das ausgewählte Placeable oder den gewählten Zaun-Node nach einer Auswahl im Toolkit, nach dem Speichern oder nach einem automatischen Vorschau-Neuaufbau. Die Bearbeitung kann ohne erneute Auswahl im Scenegraph fortgesetzt werden.
 - **Tested:** In GIANTS Editor 10.0.14 blieben die Attribute beim Speichern eines Pferdestalls mit vollständigem Zaun und beim Speichern eines ausgewählten Zaunabschnitts sichtbar. Nach einer unzulässigen Verschiebung zeigte das Attributfenster die zurückgesetzten Koordinaten des gesperrten Stallzaun-Roots an.
 - **Docs:** Schnellstart und Zaun-Workflows fertiggestellt und die Benutzerhilfe mit Aufnahmen aus dem GIANTS Editor ergänzt.

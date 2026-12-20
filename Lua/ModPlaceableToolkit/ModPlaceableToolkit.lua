@@ -4745,32 +4745,6 @@ local function createPreviewNode(i3dRef, attrs)
     return MPTPreviewManager.createPreviewNode(attrs, i3dRef)
 end
 
-function ModPlaceableToolkit:upsertPlaceableByUniqueIdXML(attrs, options)
-    options = options or {}
-    if attrs == nil then
-        printError("[MPT] Placeable attributes are missing")
-        return false
-    end
-    if string.isNilOrWhitespace(attrs.uniqueId) then
-        printError("[MPT] Placeable uniqueId is missing")
-        return false
-    end
-    if M79Utils.normalizePosition(attrs.position) == nil or M79Utils.normalizeRotation(attrs.rotation) == nil then
-        printError("[MPT] Position or rotation is not a valid three-component vector")
-        return false
-    end
-    local ok, result = MPTXmlTransaction.upsertPlaceable(self.settings.placeablesConfigFilename, attrs, options)
-    if not ok then
-        printError("[MPT] Could not update placeables.xml: " .. tostring(result))
-        return false
-    end
-
-    if not options.skipReload then
-        self:loadPlaceablesCache({suppressUIRefresh = options.suppressUIRefresh})
-    end
-    return true, result.changed, result.normalizedTransforms, result.metadataChanged
-end
-
 local function buildTransformAttrsFromNode(node, entry)
     if M79Utils.toBool(getUserAttribute(node, "mptFencePreview")) then
         return nil, "Fence preview geometry cannot be synchronized as a placeable transform"
@@ -5616,34 +5590,44 @@ function ModPlaceableToolkit:updateSelectedModPlaceableInXml(options)
         end
         return true, nil, changed, message
     end
-    local selectedEntry = self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
-    local attrs, err = buildTransformAttrsFromNode(selNode, selectedEntry)
+    local uniqueId = MPTPreviewManager.getPreviewAttribute(selNode, "uniqueId")
+    local entry = self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
+    if entry == nil or entry.uniqueId ~= uniqueId then
+        entry = self.placeablesByUniqueId[uniqueId]
+    end
+    local attrs, err = buildTransformAttrsFromNode(selNode, entry)
     if attrs == nil then
         printError("[MPT] " .. tostring(err))
         return false, err
-    else
-        local backupFilename, backupError = self:createPlaceablesXmlBackup(self.settings.placeablesConfigFilename)
-        if backupFilename == nil then
-            local message = "Backup failed: " .. tostring(backupError)
-            printError("[MPT] selected transform sync aborted; " .. message)
-            return false, message
-        end
-        local ok, changed, normalizedEntryCount, metadataChanged = self:upsertPlaceableByUniqueIdXML(attrs, {
-            existingOnly = true,
-            syncMetadata = true,
-            suppressUIRefresh = options.suppressUIRefresh
-        })
-        if ok then
-            print("[MPT] XML backup created: " .. backupFilename)
-            local message = (changed or metadataChanged)
-                and string.format("Saved placeable: transformChanged=%s metadataChanged=%s position=%s rotation=%s (uniqueId=%s); normalized %d additional XML transform entry/entries", tostring(changed), tostring(metadataChanged), tostring(attrs.position), tostring(attrs.rotation), tostring(attrs.uniqueId), normalizedEntryCount or 0)
-                or ((normalizedEntryCount or 0) > 0
-                    and string.format("Selected transform unchanged; normalized %d XML transform entry/entries", normalizedEntryCount)
-                    or string.format("No XML changes: placeable transform and metadata are already unchanged (uniqueId=%s)", tostring(attrs.uniqueId)))
-            return true, nil, changed or metadataChanged, message
-        end
     end
-    return false, "Could not update placeables.xml"
+    if entry == nil then
+        return false, "Selected preview is missing from the XML cache; reload before saving"
+    end
+
+    local saved, transaction = MPTXmlTransaction.saveChanges(self, self.settings.placeablesConfigFilename, {{
+        entry = entry,
+        attrs = attrs,
+        requireUniqueId = true,
+        syncMetadata = true
+    }}, nil, {skipUnchangedWrite = true})
+    if not saved then
+        local message = "Could not update placeables.xml: " .. tostring(transaction)
+        printError("[MPT] " .. message)
+        return false, message
+    end
+    self:loadPlaceablesCache({suppressUIRefresh = options.suppressUIRefresh})
+    print("[MPT] XML backup created: " .. transaction.backupFilename)
+
+    local writeResult = transaction.writeResult
+    local changed = writeResult.transforms > 0
+    local metadataChanged = writeResult.metadata > 0
+    local normalizedEntryCount = writeResult.normalizedTransforms
+    local message = (changed or metadataChanged)
+        and string.format("Saved placeable: transformChanged=%s metadataChanged=%s position=%s rotation=%s (uniqueId=%s); normalized %d additional XML transform entry/entries", tostring(changed), tostring(metadataChanged), tostring(attrs.position), tostring(attrs.rotation), tostring(attrs.uniqueId), normalizedEntryCount)
+        or (normalizedEntryCount > 0
+            and string.format("Selected transform unchanged; normalized %d XML transform entry/entries", normalizedEntryCount)
+            or string.format("No XML changes: placeable transform and metadata are already unchanged (uniqueId=%s)", tostring(attrs.uniqueId)))
+    return true, nil, changed or metadataChanged, message
 end
 
 function ModPlaceableToolkit:CheckDependencies(options)
