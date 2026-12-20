@@ -52,23 +52,7 @@ $ErrorActionPreference = 'Stop'
 
 Import-Module (Join-Path $PSScriptRoot 'FS25Archive.psm1') -Scope Local -DisableNameChecking
 
-function Resolve-ExistingFile {
-  [CmdletBinding()]
-  param
-  (
-    [Parameter(Mandatory = $true)]
-    [string] $Path,
-
-    [Parameter(Mandatory = $true)]
-    [string] $Description
-  )
-
-  if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
-    throw "$Description wurde nicht gefunden: $Path"
-  }
-
-  return (Resolve-Path -LiteralPath $Path).Path
-}
+Import-Module (Join-Path $PSScriptRoot 'FS25Paths.psm1') -Scope Local
 
 function Get-ModArchiveInfo {
   [CmdletBinding()]

@@ -52,6 +52,8 @@ param
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+Import-Module (Join-Path $PSScriptRoot 'FS25Paths.psm1') -Scope Local
+
 function Get-RelativeFilePath {
   [CmdletBinding()]
   param
@@ -80,24 +82,6 @@ function Get-RelativeFilePath {
   return [System.Uri]::UnescapeDataString(
     $relativeUri.ToString()
   ).Replace('/', $directorySeparator)
-}
-
-function Resolve-ExistingFile {
-  [CmdletBinding()]
-  param
-  (
-    [Parameter(Mandatory = $true)]
-    [string] $Path,
-
-    [Parameter(Mandatory = $true)]
-    [string] $Description
-  )
-
-  if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
-    throw "$Description wurde nicht gefunden: $Path"
-  }
-
-  return (Resolve-Path -LiteralPath $Path).Path
 }
 
 function Resolve-ExistingFolder {
