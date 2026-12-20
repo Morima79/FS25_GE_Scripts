@@ -4380,6 +4380,28 @@ local function prepareFencePointGroups(toolkit, groups)
     return preparedGroups, totalPoints, nil, fencePlaceableMerges
 end
 
+local function reconcileSavedFenceGroups(toolkit, preparedGroups, transaction, fenceSaveSelection)
+    remapFenceGateSaveSelectionForSegmentRemovals(fenceSaveSelection, preparedGroups)
+
+    for _, group in ipairs(preparedGroups) do
+        MPTFencePreview.markPointsSaved(group.points)
+        if #(group.segmentInsertions or {}) > 0 then group.entry.fencePendingAdjacentGateFills = nil end
+        if #(group.segmentRemovals or {}) > 0 then
+            group.entry.fencePendingAdjacentGateRemovals = nil
+            group.entry.fenceSegments = group.resultSegments
+        end
+        if group.closesTemporaryOpen then group.entry.fenceOpenedSeriesBreaks = nil end
+    end
+    local completedMerges = transaction.writeResult ~= nil and transaction.writeResult.fencePlaceableMerges or {}
+    if #completedMerges > 0 then
+        local finalized, finalizeError = finalizeFencePlaceableMerges(toolkit, completedMerges, transaction.backupFilename)
+        if not finalized then return false, finalizeError end
+    else
+        refreshSavedFenceGroups(toolkit, preparedGroups)
+    end
+    return true, completedMerges
+end
+
 function ModPlaceableToolkit:saveFencePointGroupsToXml(groups, fenceSaveSelection)
     local preparedGroups, totalPoints, prepareError, fencePlaceableMerges = prepareFencePointGroups(self, groups)
     if preparedGroups == nil then return false, prepareError end
@@ -4397,24 +4419,8 @@ function ModPlaceableToolkit:saveFencePointGroupsToXml(groups, fenceSaveSelectio
     })
     if not saved then return false, "Could not save fence points: " .. tostring(transaction) end
 
-    remapFenceGateSaveSelectionForSegmentRemovals(fenceSaveSelection, preparedGroups)
-
-    for _, group in ipairs(preparedGroups) do
-        MPTFencePreview.markPointsSaved(group.points)
-        if #(group.segmentInsertions or {}) > 0 then group.entry.fencePendingAdjacentGateFills = nil end
-        if #(group.segmentRemovals or {}) > 0 then
-            group.entry.fencePendingAdjacentGateRemovals = nil
-            group.entry.fenceSegments = group.resultSegments
-        end
-        if group.closesTemporaryOpen then group.entry.fenceOpenedSeriesBreaks = nil end
-    end
-    local completedMerges = transaction.writeResult ~= nil and transaction.writeResult.fencePlaceableMerges or {}
-    if #completedMerges > 0 then
-        local finalized, finalizeError = finalizeFencePlaceableMerges(self, completedMerges, transaction.backupFilename)
-        if not finalized then return false, finalizeError end
-    else
-        refreshSavedFenceGroups(self, preparedGroups)
-    end
+    local reconciled, completedMerges = reconcileSavedFenceGroups(self, preparedGroups, transaction, fenceSaveSelection)
+    if not reconciled then return false, completedMerges end
     return true, {
         saved = totalPoints,
         groups = #preparedGroups,
@@ -5444,22 +5450,9 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     )
     if not saved then return false, transaction end
 
-    remapFenceGateSaveSelectionForSegmentRemovals(fenceSaveSelection, preparedFenceGroups)
-
-    for _, group in ipairs(preparedFenceGroups) do
-        MPTFencePreview.markPointsSaved(group.points)
-        if #(group.segmentInsertions or {}) > 0 then group.entry.fencePendingAdjacentGateFills = nil end
-        if #(group.segmentRemovals or {}) > 0 then
-            group.entry.fencePendingAdjacentGateRemovals = nil
-            group.entry.fenceSegments = group.resultSegments
-        end
-    end
-    local completedMerges = transaction.writeResult ~= nil and transaction.writeResult.fencePlaceableMerges or {}
-    if #completedMerges > 0 then
-        local finalized, finalizeError = finalizeFencePlaceableMerges(self, completedMerges, transaction.backupFilename)
-        if not finalized then return false, finalizeError end
-    else
-        refreshSavedFenceGroups(self, preparedFenceGroups)
+    local reconciled, completedMerges = reconcileSavedFenceGroups(self, preparedFenceGroups, transaction, fenceSaveSelection)
+    if not reconciled then return false, completedMerges end
+    if #completedMerges == 0 then
         self:loadPlaceablesCache({suppressUIRefresh = options.suppressUIRefresh})
     end
     remapFenceSaveSelectionForPlaceableMerges(fenceSaveSelection, completedMerges)

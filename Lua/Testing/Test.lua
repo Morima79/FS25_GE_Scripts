@@ -1738,9 +1738,11 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         toolkit.settings.placeablesConfigFilename = filename
         toolkit.settings.backupFolder = backupFolder
 
+        entry.fenceOpenedSeriesBreaks = {["temporary-opening"] = true}
         local saved, result = toolkit:saveFencePointsToXml(entry, false)
         assertTrue(saved, "Fence-point save failed: " .. tostring(result))
         assertEqual(result.saved, 4, "Unexpected saved fence-point count")
+        assertTrue(entry.fenceOpenedSeriesBreaks == nil, "Saving selected points left a temporary opening")
         assertTrue(not string.isNilOrWhitespace(result.backupFilename) and fileExists(result.backupFilename), "Fence-point backup was not created")
         table.insert(filesToDelete, result.backupFilename)
 
@@ -1772,6 +1774,24 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         assertTrue(not gateWidthSaved, "Fence-point save accepted a changed gate width")
         assertTrue(tostring(gateWidthError):find("width", 1, true) ~= nil, "Gate-width diagnostic is missing")
         entry.fenceControlPoints[3].position = "5.000 0.000 0.000"
+
+        entry.fenceOpenedSeriesBreaks = {["temporary-opening"] = true}
+        entry.fenceControlPoints[1].position = "-2.000 0.000 0.000"
+        local saveAllContext = setmetatable({
+            settings = toolkit.settings,
+            placeablesByRuntimeKey = {[entry.runtimeKey] = entry},
+            loadPlaceablesCache = function() return true end
+        }, {__index = toolkit})
+        clearSelection()
+        local savedAll, saveAllResult = saveAllContext:saveUnsavedPreviewChanges({
+            movedScenePointCount = 0,
+            movedWholeFenceCount = 0,
+            pendingFenceGroups = {{entry = entry, auxiliary = false}}
+        }, {suppressUIRefresh = true})
+        assertTrue(savedAll, "Save All with a temporary opening failed: " .. tostring(saveAllResult))
+        assertTrue(entry.fenceOpenedSeriesBreaks == nil, "Save All left a temporary opening")
+        assertEqual(entry.fenceControlPoints[1].xmlPosition, "-2.000 0.000 0.000", "Save All did not mark the saved point")
+        table.insert(filesToDelete, saveAllResult.backupFilename)
 
         local husbandryEntry = cache.placeablesCache[2]
         husbandryEntry.husbandryFenceControlPoints = MPTFencePreview.buildControlPoints(husbandryEntry.husbandryFenceSegments, {
