@@ -411,6 +411,16 @@ function MPTXmlTransaction.openVerifiedXml(filename, expected, changedMessage)
     return true, xmlFile
 end
 
+function MPTXmlTransaction.writeVerifiedXml(xmlFile, edit)
+    local ok, result = pcall(function()
+        local value = edit()
+        if xmlFile:save() == false then error("XMLFile.save returned false") end
+        return value
+    end)
+    xmlFile:delete()
+    return ok, result
+end
+
 function MPTXmlTransaction.convertToPreplaced(toolkit, filename, entry, uniqueId)
     if entry == nil or isBlank(entry.key) or isBlank(uniqueId) then
         return false, "Placeable conversion data is incomplete"
@@ -453,7 +463,7 @@ function MPTXmlTransaction.convertToPreplaced(toolkit, filename, entry, uniqueId
                 "Placeables XML changed while the backup was created")
         end,
         write = function(xmlFile)
-            local ok, writeError = pcall(function()
+            return MPTXmlTransaction.writeVerifiedXml(xmlFile, function()
                 local key = targetKey
                 for _, attributePath in ipairs({"#modName", "#filename", "#position", "#rotation"}) do
                     local path = key .. attributePath
@@ -461,12 +471,8 @@ function MPTXmlTransaction.convertToPreplaced(toolkit, filename, entry, uniqueId
                 end
                 xmlFile:setBool(key .. "#isPreplaced", true)
                 xmlFile:setString(key .. "#uniqueId", uniqueId)
-                local saveResult = xmlFile:save()
-                if saveResult == false then error("XMLFile.save returned false") end
+                return {key = targetKey}
             end)
-            xmlFile:delete()
-            if not ok then return false, writeError end
-            return true, {key = targetKey}
         end,
         writeErrorPrefix = "Could not convert the selected placeable: ",
         restoredSuffix = "; the original map XML was restored",
@@ -780,14 +786,10 @@ function MPTXmlTransaction.savePreplacedMetadata(toolkit, filename, entry, value
                 "Preplaced XML state changed while the backup was created")
         end,
         write = function(xmlFile)
-            local ok, writeError = pcall(function()
+            return MPTXmlTransaction.writeVerifiedXml(xmlFile, function()
                 MPTPlaceableMetadata.writeXml(xmlFile, current.entry.key, values)
-                local saveResult = xmlFile:save()
-                if saveResult == false then error("XMLFile.save returned false") end
+                return current.entry.key
             end)
-            xmlFile:delete()
-            if not ok then return false, writeError end
-            return true, current.entry.key
         end,
         writeErrorPrefix = "Could not save preplaced metadata: ",
         verify = function(beforeState)
@@ -862,7 +864,7 @@ function MPTXmlTransaction.addMissingUniqueIds(toolkit, filename, entries)
         preflight = function() return verifyEntries("mptVerifyMissingUniqueIdsBefore", false) end,
         revalidate = function() return verifyEntries("mptVerifyMissingUniqueIdsAfterBackup", false, true) end,
         write = function(xmlFile)
-            local ok, writeError = pcall(function()
+            return MPTXmlTransaction.writeVerifiedXml(xmlFile, function()
                 local existingUniqueIds = {}
                 for _, key in xmlFile:iterator("placeables.placeable") do
                     local uniqueId = xmlFile:getString(key .. "#uniqueId")
@@ -878,12 +880,8 @@ function MPTXmlTransaction.addMissingUniqueIds(toolkit, filename, entries)
                     existingUniqueIds[uniqueId] = true
                     assignedIds[index] = uniqueId
                 end
-                local saveResult = xmlFile:save()
-                if saveResult == false then error("XMLFile.save returned false") end
+                return assignedIds
             end)
-            xmlFile:delete()
-            if not ok then return false, writeError end
-            return true, assignedIds
         end,
         verify = function()
             return verifyEntries("mptVerifyMissingUniqueIdsResult", true)
@@ -938,7 +936,7 @@ function MPTXmlTransaction.appendPreplacedEntries(toolkit, filename, entries)
                 "Map placeables XML changed while the backup was created")
         end,
         write = function(xmlFile)
-            local ok, writeError = pcall(function()
+            return MPTXmlTransaction.writeVerifiedXml(xmlFile, function()
                 for offset, request in ipairs(requests) do
                     local key = string.format("placeables.placeable(%d)", beforeCount + offset - 1)
                     xmlFile:setBool(key .. "#isPreplaced", true)
@@ -947,12 +945,8 @@ function MPTXmlTransaction.appendPreplacedEntries(toolkit, filename, entries)
                         MPTPlaceableMetadata.writeXml(xmlFile, key, request.values)
                     end
                 end
-                local saveResult = xmlFile:save()
-                if saveResult == false then error("XMLFile.save returned false") end
+                return #requests
             end)
-            xmlFile:delete()
-            if not ok then return false, writeError end
-            return true, #requests
         end,
         verify = function(beforeState)
             return verifyPreplacedState(filename, "mptAppendPreplacedResult", function(state, verifyFile)

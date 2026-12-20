@@ -6098,6 +6098,17 @@ function MPTTest:testSelectedPlaceableDeletion(toolkit)
         assertEqual(plan.targetEntry.index, 1, "Placeable deletion selected the wrong XML entry")
         assertEqual(plan.targetEntry.modName, "FS25_DeleteTarget", "Placeable deletion did not retain the target modName")
 
+        do
+            local saves, closes = 0, 0
+            local file = {
+                save = function() saves = saves + 1 return false end,
+                delete = function() closes = closes + 1 end
+            }
+            local edited = MPTXmlTransaction.writeVerifiedXml(file, function() error("edit failed") end)
+            assertTrue(not edited and saves == 0 and closes == 1, "Failed edit must close without saving")
+            local saved = MPTXmlTransaction.writeVerifiedXml(file, function() return 1 end)
+            assertTrue(not saved and saves == 1 and closes == 2, "Failed write must close the document once")
+        end
         local accepted, conflict = MPTXmlTransaction.openVerifiedXml(filename, plan.sourceSnapshot .. "stale", "conflict")
         if accepted then conflict:delete() end
         assertTrue(not accepted and conflict == "conflict", "Stale placeables snapshot was accepted for writing")

@@ -64,14 +64,10 @@ function MPTPlaceableDeleter.execute(toolkit, plan)
                 "Map placeables XML changed after backup")
         end,
         write = function(xmlFile)
-            local ok, writeError = pcall(function()
+            return MPTXmlTransaction.writeVerifiedXml(xmlFile, function()
                 xmlFile:removeProperty(plan.targetEntry.key)
-                local saveResult = xmlFile:save()
-                if saveResult == false then error("XMLFile.save returned false") end
+                return plan.targetEntry.index
             end)
-            xmlFile:delete()
-            if not ok then return false, writeError end
-            return true, plan.targetEntry.index
         end,
         writeErrorPrefix = "Could not delete selected placeable: ",
         verify = function()
