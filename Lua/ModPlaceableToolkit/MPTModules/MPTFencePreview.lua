@@ -2989,13 +2989,14 @@ createSegmentGeometry = function(segment, nextSegment, data, nextData, segmentNo
         addWarning(warnings, string.format("Fence segment %d could not be converted to preview-local coordinates", segmentIndex))
         return
     end
-    local sx, sy, sz = M79Utils.parseVec3(segment.start)
-    local ex, ey, ez = M79Utils.parseVec3(segment["end"])
-    if sx == nil or ex == nil then
+    local endpoints = getSegmentEndpoints(segment)
+    if endpoints == nil then
         addWarning(warnings, string.format("Fence segment %d has invalid start/end coordinates", segmentIndex))
         return
     end
 
+    local sx, sy, sz = endpoints.sx, endpoints.sy, endpoints.sz
+    local ex, ey, ez = endpoints.ex, endpoints.ey, endpoints.ez
     local dx, dy, dz = ex - sx, ey - sy, ez - sz
     local segmentLength = math.sqrt(dx * dx + dz * dz)
     if segmentLength <= 0.0001 then
@@ -3073,8 +3074,9 @@ createSegmentGeometry = function(segment, nextSegment, data, nextData, segmentNo
 
     local placeEndPole = true
     if nextSegment ~= nil and (nextData == nil or nextData.class ~= "FenceGate") then
-        local nsx, nsy, nsz = M79Utils.parseVec3(nextSegment.start)
-        if nsx ~= nil and math.abs(ex - nsx) < 0.001 and math.abs(ey - nsy) < 0.001 and math.abs(ez - nsz) < 0.001 then
+        local nextCoordinates = coordinatesFor(nextSegment)
+        local nsx, nsy, nsz = nextCoordinates.sx, nextCoordinates.sy, nextCoordinates.sz
+        if nsx ~= nil and nsy ~= nil and nsz ~= nil and math.abs(ex - nsx) < 0.001 and math.abs(ey - nsy) < 0.001 and math.abs(ez - nsz) < 0.001 then
             placeEndPole = false
         end
     end
@@ -3122,7 +3124,7 @@ MPTFencePreview.transformDrawPosition = transformDrawPosition
 
 local function getDrawSegmentEndpoints(segment, wrapperTransform, seriesTransform)
     local endpoints = getSegmentEndpoints(segment)
-    if endpoints == nil then return nil end
+    if endpoints == nil or wrapperTransform == nil and seriesTransform == nil then return endpoints end
     local sx, sy, sz = transformDrawPosition(endpoints.sx, endpoints.sy, endpoints.sz, wrapperTransform)
     local ex, ey, ez = transformDrawPosition(endpoints.ex, endpoints.ey, endpoints.ez, wrapperTransform)
     sx, sy, sz = transformDrawPosition(sx, sy, sz, seriesTransform)
@@ -3248,15 +3250,16 @@ end
 -- bounds by the exact test's distance tolerance, with room for rounding.
 local OVERLAP_BOUNDS_PADDING = math.sqrt(OVERLAP_DISTANCE_SQUARED) + 0.0000001
 
-local function drawFenceOverlaps(drawnSegments, terrainNode, drawLine)
-    local first = drawnSegments[1]
-    if first == nil then return end
-    local index = 2
-    while index <= #drawnSegments and drawnSegments[index].series == first.series do
-        index = index + 1
+local function hasMultipleSeries(segments, series)
+    if series == nil then return false end
+    for index = 2, #segments do
+        if series[index] ~= series[1] then return true end
     end
-    if index > #drawnSegments then return end
+    return false
+end
 
+local function drawFenceOverlaps(drawnSegments, terrainNode, drawLine)
+    local overlaps = {}
     local sorted, byIndex, lower, upper = collectOverlapBounds(drawnSegments)
     for firstIndex, first in ipairs(drawnSegments) do
         local bounds = byIndex[firstIndex]
@@ -3266,7 +3269,6 @@ local function drawFenceOverlaps(drawnSegments, terrainNode, drawLine)
             local minZ, maxZ = bounds.minZ - OVERLAP_BOUNDS_PADDING, bounds.maxZ + OVERLAP_BOUNDS_PADDING
             local minBound = bounds[lower] - OVERLAP_BOUNDS_PADDING
             local maxBound = bounds[upper] + OVERLAP_BOUNDS_PADDING
-            local overlaps = {}
             for candidateIndex = firstOverlapCandidate(sorted, minBound), #sorted do
                 local candidate = sorted[candidateIndex]
                 if candidate[lower] > maxBound then break end
@@ -3286,7 +3288,8 @@ local function drawFenceOverlaps(drawnSegments, terrainNode, drawLine)
             if #overlaps > 1 then
                 table.sort(overlaps, function(a, b) return a.index < b.index end)
             end
-            for _, overlap in ipairs(overlaps) do
+            for index, overlap in ipairs(overlaps) do
+                overlaps[index] = nil
                 local second = drawnSegments[overlap.index]
                 for overlapIndex, seriesEntry in ipairs({first.series, second.series}) do
                     local seriesIndex = seriesEntry ~= nil and seriesEntry.index or 1
@@ -3317,11 +3320,12 @@ function MPTFencePreview.drawEntry(toolkit, entry, drawLine)
             wrapperYaw = getNodeYaw(wrapper)
             wrapperTransform = makeDrawTransform(originalX, originalY, originalZ, getWrapperOriginalYaw(wrapper), x, y, z, wrapperYaw)
         end
-        local drawnSegments = {}
+        local segmentSeries = points and points.segmentSeries
+        local drawnSegments = hasMultipleSeries(segments or {}, segmentSeries) and {} or nil
         local seriesTransforms = {}
         for segmentIndex, segment in ipairs(segments or {}) do
             local seriesTransform = nil
-            local seriesEntry = points ~= nil and points.segmentSeries ~= nil and points.segmentSeries[segmentIndex] or nil
+            local seriesEntry = segmentSeries and segmentSeries[segmentIndex] or nil
             local seriesNode = seriesEntry ~= nil and seriesEntry.node or nil
             if wrapperTransform ~= nil and seriesNode ~= nil and seriesNode ~= 0 then
                 if seriesTransforms[seriesNode] == nil and entityExists(seriesNode) then
@@ -3340,12 +3344,11 @@ function MPTFencePreview.drawEntry(toolkit, entry, drawLine)
             end
             local endpoints = getDrawSegmentEndpoints(segment, wrapperTransform, seriesTransform)
             drawFenceSegment(endpoints, terrainNode, drawLine)
-            drawnSegments[segmentIndex] = {
-                endpoints = endpoints,
-                series = seriesEntry
-            }
+            if drawnSegments then
+                drawnSegments[segmentIndex] = {endpoints = endpoints, series = seriesEntry}
+            end
         end
-        drawFenceOverlaps(drawnSegments, terrainNode, drawLine)
+        if drawnSegments then drawFenceOverlaps(drawnSegments, terrainNode, drawLine) end
     end
 end
 

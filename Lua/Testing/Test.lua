@@ -7246,6 +7246,12 @@ function MPTTest:testFenceOverlapOutlines()
     assertTrue(math.abs(outlineStarts[1] - 2) < 0.00001 and math.abs(outlineStarts[2] - 1) < 0.00001,
         "Fence overlaps were drawn in coordinate order instead of segment order")
 
+    segments[6].start, segments[6]["end"] = "5 0 0", "5 0 4"
+    draw({segments[1], segments[6]}, {first, second})
+    assertEqual(emittedLines, 0, "Moving an existing segment left a stale overlap")
+    segments[6].start, segments[6]["end"] = segments[1].start, segments[1]["end"]
+    draw({segments[1], segments[6]}, {first, second})
+    assertEqual(emittedLines, 8, "Restoring an existing segment did not restore the overlap")
     draw({segments[1], segments[6]}, {first, first})
     assertEqual(emittedLines, 0, "Segments in the same series drew an overlap")
 
