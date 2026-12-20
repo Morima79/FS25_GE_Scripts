@@ -1357,6 +1357,66 @@ local function shouldRetainStartPlaceable(endEntry, startEntry)
     return startGateCount > endGateCount
 end
 
+local function translateGatePartner(gatePoint, partner, targetPosition, translatedGateNodes)
+    local targetX, targetY, targetZ = M79Utils.parseVec3(targetPosition)
+    local currentX, currentY, currentZ = M79Utils.parseVec3(gatePoint.position)
+    local partnerX, partnerY, partnerZ = M79Utils.parseVec3(partner.position)
+    if targetX == nil or currentX == nil or partnerX == nil then return nil end
+
+    local dx, dy, dz = targetX - currentX, targetY - currentY, targetZ - currentZ
+    local partnerPosition = string.format(
+        "%.9f %.9f %.9f",
+        partnerX + dx,
+        partnerY + dy,
+        partnerZ + dz
+    )
+    local gateNode = gatePoint.gateNode
+    if (gateNode == nil or gateNode == 0 or not entityExists(gateNode))
+        and gatePoint.node ~= nil and gatePoint.node ~= 0 and entityExists(gatePoint.node) then
+        gateNode = getParent(gatePoint.node)
+    end
+    if gateNode ~= nil and gateNode ~= 0 and entityExists(gateNode)
+        and (translatedGateNodes == nil or not translatedGateNodes[gateNode]) then
+        if translatedGateNodes then translatedGateNodes[gateNode] = true end
+        local gateX, gateY, gateZ = getWorldTranslation(gateNode)
+        setWorldTranslation(gateNode, gateX + dx, gateY + dy, gateZ + dz)
+    end
+    return partnerPosition
+end
+
+local function stageJoinPosition(point, position, points, appliedPositions, pendingSet, pendingPoints, translatedGateNodes)
+    appliedPositions[point] = position
+    if point.gateSegmentIndex == nil or not (point.gateSeriesBoundary or point.gateRecoveryBoundary) then return end
+    local partner = points ~= nil and points[point.gatePartnerPointIndex] or nil
+    if partner == nil then return end
+    local partnerPosition = translateGatePartner(point, partner, position, translatedGateNodes)
+    if partnerPosition == nil then return end
+    appliedPositions[partner] = partnerPosition
+    if not pendingSet[partner] then
+        pendingSet[partner] = true
+        partner.seriesJoinPending = true
+        table.insert(pendingPoints, partner)
+    end
+end
+
+local function applyPointPosition(point, position, segments)
+    point.position = position
+    local beforeSegment = point.beforeSegmentIndex ~= nil and segments[point.beforeSegmentIndex] or nil
+    local afterSegment = point.afterSegmentIndex ~= nil and segments[point.afterSegmentIndex] or nil
+    if beforeSegment ~= nil then beforeSegment["end"] = position end
+    if afterSegment ~= nil then afterSegment.start = position end
+    if point.node ~= nil and entityExists(point.node) then
+        setUserAttribute(point.node, "mptFenceOriginalPosition", UserAttributeType.STRING, position)
+        local x, y, z = M79Utils.parseVec3(position)
+        if x ~= nil then
+            setWorldTranslation(point.node, x, y, z)
+            local localX, localY, localZ = getTranslation(point.node)
+            setUserAttribute(point.node, "mptFenceExpectedTranslation", UserAttributeType.STRING, M79Utils.fmtPos(localX, localY, localZ))
+            setPointScenePosition(point.node, x, y, z)
+        end
+    end
+end
+
 local function applyFencePlaceableJoinPosition(record, position, pendingGroupsByEntry, translatedGateNodes)
     local point = record ~= nil and record.point or nil
     local entry = record ~= nil and record.entry or nil
@@ -1378,63 +1438,15 @@ local function applyFencePlaceableJoinPosition(record, position, pendingGroupsBy
         table.insert(pendingGroup.points, point)
     end
 
-    local appliedPositions = {[point] = position}
-    if point.gateSegmentIndex ~= nil
-        and (point.gateSeriesBoundary or point.gateRecoveryBoundary) then
-        local points = entry.fenceControlPoints
-        local partner = points ~= nil and points[point.gatePartnerPointIndex] or nil
-        local targetX, targetY, targetZ = M79Utils.parseVec3(position)
-        local currentX, currentY, currentZ = M79Utils.parseVec3(point.position)
-        local partnerX, partnerY, partnerZ = nil, nil, nil
-        if partner ~= nil then
-            partnerX, partnerY, partnerZ = M79Utils.parseVec3(partner.position)
-        end
-        if targetX ~= nil and currentX ~= nil and partnerX ~= nil then
-            local dx, dy, dz = targetX - currentX, targetY - currentY, targetZ - currentZ
-            appliedPositions[partner] = string.format(
-                "%.9f %.9f %.9f",
-                partnerX + dx,
-                partnerY + dy,
-                partnerZ + dz
-            )
-            if not pendingSet[partner] then
-                pendingSet[partner] = true
-                partner.seriesJoinPending = true
-                table.insert(pendingGroup.points, partner)
-            end
-            local gateNode = point.gateNode
-            if (gateNode == nil or gateNode == 0 or not entityExists(gateNode))
-                and point.node ~= nil and point.node ~= 0 and entityExists(point.node) then
-                gateNode = getParent(point.node)
-            end
-            if gateNode ~= nil and gateNode ~= 0 and entityExists(gateNode)
-                and not translatedGateNodes[gateNode] then
-                translatedGateNodes[gateNode] = true
-                local gateX, gateY, gateZ = getWorldTranslation(gateNode)
-                setWorldTranslation(gateNode, gateX + dx, gateY + dy, gateZ + dz)
-            end
-        end
-    end
-
+    local appliedPositions = {}
+    stageJoinPosition(point, position, entry.fenceControlPoints, appliedPositions, pendingSet, pendingGroup.points, translatedGateNodes)
     for appliedPoint, appliedPosition in pairs(appliedPositions) do
-        appliedPoint.position = appliedPosition
         appliedPoint.seriesJoinPending = true
         appliedPoint.fencePlaceableJoinPending = true
-        local beforeSegment = appliedPoint.beforeSegmentIndex ~= nil and segments[appliedPoint.beforeSegmentIndex] or nil
-        local afterSegment = appliedPoint.afterSegmentIndex ~= nil and segments[appliedPoint.afterSegmentIndex] or nil
-        if beforeSegment ~= nil then beforeSegment["end"] = appliedPosition end
-        if afterSegment ~= nil then afterSegment.start = appliedPosition end
+        applyPointPosition(appliedPoint, appliedPosition, segments)
         if appliedPoint.node ~= nil and entityExists(appliedPoint.node) then
-            setUserAttribute(appliedPoint.node, "mptFenceOriginalPosition", UserAttributeType.STRING, appliedPosition)
             setUserAttribute(appliedPoint.node, "mptFenceSeriesJoinPending", UserAttributeType.BOOLEAN, true)
             setUserAttribute(appliedPoint.node, "mptFencePlaceableJoinPending", UserAttributeType.BOOLEAN, true)
-            local x, y, z = M79Utils.parseVec3(appliedPosition)
-            if x ~= nil then
-                setWorldTranslation(appliedPoint.node, x, y, z)
-                local localX, localY, localZ = getTranslation(appliedPoint.node)
-                setUserAttribute(appliedPoint.node, "mptFenceExpectedTranslation", UserAttributeType.STRING, M79Utils.fmtPos(localX, localY, localZ))
-                setPointScenePosition(appliedPoint.node, x, y, z)
-            end
         end
     end
     return true
@@ -1773,59 +1785,10 @@ function MPTFencePreview.preparePendingSeriesJoins(entry, auxiliary, pendingPoin
     local appliedPositions = {}
     local translatedGateNodes = {}
     for point, position in pairs(snappedPositions) do
-        appliedPositions[point] = position
-        if point.gateSegmentIndex ~= nil
-            and (point.gateSeriesBoundary or point.gateRecoveryBoundary) then
-            local partner = points ~= nil and points[point.gatePartnerPointIndex] or nil
-            local targetX, targetY, targetZ = M79Utils.parseVec3(position)
-            local currentX, currentY, currentZ = M79Utils.parseVec3(point.position)
-            local partnerX, partnerY, partnerZ = nil, nil, nil
-            if partner ~= nil then
-                partnerX, partnerY, partnerZ = M79Utils.parseVec3(partner.position)
-            end
-            if targetX ~= nil and currentX ~= nil and partnerX ~= nil then
-                local dx, dy, dz = targetX - currentX, targetY - currentY, targetZ - currentZ
-                appliedPositions[partner] = string.format(
-                    "%.9f %.9f %.9f",
-                    partnerX + dx,
-                    partnerY + dy,
-                    partnerZ + dz
-                )
-                if not pendingSet[partner] then
-                    pendingSet[partner] = true
-                    partner.seriesJoinPending = true
-                    table.insert(pendingPoints, partner)
-                end
-                local gateNode = point.gateNode
-                if (gateNode == nil or gateNode == 0 or not entityExists(gateNode))
-                    and point.node ~= nil and point.node ~= 0 and entityExists(point.node) then
-                    gateNode = getParent(point.node)
-                end
-                if gateNode ~= nil and gateNode ~= 0 and entityExists(gateNode)
-                    and not translatedGateNodes[gateNode] then
-                    translatedGateNodes[gateNode] = true
-                    local gateX, gateY, gateZ = getWorldTranslation(gateNode)
-                    setWorldTranslation(gateNode, gateX + dx, gateY + dy, gateZ + dz)
-                end
-            end
-        end
+        stageJoinPosition(point, position, points, appliedPositions, pendingSet, pendingPoints, translatedGateNodes)
     end
     for point, position in pairs(appliedPositions) do
-        point.position = position
-        local beforeSegment = point.beforeSegmentIndex ~= nil and segments[point.beforeSegmentIndex] or nil
-        local afterSegment = point.afterSegmentIndex ~= nil and segments[point.afterSegmentIndex] or nil
-        if beforeSegment ~= nil then beforeSegment["end"] = position end
-        if afterSegment ~= nil then afterSegment.start = position end
-        if point.node ~= nil and entityExists(point.node) then
-            setUserAttribute(point.node, "mptFenceOriginalPosition", UserAttributeType.STRING, position)
-            local x, y, z = M79Utils.parseVec3(position)
-            if x ~= nil then
-                setWorldTranslation(point.node, x, y, z)
-                local localX, localY, localZ = getTranslation(point.node)
-                setUserAttribute(point.node, "mptFenceExpectedTranslation", UserAttributeType.STRING, M79Utils.fmtPos(localX, localY, localZ))
-                setPointScenePosition(point.node, x, y, z)
-            end
-        end
+        applyPointPosition(point, position, segments)
     end
     return joinedCount, ambiguousCount
 end
@@ -1908,50 +1871,17 @@ local function snapGateEndpointForAdjacentRemoval(points, segments, pendingPoint
     local partner = points ~= nil and points[gatePoint.gatePartnerPointIndex] or nil
     if partner == nil or partner.gateSegmentIndex ~= gatePoint.gateSegmentIndex then return false end
 
-    local targetX, targetY, targetZ = M79Utils.parseVec3(targetPosition)
-    local currentX, currentY, currentZ = M79Utils.parseVec3(gatePoint.position)
-    local partnerX, partnerY, partnerZ = M79Utils.parseVec3(partner.position)
-    if targetX == nil or currentX == nil or partnerX == nil then return false end
-
-    local dx, dy, dz = targetX - currentX, targetY - currentY, targetZ - currentZ
-    local partnerPosition = string.format(
-        "%.9f %.9f %.9f",
-        partnerX + dx,
-        partnerY + dy,
-        partnerZ + dz
-    )
-    local gateNode = gatePoint.gateNode
-    if (gateNode == nil or gateNode == 0 or not entityExists(gateNode))
-        and gatePoint.node ~= nil and gatePoint.node ~= 0 and entityExists(gatePoint.node) then
-        gateNode = getParent(gatePoint.node)
-    end
-    if gateNode ~= nil and gateNode ~= 0 and entityExists(gateNode) then
-        local gateX, gateY, gateZ = getWorldTranslation(gateNode)
-        setWorldTranslation(gateNode, gateX + dx, gateY + dy, gateZ + dz)
-    end
+    local partnerPosition = translateGatePartner(gatePoint, partner, targetPosition)
+    if partnerPosition == nil then return false end
     local pendingSet = {}
     for _, point in ipairs(pendingPoints or {}) do pendingSet[point] = true end
     for point, position in pairs({[gatePoint] = targetPosition, [partner] = partnerPosition}) do
-        point.position = position
         point.adjacentGateRemovalPending = true
         if not pendingSet[point] then
             pendingSet[point] = true
             table.insert(pendingPoints, point)
         end
-        local beforeSegment = point.beforeSegmentIndex ~= nil and segments[point.beforeSegmentIndex] or nil
-        local afterSegment = point.afterSegmentIndex ~= nil and segments[point.afterSegmentIndex] or nil
-        if beforeSegment ~= nil then beforeSegment["end"] = position end
-        if afterSegment ~= nil then afterSegment.start = position end
-        if point.node ~= nil and entityExists(point.node) then
-            setUserAttribute(point.node, "mptFenceOriginalPosition", UserAttributeType.STRING, position)
-            local x, y, z = M79Utils.parseVec3(position)
-            if x ~= nil then
-                setWorldTranslation(point.node, x, y, z)
-                local localX, localY, localZ = getTranslation(point.node)
-                setUserAttribute(point.node, "mptFenceExpectedTranslation", UserAttributeType.STRING, M79Utils.fmtPos(localX, localY, localZ))
-                setPointScenePosition(point.node, x, y, z)
-            end
-        end
+        applyPointPosition(point, position, segments)
     end
 
     return true

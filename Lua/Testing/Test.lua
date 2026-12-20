@@ -7562,10 +7562,14 @@ function MPTTest:testFenceSeriesJoining()
     movedGateStart.position = "-0.1 0 0"
     movedGateStartPartner.position = "1.9 0 0"
     movedGateStart.seriesJoinPending = true
+    local pendingGateStart = {movedGateStart}
     local gateStartJoinCount, gateStartAmbiguousCount = MPTFencePreview.preparePendingSeriesJoins({
         fenceSegments = gateStartSegments,
         fenceControlPoints = gateStartPoints
-    }, false, {movedGateStart, movedGateStartPartner})
+    }, false, pendingGateStart)
+    assertEqual(#pendingGateStart, 2, "Missing rigid partner must be queued exactly once")
+    assertTrue(pendingGateStart[2] == movedGateStartPartner and movedGateStartPartner.seriesJoinPending,
+        "Gate partner was not marked for saving")
     assertEqual(gateStartJoinCount, 1, "Gate at the series start was not joined to a unique preceding end")
     assertEqual(gateStartAmbiguousCount, 0, "Unique gate-start join was reported as ambiguous")
     assertEqual(movedGateStart.position, "-0.3 0 0", "Gate start did not snap to the preceding series end")

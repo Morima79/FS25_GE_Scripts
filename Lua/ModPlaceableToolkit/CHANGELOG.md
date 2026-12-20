@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Fence joins and gap removal share rigid gate translation and preview updates.
 - **Changed:** Simultaneous merges calculate final XML indices in one pass. Prepending and structural edits share in-memory segment staging.
 - **Changed:** Fence and gate catalogs inspect each successfully opened design once per scan and reuse the open map modDesc.
 - **Changed:** Single fence runs skip overlap preparation. Multiple runs reuse the list of detected overlaps within each frame.
@@ -44,6 +45,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Zaunverbindungen und das Schliessen von Lücken nutzen dieselbe Torverschiebung und Vorschauaktualisierung.
 - **Changed:** Gleichzeitige Zusammenführungen berechnen die endgültigen XML-Indizes in einem Durchlauf. Vorangestellte Segmente und Strukturänderungen nutzen dieselbe Zwischenablage im Arbeitsspeicher.
 - **Changed:** Zaun- und Torkataloge prüfen jedes erfolgreich geöffnete Design einmal pro Suche und verwenden die geöffnete modDesc der Karte weiter.
 - **Changed:** Einzelne Zaunzüge überspringen die Vorbereitung der Überlappungsprüfung. Bei mehreren Zaunzügen wird die Trefferliste innerhalb eines Bildes wiederverwendet.
