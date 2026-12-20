@@ -340,8 +340,7 @@ function MPTPlaceableMetadata.readEntryValues(entry)
     return values
 end
 
-function MPTPlaceableMetadata.differsFromEntry(entry, node)
-    local values = MPTPlaceableMetadata.readUserAttributes(node, entry ~= nil and entry.sourceType or nil, entry)
+local function metadataDiffers(entry, values)
     if values == nil then
         return false
     end
@@ -353,16 +352,13 @@ function MPTPlaceableMetadata.differsFromEntry(entry, node)
     return false
 end
 
+function MPTPlaceableMetadata.differsFromEntry(entry, node)
+    local values = MPTPlaceableMetadata.readUserAttributes(node, entry ~= nil and entry.sourceType or nil, entry)
+    return metadataDiffers(entry, values)
+end
+
 function MPTPlaceableMetadata.valuesDifferFromEntry(entry, values)
-    if entry == nil or values == nil then
-        return false
-    end
-    for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
-        if entryValueDiffers(entry, definition, values[definition.field]) then
-            return true
-        end
-    end
-    return false
+    return entry ~= nil and metadataDiffers(entry, values)
 end
 
 function MPTPlaceableMetadata.writeXml(xmlFile, key, values)

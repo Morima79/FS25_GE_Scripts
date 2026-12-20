@@ -1096,10 +1096,20 @@ function ModPlaceableToolkit:runReadOnlyValidation()
     return result
 end
 
+local function hasPreviewChanges(changes)
+    return (changes.transforms ~= nil and #changes.transforms > 0)
+        or (changes.metadata ~= nil and #changes.metadata > 0)
+        or (changes.fencePointChangeCount or 0) > 0
+end
+
+local function needsPreviewSave(changes)
+    return hasPreviewChanges(changes)
+        or (changes.fenceTransformErrors ~= nil and #changes.fenceTransformErrors > 0)
+end
+
 function ModPlaceableToolkit:validateDataFromUI()
     local changes = self:collectUnsavedPreviewChanges()
-    local changeCount = #changes.transforms + #changes.metadata + changes.fencePointChangeCount
-    if changeCount == 0 and #(changes.fenceTransformErrors or {}) == 0 then
+    if not needsPreviewSave(changes) then
         return self:runReadOnlyValidation()
     end
     MPTDialog.showYesNo(
@@ -1331,8 +1341,7 @@ function ModPlaceableToolkit:reloadFromUI(options)
     options = options or {}
     if not options.skipUnsavedCheck then
         local changes = self:collectUnsavedPreviewChanges()
-        local changeCount = #changes.transforms + #changes.metadata + changes.fencePointChangeCount
-        if changeCount > 0 then
+        if hasPreviewChanges(changes) then
             local prompt = string.format(
                 "Save %d changed placeable transform(s), %d changed metadata set(s) and %d changed fence point(s) before reloading XML data and rebuilding previews?",
                 #changes.transforms,
@@ -2095,7 +2104,7 @@ end
 
 function ModPlaceableToolkit:syncAllFromUI()
     local changes = self:collectUnsavedPreviewChanges()
-    if #changes.transforms == 0 and #changes.metadata == 0 and changes.fencePointChangeCount == 0 and #changes.fenceTransformErrors == 0 then
+    if not needsPreviewSave(changes) then
         self:setUIStatus("No changed placeable transforms, metadata or fence points found")
         return true
     end
@@ -2686,10 +2695,7 @@ function ModPlaceableToolkit:promptRepairHusbandryFenceAnchors(repairs)
         function(yes)
             if not yes then return end
             local changes = self:collectUnsavedPreviewChanges()
-            local unsavedCount = #(changes.transforms or {})
-                + #(changes.metadata or {})
-                + (changes.fencePointChangeCount or 0)
-            if unsavedCount > 0 then
+            if hasPreviewChanges(changes) then
                 self:setUIError("Husbandry fence anchor repair cancelled: save or discard the current preview changes, then run Validate Data again")
                 return
             end
@@ -3357,6 +3363,21 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     return true
 end
 
+local function resolveSelectedFenceEntry(toolkit, selectedNode)
+    local pointRuntimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
+    local entryRuntimeKey, auxiliary = MPTPreviewManager.splitFencePreviewRuntimeKey(pointRuntimeKey)
+    local entry = not string.isNilOrWhitespace(entryRuntimeKey)
+        and toolkit.placeablesByRuntimeKey[entryRuntimeKey]
+        or nil
+    if entry == nil then
+        toolkit:setUIError("Fence entry could not be found")
+        return nil
+    end
+
+    local points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
+    return entry, entryRuntimeKey, auxiliary, points
+end
+
 function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
     local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
     local selectedPoint = selectedNode ~= nil and selectedNode ~= 0
@@ -3374,17 +3395,8 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
         return false
     end
 
-    local pointRuntimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
-    local entryRuntimeKey, auxiliary = MPTPreviewManager.splitFencePreviewRuntimeKey(pointRuntimeKey)
-    local entry = not string.isNilOrWhitespace(entryRuntimeKey)
-        and self.placeablesByRuntimeKey[entryRuntimeKey]
-        or nil
-    if entry == nil then
-        self:setUIError("Fence entry could not be found")
-        return false
-    end
-
-    local points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
+    local entry, entryRuntimeKey, auxiliary, points = resolveSelectedFenceEntry(self, selectedNode)
+    if entry == nil then return false end
     local gateSegmentIndex = selectedGate and tonumber(getUserAttribute(selectedNode, "mptFenceGateSegment")) or nil
     local pointIndex = selectedPoint and tonumber(getUserAttribute(selectedNode, "mptFencePointIndex")) or nil
     local point = pointIndex ~= nil and points ~= nil and points[pointIndex] or nil
@@ -3419,8 +3431,7 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
     end
 
     local changes = self:collectUnsavedPreviewChanges(entry.runtimeKey)
-    local unsavedCount = #changes.transforms + #changes.metadata + changes.fencePointChangeCount
-    if unsavedCount > 0 or #changes.fenceTransformErrors > 0 then
+    if needsPreviewSave(changes) then
         local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {
             suppressUIRefresh = true
         })
@@ -3642,8 +3653,7 @@ function ModPlaceableToolkit:insertNewFenceSeriesFromUI()
     end
     local uniqueId = entry.uniqueId
     local changes = self:collectUnsavedPreviewChanges(entry.runtimeKey)
-    if #changes.transforms + #changes.metadata + changes.fencePointChangeCount > 0
-        or #changes.fenceTransformErrors > 0 then
+    if needsPreviewSave(changes) then
         local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {
             suppressUIRefresh = true
         })
@@ -3758,8 +3768,7 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
         return false
     end
     local changes = self:collectUnsavedPreviewChanges(entry.runtimeKey)
-    if #changes.transforms + #changes.metadata + changes.fencePointChangeCount > 0
-        or #changes.fenceTransformErrors > 0 then
+    if needsPreviewSave(changes) then
         local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {
             suppressUIRefresh = true
         })
@@ -3877,8 +3886,7 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
     if isBoundaryPoint then
         if seriesEntry ~= nil and not string.isNilOrWhitespace(seriesEntry.openedBreakKey) then
             local changes = self:collectUnsavedPreviewChanges(entry.runtimeKey)
-            if #changes.transforms + #changes.metadata + changes.fencePointChangeCount > 0
-                or #changes.fenceTransformErrors > 0 then
+            if needsPreviewSave(changes) then
                 self:setUIError("The temporary opening has other unsaved changes; save or reload the selected fence before closing the unchanged opening")
                 return false
             end
@@ -3996,8 +4004,7 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
     end
 
     local changes = self:collectUnsavedPreviewChanges(entry.runtimeKey)
-    if #changes.transforms + #changes.metadata + changes.fencePointChangeCount > 0
-        or #changes.fenceTransformErrors > 0 then
+    if needsPreviewSave(changes) then
         self:setUIError("Save or reload the selected fence changes before opening a closed section")
         return false
     end
@@ -4069,16 +4076,8 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
         return false
     end
 
-    local pointRuntimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
-    local entryRuntimeKey, auxiliary = MPTPreviewManager.splitFencePreviewRuntimeKey(pointRuntimeKey)
-    local entry = not string.isNilOrWhitespace(entryRuntimeKey)
-        and self.placeablesByRuntimeKey[entryRuntimeKey]
-        or nil
-    if entry == nil then
-        self:setUIError("Fence entry could not be found")
-        return false
-    end
-    local points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
+    local entry, entryRuntimeKey, auxiliary, points = resolveSelectedFenceEntry(self, selectedNode)
+    if entry == nil then return false end
     local pointIndex = tonumber(getUserAttribute(selectedNode, "mptFencePointIndex"))
     local point = pointIndex ~= nil and points ~= nil and points[pointIndex] or nil
     if point == nil or point.node ~= selectedNode or not point.editable or point.gateSegmentIndex ~= nil then
@@ -4086,8 +4085,7 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
         return false
     end
     local changes = self:collectUnsavedPreviewChanges(entry.runtimeKey)
-    local unsavedCount = #changes.transforms + #changes.metadata + changes.fencePointChangeCount
-    if unsavedCount > 0 or #changes.fenceTransformErrors > 0 then
+    if needsPreviewSave(changes) then
         local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {
             suppressUIRefresh = true
         })
@@ -4560,8 +4558,7 @@ function ModPlaceableToolkit:saveSelectedChangesFromUI()
         local entryUniqueId = entry.uniqueId
         local entryRuntimeKey = entry.runtimeKey
         local changes = self:collectUnsavedPreviewChanges(entry.runtimeKey)
-        if #changes.transforms > 0 or #changes.metadata > 0
-            or changes.fencePointChangeCount > 0 or #changes.fenceTransformErrors > 0 then
+        if needsPreviewSave(changes) then
             local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {
                 suppressUIRefresh = true
             })
@@ -5544,7 +5541,7 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation, onC
     end
 
     if requireConfirmation then
-        if #changes.transforms > 0 or #changes.metadata > 0 or changes.fencePointChangeCount > 0 then
+        if hasPreviewChanges(changes) then
             local prompt = string.format(
                 "Save %d changed placeable transform(s), %d changed metadata set(s) and %d changed fence point(s) before clearing %d temporary previews?\n\nYes: save and clear. No: discard changes and clear.",
                 #changes.transforms,

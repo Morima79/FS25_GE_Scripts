@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Preview actions share change detection, metadata comparison and fence selection lookup.
 - **Changed:** Adjacent gates reuse segment-side lookups and search each fence run only once per gap.
 - **Changed:** Fence joins and gap removal share rigid gate translation and preview updates.
 - **Changed:** Simultaneous merges calculate final XML indices in one pass. Prepending and structural edits share in-memory segment staging.
@@ -46,6 +47,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Vorschauaktionen prüfen Änderungen, vergleichen Metadaten und ermitteln die Zaunauswahl mit gemeinsamen Funktionen.
 - **Changed:** Benachbarte Tore nutzen einen gemeinsamen Index der Segmentseiten und durchsuchen den Zaunzug pro Lücke nur einmal.
 - **Changed:** Zaunverbindungen und das Schliessen von Lücken nutzen dieselbe Torverschiebung und Vorschauaktualisierung.
 - **Changed:** Gleichzeitige Zusammenführungen berechnen die endgültigen XML-Indizes in einem Durchlauf. Vorangestellte Segmente und Strukturänderungen nutzen dieselbe Zwischenablage im Arbeitsspeicher.
