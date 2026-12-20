@@ -438,6 +438,13 @@ local function getWrapperOriginalYaw(wrapper)
     return rotationY or 0
 end
 
+local function captureWrapperLocalTransform(wrapper)
+    local localX, localY, localZ = getTranslation(wrapper)
+    local localRx, localRy, localRz = getRotation(wrapper)
+    setUserAttribute(wrapper, "mptFenceOriginalLocalTranslation", UserAttributeType.STRING, formatPreciseVector(localX, localY, localZ))
+    setUserAttribute(wrapper, "mptFenceOriginalLocalRotation", UserAttributeType.STRING, formatPreciseVector(localRx, localRy, localRz))
+end
+
 local function captureWrapperTransform(wrapper, auxiliary)
     if wrapper == nil or wrapper == 0 or not entityExists(wrapper) then
         return false
@@ -452,10 +459,7 @@ local function captureWrapperTransform(wrapper, auxiliary)
         setUserAttribute(wrapper, "mptFenceOriginalYaw", UserAttributeType.FLOAT, getNodeYaw(wrapper))
     end
     if isBlank(getUserAttribute(wrapper, "mptFenceOriginalLocalTranslation")) then
-        local localX, localY, localZ = getTranslation(wrapper)
-        local localRx, localRy, localRz = getRotation(wrapper)
-        setUserAttribute(wrapper, "mptFenceOriginalLocalTranslation", UserAttributeType.STRING, formatPreciseVector(localX, localY, localZ))
-        setUserAttribute(wrapper, "mptFenceOriginalLocalRotation", UserAttributeType.STRING, formatPreciseVector(localRx, localRy, localRz))
+        captureWrapperLocalTransform(wrapper)
     end
     setUserAttribute(wrapper, "mptFenceWholeMoveAllowed", UserAttributeType.BOOLEAN, auxiliary ~= true)
     return true
@@ -3600,6 +3604,10 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
     setWorldRotation(wrapper, 0, previewAnchor.rotationY, 0)
     setWrapperOriginalTranslation(wrapper, previewAnchor.x, previewAnchor.y, previewAnchor.z)
     setWrapperOriginalRotation(wrapper, 0, previewAnchor.rotationY, 0)
+    if options.auxiliary then
+        -- This reanchor changes the transform relative to the stall as well.
+        captureWrapperLocalTransform(wrapper)
+    end
     local terrainNode = getTerrainNode()
     for _, point in ipairs(points or {}) do
         if point.node ~= nil and entityExists(point.node) then

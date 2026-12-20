@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** Saving a husbandry fence section updates the preview transform relative to the stall. Closing the toolkit no longer reports a whole-fence move after the save.
 - **Changed:** Saving one placeable uses the verified XML transaction. External changes and duplicate IDs stop the save, and unchanged XML is left untouched.
 - **Fixed:** Save All and Save Selected both reconcile saved fence previews, including temporary section openings.
 - **Changed:** Fence actions and selected stall saves inspect the selected placeable and its fence directly.
@@ -26,6 +27,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Fixed:** Beim Speichern eines Stallzaunabschnitts werden Position und Drehung der Vorschau relativ zum Stall aktualisiert. Beim Schliessen wird der gespeicherte Zaun dadurch nicht erneut als verschoben gemeldet.
 - **Changed:** Einzeln gespeicherte Placeables nutzen die geprüfte XML-Transaktion. Externe Änderungen und doppelte IDs stoppen das Speichern. Unveränderte XML-Daten werden nicht erneut geschrieben.
 - **Fixed:** Beim Speichern aller Änderungen und beim Speichern der Auswahl werden die Zaunvorschauen gleich aktualisiert, einschliesslich temporärer Abschnittsöffnungen.
 - **Changed:** Zaunaktionen und das Speichern ausgewählter Ställe prüfen direkt das gewählte Placeable und seinen Zaun.

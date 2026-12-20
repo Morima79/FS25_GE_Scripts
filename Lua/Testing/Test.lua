@@ -7310,6 +7310,60 @@ function MPTTest:testIncrementalPreviewLoadState(toolkitClass)
     if not progressOk then error(progressError, 0) end
 end
 
+function MPTTest:testHusbandryFenceReanchor()
+    local resolver = {gamePath = gamePath, sourceType = "basegame"}
+    local horseXml = gamePath .. "data/placeables/rudolfHormann/horseBarnBig/horseBarnBig.xml"
+    local definition, fenceXml, resolveError = MPTPathResolver.resolveHusbandryFence(horseXml, resolver)
+    assertTrue(definition ~= nil, "Could not resolve the basegame stall fence: " .. tostring(resolveError))
+
+    local parent = createTransformGroup("MPT_HusbandryFenceReanchor")
+    link(getRootNode(), parent)
+    setTranslation(parent, 10, 0, 20)
+    local toolkit = {isHeadless = true}
+    local entry = {
+        runtimeKey = "placeable:mptHusbandryFenceReanchor",
+        filename = horseXml,
+        sourceType = "basegame",
+        husbandryFenceSegments = {
+            {id = "SEGMENT", start = "10 0 20", ["end"] = "14 0 20"},
+            {id = "SEGMENT", start = "14 0 20", ["end"] = "18 0 20"}
+        }
+    }
+    local options = {
+        auxiliary = true,
+        parentNode = parent,
+        runtimeKey = MPTPreviewManager.getFencePreviewRuntimeKey(entry.runtimeKey, true),
+        segments = entry.husbandryFenceSegments
+    }
+    local ok, err = pcall(function()
+        local wrapper = MPTFencePreview.create(toolkit, entry, fenceXml, definition, options)
+        assertTrue(wrapper ~= nil, "Could not create the embedded stall-fence preview")
+        local oldLocalPosition = getUserAttribute(wrapper, "mptFenceOriginalLocalTranslation")
+        local oldLocalRotation = getUserAttribute(wrapper, "mptFenceOriginalLocalRotation")
+        local point = MPTFencePreview.findControlPointBySegmentSides(entry.husbandryFenceControlPoints, nil, 1)
+        assertTrue(point ~= nil and point.editable, "Fence start is not editable in the fixture")
+        options.movedPoints = {{point = point, observedPosition = "10.200 0.000 20.150"}}
+        options.seriesIndex = point.seriesIndex
+        local adopted, adoptError = MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, fenceXml, definition, options)
+        assertTrue(adopted, "Section edit could not update the preview anchor: " .. tostring(adoptError))
+        assertTrue(getUserAttribute(wrapper, "mptFenceOriginalLocalTranslation") ~= oldLocalPosition,
+            "Section edit left the original local translation unchanged")
+        assertTrue(getUserAttribute(wrapper, "mptFenceOriginalLocalRotation") ~= oldLocalRotation,
+            "Section edit left the original local rotation unchanged")
+        MPTFencePreview.markPointsSaved({point})
+        local move, moveError = MPTFencePreview.getWholeFenceMove(wrapper, true, true)
+        assertTrue(move == nil and moveError == nil, "A saved section was detected as a whole-fence move")
+        local x, y, z = getTranslation(wrapper)
+        setTranslation(wrapper, x + 0.5, y, z)
+        assertTrue(MPTFencePreview.sanitizeWrapperTransform(wrapper, true), "Direct stall-fence movement was accepted")
+        assertTrue(math.abs(getTranslation(wrapper) - x) < 0.001, "Direct movement reset to the stale local anchor")
+    end)
+    clearSelection()
+    MPTFencePreview.removeDrawListener(toolkit)
+    if entityExists(parent) then delete(parent) end
+    if not ok then error(err, 0) end
+end
+
 function MPTTest:testHusbandryFenceCreationModel()
     local filename = getAppDataPath() .. "mpt_husbandry_fence_creation_test.xml"
     deleteTestFiles({filename})
@@ -7525,6 +7579,9 @@ function MPTTest:start()
     end)
     self:run("Husbandry fence anchors and panel-derived creation lengths", function()
         return self:testHusbandryFenceCreationModel()
+    end)
+    self:run("A saved stall-fence section keeps its local transform reference", function()
+        return self:testHusbandryFenceReanchor()
     end)
     self:run("Adjacent gates keep separate rigid controls in one fence series", function()
         return self:testAdjacentFenceGates()
