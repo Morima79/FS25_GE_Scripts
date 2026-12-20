@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Gate and segment editors read each edit plan from a single XML handle. Gate verification also reuses the open file.
 - **Changed:** Preview actions share change detection, metadata comparison and fence selection lookup.
 - **Changed:** Adjacent gates reuse segment-side lookups and search each fence run only once per gap.
 - **Changed:** Fence joins and gap removal share rigid gate translation and preview updates.
@@ -47,6 +48,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Tor- und Segmenteditor lesen jeden Änderungsplan aus einer einmal geöffneten XML-Datei. Auch die Torprüfung nutzt die bereits geöffnete Datei.
 - **Changed:** Vorschauaktionen prüfen Änderungen, vergleichen Metadaten und ermitteln die Zaunauswahl mit gemeinsamen Funktionen.
 - **Changed:** Benachbarte Tore nutzen einen gemeinsamen Index der Segmentseiten und durchsuchen den Zaunzug pro Lücke nur einmal.
 - **Changed:** Zaunverbindungen und das Schliessen von Lücken nutzen dieselbe Torverschiebung und Vorschauaktualisierung.

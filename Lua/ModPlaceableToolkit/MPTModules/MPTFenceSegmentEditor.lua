@@ -19,14 +19,7 @@ function MPTFenceSegmentEditor.shouldDeleteFencePlaceable(entry, auxiliary, oper
         and #(entry.fenceSegments or {}) == 1
 end
 
-local function topologyPositionsMatch(a, b)
-    local ax, ay, az = M79Utils.parseVec3(a)
-    local bx, by, bz = M79Utils.parseVec3(b)
-    return ax ~= nil and bx ~= nil
-        and math.abs(ax - bx) < 0.01
-        and math.abs(ay - by) < 0.01
-        and math.abs(az - bz) < 0.01
-end
+local topologyPositionsMatch = MPTFencePreview.topologyPositionsMatch
 
 local function getSegmentPayloadSnapshot(xmlId, key)
     return MPTXmlTransaction.readElementSnapshot(xmlId, key, {
@@ -37,6 +30,32 @@ local function getSegmentPayloadSnapshot(xmlId, key)
             return value
         end
     }, true)
+end
+
+local function readStructurePlan(filename, entry, auxiliary, operation, values)
+    if entry == nil or isBlank(entry.key) then
+        return nil, "Fence context is incomplete"
+    end
+    local xmlId, openError = MPTXmlTransaction.openPlaceablesXml(filename, "mptFenceStructureEditAnalyze")
+    if xmlId == nil then return nil, openError end
+    local ok, result = pcall(function()
+        local segmentRoot = M79Utils.getFenceSegmentRoot(entry.key, auxiliary)
+        if not hasXMLProperty(xmlId, "placeables") then error("XML root 'placeables' is missing") end
+        local segments = MPTXmlTransaction.readFenceSegments(xmlId, segmentRoot, getSegmentPayloadSnapshot)
+        local plan = values or {}
+        plan.filename = filename
+        plan.sourceSnapshot = MPTXmlTransaction.readElementSnapshot(xmlId, "placeables")
+        plan.entry = entry
+        plan.auxiliary = auxiliary == true
+        plan.operation = operation
+        plan.segmentRoot = segmentRoot
+        plan.segmentCount = #segments
+        plan.segments = segments
+        return plan
+    end)
+    closeXml(xmlId)
+    if not ok then return nil, tostring(result) end
+    return result, nil
 end
 
 local function readPlan(filename, entry, auxiliary, point, operation, insertSegmentIndex)
@@ -67,31 +86,15 @@ local function readPlan(filename, entry, auxiliary, point, operation, insertSegm
             tostring(insertSegmentIndex)
         )
     end
-    local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, "mptFenceSegmentEditState")
-    if state == nil then return nil, stateError end
-    local xmlId = loadXMLFile("mptFenceSegmentEditAnalyze", filename)
-    if xmlId == nil or xmlId == 0 then
-        return nil, "Could not inspect map placeables XML for fence segment editing"
-    end
-
+    local plan, planError = readStructurePlan(filename, entry, auxiliary, operation)
+    if plan == nil then return nil, planError end
     local ok, result = pcall(function()
-        local segmentRoot = M79Utils.getFenceSegmentRoot(entry.key, auxiliary)
-        local segmentCount = getXMLNumOfElements(xmlId, segmentRoot) or 0
+        local segments, segmentCount = plan.segments, plan.segmentCount
         if beforeIndex ~= nil and (beforeIndex < 1 or beforeIndex > segmentCount)
             or afterIndex ~= nil and (afterIndex < 1 or afterIndex > segmentCount) then
             error("The selected fence point references a missing segment; reload XML data and select the current point")
         end
 
-        local segments = {}
-        for index = 1, segmentCount do
-            local key = string.format("%s(%d)", segmentRoot, index - 1)
-            table.insert(segments, {
-                id = getXMLString(xmlId, key .. "#id"),
-                start = getXMLString(xmlId, key .. "#start"),
-                ["end"] = getXMLString(xmlId, key .. "#end"),
-                payload = getSegmentPayloadSnapshot(xmlId, key)
-            })
-        end
         local beforeSegment = beforeIndex ~= nil and segments[beforeIndex] or nil
         local afterSegment = afterIndex ~= nil and segments[afterIndex] or nil
         if beforeSegment ~= nil and beforeSegment["end"] ~= point.beforeXmlPosition
@@ -100,24 +103,16 @@ local function readPlan(filename, entry, auxiliary, point, operation, insertSegm
         end
 
         local function createPlan(values)
-            values = values or {}
-            values.filename = filename
-            values.sourceSnapshot = state.snapshot
-            values.entry = entry
-            values.auxiliary = auxiliary == true
-            values.operation = operation
-            values.segmentRoot = segmentRoot
-            values.segmentCount = segmentCount
-            values.pointIndex = point.index
-            values.pointKind = pointKind
-            values.beforeIndex = beforeIndex
-            values.afterIndex = afterIndex
-            values.gateSegmentIndex = tonumber(point.gateSegmentIndex)
-            values.insertSegmentIndex = insertSegmentIndex
-            values.beforeXmlPosition = point.beforeXmlPosition
-            values.afterXmlPosition = point.afterXmlPosition
-            values.segments = segments
-            return values
+            for key, value in pairs(values) do plan[key] = value end
+            plan.pointIndex = point.index
+            plan.pointKind = pointKind
+            plan.beforeIndex = beforeIndex
+            plan.afterIndex = afterIndex
+            plan.gateSegmentIndex = tonumber(point.gateSegmentIndex)
+            plan.insertSegmentIndex = insertSegmentIndex
+            plan.beforeXmlPosition = point.beforeXmlPosition
+            plan.afterXmlPosition = point.afterXmlPosition
+            return plan
         end
 
         local function findUniqueConnectedSegment(side, value, excludedIndex)
@@ -259,51 +254,11 @@ local function readPlan(filename, entry, auxiliary, point, operation, insertSegm
             selectionPosition = beforeSegment.start
         })
     end)
-    closeXml(xmlId)
     if not ok then return nil, tostring(result) end
     return result, nil
 end
 
 MPTFenceSegmentEditor.analyze = readPlan
-
-local function readStructurePlan(filename, entry, auxiliary, operation, values)
-    if entry == nil or isBlank(entry.key) then
-        return nil, "Fence context is incomplete"
-    end
-    local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, "mptFenceStructureEditState")
-    if state == nil then return nil, stateError end
-    local xmlId = loadXMLFile("mptFenceStructureEditAnalyze", filename)
-    if xmlId == nil or xmlId == 0 then
-        return nil, "Could not inspect map placeables XML for fence structure editing"
-    end
-    local ok, result = pcall(function()
-        local segmentRoot = M79Utils.getFenceSegmentRoot(entry.key, auxiliary)
-        local segmentCount = getXMLNumOfElements(xmlId, segmentRoot) or 0
-        local segments = {}
-        for index = 1, segmentCount do
-            local key = string.format("%s(%d)", segmentRoot, index - 1)
-            table.insert(segments, {
-                id = getXMLString(xmlId, key .. "#id"),
-                start = getXMLString(xmlId, key .. "#start"),
-                ["end"] = getXMLString(xmlId, key .. "#end"),
-                payload = getSegmentPayloadSnapshot(xmlId, key)
-            })
-        end
-        local plan = values or {}
-        plan.filename = filename
-        plan.sourceSnapshot = state.snapshot
-        plan.entry = entry
-        plan.auxiliary = auxiliary == true
-        plan.operation = operation
-        plan.segmentRoot = segmentRoot
-        plan.segmentCount = segmentCount
-        plan.segments = segments
-        return plan
-    end)
-    closeXml(xmlId)
-    if not ok then return nil, tostring(result) end
-    return result, nil
-end
 
 function MPTFenceSegmentEditor.analyzeDeleteElement(filename, entry, auxiliary, segmentIndices, selectionKind)
     local removeIndices = {}

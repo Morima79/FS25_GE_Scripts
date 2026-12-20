@@ -11,20 +11,6 @@ local function closeXml(xmlId)
     MPTXmlTransaction.closeXml(xmlId)
 end
 
-local function readSegments(xmlId, root)
-    local segments = {}
-    local count = getXMLNumOfElements(xmlId, root) or 0
-    for index = 0, count - 1 do
-        local key = string.format("%s(%d)", root, index)
-        table.insert(segments, {
-            id = getXMLString(xmlId, key .. "#id"),
-            start = getXMLString(xmlId, key .. "#start"),
-            ["end"] = getXMLString(xmlId, key .. "#end")
-        })
-    end
-    return segments
-end
-
 function MPTFenceGateEditor.analyze(filename, entry, auxiliary, point, gate)
     if entry == nil or point == nil or gate == nil or isBlank(entry.key) then
         return nil, "Fence gate insertion context is incomplete; reload XML data and select one current fence point"
@@ -42,17 +28,17 @@ function MPTFenceGateEditor.analyze(filename, entry, auxiliary, point, gate)
         or (beforeIndex ~= nil and afterIndex == nil and "end" or nil))
     if pointKind == nil then return nil, "Selected fence point has no adjacent segment; reload XML data and select a valid start or end point" end
     local targetIndex = pointKind == "start" and afterIndex or beforeIndex
-    local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, "mptFenceGateInsertState")
-    if state == nil then return nil, stateError end
-    local xmlId = loadXMLFile("mptFenceGateInsertAnalyze", filename)
-    if xmlId == nil or xmlId == 0 then return nil, "Could not inspect map placeables XML" end
+    local xmlId, openError = MPTXmlTransaction.openPlaceablesXml(filename, "mptFenceGateInsertAnalyze")
+    if xmlId == nil then return nil, openError end
     local ok, result = pcall(function()
+        local state, stateError = MPTXmlTransaction.readOpenPlaceablesState(xmlId, filename)
+        if state == nil then error(stateError) end
         local root = M79Utils.getFenceSegmentRoot(entry.key, auxiliary)
-        local segments = readSegments(xmlId, root)
+        local segments = MPTXmlTransaction.readFenceSegments(xmlId, root)
         local target = segments[targetIndex]
         if target == nil then error("Selected fence point references a missing segment; reload XML data and select the current point") end
-        if beforeIndex ~= nil and getXMLString(xmlId, string.format("%s(%d)#end", root, beforeIndex - 1)) ~= point.beforeXmlPosition
-            or afterIndex ~= nil and getXMLString(xmlId, string.format("%s(%d)#start", root, afterIndex - 1)) ~= point.afterXmlPosition then
+        if beforeIndex ~= nil and (segments[beforeIndex] == nil or segments[beforeIndex]["end"] ~= point.beforeXmlPosition)
+            or afterIndex ~= nil and (segments[afterIndex] == nil or segments[afterIndex].start ~= point.afterXmlPosition) then
             error("Fence point coordinates changed externally; reload before inserting a gate")
         end
         local sx, sy, sz = M79Utils.parseVec3(target.start)
@@ -179,10 +165,7 @@ local function verifyPlan(plan, writeResult)
     local xmlId = loadXMLFile("mptFenceGateInsertVerify", plan.filename)
     if xmlId == nil or xmlId == 0 then return false, "Could not verify inserted gate" end
     local ok, result = pcall(function()
-        local finalState, finalStateError = MPTXmlTransaction.readPlaceablesState(
-            plan.filename,
-            "mptFenceGateInsertFinalState"
-        )
+        local finalState, finalStateError = MPTXmlTransaction.readOpenPlaceablesState(xmlId, plan.filename)
         if finalState == nil then error(finalStateError) end
         local expectedPlaceableCount = plan.placeableCount + (plan.gate.currentDesign and 0 or 1)
         if #finalState.entries ~= expectedPlaceableCount then
@@ -220,10 +203,11 @@ local function verifyPlan(plan, writeResult)
             or getXMLString(xmlId, gateKey .. "#end") ~= plan.gateEnd then
             error("Inserted gate coordinates could not be verified")
         end
+        local segments = MPTXmlTransaction.readFenceSegments(xmlId, plan.root)
         return {
             gateSegmentIndex = gateIndex,
-            segmentCount = getXMLNumOfElements(xmlId, plan.root) or 0,
-            segments = readSegments(xmlId, plan.root),
+            segmentCount = #segments,
+            segments = segments,
             selectedUniqueId = plan.foreignUniqueId or plan.entry.uniqueId,
             selectedRuntimeKey = plan.foreignUniqueId == nil and plan.entry.runtimeKey or nil
         }

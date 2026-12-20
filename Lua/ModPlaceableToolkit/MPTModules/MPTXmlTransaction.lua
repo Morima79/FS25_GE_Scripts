@@ -273,7 +273,24 @@ function MPTXmlTransaction.executeFenceEdit(toolkit, plan, root, edit, verify, c
     })
 end
 
-local function readOpenPlaceablesState(xmlId, filename, options)
+function MPTXmlTransaction.readFenceSegments(xmlId, root, readPayload)
+    local segments = {}
+    local count = getXMLNumOfElements(xmlId, root) or 0
+    for index = 0, count - 1 do
+        local key = string.format("%s(%d)", root, index)
+        table.insert(segments, {
+            id = getXMLString(xmlId, key .. "#id"),
+            start = getXMLString(xmlId, key .. "#start"),
+            ["end"] = getXMLString(xmlId, key .. "#end"),
+            payload = readPayload and readPayload(xmlId, key) or nil
+        })
+    end
+    return segments
+end
+
+-- The caller retains ownership of the open XML handle.
+function MPTXmlTransaction.readOpenPlaceablesState(xmlId, filename, options)
+    options = options or {}
     local ok, state = pcall(function()
         if not hasXMLProperty(xmlId, "placeables") then
             error("XML root 'placeables' is missing")
@@ -338,8 +355,7 @@ local function readOpenPlaceablesState(xmlId, filename, options)
     return state, nil
 end
 
-function MPTXmlTransaction.readPlaceablesState(filename, handleName, options)
-    options = options or {}
+function MPTXmlTransaction.openPlaceablesXml(filename, handleName)
     if isBlank(filename) or not fileExists(filename) then
         return nil, "Placeables XML does not exist: " .. tostring(filename)
     end
@@ -349,7 +365,13 @@ function MPTXmlTransaction.readPlaceablesState(filename, handleName, options)
         return nil, "Could not load placeables XML: " .. tostring(filename)
     end
 
-    local state, err = readOpenPlaceablesState(xmlId, filename, options)
+    return xmlId
+end
+
+function MPTXmlTransaction.readPlaceablesState(filename, handleName, options)
+    local xmlId, openError = MPTXmlTransaction.openPlaceablesXml(filename, handleName)
+    if xmlId == nil then return nil, openError end
+    local state, err = MPTXmlTransaction.readOpenPlaceablesState(xmlId, filename, options)
     MPTXmlTransaction.closeXml(xmlId)
     return state, err
 end
@@ -949,7 +971,7 @@ function MPTXmlTransaction.appendPreplacedEntries(toolkit, filename, entries)
 end
 
 local function inspectFencePlaceableMerges(xmlId, filename, requests)
-    local state, stateError = readOpenPlaceablesState(xmlId, filename, {})
+    local state, stateError = MPTXmlTransaction.readOpenPlaceablesState(xmlId, filename, {})
     if state == nil then return nil, stateError end
 
     local usedUniqueIds = {}
