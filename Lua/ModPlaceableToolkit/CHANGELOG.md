@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Fence previews reuse overlap results while world endpoints and series membership stay unchanged.
 - **Changed:** Five XML operations now share save and cleanup handling, including failed edits and writes.
 - **Changed:** Preplaced verification checks metadata and unaffected entries in the same saved XML document.
 - **Changed:** Conversion, deletion, metadata, new entries and missing IDs write directly to the document verified after backup.
@@ -56,6 +57,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Die Zaunvorschau verwendet Überlappungsergebnisse erneut, solange Weltkoordinaten der Endpunkte und Zaunzugzuordnung gleich bleiben.
 - **Changed:** Fünf XML-Aktionen verwenden denselben Ablauf zum Speichern und Schliessen, auch bei Bearbeitungs- und Schreibfehlern.
 - **Changed:** Die Nachprüfung vorplatzierter Objekte kontrolliert Metadaten und unveränderte Einträge in derselben gespeicherten XML-Datei.
 - **Changed:** Umwandlung, Löschen, Metadaten, neue Einträge und fehlende IDs nutzen zum Schreiben direkt das nach der Sicherung geprüfte Dokument.

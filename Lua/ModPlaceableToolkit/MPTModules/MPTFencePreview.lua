@@ -3179,7 +3179,45 @@ local function hasMultipleSeries(segments, series)
     return false
 end
 
-local function drawFenceOverlaps(drawnSegments, terrainNode, drawLine)
+-- Only geometry is reusable. Terrain heights and series colours are resolved on every draw.
+local overlapCache = setmetatable({}, {__mode = "k"})
+
+local function matchesOverlapGeometry(previous, current)
+    if #previous ~= #current then return false end
+    for i, segment in ipairs(current) do
+        local old = previous[i]
+        if old.series ~= segment.series then return false end
+        local a, b = old.endpoints, segment.endpoints
+        if a ~= b and (a == nil or b == nil or a.sx ~= b.sx or a.sy ~= b.sy or a.sz ~= b.sz
+            or a.ex ~= b.ex or a.ey ~= b.ey or a.ez ~= b.ez) then
+            return false
+        end
+    end
+    return true
+end
+
+local function drawOverlapPair(first, second, span, terrainNode, drawLine)
+    for overlapIndex, seriesEntry in ipairs({first.series, second.series}) do
+        local seriesIndex = seriesEntry.index or 1
+        local color = OVERLAP_COLORS[((seriesIndex - 1) % #OVERLAP_COLORS) + 1]
+        local heightOffset = 2.05 + ((seriesIndex - 1) % #OVERLAP_COLORS) * 0.06
+        local lateralOffset = overlapIndex == 1 and -0.04 or 0.04
+        local halfWidth = 0.18 + (overlapIndex - 1) * 0.08
+        drawOverlapOutline(span, terrainNode, color, lateralOffset, heightOffset, halfWidth, drawLine)
+    end
+end
+
+local function drawFenceOverlaps(segments, drawnSegments, terrainNode, drawLine)
+    local cached = overlapCache[segments]
+    if cached and matchesOverlapGeometry(cached.geometry, drawnSegments) then
+        for _, hit in ipairs(cached.hits) do
+            drawOverlapPair(drawnSegments[hit.firstIndex], drawnSegments[hit.index], hit.span, terrainNode, drawLine)
+        end
+        return
+    end
+
+    overlapCache[segments] = nil
+    local hits = {}
     local overlaps = {}
     local sorted, byIndex, lower, upper = collectOverlapBounds(drawnSegments)
     for firstIndex, first in ipairs(drawnSegments) do
@@ -3211,18 +3249,20 @@ local function drawFenceOverlaps(drawnSegments, terrainNode, drawLine)
             end
             for index, overlap in ipairs(overlaps) do
                 overlaps[index] = nil
-                local second = drawnSegments[overlap.index]
-                for overlapIndex, seriesEntry in ipairs({first.series, second.series}) do
-                    local seriesIndex = seriesEntry ~= nil and seriesEntry.index or 1
-                    local color = OVERLAP_COLORS[((seriesIndex - 1) % #OVERLAP_COLORS) + 1]
-                    local heightOffset = 2.05 + ((seriesIndex - 1) % #OVERLAP_COLORS) * 0.06
-                    local lateralOffset = overlapIndex == 1 and -0.04 or 0.04
-                    local halfWidth = 0.18 + (overlapIndex - 1) * 0.08
-                    drawOverlapOutline(overlap.span, terrainNode, color, lateralOffset, heightOffset, halfWidth, drawLine)
+                drawOverlapPair(first, drawnSegments[overlap.index], overlap.span, terrainNode, drawLine)
+                -- Dense stacks can have quadratic output. Keep retained storage linear.
+                if hits then
+                    if #hits < 2 * #drawnSegments then
+                        overlap.firstIndex = firstIndex
+                        hits[#hits + 1] = overlap
+                    else
+                        hits = nil
+                    end
                 end
             end
         end
     end
+    if hits then overlapCache[segments] = {geometry = drawnSegments, hits = hits} end
 end
 
 function MPTFencePreview.drawEntry(toolkit, entry, drawLine)
@@ -3269,7 +3309,7 @@ function MPTFencePreview.drawEntry(toolkit, entry, drawLine)
                 drawnSegments[segmentIndex] = {endpoints = endpoints, series = seriesEntry}
             end
         end
-        if drawnSegments then drawFenceOverlaps(drawnSegments, terrainNode, drawLine) end
+        if drawnSegments then drawFenceOverlaps(segments, drawnSegments, terrainNode, drawLine) end
     end
 end
 
