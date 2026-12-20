@@ -6,6 +6,9 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** Fence edits keep the same point, gate or section after an automatic save reorders the segments.
+- **Changed:** Fence edits and sorting share one XML write. Segment copying and post-save verification include element text.
+- **Changed:** Fence topology looks up nearby segment starts in both horizontal axes, and fence XML operations share the segment paths.
 - **Changed:** Editing and saving a fence orders its XML segments by their directed runs and writes segment attributes as `id`, `start`, `end`, then other attributes alphabetically. Unedited fences retain their XML order.
 - **Changed:** Save All refreshes change detection only for adopted fences, and a save can reuse up-to-date preview geometry when the topology and segment indices still match.
 - **Fixed:** Preview updates and both save paths use the same whole-fence validation. Invalid stall fence coordinates block saving a moved stall. During rejection the fence preview keeps its local alignment to the stall.
@@ -30,6 +33,9 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Fixed:** Zaunaktionen behalten nach einer automatischen Speichersortierung denselben Punkt, dasselbe Tor oder denselben Abschnitt als Ziel.
+- **Changed:** Zaunänderung und Sortierung werden zusammen in einem XML-Schreibvorgang gespeichert. Kopie und Nachprüfung berücksichtigen auch den Elementtext.
+- **Changed:** Die Zauntopologie sucht benachbarte Segmentanfänge in beiden horizontalen Achsen. Die XML-Vorgänge verwenden gemeinsame Segmentpfade.
 - **Changed:** Beim Bearbeiten und Speichern eines Zauns werden dessen XML-Segmente nach gerichteten Zaunläufen geordnet. Die Segmentattribute stehen in der Reihenfolge `id`, `start`, `end`, danach folgen weitere Attribute alphabetisch. Unbearbeitete Zäune behalten ihre XML-Reihenfolge.
 - **Changed:** Beim Speichern aller Änderungen werden nach der Übernahme nur die betroffenen Zäune erneut geprüft. Aktuelle Vorschaugeometrie wird weiterverwendet, wenn sich Topologie und Segmentindizes beim Speichern nicht ändern.
 - **Fixed:** Vorschau-Aktualisierung und beide Speicherwege prüfen vollständige Zaunbewegungen gleich. Ungültige Stallzaunkoordinaten blockieren das Speichern eines verschobenen Stalls. Bei der Ablehnung behält die Zaunvorschau ihre Ausrichtung relativ zum Stall.

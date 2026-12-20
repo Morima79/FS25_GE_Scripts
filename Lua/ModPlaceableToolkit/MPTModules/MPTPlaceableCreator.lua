@@ -529,8 +529,9 @@ local function verifyAppendedPlaceable(filename, beforeState)
 end
 
 local function writeHusbandryFenceSegments(xmlFile, key, segments)
+    local root = M79Utils.getFenceSegmentRoot(key, true)
     for segmentIndex, segment in ipairs(segments or {}) do
-        local segmentKey = string.format("%s.husbandryFence.fence.segment(%d)", key, segmentIndex - 1)
+        local segmentKey = string.format("%s(%d)", root, segmentIndex - 1)
         xmlFile:setString(segmentKey .. "#id", segment.id)
         xmlFile:setString(segmentKey .. "#start", segment.start)
         xmlFile:setString(segmentKey .. "#end", segment["end"])
@@ -538,20 +539,17 @@ local function writeHusbandryFenceSegments(xmlFile, key, segments)
 end
 
 local function verifyHusbandryFenceSegments(xmlFile, key, segments)
+    local root = M79Utils.getFenceSegmentRoot(key, true)
     segments = segments or {}
     for segmentIndex, segment in ipairs(segments) do
-        local segmentKey = string.format("%s.husbandryFence.fence.segment(%d)", key, segmentIndex - 1)
+        local segmentKey = string.format("%s(%d)", root, segmentIndex - 1)
         if xmlFile:getString(segmentKey .. "#id") ~= segment.id
             or xmlFile:getString(segmentKey .. "#start") ~= segment.start
             or xmlFile:getString(segmentKey .. "#end") ~= segment["end"] then
             return false
         end
     end
-    return not xmlFile:hasProperty(string.format(
-        "%s.husbandryFence.fence.segment(%d)",
-        key,
-        #segments
-    ))
+    return not xmlFile:hasProperty(string.format("%s(%d)", root, #segments))
 end
 
 local function appendPreplacedPlaceable(toolkit, uniqueId, boughtWithFarmlandOverwrite, husbandryFenceSegments)
@@ -681,7 +679,7 @@ local function appendModPlaceable(toolkit, selected)
                     boughtWithFarmlandOverwrite = true
                 })
                 if isFence then
-                    local segmentKey = key .. ".newFence.segment(0)"
+                    local segmentKey = M79Utils.getFenceSegmentRoot(key, false) .. "(0)"
                     xmlFile:setString(segmentKey .. "#id", defaultFenceSegmentId)
                     xmlFile:setString(segmentKey .. "#start", fenceStart)
                     xmlFile:setString(segmentKey .. "#end", fenceEnd)
@@ -699,6 +697,7 @@ local function appendModPlaceable(toolkit, selected)
             local verifyFile = XMLFile.load("mptVerifyAddedRuntimePlaceable", mapFilename)
             if verifyFile == nil then return false, "Could not verify the new map placeables XML entry" end
             local key = writeResult.key
+            local segmentKey = M79Utils.getFenceSegmentRoot(key, false) .. "(0)"
             local verified = (isBlank(selected.modName)
                     or verifyFile:getString(key .. "#modName") == selected.modName)
                 and verifyFile:getString(key .. "#filename") == selected.gameFilename
@@ -707,9 +706,9 @@ local function appendModPlaceable(toolkit, selected)
                 and verifyFile:getString(key .. "#rotation") == rotation
                 and verifyFile:getBool(key .. "#boughtWithFarmlandOverwrite", false)
                 and (not isFence
-                    or verifyFile:getString(key .. ".newFence.segment(0)#id") == defaultFenceSegmentId
-                    and verifyFile:getString(key .. ".newFence.segment(0)#start") == fenceStart
-                    and verifyFile:getString(key .. ".newFence.segment(0)#end") == fenceEnd)
+                    or verifyFile:getString(segmentKey .. "#id") == defaultFenceSegmentId
+                    and verifyFile:getString(segmentKey .. "#start") == fenceStart
+                    and verifyFile:getString(segmentKey .. "#end") == fenceEnd)
                 and verifyHusbandryFenceSegments(verifyFile, key, selected.husbandryFenceSegments)
             verifyFile:delete()
             if not verified then return false, "New placeable entry could not be verified" end

@@ -10,10 +10,6 @@ local isBlank = M79Utils.isBlank
 local function closeXml(xmlId)
     MPTXmlTransaction.closeXml(xmlId)
 end
-local function getSegmentRoot(entry, auxiliary)
-    return entry.key .. (auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment")
-end
-
 function MPTFenceSegmentEditor.shouldDeleteFencePlaceable(entry, auxiliary, operation)
     return operation == "delete"
         and auxiliary ~= true
@@ -79,7 +75,7 @@ local function readPlan(filename, entry, auxiliary, point, operation, insertSegm
     end
 
     local ok, result = pcall(function()
-        local segmentRoot = getSegmentRoot(entry, auxiliary)
+        local segmentRoot = M79Utils.getFenceSegmentRoot(entry.key, auxiliary)
         local segmentCount = getXMLNumOfElements(xmlId, segmentRoot) or 0
         if beforeIndex ~= nil and (beforeIndex < 1 or beforeIndex > segmentCount)
             or afterIndex ~= nil and (afterIndex < 1 or afterIndex > segmentCount) then
@@ -281,7 +277,7 @@ local function readStructurePlan(filename, entry, auxiliary, operation, values)
         return nil, "Could not inspect map placeables XML for fence structure editing"
     end
     local ok, result = pcall(function()
-        local segmentRoot = getSegmentRoot(entry, auxiliary)
+        local segmentRoot = M79Utils.getFenceSegmentRoot(entry.key, auxiliary)
         local segmentCount = getXMLNumOfElements(xmlId, segmentRoot) or 0
         local segments = {}
         for index = 1, segmentCount do
@@ -559,9 +555,12 @@ local function writePlan(plan)
             setXMLString(targetId, targetKey .. "#end", plan.addedSegment["end"])
             targetIndex = targetIndex + 1
         end
+        local order = MPTXmlTransaction.orderFenceSegments(
+            targetId, plan.segmentRoot, MPTFencePreview.getSegmentDesignFilename(plan.entry, plan.auxiliary)
+        )
         local saveResult = saveXMLFile(targetId)
         if saveResult == false then error("Could not save map placeables XML") end
-        return targetIndex
+        return order
     end)
     closeXml(sourceId)
     closeXml(targetId)
@@ -600,7 +599,7 @@ local function buildExpectedSegments(plan)
     return expected
 end
 
-local function verifyPlan(plan)
+local function verifyPlan(plan, order)
     local xmlId = loadXMLFile("mptFenceSegmentEditVerify", plan.filename)
     if xmlId == nil or xmlId == 0 then
         return false, "Could not verify edited fence segments"
@@ -616,8 +615,11 @@ local function verifyPlan(plan)
             error("Edited fence has an unexpected segment count")
         end
 
+        local ordered, orderError = MPTXmlTransaction.verifyFenceOrder(xmlId, plan.segmentRoot, order)
+        if not ordered then error(orderError) end
         local expected = buildExpectedSegments(plan)
-        for index, segment in ipairs(expected) do
+        for oldIndex, segment in ipairs(expected) do
+            local index = order.newIndexByOld[oldIndex]
             local key = string.format("%s(%d)", plan.segmentRoot, index - 1)
             if getXMLString(xmlId, key .. "#id") ~= segment.id
                 or getXMLString(xmlId, key .. "#start") ~= segment.start
@@ -626,10 +628,7 @@ local function verifyPlan(plan)
                 error(string.format("Edited fence segment(%d) could not be verified", index - 1))
             end
         end
-        return {
-            segmentCount = expectedCount,
-            segments = expected
-        }
+        return expectedCount
     end)
     closeXml(xmlId)
     if not ok then return false, result end
@@ -653,24 +652,16 @@ function MPTFenceSegmentEditor.execute(toolkit, plan)
             return writePlan(plan)
         end,
         writeErrorPrefix = "Fence segment edit failed: ",
-        verify = function()
-            local ok, result = verifyPlan(plan)
-            if not ok then return false, result end
-            local sorted, order = MPTXmlTransaction.normalizeFenceSegments(plan.filename, {{
-                root = plan.segmentRoot,
-                fenceXml = MPTFencePreview.getSegmentDesignFilename(plan.entry, plan.auxiliary)
-            }})
-            if not sorted then return false, order end
-            result.order = order[plan.segmentRoot]
-            return true, result
+        verify = function(_, _, order)
+            return verifyPlan(plan, order)
         end,
         restoredSuffix = "; the original map XML was restored from backup"
     })
     if not transactionOk then return false, transaction end
-    local order = transaction.verificationResult.order
+    local order = transaction.writeResult
     return true, {
         backupFilename = transaction.backupFilename,
-        segmentCount = transaction.verificationResult.segmentCount,
+        segmentCount = transaction.verificationResult,
         segments = order.segments,
         newIndexByOld = order.newIndexByOld,
         selectionPointIndex = plan.selectionPointIndex,

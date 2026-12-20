@@ -65,7 +65,7 @@ local function readEntry(xmlFile, key, index)
     local modName = xmlFile:getString(key .. "#modName")
 
     local fenceSegments = {}
-    for _, segmentKey in xmlFile:iterator(key .. ".newFence.segment") do
+    for _, segmentKey in xmlFile:iterator(M79Utils.getFenceSegmentRoot(key, false)) do
         table.insert(fenceSegments, {
             start = xmlFile:getString(segmentKey .. "#start"),
             ["end"] = xmlFile:getString(segmentKey .. "#end"),
@@ -74,7 +74,7 @@ local function readEntry(xmlFile, key, index)
     end
 
     local husbandryFenceSegments = {}
-    for _, segmentKey in xmlFile:iterator(key .. ".husbandryFence.fence.segment") do
+    for _, segmentKey in xmlFile:iterator(M79Utils.getFenceSegmentRoot(key, true)) do
         table.insert(husbandryFenceSegments, {
             start = xmlFile:getString(segmentKey .. "#start"),
             ["end"] = xmlFile:getString(segmentKey .. "#end"),

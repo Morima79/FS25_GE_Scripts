@@ -47,7 +47,7 @@ function MPTFenceGateEditor.analyze(filename, entry, auxiliary, point, gate)
     local xmlId = loadXMLFile("mptFenceGateInsertAnalyze", filename)
     if xmlId == nil or xmlId == 0 then return nil, "Could not inspect map placeables XML" end
     local ok, result = pcall(function()
-        local root = entry.key .. (auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment")
+        local root = M79Utils.getFenceSegmentRoot(entry.key, auxiliary)
         local segments = readSegments(xmlId, root)
         local target = segments[targetIndex]
         if target == nil then error("Selected fence point references a missing segment; reload XML data and select the current point") end
@@ -173,6 +173,7 @@ local function writePlan(plan)
                 targetOutputIndex = targetOutputIndex + 1
             end
         end
+        local foreignRoot
         if not plan.gate.currentDesign then
             local placeableKey = string.format("placeables.placeable(%d)", plan.placeableCount)
             setXMLString(targetId, placeableKey .. "#filename", plan.gate.placeableFilename)
@@ -182,14 +183,24 @@ local function writePlan(plan)
             end
             setXMLString(targetId, placeableKey .. "#position", plan.entry.position or "0.000 0.000 0.000")
             setXMLString(targetId, placeableKey .. "#rotation", plan.entry.rotation or "0.00 0.00 0.00")
-            local gateKey = placeableKey .. ".newFence.segment(0)"
+            foreignRoot = M79Utils.getFenceSegmentRoot(placeableKey, false)
+            local gateKey = foreignRoot .. "(0)"
             setXMLString(targetId, gateKey .. "#id", plan.gate.id)
             setXMLString(targetId, gateKey .. "#start", plan.gateStart)
             setXMLString(targetId, gateKey .. "#end", plan.gateEnd)
             insertedGateIndex = 1
         end
+        local order = MPTXmlTransaction.orderFenceSegments(
+            targetId, plan.root, MPTFencePreview.getSegmentDesignFilename(plan.entry, plan.auxiliary)
+        )
+        local foreignOrder
+        if foreignRoot ~= nil then
+            foreignOrder = MPTXmlTransaction.orderFenceSegments(targetId, foreignRoot)
+        else
+            insertedGateIndex = order.newIndexByOld[insertedGateIndex]
+        end
         if saveXMLFile(targetId) == false then error("Could not save map placeables XML") end
-        return {segmentCount = targetOutputIndex, gateSegmentIndex = insertedGateIndex}
+        return {order = order, foreignOrder = foreignOrder, gateSegmentIndex = insertedGateIndex}
     end)
     closeXml(sourceId)
     closeXml(targetId)
@@ -197,7 +208,7 @@ local function writePlan(plan)
     return true, result
 end
 
-local function verifyPlan(plan)
+local function verifyPlan(plan, writeResult)
     local xmlId = loadXMLFile("mptFenceGateInsertVerify", plan.filename)
     if xmlId == nil or xmlId == 0 then return false, "Could not verify inserted gate" end
     local ok, result = pcall(function()
@@ -218,19 +229,10 @@ local function verifyPlan(plan)
             end
         end
         local gateRoot = plan.root
-        local gateIndex = nil
-        if plan.gate.currentDesign then
-            local count = getXMLNumOfElements(xmlId, plan.root) or 0
-            for index = 0, count - 1 do
-                local key = string.format("%s(%d)", plan.root, index)
-                if getXMLString(xmlId, key .. "#id") == plan.gate.id
-                    and getXMLString(xmlId, key .. "#start") == plan.gateStart
-                    and getXMLString(xmlId, key .. "#end") == plan.gateEnd then
-                    gateIndex = index + 1
-                    break
-                end
-            end
-        else
+        local gateIndex = writeResult.gateSegmentIndex
+        local verified, verifyError = MPTXmlTransaction.verifyFenceOrder(xmlId, plan.root, writeResult.order)
+        if not verified then error(verifyError) end
+        if not plan.gate.currentDesign then
             local placeableKey = string.format("placeables.placeable(%d)", plan.placeableCount)
             if getXMLString(xmlId, placeableKey .. "#uniqueId") ~= plan.foreignUniqueId
                 or getXMLString(xmlId, placeableKey .. "#filename") ~= plan.gate.placeableFilename then
@@ -240,12 +242,14 @@ local function verifyPlan(plan)
                 and getXMLString(xmlId, placeableKey .. "#modName") ~= plan.gate.modName then
                 error("Foreign mod gate source could not be verified")
             end
-            gateRoot = placeableKey .. ".newFence.segment"
-            gateIndex = 1
+            gateRoot = M79Utils.getFenceSegmentRoot(placeableKey, false)
+            verified, verifyError = MPTXmlTransaction.verifyFenceOrder(xmlId, gateRoot, writeResult.foreignOrder)
+            if not verified then error(verifyError) end
         end
         if gateIndex == nil then error("Inserted gate segment could not be verified") end
         local gateKey = string.format("%s(%d)", gateRoot, gateIndex - 1)
-        if getXMLString(xmlId, gateKey .. "#start") ~= plan.gateStart
+        if getXMLString(xmlId, gateKey .. "#id") ~= plan.gate.id
+            or getXMLString(xmlId, gateKey .. "#start") ~= plan.gateStart
             or getXMLString(xmlId, gateKey .. "#end") ~= plan.gateEnd then
             error("Inserted gate coordinates could not be verified")
         end
@@ -270,23 +274,8 @@ function MPTFenceGateEditor.execute(toolkit, plan)
         revalidate = function() return stillMatches(plan) end,
         write = function() return writePlan(plan) end,
         writeErrorPrefix = "Fence gate insertion failed: ",
-        verify = function()
-            local verified, result = verifyPlan(plan)
-            if not verified then return false, result end
-            local targets = {{
-                root = plan.root,
-                fenceXml = MPTFencePreview.getSegmentDesignFilename(plan.entry, plan.auxiliary)
-            }}
-            if not plan.gate.currentDesign then
-                table.insert(targets, {root = string.format("placeables.placeable(%d).newFence.segment", plan.placeableCount)})
-            end
-            local sorted, order = MPTXmlTransaction.normalizeFenceSegments(plan.filename, targets)
-            if not sorted then return false, order end
-            result.segments = order[plan.root].segments
-            if plan.gate.currentDesign then
-                result.gateSegmentIndex = order[plan.root].newIndexByOld[result.gateSegmentIndex]
-            end
-            return true, result
+        verify = function(_, _, writeResult)
+            return verifyPlan(plan, writeResult)
         end,
         restoredSuffix = "; the original map XML was restored from backup"
     })

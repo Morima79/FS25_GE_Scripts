@@ -3380,6 +3380,70 @@ function MPTTest:testFenceGateInsertion(toolkit)
     if not ok then error(err, 0) end
 end
 
+function MPTTest:testFenceActionAfterAutosort(toolkitClass)
+    if MPTPreviewManager.getTemporaryRoot() ~= nil then
+        return skip("A temporary preview root already exists; preserving the current previews")
+    end
+    local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    local directory = getAppDataPath() .. "mpt_fence_action_" .. suffix .. "/"
+    local filename = directory .. "placeables.xml"
+    local design = "data/placeables/brandless/fences/EU/fence02/fence02.xml"
+    if not fileExists(gamePath .. design) then return skip("Base-game fence fixture is unavailable") end
+    createFolder(directory)
+    local previousSelection = getNumSelected() == 1 and getSelection(0) or nil
+    local xmlId
+    local ok, err = pcall(function()
+        local key = "placeables.placeable(0)"
+        xmlId = createXMLFile("mptFenceActionOrderFixture", filename, "placeables")
+        assertTrue(xmlId ~= nil and xmlId ~= 0, "Could not create reordered action fixture")
+        setXMLString(xmlId, key .. "#filename", "$" .. design)
+        setXMLString(xmlId, key .. "#uniqueId", "mptFenceAction" .. suffix)
+        setXMLString(xmlId, key .. "#position", "0.000 -151.000 0.000")
+        setXMLString(xmlId, key .. "#rotation", "0.00 0.00 0.00")
+        local root = M79Utils.getFenceSegmentRoot(key, false)
+        for index, startX in ipairs({20, 0}) do
+            local segment = string.format("%s(%d)", root, index - 1)
+            setXMLString(xmlId, segment .. "#id", "SEGMENT")
+            setXMLString(xmlId, segment .. "#start", M79Utils.fmtPos(startX, 68, -200))
+            setXMLString(xmlId, segment .. "#end", M79Utils.fmtPos(startX + 8, 68, -200))
+        end
+        assertTrue(saveXMLFile(xmlId) ~= false, "Could not save reordered action fixture")
+        MPTXmlTransaction.closeXml(xmlId)
+        xmlId = nil
+
+        local toolkit = toolkitClass.newHeadless()
+        toolkit.settings.placeablesConfigFilename = filename
+        toolkit.settings.backupFolder = directory
+        toolkit.uiErrorPrinter = printWarning
+        assertTrue(toolkit:loadPlaceablesCache(), "Could not load reordered action fixture")
+        local entry = toolkit.placeablesByRuntimeKey["placeable:0"]
+        local loaded, loadError = toolkit:recreateModPlaceableNodeFromConfig(entry)
+        assertTrue(loaded, tostring(loadError))
+        local points = entry.fenceControlPoints
+        local rightEnd = MPTFencePreview.findControlPointBySegmentSides(points, 1, nil)
+        local leftSeries = points.segmentSeries[2]
+        assertTrue(rightEnd ~= nil and leftSeries ~= nil, "Could not identify the two fixture sections")
+        toolkit:selectScenegraphNodeFromUI(leftSeries.node)
+        local x, y, z = getWorldTranslation(rightEnd.node)
+        setWorldTranslation(rightEnd.node, x + 0.25, y, z)
+        assertTrue(toolkit:editSelectedFencePointFromUI("delete"), tostring(toolkit.lastUIStatus))
+
+        local result, loadedResult = MPTPlaceablesCache.load(filename, {})
+        assertTrue(loadedResult, "Could not reload fence after automatic sort and deletion")
+        local segments = result.placeablesByRuntimeKey["placeable:0"].fenceSegments
+        assertEqual(#segments, 1, "Exactly the chosen section should be deleted")
+        assertEqual(M79Utils.parseVec3(segments[1].start), 20, "Automatic sorting changed the deletion target")
+        local endX = M79Utils.parseVec3(segments[1]["end"])
+        assertTrue(math.abs(endX - 28.25) < 0.01, "The pending edit on the retained section was lost")
+    end)
+    MPTXmlTransaction.closeXml(xmlId)
+    clearSelection()
+    MPTPreviewManager.clearTemporaryRoot()
+    if previousSelection ~= nil and entityExists(previousSelection) then addSelection(previousSelection) end
+    deleteTestFolder(directory)
+    if not ok then error(err, 0) end
+end
+
 function MPTTest:testFenceXmlOrdering(toolkit)
     local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
     local filename = getAppDataPath() .. "mpt_fence_order_" .. suffix .. ".xml"
@@ -3406,7 +3470,10 @@ function MPTTest:testFenceXmlOrdering(toolkit)
                 setXMLString(xmlId, key .. "#aPayload", "kept")
                 setXMLString(xmlId, key .. "#id", "panel")
                 setXMLString(xmlId, key .. "#start", pair[1])
+                setXMLString(xmlId, key .. ".custom", "parent text " .. segmentIndex)
                 setXMLString(xmlId, key .. ".custom#value", "child" .. segmentIndex)
+                setXMLString(xmlId, key .. ".custom.leaf", "leaf text " .. segmentIndex)
+                setXMLString(xmlId, key .. ".custom.leaf#unit", "m")
             end
             if placeableKey ~= untouched then
                 local entry = {key = placeableKey, uniqueId = "mptFenceOrder" .. index, runtimeKey = "placeable:" .. (index - 1)}
@@ -3421,7 +3488,23 @@ function MPTTest:testFenceXmlOrdering(toolkit)
         assertTrue(saveXMLFile(xmlId) ~= false, "Could not write unsorted fence fixture")
         MPTXmlTransaction.closeXml(xmlId)
         xmlId = nil
-        local saved, transaction = MPTXmlTransaction.saveChanges(toolkit, filename, {}, groups)
+        local originalSave, originalNativeSave = XMLFile.save, saveXMLFile
+        local writeCount, inWrapper = 0, false
+        XMLFile.save = function(self, ...)
+            writeCount = writeCount + 1
+            inWrapper = true
+            local saved = originalSave(self, ...)
+            inWrapper = false
+            return saved
+        end
+        saveXMLFile = function(...)
+            if not inWrapper then writeCount = writeCount + 1 end
+            return originalNativeSave(...)
+        end
+        local callOk, saved, transaction = pcall(MPTXmlTransaction.saveChanges, toolkit, filename, {}, groups)
+        XMLFile.save, saveXMLFile = originalSave, originalNativeSave
+        assertTrue(callOk, tostring(saved))
+        assertEqual(writeCount, 1, "Sorting a changed fence must share the transaction's single write")
         assertTrue(saved, tostring(transaction))
         xmlId = loadXMLFile("mptFenceOrderResult", filename)
         for _, root in ipairs({normal .. ".newFence.segment", stall .. ".husbandryFence.fence.segment"}) do
@@ -3433,6 +3516,11 @@ function MPTTest:testFenceXmlOrdering(toolkit)
             assertEqual(getXMLString(xmlId, second .. "#end"), "4 0 0", "Edited end must survive the reorder")
             assertEqual(getXMLString(xmlId, third .. "#start"), "100 0 0", "Disconnected run must stay separate")
             assertEqual(getXMLString(xmlId, first .. ".custom#value"), "child3", "Unknown XML child must follow the segment")
+            assertEqual(getXMLString(xmlId, first .. ".custom"), "parent text 3", "Element text with attributes and children must survive sorting")
+            assertEqual(getXMLString(xmlId, first .. ".custom.leaf"), "leaf text 3", "Attributed leaf text must survive sorting")
+            setXMLString(xmlId, first .. ".custom.leaf", "tampered text")
+            local verified = MPTXmlTransaction.verifyFenceOrder(xmlId, root, sorted)
+            assertTrue(not verified, "Post-write verification accepted modified element text")
             assertEqual(getXMLString(xmlId, first .. "#zPayload"), "payload3", "Unknown XML attribute must follow the segment")
             for index, name in ipairs({"id", "start", "end", "aPayload", "zPayload"}) do
                 assertEqual(getXMLAttributeName(xmlId, first, index - 1), name, "Segment attribute order")
@@ -3446,6 +3534,22 @@ function MPTTest:testFenceXmlOrdering(toolkit)
             {start = "2 0 0", ["end"] = "2 0 2"}
         }
         assertEqual(table.concat(MPTFencePreview.getSegmentWriteOrder(loop), ","), "2,3,1", "Closed runs must start at a stable position")
+
+        for _, axis in ipairs({"x", "z"}) do
+            local function position(value)
+                if axis == "x" then return string.format("%.3f 0 -0.011", value) end
+                return string.format("-0.011 0 %.3f", value)
+            end
+            local segments = {}
+            for index = 1, 1500 do
+                segments[index] = {start = position(index + 0.009), ["end"] = position(index - 0.995)}
+            end
+            local order = MPTFencePreview.getSegmentWriteOrder(segments)
+            assertEqual(#order, 1500, "Long fence lost segments on the " .. axis .. " axis")
+            for index, sourceIndex in ipairs(order) do
+                assertEqual(sourceIndex, 1501 - index, "Directed connections across cells changed on the " .. axis .. " axis")
+            end
+        end
     end)
     MPTXmlTransaction.closeXml(xmlId)
     toolkit.settings.backupFolder = originalBackupFolder
@@ -7683,6 +7787,9 @@ function MPTTest:start()
     end)
     self:run("Phase 2 temporary preview lifecycle", function()
         return self:testTemporaryPreviewLifecycle(toolkit)
+    end)
+    self:run("A section edit keeps its target through automatic XML sorting", function()
+        return self:testFenceActionAfterAutosort(toolkitClass)
     end)
     self:run("Phase 3 path resolution strategies", function()
         return self:testPathResolutionStrategies()

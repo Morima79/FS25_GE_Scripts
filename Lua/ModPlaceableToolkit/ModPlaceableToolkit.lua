@@ -3015,13 +3015,8 @@ local function restoreFenceSaveSelection(toolkit, selection)
         and (selection.auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints)
         or nil
     if selection.kind == "point" then
-        if getNumSelected() == 1 and getSelection(0) == selection.node and entityExists(selection.node) then
-            return toolkit:queueScenegraphNodeSelection(selection.node)
-        end
         local point = MPTFencePreview.findControlPointBySegmentSides(
-            points,
-            selection.beforeSegmentIndex,
-            selection.afterSegmentIndex
+            points, selection.beforeSegmentIndex, selection.afterSegmentIndex
         )
         local pointNode = point ~= nil and point.node or nil
         if pointNode == nil or pointNode == 0 or not entityExists(pointNode) then
@@ -3032,21 +3027,25 @@ local function restoreFenceSaveSelection(toolkit, selection)
             ))
             return false
         end
-        selectFenceControlPoint(toolkit, entry, point)
-        print(string.format(
-            "[MPT] Restored fence-point selection: %s / %s",
-            tostring(selection.variantRuntimeKey),
-            tostring(point.name)
-        ))
-        return true
+        if getNumSelected() == 1 and getSelection(0) == pointNode then
+            toolkit:queueScenegraphNodeSelection(pointNode)
+        else
+            selectFenceControlPoint(toolkit, entry, point)
+            print(string.format(
+                "[MPT] Restored fence-point selection: %s / %s",
+                tostring(selection.variantRuntimeKey),
+                tostring(point.name)
+            ))
+        end
+        return true, not selection.removedSegment and {entry = entry, point = point} or nil
     end
     if selection.kind == "gate" then
         local _, gateNode = MPTFencePreview.resolveGateSelection(points, selection.gateSegmentIndex)
         if gateNode == nil or gateNode == 0 or not entityExists(gateNode) then
             printWarning(string.format(
-                "[MPT] Saved fence-gate selection could not be restored: %s / gate_%03d",
+                "[MPT] Saved fence-gate selection could not be restored: %s / %s",
                 tostring(selection.variantRuntimeKey),
-                selection.gateSegmentIndex
+                tostring(selection.gateSegmentIndex)
             ))
             return false
         end
@@ -3065,42 +3064,35 @@ local function restoreFenceSaveSelection(toolkit, selection)
             tostring(selection.variantRuntimeKey),
             selection.gateSegmentIndex
         ))
-        return true
+        return true, {entry = entry, gateSegmentIndex = selection.gateSegmentIndex}
     end
-    local seriesEntry = nil
+    local seriesEntry, exactSeries
     if points ~= nil and points.series ~= nil then
-        if not string.isNilOrWhitespace(selection.seriesKey) then
+        if selection.seriesKey == nil then
+            seriesEntry = points.series[selection.seriesIndex]
+        else
+            local selectedSegments, selectedCount = {}, 0
+            for segmentText in tostring(selection.seriesKey):gmatch("[^:]+") do
+                local segmentIndex = tonumber(segmentText)
+                if segmentIndex ~= nil then
+                    selectedSegments[segmentIndex] = true
+                    selectedCount = selectedCount + 1
+                end
+            end
+            local overlaps = 0
             for _, candidate in ipairs(points.series) do
-                if candidate.key == selection.seriesKey then
+                local matching = 0
+                for _, segmentIndex in ipairs(candidate.segmentIndices) do
+                    if selectedSegments[segmentIndex] then matching = matching + 1 end
+                end
+                if matching > 0 then
+                    overlaps = overlaps + 1
                     seriesEntry = candidate
-                    break
+                    exactSeries = matching == selectedCount and matching == #candidate.segmentIndices
                 end
             end
-            if seriesEntry == nil then
-                local selectedSegments = {}
-                for segmentText in tostring(selection.seriesKey):gmatch("[^:]+") do
-                    local segmentIndex = tonumber(segmentText)
-                    if segmentIndex ~= nil then selectedSegments[segmentIndex] = true end
-                end
-                local overlappingSeries = nil
-                local overlappingSeriesCount = 0
-                for _, candidate in ipairs(points.series) do
-                    local overlaps = false
-                    for _, segmentIndex in ipairs(candidate.segmentIndices or {}) do
-                        if selectedSegments[segmentIndex] then
-                            overlaps = true
-                            break
-                        end
-                    end
-                    if overlaps then
-                        overlappingSeries = candidate
-                        overlappingSeriesCount = overlappingSeriesCount + 1
-                    end
-                end
-                if overlappingSeriesCount == 1 then seriesEntry = overlappingSeries end
-            end
+            if overlaps ~= 1 then seriesEntry = nil end
         end
-        seriesEntry = seriesEntry or points.series[selection.seriesIndex]
     end
     local seriesNode = seriesEntry ~= nil and seriesEntry.node or nil
     if seriesNode == nil or seriesNode == 0 or not entityExists(seriesNode) then
@@ -3127,17 +3119,23 @@ local function restoreFenceSaveSelection(toolkit, selection)
         tostring(selection.variantRuntimeKey),
         seriesEntry.index
     ))
-    return true
+    return true, exactSeries and not selection.removedSegment and {entry = entry, series = seriesEntry} or nil
 end
 
 local function mapFenceSelectionSegments(selection, map)
-    selection.beforeSegmentIndex = map(selection.beforeSegmentIndex)
-    selection.afterSegmentIndex = map(selection.afterSegmentIndex)
-    selection.gateSegmentIndex = map(selection.gateSegmentIndex)
+    local function mapExisting(index)
+        if index == nil then return nil end
+        local mapped = map(index)
+        if mapped == nil then selection.removedSegment = true end
+        return mapped
+    end
+    selection.beforeSegmentIndex = mapExisting(selection.beforeSegmentIndex)
+    selection.afterSegmentIndex = mapExisting(selection.afterSegmentIndex)
+    selection.gateSegmentIndex = mapExisting(selection.gateSegmentIndex)
     if not string.isNilOrWhitespace(selection.seriesKey) then
         local parts = {}
         for segmentText in tostring(selection.seriesKey):gmatch("[^:]+") do
-            local index = map(tonumber(segmentText))
+            local index = mapExisting(tonumber(segmentText))
             if index ~= nil then table.insert(parts, tostring(index)) end
         end
         selection.seriesKey = table.concat(parts, ":")
@@ -3150,7 +3148,8 @@ local function remapFenceSaveSelectionForPlaceableMerges(selection, merges)
         mapFenceSelectionSegments(selection, function(index)
             if index == nil then return nil end
             local shifted = index + offset
-            return merge.newIndexByOld ~= nil and merge.newIndexByOld[shifted] or shifted
+            if merge.newIndexByOld ~= nil then return merge.newIndexByOld[shifted] end
+            return shifted
         end)
     end
     for _, merge in ipairs(merges or {}) do
@@ -3181,7 +3180,8 @@ local function remapSavedFenceSelection(selection, group, order)
             if removal.segmentIndex == originalIndex then return nil end
             if removal.segmentIndex < originalIndex then index = index - 1 end
         end
-        return order ~= nil and order.newIndexByOld[index] or index
+        if order ~= nil then return order.newIndexByOld[index] end
+        return index
     end)
 end
 
@@ -3400,13 +3400,6 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
     local selectedSeriesEntry = seriesIndex ~= nil and points ~= nil and points.series ~= nil
         and points.series[seriesIndex]
         or nil
-    local seriesSegmentIndices = {}
-    for _, segmentIndex in ipairs(selectedSeriesEntry ~= nil and selectedSeriesEntry.segmentIndices or {}) do
-        table.insert(seriesSegmentIndices, segmentIndex)
-    end
-    local pointBeforeSegmentIndex = point ~= nil and point.beforeSegmentIndex or nil
-    local pointAfterSegmentIndex = point ~= nil and point.afterSegmentIndex or nil
-
     if MPTFenceSegmentEditor.shouldDeleteFencePlaceable(entry, auxiliary, operation) then
         self.selectedPlaceableUniqueId = entry.uniqueId
         self.selectedPlaceableRuntimeKey = entryRuntimeKey
@@ -3430,26 +3423,18 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
             self:setUIError("Fence changes could not be saved before the structure edit: " .. tostring(saveResult))
             return false
         end
-        entry = self.placeablesByRuntimeKey[entryRuntimeKey]
-        if entry == nil then
-            self:setUIError("Fence was saved, but its refreshed cache entry could not be found")
+        local target = saveResult.fenceEditTarget
+        if target == nil then
+            self:setUIError("Fence was saved, but the selected element changed; select it again before editing")
             return false
         end
+        entry = target.entry
+        entryRuntimeKey = entry.runtimeKey
         points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
-        if selectedPoint then
-            point = nil
-            for _, candidate in ipairs(points or {}) do
-                if candidate.beforeSegmentIndex == pointBeforeSegmentIndex
-                    and candidate.afterSegmentIndex == pointAfterSegmentIndex then
-                    point = candidate
-                    break
-                end
-            end
-            if point == nil then
-                self:setUIError("Fence was saved, but the selected control point could not be restored")
-                return false
-            end
-        elseif selectedGate and operation == "insert" then
+        point = target.point
+        gateSegmentIndex = target.gateSegmentIndex
+        selectedSeriesEntry = target.series
+        if selectedGate and operation == "insert" then
             point, insertSegmentIndex = MPTFencePreview.findGateInsertionPoint(points, gateSegmentIndex)
             if point == nil then
                 self:setUIError("Fence was saved, but the selected gate no longer has an adjacent fence segment")
@@ -3469,7 +3454,7 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
             filename,
             entry,
             auxiliary,
-            seriesSegmentIndices,
+            selectedSeriesEntry ~= nil and selectedSeriesEntry.segmentIndices or {},
             "section"
         )
     else
@@ -3753,9 +3738,6 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
         self:setUIError("Selected fence section is incomplete or ambiguous and cannot be reversed safely")
         return false
     end
-    local seriesKey = seriesEntry.key
-    local selectionSegmentIndex = seriesEntry.segmentIndices[1]
-
     local changes = self:collectUnsavedPreviewChanges(entry.runtimeKey)
     if #changes.transforms + #changes.metadata + changes.fencePointChangeCount > 0
         or #changes.fenceTransformErrors > 0 then
@@ -3766,21 +3748,16 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
             self:setUIError("Fence changes could not be saved before reversing the section: " .. tostring(saveResult))
             return false
         end
-        entry = self.placeablesByRuntimeKey[runtimeKey]
-        points = entry ~= nil and entry.fenceControlPoints or nil
-        seriesEntry = nil
-        for _, candidate in ipairs(points ~= nil and points.series or {}) do
-            if candidate.key == seriesKey then
-                seriesEntry = candidate
-                seriesIndex = candidate.index
-                break
-            end
-        end
-        if entry == nil or seriesEntry == nil then
-            self:setUIError("Fence was saved, but the selected section could not be restored")
+        local target = saveResult.fenceEditTarget
+        if target == nil or target.series == nil or target.series.valid == false then
+            self:setUIError("Fence was saved, but the selected section changed; select it again before reversing")
             return false
         end
+        entry = target.entry
+        seriesEntry = target.series
+        seriesIndex = seriesEntry.index
     end
+    local selectionSegmentIndex = seriesEntry.segmentIndices[1]
 
     local wrapper, fenceXml, definition, rebuildOptions, resolveError = resolveFencePreviewEditContext(
         self,
@@ -3822,7 +3799,7 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
         or nil
     if refreshedSeries == nil then
         for _, candidate in ipairs(entry.fenceControlPoints ~= nil and entry.fenceControlPoints.series or {}) do
-            if candidate.key == seriesKey or candidate.index == result.selectionSeriesIndex then
+            if candidate.index == result.selectionSeriesIndex then
                 refreshedSeries = candidate
                 break
             end
@@ -4089,9 +4066,6 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
         self:setUIError("Select one editable non-gate fence control point first")
         return false
     end
-    local pointBeforeSegmentIndex = point.beforeSegmentIndex
-    local pointAfterSegmentIndex = point.afterSegmentIndex
-
     local changes = self:collectUnsavedPreviewChanges(entry.runtimeKey)
     local unsavedCount = #changes.transforms + #changes.metadata + changes.fencePointChangeCount
     if unsavedCount > 0 or #changes.fenceTransformErrors > 0 then
@@ -4102,21 +4076,16 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
             self:setUIError("Fence changes could not be saved before inserting a gate: " .. tostring(saveResult))
             return false
         end
-        entry = self.placeablesByRuntimeKey[entryRuntimeKey]
-        points = entry ~= nil and (auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints) or nil
-        point = nil
-        for _, candidate in ipairs(points or {}) do
-            if candidate.beforeSegmentIndex == pointBeforeSegmentIndex
-                and candidate.afterSegmentIndex == pointAfterSegmentIndex then
-                point = candidate
-                break
-            end
-        end
+        local target = saveResult.fenceEditTarget
+        point = target ~= nil and target.point or nil
         selectedNode = point ~= nil and point.node or nil
-        if entry == nil or point == nil or selectedNode == nil or not entityExists(selectedNode) then
-            self:setUIError("Fence was saved, but the selected control point could not be restored")
+        if point == nil or not point.editable or point.gateSegmentIndex ~= nil
+            or selectedNode == nil or not entityExists(selectedNode) then
+            self:setUIError("Fence was saved, but the selected control point changed; select it again before inserting a gate")
             return false
         end
+        entry = target.entry
+        entryRuntimeKey = entry.runtimeKey
         self:selectScenegraphNodeFromUI(selectedNode)
     end
 
@@ -4385,7 +4354,7 @@ local function reconcileSavedFenceGroups(toolkit, preparedGroups, transaction, f
             group.entry.fencePendingAdjacentGateRemovals = nil
             group.entry.fenceSegments = group.resultSegments
         end
-        local root = group.entry.key .. (group.auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment")
+        local root = M79Utils.getFenceSegmentRoot(group.entry.key, group.auxiliary)
         local order = fenceOrder[root]
         remapSavedFenceSelection(fenceSaveSelection, group, order)
         if order ~= nil and order.positionChanged then
@@ -5419,8 +5388,9 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
         return false, "Fence points could not be prepared: " .. tostring(prepareError)
     end
     if #placeableChanges == 0 and preparedFencePointCount == 0 then
-        restoreFenceSaveSelection(self, fenceSaveSelection)
+        local _, fenceEditTarget = restoreFenceSaveSelection(self, fenceSaveSelection)
         return true, {
+            fenceEditTarget = fenceEditTarget,
             transforms = 0,
             metadata = 0,
             normalizedTransforms = 0,
@@ -5446,7 +5416,7 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
         self:loadPlaceablesCache({suppressUIRefresh = options.suppressUIRefresh})
     end
     remapFenceSaveSelectionForPlaceableMerges(fenceSaveSelection, completedMerges)
-    restoreFenceSaveSelection(self, fenceSaveSelection)
+    local _, fenceEditTarget = restoreFenceSaveSelection(self, fenceSaveSelection)
     restorePlaceableRootSaveSelection(self, placeableSaveSelection)
 
     local writeResult = transaction.writeResult or {}
@@ -5478,6 +5448,7 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
         removedFenceSegments = removedFenceSegments,
         mergedFencePlaceables = #completedMerges,
         fencePlaceableMerges = completedMerges,
+        fenceEditTarget = fenceEditTarget,
         adoptedFencePoints = adoptedFencePoints,
         adoptedWholeFencePoints = adoptedWholeFencePoints,
         backupFilename = backupFilename,

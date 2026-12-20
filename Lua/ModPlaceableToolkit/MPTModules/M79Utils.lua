@@ -20,6 +20,10 @@ function M79Utils.isBlank(value)
     return value == nil or string.isNilOrWhitespace(value)
 end
 
+function M79Utils.getFenceSegmentRoot(placeableKey, auxiliary)
+    return placeableKey .. (auxiliary and ".husbandryFence.fence.segment" or ".newFence.segment")
+end
+
 function M79Utils.getGeneratedPlaceableUniqueIdIdentity(uniqueId)
     if type(uniqueId) ~= "string" then return nil end
     if (uniqueId:match("^placeable") ~= nil or uniqueId:match("^preplaced_") ~= nil)

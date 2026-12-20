@@ -8,6 +8,7 @@ MPTFencePreview = {}
 
 local isBlank = M79Utils.isBlank
 local SERIES_JOIN_TOLERANCE = 0.5
+local TOPOLOGY_TOLERANCE = 0.01
 
 local function getSeriesLinkKey(endSegmentIndex, startSegmentIndex)
     if endSegmentIndex == nil or startSegmentIndex == nil then return nil end
@@ -249,9 +250,9 @@ end
 
 local function topologyVectorsMatch(ax, ay, az, bx, by, bz)
     return ax ~= nil and bx ~= nil
-        and math.abs(ax - bx) < 0.01
-        and math.abs(ay - by) < 0.01
-        and math.abs(az - bz) < 0.01
+        and math.abs(ax - bx) < TOPOLOGY_TOLERANCE
+        and math.abs(ay - by) < TOPOLOGY_TOLERANCE
+        and math.abs(az - bz) < TOPOLOGY_TOLERANCE
 end
 
 local function topologyPositionsMatch(a, b)
@@ -785,56 +786,60 @@ local function getDirectedSegmentLinks(segments, fenceData)
 
     -- Automatic joints are only reciprocal unique directed matches. Equal
     -- start/start, end/end and ambiguous branches remain independent sides.
-    local starts = {}
+    local startsByCell = {}
+    local function getTopologyCell(x, y, z)
+        if x == nil or y == nil or z == nil
+            or not (math.abs(x) < math.huge and math.abs(z) < math.huge) then return nil end
+        return math.floor(x / TOPOLOGY_TOLERANCE), math.floor(z / TOPOLOGY_TOLERANCE)
+    end
     for index, segment in ipairs(segments) do
         if not isolatedGateSegments[index] then
             local x, y, z = M79Utils.parseVec3(segment.start)
-            if x ~= nil then table.insert(starts, {index = index, x = x, y = y, z = z}) end
-        end
-    end
-    table.sort(starts, function(left, right) return left.x < right.x end)
-    local function firstCandidate(x)
-        local low, high = 1, #starts + 1
-        while low < high do
-            local mid = math.floor((low + high) / 2)
-            if starts[mid].x < x then
-                low = mid + 1
-            else
-                high = mid
+            local cellX, cellZ = getTopologyCell(x, y, z)
+            if cellX ~= nil then
+                local column = startsByCell[cellX] or {}
+                startsByCell[cellX] = column
+                local cell = column[cellZ] or {}
+                column[cellZ] = cell
+                table.insert(cell, {index = index, x = x, y = y, z = z})
             end
         end
-        return low
     end
-    local startCandidates = {}
-    local endCandidates = {}
-    for endIndex, endSegment in ipairs(segments) do
-        endCandidates[endIndex] = {}
+    local endsByStart, startsByEnd = {}, {}
+    local function addCandidate(candidates, index, match)
+        if candidates[index] == nil then
+            candidates[index] = match
+        else
+            candidates[index] = false
+        end
+    end
+    for endIndex, segment in ipairs(segments) do
         if not isolatedGateSegments[endIndex] then
-            local endX, endY, endZ = M79Utils.parseVec3(endSegment["end"])
-            if endX ~= nil then
-                for index = firstCandidate(endX - 0.01), #starts do
-                    local candidate = starts[index]
-                    if candidate.x > endX + 0.01 then break end
-                    local startIndex = candidate.index
-                    if startIndex ~= endIndex
-                        and topologyVectorsMatch(endX, endY, endZ, candidate.x, candidate.y, candidate.z) then
-                        table.insert(endCandidates[endIndex], startIndex)
-                        startCandidates[startIndex] = startCandidates[startIndex] or {}
-                        table.insert(startCandidates[startIndex], endIndex)
+            local x, y, z = M79Utils.parseVec3(segment["end"])
+            local cellX, cellZ = getTopologyCell(x, y, z)
+            if cellX ~= nil then
+                for dx = -1, 1 do
+                    local column = startsByCell[cellX + dx]
+                    if column ~= nil then
+                        for dz = -1, 1 do
+                            for _, candidate in ipairs(column[cellZ + dz] or {}) do
+                                if candidate.index ~= endIndex
+                                    and topologyVectorsMatch(x, y, z, candidate.x, candidate.y, candidate.z) then
+                                    addCandidate(startsByEnd, endIndex, candidate.index)
+                                    addCandidate(endsByStart, candidate.index, endIndex)
+                                end
+                            end
+                        end
                     end
                 end
             end
         end
     end
-    local successor = {}
-    local predecessor = {}
-    for endIndex, candidates in ipairs(endCandidates) do
-        if #candidates == 1 then
-            local startIndex = candidates[1]
-            if #(startCandidates[startIndex] or {}) == 1 then
-                successor[endIndex] = startIndex
-                predecessor[startIndex] = endIndex
-            end
+    local successor, predecessor = {}, {}
+    for endIndex, startIndex in pairs(startsByEnd) do
+        if startIndex and endsByStart[startIndex] == endIndex then
+            successor[endIndex] = startIndex
+            predecessor[startIndex] = endIndex
         end
     end
 
@@ -852,7 +857,7 @@ function MPTFencePreview.getSegmentWriteOrder(segments, fenceXml)
         local sx, sy, sz = M79Utils.parseVec3(segment.start)
         local ex, ey, ez = M79Utils.parseVec3(segment["end"])
         table.insert(sortedIndices, index)
-        if sx ~= nil and ex ~= nil then
+        if sx ~= nil and sy ~= nil and sz ~= nil and ex ~= nil and ey ~= nil and ez ~= nil then
             keyedPositions[index] = {sx, sz, sy, ex, ez, ey}
         end
     end
