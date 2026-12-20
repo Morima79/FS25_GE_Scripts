@@ -1050,37 +1050,23 @@ function ModPlaceableToolkit:runReadOnlyValidation()
         table.insert(result.issues, issue)
         result.errors = result.errors + 1
     end
+    local function reportAnchorMismatch(entry, side, current, expected)
+        table.insert(result.issues, {
+            severity = "warning",
+            code = "HUSBANDRY_FENCE_" .. string.upper(side) .. "_MISMATCH",
+            message = string.format(
+                "Husbandry fence %s differs from the configured building anchor: XML='%s', building='%s'",
+                side, tostring(current), tostring(expected)
+            ),
+            uniqueId = entry.uniqueId,
+            runtimeKey = entry.runtimeKey,
+            entry = entry
+        })
+        result.warnings = result.warnings + 1
+    end
     for _, repair in ipairs(husbandryFenceAnchorRepairs) do
-        if repair.startMismatch then
-            table.insert(result.issues, {
-                severity = "warning",
-                code = "HUSBANDRY_FENCE_START_MISMATCH",
-                message = string.format(
-                    "Husbandry fence start differs from the configured building anchor: XML='%s', building='%s'",
-                    tostring(repair.currentStart),
-                    tostring(repair.expectedStart)
-                ),
-                uniqueId = repair.entry.uniqueId,
-                runtimeKey = repair.entry.runtimeKey,
-                entry = repair.entry
-            })
-            result.warnings = result.warnings + 1
-        end
-        if repair.endMismatch then
-            table.insert(result.issues, {
-                severity = "warning",
-                code = "HUSBANDRY_FENCE_END_MISMATCH",
-                message = string.format(
-                    "Husbandry fence end differs from the configured building anchor: XML='%s', building='%s'",
-                    tostring(repair.currentEnd),
-                    tostring(repair.expectedEnd)
-                ),
-                uniqueId = repair.entry.uniqueId,
-                runtimeKey = repair.entry.runtimeKey,
-                entry = repair.entry
-            })
-            result.warnings = result.warnings + 1
-        end
+        if repair.startMismatch then reportAnchorMismatch(repair.entry, "start", repair.currentStart, repair.expectedStart) end
+        if repair.endMismatch then reportAnchorMismatch(repair.entry, "end", repair.currentEnd, repair.expectedEnd) end
     end
     self.validationResult = result
     for _, issue in ipairs(result.issues) do
@@ -3368,6 +3354,17 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     return true
 end
 
+local function savePendingEntryChanges(toolkit, entry, errorPrefix)
+    local changes = toolkit:collectUnsavedPreviewChanges(entry.runtimeKey)
+    if not needsPreviewSave(changes) then return true, nil end
+    local saved, result = toolkit:saveUnsavedPreviewChanges(changes, {suppressUIRefresh = true})
+    if not saved then
+        toolkit:setUIError(errorPrefix .. tostring(result))
+        return false
+    end
+    return true, result
+end
+
 local function resolveSelectedFenceEntry(toolkit, selectedNode)
     local pointRuntimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
     local entryRuntimeKey, auxiliary = MPTPreviewManager.splitFencePreviewRuntimeKey(pointRuntimeKey)
@@ -3435,15 +3432,9 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
         })
     end
 
-    local changes = self:collectUnsavedPreviewChanges(entry.runtimeKey)
-    if needsPreviewSave(changes) then
-        local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {
-            suppressUIRefresh = true
-        })
-        if not saved then
-            self:setUIError("Fence changes could not be saved before the structure edit: " .. tostring(saveResult))
-            return false
-        end
+    local saveOk, saveResult = savePendingEntryChanges(self, entry, "Fence changes could not be saved before the structure edit: ")
+    if not saveOk then return false end
+    if saveResult ~= nil then
         local target = saveResult.fenceEditTarget
         if target == nil then
             self:setUIError("Fence was saved, but the selected element changed; select it again before editing")
@@ -3657,15 +3648,9 @@ function ModPlaceableToolkit:insertNewFenceSeriesFromUI()
         return false
     end
     local uniqueId = entry.uniqueId
-    local changes = self:collectUnsavedPreviewChanges(entry.runtimeKey)
-    if needsPreviewSave(changes) then
-        local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {
-            suppressUIRefresh = true
-        })
-        if not saved then
-            self:setUIError("Fence changes could not be saved before inserting a section: " .. tostring(saveResult))
-            return false
-        end
+    local saveOk, saveResult = savePendingEntryChanges(self, entry, "Fence changes could not be saved before inserting a section: ")
+    if not saveOk then return false end
+    if saveResult ~= nil then
         local merges = saveResult.fencePlaceableMerges or {}
         for _, merge in ipairs(merges) do
             if merge.sourceUniqueId == uniqueId then
@@ -3772,15 +3757,9 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
         self:setUIError("Selected fence section is incomplete or ambiguous and cannot be reversed safely")
         return false
     end
-    local changes = self:collectUnsavedPreviewChanges(entry.runtimeKey)
-    if needsPreviewSave(changes) then
-        local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {
-            suppressUIRefresh = true
-        })
-        if not saved then
-            self:setUIError("Fence changes could not be saved before reversing the section: " .. tostring(saveResult))
-            return false
-        end
+    local saveOk, saveResult = savePendingEntryChanges(self, entry, "Fence changes could not be saved before reversing the section: ")
+    if not saveOk then return false end
+    if saveResult ~= nil then
         local target = saveResult.fenceEditTarget
         if target == nil or target.series == nil or target.series.valid == false then
             self:setUIError("Fence was saved, but the selected section changed; select it again before reversing")
@@ -4089,15 +4068,9 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
         self:setUIError("Select one editable non-gate fence control point first")
         return false
     end
-    local changes = self:collectUnsavedPreviewChanges(entry.runtimeKey)
-    if needsPreviewSave(changes) then
-        local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {
-            suppressUIRefresh = true
-        })
-        if not saved then
-            self:setUIError("Fence changes could not be saved before inserting a gate: " .. tostring(saveResult))
-            return false
-        end
+    local saveOk, saveResult = savePendingEntryChanges(self, entry, "Fence changes could not be saved before inserting a gate: ")
+    if not saveOk then return false end
+    if saveResult ~= nil then
         local target = saveResult.fenceEditTarget
         point = target ~= nil and target.point or nil
         selectedNode = point ~= nil and point.node or nil
@@ -4562,15 +4535,9 @@ function ModPlaceableToolkit:saveSelectedChangesFromUI()
         local placeableSaveSelection = capturePlaceableRootSaveSelection(self, entry, selectedNode)
         local entryUniqueId = entry.uniqueId
         local entryRuntimeKey = entry.runtimeKey
-        local changes = self:collectUnsavedPreviewChanges(entry.runtimeKey)
-        if needsPreviewSave(changes) then
-            local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {
-                suppressUIRefresh = true
-            })
-            if not saved then
-                self:setUIError("Save selected stall changes failed: " .. tostring(saveResult))
-                return false
-            end
+        local saveOk, saveResult = savePendingEntryChanges(self, entry, "Save selected stall changes failed: ")
+        if not saveOk then return false end
+        if saveResult ~= nil then
             self:setUIStatus(string.format(
                 "Saved selected stall: %d placeable transform(s), %d metadata set(s), %d fence point(s)",
                 saveResult.transforms or 0,

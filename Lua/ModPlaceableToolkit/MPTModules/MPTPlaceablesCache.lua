@@ -99,17 +99,18 @@ local function readEntry(xmlFile, key, index)
         })
     end
 
-    local boughtWithFarmlandOverwrite = xmlFile:getBool(key .. "#boughtWithFarmlandOverwrite")
-    local boughtWithFarmlandOverwriteExists = xmlFile:hasProperty(key .. "#boughtWithFarmlandOverwrite")
-    local canBeDeletedOverwrite = xmlFile:getBool(key .. "#canBeDeletedOverwrite")
-    local canBeDeletedOverwriteExists = xmlFile:hasProperty(key .. "#canBeDeletedOverwrite")
-    local farmId = xmlFile:getInt(key .. "#farmId")
-    local displayName = xmlFile:getString(key .. "#name")
-    local nameL10nKey = xmlFile:getString(key .. "#nameL10nKey")
-    local customImageFilename = xmlFile:getString(key .. ".customImage#filename")
-    local customImageElementExists = xmlFile:hasProperty(key .. ".customImage")
-
-    return {
+    local metadata = {
+        boughtWithFarmlandOverwrite = xmlFile:getBool(key .. "#boughtWithFarmlandOverwrite"),
+        boughtWithFarmlandOverwriteExists = xmlFile:hasProperty(key .. "#boughtWithFarmlandOverwrite"),
+        canBeDeletedOverwrite = xmlFile:getBool(key .. "#canBeDeletedOverwrite"),
+        canBeDeletedOverwriteExists = xmlFile:hasProperty(key .. "#canBeDeletedOverwrite"),
+        farmId = xmlFile:getInt(key .. "#farmId"),
+        displayName = xmlFile:getString(key .. "#name"),
+        nameL10nKey = xmlFile:getString(key .. "#nameL10nKey"),
+        customImageFilename = xmlFile:getString(key .. ".customImage#filename"),
+        customImageElementExists = xmlFile:hasProperty(key .. ".customImage")
+    }
+    local entry = {
         index = index,
         key = key,
         runtimeKey = string.format("placeable:%d", index),
@@ -120,26 +121,7 @@ local function readEntry(xmlFile, key, index)
         rotation = xmlFile:getString(key .. "#rotation"),
         isPreplaced = xmlFile:getBool(key .. "#isPreplaced", false),
         sourceType = classifySource(filename, modName),
-        boughtWithFarmlandOverwrite = boughtWithFarmlandOverwrite,
-        boughtWithFarmlandOverwriteExists = boughtWithFarmlandOverwriteExists,
-        canBeDeletedOverwrite = canBeDeletedOverwrite,
-        canBeDeletedOverwriteExists = canBeDeletedOverwriteExists,
-        farmId = farmId,
-        displayName = displayName,
-        nameL10nKey = nameL10nKey,
-        customImageFilename = customImageFilename,
-        customImageElementExists = customImageElementExists,
-        xmlMetadata = {
-            boughtWithFarmlandOverwrite = boughtWithFarmlandOverwrite,
-            boughtWithFarmlandOverwriteExists = boughtWithFarmlandOverwriteExists,
-            canBeDeletedOverwrite = canBeDeletedOverwrite,
-            canBeDeletedOverwriteExists = canBeDeletedOverwriteExists,
-            farmId = farmId,
-            displayName = displayName,
-            nameL10nKey = nameL10nKey,
-            customImageFilename = customImageFilename,
-            customImageElementExists = customImageElementExists
-        },
+        xmlMetadata = metadata,
         isFence = #fenceSegments > 0,
         fenceSegments = fenceSegments,
         hasHusbandryFence = #husbandryFenceSegments > 0,
@@ -163,6 +145,9 @@ local function readEntry(xmlFile, key, index)
             transformChanged = false
         }
     }
+    -- Keep editable values separate from the XML baseline, including explicit false.
+    for field, value in pairs(metadata) do entry[field] = value end
+    return entry
 end
 
 function MPTPlaceablesCache.load(filename, options)
