@@ -444,11 +444,23 @@ function MPTPreviewManager.deletePreviewNodesByRuntimeKey(runtimeKey)
         return false, "Missing preview runtime key"
     end
 
+    return MPTPreviewManager.deletePreviewNodesByRuntimeKeys({runtimeKey})
+end
+
+function MPTPreviewManager.deletePreviewNodesByRuntimeKeys(runtimeKeys)
+    local wanted = {}
+    for _, key in ipairs(runtimeKeys) do
+        if string.isNilOrWhitespace(key) then return false, "Missing preview runtime key" end
+        wanted[key] = true
+    end
+    if next(wanted) == nil then return true, 0 end
     local nodes = {}
-    local auxiliaryPrefix = runtimeKey .. ":"
     MPTPreviewManager.iteratePreviewNodes(function(node)
-        local nodeRuntimeKey = MPTPreviewManager.getPreviewAttribute(node, "runtimeKey")
-        if nodeRuntimeKey == runtimeKey or string.startsWith(nodeRuntimeKey or "", auxiliaryPrefix) then
+        local key = MPTPreviewManager.getPreviewAttribute(node, "runtimeKey")
+        while key ~= nil and not wanted[key] do
+            key = key:match("^(.*):[^:]*$")
+        end
+        if key ~= nil then
             table.insert(nodes, node)
         end
     end)

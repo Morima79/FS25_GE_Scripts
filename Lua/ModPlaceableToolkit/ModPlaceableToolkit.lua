@@ -2874,34 +2874,37 @@ end
 local function finalizeFencePlaceableMerges(toolkit, merges, backupFilename)
     if #(merges or {}) == 0 then return true, nil end
     resetPreviewSelection(toolkit)
+    local keys = {}
     for _, merge in ipairs(merges) do
-        for _, runtimeKey in ipairs({merge.targetRuntimeKey, merge.sourceRuntimeKey}) do
-            local deleted, deleteError = MPTPreviewManager.deletePreviewNodesByRuntimeKey(runtimeKey)
-            if not deleted then
-                local restored, restoreError = MPTXmlTransaction.restoreBackup(backupFilename, toolkit.settings.placeablesConfigFilename)
-                local reloadOk, reloadError = reloadFencePlaceableMergePreviews(toolkit, merges, true)
-                return false, restored and string.format(
-                    "Fence preview deletion failed; map XML was restored: %s%s",
-                    tostring(deleteError),
-                    reloadOk and "" or "; preview restore failed: " .. tostring(reloadError)
-                ) or string.format(
-                    "Fence preview deletion failed and XML rollback failed: %s; rollback: %s",
-                    tostring(deleteError),
-                    tostring(restoreError)
-                )
-            end
-        end
+        table.insert(keys, merge.targetRuntimeKey or "")
+        table.insert(keys, merge.sourceRuntimeKey or "")
+    end
+    local deleted, deleteError = MPTPreviewManager.deletePreviewNodesByRuntimeKeys(keys)
+    if not deleted then
+        local restored, restoreError = MPTXmlTransaction.restoreBackup(backupFilename, toolkit.settings.placeablesConfigFilename)
+        local reloadOk, reloadError = reloadFencePlaceableMergePreviews(toolkit, merges, true)
+        return false, restored and string.format(
+            "Fence preview deletion failed; map XML was restored: %s%s",
+            tostring(deleteError),
+            reloadOk and "" or "; preview restore failed: " .. tostring(reloadError)
+        ) or string.format(
+            "Fence preview deletion failed and XML rollback failed: %s; rollback: %s",
+            tostring(deleteError),
+            tostring(restoreError)
+        )
     end
 
     local refreshed, refreshError = reloadFencePlaceableMergePreviews(toolkit, merges, false)
     if refreshed then return true, nil end
 
+    local rollbackKeys = {}
     for _, merge in ipairs(merges) do
         local targetEntry = toolkit.placeablesByUniqueId ~= nil and toolkit.placeablesByUniqueId[merge.targetUniqueId] or nil
         if targetEntry ~= nil then
-            MPTPreviewManager.deletePreviewNodesByRuntimeKey(targetEntry.runtimeKey)
+            table.insert(rollbackKeys, targetEntry.runtimeKey)
         end
     end
+    MPTPreviewManager.deletePreviewNodesByRuntimeKeys(rollbackKeys)
     local restored, restoreError = MPTXmlTransaction.restoreBackup(backupFilename, toolkit.settings.placeablesConfigFilename)
     local restoredPreviews, restoredPreviewError = false, nil
     if restored then
@@ -4266,6 +4269,7 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
 end
 
 local function prepareFencePointGroups(toolkit, groups)
+    local ambiguousPoints = {}
     local preparedGroups = {}
     for _, group in ipairs(groups or {}) do
         local pendingPoints = group.points or MPTFencePreview.getPendingXmlPoints(group.entry, group.auxiliary)
@@ -4273,21 +4277,16 @@ local function prepareFencePointGroups(toolkit, groups)
             local closesTemporaryOpen = not group.auxiliary
                 and group.entry.fenceOpenedSeriesBreaks ~= nil
                 and next(group.entry.fenceOpenedSeriesBreaks) ~= nil
-            local joinedSeriesCount, ambiguousJoinCount = MPTFencePreview.preparePendingSeriesJoins(
+            local joinedSeriesCount = MPTFencePreview.preparePendingSeriesJoins(
                 group.entry,
                 group.auxiliary,
-                pendingPoints
+                pendingPoints,
+                ambiguousPoints
             )
             if joinedSeriesCount > 0 then
                 print(string.format(
                     "[MPT] Joined %d moved fence-series connection(s) with 0.500 m horizontal tolerance",
                     joinedSeriesCount
-                ))
-            end
-            if ambiguousJoinCount > 0 then
-                printWarning(string.format(
-                    "[MPT] Skipped automatic fence-series join for %d ambiguous moved boundary/boundaries within 0.500 m horizontally",
-                    ambiguousJoinCount
                 ))
             end
             local adjacentGateFills, adjacentGateFillError, adjacentGateRemovals = MPTFencePreview.preparePendingAdjacentGateFills(
@@ -4327,9 +4326,10 @@ local function prepareFencePointGroups(toolkit, groups)
             })
         end
     end
-    local fencePlaceableMerges, ambiguousPlaceableJoinCount = MPTFencePreview.preparePendingFencePlaceableJoins(
+    local fencePlaceableMerges = MPTFencePreview.preparePendingFencePlaceableJoins(
         toolkit,
-        preparedGroups
+        preparedGroups,
+        ambiguousPoints
     )
     if #fencePlaceableMerges > 0 then
         print(string.format(
@@ -4337,12 +4337,8 @@ local function prepareFencePointGroups(toolkit, groups)
             #fencePlaceableMerges
         ))
     end
-    if ambiguousPlaceableJoinCount > 0 then
-        printWarning(string.format(
-            "[MPT] Skipped automatic fence-placeable merge for %d ambiguous moved boundary/boundaries within 0.500 m horizontally",
-            ambiguousPlaceableJoinCount
-        ))
-    end
+    local warning = MPTFencePreview.joinWarning(ambiguousPoints)
+    if warning then printWarning("[MPT] " .. warning) end
 
     local totalPoints = 0
     for _, group in ipairs(preparedGroups) do

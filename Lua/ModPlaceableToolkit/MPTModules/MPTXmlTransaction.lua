@@ -82,7 +82,7 @@ function MPTXmlTransaction.copyXmlElement(sourceId, sourcePath, targetId, target
     end
 end
 
-function MPTXmlTransaction.readElementSnapshot(xmlId, path, options, isRoot)
+function MPTXmlTransaction.readElementSnapshot(xmlId, path, options, isRoot, placeableSnapshots)
     options = options or {}
     local parts = {"element", encode(getXMLString(xmlId, path))}
     local attributes = {}
@@ -105,8 +105,13 @@ function MPTXmlTransaction.readElementSnapshot(xmlId, path, options, isRoot)
     table.insert(parts, tostring(numChildren))
     for index = 0, numChildren - 1 do
         local childPath = path .. ".*(" .. index .. ")"
-        table.insert(parts, encode(getXMLElementName(xmlId, childPath)))
-        table.insert(parts, MPTXmlTransaction.readElementSnapshot(xmlId, childPath, options, false))
+        local name = getXMLElementName(xmlId, childPath)
+        local snapshot = MPTXmlTransaction.readElementSnapshot(xmlId, childPath, options, false)
+        table.insert(parts, encode(name))
+        table.insert(parts, snapshot)
+        if placeableSnapshots ~= nil and name == "placeable" then
+            table.insert(placeableSnapshots, snapshot)
+        end
     end
     return table.concat(parts, "|")
 end
@@ -259,9 +264,10 @@ local function readOpenPlaceablesState(xmlId, filename, options)
         if not hasXMLProperty(xmlId, "placeables") then
             error("XML root 'placeables' is missing")
         end
+        local snapshots = {}
         local result = {
             filename = filename,
-            snapshot = MPTXmlTransaction.readElementSnapshot(xmlId, "placeables"),
+            snapshot = MPTXmlTransaction.readElementSnapshot(xmlId, "placeables", nil, false, snapshots),
             entries = {},
             entriesByUniqueId = {},
             missingUniqueIds = {},
@@ -289,7 +295,7 @@ local function readOpenPlaceablesState(xmlId, filename, options)
                 nameL10nKey = getXMLString(xmlId, key .. "#nameL10nKey"),
                 customImageFilename = getXMLString(xmlId, key .. ".customImage#filename"),
                 customImageElementExists = hasXMLProperty(xmlId, key .. ".customImage"),
-                snapshot = MPTXmlTransaction.readElementSnapshot(xmlId, key)
+                snapshot = assert(snapshots[index + 1], "Missing placeable snapshot")
             }
             if options.entrySnapshotOptions ~= nil then
                 entry.alternateSnapshot = MPTXmlTransaction.readElementSnapshot(

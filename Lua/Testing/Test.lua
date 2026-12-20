@@ -3536,11 +3536,26 @@ local function saveIndexedMerge(toolkit)
     local x, y, z = getWorldTranslation(boundary.node)
     setWorldTranslation(boundary.node, x + 0.35, y, z)
     local refresh, calls = toolkit.refreshPreviewNodeIndex, 0
+    local iterate, scans = MPTPreviewManager.iteratePreviewNodes, 0
+    local remove = MPTPreviewManager.deletePreviewNodesByRuntimeKeys
+    MPTPreviewManager.deletePreviewNodesByRuntimeKeys = function(keys)
+        MPTPreviewManager.iteratePreviewNodes = function(...)
+            scans = scans + 1
+            return iterate(...)
+        end
+        local ok, result = remove(keys)
+        MPTPreviewManager.iteratePreviewNodes = iterate
+        return ok, result
+    end
     toolkit.refreshPreviewNodeIndex = function(...)
         calls = calls + 1
         return refresh(...)
     end
-    assertTrue(toolkit:syncAllFromUI(), tostring(toolkit.lastUIStatus))
+    local ok, saved = pcall(toolkit.syncAllFromUI, toolkit)
+    MPTPreviewManager.iteratePreviewNodes = iterate
+    MPTPreviewManager.deletePreviewNodesByRuntimeKeys = remove
+    assertTrue(ok and saved, tostring(ok and toolkit.lastUIStatus or saved))
+    assertEqual(scans, 1, "Merge should delete both previews in a single scan")
     assertEqual(calls, 1, "Merge should reindex surviving previews once")
     assertTrue(toolkit.previewNodesByUniqueId.mptMergedSource == nil, "Removed preview still indexed")
     for _, uid in ipairs({"mptRetainedFence", "mptUnrelatedFence"}) do
@@ -3689,6 +3704,15 @@ function MPTTest:testFenceDefinitionCache()
             {id = "panel", start = "-2 0 0", ["end"] = "0 0 0"},
             {id = "panel", start = "10 0 0", ["end"] = "12 0 0"}
         }
+        local editable = {
+            {id = "panel", start = "0 0 0", ["end"] = "1 0 0"},
+            {id = "panel", start = "2 0 0", ["end"] = "3 0 0"}
+        }
+        assertEqual(MPTFencePreview.getSegmentWriteOrder(editable)[1], 1, "Wrong initial coordinate order")
+        editable[1].start = "4 0 0"
+        assertEqual(MPTFencePreview.getSegmentWriteOrder(editable)[1], 2, "Cached start survived a move")
+        editable[1]["end"] = "2 0 0"
+        assertEqual(MPTFencePreview.getSegmentWriteOrder(editable)[1], 1, "Cached end blocked a directed link")
         local function order()
             return table.concat(MPTFencePreview.getSegmentWriteOrder(segments, filename), ",")
         end

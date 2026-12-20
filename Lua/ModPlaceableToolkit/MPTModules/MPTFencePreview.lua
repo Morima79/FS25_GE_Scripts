@@ -846,6 +846,27 @@ local function pointLiesOnCarrier(px, py, pz, carrier)
     return topologyVectorsMatch(px, py, pz, sx + t * dx, sy + t * dy, sz + t * dz)
 end
 
+-- Keep raw coordinates separate from per-frame world transforms. Editing
+-- either XML string invalidates the entry, including in-place segment edits.
+local segmentCoordinates = setmetatable({}, {__mode = "k"})
+local function coordinatesFor(segment)
+    local cached = segmentCoordinates[segment]
+    if cached == nil or cached.start ~= segment.start or cached.finish ~= segment["end"] then
+        local sx, sy, sz = M79Utils.parseVec3(segment.start)
+        local ex, ey, ez = M79Utils.parseVec3(segment["end"])
+        cached = {start = segment.start, finish = segment["end"],
+            sx = sx, sy = sy, sz = sz, ex = ex, ey = ey, ez = ez}
+        segmentCoordinates[segment] = cached
+    end
+    return cached
+end
+
+local function getSegmentEndpoints(segment)
+    local c = coordinatesFor(segment)
+    if c.sx == nil or c.sy == nil or c.sz == nil or c.ex == nil or c.ey == nil or c.ez == nil then return nil end
+    return c
+end
+
 local function getIsolatedGateSegments(segments, fenceData)
     local gateIndices = {}
     for index in ipairs(segments) do
@@ -856,8 +877,9 @@ local function getIsolatedGateSegments(segments, fenceData)
     local gates, carriers = {}, {}
     local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
     for index, segment in ipairs(segments) do
-        local sx, sy, sz = M79Utils.parseVec3(segment.start)
-        local ex, ey, ez = M79Utils.parseVec3(segment["end"])
+        local c = coordinatesFor(segment)
+        local sx, sy, sz = c.sx, c.sy, c.sz
+        local ex, ey, ez = c.ex, c.ey, c.ez
         if sx ~= nil and sy ~= nil and sz ~= nil and ex ~= nil and ey ~= nil and ez ~= nil then
             local bounds = {
                 index = index, sx = sx, sy = sy, sz = sz, ex = ex, ey = ey, ez = ez,
@@ -924,7 +946,8 @@ local function getDirectedSegmentLinks(segments, fenceData)
     local startsByCell = {}
     for index, segment in ipairs(segments) do
         if not isolatedGateSegments[index] then
-            local x, y, z = M79Utils.parseVec3(segment.start)
+            local c = coordinatesFor(segment)
+            local x, y, z = c.sx, c.sy, c.sz
             if y ~= nil then
                 indexHorizontalPoint(startsByCell, x, z, TOPOLOGY_TOLERANCE, {index = index, x = x, y = y, z = z})
             end
@@ -940,7 +963,8 @@ local function getDirectedSegmentLinks(segments, fenceData)
     end
     for endIndex, segment in ipairs(segments) do
         if not isolatedGateSegments[endIndex] then
-            local x, y, z = M79Utils.parseVec3(segment["end"])
+            local c = coordinatesFor(segment)
+            local x, y, z = c.ex, c.ey, c.ez
             if y ~= nil then
                 visitNearbyPoints(startsByCell, x, z, TOPOLOGY_TOLERANCE, function(candidate)
                     if candidate.index ~= endIndex
@@ -971,8 +995,9 @@ end
 function MPTFencePreview.getSegmentWriteOrder(segments, fenceXml)
     local keyedPositions, sortedIndices = {}, {}
     for index, segment in ipairs(segments) do
-        local sx, sy, sz = M79Utils.parseVec3(segment.start)
-        local ex, ey, ez = M79Utils.parseVec3(segment["end"])
+        local c = coordinatesFor(segment)
+        local sx, sy, sz = c.sx, c.sy, c.sz
+        local ex, ey, ez = c.ex, c.ey, c.ez
         table.insert(sortedIndices, index)
         if sx ~= nil and sy ~= nil and sz ~= nil and ex ~= nil and ey ~= nil and ez ~= nil then
             keyedPositions[index] = {sx, sz, sy, ex, ez, ey}
@@ -1083,7 +1108,7 @@ local function buildControlPoints(segments, fenceData, runtimeKey, options)
         for _, segmentIndex in ipairs(segmentIndices) do
             table.insert(keyParts, tostring(segmentIndex))
             local segment = segments[segmentIndex]
-            if M79Utils.parseVec3(segment.start) == nil or M79Utils.parseVec3(segment["end"]) == nil then
+            if coordinatesFor(segment).sx == nil or coordinatesFor(segment).ex == nil then
                 seriesValid = false
             end
         end
@@ -1144,14 +1169,14 @@ local function buildControlPoints(segments, fenceData, runtimeKey, options)
                         previousIndex, segmentIndex, editable, segmentIsGate or previousIsGate)
                 end
             elseif position == 1 then
-                local valid = M79Utils.parseVec3(segment.start) ~= nil
+                local valid = coordinatesFor(segment).sx ~= nil
                 local editable = valid and data ~= nil
                     and (segmentIsGate and allowGatePoints or not segmentIsGate and allowOpenEnds)
                 addPoint(seriesEntry, editable and "start" or "locked", segment.start,
                     nil, segmentIndex, editable, segmentIsGate)
             end
             if successor[segmentIndex] == nil or segmentSeries[successor[segmentIndex]] ~= seriesEntry then
-                local valid = M79Utils.parseVec3(segment["end"]) ~= nil
+                local valid = coordinatesFor(segment).ex ~= nil
                 local editable = valid and data ~= nil
                     and (segmentIsGate and allowGatePoints or not segmentIsGate and allowOpenEnds)
                 addPoint(seriesEntry, editable and "end" or "locked", segment["end"],
@@ -1415,13 +1440,6 @@ local function applyFencePlaceableJoinPosition(record, position, pendingGroupsBy
     return true
 end
 
-local function getSegmentEndpoints(segment)
-    local sx, sy, sz = M79Utils.parseVec3(segment.start)
-    local ex, ey, ez = M79Utils.parseVec3(segment["end"])
-    if sx == nil or ex == nil then return nil end
-    return {sx = sx, sy = sy, sz = sz, ex = ex, ey = ey, ez = ez}
-end
-
 local OVERLAP_DISTANCE_SQUARED = 0.0001
 
 local function findOverlapSpan(first, second, minimumLength)
@@ -1503,7 +1521,15 @@ local function createBoundaryIndex(tolerance)
     return add, candidatesFor
 end
 
-function MPTFencePreview.preparePendingFencePlaceableJoins(toolkit, groups)
+function MPTFencePreview.joinWarning(ambiguousPoints)
+    local count = 0
+    for _ in pairs(ambiguousPoints) do count = count + 1 end
+    if count == 0 then return nil end
+    return string.format("Skipped automatic joining at %d ambiguous moved fence boundary point(s) within %.3f m horizontally",
+        count, SERIES_JOIN_TOLERANCE)
+end
+
+function MPTFencePreview.preparePendingFencePlaceableJoins(toolkit, groups, ambiguousPoints)
     if toolkit == nil then return {}, 0 end
 
     local pendingGroupsByEntry = {}
@@ -1569,15 +1595,17 @@ function MPTFencePreview.preparePendingFencePlaceableJoins(toolkit, groups)
                     and not gateOverlapsPlaceable(endRecord, startRecord.entry)
                     and not gateOverlapsPlaceable(startRecord, endRecord.entry) then
                     processedEnds[endRecord.point] = true
-                    table.insert(contacts, {finish = endRecord, start = startRecord})
+                    table.insert(contacts, {finish = endRecord, start = startRecord, moved = point})
                     contactCounts[endRecord.entry] = (contactCounts[endRecord.entry] or 0) + 1
                     contactCounts[startRecord.entry] = (contactCounts[startRecord.entry] or 0) + 1
                 end
             else
                 ambiguousCount = ambiguousCount + 1
+                if ambiguousPoints then ambiguousPoints[point] = true end
             end
         elseif #candidates > 1 then
             ambiguousCount = ambiguousCount + 1
+            if ambiguousPoints then ambiguousPoints[point] = true end
         end
     end
 
@@ -1587,6 +1615,7 @@ function MPTFencePreview.preparePendingFencePlaceableJoins(toolkit, groups)
         local endRecord, startRecord = contact.finish, contact.start
         if contactCounts[endRecord.entry] > 1 or contactCounts[startRecord.entry] > 1 then
             ambiguousCount = ambiguousCount + 1
+            if ambiguousPoints then ambiguousPoints[contact.moved] = true end
         else
             local snappedRecord = movedByPoint[endRecord.point] and endRecord
                 or movedByPoint[startRecord.point] and startRecord
@@ -1654,7 +1683,7 @@ function MPTFencePreview.findSeriesJoinCandidate(points, point, tolerance)
     return candidate, nil
 end
 
-local function resolveMovedSeriesJoins(points, movedPoints, tolerance, allowedPoints)
+local function resolveMovedSeriesJoins(points, movedPoints, tolerance, allowedPoints, ambiguousPoints)
     tolerance = tonumber(tolerance) or SERIES_JOIN_TOLERANCE
     if tolerance <= 0 then return {}, 0, 0 end
 
@@ -1701,9 +1730,11 @@ local function resolveMovedSeriesJoins(points, movedPoints, tolerance, allowedPo
                     end
                 else
                     ambiguousCount = ambiguousCount + 1
+                    if ambiguousPoints then ambiguousPoints[point] = true end
                 end
             elseif #candidates > 1 then
                 ambiguousCount = ambiguousCount + 1
+                if ambiguousPoints then ambiguousPoints[point] = true end
             end
         end
     end
@@ -1712,7 +1743,7 @@ end
 
 MPTFencePreview.resolveMovedSeriesJoins = resolveMovedSeriesJoins
 
-function MPTFencePreview.preparePendingSeriesJoins(entry, auxiliary, pendingPoints)
+function MPTFencePreview.preparePendingSeriesJoins(entry, auxiliary, pendingPoints, ambiguousPoints)
     if entry == nil or auxiliary then return 0, 0 end
     local points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
     local segments = auxiliary and entry.husbandryFenceSegments or entry.fenceSegments
@@ -1736,7 +1767,8 @@ function MPTFencePreview.preparePendingSeriesJoins(entry, auxiliary, pendingPoin
         points,
         movedPoints,
         SERIES_JOIN_TOLERANCE,
-        allowedPoints
+        allowedPoints,
+        ambiguousPoints
     )
     local appliedPositions = {}
     local translatedGateNodes = {}
@@ -3093,9 +3125,9 @@ local function getDrawSegmentEndpoints(segment, wrapperTransform, seriesTransfor
     if endpoints == nil then return nil end
     local sx, sy, sz = transformDrawPosition(endpoints.sx, endpoints.sy, endpoints.sz, wrapperTransform)
     local ex, ey, ez = transformDrawPosition(endpoints.ex, endpoints.ey, endpoints.ez, wrapperTransform)
-    endpoints.sx, endpoints.sy, endpoints.sz = transformDrawPosition(sx, sy, sz, seriesTransform)
-    endpoints.ex, endpoints.ey, endpoints.ez = transformDrawPosition(ex, ey, ez, seriesTransform)
-    return endpoints
+    sx, sy, sz = transformDrawPosition(sx, sy, sz, seriesTransform)
+    ex, ey, ez = transformDrawPosition(ex, ey, ez, seriesTransform)
+    return {sx = sx, sy = sy, sz = sz, ex = ex, ey = ey, ez = ez}
 end
 
 local OVERLAP_COLORS = {
@@ -3750,23 +3782,19 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
     -- Apply the same bounded join decision during the automatic preview update
     -- that is used again during save. This makes the snap visible immediately
     -- without writing XML and keeps unrelated existing gaps untouched.
-    local previewJoinedCount, previewAmbiguousCount = MPTFencePreview.preparePendingSeriesJoins(
+    local ambiguousPoints = {}
+    local previewJoinedCount = MPTFencePreview.preparePendingSeriesJoins(
         entry,
         options.auxiliary,
-        previewJoinPoints
+        previewJoinPoints,
+        ambiguousPoints
     )
-    if previewAmbiguousCount > 0 then
-        table.insert(warnings, string.format(
-            "Skipped automatic preview snap for %d ambiguous moved boundary/boundaries within %.3f m horizontally",
-            previewAmbiguousCount,
-            SERIES_JOIN_TOLERANCE
-        ))
-    end
     local placeableJoinCount = 0
     if not options.deferPlaceableJoins then
-        local previewPlaceableMerges, previewPlaceableAmbiguousCount = MPTFencePreview.preparePendingFencePlaceableJoins(
+        local previewPlaceableMerges = MPTFencePreview.preparePendingFencePlaceableJoins(
             toolkit,
-            {{entry = entry, auxiliary = options.auxiliary, points = previewJoinPoints}}
+            {{entry = entry, auxiliary = options.auxiliary, points = previewJoinPoints}},
+            ambiguousPoints
         )
         if #previewPlaceableMerges > 0 then
             table.insert(warnings, string.format(
@@ -3774,13 +3802,8 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
                 #previewPlaceableMerges
             ))
         end
-        if previewPlaceableAmbiguousCount > 0 then
-            table.insert(warnings, string.format(
-                "Skipped automatic fence-placeable snap for %d ambiguous moved boundary/boundaries within %.3f m horizontally",
-                previewPlaceableAmbiguousCount,
-                SERIES_JOIN_TOLERANCE
-            ))
-        end
+        local warning = MPTFencePreview.joinWarning(ambiguousPoints)
+        if warning then table.insert(warnings, warning) end
         placeableJoinCount = #previewPlaceableMerges
     end
     local adjacentGateFills, adjacentGateFillError, adjacentGateRemovals = MPTFencePreview.preparePendingAdjacentGateFills(
