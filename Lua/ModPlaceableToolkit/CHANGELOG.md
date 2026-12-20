@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Preplaced verification checks metadata and unaffected entries in the same saved XML document.
 - **Changed:** Conversion, deletion, metadata, new entries and missing IDs write directly to the document verified after backup.
 - **Changed:** Savegame import normalizes only missing entries and copies from the XML handles checked after backup.
 - **Changed:** Savegame import, deletion and external gate insertion share dependency error handling after XML changes.
@@ -54,6 +55,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Die Nachprüfung vorplatzierter Objekte kontrolliert Metadaten und unveränderte Einträge in derselben gespeicherten XML-Datei.
 - **Changed:** Umwandlung, Löschen, Metadaten, neue Einträge und fehlende IDs nutzen zum Schreiben direkt das nach der Sicherung geprüfte Dokument.
 - **Changed:** Der Spielstandimport bereitet nur fehlende Einträge auf und verwendet die nach der Sicherung geprüften XML-Dateien direkt zum Kopieren.
 - **Changed:** Spielstandimport, Löschen und das Einfügen externer Tore behandeln Fehler beim Aktualisieren der Abhängigkeiten einheitlich.

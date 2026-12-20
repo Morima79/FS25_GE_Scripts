@@ -740,17 +740,31 @@ local function getUniqueStateEntry(state, uniqueId)
     return matches[1], nil
 end
 
+local function verifyPreplacedState(filename, handleName, verify)
+    local xmlFile = XMLFile.load(handleName, filename)
+    if xmlFile == nil then return false, "Could not verify saved preplaced entries" end
+    local state, err = MPTXmlTransaction.readOpenPlaceablesState(xmlFile.handle, filename)
+    if state == nil then
+        xmlFile:delete()
+        return false, err
+    end
+    local ok, valid, result = pcall(verify, state, xmlFile)
+    xmlFile:delete()
+    if not ok then return false, tostring(valid) end
+    return valid, result
+end
+
 function MPTXmlTransaction.savePreplacedMetadata(toolkit, filename, entry, values)
-    local function readAndValidate(handleName)
-        local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, handleName)
-        if state == nil then return false, stateError end
+    local function validate(state)
         local current, currentError = getUniqueStateEntry(state, entry.uniqueId)
         if current == nil then return false, currentError end
         if not current.isPreplaced then return false, "Selected XML entry is not marked as preplaced" end
         return true, {state = state, entry = current}
     end
 
-    local currentOk, current = readAndValidate("mptPreplacedMetadataBefore")
+    local initial, initialError = MPTXmlTransaction.readPlaceablesState(filename, "mptPreplacedMetadataBefore")
+    if initial == nil then return false, initialError end
+    local currentOk, current = validate(initial)
     if not currentOk then return false, current end
     if not MPTPlaceableMetadata.valuesDifferFromEntry(current.entry, values) then
         return true, {changed = false, backupFilename = nil}
@@ -777,27 +791,26 @@ function MPTXmlTransaction.savePreplacedMetadata(toolkit, filename, entry, value
         end,
         writeErrorPrefix = "Could not save preplaced metadata: ",
         verify = function(beforeState)
-            local valid, final = readAndValidate("mptPreplacedMetadataAfter")
-            if not valid then return false, final end
-            if final.entry.position ~= beforeState.entry.position or final.entry.rotation ~= beforeState.entry.rotation then
-                return false, "Preplaced position or rotation changed unexpectedly"
-            end
-            local verifyFile = XMLFile.load("mptPreplacedMetadataValuesAfter", filename)
-            if verifyFile == nil then return false, "Could not verify saved preplaced metadata" end
-            local metadataOk, metadataField = MPTPlaceableMetadata.matchesXmlValues(verifyFile, final.entry.key, values)
-            verifyFile:delete()
-            if not metadataOk then
-                return false, tostring(metadataField) .. " could not be verified"
-            end
-            if #final.state.entries ~= #beforeState.state.entries then
-                return false, "Preplaced metadata update changed the placeable count"
-            end
-            for index, beforeEntry in ipairs(beforeState.state.entries) do
-                if beforeEntry.uniqueId ~= entry.uniqueId and final.state.entries[index].snapshot ~= beforeEntry.snapshot then
-                    return false, string.format("Preplaced metadata update changed placeable %d", index - 1)
+            return verifyPreplacedState(filename, "mptPreplacedMetadataAfter", function(state, verifyFile)
+                local valid, final = validate(state)
+                if not valid then return false, final end
+                if final.entry.position ~= beforeState.entry.position or final.entry.rotation ~= beforeState.entry.rotation then
+                    return false, "Preplaced position or rotation changed unexpectedly"
                 end
-            end
-            return true, final
+                local metadataOk, metadataField = MPTPlaceableMetadata.matchesXmlValues(verifyFile, final.entry.key, values)
+                if not metadataOk then
+                    return false, tostring(metadataField) .. " could not be verified"
+                end
+                if #final.state.entries ~= #beforeState.state.entries then
+                    return false, "Preplaced metadata update changed the placeable count"
+                end
+                for index, beforeEntry in ipairs(beforeState.state.entries) do
+                    if beforeEntry.uniqueId ~= entry.uniqueId and final.state.entries[index].snapshot ~= beforeEntry.snapshot then
+                        return false, string.format("Preplaced metadata update changed placeable %d", index - 1)
+                    end
+                end
+                return true, final
+            end)
         end
     })
     if not transactionOk then return false, transaction end
@@ -942,48 +955,42 @@ function MPTXmlTransaction.appendPreplacedEntries(toolkit, filename, entries)
             return true, #requests
         end,
         verify = function(beforeState)
-            local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, "mptAppendPreplacedResult")
-            if state == nil then return false, stateError end
-            if #state.entries ~= beforeCount + #requests then return false, "Preplaced append changed the placeable count unexpectedly" end
-            for index, beforeEntry in ipairs(beforeState.entries) do
-                if state.entries[index] == nil or state.entries[index].snapshot ~= beforeEntry.snapshot then
-                    return false, string.format("Preplaced append changed placeable %d", index - 1)
-                end
-            end
-            local verifyFile = XMLFile.load("mptAppendPreplacedValuesResult", filename)
-            if verifyFile == nil then return false, "Could not verify appended preplaced metadata" end
-            for _, request in ipairs(requests) do
-                local entryValue, entryError = getUniqueStateEntry(state, request.uniqueId)
-                if entryValue == nil then
-                    verifyFile:delete()
-                    return false, entryError
-                end
-                if not entryValue.isPreplaced
-                    or entryValue.modName ~= nil
-                    or entryValue.filename ~= nil
-                    or entryValue.position ~= nil
-                    or entryValue.rotation ~= nil then
-                    verifyFile:delete()
-                    return false, "Preplaced append entry could not be verified: " .. tostring(request.uniqueId)
-                end
-                if request.values ~= nil then
-                    local metadataOk, metadataField = MPTPlaceableMetadata.matchesXmlValues(
-                        verifyFile,
-                        entryValue.key,
-                        request.values
-                    )
-                    if not metadataOk then
-                        verifyFile:delete()
-                        return false, string.format(
-                            "Preplaced append metadata could not be verified for %s: %s",
-                            tostring(request.uniqueId),
-                            tostring(metadataField)
-                        )
+            return verifyPreplacedState(filename, "mptAppendPreplacedResult", function(state, verifyFile)
+                if #state.entries ~= beforeCount + #requests then return false, "Preplaced append changed the placeable count unexpectedly" end
+                for index, beforeEntry in ipairs(beforeState.entries) do
+                    if state.entries[index] == nil or state.entries[index].snapshot ~= beforeEntry.snapshot then
+                        return false, string.format("Preplaced append changed placeable %d", index - 1)
                     end
                 end
-            end
-            verifyFile:delete()
-            return true, state
+                for _, request in ipairs(requests) do
+                    local entryValue, entryError = getUniqueStateEntry(state, request.uniqueId)
+                    if entryValue == nil then
+                        return false, entryError
+                    end
+                    if not entryValue.isPreplaced
+                        or entryValue.modName ~= nil
+                        or entryValue.filename ~= nil
+                        or entryValue.position ~= nil
+                        or entryValue.rotation ~= nil then
+                        return false, "Preplaced append entry could not be verified: " .. tostring(request.uniqueId)
+                    end
+                    if request.values ~= nil then
+                        local metadataOk, metadataField = MPTPlaceableMetadata.matchesXmlValues(
+                            verifyFile,
+                            entryValue.key,
+                            request.values
+                        )
+                        if not metadataOk then
+                            return false, string.format(
+                                "Preplaced append metadata could not be verified for %s: %s",
+                                tostring(request.uniqueId),
+                                tostring(metadataField)
+                            )
+                        end
+                    end
+                end
+                return true, state
+            end)
         end
     })
     if not transactionOk then return false, transaction end
