@@ -385,7 +385,7 @@ local function hasCompletePreviewNodeSet(toolkit)
             return false
         end
         if status.previewLoaded and entry.hasHusbandryFence then
-            local runtimeKey = entry.runtimeKey .. ":husbandryFence"
+            local runtimeKey = MPTPreviewManager.getFencePreviewRuntimeKey(entry.runtimeKey, true)
             local node = toolkit.previewNodesByRuntimeKey[runtimeKey]
             if node == nil or node == 0 or not entityExists(node) then
                 return false
@@ -1864,14 +1864,6 @@ function ModPlaceableToolkit:queueScenegraphNodeSelection(node)
     return true
 end
 
-local function getBasePreviewRuntimeKey(runtimeKey)
-    local auxiliarySuffix = ":husbandryFence"
-    if not string.isNilOrWhitespace(runtimeKey) and string.endsWith(runtimeKey, auxiliarySuffix) then
-        return string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix)
-    end
-    return runtimeKey
-end
-
 local function getFenceTransformSnapshot(node)
     if node == nil or node == 0 or not entityExists(node) then return nil end
     local isFenceElement = M79Utils.toBool(getUserAttribute(node, "mptFencePoint"))
@@ -1932,48 +1924,27 @@ end
 function ModPlaceableToolkit:getToolkitSelectionTarget(node)
     local currentNode = node
     local depth = 0
-    local auxiliarySuffix = ":husbandryFence"
 
     while currentNode ~= nil and currentNode ~= 0 and entityExists(currentNode) and depth < 256 do
         local runtimeKey = MPTPreviewManager.getPreviewAttribute(currentNode, "runtimeKey")
         local uniqueId = MPTPreviewManager.getPreviewAttribute(currentNode, "uniqueId")
             or getUserAttribute(currentNode, "uniqueId")
-        if M79Utils.toBool(getUserAttribute(currentNode, "mptFencePoint")) and not string.isNilOrWhitespace(runtimeKey) then
-            local entryRuntimeKey = string.endsWith(runtimeKey, auxiliarySuffix)
-                and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix)
-                or runtimeKey
-            if self.placeablesByRuntimeKey[entryRuntimeKey] ~= nil then
-                local gateSegmentIndex = getUserAttribute(currentNode, "mptFenceGateSegment")
-                if gateSegmentIndex ~= nil then
-                    return entryRuntimeKey, nil, nil, gateSegmentIndex
-                end
-                return entryRuntimeKey, runtimeKey, getUserAttribute(currentNode, "mptFencePointIndex")
-            end
-        end
-
-        if M79Utils.toBool(getUserAttribute(currentNode, "mptFenceGateControl")) and not string.isNilOrWhitespace(runtimeKey) then
-            local entryRuntimeKey = string.endsWith(runtimeKey, auxiliarySuffix)
-                and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix)
-                or runtimeKey
-            if self.placeablesByRuntimeKey[entryRuntimeKey] ~= nil then
-                return entryRuntimeKey, nil, nil, getUserAttribute(currentNode, "mptFenceGateSegment")
-            end
-        end
-
-        if M79Utils.toBool(getUserAttribute(currentNode, "mptFenceSeries")) and not string.isNilOrWhitespace(runtimeKey) then
-            local entryRuntimeKey = string.endsWith(runtimeKey, auxiliarySuffix)
-                and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix)
-                or runtimeKey
-            if self.placeablesByRuntimeKey[entryRuntimeKey] ~= nil then
-                return entryRuntimeKey, nil, nil, nil, getUserAttribute(currentNode, "mptFenceSeriesIndex")
-            end
-        end
-
         if not string.isNilOrWhitespace(runtimeKey) then
-            local entryRuntimeKey = string.endsWith(runtimeKey, auxiliarySuffix)
-                and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix)
-                or runtimeKey
+            local entryRuntimeKey = MPTPreviewManager.splitFencePreviewRuntimeKey(runtimeKey)
             if self.placeablesByRuntimeKey[entryRuntimeKey] ~= nil then
+                if M79Utils.toBool(getUserAttribute(currentNode, "mptFencePoint")) then
+                    local gateSegmentIndex = getUserAttribute(currentNode, "mptFenceGateSegment")
+                    if gateSegmentIndex ~= nil then
+                        return entryRuntimeKey, nil, nil, gateSegmentIndex
+                    end
+                    return entryRuntimeKey, runtimeKey, getUserAttribute(currentNode, "mptFencePointIndex")
+                end
+                if M79Utils.toBool(getUserAttribute(currentNode, "mptFenceGateControl")) then
+                    return entryRuntimeKey, nil, nil, getUserAttribute(currentNode, "mptFenceGateSegment")
+                end
+                if M79Utils.toBool(getUserAttribute(currentNode, "mptFenceSeries")) then
+                    return entryRuntimeKey, nil, nil, nil, getUserAttribute(currentNode, "mptFenceSeriesIndex")
+                end
                 return entryRuntimeKey, nil, nil
             end
         end
@@ -2019,8 +1990,8 @@ function ModPlaceableToolkit:updateSelectionFromScenegraph()
                     end
                 end
                 if not string.isNilOrWhitespace(selectedRuntimeKey)
-                    and getBasePreviewRuntimeKey(selectedRuntimeKey)
-                        ~= getBasePreviewRuntimeKey(self.pendingScenegraphSelectionRuntimeKey) then
+                    and MPTPreviewManager.splitFencePreviewRuntimeKey(selectedRuntimeKey)
+                        ~= MPTPreviewManager.splitFencePreviewRuntimeKey(self.pendingScenegraphSelectionRuntimeKey) then
                     self.pendingScenegraphSelectionNode = nil
                     self.pendingScenegraphSelectionFrames = 0
                     self.pendingScenegraphSelectionRuntimeKey = nil
@@ -2360,9 +2331,7 @@ function ModPlaceableToolkit:refreshPreviewNodeIndex(options)
         end
         if not string.isNilOrWhitespace(runtimeKey) and self.previewNodesByRuntimeKey[runtimeKey] == nil then
             self.previewNodesByRuntimeKey[runtimeKey] = node
-            local auxiliarySuffix = ":husbandryFence"
-            local isAuxiliary = string.endsWith(runtimeKey, auxiliarySuffix)
-            local entryRuntimeKey = isAuxiliary and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix) or runtimeKey
+            local entryRuntimeKey, isAuxiliary = MPTPreviewManager.splitFencePreviewRuntimeKey(runtimeKey)
             local cacheEntry = self.placeablesByRuntimeKey[entryRuntimeKey]
             MPTPreviewManager.updatePreviewName(node, cacheEntry, isAuxiliary and " Fence" or "")
             if cacheEntry ~= nil and not isAuxiliary then cacheEntry.status.previewLoaded = true; cacheEntry.sceneNode = node end
@@ -2530,7 +2499,7 @@ function ModPlaceableToolkit:loadHusbandryFencePreviews(entries)
     local summary = {loaded = 0, alreadyLoaded = 0, failed = 0}
     for _, entry in ipairs(entries or self.placeablesCache or {}) do
         if entry.hasHusbandryFence then
-            local auxiliaryRuntimeKey = entry.runtimeKey .. ":husbandryFence"
+            local auxiliaryRuntimeKey = MPTPreviewManager.getFencePreviewRuntimeKey(entry.runtimeKey, true)
             if getIndexedPreview(self, auxiliaryRuntimeKey) ~= nil then
                 summary.alreadyLoaded = summary.alreadyLoaded + 1
             elseif entry.sceneNode == nil or not entityExists(entry.sceneNode) then
@@ -2581,7 +2550,7 @@ function ModPlaceableToolkit:loadHusbandryFencePreviews(entries)
 end
 
 local function resolveFencePreviewEditContext(toolkit, entry, auxiliary)
-    local runtimeKey = auxiliary and (entry.runtimeKey .. ":husbandryFence") or entry.runtimeKey
+    local runtimeKey = MPTPreviewManager.getFencePreviewRuntimeKey(entry.runtimeKey, auxiliary)
     local wrapper = getIndexedPreview(toolkit, runtimeKey)
     if wrapper == nil or not entityExists(wrapper) then
         return nil, nil, nil, nil, "Fence preview is not loaded"
@@ -2768,8 +2737,9 @@ function ModPlaceableToolkit:promptRepairHusbandryFenceAnchors(repairs)
                     uniqueId = repair.entry.uniqueId,
                     runtimeKey = repair.entry.runtimeKey
                 })
-                MPTPreviewManager.deletePreviewNodesByRuntimeKey(repair.entry.runtimeKey .. ":husbandryFence")
-                self.previewNodesByRuntimeKey[repair.entry.runtimeKey .. ":husbandryFence"] = nil
+                local auxiliaryRuntimeKey = MPTPreviewManager.getFencePreviewRuntimeKey(repair.entry.runtimeKey, true)
+                MPTPreviewManager.deletePreviewNodesByRuntimeKey(auxiliaryRuntimeKey)
+                self.previewNodesByRuntimeKey[auxiliaryRuntimeKey] = nil
             end
             self:loadPlaceablesCache({suppressUIRefresh = true})
             local entriesToReload = {}
@@ -2796,6 +2766,20 @@ function ModPlaceableToolkit:promptRepairHusbandryFenceAnchors(repairs)
     return true
 end
 
+local function rebuildFencePreviewForEdit(toolkit, entry, wrapper, fenceXml, definition, options)
+    options.rebuildControlPoints = true
+    toolkit.rebuildingPreviews = true
+    toolkit.syncingSelectionFromToolkit = true
+    clearSelection()
+    toolkit.syncingSelectionFromToolkit = false
+    local callOk, rebuilt, result = pcall(MPTFencePreview.rebuildFromModel, entry, wrapper, fenceXml, definition, options)
+    toolkit.rebuildingPreviews = false
+    if not callOk then
+        return false, rebuilt
+    end
+    return rebuilt, result
+end
+
 function ModPlaceableToolkit:closeTemporaryOpenedFenceSections()
     local closedCount = 0
     for _, entry in ipairs(self.placeablesCache or {}) do
@@ -2805,27 +2789,21 @@ function ModPlaceableToolkit:closeTemporaryOpenedFenceSections()
             local wrapper, fenceXml, definition, options = resolveFencePreviewEditContext(self, entry, false)
             if wrapper ~= nil then
                 options.openedSeriesBreaks = nil
-                options.rebuildControlPoints = true
-                self.rebuildingPreviews = true
-                self.syncingSelectionFromToolkit = true
-                clearSelection()
-                self.syncingSelectionFromToolkit = false
-                local callOk, rebuilt, rebuildResult = pcall(
-                    MPTFencePreview.rebuildFromModel,
+                local rebuilt, rebuildResult = rebuildFencePreviewForEdit(
+                    self,
                     entry,
                     wrapper,
                     fenceXml,
                     definition,
                     options
                 )
-                self.rebuildingPreviews = false
-                if callOk and rebuilt then
+                if rebuilt then
                     closedCount = closedCount + 1
                 else
                     entry.fenceOpenedSeriesBreaks = openedBreaks
                     printWarning(string.format(
                         "[MPT] Temporary opened fence section could not be closed: %s",
-                        tostring(callOk and rebuildResult or rebuilt)
+                        tostring(rebuildResult)
                     ))
                 end
             else
@@ -2972,10 +2950,7 @@ local function captureFenceSaveSelection(toolkit)
     if not selectedSeries and not selectedPoint and not selectedGate then return nil end
     local variantRuntimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
     if string.isNilOrWhitespace(variantRuntimeKey) then return nil end
-    local auxiliarySuffix = ":husbandryFence"
-    local entryRuntimeKey = string.endsWith(variantRuntimeKey, auxiliarySuffix)
-        and string.sub(variantRuntimeKey, 1, #variantRuntimeKey - #auxiliarySuffix)
-        or variantRuntimeKey
+    local entryRuntimeKey, auxiliary = MPTPreviewManager.splitFencePreviewRuntimeKey(variantRuntimeKey)
     local selectedEntry = toolkit.placeablesByRuntimeKey[entryRuntimeKey]
     if selectedEntry == nil then
         return nil
@@ -2986,7 +2961,7 @@ local function captureFenceSaveSelection(toolkit)
         entryRuntimeKey = entryRuntimeKey,
         entryUniqueId = selectedEntry.uniqueId,
         variantRuntimeKey = variantRuntimeKey,
-        auxiliary = string.endsWith(variantRuntimeKey, auxiliarySuffix)
+        auxiliary = auxiliary
     }
     if selectedPoint then
         selection.pointIndex = tonumber(getUserAttribute(selectedNode, "mptFencePointIndex"))
@@ -3045,9 +3020,7 @@ local function restoreFenceSaveSelection(toolkit, selection)
         or nil)
     if entry ~= nil then
         selection.entryRuntimeKey = entry.runtimeKey
-        selection.variantRuntimeKey = selection.auxiliary
-            and (entry.runtimeKey .. ":husbandryFence")
-            or entry.runtimeKey
+        selection.variantRuntimeKey = MPTPreviewManager.getFencePreviewRuntimeKey(entry.runtimeKey, selection.auxiliary)
     end
     local points = entry ~= nil
         and (selection.auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints)
@@ -3266,9 +3239,7 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     end
 
     local runtimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
-    local auxiliarySuffix = ":husbandryFence"
-    local isAuxiliary = not string.isNilOrWhitespace(runtimeKey) and string.endsWith(runtimeKey, auxiliarySuffix)
-    local entryRuntimeKey = isAuxiliary and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix) or runtimeKey
+    local entryRuntimeKey, isAuxiliary = MPTPreviewManager.splitFencePreviewRuntimeKey(runtimeKey)
     local entry = self.placeablesByRuntimeKey[entryRuntimeKey]
     if entry == nil then
         self:setUIError("Fence entry could not be found")
@@ -3402,12 +3373,7 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
     end
 
     local pointRuntimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
-    local auxiliarySuffix = ":husbandryFence"
-    local auxiliary = not string.isNilOrWhitespace(pointRuntimeKey)
-        and string.endsWith(pointRuntimeKey, auxiliarySuffix)
-    local entryRuntimeKey = auxiliary
-        and string.sub(pointRuntimeKey, 1, #pointRuntimeKey - #auxiliarySuffix)
-        or pointRuntimeKey
+    local entryRuntimeKey, auxiliary = MPTPreviewManager.splitFencePreviewRuntimeKey(pointRuntimeKey)
     local entry = not string.isNilOrWhitespace(entryRuntimeKey)
         and self.placeablesByRuntimeKey[entryRuntimeKey]
         or nil
@@ -3548,22 +3514,15 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
         self:setUIError("Fence XML was edited, but its preview could not be resolved: " .. tostring(resolveError))
         return false
     end
-    rebuildOptions.rebuildControlPoints = true
-    self.rebuildingPreviews = true
-    self.syncingSelectionFromToolkit = true
-    clearSelection()
-    self.syncingSelectionFromToolkit = false
-    local rebuildCallOk, rebuilt, rebuildResult = pcall(
-        MPTFencePreview.rebuildFromModel,
+    local rebuilt, rebuildResult = rebuildFencePreviewForEdit(
+        self,
         refreshedEntry,
         wrapper,
         fenceXml,
         definition,
         rebuildOptions
     )
-    self.rebuildingPreviews = false
-    if not rebuildCallOk or not rebuilt then
-        if not rebuildCallOk then rebuildResult = rebuilt end
+    if not rebuilt then
         self:setUIError("Fence XML was edited, but its preview could not be rebuilt: " .. tostring(rebuildResult))
         return false
     end
@@ -3589,7 +3548,7 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
         or result.selectionPointIndex)
     refreshedPoint = refreshedPoint or (refreshedPoints ~= nil and refreshedPoints[selectionPointIndex] or nil)
 
-    local selectionRuntimeKey = auxiliary and (entryRuntimeKey .. auxiliarySuffix) or entryRuntimeKey
+    local selectionRuntimeKey = MPTPreviewManager.getFencePreviewRuntimeKey(entryRuntimeKey, auxiliary)
     local selectedGateSegmentIndex = nil
     local selectedGateNode = nil
     local selectedSeries = nil
@@ -3675,7 +3634,7 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
     ))
     print(string.format(
         "[MPT] Partially rebuilt fence preview '%s'; other previews were retained",
-        auxiliary and (entryRuntimeKey .. auxiliarySuffix) or entryRuntimeKey
+        MPTPreviewManager.getFencePreviewRuntimeKey(entryRuntimeKey, auxiliary)
     ))
     return true
 end
@@ -3687,7 +3646,7 @@ function ModPlaceableToolkit:insertNewFenceSeriesFromUI()
         return false
     end
     local runtimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
-    if string.isNilOrWhitespace(runtimeKey) or string.endsWith(runtimeKey, ":husbandryFence") then
+    if string.isNilOrWhitespace(runtimeKey) or MPTPreviewManager.isHusbandryFenceRuntimeKey(runtimeKey) then
         self:setUIError("New fence sections can only be inserted into a loaded normal fence")
         return false
     end
@@ -3745,22 +3704,8 @@ function ModPlaceableToolkit:insertNewFenceSeriesFromUI()
     end
     entry.fenceSegments = result.segments
     rebuildOptions.segments = result.segments
-    rebuildOptions.rebuildControlPoints = true
-    self.rebuildingPreviews = true
-    self.syncingSelectionFromToolkit = true
-    clearSelection()
-    self.syncingSelectionFromToolkit = false
-    local rebuildCallOk, rebuilt, rebuildResult = pcall(
-        MPTFencePreview.rebuildFromModel,
-        entry,
-        wrapper,
-        fenceXml,
-        definition,
-        rebuildOptions
-    )
-    self.rebuildingPreviews = false
-    if not rebuildCallOk or not rebuilt then
-        if not rebuildCallOk then rebuildResult = rebuilt end
+    local rebuilt, rebuildResult = rebuildFencePreviewForEdit(self, entry, wrapper, fenceXml, definition, rebuildOptions)
+    if not rebuilt then
         self:setUIError("Fence section was inserted, but its preview could not be rebuilt: " .. tostring(rebuildResult))
         return false
     end
@@ -3800,7 +3745,7 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
         return false
     end
     local runtimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
-    if string.isNilOrWhitespace(runtimeKey) or string.endsWith(runtimeKey, ":husbandryFence") then
+    if string.isNilOrWhitespace(runtimeKey) or MPTPreviewManager.isHusbandryFenceRuntimeKey(runtimeKey) then
         self:setUIError("Only normal fence sections can be reversed")
         return false
     end
@@ -3872,22 +3817,8 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
 
     entry.fenceSegments = result.segments
     rebuildOptions.segments = result.segments
-    rebuildOptions.rebuildControlPoints = true
-    self.rebuildingPreviews = true
-    self.syncingSelectionFromToolkit = true
-    clearSelection()
-    self.syncingSelectionFromToolkit = false
-    local rebuildCallOk, rebuilt, rebuildResult = pcall(
-        MPTFencePreview.rebuildFromModel,
-        entry,
-        wrapper,
-        fenceXml,
-        definition,
-        rebuildOptions
-    )
-    self.rebuildingPreviews = false
-    if not rebuildCallOk or not rebuilt then
-        if not rebuildCallOk then rebuildResult = rebuilt end
+    local rebuilt, rebuildResult = rebuildFencePreviewForEdit(self, entry, wrapper, fenceXml, definition, rebuildOptions)
+    if not rebuilt then
         self:setUIError("Fence section was reversed, but its preview could not be rebuilt: " .. tostring(rebuildResult))
         return false
     end
@@ -3939,7 +3870,7 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
         return false
     end
     local runtimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
-    if string.isNilOrWhitespace(runtimeKey) or string.endsWith(runtimeKey, ":husbandryFence") then
+    if string.isNilOrWhitespace(runtimeKey) or MPTPreviewManager.isHusbandryFenceRuntimeKey(runtimeKey) then
         self:setUIError("Only normal fence sections can be opened or closed")
         return false
     end
@@ -3980,29 +3911,23 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
             end
             entry.fenceOpenedSeriesBreaks = next(remainingBreaks) ~= nil and remainingBreaks or nil
             rebuildOptions.openedSeriesBreaks = entry.fenceOpenedSeriesBreaks
-            rebuildOptions.rebuildControlPoints = true
             local endIndexText, startIndexText = seriesEntry.openedBreakKey:match("^(%d+):(%d+)$")
             local beforeSegmentIndex = tonumber(endIndexText)
             local afterSegmentIndex = tonumber(startIndexText)
 
-            self.rebuildingPreviews = true
-            self.syncingSelectionFromToolkit = true
-            clearSelection()
-            self.syncingSelectionFromToolkit = false
-            local rebuildCallOk, rebuilt, rebuildResult = pcall(
-                MPTFencePreview.rebuildFromModel,
+            local rebuilt, rebuildResult = rebuildFencePreviewForEdit(
+                self,
                 entry,
                 wrapper,
                 fenceXml,
                 definition,
                 rebuildOptions
             )
-            self.rebuildingPreviews = false
-            if not rebuildCallOk or not rebuilt then
+            if not rebuilt then
                 entry.fenceOpenedSeriesBreaks = previousBreaks
                 rebuildOptions.openedSeriesBreaks = previousBreaks
                 pcall(MPTFencePreview.rebuildFromModel, entry, wrapper, fenceXml, definition, rebuildOptions)
-                self:setUIError("Close fence section failed: " .. tostring(rebuildCallOk and rebuildResult or rebuilt))
+                self:setUIError("Close fence section failed: " .. tostring(rebuildResult))
                 return false
             end
 
@@ -4105,28 +4030,15 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
     openedBreaks[linkKey] = true
     entry.fenceOpenedSeriesBreaks = openedBreaks
     rebuildOptions.openedSeriesBreaks = openedBreaks
-    rebuildOptions.rebuildControlPoints = true
     local beforeSegmentIndex = point.beforeSegmentIndex
     local afterSegmentIndex = point.afterSegmentIndex
 
-    self.rebuildingPreviews = true
-    self.syncingSelectionFromToolkit = true
-    clearSelection()
-    self.syncingSelectionFromToolkit = false
-    local rebuildCallOk, rebuilt, rebuildResult = pcall(
-        MPTFencePreview.rebuildFromModel,
-        entry,
-        wrapper,
-        fenceXml,
-        definition,
-        rebuildOptions
-    )
-    self.rebuildingPreviews = false
-    if not rebuildCallOk or not rebuilt then
+    local rebuilt, rebuildResult = rebuildFencePreviewForEdit(self, entry, wrapper, fenceXml, definition, rebuildOptions)
+    if not rebuilt then
         entry.fenceOpenedSeriesBreaks = previousBreaks
         rebuildOptions.openedSeriesBreaks = previousBreaks
         pcall(MPTFencePreview.rebuildFromModel, entry, wrapper, fenceXml, definition, rebuildOptions)
-        self:setUIError("Open fence section failed: " .. tostring(rebuildCallOk and rebuildResult or rebuilt))
+        self:setUIError("Open fence section failed: " .. tostring(rebuildResult))
         return false
     end
 
@@ -4172,12 +4084,7 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
     end
 
     local pointRuntimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
-    local auxiliarySuffix = ":husbandryFence"
-    local auxiliary = not string.isNilOrWhitespace(pointRuntimeKey)
-        and string.endsWith(pointRuntimeKey, auxiliarySuffix)
-    local entryRuntimeKey = auxiliary
-        and string.sub(pointRuntimeKey, 1, #pointRuntimeKey - #auxiliarySuffix)
-        or pointRuntimeKey
+    local entryRuntimeKey, auxiliary = MPTPreviewManager.splitFencePreviewRuntimeKey(pointRuntimeKey)
     local entry = not string.isNilOrWhitespace(entryRuntimeKey)
         and self.placeablesByRuntimeKey[entryRuntimeKey]
         or nil
@@ -4283,22 +4190,15 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
             self:setUIError("Gate was inserted, but the edited fence preview could not be resolved: " .. tostring(rebuildError))
             return
         end
-        rebuildOptions.rebuildControlPoints = true
-        self.rebuildingPreviews = true
-        self.syncingSelectionFromToolkit = true
-        clearSelection()
-        self.syncingSelectionFromToolkit = false
-        local rebuildCallOk, rebuilt, rebuildResult = pcall(
-            MPTFencePreview.rebuildFromModel,
+        local rebuilt, rebuildResult = rebuildFencePreviewForEdit(
+            self,
             entry,
             currentWrapper,
             currentFenceXml,
             currentDefinition,
             rebuildOptions
         )
-        self.rebuildingPreviews = false
-        if not rebuildCallOk or not rebuilt then
-            if not rebuildCallOk then rebuildResult = rebuilt end
+        if not rebuilt then
             self:setUIError("Gate was inserted, but the edited fence preview could not be rebuilt: " .. tostring(rebuildResult))
             return
         end
@@ -4555,9 +4455,7 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
         self:setUIError("Selected fence point has no runtime key")
         return false
     end
-    local auxiliarySuffix = ":husbandryFence"
-    local auxiliary = string.endsWith(runtimeKey, auxiliarySuffix)
-    local entryRuntimeKey = auxiliary and string.sub(runtimeKey, 1, #runtimeKey - #auxiliarySuffix) or runtimeKey
+    local entryRuntimeKey, auxiliary = MPTPreviewManager.splitFencePreviewRuntimeKey(runtimeKey)
     local entry = self.placeablesByRuntimeKey[entryRuntimeKey]
     if entry == nil then
         self:setUIError("Fence entry could not be found")
@@ -5289,7 +5187,7 @@ function ModPlaceableToolkit:collectUnsavedPreviewChanges()
         }
         for _, variant in ipairs(variants) do
             if variant.enabled then
-                local variantRuntimeKey = variant.auxiliary and (entry.runtimeKey .. ":husbandryFence") or entry.runtimeKey
+                local variantRuntimeKey = MPTPreviewManager.getFencePreviewRuntimeKey(entry.runtimeKey, variant.auxiliary)
                 local wrapper = self.previewNodesByRuntimeKey[variantRuntimeKey]
                 sanitizeFenceWrapperTransform(wrapper, variant.auxiliary)
                 MPTFencePreview.sanitizeSeriesTransforms(entry, variant.auxiliary)

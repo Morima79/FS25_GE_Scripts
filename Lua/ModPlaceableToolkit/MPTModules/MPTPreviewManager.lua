@@ -45,6 +45,23 @@ MPTPreviewManager.ATTRIBUTE_DEFINITIONS = {
     }
 }
 
+local HUSBANDRY_FENCE_RUNTIME_SUFFIX = ":husbandryFence"
+
+function MPTPreviewManager.getFencePreviewRuntimeKey(entryRuntimeKey, auxiliary)
+    return auxiliary and (entryRuntimeKey .. HUSBANDRY_FENCE_RUNTIME_SUFFIX) or entryRuntimeKey
+end
+
+function MPTPreviewManager.isHusbandryFenceRuntimeKey(runtimeKey)
+    return type(runtimeKey) == "string" and string.endsWith(runtimeKey, HUSBANDRY_FENCE_RUNTIME_SUFFIX)
+end
+
+function MPTPreviewManager.splitFencePreviewRuntimeKey(runtimeKey)
+    if MPTPreviewManager.isHusbandryFenceRuntimeKey(runtimeKey) then
+        return string.sub(runtimeKey, 1, #runtimeKey - #HUSBANDRY_FENCE_RUNTIME_SUFFIX), true
+    end
+    return runtimeKey, false
+end
+
 local function isValidNode(node)
     return node ~= nil and node ~= 0 and entityExists(node)
 end
@@ -452,7 +469,6 @@ end
 
 function MPTPreviewManager.remapPreviewRuntimeKeys(placeablesByUniqueId, previewNodes)
     local remapped = 0
-    local auxiliarySuffix = ":husbandryFence"
     local function remapDescendants(node, previousRuntimeKey, expectedRuntimeKey)
         if not isValidNode(node) or string.isNilOrWhitespace(previousRuntimeKey) then return end
         for childIndex = 0, getNumOfChildren(node) - 1 do
@@ -466,7 +482,8 @@ function MPTPreviewManager.remapPreviewRuntimeKeys(placeablesByUniqueId, preview
     local function remapNode(node)
         local uniqueId = MPTPreviewManager.getPreviewAttribute(node, "uniqueId")
         local currentRuntimeKey = MPTPreviewManager.getPreviewAttribute(node, "runtimeKey")
-        if string.isNilOrWhitespace(uniqueId) and string.endsWith(currentRuntimeKey or "", auxiliarySuffix) then
+        local auxiliary = MPTPreviewManager.isHusbandryFenceRuntimeKey(currentRuntimeKey)
+        if string.isNilOrWhitespace(uniqueId) and auxiliary then
             local owner = getParent(node)
             while isValidNode(owner) and string.isNilOrWhitespace(uniqueId) do
                 uniqueId = MPTPreviewManager.getPreviewAttribute(owner, "uniqueId")
@@ -478,13 +495,12 @@ function MPTPreviewManager.remapPreviewRuntimeKeys(placeablesByUniqueId, preview
             and placeablesByUniqueId[uniqueId]
             or nil
         if entry ~= nil and not string.isNilOrWhitespace(entry.runtimeKey) then
-            local suffix = string.endsWith(currentRuntimeKey or "", auxiliarySuffix) and auxiliarySuffix or ""
-            local expectedRuntimeKey = entry.runtimeKey .. suffix
+            local expectedRuntimeKey = MPTPreviewManager.getFencePreviewRuntimeKey(entry.runtimeKey, auxiliary)
             local previousRuntimeKey = currentRuntimeKey
             if string.isNilOrWhitespace(previousRuntimeKey) then
                 local previousIndex = tonumber(MPTPreviewManager.getPreviewAttribute(node, "placeablesXmlIndex"))
                 previousRuntimeKey = previousIndex ~= nil
-                    and ("placeable:" .. tostring(previousIndex) .. suffix)
+                    and MPTPreviewManager.getFencePreviewRuntimeKey("placeable:" .. tostring(previousIndex), auxiliary)
                     or nil
             end
             local changed = false

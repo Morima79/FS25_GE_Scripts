@@ -50,8 +50,7 @@ param
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-Add-Type -AssemblyName System.IO.Compression
-Add-Type -AssemblyName System.IO.Compression.FileSystem
+Import-Module (Join-Path $PSScriptRoot 'FS25Archive.psm1') -Scope Local -DisableNameChecking
 
 function Resolve-ExistingFile {
   [CmdletBinding()]
@@ -69,105 +68,6 @@ function Resolve-ExistingFile {
   }
 
   return (Resolve-Path -LiteralPath $Path).Path
-}
-
-function Resolve-ExistingFolder {
-  [CmdletBinding()]
-  param
-  (
-    [Parameter(Mandatory = $true)]
-    [string] $Path,
-
-    [Parameter(Mandatory = $true)]
-    [string] $Description
-  )
-
-  if (-not (Test-Path -LiteralPath $Path -PathType Container)) {
-    throw "$Description wurde nicht gefunden: $Path"
-  }
-
-  return (Resolve-Path -LiteralPath $Path).Path
-}
-
-function Get-NormalizedArchivePath {
-  [CmdletBinding()]
-  param
-  (
-    [Parameter(Mandatory = $true)]
-    [string] $Path
-  )
-
-  return $Path.Replace('\', '/').TrimStart('/')
-}
-
-function Get-ArchiveEntryLookup {
-  [CmdletBinding()]
-  param
-  (
-    [Parameter(Mandatory = $true)]
-    [System.IO.Compression.ZipArchive] $Archive
-  )
-
-  $lookup = @{}
-
-  foreach ($entry in $Archive.Entries) {
-    if ([string]::IsNullOrEmpty($entry.Name)) {
-      continue
-    }
-
-    $normalizedPath = Get-NormalizedArchivePath -Path $entry.FullName
-
-    if (-not $lookup.ContainsKey($normalizedPath)) {
-      $lookup[$normalizedPath] = $entry
-    }
-  }
-
-  return $lookup
-}
-
-function Read-ArchiveXml {
-  [CmdletBinding()]
-  param
-  (
-    [Parameter(Mandatory = $true)]
-    [System.IO.Compression.ZipArchiveEntry] $Entry
-  )
-
-  $stream = $null
-  $reader = $null
-  $xmlReader = $null
-
-  try {
-    $stream = $Entry.Open()
-    $reader = [System.IO.StreamReader]::new(
-      $stream,
-      [System.Text.Encoding]::UTF8,
-      $true
-    )
-
-    $settings = [System.Xml.XmlReaderSettings]::new()
-    $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
-    $settings.XmlResolver = $null
-
-    $xmlReader = [System.Xml.XmlReader]::Create($reader, $settings)
-    $document = [System.Xml.XmlDocument]::new()
-    $document.XmlResolver = $null
-    $document.Load($xmlReader)
-
-    return $document
-  }
-  finally {
-    if ($null -ne $xmlReader) {
-      $xmlReader.Dispose()
-    }
-
-    if ($null -ne $reader) {
-      $reader.Dispose()
-    }
-    elseif ($null -ne $stream) {
-      $stream.Dispose()
-    }
-  }
 }
 
 function Get-ModArchiveInfo {
@@ -213,91 +113,6 @@ function Get-ModArchiveInfo {
   }
   catch {
     throw "Archiv '$ArchiveFilePath' konnte nicht gelesen werden: $($_.Exception.Message)"
-  }
-  finally {
-    if ($null -ne $archive) {
-      $archive.Dispose()
-    }
-  }
-}
-
-function Expand-ZipArchiveSafely {
-  [CmdletBinding()]
-  param
-  (
-    [Parameter(Mandatory = $true)]
-    [string] $ArchiveFilePath,
-
-    [Parameter(Mandatory = $true)]
-    [string] $DestinationFolderPath
-  )
-
-  $archive = $null
-
-  try {
-    $archive = [System.IO.Compression.ZipFile]::OpenRead($ArchiveFilePath)
-    $destinationRoot = [System.IO.Path]::GetFullPath(
-      $DestinationFolderPath
-    )
-
-    if (-not $destinationRoot.EndsWith(
-        [System.IO.Path]::DirectorySeparatorChar.ToString(),
-        [System.StringComparison]::Ordinal
-      )) {
-      $destinationRoot += [System.IO.Path]::DirectorySeparatorChar
-    }
-
-    [System.IO.Directory]::CreateDirectory($destinationRoot) | Out-Null
-
-    foreach ($entry in $archive.Entries) {
-      $relativePath = $entry.FullName.Replace(
-        '/',
-        [System.IO.Path]::DirectorySeparatorChar
-      )
-
-      $targetPath = [System.IO.Path]::GetFullPath(
-        [System.IO.Path]::Combine($destinationRoot, $relativePath)
-      )
-
-      if (-not $targetPath.StartsWith(
-          $destinationRoot,
-          [System.StringComparison]::OrdinalIgnoreCase
-        )) {
-        throw "Das Archiv enthält einen unzulässigen Pfad: $($entry.FullName)"
-      }
-
-      if ([string]::IsNullOrEmpty($entry.Name)) {
-        [System.IO.Directory]::CreateDirectory($targetPath) | Out-Null
-        continue
-      }
-
-      $targetDirectory = [System.IO.Path]::GetDirectoryName($targetPath)
-      [System.IO.Directory]::CreateDirectory($targetDirectory) | Out-Null
-
-      $sourceStream = $null
-      $targetStream = $null
-
-      try {
-        $sourceStream = $entry.Open()
-        $targetStream = [System.IO.File]::Open(
-          $targetPath,
-          [System.IO.FileMode]::Create,
-          [System.IO.FileAccess]::Write,
-          [System.IO.FileShare]::None
-        )
-
-        $sourceStream.CopyTo($targetStream)
-      }
-      finally {
-        if ($null -ne $targetStream) {
-          $targetStream.Dispose()
-        }
-
-        if ($null -ne $sourceStream) {
-          $sourceStream.Dispose()
-        }
-      }
-    }
   }
   finally {
     if ($null -ne $archive) {
@@ -458,9 +273,15 @@ try {
         -Path $temporaryRootPath `
         -ChildPath $archiveItem.ModName
 
-      Expand-ZipArchiveSafely `
-        -ArchiveFilePath $archiveItem.ArchivePath `
-        -DestinationFolderPath $temporaryModFolderPath
+      $archive = [System.IO.Compression.ZipFile]::OpenRead($archiveItem.ArchivePath)
+      try {
+        Expand-ZipArchiveSafely `
+          -Archive $archive `
+          -DestinationFolderPath $temporaryModFolderPath
+      }
+      finally {
+        $archive.Dispose()
+      }
     }
 
     foreach ($archiveItem in $approvedArchives) {

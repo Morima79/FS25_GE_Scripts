@@ -43,38 +43,6 @@ local function getSegmentPayloadSnapshot(xmlId, key)
     }, true)
 end
 
-local function copyElement(sourceId, sourcePath, targetId, targetPath)
-    local numAttributes = getXMLNumOfAttributes(sourceId, sourcePath) or 0
-    local numChildren = getXMLNumOfChildren(sourceId, sourcePath) or 0
-    if numAttributes == 0 and numChildren == 0 then
-        setXMLString(targetId, targetPath, getXMLString(sourceId, sourcePath) or "")
-        return
-    end
-
-    for index = 0, numAttributes - 1 do
-        local attributeName = getXMLAttributeName(sourceId, sourcePath, index)
-        setXMLString(
-            targetId,
-            targetPath .. "#" .. attributeName,
-            getXMLString(sourceId, sourcePath .. "#" .. attributeName) or ""
-        )
-    end
-
-    local childCounts = {}
-    for index = 0, numChildren - 1 do
-        local sourceChild = sourcePath .. ".*(" .. index .. ")"
-        local childName = getXMLElementName(sourceId, sourceChild)
-        local childIndex = childCounts[childName] or 0
-        childCounts[childName] = childIndex + 1
-        copyElement(
-            sourceId,
-            sourceChild,
-            targetId,
-            string.format("%s.%s(%d)", targetPath, childName, childIndex)
-        )
-    end
-end
-
 local function readPlan(filename, entry, auxiliary, point, operation, insertSegmentIndex)
     if entry == nil or point == nil or isBlank(entry.key) then
         return nil, "Fence control-point context is incomplete; reload XML data and select one current fence point"
@@ -550,11 +518,11 @@ local function writePlan(plan)
             local sourceKey = string.format("%s(%d)", plan.segmentRoot, sourceIndex - 1)
             if plan.operation == "insert" and sourceIndex == plan.splitIndex then
                 local firstKey = string.format("%s(%d)", plan.segmentRoot, targetIndex)
-                copyElement(sourceId, sourceKey, targetId, firstKey)
+                MPTXmlTransaction.copyXmlElement(sourceId, sourceKey, targetId, firstKey)
                 setXMLString(targetId, firstKey .. "#end", plan.midpoint)
                 targetIndex = targetIndex + 1
                 local secondKey = string.format("%s(%d)", plan.segmentRoot, targetIndex)
-                copyElement(sourceId, sourceKey, targetId, secondKey)
+                MPTXmlTransaction.copyXmlElement(sourceId, sourceKey, targetId, secondKey)
                 setXMLString(targetId, secondKey .. "#start", plan.midpoint)
                 targetIndex = targetIndex + 1
             elseif plan.operation == "delete" and sourceIndex == plan.removeIndex
@@ -563,7 +531,7 @@ local function writePlan(plan)
                 -- segment is absorbed into the previous segment at a joint.
             else
                 local targetKey = string.format("%s(%d)", plan.segmentRoot, targetIndex)
-                copyElement(sourceId, sourceKey, targetId, targetKey)
+                MPTXmlTransaction.copyXmlElement(sourceId, sourceKey, targetId, targetKey)
                 if plan.operation == "delete" and sourceIndex == plan.extendIndex then
                     setXMLString(targetId, targetKey .. "#" .. plan.extendAttribute, plan.extendValue)
                 elseif plan.operation == "deleteElement" and sourceIndex == plan.extendIndex then

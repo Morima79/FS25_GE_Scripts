@@ -20,92 +20,12 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-function Resolve-FullPath {
-  [CmdletBinding()]
-  param(
-    [Parameter(Mandatory)]
-    [string] $Path,
-
-    [Parameter()]
-    [string] $BasePath = (Get-Location).Path
-  )
-
-  if ([System.IO.Path]::IsPathRooted($Path)) {
-    return [System.IO.Path]::GetFullPath($Path)
-  }
-
-  return [System.IO.Path]::GetFullPath(
-    [System.IO.Path]::Combine($BasePath, $Path)
-  )
-}
-
-function Get-RelativeArchivePath {
-  [CmdletBinding()]
-  param(
-    [Parameter(Mandatory)]
-    [string] $BasePath,
-
-    [Parameter(Mandatory)]
-    [string] $FilePath
-  )
-
-  $normalizedBasePath = [System.IO.Path]::GetFullPath($BasePath)
-  $normalizedFilePath = [System.IO.Path]::GetFullPath($FilePath)
-
-  if (-not $normalizedBasePath.EndsWith(
-      [System.IO.Path]::DirectorySeparatorChar.ToString(),
-      [System.StringComparison]::Ordinal
-    )) {
-    $normalizedBasePath += [System.IO.Path]::DirectorySeparatorChar
-  }
-
-  if (-not $normalizedFilePath.StartsWith(
-      $normalizedBasePath,
-      [System.StringComparison]::OrdinalIgnoreCase
-    )) {
-    throw "Die Datei '$normalizedFilePath' liegt nicht innerhalb des Basisordners '$normalizedBasePath'."
-  }
-
-  $relativePath = $normalizedFilePath.Substring($normalizedBasePath.Length)
-  return $relativePath.Replace('\', '/')
-}
-
-function Install-FileAtomically {
-  [CmdletBinding()]
-  param(
-    [Parameter(Mandatory)]
-    [string] $SourcePath,
-
-    [Parameter(Mandatory)]
-    [string] $DestinationPath
-  )
-
-  if (Test-Path -LiteralPath $DestinationPath -PathType Container) {
-    throw "Der Ausgabepfad verweist auf einen Ordner: '$DestinationPath'"
-  }
-
-  if (Test-Path -LiteralPath $DestinationPath -PathType Leaf) {
-    $replacementBackupPath = Join-Path `
-      -Path ([System.IO.Path]::GetDirectoryName($DestinationPath)) `
-      -ChildPath ('.{0}.{1}.bak' -f [System.IO.Path]::GetFileName($DestinationPath), [guid]::NewGuid().ToString('N'))
-    try {
-      [System.IO.File]::Replace($SourcePath, $DestinationPath, $replacementBackupPath, $true)
-    }
-    finally {
-      if (Test-Path -LiteralPath $replacementBackupPath -PathType Leaf) {
-        Remove-Item -LiteralPath $replacementBackupPath -Force
-      }
-    }
-  }
-  else {
-    Move-Item -LiteralPath $SourcePath -Destination $DestinationPath
-  }
-}
-
 $temporaryZipPath = $null
 $temporaryChecksumPath = $null
 
 try {
+  Import-Module (Join-Path $PSScriptRoot 'FS25Archive.psm1') -Scope Local -DisableNameChecking
+
   $scriptDirectory = Split-Path -Parent $PSCommandPath
   $powerShellDirectory = Split-Path -Parent $scriptDirectory
   $defaultProjectPath = Split-Path -Parent $powerShellDirectory
@@ -169,9 +89,6 @@ try {
     '.{0}.{1}.tmp' -f [System.IO.Path]::GetFileName($zipPath), [guid]::NewGuid().ToString('N')
   )
 
-  Add-Type -AssemblyName System.IO.Compression
-  Add-Type -AssemblyName System.IO.Compression.FileSystem
-
   $files = @(Get-ChildItem -LiteralPath $resolvedModPath -File -Recurse |
     Sort-Object -Property FullName)
 
@@ -179,53 +96,22 @@ try {
     throw "Der Mod-Ordner enthält keine Dateien: '$resolvedModPath'"
   }
 
-  $fileStream = $null
-  $archive = $null
-
-  try {
-    $fileStream = [System.IO.File]::Open(
-      $temporaryZipPath,
-      [System.IO.FileMode]::CreateNew,
-      [System.IO.FileAccess]::ReadWrite,
-      [System.IO.FileShare]::None
-    )
-
-    $archive = [System.IO.Compression.ZipArchive]::new(
-      $fileStream,
-      [System.IO.Compression.ZipArchiveMode]::Create,
-      $false
-    )
-
-    foreach ($file in $files) {
-      $entryName = Get-RelativeArchivePath `
-        -BasePath $resolvedModPath `
-        -FilePath $file.FullName
-
-      [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-        $archive,
-        $file.FullName,
-        $entryName,
-        [System.IO.Compression.CompressionLevel]::Optimal
-      ) | Out-Null
+  $entries = @(foreach ($file in $files) {
+    [pscustomobject] @{
+      Key   = Get-RelativeArchivePath -BasePath $resolvedModPath -FilePath $file.FullName
+      Value = $file
     }
-  }
-  finally {
-    if ($null -ne $archive) {
-      $archive.Dispose()
-    }
-
-    if ($null -ne $fileStream) {
-      $fileStream.Dispose()
-    }
-  }
+  })
+  Write-FS25ZipArchive -Path $temporaryZipPath -Entries $entries
 
   if ($CreateChecksum) {
-    $hash = Get-FileHash -LiteralPath $temporaryZipPath -Algorithm SHA256
-    $checksumContent = '{0} *{1}' -f $hash.Hash.ToLowerInvariant(), [System.IO.Path]::GetFileName($zipPath)
     $temporaryChecksumPath = Join-Path $resolvedOutputPath (
       '.{0}.{1}.tmp' -f [System.IO.Path]::GetFileName($checksumPath), [guid]::NewGuid().ToString('N')
     )
-    Set-Content -LiteralPath $temporaryChecksumPath -Value $checksumContent -Encoding ascii
+    Write-FS25ArchiveChecksum `
+      -ArchivePath $temporaryZipPath `
+      -ArchiveName ([System.IO.Path]::GetFileName($zipPath)) `
+      -ChecksumPath $temporaryChecksumPath
   }
 
   Install-FileAtomically -SourcePath $temporaryZipPath -DestinationPath $zipPath

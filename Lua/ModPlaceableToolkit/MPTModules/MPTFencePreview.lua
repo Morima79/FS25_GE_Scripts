@@ -2946,7 +2946,7 @@ function MPTFencePreview.drawEntry(toolkit, entry)
     if entry ~= nil and (entry.isFence or entry.hasHusbandryFence) and entry.status ~= nil and entry.status.previewLoaded then
         local segments = entry.isFence and entry.fenceSegments or entry.husbandryFenceSegments
         local terrainNode = getTerrainNode()
-        local runtimeKey = entry.isFence and entry.runtimeKey or (entry.runtimeKey .. ":husbandryFence")
+        local runtimeKey = MPTPreviewManager.getFencePreviewRuntimeKey(entry.runtimeKey, not entry.isFence)
         local wrapper = toolkit.previewNodesByRuntimeKey ~= nil and toolkit.previewNodesByRuntimeKey[runtimeKey] or nil
         local wrapperTransform = nil
         local points = entry.isFence and entry.fenceControlPoints or entry.husbandryFenceControlPoints

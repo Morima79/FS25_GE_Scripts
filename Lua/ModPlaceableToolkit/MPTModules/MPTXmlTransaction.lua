@@ -19,21 +19,37 @@ function MPTXmlTransaction.closeXml(xmlId)
     end
 end
 
-local function copyXmlElement(sourceId, sourcePath, targetId, targetPath)
-    local numAttributes = getXMLNumOfAttributes(sourceId, sourcePath) or 0
+local function visitElementAttributes(xmlId, path, options, isRoot, visit, defaultValue)
+    local numAttributes = getXMLNumOfAttributes(xmlId, path) or 0
+    for index = 0, numAttributes - 1 do
+        local attributeName = getXMLAttributeName(xmlId, path, index)
+        if options.includeAttribute == nil or options.includeAttribute(attributeName, path, isRoot) then
+            local value = getXMLString(xmlId, path .. "#" .. attributeName) or defaultValue
+            if options.transformAttribute ~= nil then
+                value = options.transformAttribute(attributeName, value, path, isRoot)
+            end
+            visit(attributeName, value)
+        end
+    end
+    if options.addRootAttributes ~= nil and isRoot then
+        for attributeName, value in pairs(options.addRootAttributes) do
+            visit(attributeName, value)
+        end
+    end
+end
+
+function MPTXmlTransaction.copyXmlElement(sourceId, sourcePath, targetId, targetPath, options, isRoot)
+    options = options or {}
+    local hasAttributes = false
+    visitElementAttributes(sourceId, sourcePath, options, isRoot ~= false, function(attributeName, value)
+        setXMLString(targetId, targetPath .. "#" .. attributeName, value or "")
+        hasAttributes = true
+    end, "")
+
     local numChildren = getXMLNumOfChildren(sourceId, sourcePath) or 0
-    if numAttributes == 0 and numChildren == 0 then
+    if not hasAttributes and numChildren == 0 then
         setXMLString(targetId, targetPath, getXMLString(sourceId, sourcePath) or "")
         return
-    end
-
-    for index = 0, numAttributes - 1 do
-        local attributeName = getXMLAttributeName(sourceId, sourcePath, index)
-        setXMLString(
-            targetId,
-            targetPath .. "#" .. attributeName,
-            getXMLString(sourceId, sourcePath .. "#" .. attributeName) or ""
-        )
     end
 
     local childCounts = {}
@@ -42,11 +58,13 @@ local function copyXmlElement(sourceId, sourcePath, targetId, targetPath)
         local childName = getXMLElementName(sourceId, sourceChild)
         local childIndex = childCounts[childName] or 0
         childCounts[childName] = childIndex + 1
-        copyXmlElement(
+        MPTXmlTransaction.copyXmlElement(
             sourceId,
             sourceChild,
             targetId,
-            string.format("%s.%s(%d)", targetPath, childName, childIndex)
+            string.format("%s.%s(%d)", targetPath, childName, childIndex),
+            options,
+            false
         )
     end
 end
@@ -55,24 +73,9 @@ function MPTXmlTransaction.readElementSnapshot(xmlId, path, options, isRoot)
     options = options or {}
     local parts = {"element"}
     local attributes = {}
-    local numAttributes = getXMLNumOfAttributes(xmlId, path) or 0
-    for index = 0, numAttributes - 1 do
-        local attributeName = getXMLAttributeName(xmlId, path, index)
-        local include = options.includeAttribute == nil
-            or options.includeAttribute(attributeName, path, isRoot == true)
-        if include then
-            local value = getXMLString(xmlId, path .. "#" .. attributeName)
-            if options.transformAttribute ~= nil then
-                value = options.transformAttribute(attributeName, value, path, isRoot == true)
-            end
-            attributes[attributeName] = value
-        end
-    end
-    if options.addRootAttributes ~= nil and isRoot then
-        for attributeName, value in pairs(options.addRootAttributes) do
-            attributes[attributeName] = value
-        end
-    end
+    visitElementAttributes(xmlId, path, options, isRoot == true, function(attributeName, value)
+        attributes[attributeName] = value
+    end)
 
     local attributeNames = {}
     for attributeName in pairs(attributes) do
@@ -932,7 +935,7 @@ local function applyFencePlaceableMerges(filename, plan)
                     error("Fence-placeable merge temporary XML path already exists")
                 end
                 for targetIndex = 0, merge.targetSegmentCount - 1 do
-                    copyXmlElement(
+                    MPTXmlTransaction.copyXmlElement(
                         xmlId,
                         string.format("%s(%d)", targetRoot, targetIndex),
                         xmlId,
@@ -943,7 +946,7 @@ local function applyFencePlaceableMerges(filename, plan)
                     removeXMLProperty(xmlId, string.format("%s(%d)", targetRoot, targetIndex))
                 end
                 for sourceIndex = 0, merge.sourceSegmentCount - 1 do
-                    copyXmlElement(
+                    MPTXmlTransaction.copyXmlElement(
                         xmlId,
                         string.format("%s(%d)", sourceRoot, sourceIndex),
                         xmlId,
@@ -951,7 +954,7 @@ local function applyFencePlaceableMerges(filename, plan)
                     )
                 end
                 for targetIndex = 0, merge.targetSegmentCount - 1 do
-                    copyXmlElement(
+                    MPTXmlTransaction.copyXmlElement(
                         xmlId,
                         string.format("%s(%d)", temporarySegmentRoot, targetIndex),
                         xmlId,
@@ -961,7 +964,7 @@ local function applyFencePlaceableMerges(filename, plan)
                 removeXMLProperty(xmlId, temporaryRoot)
             else
                 for sourceIndex = 0, merge.sourceSegmentCount - 1 do
-                    copyXmlElement(
+                    MPTXmlTransaction.copyXmlElement(
                         xmlId,
                         string.format("%s(%d)", sourceRoot, sourceIndex),
                         xmlId,

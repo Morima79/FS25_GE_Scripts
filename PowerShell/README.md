@@ -17,6 +17,11 @@ Pfad aufgerufen, zum Beispiel:
   -OutputFolderPath 'D:\FS25\modsExtracted'
 ```
 
+Die vier Archivhelfer laden das benachbarte Modul
+[FS25Archive.psm1](Helpers/FS25Archive.psm1) selbst. Das Modul bündelt das Lesen
+von Archiv-XML, die Pfadprüfung beim Entpacken, das Schreiben von ZIPs und
+Prüfsummen sowie den atomaren Dateiaustausch.
+
 Die beiden Pakethelfer `New-FS25ModPackage.ps1` und
 `New-ModPlaceableToolkitPrefab.ps1` erstellen ZIP und optionale SHA-256-Datei
 zuerst vollständig unter eindeutigen temporären Namen. Ein mit `-Force` zu

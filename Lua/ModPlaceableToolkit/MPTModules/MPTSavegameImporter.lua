@@ -43,16 +43,13 @@ local function getMapLocalFilename(entry, mapRoot)
     return relativeFilename
 end
 
-local function getImportedSnapshotOptions(entry)
+local function getImportXmlOptions(entry)
     return {
         includeAttribute = function(attributeName, _, isRoot)
             return not EXCLUDED_SAVEGAME_ATTRIBUTES[attributeName]
                 and not (isRoot and entry.importAsMapPlaceable and attributeName == "modName")
         end,
         transformAttribute = function(attributeName, value, _, isRoot)
-            if isRoot and attributeName == "boughtWithFarmlandOverwrite" then
-                return "true"
-            end
             if isRoot and attributeName == "filename" and entry.importAsMapPlaceable then
                 return entry.importFilename
             end
@@ -82,7 +79,7 @@ local function readPlaceables(filename, handleName, mapRoot)
         entry.importedSnapshot = MPTXmlTransaction.readElementSnapshot(
             xmlId,
             entry.key,
-            getImportedSnapshotOptions(entry),
+            getImportXmlOptions(entry),
             true
         )
     end
@@ -194,64 +191,6 @@ function MPTSavegameImporter.analyze(sourceFilename, targetFilename)
     }, nil
 end
 
-local function copyElement(sourceId, sourcePath, targetId, targetPath, normalizeImportedPlaceable, isPlaceableRoot, importEntry)
-    local numAttributes = getXMLNumOfAttributes(sourceId, sourcePath) or 0
-    local numChildren = getXMLNumOfChildren(sourceId, sourcePath) or 0
-    if numAttributes == 0 and numChildren == 0 then
-        setXMLString(targetId, targetPath, getXMLString(sourceId, sourcePath) or "")
-        return
-    end
-
-    local copiedAttributeCount = 0
-    for index = 0, numAttributes - 1 do
-        local attributeName = getXMLAttributeName(sourceId, sourcePath, index)
-        local includeAttribute = not normalizeImportedPlaceable or not EXCLUDED_SAVEGAME_ATTRIBUTES[attributeName]
-        if includeAttribute and isPlaceableRoot and importEntry ~= nil
-            and importEntry.importAsMapPlaceable and attributeName == "modName" then
-            includeAttribute = false
-        end
-        if includeAttribute then
-            local attributeValue = getXMLString(sourceId, sourcePath .. "#" .. attributeName) or ""
-            if normalizeImportedPlaceable and isPlaceableRoot and attributeName == "boughtWithFarmlandOverwrite" then
-                attributeValue = "true"
-            elseif normalizeImportedPlaceable and isPlaceableRoot and attributeName == "filename"
-                and importEntry ~= nil and importEntry.importAsMapPlaceable then
-                attributeValue = importEntry.importFilename
-            end
-            setXMLString(
-                targetId,
-                targetPath .. "#" .. attributeName,
-                attributeValue
-            )
-            copiedAttributeCount = copiedAttributeCount + 1
-        end
-    end
-    if normalizeImportedPlaceable and isPlaceableRoot then
-        setXMLString(targetId, targetPath .. "#boughtWithFarmlandOverwrite", "true")
-        copiedAttributeCount = copiedAttributeCount + 1
-    end
-    if copiedAttributeCount == 0 and numChildren == 0 then
-        setXMLString(targetId, targetPath, getXMLString(sourceId, sourcePath) or "")
-    end
-
-    local childCounts = {}
-    for index = 0, numChildren - 1 do
-        local sourceChild = sourcePath .. ".*(" .. index .. ")"
-        local childName = getXMLElementName(sourceId, sourceChild)
-        local childIndex = childCounts[childName] or 0
-        childCounts[childName] = childIndex + 1
-        copyElement(
-            sourceId,
-            sourceChild,
-            targetId,
-            string.format("%s.%s(%d)", targetPath, childName, childIndex),
-            normalizeImportedPlaceable,
-            false,
-            importEntry
-        )
-    end
-end
-
 local function plansMatch(expected, actual)
     if actual == nil then return false end
     return expected.sourceSnapshot == actual.sourceSnapshot
@@ -293,7 +232,13 @@ function MPTSavegameImporter.execute(toolkit, plan)
                 if targetId == nil or targetId == 0 then error("Could not reopen map placeables XML") end
                 for offset, entry in ipairs(plan.missingEntries) do
                     local targetKey = string.format("placeables.placeable(%d)", plan.targetCount + offset - 1)
-                    copyElement(sourceId, entry.key, targetId, targetKey, true, true, entry)
+                    MPTXmlTransaction.copyXmlElement(
+                        sourceId,
+                        entry.key,
+                        targetId,
+                        targetKey,
+                        getImportXmlOptions(entry)
+                    )
                 end
                 local saveResult = saveXMLFile(targetId)
                 if saveResult == false then error("Could not save map placeables XML") end

@@ -1,0 +1,341 @@
+﻿#requires -Version 5.1
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+function Resolve-ExistingFolder {
+  [CmdletBinding()]
+  param
+  (
+    [Parameter(Mandatory = $true)]
+    [string] $Path,
+
+    [Parameter(Mandatory = $true)]
+    [string] $Description
+  )
+
+  if (-not (Test-Path -LiteralPath $Path -PathType Container)) {
+    throw "$Description wurde nicht gefunden: $Path"
+  }
+
+  return (Resolve-Path -LiteralPath $Path).Path
+}
+
+function Get-NormalizedArchivePath {
+  [CmdletBinding()]
+  param
+  (
+    [Parameter(Mandatory = $true)]
+    [string] $Path
+  )
+
+  return $Path.Replace('\', '/').TrimStart('/')
+}
+
+function Get-ArchiveEntryLookup {
+  [CmdletBinding()]
+  param
+  (
+    [Parameter(Mandatory = $true)]
+    [System.IO.Compression.ZipArchive] $Archive
+  )
+
+  $lookup = @{}
+
+  foreach ($entry in $Archive.Entries) {
+    if ([string]::IsNullOrEmpty($entry.Name)) {
+      continue
+    }
+
+    $normalizedPath = Get-NormalizedArchivePath -Path $entry.FullName
+
+    if (-not $lookup.ContainsKey($normalizedPath)) {
+      $lookup[$normalizedPath] = $entry
+    }
+  }
+
+  return $lookup
+}
+
+function Read-ArchiveXml {
+  [CmdletBinding()]
+  param
+  (
+    [Parameter(Mandatory = $true)]
+    [System.IO.Compression.ZipArchiveEntry] $Entry
+  )
+
+  $stream = $null
+  $reader = $null
+  $xmlReader = $null
+
+  try {
+    $stream = $Entry.Open()
+    $reader = [System.IO.StreamReader]::new(
+      $stream,
+      [System.Text.Encoding]::UTF8,
+      $true
+    )
+
+    $settings = [System.Xml.XmlReaderSettings]::new()
+    $settings.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
+    $settings.XmlResolver = $null
+
+    $xmlReader = [System.Xml.XmlReader]::Create($reader, $settings)
+    $document = [System.Xml.XmlDocument]::new()
+    $document.XmlResolver = $null
+    $document.Load($xmlReader)
+
+    return $document
+  }
+  finally {
+    if ($null -ne $xmlReader) {
+      $xmlReader.Dispose()
+    }
+
+    if ($null -ne $reader) {
+      $reader.Dispose()
+    }
+    elseif ($null -ne $stream) {
+      $stream.Dispose()
+    }
+  }
+}
+
+function Expand-ZipArchiveSafely {
+  [CmdletBinding()]
+  param
+  (
+    [Parameter(Mandatory = $true)]
+    [System.IO.Compression.ZipArchive] $Archive,
+
+    [Parameter(Mandatory = $true)]
+    [string] $DestinationFolderPath
+  )
+
+  $destinationRoot = [System.IO.Path]::GetFullPath(
+    $DestinationFolderPath
+  )
+
+  if (-not $destinationRoot.EndsWith(
+      [System.IO.Path]::DirectorySeparatorChar.ToString(),
+      [System.StringComparison]::Ordinal
+    )) {
+    $destinationRoot += [System.IO.Path]::DirectorySeparatorChar
+  }
+
+  [System.IO.Directory]::CreateDirectory($destinationRoot) | Out-Null
+
+  foreach ($entry in $Archive.Entries) {
+    $relativePath = $entry.FullName.Replace(
+      '/',
+      [System.IO.Path]::DirectorySeparatorChar
+    )
+
+    $targetPath = [System.IO.Path]::GetFullPath(
+      [System.IO.Path]::Combine($destinationRoot, $relativePath)
+    )
+
+    if (-not $targetPath.StartsWith(
+        $destinationRoot,
+        [System.StringComparison]::OrdinalIgnoreCase
+      )) {
+      throw "Das Archiv enthält einen unzulässigen Pfad: $($entry.FullName)"
+    }
+
+    if ([string]::IsNullOrEmpty($entry.Name)) {
+      [System.IO.Directory]::CreateDirectory($targetPath) | Out-Null
+      continue
+    }
+
+    $targetDirectory = [System.IO.Path]::GetDirectoryName($targetPath)
+    [System.IO.Directory]::CreateDirectory($targetDirectory) | Out-Null
+
+    $sourceStream = $null
+    $targetStream = $null
+
+    try {
+      $sourceStream = $entry.Open()
+      $targetStream = [System.IO.File]::Open(
+        $targetPath,
+        [System.IO.FileMode]::Create,
+        [System.IO.FileAccess]::Write,
+        [System.IO.FileShare]::None
+      )
+
+      $sourceStream.CopyTo($targetStream)
+    }
+    finally {
+      if ($null -ne $targetStream) {
+        $targetStream.Dispose()
+      }
+
+      if ($null -ne $sourceStream) {
+        $sourceStream.Dispose()
+      }
+    }
+  }
+}
+
+function Resolve-FullPath {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory)]
+    [string] $Path,
+
+    [Parameter(Mandatory)]
+    [string] $BasePath
+  )
+
+  if ([System.IO.Path]::IsPathRooted($Path)) {
+    return [System.IO.Path]::GetFullPath($Path)
+  }
+
+  return [System.IO.Path]::GetFullPath(
+    [System.IO.Path]::Combine($BasePath, $Path)
+  )
+}
+
+function Get-RelativeArchivePath {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory)]
+    [string] $BasePath,
+
+    [Parameter(Mandatory)]
+    [string] $FilePath
+  )
+
+  $normalizedBasePath = [System.IO.Path]::GetFullPath($BasePath)
+  $normalizedFilePath = [System.IO.Path]::GetFullPath($FilePath)
+
+  if (-not $normalizedBasePath.EndsWith(
+      [System.IO.Path]::DirectorySeparatorChar.ToString(),
+      [System.StringComparison]::Ordinal
+    )) {
+    $normalizedBasePath += [System.IO.Path]::DirectorySeparatorChar
+  }
+
+  if (-not $normalizedFilePath.StartsWith(
+      $normalizedBasePath,
+      [System.StringComparison]::OrdinalIgnoreCase
+    )) {
+    throw "Die Datei '$normalizedFilePath' liegt nicht innerhalb des Basisordners '$normalizedBasePath'."
+  }
+
+  $relativePath = $normalizedFilePath.Substring($normalizedBasePath.Length)
+  return $relativePath.Replace('\', '/')
+}
+
+function Write-FS25ZipArchive {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory)]
+    [string] $Path,
+
+    [Parameter(Mandatory)]
+    [object[]] $Entries
+  )
+
+  $fileStream = $null
+  $archive = $null
+
+  try {
+    $fileStream = [System.IO.File]::Open(
+      $Path,
+      [System.IO.FileMode]::CreateNew,
+      [System.IO.FileAccess]::ReadWrite,
+      [System.IO.FileShare]::None
+    )
+
+    $archive = [System.IO.Compression.ZipArchive]::new(
+      $fileStream,
+      [System.IO.Compression.ZipArchiveMode]::Create,
+      $false
+    )
+
+    foreach ($entry in $Entries) {
+      [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+        $archive,
+        $entry.Value.FullName,
+        $entry.Key,
+        [System.IO.Compression.CompressionLevel]::Optimal
+      ) | Out-Null
+    }
+  }
+  finally {
+    if ($null -ne $archive) {
+      $archive.Dispose()
+    }
+
+    if ($null -ne $fileStream) {
+      $fileStream.Dispose()
+    }
+  }
+}
+
+function Write-FS25ArchiveChecksum {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory)]
+    [string] $ArchivePath,
+
+    [Parameter(Mandatory)]
+    [string] $ArchiveName,
+
+    [Parameter(Mandatory)]
+    [string] $ChecksumPath
+  )
+
+  $hash = Get-FileHash -LiteralPath $ArchivePath -Algorithm SHA256
+  $checksumContent = '{0} *{1}' -f $hash.Hash.ToLowerInvariant(), $ArchiveName
+  Set-Content -LiteralPath $ChecksumPath -Value $checksumContent -Encoding ascii
+}
+
+function Install-FileAtomically {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory)]
+    [string] $SourcePath,
+
+    [Parameter(Mandatory)]
+    [string] $DestinationPath
+  )
+
+  if (Test-Path -LiteralPath $DestinationPath -PathType Container) {
+    throw "Der Ausgabepfad verweist auf einen Ordner: '$DestinationPath'"
+  }
+
+  if (Test-Path -LiteralPath $DestinationPath -PathType Leaf) {
+    $replacementBackupPath = Join-Path `
+      -Path ([System.IO.Path]::GetDirectoryName($DestinationPath)) `
+      -ChildPath ('.{0}.{1}.bak' -f [System.IO.Path]::GetFileName($DestinationPath), [guid]::NewGuid().ToString('N'))
+    try {
+      [System.IO.File]::Replace($SourcePath, $DestinationPath, $replacementBackupPath, $true)
+    }
+    finally {
+      if (Test-Path -LiteralPath $replacementBackupPath -PathType Leaf) {
+        Remove-Item -LiteralPath $replacementBackupPath -Force
+      }
+    }
+  }
+  else {
+    Move-Item -LiteralPath $SourcePath -Destination $DestinationPath
+  }
+}
+
+Export-ModuleMember -Function @(
+  'Resolve-ExistingFolder',
+  'Get-NormalizedArchivePath',
+  'Get-ArchiveEntryLookup',
+  'Read-ArchiveXml',
+  'Expand-ZipArchiveSafely',
+  'Resolve-FullPath',
+  'Get-RelativeArchivePath',
+  'Install-FileAtomically',
+  'Write-FS25ZipArchive',
+  'Write-FS25ArchiveChecksum'
+)

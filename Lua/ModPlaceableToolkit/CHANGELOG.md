@@ -6,10 +6,18 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Husbandry-fence previews share one runtime-key implementation across selection, remapping and cleanup.
+- **Changed:** Fence edits share the preview rebuild. Each action still restores its own selection and handles rollback.
+- **Changed:** The prefab packer shares its ZIP writing, checksum and file replacement with the other PowerShell archive helpers.
+- **Changed:** Fence editing and savegame import share XML copying. The import preview and the XML write use the same attribute rules.
 - **Changed:** The release workflow builds one ZIP for GitHub and ModHub. The prefab version `X.Y.Z.0` maps to Git tag `vX.Y.Z`.
 
 ### Deutsch
 
+- **Changed:** Stallzaun-Vorschauen verwenden bei Auswahl, Neuzuordnung und Bereinigung dieselbe Laufzeitschlüssel-Logik.
+- **Changed:** Zaunaktionen verwenden denselben Vorschau-Neuaufbau. Jede Aktion stellt ihre Auswahl selbst wieder her und behandelt ihre eigene Rückabwicklung.
+- **Changed:** Der Prefab-Packer nutzt dieselbe PowerShell-Logik für ZIP-Erstellung, Prüfsummen und Dateiaustausch wie die übrigen Archivhelfer.
+- **Changed:** Zaunbearbeitung und Spielstandimport verwenden denselben XML-Kopierer. Importvorschau und XML-Schreibvorgang nutzen dieselben Attributregeln.
 - **Changed:** Der Release-Workflow baut ein gemeinsames ZIP für GitHub und ModHub. Die Prefab-Version `X.Y.Z.0` entspricht dem Git-Tag `vX.Y.Z`.
 
 ## [v1.0.0] - 2026-12-19

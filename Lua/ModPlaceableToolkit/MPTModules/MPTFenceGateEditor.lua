@@ -11,27 +11,6 @@ local function closeXml(xmlId)
     MPTXmlTransaction.closeXml(xmlId)
 end
 
-local function copyElement(sourceId, sourcePath, targetId, targetPath)
-    local numAttributes = getXMLNumOfAttributes(sourceId, sourcePath) or 0
-    local numChildren = getXMLNumOfChildren(sourceId, sourcePath) or 0
-    if numAttributes == 0 and numChildren == 0 then
-        setXMLString(targetId, targetPath, getXMLString(sourceId, sourcePath) or "")
-        return
-    end
-    for index = 0, numAttributes - 1 do
-        local name = getXMLAttributeName(sourceId, sourcePath, index)
-        setXMLString(targetId, targetPath .. "#" .. name, getXMLString(sourceId, sourcePath .. "#" .. name) or "")
-    end
-    local counts = {}
-    for index = 0, numChildren - 1 do
-        local sourceChild = sourcePath .. ".*(" .. index .. ")"
-        local childName = getXMLElementName(sourceId, sourceChild)
-        local childIndex = counts[childName] or 0
-        counts[childName] = childIndex + 1
-        copyElement(sourceId, sourceChild, targetId, string.format("%s.%s(%d)", targetPath, childName, childIndex))
-    end
-end
-
 local function readSegments(xmlId, root)
     local segments = {}
     local count = getXMLNumOfElements(xmlId, root) or 0
@@ -162,7 +141,7 @@ local function writePlan(plan)
             if sourceIndex == plan.targetIndex then
                 local function writeOriginal(startValue, endValue)
                     local key = string.format("%s(%d)", plan.root, targetOutputIndex)
-                    copyElement(sourceId, sourceKey, targetId, key)
+                    MPTXmlTransaction.copyXmlElement(sourceId, sourceKey, targetId, key)
                     setXMLString(targetId, key .. "#start", startValue)
                     setXMLString(targetId, key .. "#end", endValue)
                     targetOutputIndex = targetOutputIndex + 1
@@ -190,7 +169,7 @@ local function writePlan(plan)
                 end
             else
                 local key = string.format("%s(%d)", plan.root, targetOutputIndex)
-                copyElement(sourceId, sourceKey, targetId, key)
+                MPTXmlTransaction.copyXmlElement(sourceId, sourceKey, targetId, key)
                 targetOutputIndex = targetOutputIndex + 1
             end
         end

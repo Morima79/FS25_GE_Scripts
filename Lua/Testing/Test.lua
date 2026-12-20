@@ -3926,12 +3926,17 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
             metadataEditable = false
         })
         setUserAttribute(auxiliaryPreview, "mptAuxiliaryPreview", UserAttributeType.BOOLEAN, true)
+        local auxiliaryFencePoint = createTransformGroup("MPT_LifecycleHusbandryFencePoint")
+        link(auxiliaryPreview, auxiliaryFencePoint)
+        MPTPreviewManager.setPreviewAttribute(auxiliaryFencePoint, "runtimeKey", "placeable:1:husbandryFence")
         local nestedRemapped = MPTPreviewManager.remapPreviewRuntimeKeys({
             mptLifecycleTest = {runtimeKey = "placeable:4", index = 4}
         })
         assertEqual(nestedRemapped, 2, "Nested husbandry-fence runtime keys were not remapped with their owner")
         assertEqual(MPTPreviewManager.getPreviewAttribute(fenceRuntimeChild, "runtimeKey"), "placeable:4",
             "Fence-preview child was not remapped with its owner a second time")
+        assertEqual(MPTPreviewManager.getPreviewAttribute(auxiliaryFencePoint, "runtimeKey"), "placeable:4:husbandryFence",
+            "Nested husbandry-fence control point was not remapped with its owner")
 
         toolkit:refreshPreviewNodeIndex()
         assertEqual(toolkit.previewNodesByUniqueId.mptLifecycleTest, preview, "Preview index was not updated")
