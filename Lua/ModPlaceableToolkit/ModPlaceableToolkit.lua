@@ -1376,6 +1376,7 @@ function ModPlaceableToolkit:reloadFromUI(options)
         return false
     end
 
+    MPTFencePreview.clearFenceDefinitionCache()
     self.previewNodesByUniqueId = {}
     self.previewNodesByRuntimeKey = {}
     local cacheCallOk, cacheOk = pcall(self.loadPlaceablesCache, self, {
@@ -3635,6 +3636,7 @@ function ModPlaceableToolkit:insertNewFenceSeriesFromUI()
         self:setUIError("Selected element does not belong to a normal fence")
         return false
     end
+    local uniqueId = entry.uniqueId
     local changes = self:collectUnsavedPreviewChanges(entry.runtimeKey)
     if #changes.transforms + #changes.metadata + changes.fencePointChangeCount > 0
         or #changes.fenceTransformErrors > 0 then
@@ -3645,8 +3647,21 @@ function ModPlaceableToolkit:insertNewFenceSeriesFromUI()
             self:setUIError("Fence changes could not be saved before inserting a section: " .. tostring(saveResult))
             return false
         end
-        entry = self.placeablesByRuntimeKey[runtimeKey]
-        if entry == nil then
+        local merges = saveResult.fencePlaceableMerges or {}
+        for _, merge in ipairs(merges) do
+            if merge.sourceUniqueId == uniqueId then
+                uniqueId = merge.targetUniqueId
+                break
+            end
+        end
+        if not string.isNilOrWhitespace(uniqueId) then
+            entry = self.placeablesByUniqueId[uniqueId]
+        elseif #merges == 0 then
+            entry = self.placeablesByRuntimeKey[runtimeKey]
+        else
+            entry = nil
+        end
+        if entry == nil or not entry.isFence then
             self:setUIError("Fence was saved, but its refreshed cache entry could not be found")
             return false
         end

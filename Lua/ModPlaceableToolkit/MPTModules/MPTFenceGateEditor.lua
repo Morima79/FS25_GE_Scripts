@@ -116,13 +116,6 @@ function MPTFenceGateEditor.analyze(filename, entry, auxiliary, point, gate)
     return result, nil
 end
 
-local function stillMatches(plan)
-    local state, stateError = MPTXmlTransaction.readPlaceablesState(plan.filename, "mptFenceGateInsertPreflight")
-    if state == nil then return false, stateError end
-    if state.snapshot ~= plan.sourceSnapshot then return false, "Map placeables XML changed before gate insertion" end
-    return true
-end
-
 local function writePlan(plan)
     local sourceId = loadXMLFile("mptFenceGateInsertSource", plan.filename)
     local targetId = loadXMLFile("mptFenceGateInsertTarget", plan.filename)
@@ -270,8 +263,10 @@ function MPTFenceGateEditor.execute(toolkit, plan)
     local ok, transaction = MPTXmlTransaction.execute(toolkit, {
         filename = plan.filename,
         backupErrorPrefix = "Could not create map placeables XML backup: ",
-        preflight = function() return stillMatches(plan) end,
-        revalidate = function() return stillMatches(plan) end,
+        preflight = function() return MPTXmlTransaction.verifyPlaceablesSnapshot(plan.filename, plan.sourceSnapshot,
+                "Map placeables XML changed before gate insertion") end,
+        revalidate = function() return MPTXmlTransaction.verifyPlaceablesSnapshot(plan.filename, plan.sourceSnapshot,
+                "Map placeables XML changed before gate insertion") end,
         write = function() return writePlan(plan) end,
         writeErrorPrefix = "Fence gate insertion failed: ",
         verify = function(_, _, writeResult)

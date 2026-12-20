@@ -463,38 +463,6 @@ function MPTFenceSegmentEditor.analyzeReverseSeries(filename, entry, auxiliary, 
     return plan, nil
 end
 
-local function planStillMatches(plan)
-    if plan.operation == "deleteElement" or plan.operation == "addSeries" or plan.operation == "reverseSeries" then
-        local state, stateError = MPTXmlTransaction.readPlaceablesState(plan.filename, "mptFenceStructureEditRevalidate")
-        if state == nil then return false, stateError end
-        if state.snapshot ~= plan.sourceSnapshot then
-            return false, "Map placeables XML changed before the fence structure edit"
-        end
-        return true, state
-    end
-    local current, currentError = readPlan(
-        plan.filename,
-        plan.entry,
-        plan.auxiliary,
-        {
-            editable = true,
-            index = plan.pointIndex,
-            beforeSegmentIndex = plan.beforeIndex,
-            afterSegmentIndex = plan.afterIndex,
-            beforeXmlPosition = plan.beforeXmlPosition,
-            afterXmlPosition = plan.afterXmlPosition,
-            gateSegmentIndex = plan.gateSegmentIndex
-        },
-        plan.operation,
-        plan.insertSegmentIndex
-    )
-    if current == nil then return false, currentError end
-    if current.sourceSnapshot ~= plan.sourceSnapshot then
-        return false, "Map placeables XML changed before the fence segment edit"
-    end
-    return true, current
-end
-
 local function writePlan(plan)
     local sourceId = loadXMLFile("mptFenceSegmentEditSource", plan.filename)
     local targetId = loadXMLFile("mptFenceSegmentEditTarget", plan.filename)
@@ -643,10 +611,12 @@ function MPTFenceSegmentEditor.execute(toolkit, plan)
         filename = plan.filename,
         backupErrorPrefix = "Could not create map placeables XML backup: ",
         preflight = function()
-            return planStillMatches(plan)
+            return MPTXmlTransaction.verifyPlaceablesSnapshot(plan.filename, plan.sourceSnapshot,
+                "Map placeables XML changed before the fence edit")
         end,
         revalidate = function()
-            return planStillMatches(plan)
+            return MPTXmlTransaction.verifyPlaceablesSnapshot(plan.filename, plan.sourceSnapshot,
+                "Map placeables XML changed before the fence edit")
         end,
         write = function()
             return writePlan(plan)

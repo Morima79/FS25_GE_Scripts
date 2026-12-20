@@ -6,6 +6,9 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** Inserting a new fence section after an automatic merge follows the retained fence by its unique ID.
+- **Changed:** Fence merge candidates and overlapping gate carriers use spatial bounds. Gate endpoints are collected in one pass.
+- **Changed:** Fence editors share XML snapshot revalidation. Fence design data is reused until XML data is reloaded.
 - **Fixed:** Fence edits keep the same point, gate or section after an automatic save reorders the segments.
 - **Changed:** Fence edits and sorting share one XML write. Segment copying and post-save verification include element text.
 - **Changed:** Fence topology looks up nearby segment starts in both horizontal axes, and fence XML operations share the segment paths.
@@ -33,6 +36,9 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Fixed:** Ein neuer Zaunabschnitt wird nach einem automatischen Merge anhand der eindeutigen ID dem beibehaltenen Zaun zugeordnet.
+- **Changed:** Die Suche nach Merge-Kandidaten und überlagerten Toren verwendet räumliche Grenzen. Gate-Endpunkte werden in einem Durchlauf erfasst.
+- **Changed:** Die Zauneditoren nutzen dieselbe XML-Nachprüfung. Zaundefinitionen werden bis zum erneuten Laden der XML-Daten wiederverwendet.
 - **Fixed:** Zaunaktionen behalten nach einer automatischen Speichersortierung denselben Punkt, dasselbe Tor oder denselben Abschnitt als Ziel.
 - **Changed:** Zaunänderung und Sortierung werden zusammen in einem XML-Schreibvorgang gespeichert. Kopie und Nachprüfung berücksichtigen auch den Elementtext.
 - **Changed:** Die Zauntopologie sucht benachbarte Segmentanfänge in beiden horizontalen Achsen. Die XML-Vorgänge verwenden gemeinsame Segmentpfade.

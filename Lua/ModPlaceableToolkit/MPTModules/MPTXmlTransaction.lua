@@ -195,6 +195,18 @@ function MPTXmlTransaction.verifyFenceOrder(xmlId, root, order)
     return true
 end
 
+-- Structural edit plans already captured the whole document. Revalidation only
+-- needs that same snapshot, without rebuilding the per-placeable index or the plan.
+function MPTXmlTransaction.verifyPlaceablesSnapshot(filename, expected, changedMessage)
+    local xmlId = loadXMLFile("mptVerifyPlaceablesSnapshot", filename)
+    if xmlId == nil or xmlId == 0 then return false, "Could not load placeables XML: " .. tostring(filename) end
+    local ok, snapshot = pcall(MPTXmlTransaction.readElementSnapshot, xmlId, "placeables")
+    MPTXmlTransaction.closeXml(xmlId)
+    if not ok then return false, snapshot end
+    if snapshot ~= expected then return false, changedMessage end
+    return true
+end
+
 function MPTXmlTransaction.readPlaceablesState(filename, handleName, options)
     options = options or {}
     if isBlank(filename) or not fileExists(filename) then
