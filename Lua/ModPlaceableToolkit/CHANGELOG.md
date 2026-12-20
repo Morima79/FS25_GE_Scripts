@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Fence and gate catalogs inspect each successfully opened design once per scan and reuse the open map modDesc.
 - **Changed:** Single fence runs skip overlap preparation. Multiple runs reuse the list of detected overlaps within each frame.
 - **Changed:** Merge cleanup scans previews once per batch. XML checks reuse entry snapshots, fence tools reuse parsed coordinates and ambiguous joins produce one warning per save.
 - **Changed:** Fence sections now use the same spatial search as separate fences to find unique end-to-start connections. Catalogs skip store data and images for unsuitable entries.
@@ -42,6 +43,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Zaun- und Torkataloge prüfen jedes erfolgreich geöffnete Design einmal pro Suche und verwenden die geöffnete modDesc der Karte weiter.
 - **Changed:** Einzelne Zaunzüge überspringen die Vorbereitung der Überlappungsprüfung. Bei mehreren Zaunzügen wird die Trefferliste innerhalb eines Bildes wiederverwendet.
 - **Changed:** Die Merge-Bereinigung durchsucht die Vorschau einmal pro Gruppe. XML-Prüfungen nutzen vorhandene Einzelsnapshots, Zaunwerkzeuge bereits gelesene Koordinaten. Mehrdeutige Verbindungen erzeugen eine Meldung pro Speichervorgang.
 - **Changed:** Zaunabschnitte suchen eindeutige Ende-zu-Start-Verbindungen mit demselben räumlichen Raster wie separate Zäune. Die Kataloge überspringen Store-Daten und Bilder ungeeigneter Einträge.

@@ -3288,14 +3288,21 @@ function MPTTest:testFenceGateInsertion(toolkit)
         toolkit.gamePath = ""
         toolkit.settings.modDescFilename = ""
         toolkit.settings.modExtractFolder = ""
-        toolkit.placeablesCache = {entry}
+        toolkit.placeablesCache = {entry, entry}
         toolkit.fenceCatalogCache = nil
+        local inspect, inspections = MPTFencePreview.getCatalogSegmentId, 0
+        MPTFencePreview.getCatalogSegmentId = function(...)
+            inspections = inspections + 1
+            return inspect(...)
+        end
         local fenceCatalogCallOk, fences = pcall(MPTFenceCatalog.collect, toolkit)
+        MPTFencePreview.getCatalogSegmentId = inspect
         toolkit.gamePath = savedGamePath
         toolkit.settings.modDescFilename = savedModDescFilename
         toolkit.settings.modExtractFolder = savedModExtractFolder
         toolkit.placeablesCache = savedPlaceablesCache
         assertTrue(fenceCatalogCallOk, "Fence catalog fixture failed: " .. tostring(fences))
+        assertEqual(inspections, 1, "Duplicate map entries repeated the fence catalog inspection")
         assertEqual(#fences, 1, "Fence catalog did not retain exactly the fixture fence")
         assertEqual(fences[1].defaultSegmentId, "PANEL", "Fence catalog selected the gate instead of the normal segment")
         assertTrue(fences[1].label:find("[Map] Test Fence", 1, true) ~= nil, "Fence catalog omitted origin or display name")

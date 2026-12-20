@@ -227,9 +227,11 @@ end
 
 local function addFenceFile(result, seen, candidate, currentXml, catalogKind)
     if candidate == nil or isBlank(candidate.resolvedFilename) then return end
-    if not fileExists(candidate.resolvedFilename) then return end
+    local fileKey = normalizedKey(candidate.resolvedFilename)
+    if seen[fileKey] or not fileExists(candidate.resolvedFilename) then return end
     local loadOk, xmlId = pcall(loadXMLFile, "mptFenceGateCatalog", candidate.resolvedFilename)
     if not loadOk or xmlId == nil or xmlId == 0 then return end
+    seen[fileKey] = true
     local defaultSegmentId, gates
     if catalogKind == "fences" then
         defaultSegmentId = MPTFencePreview.getCatalogSegmentId(candidate.resolvedFilename, xmlId)
@@ -252,12 +254,13 @@ local function addFenceFile(result, seen, candidate, currentXml, catalogKind)
         or "Fence"
     local imageFilename = getImageFilename(storeData, candidate)
     local isCurrent = not isBlank(currentXml)
-        and normalizedKey(candidate.resolvedFilename) == normalizedKey(currentXml)
+        and fileKey == normalizedKey(currentXml)
+    local gateIds = {}
     for _, segment in ipairs(gates or {}) do
         local id, length = segment.id, segment.length
-        local dedupeKey = normalizedKey(candidate.resolvedFilename) .. "#" .. string.lower(id)
-        if not seen[dedupeKey] then
-            seen[dedupeKey] = true
+        local dedupeKey = string.lower(id)
+        if not gateIds[dedupeKey] then
+            gateIds[dedupeKey] = true
             local origin = isCurrent and "Current fence" or candidate.origin
             table.insert(result, {
                 id = id,
@@ -283,57 +286,62 @@ local function addFenceFile(result, seen, candidate, currentXml, catalogKind)
         end
     end
     if catalogKind == "fences" and not isBlank(defaultSegmentId) then
-        local dedupeKey = normalizedKey(candidate.resolvedFilename)
-        if not seen[dedupeKey] then
-            seen[dedupeKey] = true
-            table.insert(result, {
-                id = defaultSegmentId,
-                defaultSegmentId = defaultSegmentId,
-                fenceName = fenceName,
-                fenceFilename = fenceFilename,
-                origin = candidate.origin,
-                resolvedFilename = candidate.resolvedFilename,
-                placeableFilename = candidate.placeableFilename,
-                sourceType = candidate.sourceType,
-                modName = candidate.modName,
-                assetRoot = candidate.assetRoot,
-                imageFilename = imageFilename,
-                label = string.format(
-                    "[%s] %s [%s]",
-                    tostring(candidate.origin),
-                    fenceName,
-                    fenceFilename
-                )
-            })
-        end
+        table.insert(result, {
+            id = defaultSegmentId,
+            defaultSegmentId = defaultSegmentId,
+            fenceName = fenceName,
+            fenceFilename = fenceFilename,
+            origin = candidate.origin,
+            resolvedFilename = candidate.resolvedFilename,
+            placeableFilename = candidate.placeableFilename,
+            sourceType = candidate.sourceType,
+            modName = candidate.modName,
+            assetRoot = candidate.assetRoot,
+            imageFilename = imageFilename,
+            label = string.format(
+                "[%s] %s [%s]",
+                tostring(candidate.origin),
+                fenceName,
+                fenceFilename
+            )
+        })
     end
     MPTXmlTransaction.closeXml(xmlId)
 end
 
-local function addRecursive(result, seen, root, sourceType, origin, modName, currentXml, catalogKind)
+local function addRecursive(result, seen, root, sourceType, currentXml, catalogKind)
     if isBlank(root) or not folderExists(root) or Files == nil or type(Files.getFilesRecursive) ~= "function" then return end
     local ok, files = pcall(Files.getFilesRecursive, root)
     if not ok or type(files) ~= "table" then return end
-    for _, file in ipairs(files or {}) do
+    local prefix = M79Utils.ensureTrailingSlash(root)
+    for _, file in ipairs(files) do
         local filename = getRecursiveFilePath(file)
         if filename ~= nil and string.endsWith(string.lower(filename), ".xml") then
-            local placeableFilename = sourceType == "mod"
-                and makeModFilename(filename, root, modName)
-                or makeMapFilename(filename, root)
+            local assetRoot, origin, modName = root, "Map", nil
+            local placeableFilename
+            if sourceType == "mod" then
+                local relative = M79Utils.normalizeSlashes(filename):sub(#prefix + 1)
+                modName = relative:match("^([^/]+)")
+                if not isBlank(modName) then assetRoot = M79Utils.joinPath(root, modName) end
+                origin = "Mod: " .. tostring(modName or "unknown")
+                placeableFilename = makeModFilename(filename, assetRoot, modName)
+            else
+                placeableFilename = makeMapFilename(filename, root)
+            end
             addFenceFile(result, seen, {
                 resolvedFilename = filename,
                 placeableFilename = placeableFilename,
                 sourceType = sourceType,
                 origin = origin,
                 modName = modName,
-                assetRoot = root
+                assetRoot = assetRoot
             }, currentXml, catalogKind)
         end
     end
 end
 
-local function addStoreItems(result, seen, filename, baseDirectory, origin, sourceType, currentXml, catalogKind)
-    local xmlFile = XMLFile.loadIfExists("mptFenceGateStoreItems", filename)
+local function addStoreItems(result, seen, filename, baseDirectory, origin, sourceType, currentXml, catalogKind, openedXml)
+    local xmlFile = openedXml or XMLFile.loadIfExists("mptFenceGateStoreItems", filename)
     if xmlFile == nil then return end
     local root = xmlFile:getRootName()
     local keyRoot = root == "storeItems" and "storeItems.storeItem" or (root .. ".storeItems.storeItem")
@@ -360,14 +368,14 @@ local function addStoreItems(result, seen, filename, baseDirectory, origin, sour
             }, currentXml, catalogKind)
         end
     end
-    xmlFile:delete()
+    if openedXml == nil then xmlFile:delete() end
 end
 
 local function addMapStoreItems(result, seen, toolkit, mapRoot, currentXml, catalogKind)
     local modDescFilename = toolkit.settings.modDescFilename
     local modDesc = not isBlank(modDescFilename) and XMLFile.loadIfExists("mptFenceGateMapModDesc", modDescFilename) or nil
     if modDesc == nil then return end
-    addStoreItems(result, seen, modDescFilename, mapRoot, "Map", "map", currentXml, catalogKind)
+    addStoreItems(result, seen, modDescFilename, mapRoot, "Map", "map", currentXml, catalogKind, modDesc)
     for _, mapKey in modDesc:iterator("modDesc.maps.map") do
         local configFilename = MPTFenceGateCatalog.resolveStoreItemFilename(
             modDesc:getString(mapKey .. "#configFilename"),
@@ -465,31 +473,9 @@ local function collectCatalog(toolkit, entry, auxiliary, currentXml, catalogKind
     mapRoot = context.mapRoot
     if not isBlank(mapRoot) then
         addMapStoreItems(result, seen, toolkit, mapRoot, currentXml, catalogKind)
-        addRecursive(result, seen, mapRoot, "map", "Map", nil, currentXml, catalogKind)
+        addRecursive(result, seen, mapRoot, "map", currentXml, catalogKind)
     end
-    local extractRoot = toolkit.settings.modExtractFolder
-    if not isBlank(extractRoot) and folderExists(extractRoot) then
-        local ok, files = pcall(Files.getFilesRecursive, extractRoot)
-        if ok and type(files) == "table" then
-            for _, file in ipairs(files or {}) do
-                local filename = getRecursiveFilePath(file)
-                if filename ~= nil and string.endsWith(string.lower(filename), ".xml") then
-                    local normalized = M79Utils.normalizeSlashes(filename)
-                    local relative = normalized:sub(#M79Utils.ensureTrailingSlash(M79Utils.normalizeSlashes(extractRoot)) + 1)
-                    local modName = relative:match("^([^/]+)")
-                    local modRoot = not isBlank(modName) and M79Utils.joinPath(extractRoot, modName) or extractRoot
-                    addFenceFile(result, seen, {
-                        resolvedFilename = filename,
-                        placeableFilename = makeModFilename(filename, modRoot, modName),
-                        sourceType = "mod",
-                        origin = "Mod: " .. tostring(modName or "unknown"),
-                        modName = modName,
-                        assetRoot = modRoot
-                    }, currentXml, catalogKind)
-                end
-            end
-        end
-    end
+    addRecursive(result, seen, toolkit.settings.modExtractFolder, "mod", currentXml, catalogKind)
     table.sort(result, function(a, b)
         if a.currentDesign ~= b.currentDesign then return a.currentDesign end
         return string.lower(a.label) < string.lower(b.label)
