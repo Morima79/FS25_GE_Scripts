@@ -1793,63 +1793,32 @@ function MPTFencePreview.preparePendingSeriesJoins(entry, auxiliary, pendingPoin
     return joinedCount, ambiguousCount
 end
 
-local function getAdjacentGateFillSegmentId(segments, points, seriesEntry, endGateIndex, startGateIndex, fenceData)
-    local gateSegments = {}
-    for _, point in ipairs(points or {}) do
-        if point.gateSegmentIndex ~= nil then gateSegments[point.gateSegmentIndex] = true end
+local function getAdjacentGateFillSegmentId(segments, gateSegments, seriesIndices, startPosition, fenceData)
+    local function normalId(index)
+        local segment = segments[index]
+        if segment == nil or gateSegments[index] or isBlank(segment.id) then return nil end
+        local data = fenceData ~= nil and fenceData[segment.id] or nil
+        if fenceData == nil or data ~= nil and data.class ~= "FenceGate" then return segment.id end
     end
 
-    local seriesIndices = seriesEntry ~= nil and seriesEntry.segmentIndices or {}
-    local startPosition = nil
-    local endPosition = nil
-    for position, segmentIndex in ipairs(seriesIndices) do
-        if segmentIndex == startGateIndex then startPosition = position end
-        if segmentIndex == endGateIndex then endPosition = position end
+    -- One forward lap already visits every segment in this series.
+    for offset = 1, #seriesIndices do
+        local position = ((startPosition - 1 + offset) % #seriesIndices) + 1
+        local id = normalId(seriesIndices[position])
+        if id ~= nil then return id end
     end
-    if startPosition ~= nil then
-        for offset = 1, #seriesIndices do
-            local position = ((startPosition - 1 + offset) % #seriesIndices) + 1
-            local segmentIndex = seriesIndices[position]
-            local segment = segments[segmentIndex]
-            local data = segment ~= nil and fenceData ~= nil and fenceData[segment.id] or nil
-            if segment ~= nil and not gateSegments[segmentIndex] and not isBlank(segment.id)
-                and (fenceData == nil or data ~= nil and data.class ~= "FenceGate") then
-                return segment.id
-            end
-        end
-    end
-    if endPosition ~= nil then
-        for offset = 1, #seriesIndices do
-            local position = ((endPosition - 1 - offset) % #seriesIndices) + 1
-            local segmentIndex = seriesIndices[position]
-            local segment = segments[segmentIndex]
-            local data = segment ~= nil and fenceData ~= nil and fenceData[segment.id] or nil
-            if segment ~= nil and not gateSegments[segmentIndex] and not isBlank(segment.id)
-                and (fenceData == nil or data ~= nil and data.class ~= "FenceGate") then
-                return segment.id
-            end
-        end
-    end
-    for segmentIndex, segment in ipairs(segments or {}) do
-        local data = fenceData ~= nil and fenceData[segment.id] or nil
-        if not gateSegments[segmentIndex] and not isBlank(segment.id)
-            and (fenceData == nil or data ~= nil and data.class ~= "FenceGate") then return segment.id end
+    for index in ipairs(segments) do
+        local id = normalId(index)
+        if id ~= nil then return id end
     end
     return nil
 end
 
-local function getSegmentSideXmlPosition(points, segmentIndex, side, fallback)
-    for _, point in ipairs(points or {}) do
-        if side == "start" and point.afterSegmentIndex == segmentIndex then
-            return point.afterXmlPosition or point.xmlPosition or fallback
-        elseif side == "end" and point.beforeSegmentIndex == segmentIndex then
-            return point.beforeXmlPosition or point.xmlPosition or fallback
-        end
-    end
-    return fallback
-end
-
-local function findPointByExactSegmentSides(points, beforeSegmentIndex, afterSegmentIndex)
+local function findPointByExactSegmentSides(points, ends, beforeSegmentIndex, afterSegmentIndex)
+    local candidate = ends[beforeSegmentIndex]
+    if candidate == nil then return nil end
+    if candidate.afterSegmentIndex == afterSegmentIndex then return candidate end
+    -- A shared gate joint can have two separate handles.
     for _, point in ipairs(points or {}) do
         if point.beforeSegmentIndex == beforeSegmentIndex
             and point.afterSegmentIndex == afterSegmentIndex then return point end
@@ -1916,8 +1885,20 @@ function MPTFencePreview.preparePendingAdjacentGateFills(entry, auxiliary, pendi
     if next(movedGateSegments) == nil then return {}, nil, {} end
 
     local gateSegments = {}
+    local starts, ends = {}, {}
     for _, point in ipairs(points) do
         if point.gateSegmentIndex ~= nil then gateSegments[point.gateSegmentIndex] = true end
+        local before, after = point.beforeSegmentIndex, point.afterSegmentIndex
+        if before ~= nil and ends[before] == nil then ends[before] = point end
+        if after ~= nil and starts[after] == nil then starts[after] = point end
+    end
+    local function originalStart(index, fallback)
+        local point = starts[index]
+        return point and (point.afterXmlPosition or point.xmlPosition) or fallback
+    end
+    local function originalEnd(index, fallback)
+        local point = ends[index]
+        return point and (point.beforeXmlPosition or point.xmlPosition) or fallback
     end
 
     local plans = {}
@@ -1930,30 +1911,19 @@ function MPTFencePreview.preparePendingAdjacentGateFills(entry, auxiliary, pendi
         local seriesIndices = seriesEntry.segmentIndices or {}
         for position, endGateIndex in ipairs(seriesIndices) do
             local startGateIndex = seriesIndices[position + 1]
-            if gateSegments[endGateIndex] and gateSegments[startGateIndex] then
+            if gateSegments[endGateIndex] and gateSegments[startGateIndex]
+                and (movedGateSegments[endGateIndex] or movedGateSegments[startGateIndex]) then
                 local pairKey = string.format("%d:%d", endGateIndex, startGateIndex)
                 local endSegment = segments[endGateIndex]
                 local startSegment = segments[startGateIndex]
-                local endOriginal = getSegmentSideXmlPosition(
-                    points, endGateIndex, "end", endSegment ~= nil and endSegment["end"] or nil
-                )
-                local startOriginal = getSegmentSideXmlPosition(
-                    points, startGateIndex, "start", startSegment ~= nil and startSegment.start or nil
-                )
+                local endOriginal = originalEnd(endGateIndex, endSegment and endSegment["end"])
+                local startOriginal = originalStart(startGateIndex, startSegment and startSegment.start)
                 if not processedPairs[pairKey] and endSegment ~= nil and startSegment ~= nil
-                    and (movedGateSegments[endGateIndex] or movedGateSegments[startGateIndex])
                     and topologyPositionsMatch(endOriginal, startOriginal)
                     and not topologyPositionsMatch(endSegment["end"], startSegment.start) then
                     processedPairs[pairKey] = true
                     local segmentId = previousSegmentIdsByPair[pairKey]
-                        or getAdjacentGateFillSegmentId(
-                            segments,
-                            points,
-                            seriesEntry,
-                            endGateIndex,
-                            startGateIndex,
-                            fenceData
-                        )
+                        or getAdjacentGateFillSegmentId(segments, gateSegments, seriesIndices, position + 1, fenceData)
                     if isBlank(segmentId) and not isBlank(resolvedXmlFilename) then
                         segmentId = MPTFencePreview.getDefaultSegmentId(resolvedXmlFilename)
                     end
@@ -2006,41 +1976,23 @@ function MPTFencePreview.preparePendingAdjacentGateFills(entry, auxiliary, pendi
                 ) then
                 local beforeGate = segments[beforeGateIndex]
                 local afterGate = segments[afterGateIndex]
-                local beforeGatePoint = findPointByExactSegmentSides(
-                    points, beforeGateIndex, segmentIndex
-                )
-                local afterGatePoint = findPointByExactSegmentSides(
-                    points, segmentIndex, afterGateIndex
-                )
-                local snapPoint = nil
-                local snapTarget = nil
+                local snapPoint, snapTarget
                 if movedGateSegments[afterGateIndex] then
-                    snapPoint = afterGatePoint
+                    snapPoint = findPointByExactSegmentSides(points, ends, segmentIndex, afterGateIndex)
                     snapTarget = segment.start
-                elseif movedGateSegments[beforeGateIndex] then
-                    snapPoint = beforeGatePoint
+                else
+                    snapPoint = findPointByExactSegmentSides(points, ends, beforeGateIndex, segmentIndex)
                     snapTarget = segment["end"]
                 end
-                if not positionsWithinHorizontalTolerance(
-                    segment.start,
-                    segment["end"],
-                    SERIES_JOIN_TOLERANCE
-                )
-                    or not snapGateEndpointForAdjacentRemoval(
-                        points,
-                        segments,
-                        pendingPoints,
-                        snapPoint,
-                        snapTarget
-                    ) then
+                if not snapGateEndpointForAdjacentRemoval(points, segments, pendingPoints, snapPoint, snapTarget) then
                     return nil, "Collapsed adjacent-gate segment could not snap the complete moved gate to a direct connection", nil
                 end
                 table.insert(removals, {
                     entry = entry,
                     segmentIndex = segmentIndex,
                     segmentId = segment.id,
-                    startXmlPosition = getSegmentSideXmlPosition(points, segmentIndex, "start", segment.start),
-                    endXmlPosition = getSegmentSideXmlPosition(points, segmentIndex, "end", segment["end"]),
+                    startXmlPosition = originalStart(segmentIndex, segment.start),
+                    endXmlPosition = originalEnd(segmentIndex, segment["end"]),
                     joinedPosition = snapTarget,
                     beforeGateSegmentIndex = beforeGateIndex,
                     afterGateSegmentIndex = afterGateIndex,

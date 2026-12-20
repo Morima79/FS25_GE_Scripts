@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Adjacent gates reuse segment-side lookups and search each fence run only once per gap.
 - **Changed:** Fence joins and gap removal share rigid gate translation and preview updates.
 - **Changed:** Simultaneous merges calculate final XML indices in one pass. Prepending and structural edits share in-memory segment staging.
 - **Changed:** Fence and gate catalogs inspect each successfully opened design once per scan and reuse the open map modDesc.
@@ -45,6 +46,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Benachbarte Tore nutzen einen gemeinsamen Index der Segmentseiten und durchsuchen den Zaunzug pro Lücke nur einmal.
 - **Changed:** Zaunverbindungen und das Schliessen von Lücken nutzen dieselbe Torverschiebung und Vorschauaktualisierung.
 - **Changed:** Gleichzeitige Zusammenführungen berechnen die endgültigen XML-Indizes in einem Durchlauf. Vorangestellte Segmente und Strukturänderungen nutzen dieselbe Zwischenablage im Arbeitsspeicher.
 - **Changed:** Zaun- und Torkataloge prüfen jedes erfolgreich geöffnete Design einmal pro Suche und verwenden die geöffnete modDesc der Karte weiter.
