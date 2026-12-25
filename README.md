@@ -16,6 +16,8 @@ Use [ModPlaceableToolkit](Lua/ModPlaceableToolkit/README.md) to edit placeables 
 
 [Installation](Lua/ModPlaceableToolkit/README.md#installation) · [Getting started (German)](Lua/ModPlaceableToolkit/docs/user/GettingStarted.md) · [Workflows (German)](Lua/ModPlaceableToolkit/docs/user/Workflows.md)
 
+![ModPlaceableToolkit in GIANTS Editor with the preview of a newly added silo selected on the map](Lua/ModPlaceableToolkit/docs/user/images/12AddedModPlaceable.jpg)
+
 ## More tools and guides
 
 | Area | Tools |

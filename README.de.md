@@ -16,6 +16,8 @@ Mit dem [ModPlaceableToolkit](Lua/ModPlaceableToolkit/README.de.md) bearbeitest 
 
 [Installation](Lua/ModPlaceableToolkit/README.de.md#voraussetzungen-und-installation) · [Erste Schritte](Lua/ModPlaceableToolkit/docs/user/GettingStarted.md) · [Arbeitsabläufe](Lua/ModPlaceableToolkit/docs/user/Workflows.md)
 
+![ModPlaceableToolkit im GIANTS Editor mit einem neu hinzugefügten Silo als ausgewählter Vorschau auf der Karte](Lua/ModPlaceableToolkit/docs/user/images/12AddedModPlaceable.jpg)
+
 ## Weitere Werkzeuge und Anleitungen
 
 | Bereich | Werkzeuge |
