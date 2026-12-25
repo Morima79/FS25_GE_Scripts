@@ -6,6 +6,8 @@ Werkzeuge zur Bearbeitung und Pflege von Farming-Simulator-25-Karten im GIANTS E
 
 ## ModPlaceableToolkit für GIANTS Editor 10
 
+**[ModPlaceableToolkit herunterladen – aktuelle Version (ZIP)](https://github.com/Morima79/FS25_GE_Scripts/releases/latest/download/FS25_GEScript_ModPlaceableToolkit_prefab.zip)**
+
 Mit dem [ModPlaceableToolkit](Lua/ModPlaceableToolkit/README.de.md) bearbeitest Du Placeables und Zäune direkt auf Deiner Karte.
 
 - **Placeables positionieren** – Lade Objekte aus dem Grundspiel, der Karte oder entpackten Mods als temporäre Vorschau und richte sie im Editor aus.

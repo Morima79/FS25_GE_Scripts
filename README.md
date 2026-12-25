@@ -6,6 +6,8 @@ Tools for building and maintaining Farming Simulator 25 maps in GIANTS Editor.
 
 ## ModPlaceableToolkit for GIANTS Editor 10
 
+**[Download ModPlaceableToolkit – latest release (ZIP)](https://github.com/Morima79/FS25_GE_Scripts/releases/latest/download/FS25_GEScript_ModPlaceableToolkit_prefab.zip)**
+
 Use [ModPlaceableToolkit](Lua/ModPlaceableToolkit/README.md) to edit placeables and fences directly on your map.
 
 - **Position placeables** – Load temporary previews from the base game, your map or extracted mods and align them in the editor.
