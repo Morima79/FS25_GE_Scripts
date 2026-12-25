@@ -4,13 +4,24 @@
 
 Werkzeuge zur Bearbeitung und Pflege von Farming-Simulator-25-Karten im GIANTS Editor.
 
+## ModPlaceableToolkit für GIANTS Editor 10
+
+Mit dem [ModPlaceableToolkit](Lua/ModPlaceableToolkit/README.de.md) bearbeitest Du Placeables und Zäune direkt auf Deiner Karte.
+
+- **Placeables positionieren** – Lade Objekte aus dem Grundspiel, der Karte oder entpackten Mods als temporäre Vorschau und richte sie im Editor aus.
+- **Aus einem Spielstand importieren** – Importiere unterstützte Placeables mit ihrer im Spiel gewählten Konfiguration.
+- **Objekte fest einbauen** – Lege Placeables aus dem Grundspiel oder der Karte als Preplaced-Objekte in der Karten-I3D an.
+- **Zäune und Tore bearbeiten** – Erstelle Zaunabschnitte, verschiebe Zaunpunkte und füge Tore ein. Auch Stallzäune lassen sich anpassen.
+- **Daten prüfen und speichern** – Prüfe eindeutige IDs und Mod-Abhängigkeiten. Beim Speichern der `placeables.xml` prüft das Toolkit auf Konflikte, erstellt eine Sicherung und kontrolliert das Ergebnis.
+
+[Installation](Lua/ModPlaceableToolkit/README.de.md#voraussetzungen-und-installation) · [Erste Schritte](Lua/ModPlaceableToolkit/docs/user/GettingStarted.md) · [Arbeitsabläufe](Lua/ModPlaceableToolkit/docs/user/Workflows.md)
+
+## Weitere Werkzeuge und Anleitungen
+
 | Bereich | Werkzeuge |
 | --- | --- |
-| Placeables und Zäune einer Karte bearbeiten | [ModPlaceableToolkit](Lua/ModPlaceableToolkit/README.de.md) |
 | Mods und Kartenabhängigkeiten entpacken, Texturen konvertieren und ZIP-Pakete erstellen | [PowerShell-Werkzeuge](PowerShell/README.md) |
 | Kartenprojekte unter Versionskontrolle halten | [GitHub-Anleitung](docs/Instructions/FS25_Map_zu_GitHub_hinzufuegen.md) |
-
-Das Release-ZIP des ModPlaceableToolkits ist für GIANTS Editor 10 vorgesehen. Die [Installationsanleitung](Lua/ModPlaceableToolkit/README.de.md#voraussetzungen-und-installation) beschreibt, wie Du es installierst und auf Deiner Karte öffnest.
 
 ## Lizenz
 

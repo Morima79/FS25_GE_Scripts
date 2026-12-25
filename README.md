@@ -4,13 +4,24 @@
 
 Tools for building and maintaining Farming Simulator 25 maps in GIANTS Editor.
 
+## ModPlaceableToolkit for GIANTS Editor 10
+
+Use [ModPlaceableToolkit](Lua/ModPlaceableToolkit/README.md) to edit placeables and fences directly on your map.
+
+- **Position placeables** – Load temporary previews from the base game, your map or extracted mods and align them in the editor.
+- **Import from a savegame** – Bring supported placeables into your map with the configurations you chose in the game.
+- **Embed objects in the map** – Add base-game or map placeables to the map I3D as preplaced objects.
+- **Edit fences and gates** – Create fence sections, move fence points and insert gates. You can also adjust animal pen fences.
+- **Check and save map data** – Validate unique IDs and mod dependencies. When saving `placeables.xml`, the toolkit checks for conflicts, creates a backup and verifies the result.
+
+[Installation](Lua/ModPlaceableToolkit/README.md#installation) · [Getting started (German)](Lua/ModPlaceableToolkit/docs/user/GettingStarted.md) · [Workflows (German)](Lua/ModPlaceableToolkit/docs/user/Workflows.md)
+
+## More tools and guides
+
 | Area | Tools |
 | --- | --- |
-| Edit map placeables and fences | [ModPlaceableToolkit](Lua/ModPlaceableToolkit/README.md) |
 | Extract mods and map dependencies, convert textures, and build ZIP packages | [PowerShell tools](PowerShell/README.md) |
 | Keep map projects in version control | [GitHub setup guide](docs/Instructions/FS25_Map_zu_GitHub_hinzufuegen.md) |
-
-The ModPlaceableToolkit release ZIP is built for GIANTS Editor 10. The [toolkit installation guide](Lua/ModPlaceableToolkit/README.md#installation) explains how to install it and open it on your map.
 
 ## License
 
