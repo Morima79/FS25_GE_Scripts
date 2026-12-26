@@ -40,6 +40,8 @@ Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen 
 
 ### Detailansicht für Placeables
 
+[Spezifikation mit Wireframe](PlaceableDetailSpezifikation.de.md)
+
 - [ ] Für den ausgewählten Tree-Eintrag eine Detailansicht der editierbaren Metadaten konzipieren.
 - [ ] Insbesondere `customImage` über eine Dateiauswahl pflegbar machen.
 - [ ] Änderungen weiterhin über Backup, Konfliktprüfung und atomare XML-Transaktion speichern.
