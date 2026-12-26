@@ -94,12 +94,13 @@ Der Typ-Guard ist eine Freigabebedingung für die Ablösung. Der alte Editor lä
 
 ## Prototyp und Regressionstests
 
-Die separat bereitgestellten Dateien `PlaceableDetailPrototype.lua` und `PlaceableDetailRegression.lua` gehören zum Downloadpaket des Entwurfs.
+[PlaceableDetailPrototype.lua](PlaceableDetailPrototype.lua) · [PlaceableDetailRegression.lua](PlaceableDetailRegression.lua)
 
-Der Prototyp besteht aus Formularmodell, Tri-State-Adapter, begrenzter Pfadkonvertierung und einem echten Aufruf der vorhandenen Transaktionsschnittstelle. Der aufrufende Adapter liefert ein erneut geprüftes Ziel, eine nach Priorität geordnete Liste erlaubter Roots und die Validatorfunktion für Bildreferenzen. In der Suite ersetzen ein In-Memory-XML-Handle und ein Backup-Stub die GE-API. Die Suite lädt die unveränderten Module `MPTPlaceableMetadata.lua` und `MPTXmlTransaction.lua` aus dem angegebenen Ordner. Aufruf aus dem Ordner der beiden Downloads:
+Der Prototyp besteht aus Formularmodell, Tri-State-Adapter, begrenzter Pfadkonvertierung und einem echten Aufruf der vorhandenen Transaktionsschnittstelle. Der aufrufende Adapter liefert ein erneut geprüftes Ziel, eine nach Priorität geordnete Liste erlaubter Roots und die Validatorfunktion für Bildreferenzen. In der Suite ersetzen ein In-Memory-XML-Handle und ein Backup-Stub die GE-API. Die Suite lädt die unveränderten Module `MPTPlaceableMetadata.lua` und `MPTXmlTransaction.lua` aus dem angegebenen Ordner. Aufruf aus dem Repository-Stamm:
 
 ```powershell
-lua .\PlaceableDetailRegression.lua 'C:\Repos\FS25_GE_Scripts\Lua\ModPlaceableToolkit\MPTModules'
+Set-Location .\Lua\ModPlaceableToolkit\docs\techSpec
+lua .\PlaceableDetailRegression.lua '..\..\MPTModules'
 ```
 
 **Ausgeführt:** 11 Testgruppen mit Lua 5.4 gegen die Moduldateien des oben genannten Commits. Darin sind alle neun Übergänge pro optionalem Boolean, gemeinsame zwei Feldänderungen mit einem Backup, unveränderte fremde Transforms, leeres Bild-Element, Pfadgrenzen und Dialogabbruch, ungültige Eingaben, schreibgeschütztes oder altes Ziel, doppelte XML-ID, Konflikte vor und nach Backup, Rollback nach Schreiben und Nachverifikation sowie die Preplaced-XML-Operation ohne Transforms. Die XML-Doubles belegen die Aufrufreihenfolge und die Werte. XML-Roundtrip, GE-Widgets und die echte Projektion sind Abnahmetests.
