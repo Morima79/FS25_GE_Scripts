@@ -494,9 +494,23 @@ local function getWrapperOriginalYaw(wrapper)
     return rotationY or 0
 end
 
+-- GE rounds Euler yaw to a quarter turn near +/-90 degrees. Recover the
+-- heading of an upright stall fence directly from its local forward axis.
+local function getWrapperLocalRotation(wrapper)
+    local parent = getParent(wrapper)
+    if parent ~= nil and parent ~= 0 then
+        local ux, uy, uz = localDirectionToLocal(wrapper, parent, 0, 1, 0)
+        if vectorMatches(ux, uy, uz, 0, 1, 0) then
+            local dx, _, dz = localDirectionToLocal(wrapper, parent, 0, 0, 1)
+            return 0, math.atan2(dx, dz), 0
+        end
+    end
+    return getRotation(wrapper)
+end
+
 local function captureWrapperLocalTransform(wrapper)
     local localX, localY, localZ = getTranslation(wrapper)
-    local localRx, localRy, localRz = getRotation(wrapper)
+    local localRx, localRy, localRz = getWrapperLocalRotation(wrapper)
     setUserAttribute(wrapper, "mptFenceOriginalLocalTranslation", UserAttributeType.STRING, formatPreciseVector(localX, localY, localZ))
     setUserAttribute(wrapper, "mptFenceOriginalLocalRotation", UserAttributeType.STRING, formatPreciseVector(localRx, localRy, localRz))
 end
@@ -679,7 +693,7 @@ function MPTFencePreview.sanitizeWrapperTransform(wrapper, auxiliary)
         local originalLocalX, originalLocalY, originalLocalZ = M79Utils.parseVec3(getUserAttribute(wrapper, "mptFenceOriginalLocalTranslation"))
         local originalLocalRx, originalLocalRy, originalLocalRz = M79Utils.parseVec3(getUserAttribute(wrapper, "mptFenceOriginalLocalRotation"))
         local localX, localY, localZ = getTranslation(wrapper)
-        local localRx, localRy, localRz = getRotation(wrapper)
+        local localRx, localRy, localRz = getWrapperLocalRotation(wrapper)
         local localTranslationChanged = originalLocalX ~= nil and not vectorMatches(localX, localY, localZ, originalLocalX, originalLocalY, originalLocalZ)
         local localRotationChanged = originalLocalRx ~= nil and not vectorMatches(localRx, localRy, localRz, originalLocalRx, originalLocalRy, originalLocalRz)
         local wrapperReset = localTranslationChanged or localRotationChanged or scaleChanged

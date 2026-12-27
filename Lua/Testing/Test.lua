@@ -8451,6 +8451,17 @@ function MPTTest:testHusbandryFenceReanchor()
         setTranslation(wrapper, x + 0.5, y, z)
         assertTrue(MPTFencePreview.sanitizeWrapperTransform(wrapper, true), "Direct stall-fence movement was accepted")
         assertTrue(math.abs(getTranslation(wrapper) - x) < 0.001, "Direct movement reset to the stale local anchor")
+
+        -- A small section rotation near 90 degrees must survive a wrapper reset.
+        options.movedPoints = {{point = point, observedPosition = "10.210 0.000 20.011"}}
+        assertTrue(MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, fenceXml, definition, options))
+        local dx, _, dz = localDirectionToWorld(wrapper, 0, 0, 1)
+        setRotation(wrapper, 0.07, 1.54, -0.05)
+        setScale(wrapper, 1.5, 2, 1.7)
+        assertTrue(MPTFencePreview.sanitizeWrapperTransform(wrapper, true))
+        local newX, _, newZ = localDirectionToWorld(wrapper, 0, 0, 1)
+        assertTrue(math.abs(newX - dx) + math.abs(newZ - dz) < 0.00001, "Reset changed the section heading")
+        assertEqual(MPTFencePreview.getWholeFenceMove(entry, wrapper, true), nil, "Reset created a second fence move")
     end)
     clearSelection()
     MPTFencePreview.removeDrawListener(toolkit)
