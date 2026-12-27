@@ -8331,7 +8331,7 @@ function MPTTest:testFenceVariantValidation(toolkitClass)
     if not ok then error(err, 0) end
 end
 
-function MPTTest:testHusbandryGateLength()
+function MPTTest:testHusbandryGateLength(sectionMove)
     local resolver = {gamePath = gamePath, sourceType = "basegame"}
     local horseXml = gamePath .. "data/placeables/rudolfHormann/horseBarnMedium/horseBarnMedium.xml"
     local definition, fenceXml, resolveError = MPTPathResolver.resolveHusbandryFence(horseXml, resolver)
@@ -8357,6 +8357,30 @@ function MPTTest:testHusbandryGateLength()
     local ok, err = pcall(function()
         local wrapper = MPTFencePreview.create(toolkit, entry, fenceXml, definition, options)
         assertTrue(wrapper ~= nil, "Missing stall fence preview")
+        if sectionMove then
+            local series = entry.husbandryFenceControlPoints.series[1]
+            for step = 1, 3 do
+                local x, y, z = getWorldTranslation(series.node)
+                setWorldTranslation(series.node, x + 0.21, y, z + 0.08)
+                local _, yaw = getRotation(series.node)
+                setRotation(series.node, 0, yaw + 0.003, 0)
+                options.seriesIndex = series.index
+                options.movedPoints = MPTFencePreview.getMovedScenePoints(entry, true)
+                local adopted, reason = MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, fenceXml, definition, options)
+                assertTrue(adopted, tostring(reason))
+                local gate = segments[2]
+                local ax, ay, az = M79Utils.parseVec3(gate.start)
+                local bx, by, bz = M79Utils.parseVec3(gate["end"])
+                local length = math.sqrt((ax-bx)^2 + (ay-by)^2 + (az-bz)^2)
+                assertTrue(math.abs(length - 4.35) < 0.000001, "Section move changed gate length to " .. length)
+                assertEqual(segments[1]["end"], gate.start, "Section detached gate start")
+                assertEqual(segments[3].start, gate["end"], "Section detached gate end")
+                local pending = MPTFencePreview.getPendingXmlPoints(entry, true)
+                assertTrue(MPTFencePreview.validatePendingGateTranslations(entry, true, pending))
+                MPTFencePreview.markPointsSaved(pending)
+            end
+            return
+        end
         for step = 1, 3 do
             setTranslation(parent, 399.637 + step * 0.25, 55.901, 772.097 + step * 0.05)
             setRotation(parent, 0, step * 0.005, 0)
@@ -8719,6 +8743,9 @@ function MPTTest:start()
     end)
     self:run("Stall movement preserves gate length at an offset panel joint", function()
         return self:testHusbandryGateLength()
+    end)
+    self:run("Moving a stall fence section preserves both original gate endpoints", function()
+        return self:testHusbandryGateLength(true)
     end)
     self:run("A saved stall-fence section keeps its local transform reference", function()
         return self:testHusbandryFenceReanchor()

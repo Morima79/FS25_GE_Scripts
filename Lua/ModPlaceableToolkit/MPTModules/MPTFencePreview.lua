@@ -3656,11 +3656,17 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
                     local anchorYaw = getNodeYaw(wrapper) + expectedYaw
                     local scenePosition = getUserAttribute(point.node, "mptFenceScenePosition")
                     local sceneX, sceneY, sceneZ = toWrapperLocalPosition(scenePosition, anchorX, anchorY, anchorZ, anchorYaw)
-                    local modelX, modelY, modelZ = toWrapperLocalPosition(point.position, anchorX, anchorY, anchorZ, anchorYaw)
+                    -- A shared control can represent a slightly offset panel endpoint.
+                    -- Rotate the actual gate sides in double precision, just as for a stall move.
+                    local gate = segments[point.gateSegmentIndex]
+                    local endpoint = point.afterSegmentIndex == point.gateSegmentIndex and gate.start or gate["end"]
+                    local modelX, modelY, modelZ = toWrapperLocalPosition(endpoint, anchorX, anchorY, anchorZ, anchorYaw)
                     if sceneX ~= nil and modelX ~= nil then
                         -- Preserve the XML endpoint and add only the gate's motion relative to its series.
                         local observedX, observedY, observedZ = worldToLocal(seriesNode, getWorldTranslation(point.node))
-                        if not vectorMatchesTolerance(observedX, observedY, observedZ, sceneX, sceneY, sceneZ, 0.0001) then
+                        -- The GE world/local round trip can introduce tenths of a millimetre.
+                        -- Use the same movement threshold as getMovedScenePoints.
+                        if not vectorMatches(observedX, observedY, observedZ, sceneX, sceneY, sceneZ) then
                             modelX = modelX + observedX - sceneX
                             modelY = modelY + observedY - sceneY
                             modelZ = modelZ + observedZ - sceneZ
@@ -3668,7 +3674,10 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
                         gatePoint.positionBeforeSeriesMove = formatPreciseVector(
                             toWorldPosition(modelX, modelY, modelZ, anchorX, anchorY, anchorZ, anchorYaw)
                         )
-                        gatePoint.observedPosition = M79Utils.fmtPos(localToWorld(seriesNode, modelX, modelY, modelZ))
+                        local sx, sy, sz = getWorldTranslation(seriesNode)
+                        gatePoint.observedPosition = formatPreciseVector(
+                            toWorldPosition(modelX, modelY, modelZ, sx, sy, sz, getNodeYaw(seriesNode))
+                        )
                     end
                 end
             end
@@ -3714,8 +3723,9 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
             local second = gatePoints[2]
             local firstX, firstY, firstZ = M79Utils.parseVec3(first.observedPosition)
             local secondX, secondY, secondZ = M79Utils.parseVec3(second.observedPosition)
-            local originalFirstX, originalFirstY, originalFirstZ = M79Utils.parseVec3(first.point.position)
-            local originalSecondX, originalSecondY, originalSecondZ = M79Utils.parseVec3(second.point.position)
+            local gate = segments[first.point.gateSegmentIndex]
+            local originalFirstX, originalFirstY, originalFirstZ = M79Utils.parseVec3(gate.start)
+            local originalSecondX, originalSecondY, originalSecondZ = M79Utils.parseVec3(gate["end"])
             local currentLength = math.sqrt((secondX-firstX)^2 + (secondY-firstY)^2 + (secondZ-firstZ)^2)
             local originalLength = math.sqrt((originalSecondX-originalFirstX)^2 + (originalSecondY-originalFirstY)^2 + (originalSecondZ-originalFirstZ)^2)
             if math.abs(currentLength - originalLength) >= 0.002 then
@@ -4076,7 +4086,8 @@ function MPTFencePreview.restoreControlPoints(entry, wrapper, auxiliary)
 end
 
 local function gateXmlPosition(point, auxiliary)
-    if auxiliary and point.wholeFenceMovePending and point.gateSegmentIndex ~= nil then
+    if auxiliary and point.gateSegmentIndex ~= nil
+        and (point.wholeFenceMovePending or not positionsMatch(point.position, point.xmlPosition, 1e-9)) then
         if point.beforeSegmentIndex == point.gateSegmentIndex then
             return point.beforeXmlPosition or point.xmlPosition
         end
@@ -4091,7 +4102,7 @@ function MPTFencePreview.getPendingXmlPoints(entry, auxiliary)
     for _, point in ipairs(points or {}) do
         -- A pivot near one gate end can move it by less than a millimetre.
         -- Dropping only that end would change the saved length.
-        local rigidGate = auxiliary and point.wholeFenceMovePending and point.gateSegmentIndex ~= nil
+        local rigidGate = auxiliary and point.gateSegmentIndex ~= nil
         if (point.editable or point.wholeFenceMovePending)
             and not positionsMatch(point.position, gateXmlPosition(point, auxiliary), rigidGate and 1e-9 or nil) then
             table.insert(pending, point)
