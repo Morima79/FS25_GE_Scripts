@@ -3617,6 +3617,27 @@ function MPTTest:testFenceActionAfterAutosort(toolkitClass, scenario, saveAll)
         assertTrue(rightEnd ~= nil and leftSeries ~= nil, "Could not identify the two fixture sections")
         if scenario == "attributes" then
             return checkFencePreviewReuse(toolkit, entry)
+        elseif scenario == "panel" then
+            local endpoint = MPTFencePreview.findControlPointBySegmentSides(points, 3, nil)
+            toolkit:selectScenegraphNodeFromUI(endpoint.node)
+            toolkit.ui = {refreshFenceNodeReferences = function() end}
+            toolkit:updateFencePreviewAfterTransform()
+            local x, y, z = getTranslation(endpoint.node)
+            setTranslation(endpoint.node, x + 1, y, z)
+            for _ = 1, 7 do toolkit:updateFencePreviewAfterTransform() end
+            local originalRefresh = refreshPanels
+            local refreshed = false
+            refreshPanels = function()
+                refreshed = true
+                setTranslation(endpoint.node, x, y, z)
+            end
+            local updated, reason = pcall(toolkit.updateSelectionFromScenegraph, toolkit)
+            refreshPanels = originalRefresh
+            assertTrue(updated, tostring(reason))
+            assertTrue(refreshed, "Missing endpoint panel refresh")
+            assertTrue(math.abs(getTranslation(endpoint.node) - x - 1) < 0.001,
+                "Panel refresh reverted the edited endpoint")
+            return
         elseif scenario == "start" then
             local point = MPTFencePreview.findControlPointBySegmentSides(points, nil, 2)
             toolkit:selectScenegraphNodeFromUI(point.node)
@@ -8704,6 +8725,9 @@ function MPTTest:start()
     end)
     self:run("Explicit section update discards tilt and scale before sampling points", function()
         return self:testFenceActionAfterAutosort(toolkitClass, "tiltedSeries")
+    end)
+    self:run("Panel refresh preserves the adopted endpoint translation", function()
+        return self:testFenceActionAfterAutosort(toolkitClass, "panel")
     end)
     for _, scenario in ipairs({"joint", "endpoint", "start"}) do
         for _, saveAll in ipairs({false, true}) do

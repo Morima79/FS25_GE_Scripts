@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** Refreshing a rotated fence endpoint preserves its new position when joining fences.
 - **Fixed:** Saving an unchanged temporary fence opening closes it and selects the joint without writing XML.
 - **Fixed:** Confirming a stall fence section move with Tab or Enter no longer applies the displacement twice.
 - **Fixed:** Updating the fence preview keeps the complete gate selected and discards unsupported section tilt and scale before calculating point positions.
@@ -20,6 +21,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Fixed:** Beim Verbinden von Zäunen bleibt der verschobene Endpunkt auch nach der Aktualisierung der GE-Attribute an seiner neuen Position.
 - **Fixed:** Beide Speicherwege schliessen eine unveränderte temporäre Zaunöffnung und wählen den Verbindungspunkt ohne XML-Schreibzugriff aus.
 - **Fixed:** Tab und Enter übernehmen die Verschiebung eines Stallzaunabschnitts nur einmal.
 - **Fixed:** Beim Aktualisieren der Zaunvorschau bleibt das ganze Gate ausgewählt. Unzulässige Neigung und Skalierung eines Abschnitts werden vor der Berechnung der Punktpositionen entfernt.

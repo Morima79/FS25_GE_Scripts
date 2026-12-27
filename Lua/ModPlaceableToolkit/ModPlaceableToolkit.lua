@@ -1986,7 +1986,19 @@ function ModPlaceableToolkit:updateSelectionFromScenegraph()
                 self.pendingScenegraphSelection = nil
                 -- GE can clear the selection while settling a preview rebuild.
                 if type(refreshPanels) == "function" and getNumSelected() == 1 and getSelection(0) == pending.node then
+                    -- GE can commit the old translation while refreshing a rotated point.
+                    -- Protect only the synchronous panel update, never a later user edit.
+                    node = pending.node
+                    local point = M79Utils.toBool(getUserAttribute(node, "mptFencePoint"))
+                    local x, y, z
+                    if point then x, y, z = getTranslation(node) end
                     refreshPanels()
+                    if point and entityExists(node) and getNumSelected() == 1 and getSelection(0) == node then
+                        local px, py, pz = getTranslation(node)
+                        if px ~= x or py ~= y or pz ~= z then
+                            setTranslation(node, x, y, z)
+                        end
+                    end
                 end
             end
             return
