@@ -687,6 +687,19 @@ function ModPlaceableToolkit:close()
 end
 
 function ModPlaceableToolkit:onClose()
+    if self.ui and self.ui.detailWindow then self.ui.detailWindow:close() end
+    if not self.detailClosing and (next(self.detailDrafts or {}) or self.detailPending) then
+        self:saveWindowGeometry()
+        self.detailClosing = true
+        self.ui = nil
+        MPTPlaceableDetail.guard(self, "closing", nil, function() self:onClose() end, function()
+            self.detailClosing = nil
+            self:generateUI()
+            self.lastScenegraphSelectionCount = nil
+            self:updateSelectionFromScenegraph()
+        end)
+        return
+    end
     if self.previewLoadTask ~= nil then
         MPTDialog.cancelProgressTask(self.previewLoadTask)
         self.previewLoadTask = nil
@@ -695,7 +708,7 @@ function ModPlaceableToolkit:onClose()
         MPTDialog.cancelProgressTask(self.catalogLoadTask)
         self.catalogLoadTask = nil
     end
-    if not self.skipWindowGeometrySave then
+    if not self.skipWindowGeometrySave and not self.detailClosing then
         self:saveWindowGeometry()
     end
     local previewChanges = self:collectUnsavedPreviewChanges()
@@ -835,6 +848,9 @@ function ModPlaceableToolkit:createPlaceablesXmlBackup(filename)
 end
 
 function ModPlaceableToolkit:setPlaceableConfigFile(filepath)
+    if MPTPlaceableDetail.guard(self, "changing XML", nil, function()
+        self:setPlaceableConfigFile(filepath)
+    end) then return false end
     MPTDebugRenderer.disable(self)
     self.settings.placeablesConfigFilename = filepath
 
@@ -900,6 +916,7 @@ function ModPlaceableToolkit:setUIStatus(message)
 end
 
 function ModPlaceableToolkit:setUIStatusSilent(message)
+    if self.detailMapChanged then message = tostring(message) .. " | Save map in GE" end
     self.lastUIStatus = message
     if self.ui ~= nil and self.ui.statusLabel ~= nil then
         self.ui.statusLabel:setText(message)
@@ -1027,6 +1044,10 @@ function ModPlaceableToolkit:addImportedPlaceableFromUI()
 end
 
 function ModPlaceableToolkit:convertSelectedPlaceableFromUI()
+    local entry = self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
+    if entry and MPTPlaceableDetail.guard(self, "conversion", entry, function()
+        self:convertSelectedPlaceableFromUI()
+    end) then return end
     return MPTPlaceableCreator.promptConvertSelectedPlaceable(self)
 end
 
@@ -1175,6 +1196,7 @@ function ModPlaceableToolkit:deleteOrphanPreplacedXmlEntry(entry)
     if entry == nil or string.isNilOrWhitespace(entry.uniqueId) then
         return false, "Preplaced XML entry has no uniqueId"
     end
+    if (self.detailDrafts or {})[entry.uniqueId] then return false, "Resolve the pending detail draft first" end
     local plan, planError = MPTPlaceableDeleter.analyze(
         self.settings.placeablesConfigFilename,
         entry.uniqueId
@@ -1334,6 +1356,9 @@ end
 
 function ModPlaceableToolkit:reloadFromUI(options)
     options = options or {}
+    if not options.skipUnsavedCheck and MPTPlaceableDetail.guard(self, "reload", nil, function()
+        self:reloadFromUI()
+    end) then return end
     if not options.skipUnsavedCheck then
         local changes = self:collectUnsavedPreviewChanges()
         if hasPreviewChanges(changes) then
@@ -1450,7 +1475,7 @@ function ModPlaceableToolkit:openPlaceablesXmlFromUI()
     local filepath = openFileDialog(startPath, "Placeable XML File|*.xml")
     if string.isNilOrWhitespace(filepath) then return false end
     self.settings.lastPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(filepath)
-    self:setPlaceableConfigFile(filepath)
+    if self:setPlaceableConfigFile(filepath) == false then return false end
     self:saveSettings()
     self:setUIStatus(self.ui:getSummary())
     return true
@@ -1464,7 +1489,7 @@ function ModPlaceableToolkit:importSavegamePlaceablesFromUI()
         return false
     end
     if targetFilename ~= self.settings.placeablesConfigFilename then
-        self:setPlaceableConfigFile(targetFilename)
+        if self:setPlaceableConfigFile(targetFilename) == false then return false end
     end
 
     local startPath = MPTPlaceableCreator.getDialogStartPath(
@@ -1723,6 +1748,9 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI(options)
         return false
     end
 
+    if MPTPlaceableDetail.guard(self, "deletion", entry, function()
+        self:deleteSelectedPlaceableFromUI(options)
+    end) then return end
     local plan, planError = MPTPlaceableDeleter.analyze(
         self.settings.placeablesConfigFilename,
         entry.uniqueId
@@ -1739,6 +1767,10 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI(options)
         and "\n\nThe real preplaced Scenegraph node and all its children will also be deleted. Save the map to persist this Scenegraph change."
         or "\n\nThe temporary preview will be removed."
     local function deletePlaceable()
+        if (self.detailDrafts or {})[entry.uniqueId] or self.placeablesByRuntimeKey[entry.runtimeKey] ~= entry then
+            self:setUIError("Deletion cancelled: the target changed")
+            return
+        end
         resetPreviewSelection(self)
         local deleted, result = MPTPlaceableDeleter.execute(self, plan)
         if not deleted then
@@ -4668,6 +4700,12 @@ function ModPlaceableToolkit:saveSelectedChangesFromUI()
             return true
         end
     end
+    if entry and selectedNode and selectedNode == self.previewNodesByRuntimeKey[entry.runtimeKey]
+        and not entry.isRiceField and not entry.isFence then
+        local ok, result = savePendingEntryChanges(self, entry, "Save selected changes failed: ")
+        if ok then self:setUIStatus(result and "Selected placeable saved" or "No selected changes") end
+        return ok
+    end
     return self:syncSelectedFromUI()
 end
 
@@ -5281,6 +5319,7 @@ function ModPlaceableToolkit:collectUnsavedPreviewChanges(runtimeKeyFilter)
     for _ in pairs(changedFencePoints) do
         changes.fencePointChangeCount = changes.fencePointChangeCount + 1
     end
+    MPTPlaceableDetail.includeDrafts(self, changes, runtimeKeyFilter)
     return changes
 end
 
@@ -5389,6 +5428,8 @@ local function refreshAdoptedFenceChanges(toolkit, changes, adoptedGroups)
 end
 
 function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
+    if changes.detailError then return false, changes.detailError end
+    if self.detailPending then return false, "XML saved, retry editor sync in Placeable details" end
     options = options or {}
     local fenceSaveSelection = captureFenceSaveSelection(self)
     local placeableSaveSelection
@@ -5465,6 +5506,18 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
         placeableChange.attrs = attrs
         placeableChange.existingOnly = true
         placeableChange.syncMetadata = true
+        local ready, reason = MPTPlaceableDetail.prepare(self, placeableChange, false)
+        if not ready then return false, reason end
+    end
+
+    local hasTransforms = false
+    for index = #placeableChanges, 1, -1 do
+        local change = placeableChanges[index]
+        if change.transformChanged then hasTransforms = true
+        elseif #change.metadataFields == 0 then
+            if change.draft then self.detailDrafts[change.entry.uniqueId] = nil end
+            table.remove(placeableChanges, index)
+        end
     end
 
     local preparedFenceGroups, preparedFencePointCount, prepareError, fencePlaceableMerges = prepareFencePointGroups(
@@ -5493,13 +5546,15 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
         self.settings.placeablesConfigFilename,
         placeableChanges,
         preparedFenceGroups,
-        {fencePlaceableMerges = fencePlaceableMerges}
+        {fencePlaceableMerges = fencePlaceableMerges, normalizeTransforms = hasTransforms}
     )
     if not saved then return false, transaction end
 
+    local synced, syncError = MPTPlaceableDetail.finish(self, placeableChanges)
+    if not synced then return false, syncError end
     local reconciled, completedMerges = reconcileSavedFenceGroups(self, preparedFenceGroups, transaction, fenceSaveSelection)
     if not reconciled then return false, completedMerges end
-    if #completedMerges == 0 then
+    if #completedMerges == 0 and (hasTransforms or preparedFencePointCount > 0) then
         self:loadPlaceablesCache({suppressUIRefresh = options.suppressUIRefresh})
     end
     remapFenceSaveSelectionForPlaceableMerges(fenceSaveSelection, completedMerges)
@@ -5545,6 +5600,11 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
 end
 
 function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation, onComplete)
+    if MPTPlaceableDetail.guard(self, "clearing previews", nil, function()
+        self:clearTemporaryPreviewNodes(requireConfirmation, onComplete)
+    end, function()
+        if onComplete then onComplete(false, "Cancelled") end
+    end) then return nil, "pending" end
     local function finish(success, result)
         if type(onComplete) == "function" then
             local callbackOk, callbackError = pcall(onComplete, success, result)

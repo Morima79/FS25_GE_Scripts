@@ -338,4 +338,35 @@ test("image acquires a foreign attribute between preflight and write", function(
     equal(counters.writes, 0)
 end)
 
+test("no-op and retry of failed projection never write a second transaction", function()
+    local entry = fixture().entry
+    entry.status = {previewLoaded = true}
+    local attrs = {mptPreviewOnly = true}
+    function entityExists(node) return node == 10 end
+    function getUserAttribute(_, name) return attrs[name] end
+    MPTPreviewManager = {getPreviewAttribute = function(_, key) return entry[key] end}
+    toolkit.placeablesByUniqueId = {shed = entry}
+    toolkit.previewNodesByRuntimeKey = {[entry.runtimeKey] = 10}
+    toolkit.detailDrafts = {shed = Form.begin(toolkit, entry, 10)}
+    assert(Form.save(toolkit, entry))
+    equal(counters.backups, 0)
+    local draft = Form.begin(toolkit, entry, 10)
+    toolkit.detailDrafts.shed = draft
+    Form.set(draft, "displayName", "Stable")
+    entry.status.duplicateUniqueIdIdentity = true
+    assert(not Form.save(toolkit, entry))
+    equal(counters.backups, 0)
+    entry.status.duplicateUniqueIdIdentity = false
+    function setUserAttribute() error("simulated projection failure") end
+    local ok, message = Form.save(toolkit, entry)
+    assert(not ok and message:find("editor sync pending"))
+    equal(files[filename][key .. "#name"], "Stable")
+    function setUserAttribute(_, name, _, value) attrs[name] = value end
+    assert(Form.save(toolkit, entry))
+    equal(attrs.mpt01_displayName, "Stable")
+    equal(counters.writes, 1)
+    equal(toolkit.detailPending, nil)
+    equal(toolkit.detailDrafts.shed, nil)
+end)
+
 print(string.format("%d regression groups passed", count))

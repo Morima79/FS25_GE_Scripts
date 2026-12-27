@@ -122,7 +122,8 @@ function Detail.target(t, entry, draft)
     if entry.isPreplaced then
         if entry.sceneNode ~= node or getUserAttribute(node, "onCreate") ~= "Placeable.onCreate"
             or getUserAttribute(node, "uniqueId") ~= entry.uniqueId then return nil, "Preplaced identity mismatch" end
-    elseif MPTPreviewManager.getPreviewAttribute(node, "uniqueId") ~= entry.uniqueId
+    elseif M79Utils.toBool(getUserAttribute(node, "mptAuxiliaryPreview"))
+        or MPTPreviewManager.getPreviewAttribute(node, "uniqueId") ~= entry.uniqueId
         or MPTPreviewManager.getPreviewAttribute(node, "runtimeKey") ~= entry.runtimeKey
         or not M79Utils.toBool(getUserAttribute(node, "mptPreviewOnly")) then
         return nil, "Preview identity mismatch"
@@ -177,4 +178,137 @@ function Detail.fields(entry, draft, scene, detailOnly)
         end
     end
     return fields
+end
+
+local function readScene(entry, node)
+    if entry.isPreplaced then return Metadata.readPreplacedUserAttributes(node, entry) end
+    return Metadata.readUserAttributes(node, entry.sourceType, entry)
+end
+
+function Detail.includeDrafts(t, changes, filter)
+    local seen = {}
+    for _, item in ipairs(changes.metadata) do seen[item.entry] = true end
+    for id, draft in pairs(t.detailDrafts or {}) do
+        local entry = t.placeablesByUniqueId[id]
+        if not filter or (entry and entry.runtimeKey == filter) then
+            if not entry then changes.detailError = "Missing target for draft: " .. id end
+            if not entry or not seen[entry] then
+                table.insert(changes.metadata, {entry = entry or draft.entry, node = draft.node})
+            end
+        end
+    end
+end
+
+function Detail.prepare(t, change, detailOnly)
+    local entry = change.entry
+    local draft = t.detailDrafts and t.detailDrafts[entry.uniqueId]
+    local function validate()
+        local node, err = Detail.target(t, entry, draft)
+        if not node or node ~= change.node then return false, err or "Placeable was replaced" end
+        if draft and t.detailDrafts[entry.uniqueId] ~= draft then return false, "Draft changed" end
+        return true
+    end
+    local valid, reason = validate()
+    if not valid then return false, reason end
+    local fields, err = Detail.fields(entry, draft, readScene(entry, change.node), detailOnly)
+    if not fields then return false, err end
+    change.validateTarget, change.metadataFields = validate, fields
+    change.existingOnly, change.requireUniqueId = true, true
+    change.syncMetadata, change.metadataOnly = true, not change.transformChanged
+    change.attrs, change.draft = change.attrs or {}, draft
+    return true
+end
+
+local function project(t, change)
+    local entry = assert(t.placeablesByUniqueId[change.entry.uniqueId], "Missing committed entry")
+    local node, reason = Detail.target(t, entry)
+    assert(node and node == change.node and entry.filename == change.entry.filename
+        and entry.isPreplaced == change.entry.isPreplaced and entry.modName == change.entry.modName,
+        reason or "Node changed after commit")
+    for _, patch in ipairs(change.metadataFields) do
+        local def, value = patch.definition, patch.value
+        local name = def.userAttribute
+        if entry.isPreplaced then name = def.officialUserAttribute end
+        if name and patch.fromForm then
+            if value == nil and not def.optionalUserAttribute then value = def.defaultValue end
+            if getUserAttribute(node, name) ~= value then
+                if value == nil then removeUserAttribute(node, name)
+                else setUserAttribute(node, name, def.userAttributeType, value) end
+                assert(getUserAttribute(node, name) == value, "Could not update " .. name)
+                if entry.isPreplaced then t.detailMapChanged = true end
+            end
+        end
+        entry.xmlMetadata[def.field], entry[def.field] = patch.value, patch.value
+        local presence = def.presenceField or def.emptyElementPresentField
+        if presence then
+            entry.xmlMetadata[presence], entry[presence] = patch.value ~= nil, patch.value ~= nil
+        end
+    end
+    if t.ui and t.ui.refreshEntry and not t.detailClosing then t.ui:refreshEntry(entry, false) end
+end
+
+-- Only this reconciliation may be retried once the XML transaction has succeeded.
+function Detail.finish(t, changes)
+    t.detailPending = changes
+    for _, change in ipairs(changes) do
+        if change.metadataFields then
+            local ok, err = pcall(project, t, change)
+            if not ok then return false, "XML saved, editor sync pending: " .. tostring(err) end
+            if change.draft then t.detailDrafts[change.entry.uniqueId] = nil end
+        end
+    end
+    t.detailPending = nil
+    return true
+end
+
+function Detail.save(t, entry)
+    if t.detailPending then return Detail.finish(t, t.detailPending) end
+    local draft = t.detailDrafts[entry.uniqueId]
+    if not draft then return true end
+    local change = {entry = entry, node = draft.node}
+    local ready, reason = Detail.prepare(t, change, true)
+    if not ready then return false, reason end
+    if #change.metadataFields == 0 then
+        t.detailDrafts[entry.uniqueId] = nil
+        return true
+    end
+    local saved, result = MPTXmlTransaction.saveChanges(t, draft.path, {change}, {},
+        {normalizeTransforms = false, skipUnchangedWrite = true})
+    if not saved then return false, result end
+    return Detail.finish(t, {change})
+end
+
+-- Selection can change while a GE dialog is open. Recheck before resuming.
+function Detail.guard(t, action, entry, resume, cancel)
+    local drafts = t.detailDrafts or {}
+    if t.detailPending then
+        t:setUIError("XML saved, retry editor sync before " .. action)
+        if cancel then cancel() end
+        return true
+    end
+    if not next(drafts) or (entry and not drafts[entry.uniqueId]) then return false end
+    local path, revision = t.settings.placeablesConfigFilename, t.detailRevision
+    local function stop(message)
+        if cancel then cancel() end
+        if message then t:setUIError(message) end
+    end
+    MPTDialog.showChoice("Unsaved placeable details", "Before " .. action .. ", choose how to handle pending changes.",
+        {{label = entry and "Save metadata" or "Save all changes", save = true}, {label = "Discard detail drafts"}},
+        function(choice)
+            if not choice then return stop() end
+            if path ~= t.settings.placeablesConfigFilename or revision ~= t.detailRevision or drafts ~= t.detailDrafts
+                or (entry and (t.placeablesByUniqueId[entry.uniqueId] ~= entry or t.selectedPlaceableRuntimeKey ~= entry.runtimeKey)) then
+                return stop("Target changed while the dialog was open")
+            end
+            if choice.save then
+                local ok, reason
+                if entry then ok, reason = Detail.save(t, entry)
+                else ok, reason = t:saveUnsavedPreviewChanges(t:collectUnsavedPreviewChanges(), {suppressUIRefresh = true}) end
+                if not ok then return stop(tostring(reason)) end
+            elseif entry then drafts[entry.uniqueId] = nil
+            else t.detailDrafts = {} end
+            if t.ui and t.ui.refreshDetails and not t.detailClosing then t.ui:refreshDetails() end
+            resume()
+        end, "Continue", "Cancel")
+    return true
 end
