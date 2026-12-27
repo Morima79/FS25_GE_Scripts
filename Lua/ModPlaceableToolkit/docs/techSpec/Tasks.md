@@ -6,10 +6,6 @@ Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen 
 
 ## Priorität 1 – Bereinigung und technische Nacharbeit
 
-### Benutzerattribute der Zaunvorschau prüfen
-
-- [ ] Die [verbleibenden manuellen Prüfungen von T89](ManualTestChecklist.md#offene-prüfungen) abschliessen. Die Attributbereinigung ist umgesetzt. Alle sieben Befunde sind behoben und auf der Testkarte nachgetestet. Offen sind die vollständig manuellen Kombinationen für Merge, Gate und Stallzaun.
-
 ### Modellkoordinaten für Fencepoints
 
 - [ ] Eine Lösung für direkt kopierbare Modellkoordinaten entwerfen.

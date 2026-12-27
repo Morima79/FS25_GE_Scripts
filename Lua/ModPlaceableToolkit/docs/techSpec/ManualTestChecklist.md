@@ -41,7 +41,7 @@ GIANTS Editor 10.0.14 wurde vollständig neu gestartet und lud das Toolkit aus d
 
 ## T89 – Benutzerattribute der Zaunvorschau
 
-**Stand am 27. Dezember 2026** – GE 10.0.14, isolierte Kartenkopien und eigene Test-XML. Die Prüfungen liefen per Lua im Editor, teilweise mit sichtbarem Toolkit und über mehrere Frames.
+**Abgeschlossen am 27. Dezember 2026 auf `d4242cd`** – GE 10.0.14, isolierte Kartenkopien und eigene Test-XML. Die Prüfungen liefen per Lua im Editor, teilweise mit sichtbarem Toolkit und über mehrere Frames.
 
 ### Ergebnisse
 
@@ -79,7 +79,7 @@ Auf der Testkarte trat der Absturz auch auf `7050ef0` und vor dem Schutz nicht e
 
 ### Manuelle Nachprüfung vom 27. Dezember 2026
 
-**Abnahme offen.** GE 10.0.14, Stand `e0c7adb`, vollständige isolierte Kopie der Testkarte. Separate XML mit Stall 103 (`horseBarnMedium`, 13 Segmente) und 26 künstlichen `fence02`-Einträgen, eigener Backup- und Einstellungspfad. Die zwei Gruppen S und A beginnen mit derselben Geometrie, räumlich um 200 m versetzt. Nach vier Zusammenführungen verblieben 23 Einträge. Beim ersten Kartenstart vor dem Toolkit-Aufruf meldete Windows einen Absturz in `nvoglv64.dll` (0xc0000005). Der zweite Start gelang.
+**Damals noch offen.** GE 10.0.14, Stand `e0c7adb`, vollständige isolierte Kopie der Testkarte. Separate XML mit Stall 103 (`horseBarnMedium`, 13 Segmente) und 26 künstlichen `fence02`-Einträgen, eigener Backup- und Einstellungspfad. Die zwei Gruppen S und A beginnen mit derselben Geometrie, räumlich um 200 m versetzt. Nach vier Zusammenführungen verblieben 23 Einträge. Beim ersten Kartenstart vor dem Toolkit-Aufruf meldete Windows einen Absturz in `nvoglv64.dll` (0xc0000005). Der zweite Start gelang.
 
 Gizmo, Attributfelder, Toolkit-Baum und Schaltflächen wurden im sichtbaren GE bedient. Lua bereitete die Auswahl, kombinierte Transformationen und Grenzfälle vor und protokollierte Welt- und Lokalwerte, Knoten-IDs und Baumindizes. Die folgenden Messungen unterscheiden einen Bedienversuch von einem per Lua gesetzten Ausgangszustand. Die früheren 73 Smoke-Tests sind ein separater Nachweis.
 
@@ -156,6 +156,43 @@ GE 10.0.14, Stand `9dd07e4`, neue isolierte Kopie der Testkarte mit eigenen Eins
 - [x] **R09 · Unbewegte Öffnung.** Die Speicherwege kehrten ohne XML-Änderung vor dem Neuaufbau zurück. Seit `9dd07e4` schliessen sie die temporäre Öffnung auch ohne Schreibvorgang. `SSquare` zweimal am Joint 1 → 2 geöffnet. Beide Speicherwege stellten jeweils vier statt fünf Punkte und `fencePoint_002_joint` her. Bei gleichzeitig geöffnetem `SSquare` und `ASquare` schloss selektives Speichern nur `ASquare` am Joint 2 → 3. Gesamtspeichern schloss danach `SSquare`. Die Auswahl blieb an Joint 003 von `ASquare`. XML-Prüfsumme und Anzahl der Backups blieben unverändert.
 - [x] **Isolation.** Die Prüfsummen der ursprünglichen `placeables.xml`, `map.i3d` und `modDesc.xml` sowie der regulären Toolkit-Einstellungen blieben unverändert.
 
-### Offene Prüfungen
+### Manuelle Bedienkombinationen auf der Testkarte · 27.12.2026
 
-- [ ] Für die vollständige Handprüfung aus [R01–R12](FenceAttributeAnalysis.de.md#gezielte-regressionstests) die elf vorbereiteten Kontakte ohne Lua-Bewegung sowie die kombinierten Transformationen an Gate und Stallzaun nachprüfen. Die Feldprüfungen mit aktiver Automatik sind getrennt von den gleichzeitigen Lua-Eingaben zu bewerten.
+GE 10.0.14, Stand `41a6a39`. Frische Kartenkopie mit separater XML, Einstellungen und Backups. 23 künstliche Zäune und der originale Pferdestall 103 mit 13 Zaunsegmenten geladen. Auswahl, Bewegungen und Speichern über Toolkit, Scenegraph und GE-Attribute. Der Lua-Beobachter protokollierte nur die Auswahl und ihre Werte. Die Automatik lief zwischen den Feldeingaben weiter. Die Kombinationen erfolgten ohne Zwischenspeichern. Gleichzeitige Änderungen im selben Frame deckt der frühere Lua-Lauf ab.
+
+#### R04 – Zehn von elf Kontakten bestanden
+
+Je Paar zwei umgekehrt abgelegte Zielsegmente und ein Quellsegment. Am gewählten Knoten lokal X von 0 auf 1 m gesetzt und die Vorschau abgewartet. Bei allen zehn erfolgreichen Kontakten blieb genau das Ziel mit drei sortierten Segmenten und zwei deckungsgleichen Anschlüssen erhalten. Die Quelle entfiel. Die Auswahl am Ziel wurde nach dem letzten ausstehenden Auswahl-Frame kontrolliert.
+
+| Paar | Bewegung | Richtung | Speichern | Auswahl danach |
+| --- | --- | --- | --- | --- |
+| 1 | Quelle, Endpunkt 002 | voranstellen | selektiv | Joint 002 |
+| 2 | Quelle, Gate 001 | anhängen | selektiv | Gate 003 |
+| 3 | Quelle, Gate 001 | voranstellen | selektiv | Gate 001 |
+| 4 / 5 | Quelle, Abschnitt 001 | anhängen / voranstellen | selektiv | jeweils Abschnitt 001 |
+| 6 | Ziel, Endpunkt 003 | anhängen | alle, erneut selektiv | **Fehler**, Endpunkt 003 statt Joint 003 |
+| 7 | Ziel, Startpunkt 001 | voranstellen | alle | Joint 002 |
+| 8 / 9 | Ziel, Gate 001 / 002 | anhängen / voranstellen | alle | jeweils Gate 002 |
+| 10 / 11 | Ziel, Abschnitt 001 | anhängen / voranstellen | alle | jeweils Abschnitt 001 |
+
+Bei Paar 2 reagierte das Fenster zeitweise nicht. Erst der erneute Klick speicherte den Merge. Kein Absturz und kein doppelter Merge.
+
+**Paar 6 reproduzieren.** Bei Y = 68 m liegt T6 auf X = 99 mit Z = −292 → −290 und −300 → −292 in dieser XML-Reihenfolge. S6 liegt auf X = 100 mit Z = −290 → −288. Am `fencePoint_003_end` von T6 lokal X = 1 eingeben. In Frame 9474 lag Welt-X bei 100. Trotz gemeldetem Einrasten stand es in Frame 9480 wieder auf 99. Die lokale Y-Rotation wechselte dabei auf 0,4636 rad und in Frame 9487 zurück auf 0. Bei erneuter Auswahl und Eingabe derselbe Ablauf in Frames 18276, 18282 und 18289. Beide Speicherwege meldeten keine Änderungen. T6 und S6 blieben getrennt.
+
+#### R06 bis R08 – Gate und Stallzaun
+
+- **Gate bestanden.** Bei `SSingle/gate_002` lokal X = 0,25 m, danach Z = 8,104 m und Y-Drehung = 1,72° eingegeben. Die Automatik korrigierte die beobachtete X-Neigung von −0,2094 rad, die Z-Neigung von −2,86° und die Z-Skalierung von 1,7. Nach jedem Neuaufbau blieben die verschobene Position und die lokale Y-Drehung von rund 0,0298 rad erhalten. Selektiv zwei Punkte gespeichert. Beide Anschlüsse stimmten überein, Breite aus den auf Millimeter gerundeten Koordinaten 1,999725 m. Gesamtspeichern danach bytegleich.
+- **Stallabschnitt bestanden.** Abschnitt 001 lokal um X = 0,21 m und Z = 0,08 m verschoben. Drehungen X/Y/Z = 4° / 0,172° / −2,86° und Skalierungen 1,5 / 2 / 1,7 nacheinander eingegeben. Neigungen und Skalierungen wurden zurückgesetzt. Gesamtspeichern übernahm 14 Punkte mit Welt-X/Z des Ankers bei 404,513 / 759,692 m und beiden Gate-Anschlüssen. Gatebreite 4,3499999997 m. Abschnitt 001 blieb ausgewählt.
+- **Stallzaun-Wrapper fehlgeschlagen.** Nach diesem Speichern im Scenegraph `mptPreview_horseBarnMedium Fence` gewählt. Lokal Z = −4,5 m, Rotation X/Y/Z = 4° / −88° / 3° und Skalierung X = 2 nacheinander eingegeben. Z kehrte auf −4,876 m zurück. Bereits beim Zurücksetzen der X-Neigung (Frames 26109 → 26115) wechselte die lokale Y-Rotation von −1,5678 auf −1,5681 rad. Die Vorschau meldete zwei bewegte Punkte. Selektives Speichern schrieb beide Gate-Endpunkte einschliesslich der Anschlüsse in Segment 1–3 unerwartet neu. Die Breite stieg auf **4,3510194208 m** (+1,019 mm). Das Backup entsprach dem Stand vor den Wrapper-Eingaben. Weiteres Gesamtspeichern blieb bytegleich. Beim Schliessen erschien keine Warnung zu ungespeicherten Punkten.
+
+Die Prüfsummen der ursprünglichen `map.i3d`, `placeables.xml`, `modDesc.xml` und der regulären Toolkit-Einstellungen blieben unverändert.
+
+### Nachprüfung und Abschluss von T89
+
+GE 10.0.14, isolierte Kopie der Testkarte mit eigener XML, Einstellungen und Backups. Für beide Merge-Läufe dieselbe Ausgangs-XML mit T6, S6 und Pferdestall 103 verwendet.
+
+- **R04 bestanden (`7161612`).** Beim Aktualisieren der Attributfelder nach der automatischen Drehung konnte der GE den alten X-Wert zurückschreiben. Die Korrektur schützt die Verschiebung während dieses Aufrufs. Endpunkt per Testskript ausgewählt, lokal X = 1 direkt im GE eingegeben. Zuerst selektiv gespeichert und nach einem Neustart mit zurückgesetzter XML über «Save All Changes» wiederholt. Beide Male blieb Welt-X bei 100 m. T6 enthielt drei Segmente in der Reihenfolge Z = −300 → −292 → −290 → −288 m. S6 entfiel. Ausgewählt war `fencePoint_003_joint` bei X = 100 m.
+- **R07/R08 – Ursache.** Die Automatik übernahm nach einer zurückgewiesenen Wrapper-Eingabe erneut Szenenpunkte. Dabei konnten auf Millimeter gerundete Gate-Koordinaten die präzisen Werte ersetzen. Im Vergleichslauf mit Lua-Eingaben änderten sich beim Zurücksetzen der Y-Drehung zwei Punkte. Beim Speichern stieg die Gatebreite auf 4,3510194208 m. Nur Segment 1–3 änderten sich. Ein erster Schutz nur bei erkanntem Reset bestand den Lua-Lauf, scheiterte aber mit Tab. Beim Verlassen der Felder übernahm der GE zusätzlich Z = −4,876000 statt −4,876007 m und einen Winkel von −1,567794486 statt −1,567800208 rad. Beide Abweichungen unterschritten die Toleranz und lösten wieder einen Neuaufbau aus.
+- **R07/R08 bestanden (`d4242cd`).** Nach Neustart die XML nach dem Merge verwendet. Lua hat den Abschnitt wie oben bewegt, die 14 Punkte gespeichert und den Wrapper ausgewählt. Dann die fünf Eingaben direkt in den GE-Feldern wiederholt (Z = −4,5 m, Drehungen 4° / −88° / 3°, Skalierung X = 2). Mit Tab gewechselt, nach dem Aktualisieren der Attribute Rotation X und Z erneut angeklickt. Das Protokoll bestätigte jede Eingabe und die Rückkehr zur Referenz von −1,567800208 rad. Ohne echte Stallbewegung entfällt bei der automatischen Korrektur die erneute Übernahme der Punkte. Selektives und anschliessendes Gesamtspeichern meldeten keine Änderungen. Die XML blieb jeweils bytegleich (SHA-256 `22C0DAF157D121E228B92FF3D8EE4BBE904E3BB72084392B66ED9DC031A4CD2F`). Beide Anschlüsse stimmten exakt überein. Gatebreite 4,3499999997 m.
+
+**T89 abgeschlossen.** 80 GE-Tests bestanden, keine Fehler oder übersprungenen Tests. Referenzprüfung bestanden. Die Prüfsummen der drei Originaldateien und der regulären Toolkit-Einstellungen blieben unverändert.

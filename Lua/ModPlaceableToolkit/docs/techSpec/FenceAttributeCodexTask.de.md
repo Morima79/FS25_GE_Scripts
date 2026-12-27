@@ -1,5 +1,7 @@
 # Codex-Arbeitsauftrag zur Bereinigung der Zaunattribute
 
+**Abgeschlossen am 27. Dezember 2026.** [Abnahme T89 und Nachprüfung](ManualTestChecklist.md#nachprüfung-und-abschluss-von-t89) auf `d4242cd`.
+
 Implementiere im Repository `Morima79/FS25_GE_Scripts` ausschliesslich den Abschnitt «Benutzerattribute der Zaunvorschau bereinigen» unter Priorität 1. Ausgangspunkt der Analyse ist ModPlaceableToolkit `v1.0.1` vom 20. Dezember 2026, Commit `fd391ad250cf064d0f497218393ef0b38327aa7c`. Prüfe vorab den aktuellen Stand und revalidiere die Referenzen, falls sich `main` weiterentwickelt hat. Dieser Arbeitsauftrag ist für einen separaten Implementierungslauf vorgesehen. [Aufgabe][tasks] · [Repository-Regeln][agents]
 
 ## Vorbereitung
