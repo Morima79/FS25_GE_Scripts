@@ -297,4 +297,45 @@ test("production patch distinguishes unset and explicit image removal", function
     assert(not Form.fields(entry, draft, entry.xmlMetadata))
 end)
 
+M79Utils.getPlaceableUniqueIdComparisonKey = function(id) return id end
+local function savePatch(entry, fields)
+    return Transaction.saveChanges(toolkit, filename, {{
+        entry = entry, attrs = {}, metadataFields = fields, existingOnly = true,
+        syncMetadata = true, metadataOnly = true, requireUniqueId = true
+    }}, {}, {normalizeTransforms = false, skipUnchangedWrite = true})
+end
+
+test("one production operation verifies multiple fields and preserves unrelated content", function()
+    local draft = fixture({customImageElementExists = true})
+    local fields = {{field = "displayName", value = "Test"}, {field = "farmId", value = 0}}
+    assert(savePatch(draft.entry, fields))
+    equal(counters.writes, 1)
+    equal(files[filename][key .. "#name"], "Test")
+    equal(files[filename][key .. "#farmId"], 0)
+    equal(files[filename][key .. ".customImage"], true)
+    equal(files[filename][key .. ".configuration(0)#id"], "keep")
+    equal(files[filename][secondKey .. "#position"], "001 2 3.000")
+end)
+
+test("production identity guard checks source and preplaced flag after backup", function()
+    for _, field in ipairs({"#filename", "#modName", "#isPreplaced"}) do
+        local draft = fixture()
+        afterBackup = function(xml) xml[key .. field] = field == "#isPreplaced" or "changed" end
+        assert(not savePatch(draft.entry, {{field = "farmId", value = 0}}))
+        equal(counters.writes, 0)
+    end
+end)
+
+test("image acquires a foreign attribute between preflight and write", function()
+    local draft = fixture({customImageElementExists = true})
+    getXMLNumOfAttributes = function() return counters.backups end
+    getXMLAttributeName = function() return "other" end
+    getXMLString = function() return nil end
+    getXMLNumOfChildren = function() return 0 end
+    getXMLNumOfElements = function() return 1 end
+    assert(not savePatch(draft.entry, {{field = "customImageFilename"}}))
+    equal(counters.backups, 1)
+    equal(counters.writes, 0)
+end)
+
 print(string.format("%d regression groups passed", count))

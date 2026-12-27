@@ -641,11 +641,57 @@ local function findPlaceableKey(xmlFile, entry, existingOnly, requireUniqueId)
     return foundKey, foundKey == nil, nil
 end
 
+local function verifyPatch(xml, key, change, afterWrite)
+    local entry = change.entry
+    if isBlank(entry.uniqueId) or xml:getString(key .. "#uniqueId") ~= entry.uniqueId
+        or xml:getString(key .. "#filename") ~= entry.filename
+        or xml:getString(key .. "#modName") ~= entry.modName
+        or (xml:getBool(key .. "#isPreplaced") == true) ~= (entry.isPreplaced == true)
+        or ((not afterWrite or change.metadataOnly) and
+            (xml:getString(key .. "#position") ~= entry.position or xml:getString(key .. "#rotation") ~= entry.rotation)) then
+        return false, "Placeable identity or transform changed"
+    end
+    if not afterWrite and change.validateTarget then
+        local valid, reason = change.validateTarget()
+        if not valid then return false, reason end
+    end
+    local path = key .. ".customImage"
+    for _, patch in ipairs(change.metadataFields) do
+        if patch.field == "customImageFilename" and patch.value == nil and xml:hasProperty(path) then
+            local id = xml.handle
+            local count = getXMLNumOfAttributes(id, path)
+            local value = getXMLString(id, path)
+            if getXMLNumOfElements(id, path) ~= 1 or getXMLNumOfChildren(id, path) ~= 0
+                or (value ~= nil and value ~= "")
+                or (count ~= 0 and (count ~= 1 or getXMLAttributeName(id, path, 0) ~= "filename"))
+                or xml:getString(path .. "#filename") ~= entry.xmlMetadata.customImageFilename then
+                return false, "Cannot safely remove customImage: unknown content or changed filename"
+            end
+        end
+    end
+    return true
+end
+
 function MPTXmlTransaction.verifyPlaceableChanges(xmlFile, changes)
+    local identities
     for _, change in ipairs(changes or {}) do
         local entry = change.entry
         local key, _, keyError = findPlaceableKey(xmlFile, entry, true, change.requireUniqueId)
         if key == nil then return false, keyError end
+        if change.metadataFields then
+            if not identities then
+                identities = {}
+                for _, candidate in xmlFile:iterator("placeables.placeable") do
+                    local id = M79Utils.getPlaceableUniqueIdComparisonKey(xmlFile:getString(candidate .. "#uniqueId"))
+                    identities[id] = (identities[id] or 0) + 1
+                end
+            end
+            if identities[M79Utils.getPlaceableUniqueIdComparisonKey(entry.uniqueId)] ~= 1 then
+                return false, "Ambiguous placeable identity"
+            end
+            local valid, reason = verifyPatch(xmlFile, key, change, false)
+            if not valid then return false, reason end
+        end
         if entry.position ~= nil and xmlFile:getString(key .. "#position") ~= entry.position then
             return false, tostring(entry.runtimeKey) .. ": position changed externally; reload before saving"
         end
@@ -697,7 +743,13 @@ function MPTXmlTransaction.applyPlaceableChanges(xmlFile, changes)
         end
         local metadataChanged = false
         if isNew or change.syncMetadata then
-            if change.metadataField ~= nil then
+            if change.metadataFields then
+                for _, patch in ipairs(change.metadataFields) do
+                    if MPTPlaceableMetadata.writeXmlField(xmlFile, key, patch.field, patch.value) then
+                        metadataChanged = true
+                    end
+                end
+            elseif change.metadataField ~= nil then
                 metadataChanged = MPTPlaceableMetadata.writeXmlField(
                     xmlFile,
                     key,
@@ -1495,7 +1547,17 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                 end
                 if change.syncMetadata then
                     local metadataOk, metadataField
-                    if change.metadataField ~= nil then
+                    if change.metadataFields then
+                        metadataOk, metadataField = verifyPatch(xmlFile, key, change, true)
+                        if metadataOk then
+                            for _, patch in ipairs(change.metadataFields) do
+                                if not MPTPlaceableMetadata.matchesXmlField(xmlFile, key, patch.field, patch.value) then
+                                    metadataOk, metadataField = false, patch.field
+                                    break
+                                end
+                            end
+                        end
+                    elseif change.metadataField ~= nil then
                         metadataField = change.metadataField
                         metadataOk = MPTPlaceableMetadata.matchesXmlField(
                             xmlFile,
