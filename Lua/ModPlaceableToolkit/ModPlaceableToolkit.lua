@@ -1334,6 +1334,11 @@ local function removePreviewDrawListeners(toolkit)
     end
 end
 
+local function finishPreviewRebuild(toolkit)
+    toolkit.rebuildingPreviews = false
+    if toolkit.ui and toolkit.ui.refreshDetails then toolkit.ui:refreshDetails() end
+end
+
 local function resetPreviewSelection(toolkit)
     toolkit.syncingSelectionFromToolkit = true
     clearSelection()
@@ -1400,7 +1405,7 @@ function ModPlaceableToolkit:reloadFromUI(options)
 
     local cleared, removedCount = MPTPreviewManager.clearTemporaryRoot()
     if not cleared then
-        self.rebuildingPreviews = false
+        finishPreviewRebuild(self)
         self:setUIError(string.format("Reload failed; refusing to delete unmarked node '%s'", ModPlaceableToolkit.TEMP_ROOT_NAME))
         return false
     end
@@ -1421,7 +1426,7 @@ function ModPlaceableToolkit:reloadFromUI(options)
         end
         self:refreshPreviewNodeIndex()
         if self.ui ~= nil then self.ui:refreshWidgets(nil, true) end
-        self.rebuildingPreviews = false
+        finishPreviewRebuild(self)
         self:setUIStatusSilent("Reload failed; see console")
         refreshViewport(true)
         return false
@@ -1434,7 +1439,7 @@ function ModPlaceableToolkit:reloadFromUI(options)
     if not previewCallOk then
         self:refreshPreviewNodeIndex({syncOptionalMetadata = true})
         if self.ui ~= nil then self.ui:refreshWidgets(nil, true) end
-        self.rebuildingPreviews = false
+        finishPreviewRebuild(self)
         printError("[MPT] Reload preview rebuild failed: " .. tostring(previewSummary))
         self:setUIStatusSilent("Reload failed while rebuilding previews; see console")
         refreshViewport(true)
@@ -1452,7 +1457,7 @@ function ModPlaceableToolkit:reloadFromUI(options)
         end
         self.ui:refreshWidgets()
     end
-    self.rebuildingPreviews = false
+    finishPreviewRebuild(self)
     self:printUIIssues()
     refreshViewport(true)
     print(string.format("[MPT] Reload removed %d previews", removedCount))
@@ -5184,13 +5189,13 @@ function ModPlaceableToolkit:startPlaceablePreviewLoad(options)
         end,
         onComplete = function(summary)
             self.previewLoadTask = nil
-            self.rebuildingPreviews = false
+            finishPreviewRebuild(self)
             finishPreviewLoad(self, summary, true)
             if options.onComplete ~= nil then options.onComplete(summary) end
         end,
         onError = function(message)
             self.previewLoadTask = nil
-            self.rebuildingPreviews = false
+            finishPreviewRebuild(self)
             self:refreshPreviewNodeIndex()
             if self.ui ~= nil and not self.ui:refreshAllEntries(true, true) then
                 self.ui:refreshWidgets(nil, true)
@@ -5202,7 +5207,7 @@ function ModPlaceableToolkit:startPlaceablePreviewLoad(options)
         end
     })
     if task == nil then
-        self.rebuildingPreviews = false
+        finishPreviewRebuild(self)
         return false, taskError
     end
     self.previewLoadTask = task
@@ -5629,7 +5634,7 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation, onC
 
         local ok, removedCount = MPTPreviewManager.clearTemporaryRoot()
         if not ok then
-            self.rebuildingPreviews = false
+            finishPreviewRebuild(self)
             local message = string.format("Refusing to delete unmarked node '%s'", ModPlaceableToolkit.TEMP_ROOT_NAME)
             self:setUIError(message)
             return finish(false, message)
@@ -5648,7 +5653,7 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation, onC
             end
             self:refreshPreviewNodeIndex()
             if self.ui ~= nil then self.ui:refreshWidgets(nil, true) end
-            self.rebuildingPreviews = false
+            finishPreviewRebuild(self)
             local message = "Previews cleared, but XML reload failed; see console"
             self:setUIStatusSilent(message)
             refreshViewport(true)
@@ -5657,7 +5662,7 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation, onC
         if self.ui ~= nil and not self.ui:refreshAllEntries(true) then
             self.ui:refreshWidgets(nil, true)
         end
-        self.rebuildingPreviews = false
+        finishPreviewRebuild(self)
         refreshViewport(true)
         self:setUIStatusSilent(string.format("Cleared %d temporary previews", removedCount))
         print(string.format("[MPT] Cleared %d temporary preview nodes", removedCount))

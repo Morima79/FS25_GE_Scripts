@@ -1457,14 +1457,14 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
         local plan, err = inspectFencePlaceableMerges(xmlFile.handle, filename, options.fencePlaceableMerges)
         if plan == nil then return false, err end
         if #placeableChanges > 0 then
-            return false, "Fence-placeable merging cannot be combined with other placeable transform or metadata changes; save those changes first"
+            return false, "Save metadata and transforms before merging fences."
         end
         for _, group in ipairs(fenceGroups) do
             if #(group.segmentInsertions or {}) > 0 or #(group.segmentRemovals or {}) > 0 then
                 return false, "Adjacent-gate segment insertion or removal cannot be combined with a fence-placeable merge; save the gate change first"
             end
             if group.entry == nil or not plan.participatingUniqueIds[group.entry.uniqueId] then
-                return false, "Fence-placeable merging cannot be combined with unrelated fence changes; save those changes first"
+                return false, "Save other fence changes before merging fences."
             end
         end
         fencePlaceableMergePlan = plan

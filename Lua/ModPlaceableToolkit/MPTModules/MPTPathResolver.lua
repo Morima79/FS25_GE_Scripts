@@ -463,6 +463,9 @@ function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
     if isBlank(displayName) then
         displayName = getXMLString(xmlId, "placeable.storeData.name")
     end
+    -- A parent store template needs the game's localized child parameters.
+    -- Leave the mod title fallback intact instead of copying placeholders to GE.
+    if displayName and displayName:find("%s", 1, true) then displayName = nil end
     local parentFilename = getXMLString(xmlId, "placeable.parentFile#xmlFilename")
     local deletedNodes = readDeletedNodes(xmlId)
     local i3dMappings = readI3DMappings(xmlId)
