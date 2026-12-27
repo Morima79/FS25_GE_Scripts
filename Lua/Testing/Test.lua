@@ -3526,6 +3526,12 @@ local function checkFencePreviewReuse(toolkit, entry)
     local _, current = MPTFencePreview.resolveGateSelection(entry.fenceControlPoints, 3)
     assertEqual(getSelection(0), current, "Automatic refresh lost the complete gate")
     local point = MPTFencePreview.findControlPointBySegmentSides(entry.fenceControlPoints, 1, nil)
+    -- Rebuilding the UI can clear the scene selection after geometry has been replaced.
+    toolkit.ui.refreshFenceNodeReferences = function() clearSelection() end
+    assertTrue(toolkit:updateSelectedFencePreviewFromUI(), tostring(toolkit.lastUIStatus))
+    local _, rebuiltGate = MPTFencePreview.resolveGateSelection(entry.fenceControlPoints, 3)
+    assertEqual(getNumSelected(), 1, "Manual preview update cleared gate selection")
+    assertEqual(getSelection(0), rebuiltGate, "Manual update lost the rebuilt gate")
     M79Utils.selectAndRefresh(point.node)
     toolkit:updateSelectionFromScenegraph()
     assertEqual(getSelection(0), point.node, "Deferred gate refresh overrode the user selection")

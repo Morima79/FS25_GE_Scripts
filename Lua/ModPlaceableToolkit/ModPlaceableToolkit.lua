@@ -3290,7 +3290,7 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     end
 
     options.selectionNode = selectedNode
-    local transformSelection = self.autoFenceTransformUpdating and captureFenceSaveSelection(self) or nil
+    local transformSelection = (self.autoFenceTransformUpdating or selectedGate) and captureFenceSaveSelection(self) or nil
     if selectedSeries then
         local selectedSeriesIndex = tonumber(getUserAttribute(selectedNode, "mptFenceSeriesIndex"))
         local movedPoints = MPTFencePreview.getMovedScenePoints(entry, isAuxiliary)
@@ -3364,7 +3364,10 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
         end
     end
     if self.ui ~= nil then self.ui:refreshFenceNodeReferences(entry, isAuxiliary) end
-    if self.autoFenceTransformUpdating then
+    if selectedGate then
+        -- A rebuild replaces the gate node even if a rejected edit left the model unchanged.
+        restoreFenceSaveSelection(self, transformSelection)
+    elseif self.autoFenceTransformUpdating then
         if entityExists(selectedNode) then
             -- Reanchoring can change point coordinates after prepareFenceTransform.
             -- Refresh in this draw tick before GE commits the old field again on Enter or blur.
