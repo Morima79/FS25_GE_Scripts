@@ -12,6 +12,7 @@ ModPlaceableToolkit extends the GIANTS Placeable Toolkit for Farming Simulator 2
 - Add mod placeables and create referenced or imported preplaced objects.
 - Import eligible placeables from a savegame.
 - Edit placeable metadata, fence sections and gates.
+- Copy model coordinates for a fence point or both gate ends from the Fence tab.
 - Validate map data, unique IDs and mod dependencies.
 - Save XML changes with backups, conflict checks and verification.
 

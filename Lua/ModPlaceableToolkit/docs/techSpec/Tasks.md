@@ -4,20 +4,6 @@ Diese Datei enthält ausschliesslich offene Implementierungen, Prüfungen und be
 
 Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen und verweist auf die abgeschlossenen Abnahmen.
 
-## Priorität 1 – Bereinigung und technische Nacharbeit
-
-### Modellkoordinaten für Fencepoints
-
-- [ ] Eine Lösung für direkt kopierbare Modellkoordinaten entwerfen.
-- [ ] Die stabile serienlokale Transformhierarchie, Änderungserkennung und GE-Leistung unverändert erhalten.
-- [ ] Den früher verworfenen `fencePointCoordinates`-Ansatz nicht wiederverwenden; er erzeugte falsche Änderungen und starkes Ruckeln.
-- [ ] Verhalten zunächst mit einem kleinen und einem grossen Zaun sowie einem Stallzaun prototypisch prüfen.
-
-### Tree-Scrollposition beobachten
-
-- [ ] Bei partiellen Tree-Aktualisierungen im realen GE prüfen, ob die Scrollposition tatsächlich verloren geht.
-- [ ] Nur bei reproduzierbarer Abweichung eine gezielte Speicherung und Wiederherstellung ergänzen.
-
 ## Priorität 2 – Bedienung und Dokumentation
 
 ### Übersetzungen

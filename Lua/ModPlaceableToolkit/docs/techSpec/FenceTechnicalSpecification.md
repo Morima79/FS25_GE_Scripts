@@ -399,6 +399,12 @@ Treffen drei normale Zaunabschnittseiten an derselben Position zusammen und ist 
 - Der Test erfolgt nach einem vollständigen Toolkit- oder GE-Neustart; `Reload XML Data` allein gilt nicht als Lua-Neustart.
 - Die Fence-Placeable-Zusammenführung wird gemäss [T79](Archive/ManualTestChecklist_T77-T87.md#t79--zwei-passende-fence-placeables-zusammenführen) zusätzlich mit `Save Selected Changes`, `Save All Changes`, XML-Diff, Auswahlwiederherstellung und einem Negativfall mit anderem Fence-Design geprüft.
 
+## Modellkoordinaten im Reiter Fence
+
+Die Anzeige liest `point.position` aus dem aktuellen Kontrollpunktmodell. Bei einem Gate stammen Anfang und Ende direkt aus dem Segment des aktuellen Modells. Dadurch bleiben Abweichungen zwischen einem Gate-Ende und dem benachbarten Zaunpunkt erhalten. Die Anzeige übernimmt die Zahlen als Text ohne zusätzliche Rundung. Die serienlokale Transformation und die Projektion auf das Terrain bleiben davon unabhängig.
+
+Die Oberfläche merkt sich den Auswahlschlüssel und liest die Werte über den jeweiligen Index aus dem aktuellen Modell. Bei unveränderter Auswahl vergleicht sie höchstens zwei Positionszeichenfolgen. Sie aktualisiert die Felder nur bei geänderten Werten. Ohne eindeutige Punkt- oder Gate-Auswahl sind die Felder leer. Die Anzeige benötigt weder zusätzliche Nodes noch Benutzerattribute oder XML-Felder.
+
 ## Bewusste Erweiterungspunkte
 
 Die folgenden Punkte gehören nicht zum aktuellen verbindlichen Verhalten:
@@ -406,7 +412,6 @@ Die folgenden Punkte gehören nicht zum aktuellen verbindlichen Verhalten:
 - ein eigener sicherer Öffnungspfad für Gate-Joints,
 - das Koppeln isolierter Einsegment-Gates mit normalen Serien,
 - eine manuelle Zusammenführungsaktion für mehrdeutige Sonderfälle,
-- eine konfigurierbare Snap-Toleranz,
-- zusätzliche Detaildarstellung direkt kopierbarer Modellkoordinaten.
+- eine konfigurierbare Snap-Toleranz.
 
 Änderungen an diesen Punkten dürfen Topologie, starre Gate-Regeln, begrenzte `movedPoints`, atomare Speicherung und Auswahlwiederherstellung nicht abschwächen.

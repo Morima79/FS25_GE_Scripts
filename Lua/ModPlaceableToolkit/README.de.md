@@ -12,6 +12,7 @@ Das **ModPlaceableToolkit** erweitert das GIANTS Placeable Toolkit im **GIANTS E
 - Mod-Placeables sowie referenzierte oder importierte Preplaced-Placeables hinzufügen
 - konfigurierte Placeables aus einem Savegame übernehmen
 - Placeable-Metadaten und Zaunstrukturen bearbeiten
+- Modellkoordinaten eines Zaunpunkts oder beider Gate-Enden im Reiter Fence kopieren
 - Daten, `uniqueId`-Zuordnungen und Mod-Dependencies prüfen
 - XML-Änderungen mit Backup, Konfliktprüfung und Nachverifikation speichern
 

@@ -14,6 +14,14 @@ Dieser Workflow beschreibt das Erstellen, Positionieren und strukturelle Bearbei
 
 Abbrechen oder Schliessen des Auswahldialogs verändert weder XML noch Vorschauen.
 
+## Modellkoordinaten kopieren
+
+1. Öffne **Fence** und wähle im Baum oder Scenegraph einen Zaunpunkt oder ein Gate.
+2. Warte nach dem Verschieben auf die automatische Vorschau. **Model position / gate start** zeigt den gewählten Punkt oder den Anfang des Gates. Bei einem Gate steht das zweite Ende unter **Gate end**.
+3. Klicke in **XYZ** für den gesamten Vektor oder in **X**, **Y** oder **Z** für einen Einzelwert. Kopiere mit **Strg+A** und **Strg+C**. Das funktioniert auch bei längeren Werten, die nur teilweise ins Feld passen.
+
+Die Werte stammen aus dem aktuellen Modell und können bereits ungespeicherte Änderungen enthalten. Bei Stallzäunen kann die Höhe von der Geländeprojektion abweichen. Die Felder dienen nur zum Kopieren. Positionen änderst Du weiterhin im GE.
+
 ## Zaun oder Abschnitt positionieren
 
 Klappe den Zaun und den gewünschten Abschnitt im Toolkit-Baum auf. Mit **Jump to** und **Jump Fence Points** springt der Editor bei Auswahl eines Kontrollpunkts zu dessen Position. Je nach Auswahl kannst Du einen ganzen Zaun, einen Abschnitt oder einen Punkt bearbeiten.

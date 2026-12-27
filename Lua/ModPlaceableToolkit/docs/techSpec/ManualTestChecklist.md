@@ -196,3 +196,24 @@ GE 10.0.14, isolierte Kopie der Testkarte mit eigener XML, Einstellungen und Bac
 - **R07/R08 bestanden (`d4242cd`).** Nach Neustart die XML nach dem Merge verwendet. Lua hat den Abschnitt wie oben bewegt, die 14 Punkte gespeichert und den Wrapper ausgewählt. Dann die fünf Eingaben direkt in den GE-Feldern wiederholt (Z = −4,5 m, Drehungen 4° / −88° / 3°, Skalierung X = 2). Mit Tab gewechselt, nach dem Aktualisieren der Attribute Rotation X und Z erneut angeklickt. Das Protokoll bestätigte jede Eingabe und die Rückkehr zur Referenz von −1,567800208 rad. Ohne echte Stallbewegung entfällt bei der automatischen Korrektur die erneute Übernahme der Punkte. Selektives und anschliessendes Gesamtspeichern meldeten keine Änderungen. Die XML blieb jeweils bytegleich (SHA-256 `22C0DAF157D121E228B92FF3D8EE4BBE904E3BB72084392B66ED9DC031A4CD2F`). Beide Anschlüsse stimmten exakt überein. Gatebreite 4,3499999997 m.
 
 **T89 abgeschlossen.** 80 GE-Tests bestanden, keine Fehler oder übersprungenen Tests. Referenzprüfung bestanden. Die Prüfsummen der drei Originaldateien und der regulären Toolkit-Einstellungen blieben unverändert.
+
+## T90 – Modellkoordinaten für Zaunpunkte und Gates
+
+**Bestanden am 27.12.2026** mit GE 10.0.14 auf einer isolierten Kopie der Testkarte. Implementierung in `d2aaf21` und `e25d277`, Nachprüfung mit `93ec2d8`. Eigene Test-XML, Einstellungen und Backups. Auswahl, Bewegungen und Speichern per Lua im laufenden GE ausgelöst. Kopieren, Einfügen und Eingabe direkt im Toolkit geprüft. Das zusätzliche Einfügefeld existierte nur in der Testkopie.
+
+- **Bedienung.** Das Fenster öffnete sich mit 1110 × 980 Pixeln. Deaktivierte Felder liessen sich im ersten Versuch nicht markieren. Die korrigierten Felder lassen sich markieren und setzen Eingaben sofort zurück. Eine eingegebene 9 änderte den kleinen Zaunpunkt bei `8 68 -215` nicht. Mit Strg+A, Strg+C und Strg+V liessen sich sowohl `-689.313 63.203 -561.989` als auch später der Einzelwert `-689.063` exakt übertragen. Abwählen leerte beide Feldgruppen.
+- **Grosser Zaun.** Bei 1061 Kontrollpunkten blieb die Anzeige für Punkt 510 über 10 000 wiederholte Aktualisierungen stabil. Gesamtspeichern ohne Bewegung liess die XML bytegleich. Der Regressionstest prüft das Ausbleiben erneuter Feldschreibvorgänge. Keine FPS-Messung. Nach +0,25 m auf X und Gesamtspeichern war derselbe Punkt als Nummer 367 ausgewählt. Beide angrenzenden Segmente enthielten `-689.063 63.203 -561.989`.
+- **Pferdestall 103.** Punkt 1 zeigte Modell-Y 55.907 bei Szenen-Y 55.9066162109375. Beim Gate 002 lieferte der gemeinsame Kontrollpunkt zunächst Z 753.960. Das Gate-Segment selbst liefert korrekt 753.961. Nach +0,25 m auf X und +0,03 rad um Y zeigte die Vorschau `404.973 55.907 758.311` und `404.842 55.907 753.962`. Nach selektivem Speichern stimmten Gate und beide Nachbaranschlüsse exakt damit überein.
+- **Kleiner Zaun.** Endpunkt von X 16 auf 16,8 m verschoben. Nach automatischem Anschluss und Gesamtspeichern blieb der gemeinsame Punkt ausgewählt. Die Anzeige enthielt Gate-Start `16.8 68 -215` und Ende `18.8 68 -215`. Die XML enthielt den zusammengeführten Zaun.
+
+Die abschliessende XML beider Vergleichsläufe war bytegleich (SHA-256 `7BBB9F963B81397FF20B1F5F1A08FF16164888E90D7D68EAAB19E1A6E9AD3179`).
+
+## T91 – Scrollposition bei partiellen Tree-Aktualisierungen
+
+**Bestanden am 27.12.2026** mit `93ec2d8` im selben GE-Testaufbau. Punkt 510 auswählen, manuell in die Mitte scrollen und die drei Aktualisierungen per Lua auslösen. Nach jedem Schritt Auswahl sowie erste und letzte sichtbare Zeile vergleichen.
+
+- **Vorher.** Bereits die reine Beschriftungsaktualisierung wählte die Zaunwurzel im Tree, obwohl im GE Punkt 510 ausgewählt blieb. Beim Aktualisieren des darüberliegenden Stallzauns verschwand Punkt 510 aus dem Ausschnitt. Beim Neuaufbau des eigenen Zauns rückte er an den unteren Rand.
+- **Nachher.** Bei `refreshEntry(zaun, false)`, `refreshEntry(stall, true)` und `refreshEntry(zaun, true)` blieben die sichtbaren Zeilen 492 bis 529 und die Auswahl 510 unverändert. Die Beschriftungsaktualisierung vermeidet eine erneute Wurzelauswahl. Bei gleicher Struktur aktualisiert das Toolkit die Datenverweise der bestehenden Zeilen.
+- **Abgrenzung.** Echte Strukturänderungen wie Merge oder Neusortierung können den sichtbaren Bereich ändern. Hier zählt die Wiederherstellung des logischen Punkts wie bei T90.
+
+81 GE-Tests bestanden, 0 fehlgeschlagen, 0 übersprungen. Die Prüfsummen von `placeables.xml`, `map.i3d`, `modDesc.xml` und den regulären Toolkit-Einstellungen blieben unverändert. Die isolierte Kopie wurde entfernt.
