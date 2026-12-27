@@ -3292,10 +3292,8 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     options.selectionNode = selectedNode
     local transformSelection = (self.autoFenceTransformUpdating or selectedGate) and captureFenceSaveSelection(self) or nil
     -- Sample world positions only after removing unsupported tilt and scale.
-    local editedPosition = self.autoFenceTransformUpdating and selectedPoint and getFencePositionSnapshot(selectedNode)
     local editedTransform = self.autoFenceTransformUpdating and getFenceTransformSnapshot(selectedNode) or nil
     local wholeFenceMove, wholeFenceMoveError = prepareFenceTransform(entry, wrapper, isAuxiliary)
-    local selectedTransformWasReset = editedTransform ~= nil and editedTransform ~= getFenceTransformSnapshot(selectedNode)
     if wholeFenceMoveError ~= nil then
         self:setUIError("Fence preview update failed: " .. tostring(wholeFenceMoveError))
         return false
@@ -3370,11 +3368,11 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
         restoreFenceSaveSelection(self, transformSelection)
     elseif self.autoFenceTransformUpdating then
         if entityExists(selectedNode) then
-            -- Reanchoring can change point coordinates after prepareFenceTransform.
-            -- Refresh in this draw tick before GE commits the old field again on Enter or blur.
-            if editedPosition and editedPosition ~= getFencePositionSnapshot(selectedNode) then
+            -- Adoption can reanchor a section or point after transform preparation.
+            -- Refresh the final local values before GE commits the old field on Enter or blur.
+            if editedTransform ~= getFenceTransformSnapshot(selectedNode) then
                 self:queueScenegraphNodeSelection(selectedNode, 1)
-            elseif selectedTransformWasReset or getNumSelected() ~= 1 or getSelection(0) ~= selectedNode then
+            elseif getNumSelected() ~= 1 or getSelection(0) ~= selectedNode then
                 self:queueScenegraphNodeSelection(selectedNode)
             end
         else

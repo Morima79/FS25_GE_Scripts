@@ -8331,7 +8331,7 @@ function MPTTest:testFenceVariantValidation(toolkitClass)
     if not ok then error(err, 0) end
 end
 
-function MPTTest:testHusbandryGateLength(sectionMove)
+function MPTTest:testHusbandryGateLength(sectionMove, toolkitClass)
     local resolver = {gamePath = gamePath, sourceType = "basegame"}
     local horseXml = gamePath .. "data/placeables/rudolfHormann/horseBarnMedium/horseBarnMedium.xml"
     local definition, fenceXml, resolveError = MPTPathResolver.resolveHusbandryFence(horseXml, resolver)
@@ -8339,7 +8339,8 @@ function MPTTest:testHusbandryGateLength(sectionMove)
     local parent = createTransformGroup("MPT_StallGateLength")
     link(getRootNode(), parent)
     setTranslation(parent, 399.637, 55.901, 772.097)
-    local toolkit = {isHeadless = true}
+    local toolkit = toolkitClass and toolkitClass.newHeadless() or {isHeadless = true}
+    local previous = getNumSelected() == 1 and getSelection(0) or nil
     local segments = {
         {id = "SEGMENT", start = "404.723 55.907 759.772", ["end"] = "404.723 55.907 758.311"},
         {id = "GATE4m", start = "404.723 55.907 758.311", ["end"] = "404.723 55.907 753.961"},
@@ -8357,6 +8358,26 @@ function MPTTest:testHusbandryGateLength(sectionMove)
     local ok, err = pcall(function()
         local wrapper = MPTFencePreview.create(toolkit, entry, fenceXml, definition, options)
         assertTrue(wrapper ~= nil, "Missing stall fence preview")
+        if toolkitClass then
+            entry.husbandryFenceResolvedDefinition = definition
+            entry.husbandryFenceResolvedXmlFilename = fenceXml
+            toolkit.placeablesByRuntimeKey[entry.runtimeKey] = entry
+            toolkit.previewNodesByRuntimeKey[options.runtimeKey] = wrapper
+            local node = entry.husbandryFenceControlPoints.series[1].node
+            toolkit:selectScenegraphNodeFromUI(node)
+            toolkit.ui = {refreshFenceNodeReferences = function() end}
+            toolkit:updateFencePreviewAfterTransform()
+            local x, y, z = getTranslation(node)
+            setTranslation(node, x + 0.21, y, z)
+            for _ = 1, 7 do toolkit:updateFencePreviewAfterTransform() end
+            local pending = toolkit.pendingScenegraphSelection
+            assertTrue(pending and pending.node == node and pending.frames == 1,
+                "Stall section still has a stale GE field after reanchoring")
+            toolkit:updateSelectionFromScenegraph()
+            assertEqual(toolkit.pendingScenegraphSelection, nil, "Section refresh was deferred")
+            assertTrue(math.abs(getWorldTranslation(node) - 404.513) < 0.001, "Wrong section displacement")
+            return
+        end
         if sectionMove then
             local series = entry.husbandryFenceControlPoints.series[1]
             for step = 1, 3 do
@@ -8421,6 +8442,10 @@ function MPTTest:testHusbandryGateLength(sectionMove)
         end
         assertEqual(gatePoints, 2, "Sub-millimetre movement lost one gate endpoint")
     end)
+    if toolkitClass then
+        clearSelection()
+        if previous and entityExists(previous) then addSelection(previous) end
+    end
     MPTFencePreview.removeDrawListener(toolkit)
     if entityExists(parent) then delete(parent) end
     if not ok then error(err, 0) end
@@ -8746,6 +8771,9 @@ function MPTTest:start()
     end)
     self:run("Moving a stall fence section preserves both original gate endpoints", function()
         return self:testHusbandryGateLength(true)
+    end)
+    self:run("Reanchored stall sections refresh GE fields in the same frame", function()
+        return self:testHusbandryGateLength(false, toolkitClass)
     end)
     self:run("A saved stall-fence section keeps its local transform reference", function()
         return self:testHusbandryFenceReanchor()

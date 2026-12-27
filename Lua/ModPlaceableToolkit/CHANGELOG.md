@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** Confirming a stall fence section move with Tab or Enter no longer applies the displacement twice.
 - **Fixed:** Updating the fence preview keeps the complete gate selected and discards unsupported section tilt and scale before calculating point positions.
 - **Fixed:** Moving a stall fence section preserves the gate length. Resetting the fence under the stall no longer moves the section a second time near a 90-degree turn.
 - **Fixed:** Confirming a fence start position in the GIANTS Editor or clicking Save after the automatic preview now applies the move only once.
@@ -18,6 +19,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Fixed:** Tab und Enter übernehmen die Verschiebung eines Stallzaunabschnitts nur einmal.
 - **Fixed:** Beim Aktualisieren der Zaunvorschau bleibt das ganze Gate ausgewählt. Unzulässige Neigung und Skalierung eines Abschnitts werden vor der Berechnung der Punktpositionen entfernt.
 - **Fixed:** Beim Verschieben eines Stallzaunabschnitts bleibt die Gatelänge erhalten. Das Zurücksetzen des Stallzauns verschiebt den Abschnitt bei Winkeln nahe 90° kein zweites Mal.
 - **Fixed:** Nach der automatischen Vorschau wird die Verschiebung eines Zaunanfangs beim Bestätigen mit Enter oder beim direkten Speichern nur einmal übernommen.
