@@ -508,6 +508,17 @@ local function getWrapperLocalRotation(wrapper)
     return getRotation(wrapper)
 end
 
+local function setWrapperYaw(wrapper, yaw, auxiliary)
+    local parent = auxiliary and getParent(wrapper) or nil
+    if parent ~= nil and parent ~= 0 then
+        -- setWorldRotation converts through Euler angles and can lose a small
+        -- offset from a local quarter turn. Both the stall and fence are upright.
+        setRotation(wrapper, 0, normalizeAngleRadians(yaw - getNodeYaw(parent)), 0)
+    else
+        setWorldRotation(wrapper, 0, yaw, 0)
+    end
+end
+
 local function captureWrapperLocalTransform(wrapper)
     local localX, localY, localZ = getTranslation(wrapper)
     local localRx, localRy, localRz = getWrapperLocalRotation(wrapper)
@@ -3424,7 +3435,7 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
     local wrapperAnchor = getFenceAnchor(segments, getTerrainNode(), options.auxiliary, nil, controlPoints)
     if wrapperAnchor ~= nil then
         setWorldTranslation(wrapper, wrapperAnchor.x, wrapperAnchor.y, wrapperAnchor.z)
-        setWorldRotation(wrapper, 0, wrapperAnchor.rotationY, 0)
+        setWrapperYaw(wrapper, wrapperAnchor.rotationY, options.auxiliary)
     end
     MPTPreviewManager.applyPreviewAttributes(wrapper, {
         runtimeKey = runtimeKey,
@@ -3887,7 +3898,7 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
     points.stagedGeometrySignature = geometryTopology == points and getSegmentGeometrySignature(segments) or nil
     if geometryTopology ~= points then attachGateControlPoints(wrapper, points) end
     setWorldTranslation(wrapper, previewAnchor.x, previewAnchor.y, previewAnchor.z)
-    setWorldRotation(wrapper, 0, previewAnchor.rotationY, 0)
+    setWrapperYaw(wrapper, previewAnchor.rotationY, options.auxiliary)
     setWrapperOriginalTranslation(wrapper, previewAnchor.x, previewAnchor.y, previewAnchor.z)
     setWrapperOriginalRotation(wrapper, 0, previewAnchor.rotationY, 0)
     if options.auxiliary then
