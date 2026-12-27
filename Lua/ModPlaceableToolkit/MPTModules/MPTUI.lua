@@ -547,6 +547,7 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
         while self.placeableList:getNumOfChildItems(root) > 0 do
             self.placeableList:removeItem(self.placeableList:getChildItemAt(root, 0))
         end
+        self.foldStates = {}
         self.itemToEntry = {}
         self.itemToFencePoint = {}
         self.fencePointItems = {}
@@ -1158,6 +1159,32 @@ local function addDetailPanel(ui, lists, left)
     end
 end
 
+-- GE exposes fold events, but no getter. Native item handles expire on close.
+local treeGroups = {"parentNodeItems", "entryRootItems", "fencePointParents", "fenceSeriesItems"}
+
+function MPTUI:captureTreeState()
+    local state = {sourceFilter = self.sourceFilter}
+    for _, group in ipairs(treeGroups) do
+        state[group] = {}
+        for key, item in pairs(self[group] or {}) do
+            state[group][key] = self.foldStates[tostring(item)]
+        end
+    end
+    return state
+end
+
+function MPTUI:restoreTreeState(state)
+    for _, group in ipairs(treeGroups) do
+        for key, expanded in pairs(state[group]) do
+            local item = self[group][key]
+            if item then
+                if expanded then self.placeableList:expandItem(item)
+                else self.placeableList:collapseItem(item) end
+            end
+        end
+    end
+end
+
 function MPTUI:buildWindow()
     local owner = self.toolkit
     local frame = UIRowLayoutSizer.new()
@@ -1415,6 +1442,10 @@ function MPTUI:buildWindow()
     end)
     self.placeableList = UITree.new(placeableColumn, "Placeables", -1, -1, -1, -1, BorderDirection.NONE, 1, 1)
     self.sourceList:setOnChangeCallback(function() self:onSourceChanged() end, self)
+    self.foldStates = {}
+    self.placeableList:setOnItemFoldStateChangedCallback(function(item, expanded)
+        self.foldStates[tostring(item)] = expanded
+    end)
     self.placeableList:setOnItemSelectCallback(function() self:onPlaceableChanged() end)
 
     addDetailPanel(self, lists, left)

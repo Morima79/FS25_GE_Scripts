@@ -677,9 +677,11 @@ function ModPlaceableToolkit:saveSettings()
     xmlFile:delete()
 end
 
-function ModPlaceableToolkit:generateUI()
+function ModPlaceableToolkit:generateUI(treeState)
     self.ui = MPTUI.new(self)
+    if treeState then self.ui.sourceFilter = treeState.sourceFilter end
     self.ui:buildWindow()
+    if treeState then self.ui:restoreTreeState(treeState) end
 end
 
 function ModPlaceableToolkit:close()
@@ -691,10 +693,11 @@ function ModPlaceableToolkit:onClose()
     if not self.detailClosing and (next(self.detailDrafts or {}) or self.detailPending) then
         self:saveWindowGeometry()
         self.detailClosing = true
+        local treeState = self.ui and self.ui:captureTreeState()
         self.ui = nil
         MPTPlaceableDetail.guard(self, "closing", nil, function() self:onClose() end, function()
             self.detailClosing = nil
-            self:generateUI()
+            self:generateUI(treeState)
             self.lastScenegraphSelectionCount = nil
             self:updateSelectionFromScenegraph()
         end)
