@@ -6,6 +6,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** Updating the fence preview keeps the complete gate selected and discards unsupported section tilt and scale before calculating point positions.
+- **Fixed:** Moving a stall fence section preserves the gate length. Resetting the fence under the stall no longer moves the section a second time near a 90-degree turn.
 - **Fixed:** Confirming a fence start position in the GIANTS Editor or clicking Save after the automatic preview now applies the move only once.
 - **Fixed:** The release check no longer counts Lua documentation examples and their XML test doubles as toolkit functions or callers.
 - **Fixed:** Moving or rotating a barn now preserves the original gate lengths in its fence, including joints where the next panel starts slightly beyond the gate.
@@ -16,6 +18,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Fixed:** Beim Aktualisieren der Zaunvorschau bleibt das ganze Gate ausgewählt. Unzulässige Neigung und Skalierung eines Abschnitts werden vor der Berechnung der Punktpositionen entfernt.
+- **Fixed:** Beim Verschieben eines Stallzaunabschnitts bleibt die Gatelänge erhalten. Das Zurücksetzen des Stallzauns verschiebt den Abschnitt bei Winkeln nahe 90° kein zweites Mal.
 - **Fixed:** Nach der automatischen Vorschau wird die Verschiebung eines Zaunanfangs beim Bestätigen mit Enter oder beim direkten Speichern nur einmal übernommen.
 - **Fixed:** Die Release-Prüfung zählt Lua-Beispiele aus der Dokumentation und ihre XML-Testobjekte nicht mehr als Toolkit-Funktionen oder Aufrufstellen.
 - **Fixed:** Beim Verschieben oder Drehen eines Stalls bleiben die ursprünglichen Gatelängen erhalten, auch wenn das anschliessende Panel leicht versetzt beginnt.

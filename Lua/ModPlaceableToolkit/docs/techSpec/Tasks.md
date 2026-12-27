@@ -8,7 +8,7 @@ Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen 
 
 ### Benutzerattribute der Zaunvorschau prüfen
 
-- [ ] Die vier verbleibenden Befunde aus der [manuellen Nachprüfung von T89](ManualTestChecklist.md#manuelle-nachprüfung-vom-27-dezember-2026) beheben und die verbleibenden GE-Fälle abnehmen. Die Attributbereinigung und die automatisierten Regressionstests sind umgesetzt.
+- [ ] Die [verbleibenden manuellen Prüfungen von T89](ManualTestChecklist.md#offene-prüfungen) abschliessen. Die Attributbereinigung ist umgesetzt. Alle fünf Befunde der Nachprüfung sind behoben und im GE nachgetestet.
 
 ### Modellkoordinaten für Fencepoints
 
