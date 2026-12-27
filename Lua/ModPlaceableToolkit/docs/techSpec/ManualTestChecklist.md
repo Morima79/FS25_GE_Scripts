@@ -148,8 +148,14 @@ GE 10.0.14, Stand `4e86bff`, neue vollständige Kartenkopie mit eigener XML, Ein
 
 Jeweils derselbe Knoten innerhalb eines Laufs (225100 bzw. 239415). Die Vorschau setzte lokal X auf 0 zurück. Beim Bestätigen sprang es erneut auf 0,21 m, bevor die Automatik es wieder auf 0 setzte. Bereits vor dem Speichern war die Verschiebung doppelt. Beide Male wurden 14 Zaunpunkte gespeichert. Die XML und die aufeinanderfolgenden Backups bestätigen 42 statt 21 cm pro Eingabe. Das Gate blieb 4,35 m lang und an beiden Seiten verbunden.
 
+#### Nachtest der beiden Bedienbefunde am 27. Dezember 2026
+
+GE 10.0.14, Stand `9dd07e4`, neue isolierte Kopie der Testkarte mit eigenen Einstellungen, Backups und Test-XML. Die GE-Suite vor dem Laden der Vorschauen ergab **79 bestanden, 0 fehlgeschlagen, 0 übersprungen**. Anschliessend wurden 26 künstliche Zäune und Stall 103 mit seinem 13-teiligen Zaun geladen. Lua wählte die Ausgangsknoten und protokollierte die Werte. Die Eingaben und Schaltflächen wurden im GE bedient.
+
+- [x] **R05/R08 · Stall 103.** Bisher prüfte das Toolkit die lokalen Abschnittswerte vor der Neuverankerung. Seit `dd11ddc` vergleicht es sie nach der Vorschau und aktualisiert geänderte Felder im selben Frame. Für jeden Lauf mit derselben frischen XML an Abschnitt 001 einmal lokal X = 0,21 m eingegeben. Nach sechs stabilen Frames stand lokal X auf 0 und Welt-X auf 404,513 statt 404,723 m. Tab mit selektivem Speichern und Enter mit Gesamtspeichern behielten exakt diese 21 cm Verschiebung bei. Beide XML-Ergebnisse waren bytegleich, beide Backups entsprachen der Ausgangsdatei. Nur Stall 103 änderte sich. Die 14 gespeicherten Punkte erhielten beide Anschlüsse und die Gatebreite von 4,35 m.
+- [x] **R09 · Unbewegte Öffnung.** Die Speicherwege kehrten ohne XML-Änderung vor dem Neuaufbau zurück. Seit `9dd07e4` schliessen sie die temporäre Öffnung auch ohne Schreibvorgang. `SSquare` zweimal am Joint 1 → 2 geöffnet. Beide Speicherwege stellten jeweils vier statt fünf Punkte und `fencePoint_002_joint` her. Bei gleichzeitig geöffnetem `SSquare` und `ASquare` schloss selektives Speichern nur `ASquare` am Joint 2 → 3. Gesamtspeichern schloss danach `SSquare`. Die Auswahl blieb an Joint 003 von `ASquare`. XML-Prüfsumme und Anzahl der Backups blieben unverändert.
+- [x] **Isolation.** Die Prüfsummen der ursprünglichen `placeables.xml`, `map.i3d` und `modDesc.xml` sowie der regulären Toolkit-Einstellungen blieben unverändert.
+
 ### Offene Prüfungen
 
-- [ ] Die doppelte Verschiebung am Stallzaunabschnitt beheben und beide Abläufe mit einer frischen Ausgangs-XML wiederholen. Jeweils genau 21 cm Verschiebung in Szene und XML erwarten.
-- [ ] Bei R09 das Verhalten beider Speicherwege ohne Bewegung mit dem geforderten Schliessen der temporären Öffnung abgleichen. Die XML-Prüfung bestand, das automatische Schliessen blieb aus.
 - [ ] Für die vollständige Handprüfung aus [R01–R12](FenceAttributeAnalysis.de.md#gezielte-regressionstests) die elf vorbereiteten Kontakte ohne Lua-Bewegung sowie die kombinierten Transformationen an Gate und Stallzaun nachprüfen. Die Feldprüfungen mit aktiver Automatik sind getrennt von den gleichzeitigen Lua-Eingaben zu bewerten.
