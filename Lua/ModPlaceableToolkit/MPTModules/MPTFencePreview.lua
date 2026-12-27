@@ -293,13 +293,14 @@ local function chooseVariant(values, index)
     return values[((index - 1) % #values) + 1]
 end
 
-local function positionsMatch(a, b)
+local function positionsMatch(a, b, tolerance)
+    tolerance = tolerance or 0.001
     local ax, ay, az = M79Utils.parseVec3(a)
     local bx, by, bz = M79Utils.parseVec3(b)
     return ax ~= nil and bx ~= nil
-        and math.abs(ax - bx) < 0.001
-        and math.abs(ay - by) < 0.001
-        and math.abs(az - bz) < 0.001
+        and math.abs(ax - bx) < tolerance
+        and math.abs(ay - by) < tolerance
+        and math.abs(az - bz) < tolerance
 end
 
 local function topologyVectorsMatch(ax, ay, az, bx, by, bz)
@@ -2148,7 +2149,58 @@ local function buildStagedGeometryTopology(segments, fenceData, runtimeKey, curr
     return topology
 end
 
-function MPTFencePreview.stageFenceFromScene(entry, wrapper, auxiliary, includeLocked)
+local function transformFencePosition(x, y, z, move)
+    if move == nil then return x, y, z end
+    if move.originalX == nil or move.observedX == nil
+        or move.originalRotationY == nil or move.observedRotationY == nil then
+        return x + move.x, y + move.y, z + move.z
+    end
+    local dx, dz = x - move.originalX, z - move.originalZ
+    local originalCos = move.originalCos or math.cos(move.originalRotationY)
+    local originalSin = move.originalSin or math.sin(move.originalRotationY)
+    local localX = dx * originalCos - dz * originalSin
+    local localY = y - move.originalY
+    local localZ = dx * originalSin + dz * originalCos
+    local observedCos = move.observedCos or math.cos(move.observedRotationY)
+    local observedSin = move.observedSin or math.sin(move.observedRotationY)
+    return move.observedX + localX * observedCos + localZ * observedSin,
+        move.observedY + localY,
+        move.observedZ - localX * observedSin + localZ * observedCos
+end
+
+MPTFencePreview.transformDrawPosition = transformFencePosition
+
+-- A shared control point can use the next panel's start, which may differ
+-- slightly from the gate end. Move both original gate sides as a rigid pair.
+local function getStallGatePositions(points, segments, move)
+    local function moved(value)
+        local x, y, z = M79Utils.parseVec3(value)
+        if x == nil then return nil end
+        return formatPreciseVector(transformFencePosition(x, y, z, move))
+    end
+
+    local positions = {}
+    for _, startPoint in ipairs(points or {}) do
+        local index = startPoint.gateSegmentIndex
+        if index ~= nil and startPoint.afterSegmentIndex == index then
+            local finish = points[startPoint.gatePartnerPointIndex]
+            local gate = segments[index]
+            if gate ~= nil and finish ~= nil and finish.beforeSegmentIndex == index
+                and startPoint.node ~= nil and entityExists(startPoint.node)
+                and finish.node ~= nil and entityExists(finish.node) then
+                -- Preserve independent edits to the gate or its section.
+                if positionsMatch(getObservedPointPosition(startPoint), moved(startPoint.position))
+                    and positionsMatch(getObservedPointPosition(finish), moved(finish.position)) then
+                    positions[startPoint] = moved(gate.start)
+                    positions[finish] = moved(gate["end"])
+                end
+            end
+        end
+    end
+    return positions
+end
+
+function MPTFencePreview.stageFenceFromScene(entry, wrapper, auxiliary, includeLocked, move)
     if entry == nil or wrapper == nil or wrapper == 0 or not entityExists(wrapper) then
         return nil, "Fence entry or preview root is missing"
     end
@@ -2170,6 +2222,8 @@ function MPTFencePreview.stageFenceFromScene(entry, wrapper, auxiliary, includeL
         return nil, "Fence has no segments"
     end
 
+    local gatePositions = auxiliary and includeLocked and move ~= nil
+        and getStallGatePositions(sourcePoints, sourceSegments, move) or nil
     local stagedPoints = {}
     for _, point in ipairs(sourcePoints or {}) do
         local shouldCapture = point.editable or includeLocked
@@ -2177,7 +2231,7 @@ function MPTFencePreview.stageFenceFromScene(entry, wrapper, auxiliary, includeL
             if point.node == nil or point.node == 0 or not entityExists(point.node) then
                 return nil, string.format("Fence point %s has no Scenegraph node", tostring(point.index))
             end
-            local position = getObservedPointPosition(point)
+            local position = gatePositions and gatePositions[point] or getObservedPointPosition(point)
             local beforeSegment = point.beforeSegmentIndex ~= nil and stagedSegments[point.beforeSegmentIndex] or nil
             local afterSegment = point.afterSegmentIndex ~= nil and stagedSegments[point.afterSegmentIndex] or nil
             if beforeSegment == nil and afterSegment == nil then
@@ -3044,34 +3098,13 @@ local function makeDrawTransform(originalX, originalY, originalZ, originalYaw, o
     }
 end
 
-local function transformDrawPosition(x, y, z, move)
-    if move == nil then return x, y, z end
-    if move.originalX == nil or move.observedX == nil
-        or move.originalRotationY == nil or move.observedRotationY == nil then
-        return x + move.x, y + move.y, z + move.z
-    end
-    local dx, dz = x - move.originalX, z - move.originalZ
-    local originalCos = move.originalCos or math.cos(move.originalRotationY)
-    local originalSin = move.originalSin or math.sin(move.originalRotationY)
-    local localX = dx * originalCos - dz * originalSin
-    local localY = y - move.originalY
-    local localZ = dx * originalSin + dz * originalCos
-    local observedCos = move.observedCos or math.cos(move.observedRotationY)
-    local observedSin = move.observedSin or math.sin(move.observedRotationY)
-    return move.observedX + localX * observedCos + localZ * observedSin,
-        move.observedY + localY,
-        move.observedZ - localX * observedSin + localZ * observedCos
-end
-
-MPTFencePreview.transformDrawPosition = transformDrawPosition
-
 local function getDrawSegmentEndpoints(segment, wrapperTransform, seriesTransform)
     local endpoints = getSegmentEndpoints(segment)
     if endpoints == nil or wrapperTransform == nil and seriesTransform == nil then return endpoints end
-    local sx, sy, sz = transformDrawPosition(endpoints.sx, endpoints.sy, endpoints.sz, wrapperTransform)
-    local ex, ey, ez = transformDrawPosition(endpoints.ex, endpoints.ey, endpoints.ez, wrapperTransform)
-    sx, sy, sz = transformDrawPosition(sx, sy, sz, seriesTransform)
-    ex, ey, ez = transformDrawPosition(ex, ey, ez, seriesTransform)
+    local sx, sy, sz = transformFencePosition(endpoints.sx, endpoints.sy, endpoints.sz, wrapperTransform)
+    local ex, ey, ez = transformFencePosition(endpoints.ex, endpoints.ey, endpoints.ez, wrapperTransform)
+    sx, sy, sz = transformFencePosition(sx, sy, sz, seriesTransform)
+    ex, ey, ez = transformFencePosition(ex, ey, ez, seriesTransform)
     return {sx = sx, sy = sy, sz = sz, ex = ex, ey = ey, ez = ez}
 end
 
@@ -3419,7 +3452,7 @@ end
 
 function MPTFencePreview.adoptWholeFenceMove(toolkit, entry, wrapper, resolvedXmlFilename, definition, options, move)
     options = options or {}
-    local staged, stageError = MPTFencePreview.stageFenceFromScene(entry, wrapper, options.auxiliary, true)
+    local staged, stageError = MPTFencePreview.stageFenceFromScene(entry, wrapper, options.auxiliary, true, move)
     if staged == nil then
         return false, stageError
     end
@@ -4028,11 +4061,25 @@ function MPTFencePreview.restoreControlPoints(entry, wrapper, auxiliary)
     return points
 end
 
+local function gateXmlPosition(point, auxiliary)
+    if auxiliary and point.wholeFenceMovePending and point.gateSegmentIndex ~= nil then
+        if point.beforeSegmentIndex == point.gateSegmentIndex then
+            return point.beforeXmlPosition or point.xmlPosition
+        end
+        return point.afterXmlPosition or point.xmlPosition
+    end
+    return point.xmlPosition
+end
+
 function MPTFencePreview.getPendingXmlPoints(entry, auxiliary)
     local points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
     local pending = {}
     for _, point in ipairs(points or {}) do
-        if (point.editable or point.wholeFenceMovePending) and not positionsMatch(point.position, point.xmlPosition) then
+        -- A pivot near one gate end can move it by less than a millimetre.
+        -- Dropping only that end would change the saved length.
+        local rigidGate = auxiliary and point.wholeFenceMovePending and point.gateSegmentIndex ~= nil
+        if (point.editable or point.wholeFenceMovePending)
+            and not positionsMatch(point.position, gateXmlPosition(point, auxiliary), rigidGate and 1e-9 or nil) then
             table.insert(pending, point)
         end
     end
@@ -4121,9 +4168,9 @@ function MPTFencePreview.validatePendingGateTranslations(entry, auxiliary, pendi
                 return false, "A moved gate has no valid partner control point; reload the fence preview and select the complete gate unit"
             end
             local x, y, z = M79Utils.parseVec3(point.position)
-            local xmlX, xmlY, xmlZ = M79Utils.parseVec3(point.xmlPosition)
+            local xmlX, xmlY, xmlZ = M79Utils.parseVec3(gateXmlPosition(point, auxiliary))
             local partnerX, partnerY, partnerZ = M79Utils.parseVec3(partner.position)
-            local partnerXmlX, partnerXmlY, partnerXmlZ = M79Utils.parseVec3(partner.xmlPosition)
+            local partnerXmlX, partnerXmlY, partnerXmlZ = M79Utils.parseVec3(gateXmlPosition(partner, auxiliary))
             if x == nil or xmlX == nil or partnerX == nil or partnerXmlX == nil then
                 return false, "A gate control point has invalid coordinates; correct the fence XML and reload XML data"
             end

@@ -8282,6 +8282,77 @@ function MPTTest:testFenceVariantValidation(toolkitClass)
     if not ok then error(err, 0) end
 end
 
+function MPTTest:testHusbandryGateLength()
+    local resolver = {gamePath = gamePath, sourceType = "basegame"}
+    local horseXml = gamePath .. "data/placeables/rudolfHormann/horseBarnMedium/horseBarnMedium.xml"
+    local definition, fenceXml, resolveError = MPTPathResolver.resolveHusbandryFence(horseXml, resolver)
+    assertTrue(definition ~= nil, tostring(resolveError))
+    local parent = createTransformGroup("MPT_StallGateLength")
+    link(getRootNode(), parent)
+    setTranslation(parent, 399.637, 55.901, 772.097)
+    local toolkit = {isHeadless = true}
+    local segments = {
+        {id = "SEGMENT", start = "404.723 55.907 759.772", ["end"] = "404.723 55.907 758.311"},
+        {id = "GATE4m", start = "404.723 55.907 758.311", ["end"] = "404.723 55.907 753.961"},
+        -- The next panel starts one millimetre beyond the actual gate end.
+        {id = "SEGMENT", start = "404.723 55.907 753.960", ["end"] = "407.994 55.789 753.312"}
+    }
+    local entry = {
+        runtimeKey = "placeable:stallGateLength", filename = horseXml,
+        sourceType = "basegame", husbandryFenceSegments = segments
+    }
+    local options = {
+        auxiliary = true, parentNode = parent, segments = segments,
+        runtimeKey = MPTPreviewManager.getFencePreviewRuntimeKey(entry.runtimeKey, true)
+    }
+    local ok, err = pcall(function()
+        local wrapper = MPTFencePreview.create(toolkit, entry, fenceXml, definition, options)
+        assertTrue(wrapper ~= nil, "Missing stall fence preview")
+        for step = 1, 3 do
+            setTranslation(parent, 399.637 + step * 0.25, 55.901, 772.097 + step * 0.05)
+            setRotation(parent, 0, step * 0.005, 0)
+            local move, reason = prepareAndReadFenceMove(wrapper, true, true)
+            assertTrue(move ~= nil, tostring(reason))
+            local adopted, message = MPTFencePreview.adoptWholeFenceMove(toolkit, entry, wrapper, fenceXml, definition, options, move)
+            assertTrue(adopted, tostring(message))
+            local gate = segments[2]
+            local x, y, z = M79Utils.parseVec3(gate.start)
+            local ex, ey, ez = M79Utils.parseVec3(gate["end"])
+            local length = math.sqrt((ex-x)^2 + (ey-y)^2 + (ez-z)^2)
+            assertTrue(math.abs(length - 4.35) < 0.000001, "Stall movement changed the 4.35 m gate to " .. length)
+            assertEqual(segments[1]["end"], gate.start, "Detached panel before gate")
+            assertEqual(segments[3].start, gate["end"], "Detached panel after gate")
+            assertTrue(math.abs((ex-x) + math.sin(step * 0.005) * 4.35) < 0.00001, "Gate did not follow stall yaw")
+            local pending = MPTFencePreview.getPendingXmlPoints(entry, true)
+            assertTrue(MPTFencePreview.validatePendingGateTranslations(entry, true, pending), "Invalid gate after stall movement")
+            MPTFencePreview.markPointsSaved(pending)
+        end
+
+        -- Rotate about the gate start with only 0.5 mm of translation there.
+        local x, _, z = M79Utils.parseVec3(segments[2].start)
+        local px, py, pz = getTranslation(parent)
+        local dx, dz = x - px, z - pz
+        local angle = 0.01
+        setTranslation(parent, x + 0.0005 - dx * math.cos(angle) - dz * math.sin(angle),
+            py, z + dx * math.sin(angle) - dz * math.cos(angle))
+        setRotation(parent, 0, 0.015 + angle, 0)
+        local move = prepareAndReadFenceMove(wrapper, true, true)
+        assertTrue(move ~= nil, "Gate pivot rotation was not detected")
+        assertTrue(MPTFencePreview.adoptWholeFenceMove(toolkit, entry, wrapper, fenceXml, definition, options, move),
+            "Gate pivot rotation failed")
+        local movedX = M79Utils.parseVec3(segments[2].start)
+        assertTrue(math.abs(movedX - x - 0.0005) < 0.0002, "Wrong gate pivot displacement")
+        local gatePoints = 0
+        for _, point in ipairs(MPTFencePreview.getPendingXmlPoints(entry, true)) do
+            if point.gateSegmentIndex == 2 then gatePoints = gatePoints + 1 end
+        end
+        assertEqual(gatePoints, 2, "Sub-millimetre movement lost one gate endpoint")
+    end)
+    MPTFencePreview.removeDrawListener(toolkit)
+    if entityExists(parent) then delete(parent) end
+    if not ok then error(err, 0) end
+end
+
 function MPTTest:testHusbandryFenceReanchor()
     local resolver = {gamePath = gamePath, sourceType = "basegame"}
     local horseXml = gamePath .. "data/placeables/rudolfHormann/horseBarnBig/horseBarnBig.xml"
@@ -8582,6 +8653,9 @@ function MPTTest:start()
     end)
     self:run("Fence movement validation uses the selected fence variant", function()
         return self:testFenceVariantValidation(toolkitClass)
+    end)
+    self:run("Stall movement preserves gate length at an offset panel joint", function()
+        return self:testHusbandryGateLength()
     end)
     self:run("A saved stall-fence section keeps its local transform reference", function()
         return self:testHusbandryFenceReanchor()
