@@ -260,6 +260,11 @@ function MPTPlaceableDetail.prepare(t, change, detailOnly)
         local node, err = MPTPlaceableDetail.target(t, entry, draft)
         if not node or node ~= change.node then return false, err or "Placeable was replaced" end
         if draft and t.detailDrafts[entry.uniqueId] ~= draft then return false, "Draft changed" end
+        for _, patch in ipairs(change.metadataFields or {}) do
+            if patch.attribute and getUserAttribute(node, patch.attribute) ~= patch.before then
+                return false, "Scenegraph changed before write: " .. patch.field
+            end
+        end
         local image = draft and draft.edits.customImageFilename
         if image and image.value ~= "" then
             local roots = MPTPlaceableDetail.imageRoots(t, entry)
@@ -272,6 +277,12 @@ function MPTPlaceableDetail.prepare(t, change, detailOnly)
     if not valid then return false, reason end
     local fields, err = MPTPlaceableDetail.fields(entry, draft, readScene(entry, change.node), detailOnly)
     if not fields then return false, err end
+    for _, patch in ipairs(fields) do
+        local name = patch.definition.userAttribute
+        if entry.isPreplaced then name = patch.definition.officialUserAttribute end
+        patch.attribute = name
+        if name then patch.before = getUserAttribute(change.node, name) end
+    end
     change.validateTarget, change.metadataFields = validate, fields
     change.existingOnly, change.requireUniqueId = true, true
     change.syncMetadata, change.metadataOnly = true, not change.transformChanged
@@ -291,7 +302,9 @@ local function project(t, change)
         if entry.isPreplaced then name = def.officialUserAttribute end
         if name and patch.fromForm then
             if value == nil and not def.optionalUserAttribute then value = def.defaultValue end
-            if getUserAttribute(node, name) ~= value then
+            local current = getUserAttribute(node, name)
+            if current ~= value then
+                assert(current == patch.before, "Scenegraph changed after commit: " .. patch.field)
                 if value == nil then removeUserAttribute(node, name)
                 else setUserAttribute(node, name, def.userAttributeType, value) end
                 assert(getUserAttribute(node, name) == value, "Could not update " .. name)

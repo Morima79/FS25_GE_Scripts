@@ -361,12 +361,32 @@ test("no-op and retry of failed projection never write a second transaction", fu
     local ok, message = Form.save(toolkit, entry)
     assert(not ok and message:find("editor sync pending"))
     equal(files[filename][key .. "#name"], "Stable")
+    attrs.mpt01_displayName = "External"
     function setUserAttribute(_, name, _, value) attrs[name] = value end
+    assert(not Form.save(toolkit, entry))
+    equal(attrs.mpt01_displayName, "External")
+    attrs.mpt01_displayName = nil
     assert(Form.save(toolkit, entry))
     equal(attrs.mpt01_displayName, "Stable")
     equal(counters.writes, 1)
     equal(toolkit.detailPending, nil)
     equal(toolkit.detailDrafts.shed, nil)
+end)
+
+test("a concurrent scene edit after backup prevents the write", function()
+    local entry = fixture().entry
+    local attrs = {mptPreviewOnly = true}
+    function getUserAttribute(_, name) return attrs[name] end
+    toolkit.placeablesByUniqueId.shed = entry
+    local draft = Form.begin(toolkit, entry, 10)
+    Form.set(draft, "displayName", "Draft")
+    toolkit.detailDrafts.shed = draft
+    afterBackup = function() attrs.mpt01_displayName = "External" end
+    local saved, reason = Form.save(toolkit, entry)
+    assert(not saved and tostring(reason):find("Scenegraph changed"))
+    equal(counters.backups, 1)
+    equal(counters.writes, 0)
+    equal(toolkit.detailDrafts.shed, draft)
 end)
 
 test("image references are bounded and validated again after backup", function()
