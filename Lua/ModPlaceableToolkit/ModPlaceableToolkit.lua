@@ -2097,9 +2097,13 @@ function ModPlaceableToolkit:syncSelectedFromUI()
     return err == nil
 end
 
+local closeUnchangedFenceOpenings
+
 function ModPlaceableToolkit:syncAllFromUI()
     local changes = self:collectUnsavedPreviewChanges()
     if not needsPreviewSave(changes) then
+        local closed = closeUnchangedFenceOpenings(self)
+        if closed ~= nil then return closed end
         self:setUIStatus("No changed placeable transforms, metadata or fence points found")
         return true
     end
@@ -3239,6 +3243,49 @@ local function closeFenceBreaks(toolkit, entry, wrapper, fenceXml, definition, o
         return false, result
     end
     entry.fenceOpenedSeriesBreaks = options.openedSeriesBreaks
+    return true
+end
+
+-- A save without edits has no XML transaction to rebuild the closed joint.
+-- Return nil when there is nothing in scope, otherwise report the rebuild result.
+closeUnchangedFenceOpenings = function(toolkit, selectedEntry, seriesIndex)
+    local entries = selectedEntry and {selectedEntry} or toolkit.placeablesCache or {}
+    local count = 0
+    for _, entry in ipairs(entries) do
+        local links = entry.fenceOpenedSeriesBreaks
+        if links and seriesIndex then
+            local series = entry.fenceControlPoints.series[seriesIndex]
+            local key = series and series.openedBreakKey
+            links = key and links[key] and {[key] = true} or nil
+        end
+        if links and next(links) then
+            local wrapper, xml, definition, options, reason = resolveFencePreviewEditContext(toolkit, entry, false)
+            if not wrapper then
+                toolkit:setUIError("Close fence section failed: " .. tostring(reason))
+                return false
+            end
+            local selection = captureFenceSaveSelection(toolkit)
+            local previous = {}
+            for i = 0, getNumSelected() - 1 do table.insert(previous, getSelection(i)) end
+            local ok, result = closeFenceBreaks(toolkit, entry, wrapper, xml, definition, options, links)
+            if toolkit.ui then toolkit.ui:refreshEntry(entry, true) end
+            if selection and selection.variantRuntimeKey == entry.runtimeKey then
+                restoreFenceSaveSelection(toolkit, selection)
+            else
+                for _, node in ipairs(previous) do
+                    if entityExists(node) then addSelection(node) end
+                end
+            end
+            if not ok then
+                toolkit:setUIError("Close fence section failed: " .. tostring(result))
+                return false
+            end
+            for _ in pairs(links) do count = count + 1 end
+        end
+    end
+    if count == 0 then return nil end
+    toolkit:setUIStatus(string.format("Closed %d temporary fence opening(s); XML is unchanged", count))
+    refreshViewport(true)
     return true
 end
 
@@ -4465,6 +4512,8 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
     end
     local pendingPoints = MPTFencePreview.getPendingXmlPoints(entry, auxiliary)
     local movedPoints = wholeFenceMove == nil and MPTFencePreview.getMovedScenePoints(entry, auxiliary) or {}
+    -- A topology rebuild replaces the entire preview, including sibling sections.
+    local unchanged = wholeFenceMove == nil and #pendingPoints == 0 and #movedPoints == 0
     if selectedSeriesIndex ~= nil and wholeFenceMove == nil then
         local filteredPending = {}
         for _, point in ipairs(pendingPoints) do
@@ -4487,6 +4536,10 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
     local changedPointCount = 0
     for _ in pairs(changedPoints) do changedPointCount = changedPointCount + 1 end
     if changedPointCount == 0 then
+        if unchanged and not auxiliary then
+            local closed = closeUnchangedFenceOpenings(self, entry, selectedSeriesIndex)
+            if closed ~= nil then return closed end
+        end
         self:setUIStatus("No changed fence points found")
         return true
     end

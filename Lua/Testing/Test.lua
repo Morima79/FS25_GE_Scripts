@@ -7701,7 +7701,8 @@ function MPTTest:testTemporaryFenceSnap(toolkitClass, mode, gap)
         end
         local saved = toolkit.placeablesByUniqueId.mptSnap
         local points = saved.fenceControlPoints
-        local snapped = gap > 0 and gap <= 0.5
+        local unchangedSave = gap == 0 and (mode == "selected" or mode == "all")
+        local snapped = unchangedSave or (gap > 0 and gap <= 0.5)
         assertEqual(#points, snapped and 4 or 5, "Unexpected point count after snap")
         assertEqual(points.series[1].closed, snapped, "Wrong section topology")
         local pending = automatic and gap > 0.5
@@ -8785,7 +8786,7 @@ function MPTTest:start()
         return self:testClosedFenceSeriesOpening()
     end)
     for _, case in ipairs({
-        {"selected", 0}, {"selected", 0.49}, {"all", 0.49}, {"preview", 0.5}, {"selected", 0.51},
+        {"selected", 0}, {"all", 0}, {"selected", 0.49}, {"all", 0.49}, {"preview", 0.5}, {"selected", 0.51},
         {"autoEnd", 0}, {"autoEnd", 0.49}, {"autoStart", 0.49}, {"autoEnd", 0.51}
     }) do
         self:run("Temporary fence opening: " .. case[1] .. " at " .. case[2] .. " m", function()
