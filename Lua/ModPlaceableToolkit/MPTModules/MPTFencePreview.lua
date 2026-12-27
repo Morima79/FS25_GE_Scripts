@@ -682,7 +682,7 @@ local function getObservedPointPosition(point)
     )
 end
 
-function MPTFencePreview.sanitizeWrapperTransform(wrapper, auxiliary)
+function MPTFencePreview.sanitizeWrapperTransform(wrapper, auxiliary, restoreLocal)
     if wrapper == nil or wrapper == 0 or not entityExists(wrapper) then
         return false, nil
     end
@@ -707,7 +707,7 @@ function MPTFencePreview.sanitizeWrapperTransform(wrapper, auxiliary)
         local localRx, localRy, localRz = getWrapperLocalRotation(wrapper)
         local localTranslationChanged = originalLocalX ~= nil and not vectorMatches(localX, localY, localZ, originalLocalX, originalLocalY, originalLocalZ)
         local localRotationChanged = originalLocalRx ~= nil and not vectorMatches(localRx, localRy, localRz, originalLocalRx, originalLocalRy, originalLocalRz)
-        local wrapperReset = localTranslationChanged or localRotationChanged or scaleChanged
+        local wrapperReset = restoreLocal or localTranslationChanged or localRotationChanged or scaleChanged
         if wrapperReset then
             if originalLocalX ~= nil then
                 setTranslation(wrapper, originalLocalX, originalLocalY, originalLocalZ)

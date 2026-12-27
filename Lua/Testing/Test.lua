@@ -8398,6 +8398,35 @@ function MPTTest:testHusbandryGateLength(sectionMove, toolkitClass)
             toolkit:updateSelectionFromScenegraph()
             assertEqual(toolkit.pendingScenegraphSelection, nil, "Section refresh was deferred")
             assertTrue(math.abs(getWorldTranslation(node) - 404.513) < 0.001, "Wrong section displacement")
+            setRotation(node, 0, math.rad(0.172), 0)
+            for _ = 1, 7 do toolkit:updateFencePreviewAfterTransform() end
+            toolkit:updateSelectionFromScenegraph()
+            MPTFencePreview.markPointsSaved(MPTFencePreview.getPendingXmlPoints(entry, true))
+            local reference = getUserAttribute(wrapper, "mptFenceOriginalLocalRotation")
+            local _, heading = M79Utils.parseVec3(reference)
+            local gate = getChild(node, "gate_002")
+            assertTrue(gate ~= nil and gate ~= 0, "Missing section gate")
+            toolkit:selectScenegraphNodeFromUI(wrapper)
+            toolkit:updateFencePreviewAfterTransform()
+            local wx, wy, wz = getTranslation(wrapper)
+            setTranslation(wrapper, wx, wy, wz + 0.000007)
+            for _ = 1, 7 do toolkit:updateFencePreviewAfterTransform() end
+            toolkit:updateSelectionFromScenegraph()
+            local _, _, restoredZ = getTranslation(wrapper)
+            assertTrue(math.abs(restoredZ - wz) < 0.000001, "Tab rounding changed the wrapper translation")
+            for _, rotation in ipairs({
+                {math.rad(4), heading, 0}, {0, math.rad(-88), 0},
+                {0, heading + 0.000006, 0}, {0, heading, math.rad(3)}
+            }) do
+                setRotation(wrapper, rotation[1], rotation[2], rotation[3])
+                for _ = 1, 7 do toolkit:updateFencePreviewAfterTransform() end
+                toolkit:updateSelectionFromScenegraph()
+                assertEqual(getChild(node, "gate_002"), gate, "Rejected wrapper edit rebuilt the gate")
+                assertEqual(getUserAttribute(wrapper, "mptFenceOriginalLocalRotation"), reference, "Wrapper reference changed")
+                local dx, _, dz = localDirectionToLocal(wrapper, parent, 0, 0, 1)
+                assertTrue(math.abs(math.atan2(dx, dz) - heading) < 0.000001, "Wrapper heading was not restored")
+                assertEqual(#MPTFencePreview.getPendingXmlPoints(entry, true), 0, "Unexpected gate edits after reset")
+            end
             return
         end
         if sectionMove then

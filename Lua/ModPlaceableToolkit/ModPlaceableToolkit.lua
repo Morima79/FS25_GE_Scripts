@@ -3207,8 +3207,8 @@ local function remapSavedFenceSelection(selection, group, order)
     end)
 end
 
-local function sanitizeFenceWrapperTransform(wrapper, auxiliary)
-    local reset, warning = MPTFencePreview.sanitizeWrapperTransform(wrapper, auxiliary)
+local function sanitizeFenceWrapperTransform(wrapper, auxiliary, restoreLocal)
+    local reset, warning = MPTFencePreview.sanitizeWrapperTransform(wrapper, auxiliary, restoreLocal)
     if reset and not string.isNilOrWhitespace(warning) then
         printWarning("[MPT] " .. tostring(warning))
     end
@@ -3233,8 +3233,8 @@ local function resetFenceControlPointTilts(entry, auxiliary)
     return pointResetCount + gateResetCount
 end
 
-local function prepareFenceTransform(entry, wrapper, auxiliary)
-    sanitizeFenceWrapperTransform(wrapper, auxiliary)
+local function prepareFenceTransform(entry, wrapper, auxiliary, restoreLocal)
+    sanitizeFenceWrapperTransform(wrapper, auxiliary, restoreLocal)
     MPTFencePreview.sanitizeSeriesTransforms(entry, auxiliary)
     resetFenceControlPointTilts(entry, auxiliary)
     MPTFencePreview.resetLockedControlPoints(entry, wrapper, auxiliary)
@@ -3352,10 +3352,19 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     local transformSelection = (self.autoFenceTransformUpdating or selectedGate) and captureFenceSaveSelection(self) or nil
     -- Sample world positions only after removing unsupported tilt and scale.
     local editedTransform = self.autoFenceTransformUpdating and getFenceTransformSnapshot(selectedNode) or nil
-    local wholeFenceMove, wholeFenceMoveError = prepareFenceTransform(entry, wrapper, isAuxiliary)
+    -- On Tab GE commits rounded field values, even below the normal movement threshold.
+    local wrapperEdit = self.autoFenceTransformUpdating and isAuxiliary and selectedNode == wrapper
+    local wholeFenceMove, wholeFenceMoveError = prepareFenceTransform(entry, wrapper, isAuxiliary, wrapperEdit)
     if wholeFenceMoveError ~= nil then
         self:setUIError("Fence preview update failed: " .. tostring(wholeFenceMoveError))
         return false
+    end
+    -- A rejected local edit of the stall fence has no point movement to adopt.
+    -- Resampling the rebuilt gate here can round its precise endpoints to millimetres.
+    if wrapperEdit and wholeFenceMove == nil then
+        self:queueScenegraphNodeSelection(wrapper, 1)
+        self:setUIStatus("Stall fence transform restored; XML is unchanged")
+        return true
     end
     if selectedSeries then
         local selectedSeriesIndex = tonumber(getUserAttribute(selectedNode, "mptFenceSeriesIndex"))
