@@ -23,7 +23,7 @@ Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen 
 - [x] Für den ausgewählten Tree-Eintrag eine Detailansicht der editierbaren Metadaten konzipieren.
 - [x] Insbesondere `customImage` über eine Dateiauswahl pflegbar machen.
 - [x] Änderungen weiterhin über Backup, Konfliktprüfung und atomare XML-Transaktion speichern.
-- [ ] T92 fachlich abnehmen. [Teilabnahme und offene Varianten](ManualTestChecklist.md#t92-placeable-details) zu Bedienung, Konflikten und Spieltests abschliessen. Den bisherigen Editor erst nach dem Kompatibilitätsnachweis für Zaun und RiceField ablösen.
+- [ ] T92 fachlich abnehmen. [Nachtest vom 28.12.2026](ManualTestChecklist.md#nachtest-vom-28122026) beachten. Abweichende Node-Werte kenntlich machen, gesperrte Details nach Reload, Baumzustand und Hausnamen prüfen. [Ergänzende Bedienprüfung](ManualTestChecklist.md#ergänzende-bedienprüfung-am-28122026) berücksichtigen. Konflikthinweis vollständig anzeigen. [DPI-Befunde](ManualTestChecklist.md#dpi-test-ge-01-am-28122026) beheben und nachtesten. Fenster innerhalb der Arbeitsfläche öffnen und bei 200 % «Reset» und «Save metadata» in der integrierten Ansicht zugänglich halten. Die Spielwirkung von `canBeDeletedOverwrite` bei Zaun und RiceField ist bestätigt. Den bisherigen Editor bis zum gleichwertigen Ersatz beibehalten.
 
 ### Optionale XML-Gruppierung untersuchen
 

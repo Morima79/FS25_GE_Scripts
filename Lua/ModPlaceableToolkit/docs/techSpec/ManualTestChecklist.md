@@ -244,6 +244,76 @@ Die abschliessende XML beider Vergleichsläufe war bytegleich (SHA-256 `7BBB9F96
 
 **Nachtest im frischen Editor.** Der erste Versuch mit nachgeladenem Code im laufenden GE überschrieb den injizierten Fremdwert. Nach explizitem Neuladen des Detailmoduls und erneut nach vollständigem GE-Neustart stoppte die zweite Prüfung mit `Scenegraph changed before write: displayName`. Die erneute Speicherung nach Konfliktauflösung hinterliess keinen offenen Entwurf. Der Neustart bestätigte auch das Bakery-Bild aus der gespeicherten I3D. Nach dem Wechsel auf CowFarm und Leeren der Vorschauen enthielt die gespeicherte I3D den neuen relativen Pfad und keine temporäre Toolkit-Gruppe. Im letzten GE-Log blieben zwei Warnungen zur Verzeichnistiefe der Skriptordner. Die Prüfsummen der ursprünglichen `placeables.xml`, `map.i3d`, `modDesc.xml` und der regulären Toolkit-Einstellungen blieben unverändert.
 
+### Nachtest vom 28.12.2026
+
+**T92 bleibt offen.** Stand `7149309`, GIANTS Editor 10.0.14 und FS25 1.26.0.0. Frische Kopie der Testkarte mit eigener Toolkit-Konfiguration, eigenen Backups und eigenem Spielprofil. Für die Bedienung fünf Einträge, für die Reisfeldprobe zusätzlich ein künstliches RiceField, für den Lasttest die vollständige Liste. Nur in der Kopie wurde die Leuchte zum Preplaced konvertiert. Die folgende Auswertung ergänzt den Stand vom 27.12. und unterscheidet Bedienung von gezielten Eingriffen per GE-Lua.
+
+| Fall | Ergebnis |
+| --- | --- |
+| GE-01 | Filter per Maus von Alle auf Basegame und zurück (5 → 3 → 5). Bildentwurf am Haus blieb erhalten. Bei Startbreite 960 öffnete die Schaltfläche das separate Formular mit Bildpfad und Speicheraktionen. **Abweichungen** beim Abbrechen des Schliessens (Auswahl und Entwurf zurück, zuvor aufgeklappter Zaun zu) und beim Hausnamen nach dem Laden (`%s 02 %s (%s)` statt des aufgelösten Namens). |
+| GE-02 | Beide Schalter an der Leuchte per Maus von nicht gesetzt über false und true wieder auf nicht gesetzt gebracht, nach jedem Schritt gemeinsam gespeichert. XML entsprechend geändert, nach Reload beide Attribute weiterhin entfernt. **Fehlender Hinweis** bei abweichendem Node, siehe unten. |
+| GE-03/04 | PNG im nativen Dateidialog gewählt und beim Neuladen als `$mapdir$/test.png` gespeichert. Am Preplaced per Lua wieder entfernt, offizieller Wert leer. Anschliessend Bakery gesetzt, Vorschauen entfernt und I3D im GE gespeichert. Haus-DDS im Dateidialog aus dem Quell-Mod gewählt. Eine DDS ausserhalb der erlaubten Ordner wurde abgewiesen, der Entwurf blieb `$moddir$FS25_modernHouseSet/icon_modernHouseSet.dds`. |
+| GE-05 | GE-Lua mit echten XML-Dateien. Zusätzliches Attribut, fremdes Kind und nachträglich geänderter Dateiname blockierten jeweils das Entfernen. Ohne Konflikt gelang die Entfernung. |
+| GE-06 | `gate_002` von fence13 per GE-Lua um 30 cm in X verschoben, Detailformular am Gate gesperrt. «Save All Changes» per Maus schrieb das Hausbild und zwei Zaunpunkte in einer Transaktion ohne Transformänderung oder Normalisierung. In der vollständigen Liste wies die XML-Transaktion die per Lua kombinierte Zusammenführung zweier fence13-Einträge mit einer Namensänderung vor dem Schreiben zurück. SHA-256 der XML unverändert. |
+| GE-07 | Abbrechen und Speichern in den echten Dialogen für Neuladen, XML-Wechsel, Leeren und Schliessen geprüft. Aktionen und Entwürfe teils per Lua vorbereitet. Abbruch erhielt die Entwürfe. Speichern schrieb PNG bzw. Namen in die jeweilige Ausgangsdatei. **Fehler** nach Speichern beim Reload der Leuchte. Trotz «4 loaded, 1 existing, 0 failed» blieb das Formular über eine Minute mit «Loading previews» gesperrt. Auswahlwechsel löste die Sperre. |
+| GE-08 | Zweiter echter Scenegraph-Knoten mit gleicher ID und `Placeable.onCreate` sperrte das Ziel, danach wieder eindeutig. Per GE-Lua einen anderen Vorschauknoten nach Entwurfserstellung zugewiesen, doppelte XML-ID und Kollision einer generierten ID separat erzeugt. Alle drei Speicherungen wurden blockiert. |
+| GE-09 | Fehler per Lua im GE injiziert. Schreib- und Verifikationsfehler stellten die XML wieder her, Entwurf blieb erhalten. Bei ausgefallener Wiederherstellung wurden Sicherungspfad und Fehler gemeldet. Sicherung zurückgespielt. Fehler beim Aktualisieren nach bestätigtem Schreiben ergab «XML saved, editor sync pending». Wiederholung gelang ohne weitere XML-Transaktion. |
+| GE-10 | 380 Einträge, 379 Vorschauen, acht Stallzäune. Einziger fehlender Treffer war der bekannte Kiosk. Am Zaun mit 1061 Punkten blieb Punkt 510 nach 20 Teilaktualisierungen ausgewählt und sichtbar (zusammen 15,2 ms). 20 Wechsel zwischen Brunnen und Pumpe inklusive `refreshPanels` und `refreshViewport(true)` dauerten 37,06 s. Vier Wechsel ohne erzwungenes Neuzeichnen dauerten 43,4 ms. Einzelmessungen per GE-Lua, keine isolierte Messung der Formularzeit. Im schmalen Modus ohne Auswahl während 36,94 s keine Aufrufe von `imageRoots`, `XMLFile.load` oder `MPTPlaceableDetail.begin`. |
+
+**GE-04 ergänzend.** Über GE-Lua die Startpfade ermittelt und den nativen Dialog geöffnet. Vorhandener `$data`-Pfad und relativer Bakery-Pfad öffneten die richtigen Ordner. Die per Hand eingegebenen Dateien (fehlende DDS, DDS im Nachbarordner `FS25_<TestMap>_extra`, `modDesc.xml`) kamen vom Dialog zurück. Die anschliessende Prüfung durch `imageReference` wies alle drei ab.
+
+**Kompatibilität.** Die Reisfeldprobe lud sechs von sechs Einträgen. Das neue Formular sperrte Zaun und Reisfeld wie vorgesehen. Der bisherige Handler `updateSelectedOptionalBooleanAttribute` schrieb dagegen an beiden Wurzeln `canBeDeletedOverwrite="false"` in die XML. Die direkte Abfrage des gleichnamigen User-Attributs ergab jeweils nil. Spielwirkung dieser beiden Änderungen noch offen. Den bisherigen Editor beibehalten.
+
+**GE-02 reproduzieren.** Am Preplaced `canBeDeletedOverwrite=true` speichern, nur das User-Attribut am Knoten entfernen, mit dieser Ausgangslage einen neuen Entwurf beginnen und explizit true über `MPTPlaceableDetail.set` und `save` bestätigen. Ergebnis im GE-Log war `resync XML=true true node=nil`. Die Feldliste berücksichtigt nur Abweichungen vom XML. Der erfolgreiche Rückgabewert gewährleistet in diesem Fall keinen Abgleich mit dem Knoten. Das fehlende Attribut wurde für die weiteren Tests wieder gesetzt. Bei Wiederholung per Maus stand im separaten Fenster ohne Warnung «Yes (true)». Nach Nein und zurück auf Ja stand dort «No pending edits», Speichern war deaktiviert, Entwurf und Attribut blieben nil. Kein neuer XML-Schreibvorgang ist hier korrekt. Es fehlt die in der Spezifikation vorgesehene Kennzeichnung der Abweichung. Ein erneutes Laden der XML stellte true am Node wieder her.
+
+**FS-01 mit gepackter Karte.** Modbeschreibung, I3D, Karten-XML, Diagnose-Skript und Test-PNG im ZIP per SHA-256 geprüft. Leuchte mit korrigierter `$data/`-Quelle und `customImageFilename="$mapdir$/maps/placeables/farms/mapIcon_bakery.dds"` in der I3D. Für diese Gegenprobe wurde nur in der Paketkopie der zugehörige Bild-Override aus der Karten-XML entfernt.
+
+1. Neue Karriere gestartet. Beim Messpunkt nach 2,5 Sekunden lieferte die Leuchte `customImageFilename=nil` und `getImageFilename()` das Standardbild `store_lightResidential02.png`. Brunnen-PNG und Haus-DDS ergaben jeweils eine gültige Textur und ein Overlay.
+2. Spiel gespeichert. In `savegame1/placeables.xml` stand für dieselbe Preplaced-ID das Bakery-Bild mit `$mapdir$/`. Der I3D-Wert gelangte also in den Spielstand.
+3. Unveränderten Spielstand erneut geladen. Jetzt lieferten alle drei Objekte die erwarteten Bilder, gültige Texturen und Overlays. Nach erneutem Speichern waren alle drei Pfade paketrelativ, Bakery nun mit `$moddir$FS25_<TestMap>/`. Keine Fehler im Spiel-Log. FS25 erzeugte die fehlenden Mipmaps des Test-PNG auf der CPU. Die Messung belegt keinen durchgehend sichtbaren Bildwechsel im regulären Menü.
+
+**Zwischenstand vor der ergänzenden Bedienprüfung.** Befunde bei Baumzustand, Titel, Attributabweichung und Reload nachprüfen. Drei DPI-Stufen, Verwerfen in allen vier Dialogen, vollständige Bedienung des Merge-Konflikts, Zieltausch im offenen Dateidialog, Spielwirkung für Zaun und Reisfeld sowie Sichtkontrolle im regulären Spielmenü stehen aus. Die Originaldateien (Karten-XML, I3D, Modbeschreibung) und die regulären Toolkit-Einstellungen hatten unveränderte SHA-256-Prüfsummen.
+
+### Ergänzende Bedienprüfung am 28.12.2026
+
+Fortsetzung in derselben isolierten GE-Sitzung mit Stand `7149309`. Der Testtreiber legte die Ausgangszustände an. Die Auswahl der Dialogantworten sowie die Speicheraktionen erfolgten per Maus.
+
+**GE-07 – Verwerfen bestanden.** Jeweils nur einen künstlichen Namensentwurf am Brunnen angelegt, zur Pumpe gewechselt, im echten Dialog «Discard detail drafts» gewählt und mit «Continue» bestätigt. Vor und nach jedem Durchgang waren die SHA-256-Prüfsummen der drei Test-XML-Dateien und der I3D identisch. Der Entwurfsspeicher war jeweils leer.
+
+| Aktion | Beobachtung |
+| --- | --- |
+| Neuladen | Vier Vorschauen neu geladen, Leuchte als vorhandener Knoten erkannt, kein Ladefehler. |
+| XML-Wechsel | Wechsel von fünf auf sechs Einträge einschliesslich Reisfeld. Kein Entwurf am gleich indizierten Ziel. |
+| Leeren | Vier temporäre Vorschauen entfernt, am Brunnen kein Vorschauknoten mehr. |
+| Schliessen | Toolkit geschlossen und erneut geöffnet, fünf vorhandene Objekte erkannt. Angefordert und initialisiert jeweils 1054 × 980. |
+
+**GE-06 – Konflikt abgefangen.** Zwei separate fence13-Einträge mit je einem künstlichen Segment. Den Anfang des zweiten per GE-Lua bis auf 15 cm an das Ende des ersten verschoben. Die Vorschau rastete ein. «Save All Changes» mit gleichzeitigem Namensentwurf verweigerte die Zusammenführung, SHA-256 blieb gleich. Das Statusfeld schnitt den Hinweis ab, die vollständige Meldung stand im GE-Log. Der Entwurf blieb erhalten. «Save metadata» schrieb nur den Namen. Beide Segmente blieben getrennt, der zweite Start stand weiterhin bei X = −268 m. Die Bewegung wurde anschliessend durch Neuladen zurückgesetzt.
+
+**GE-08 – Zielwechsel abgefangen.** Über «Browse image» das Karten-Icon im nativen Dialog gewählt. Der Testtreiber ersetzte direkt vor Rückgabe an das Formular den Verweis auf den Brunnen durch den auf die Pumpe. «Image target changed» erschien, es entstand kein Bildentwurf. Anschliessend ursprüngliche Zuordnung wiederhergestellt. Der Austausch war injiziert, die Dateiwahl erfolgte manuell.
+
+**FS-01 – Sichtkontrolle im Spiel bestanden.** Frische Karriere in FS25 1.26.0.0 mit entpackter Kartenkopie, 28 separaten Mod-Kopien und isoliertem Profil. Neun Testeinträge, darunter die konvertierte Leuchte, fence13, ein künstliches Reisfeld und drei Gebäude aus der vollständigen Karte. Bilder und Hofzuordnung für die Sichtprobe direkt in der Test-XML vorgegeben. Im regulären Kartenmenü die Hotspots angeklickt. Die Getreidemühle zeigte das absichtlich zugewiesene Pferdehofbild (`$mapdir$/maps/placeables/farms/mapIcon_horseFarm.dds`), die Bäckerei das Logo des Gebäudepakets aus `$moddir$FS25_<BuildingPack>/icon_buildingPack.dds`. Das Spiel speicherte beide als paketrelative Pfade. Alle vier Bildreferenzen einschliesslich Leuchte mit XML-Eintrag und Kuhstall ergaben gültige Texturen und Overlays. Das abweichende Verhalten der Leuchte beim ersten Start allein mit I3D-Wert bleibt separat zu beurteilen.
+
+**Zaun und Reisfeld – Spielwirkung bestätigt.** Beide im bisherigen Editor gesetzten Werte `canBeDeletedOverwrite="false"` standen nach dem Laden und nach beiden Speichervorgängen am richtigen Objekt. Im neu geladenen Spielstand lieferte die reine Abfrage von `getSellAction()` für fence13 und `mptTestRice` jeweils `SELL_AND_SPECTATOR_FARM`, obwohl das separate Basisfeld `canBeDeleted` true war. Brunnen und Pumpe ohne Override lieferten `SELL_AND_DELETE`. Kein Verkauf durchgeführt. Keine Fehler im Spiel-Log. Damit ist der bisherige Bearbeitungsweg für dieses Feld spielrelevant. Vor einer Ablösung muss die neue Ansicht diese Funktion ebenfalls anbieten.
+
+**Abnahmestand.** T92 bleibt offen. Die spätere [DPI-Prüfung](#dpi-test-ge-01-am-28122026) ergänzt diesen Stand. Die Befunde zu Baumzustand, Hausname, fehlender Kennzeichnung abweichender Node-Werte und gesperrter Ansicht nach Reload sowie den abgeschnittenen Konflikthinweis nach einer Korrektur erneut prüfen. Originalkarte und reguläre Toolkit-Einstellungen laut SHA-256 unverändert.
+
+### DPI-Test GE-01 am 28.12.2026
+
+**Teilweise bestanden.** GIANTS Editor 10.0.14, Stand `7149309`, isolierte Testkarte mit sechs Testeinträgen in `merge.xml`. Hauptanzeige 2560 × 1440, Windows-Skalierung von 100 % über 125 %, 150 % und 200 % zurück über 150 % auf 100 %. Ausgangswert und Auflösung am Ende in Windows kontrolliert. Zweite Anzeige unverändert. Kein 4K-Test.
+
+Für jede Speicherprobe per GE-Lua die konvertierte Leuchte ausgewählt und einen eigenen Namen vorbereitet. Speicheraktion per Maus, danach den Namen direkt in der Test-XML zurückgelesen. Der Bildpfad `$mapdir$/maps/placeables/farms/mapIcon_bakery.dds` blieb in beiden Ansichten lesbar. Die Grössen in der Tabelle sind GE-Fensterwerte, keine physischen Pixel.
+
+| Skalierung | Separates Detailfenster bei Breite 1054 | Integrierte Ansicht bei Breite 1210 |
+| --- | --- | --- |
+| 100 % | «Save metadata» schrieb DPI100. | 1210 × 980. Nach Rückstellung beide unteren Schaltflächen sichtbar, DPI100wide per «Save metadata» gespeichert. |
+| 125 % | Zusatzprobe im laufenden Fenster. DPI125 gespeichert. | Nicht separat geprüft. |
+| 150 % | DPI150 gespeichert. Nach erneutem Öffnen 1054 × 912 statt 1054 × 980. Detailfenster liess sich erneut aufrufen. | 1210 × 912. Beide unteren Schaltflächen sichtbar, DPI150wide per «Save metadata» gespeichert. |
+| 200 % | DPI200 gespeichert. Nach erneutem Öffnen 1054 × 672. «Placeable details…» noch erreichbar. | 1210 × 672. **«Reset» und «Save metadata» fehlen** auch mit offenem Entwurf. «Save Selected Changes» schrieb DPI200wide mit einem Metadatensatz, ohne Transform- oder Zaunänderungen. |
+
+**Reproduktion.** Bei 200 % das Toolkit mit gespeicherter Position X = 385, Y = 60 und Grösse 1054 × 980 erneut öffnen. Rechts fehlen Teile der Pfadauswahl, unten liegt die Statuszeile ausserhalb der Arbeitsfläche. Bei 150 % reicht die Unterkante ebenfalls unter die Taskleiste. Als Gegenprobe in den isolierten Einstellungen X = 0, Y = 0 und 1210 × 980 setzen und das Toolkit erneut öffnen. Bei 200 % passt das Fenster nun in die Arbeitsfläche, die integrierte Detailspalte endet aber nach den Bildaktionen. Die Detailaktionen bleiben abgeschnitten. Bei 150 % und 100 % erscheinen sie wieder.
+
+**Folge für T92.** Gespeicherte Position und Fenstergrösse gemeinsam auf die verfügbare Arbeitsfläche begrenzen. Bei geringer Höhe beide Detailaktionen erreichbar halten und nach der Korrektur erneut prüfen. Die globale Auswahlaktion kann weitere Änderungen einschliessen und ist kein gleichwertiger Ersatz.
+
 ## Konvertierung von Basegame-Objekten
 
 **Nachtest vom 27.12.2026 zum separaten T92-Befund.** Bei der Konvertierung übernahm das Toolkit `data/…` direkt aus der Karten-XML in das I3D-Attribut `xmlFilename`. FS25 suchte die Leuchte im ZIP der Karte. Die Konvertierung verwendet jetzt für diese Basegame-Quellen `$data/…`. Die Änderung gilt für neue Konvertierungen. Vorhandene I3D-Knoten werden nicht migriert.
