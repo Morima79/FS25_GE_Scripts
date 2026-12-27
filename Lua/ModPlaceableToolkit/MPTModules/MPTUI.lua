@@ -239,7 +239,55 @@ clearFenceChildMappings = function(self, item)
     if self.itemToFenceSeries ~= nil then self.itemToFenceSeries[itemKey] = nil end
 end
 
+-- UITree has no arbitrary scroll offset API. Keep the native rows when their
+-- ordering, parentage and labels match, even if the preview nodes were replaced.
+local function fenceLayout(entry)
+    local points = entry.isFence and entry.fenceControlPoints or entry.husbandryFenceControlPoints
+    if not points then return nil end
+    local layout = {entry.isFence and "fence" or "stall"}
+    for _, series in ipairs(points.series or {}) do
+        layout[#layout + 1] = "s" .. series.index .. (series.closed and "c" or "o")
+    end
+    for _, point in ipairs(points) do
+        local gate = point.gateSegmentIndex and resolveFenceGateNode(point)
+        local row = gate and ("g" .. point.gateSegmentIndex)
+            or ("p" .. tostring(point.runtimeKey) .. ":" .. point.index .. ":" .. point.name .. (point.editable and "+" or "-"))
+        layout[#layout + 1] = (point.seriesIndex or 0) .. ":" .. row
+    end
+    return table.concat(layout, "|")
+end
+
+local function reuseFenceItems(self, entry)
+    local key = entry.runtimeKey
+    local previous = self.fenceLayouts and self.fenceLayouts[key]
+    if not previous or previous ~= fenceLayout(entry) then return false end
+    local points = entry.isFence and entry.fenceControlPoints or entry.husbandryFenceControlPoints
+    local parent = self.fencePointParents[key]
+    if parent then self.itemToEntry[tostring(parent)] = entry end
+    for _, series in ipairs(points.series or {}) do
+        local id = tostring(self.fenceSeriesItems[getFenceSeriesItemKey(key, series.index)])
+        local mapped = self.itemToFenceSeries[id]
+        mapped.key, mapped.node = series.key, series.node
+        self.itemToEntry[id] = entry
+    end
+    for _, point in ipairs(points) do
+        local gate = point.gateSegmentIndex and resolveFenceGateNode(point)
+        local id
+        if gate then
+            id = tostring(self.fenceGateItems[getFenceGateItemKey(key, point.gateSegmentIndex)])
+            self.itemToFenceGate[id].node = gate
+        else
+            id = tostring(self.fencePointItems[getFencePointItemKey(point.runtimeKey, point.index)])
+            self.itemToFencePoint[id] = point
+        end
+        self.itemToEntry[id] = entry
+    end
+    return true
+end
+
 local function appendFenceItems(self, entry, itemId, restore)
+    self.fenceLayouts = self.fenceLayouts or {}
+    self.fenceLayouts[entry.runtimeKey] = fenceLayout(entry)
     self.itemToFenceSeries = self.itemToFenceSeries or {}
     self.fenceSeriesItems = self.fenceSeriesItems or {}
     self.fenceItemParents = self.fenceItemParents or {}
@@ -352,12 +400,13 @@ function MPTUI:refreshEntry(entry, rebuildFenceItems, modelIsCurrent, deferLabel
         seriesRuntimeKey = self.selectedFenceSeriesRuntimeKey,
         seriesIndex = self.selectedFenceSeriesIndex
     }
-    local itemToRestore = restoreEntry and itemId or nil
+    local itemToRestore = nil
 
     self.rebuildingWidgets = true
     self.itemToEntry[tostring(itemId)] = entry
     updateEntryItemAppearance(self, itemId, entry)
-    if rebuildFenceItems then
+    if rebuildFenceItems and (collapseFenceRoot or not reuseFenceItems(self, entry)) then
+        itemToRestore = restoreEntry and itemId or nil
         local pointParent = self.fencePointParents[entry.runtimeKey]
         if pointParent == itemId then
             for childIndex = self.placeableList:getNumOfChildItems(itemId) - 1, 0, -1 do
@@ -509,6 +558,7 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
         self.entryRootItems = {}
         self.fenceRootItems = {}
         self.fencePointParents = {}
+        self.fenceLayouts = {}
         self.parentNodeItems = {}
         for _, entry in ipairs(self.visibleEntries) do
             local itemParent = root

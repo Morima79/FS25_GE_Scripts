@@ -5707,8 +5707,17 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertEqual(tree.selectedItem, fenceSeriesItem, "Scenegraph selection marked the wrong fence-series item")
     assertTrue(tree.expandedItems[tostring(ui.entryRootItems["placeable:3"])] == true,
         "Selecting a fence series did not reveal it below the collapsed fence root")
+    assertTrue(ui:refreshEntry(owner.placeablesCache[4], false), "Label-only update failed")
+    assertEqual(tree.selectedItem, fenceSeriesItem, "Label update scrolled to the root")
+    local nextRow = tree.nextId
+    local replacement = {runtimeKey = "placeable:3", index = 1, name = "fencePoint_001_start",
+        editable = true, node = fenceSeriesNode, seriesIndex = 1}
+    fenceSeriesPoints[1] = replacement
     local fenceRootBeforePartialRefresh = ui.entryRootItems["placeable:3"]
     assertTrue(ui:refreshEntry(owner.placeablesCache[4], true), "Partial fence-series refresh failed")
+    assertEqual(tree.nextId, nextRow, "Unchanged fence rebuilt its tree rows")
+    assertEqual(ui.itemToFencePoint[tostring(ui.fencePointItems["placeable:3#1"])], replacement,
+        "Reused row retained a stale point")
     fenceSeriesItem = ui.fenceSeriesItems["placeable:3#series#1"]
     assertEqual(ui.entryRootItems["placeable:3"], fenceRootBeforePartialRefresh,
         "Partial fence-series refresh replaced the fence root")
