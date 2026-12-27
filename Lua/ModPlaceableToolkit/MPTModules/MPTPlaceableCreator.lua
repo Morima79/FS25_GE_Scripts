@@ -303,6 +303,17 @@ local function buildPreplacedHierarchy(parentNode, i3d, definition, filename)
     return rootNode, aiSplinesNode
 end
 
+-- Map placeables.xml accepts bare data/ paths. In the I3D they are map-relative.
+function MPTPlaceableCreator.getConvertedSceneFilename(entry)
+    if entry.sourceType == "basegame" then
+        local path = M79Utils.normalizeSlashes(entry.filename)
+        if string.startsWith(string.lower(path), "data/") then
+            return "$data/" .. string.sub(path, 6)
+        end
+    end
+    return entry.filename
+end
+
 local function createConvertedPreplacedNode(toolkit, entry, uniqueId, position, rotation)
     local definition, definitionError = resolveConversionDefinition(toolkit, entry)
     if definition == nil then return nil, nil, false, definitionError end
@@ -320,12 +331,13 @@ local function createConvertedPreplacedNode(toolkit, entry, uniqueId, position, 
         delete(i3d)
         return nil, nil, false, parentError
     end
-    local rootNode = buildPreplacedHierarchy(parentNode, i3d, definition, entry.filename)
+    local sceneFilename = MPTPlaceableCreator.getConvertedSceneFilename(entry)
+    local rootNode = buildPreplacedHierarchy(parentNode, i3d, definition, sceneFilename)
 
     local preplacedEntry = {
         isPreplaced = true,
         sourceType = entry.sourceType,
-        filename = entry.filename,
+        filename = sceneFilename,
         uniqueId = uniqueId,
         boughtWithFarmlandOverwrite = entry.boughtWithFarmlandOverwrite,
         boughtWithFarmlandOverwriteExists = entry.boughtWithFarmlandOverwriteExists,

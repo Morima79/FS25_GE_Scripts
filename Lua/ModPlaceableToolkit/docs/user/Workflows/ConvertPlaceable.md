@@ -49,6 +49,7 @@ Bei einem Stall wird dessen `husbandryFence` nach der Konvertierung unter dem ne
 - Der XML-Eintrag enthält `isPreplaced="true"` und keinen normalen Transform mehr.
 - Scenegraph-Node und XML-Eintrag besitzen dieselbe `uniqueId`.
 - Das Objekt steht unter `preplacedPlaceables`.
+- Bei Basegame-Objekten beginnt das Attribut `xmlFilename` am neuen Knoten mit `$data/`. Bei älteren Konvertierungen mit `data/` sucht das Spiel im Kartenordner. Prüfe bei betroffenen Objekten zuerst die Herkunft und ergänze das `$` nur für Grundspielpfade. Bereits vorhandene Knoten bleiben unverändert.
 - Ein vorhandener Stallzaun wurde wieder geladen.
 - Die Map wurde gespeichert und das Objekt bleibt nach erneutem Öffnen erhalten.
 

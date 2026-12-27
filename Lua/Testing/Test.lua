@@ -6086,6 +6086,18 @@ function MPTTest:testPlaceableCreatorPaths()
     assertEqual(gameFilename, "$data/placeables/test/test.xml", "Basegame placeable path was converted incorrectly")
     assertEqual(gameSource, "basegame", "Basegame placeable source type was classified incorrectly")
 
+    local sceneFilename = MPTPlaceableCreator.getConvertedSceneFilename
+    local bare = "data/placeables/test/test.xml"
+    local source = {sourceType = "basegame", filename = bare}
+    assertEqual(sceneFilename(source), gameFilename, "Converted basegame source must use the same path as direct placement")
+    assertEqual(source.filename, bare, "Conversion must preserve the XML baseline")
+    source.filename = "Data\\placeables\\test\\Test.xml"
+    assertEqual(sceneFilename(source), "$data/placeables/test/Test.xml", "Conversion lost filename case or separator")
+    source.filename = gameFilename
+    assertEqual(sceneFilename(source), gameFilename, "Conversion added a second game prefix")
+    assertEqual(sceneFilename({sourceType = "map", filename = bare}), bare, "Conversion rewrote map-local data")
+    assertEqual(sceneFilename({sourceType = "map", filename = mapFilename}), mapFilename, "Conversion changed the map path")
+
     local convertible, conversionError = MPTPlaceableCreator.canConvertEntry({
         sourceType = "basegame",
         filename = "$data/placeables/test/test.xml"

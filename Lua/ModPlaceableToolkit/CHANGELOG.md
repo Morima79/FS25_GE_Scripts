@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** Converting a base-game placeable now writes `$data/` in the map I3D so the game can load its XML from the base game.
 - **Added:** Placeable details keep per-object drafts for six metadata fields, including custom images. Save metadata separately or with selected or all changes.
 - **Added:** The Fence tab shows copyable model coordinates for a point or both gate ends, as XYZ or individual values.
 - **Fixed:** Partial updates keep the tree selection and scroll position when fence rows are unchanged.
@@ -25,6 +26,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Fixed:** Beim Konvertieren von Basegame-Placeables schreibt das Toolkit `$data/` in die Karten-I3D. So findet das Spiel die XML im Grundspiel.
 - **Added:** Die Detailansicht behält Entwürfe für sechs Metadatenfelder einschliesslich Bild je Placeable. Metadaten lassen sich einzeln, mit der Auswahl oder mit allen Änderungen speichern.
 - **Added:** Im Reiter Fence lassen sich Modellkoordinaten von Zaunpunkten und beiden Gate-Enden einzeln oder als XYZ-Wert kopieren.
 - **Fixed:** Partielle Aktualisierungen erhalten Auswahl und Scrollposition bei unveränderten Zaunzeilen.
