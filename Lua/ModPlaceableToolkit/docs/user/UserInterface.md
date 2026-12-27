@@ -9,7 +9,7 @@ Dieses Kapitel beschreibt die Bedienelemente und ihre Bedeutung. Ausführliche A
 Das Fenster ist in drei Bereiche gegliedert:
 
 1. **Linke Seitenleiste:** dauerhaft verfügbare Daten- und Speicheraktionen sowie die Reiter **Placeables**, **Fence** und **Advanced**.
-2. **Rechter Arbeitsbereich:** Pfadeinstellungen, Quellenfilter und Placeable-Baum.
+2. **Rechter Arbeitsbereich:** Pfadeinstellungen, Quellenfilter und Placeable-Baum mit Detailansicht.
 3. **Statuszeile:** Zusammenfassung des geladenen Bestands sowie Rückmeldungen zu ausgeführten Aktionen.
 
 Der Name der aktuell geöffneten Map wird oben links fett angezeigt. Dies hilft insbesondere, wenn mehrere GIANTS-Editor-Instanzen oder Toolkit-Fenster gleichzeitig geöffnet sind.
@@ -34,9 +34,18 @@ Oben im rechten Arbeitsbereich stehen drei Pfadzeilen zur Verfügung.
 
 > Wähle über **Browse XML** keine Savegame-`placeables.xml` als Arbeitsdatei aus. Dafür ist die separate Aktion **Import Savegame** vorgesehen.
 
+## Placeable-Details
+
+Wähle im Baum oder Scenegraph ein geladenes Hauptobjekt mit eindeutiger ID. Rechts neben dem Baum kannst du die beiden optionalen Schalter, `farmId`, `displayName`, `nameL10nKey` und das Bild bearbeiten. Bei einer eingestellten Startbreite unter 1080 Pixeln öffnet **Placeable details...** ein eigenes Fenster. Bei Gruppen, Mehrfachauswahl, Unterpunkten, Zaun- und RiceField-Wurzeln sowie unklarer Zuordnung bleibt das Formular gesperrt. Der bisherige Editor für optionale Attribute bleibt verfügbar.
+
+- Ein nicht gesetzter Schalter entfernt den XML-Wert. Ein ausdrückliches Nein speichert `false`. Bei `farmId` bleibt die Null erhalten, `-1` entfernt den Wert.
+- **Browse image** erlaubt DDS und PNG im Map-Mod oder im eindeutig zugeordneten, als Abhängigkeit eingetragenen Quell-Mod. Die Referenz beginnt mit `$mapdir$/` oder `$moddir$ModName/`. Abbrechen behält den bisherigen Entwurf. **Remove image** markiert das Element zum Entfernen. Zusätzliche unbekannte Inhalte verhindern das Löschen.
+- Der Auswahlwechsel behält Entwürfe. **Reset** verwirft nur den aktuellen Entwurf. **Save metadata** speichert nur dessen Felder. Verschiebungen bleiben offen. **Save Selected Changes** und **Save All Changes** berücksichtigen passende Entwürfe gemeinsam mit weiteren Änderungen.
+- Bei einem Preplaced bleiben Farm-ID, Name und Übersetzungsschlüssel in der XML. Speichere nach Änderungen an Schaltern oder Bild auch die I3D, nachdem du die temporären Vorschauen entfernt hast. Meldet das Toolkit nach erfolgreichem XML-Schreiben einen ausstehenden Abgleich, wiederhole die Synchronisierung vor dem Weiterarbeiten.
+
 ## Quellenfilter
 
-Die Liste **Sources** befindet sich links neben dem Placeable-Baum. Sie filtert nur die Anzeige; die Reihenfolge der sichtbaren Placeables entspricht weiterhin der Reihenfolge in der `placeables.xml`.
+Die Liste **Sources** steht über dem Placeable-Baum. Sie filtert die Anzeige und behält die Reihenfolge aus der `placeables.xml` bei.
 
 Folgende Filter sind verfügbar:
 

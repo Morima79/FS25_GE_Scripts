@@ -20,9 +20,10 @@ Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen 
 
 [Spezifikation mit Wireframe](PlaceableDetailSpezifikation.de.md)
 
-- [ ] Für den ausgewählten Tree-Eintrag eine Detailansicht der editierbaren Metadaten konzipieren.
-- [ ] Insbesondere `customImage` über eine Dateiauswahl pflegbar machen.
-- [ ] Änderungen weiterhin über Backup, Konfliktprüfung und atomare XML-Transaktion speichern.
+- [x] Für den ausgewählten Tree-Eintrag eine Detailansicht der editierbaren Metadaten konzipieren.
+- [x] Insbesondere `customImage` über eine Dateiauswahl pflegbar machen.
+- [x] Änderungen weiterhin über Backup, Konfliktprüfung und atomare XML-Transaktion speichern.
+- [ ] T92 fachlich abnehmen. [Teilabnahme und offene Varianten](ManualTestChecklist.md#t92-placeable-details) zu Bedienung, Konflikten und Spieltests abschliessen. Den bisherigen Editor erst nach dem Kompatibilitätsnachweis für Zaun und RiceField ablösen.
 
 ### Optionale XML-Gruppierung untersuchen
 

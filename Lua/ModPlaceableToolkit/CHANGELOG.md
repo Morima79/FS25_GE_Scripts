@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Added:** Placeable details keep per-object drafts for six metadata fields, including custom images. Save metadata separately or with selected or all changes.
 - **Added:** The Fence tab shows copyable model coordinates for a point or both gate ends, as XYZ or individual values.
 - **Fixed:** Partial updates keep the tree selection and scroll position when fence rows are unchanged.
 - **Fixed:** Rejecting a direct stall fence transform preserves the rotated section and its gate width.
@@ -24,6 +25,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Added:** Die Detailansicht behält Entwürfe für sechs Metadatenfelder einschliesslich Bild je Placeable. Metadaten lassen sich einzeln, mit der Auswahl oder mit allen Änderungen speichern.
 - **Added:** Im Reiter Fence lassen sich Modellkoordinaten von Zaunpunkten und beiden Gate-Enden einzeln oder als XYZ-Wert kopieren.
 - **Fixed:** Partielle Aktualisierungen erhalten Auswahl und Scrollposition bei unveränderten Zaunzeilen.
 - **Fixed:** Das Zurücksetzen direkter Stallzaun-Eingaben erhält den gedrehten Abschnitt und seine Gatebreite.
