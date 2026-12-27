@@ -445,6 +445,7 @@ function MPTUI:refreshEntry(entry, rebuildFenceItems, modelIsCurrent, deferLabel
         if self.placeableListLabel ~= nil then self.placeableListLabel:setText(self:getPlaceableListTitle()) end
     end
     self.rebuildingWidgets = false
+    if restoreEntry then self:refreshDetails() end
     return true
 end
 
@@ -612,6 +613,7 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
     if self.placeableListLabel ~= nil then self.placeableListLabel:setText(self:getPlaceableListTitle()) end
     self.rebuildingWidgets = false
     self.placeableUniqueIdToRestore = nil
+    self:refreshDetails()
     if itemToRestore ~= nil and not suppressSelectionChange then
         self:onPlaceableChanged()
     end
@@ -698,6 +700,7 @@ function MPTUI:selectFromScenegraph(runtimeKey, fencePointRuntimeKey, fencePoint
         end
     end
     self:updateOptionalBooleanControls(entry, selectedNode)
+    self:refreshDetails()
     return true
 end
 
@@ -818,6 +821,7 @@ function MPTUI:onPlaceableChanged()
         end
     end
     self:updateOptionalBooleanControls(entry, attributeNode)
+    self:refreshDetails()
     self.toolkit:jumpCameraToNodeIfEnabled(selectedNode)
 end
 
@@ -978,6 +982,199 @@ function MPTUI:setToolbarTab(tabKey, persist)
         window:refresh()
     end
     return normalizedTab
+end
+
+local choices = {"Not set", "No (false)", "Yes (true)"}
+-- GE 10.0.14 takes a zero-based default but returns a one-based selection.
+local indices = {unset = 0, ["false"] = 1, ["true"] = 2}
+
+local function detailRoot(ui)
+    local item = ui.placeableList:getSelectedItem()
+    local entry = ui.itemToEntry and ui.itemToEntry[tostring(item)]
+    if entry and ui.entryRootItems[entry.runtimeKey] == item and ui.selectedRuntimeKey == entry.runtimeKey then
+        return entry
+    end
+end
+
+local function editableRoot(ui, entry, draft)
+    local t = ui.toolkit
+    if t.detailPending then return nil, "XML saved, editor sync pending" end
+    if t.previewLoadTask or t.rebuildingPreviews then return nil, "Loading previews" end
+    local node, reason = MPTPlaceableDetail.target(t, entry, draft)
+    if not node then return nil, reason end
+    if detailRoot(ui) ~= entry or getNumSelected() ~= 1 or getSelection(0) ~= node then
+        return nil, "Select one matching placeable root"
+    end
+    return node
+end
+
+function MPTUI:refreshDetails()
+    local panel = self.detailPanel
+    if not panel or self.fillingDetails then return end
+    local t, entry = self.toolkit, detailRoot(self)
+    local draft = entry and t.detailDrafts[entry.uniqueId]
+    local node, reason = editableRoot(self, entry, draft)
+    local data = draft or (entry and MPTPlaceableDetail.open(MPTPlaceableMetadata, entry))
+    self.fillingDetails = true
+    panel.entry, panel.node = entry, node
+    panel.title:setText(entry and (tostring(entry.sourceType) .. " / " .. M79Utils.getPlaceableDisplayName(entry)) or "Placeable details")
+    panel.id:setText(entry and tostring(entry.uniqueId or "Missing unique ID") or "Select a placeable root")
+    panel.status:setText(reason or (draft and "Unsaved metadata" or "No pending edits"))
+    panel.hint:setText(entry and entry.isPreplaced and "Booleans and image also affect the map" or "Only changed fields are saved")
+    for _, def in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
+        local key = def.field
+        local control = panel[key]
+        local value = data and (data.edits[key] or {}).value or nil
+        if value == nil then value = data and data.controls[key] or "" end
+        if def.optionalUserAttribute then
+            control:setChoices(choices, indices[value] or 0)
+        else
+            if key == "customImageFilename" then panel.imagePath = value end
+            if control:getValue() ~= value then control:setValue(value) end
+        end
+        control:setEnabled(node ~= nil or key == "customImageFilename")
+    end
+    panel.browse:setEnabled(node ~= nil)
+    panel.remove:setEnabled(node ~= nil and (entry.xmlMetadata.customImageElementExists or panel.imagePath ~= ""))
+    panel.reset:setEnabled(draft ~= nil and not t.detailPending)
+    panel.save:setEnabled(t.detailPending ~= nil or (node ~= nil and draft ~= nil))
+    if entry and entry.xmlMetadata.customImageElementExists and panel.imagePath == "" then
+        panel.hint:setText(draft and draft.edits.customImageFilename and "Image marked for removal" or "Empty image element")
+    end
+    self.fillingDetails = false
+end
+
+local function editDetail(ui, key, input, remove)
+    if ui.fillingDetails or input == nil then return end
+    local t, p = ui.toolkit, ui.detailPanel
+    local entry = p.entry
+    if not entry then return end
+    local draft = t.detailDrafts[entry.uniqueId]
+    local node = editableRoot(ui, entry, draft)
+    if not node or node ~= p.node then return ui:refreshDetails() end
+    draft = draft or MPTPlaceableDetail.begin(t, entry, node)
+    if not remove and input == draft.controls[key] then draft.edits[key] = nil
+    else MPTPlaceableDetail.set(draft, key, input) end
+    t.detailRevision = (t.detailRevision or 0) + 1
+    t.detailDrafts[entry.uniqueId] = next(draft.edits) and draft or nil
+    local dirty = next(draft.edits) ~= nil
+    p.reset:setEnabled(dirty)
+    p.save:setEnabled(dirty)
+    p.status:setText(dirty and "Unsaved metadata" or "No pending edits")
+end
+
+local function browseImage(ui)
+    local t, p = ui.toolkit, ui.detailPanel
+    local entry = p.entry
+    if not entry or not p.node then return end
+    local snapshot = MPTPlaceableDetail.begin(t, entry, p.node)
+    local map = MPTPlaceableCreator.getMapModRoot(t)
+    if isBlank(map) then return t:setUIError("Cannot resolve map package") end
+    local roots = {{directory = map, prefix = "Map/"}}
+    if entry.sourceType == "mod" and not isBlank(entry.modName) and entry.modName:match("^[%w_]+$") then
+        local xml = XMLFile.load("mptDetailDependencies", M79Utils.joinPath(map, "modDesc.xml"))
+        if xml then
+            for _, key in xml:iterator("modDesc.dependencies.dependency") do
+                if xml:getString(key) == entry.modName then
+                    local folder = MPTPathResolver.resolveModRoot(entry.modName, t.settings)
+                    if not isBlank(folder) and fileExists(M79Utils.joinPath(folder, "modDesc.xml")) then
+                        table.insert(roots, {directory = folder, prefix = entry.modName .. "/"})
+                    end
+                    break
+                end
+            end
+            xml:delete()
+        end
+    end
+    local start = t.lastImageFolder
+    if not start or not folderExists(start) then start = map end
+    if not isBlank(p.imagePath) then
+        local resolved = MPTPathResolver.resolveFile(p.imagePath, t.settings)
+        if resolved and fileExists(resolved) then start = M79Utils.dirname(resolved) end
+    end
+    local selected = openFileDialog(start, "DDS image|*.dds|PNG image|*.png")
+    if isBlank(selected) then return end
+    if editableRoot(ui, entry, snapshot) ~= snapshot.node then return t:setUIError("Image target changed") end
+    local relative, err = MPTPlaceableDetail.imageReference(selected, roots, fileExists)
+    if not relative then return t:setUIError(err) end
+    t.lastImageFolder = M79Utils.dirname(selected)
+    -- Candidate package paths are not FS25 network filenames.
+    t:setUIStatus("Image checked: " .. relative .. " | New references pending FS25 validation")
+end
+
+local function buildDetails(ui, parent)
+    local p, t = {}, ui.toolkit
+    ui.detailPanel = p
+    local function label(text)
+        return UILabel.new(parent, text, false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 23, BorderDirection.BOTTOM, 2)
+    end
+    p.title, p.id, p.status, p.hint = label("Placeable details"), label(""), label(""), label("")
+    for _, def in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
+        local key = def.field
+        label(key)
+        if def.optionalUserAttribute then
+            local choice = UIChoice.new(parent, choices, 0, -1, -1, -1, 27, BorderDirection.BOTTOM, 5)
+            p[key] = choice
+            choice:setOnChangeCallback(function()
+                editDetail(ui, key, MPTPlaceableDetail.booleanOptions[choice:getValue()])
+            end)
+        else
+            local field = UITextArea.new(parent, "", TextAlignment.LEFT, false, false, -1, -1, -1, 27, BorderDirection.BOTTOM, 5)
+            p[key] = field
+            field:setOnChangeCallback(function()
+                if ui.fillingDetails then return end
+                if key == "customImageFilename" then
+                    if field:getValue() ~= p.imagePath then field:setValue(p.imagePath or "") end
+                else editDetail(ui, key, field:getValue()) end
+            end)
+        end
+    end
+    local function actions(left, right, first, second)
+        local row = UIColumnLayoutSizer.new()
+        UIPanel.new(parent, row, -1, -1, -1, 30, BorderDirection.BOTTOM, 6)
+        return UIButton.new(row, left, first, t, -1, -1, -1, 28, BorderDirection.RIGHT, 4, 1),
+            UIButton.new(row, right, second, t, -1, -1, -1, 28, BorderDirection.NONE, 0, 1)
+    end
+    p.browse, p.remove = actions("Browse image", "Remove image", function() browseImage(ui) end, function()
+        editDetail(ui, "customImageFilename", "", true)
+        ui:refreshDetails()
+    end)
+    p.reset, p.save = actions("Reset", "Save metadata", function()
+        if p.entry and p.entry == detailRoot(ui) and p.entry.uniqueId then
+            t.detailDrafts[p.entry.uniqueId] = nil
+            t.detailRevision = (t.detailRevision or 0) + 1
+        end
+        ui:refreshDetails()
+    end, function()
+        if not t.detailPending and (not p.node or editableRoot(ui, p.entry, t.detailDrafts[p.entry.uniqueId]) ~= p.node) then
+            return ui:refreshDetails()
+        end
+        local ok, reason = MPTPlaceableDetail.save(t, p.entry)
+        ui:refreshDetails()
+        if ok then t:setUIStatus("Metadata synchronized")
+        else t:setUIError(tostring(reason)) end
+    end)
+    ui:refreshDetails()
+end
+
+local function addDetailPanel(ui, lists, left)
+    if ui.toolkit.settings.windowWidth >= 1080 then
+        local right = UIRowLayoutSizer.new()
+        UIPanel.new(lists, right, -1, -1, 310, -1, BorderDirection.LEFT, 10, 1)
+        buildDetails(ui, right)
+    else
+        UIButton.new(left, "Placeable details...", function()
+            if ui.detailWindow then return end
+            local frame = UIRowLayoutSizer.new()
+            local window = UIWindow.new(frame, "Placeable details", true, false, -1, -1, 480, 560)
+            ui.detailWindow = window
+            local rows = UIRowLayoutSizer.new()
+            UIPanel.new(frame, rows, -1, -1, 440, 530, BorderDirection.ALL, 10, 1)
+            buildDetails(ui, rows)
+            window:setOnCloseCallback(function() ui.detailPanel, ui.detailWindow = nil, nil end)
+            window:showWindow()
+        end, ui.toolkit, -1, -1, -1, 28)
+    end
 end
 
 function MPTUI:buildWindow()
@@ -1209,11 +1406,13 @@ function MPTUI:buildWindow()
     local listHeight = math.max(MPTUI.LIST_MINIMUM_HEIGHT, (owner.settings.windowHeight or 1000) - MPTUI.WINDOW_FIXED_HEIGHT)
     UIPanel.new(rows, lists, -1, -1, -1, listHeight, BorderDirection.BOTTOM, 8, 1)
     local sourceColumn = UIRowLayoutSizer.new()
-    UIPanel.new(lists, sourceColumn, -1, -1, 220, -1, BorderDirection.RIGHT, 5, 0)
+    local left = UIRowLayoutSizer.new()
+    UIPanel.new(lists, left, -1, -1, 390, -1, BorderDirection.NONE, 0, 1)
+    UIPanel.new(left, sourceColumn, -1, -1, -1, 126, BorderDirection.BOTTOM, 5, 0)
     self.sourceListLabel = UILabel.new(sourceColumn, self:getSourceListTitle(), false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 24, BorderDirection.BOTTOM, 3)
     self.sourceList = UIList.new(sourceColumn, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
     local placeableColumn = UIRowLayoutSizer.new()
-    UIPanel.new(lists, placeableColumn, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
+    UIPanel.new(left, placeableColumn, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
     local placeableHeader = UIColumnLayoutSizer.new()
     UIPanel.new(placeableColumn, placeableHeader, -1, -1, -1, 24, BorderDirection.BOTTOM, 3)
     self.placeableListLabel = UILabel.new(placeableHeader, self:getPlaceableListTitle(), false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.RIGHT, 5, 1)
@@ -1237,6 +1436,7 @@ function MPTUI:buildWindow()
     self.sourceList:setOnChangeCallback(function() self:onSourceChanged() end, self)
     self.placeableList:setOnItemSelectCallback(function() self:onPlaceableChanged() end)
 
+    addDetailPanel(self, lists, left)
     local statusRow = UIColumnLayoutSizer.new()
     UIPanel.new(rows, statusRow, -1, -1, -1, 24, BorderDirection.NONE, 0)
     self.statusLabel = UILabel.new(statusRow, self:getSummary(), false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)

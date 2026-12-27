@@ -1,8 +1,7 @@
 -- The controller owns drafts. Never attach mutable edits to cache entries.
 MPTPlaceableDetail = {}
-local Detail = MPTPlaceableDetail
 local Metadata = MPTPlaceableMetadata
-Detail.booleanOptions = {"unset", "false", "true"}
+MPTPlaceableDetail.booleanOptions = {"unset", "false", "true"}
 
 local function decode(definition, input)
     if definition.optionalUserAttribute then
@@ -40,7 +39,7 @@ local function readChoice(definition, values, presence)
     return value == nil and "" or tostring(value)
 end
 
-function Detail.open(metadata, entry)
+function MPTPlaceableDetail.open(metadata, entry)
     local draft = {entry = entry, controls = {}, edits = {}}
     local values = metadata.readEntryValues(entry)
     local presence = entry.xmlMetadata or entry
@@ -51,7 +50,7 @@ function Detail.open(metadata, entry)
     return draft
 end
 
-function Detail.set(draft, field, input)
+function MPTPlaceableDetail.set(draft, field, input)
     if draft.controls[field] == nil then return false end
     draft.edits[field] = {value = input}
     return true
@@ -72,7 +71,7 @@ local function absolutePickerPath(path)
     return path
 end
 
-function Detail.imageReference(selected, roots, exists)
+function MPTPlaceableDetail.imageReference(selected, roots, exists)
     if selected == nil or selected == "" then return nil, nil end
     local path = absolutePickerPath(selected)
     local extension = path and path:match("%.([%a]+)$")
@@ -110,7 +109,7 @@ local function sameTarget(t, entry, node, draft)
     return true
 end
 
-function Detail.target(t, entry, draft)
+function MPTPlaceableDetail.target(t, entry, draft)
     if not entry or string.isNilOrWhitespace(entry.uniqueId) then return nil, "Select a root with a unique ID" end
     local status = entry.status or {}
     if status.duplicateUniqueId or status.duplicateUniqueIdIdentity or entry.ambiguousDetailNode
@@ -132,8 +131,8 @@ function Detail.target(t, entry, draft)
     return node
 end
 
-function Detail.begin(t, entry, node)
-    local draft = Detail.open(Metadata, entry)
+function MPTPlaceableDetail.begin(t, entry, node)
+    local draft = MPTPlaceableDetail.open(Metadata, entry)
     draft.path, draft.node = t.settings.placeablesConfigFilename, node
     draft.identity, draft.baseline, draft.scene = {}, {}, {}
     for _, key in ipairs({"uniqueId", "filename", "modName", "isPreplaced", "position", "rotation"}) do
@@ -149,14 +148,14 @@ function Detail.begin(t, entry, node)
 end
 
 -- An item with a nil value explicitly removes the field. No item means preserve.
-function Detail.fields(entry, draft, scene, detailOnly)
+function MPTPlaceableDetail.fields(entry, draft, scene, detailOnly)
     local fields = {}
     for _, def in ipairs(Metadata.DEFINITIONS) do
         local key = def.field
         local edit = draft and draft.edits[key]
         local current = scene[key]
         local sceneChanged = Metadata.fieldDiffersFromEntry(entry, key, current)
-        local original = entry.xmlMetadata[key]
+        local original = (entry.xmlMetadata or entry)[key]
         if not def.optionalUserAttribute and (current == nil or current == def.defaultValue)
             and (original == nil or original == def.defaultValue) then sceneChanged = false end
         local value = current
@@ -185,7 +184,15 @@ local function readScene(entry, node)
     return Metadata.readUserAttributes(node, entry.sourceType, entry)
 end
 
-function Detail.includeDrafts(t, changes, filter)
+function MPTPlaceableDetail.sceneChanged(entry, node)
+    if not entry.isPreplaced and not (entry.xmlMetadata or entry).customImageElementExists then
+        return MPTPlaceableMetadata.differsFromEntry(entry, node)
+    end
+    local scene = readScene(entry, node)
+    return scene ~= nil and #MPTPlaceableDetail.fields(entry, nil, scene) > 0
+end
+
+function MPTPlaceableDetail.includeDrafts(t, changes, filter)
     local seen = {}
     for _, item in ipairs(changes.metadata) do seen[item.entry] = true end
     for id, draft in pairs(t.detailDrafts or {}) do
@@ -199,18 +206,18 @@ function Detail.includeDrafts(t, changes, filter)
     end
 end
 
-function Detail.prepare(t, change, detailOnly)
+function MPTPlaceableDetail.prepare(t, change, detailOnly)
     local entry = change.entry
     local draft = t.detailDrafts and t.detailDrafts[entry.uniqueId]
     local function validate()
-        local node, err = Detail.target(t, entry, draft)
+        local node, err = MPTPlaceableDetail.target(t, entry, draft)
         if not node or node ~= change.node then return false, err or "Placeable was replaced" end
         if draft and t.detailDrafts[entry.uniqueId] ~= draft then return false, "Draft changed" end
         return true
     end
     local valid, reason = validate()
     if not valid then return false, reason end
-    local fields, err = Detail.fields(entry, draft, readScene(entry, change.node), detailOnly)
+    local fields, err = MPTPlaceableDetail.fields(entry, draft, readScene(entry, change.node), detailOnly)
     if not fields then return false, err end
     change.validateTarget, change.metadataFields = validate, fields
     change.existingOnly, change.requireUniqueId = true, true
@@ -221,7 +228,7 @@ end
 
 local function project(t, change)
     local entry = assert(t.placeablesByUniqueId[change.entry.uniqueId], "Missing committed entry")
-    local node, reason = Detail.target(t, entry)
+    local node, reason = MPTPlaceableDetail.target(t, entry)
     assert(node and node == change.node and entry.filename == change.entry.filename
         and entry.isPreplaced == change.entry.isPreplaced and entry.modName == change.entry.modName,
         reason or "Node changed after commit")
@@ -248,7 +255,7 @@ local function project(t, change)
 end
 
 -- Only this reconciliation may be retried once the XML transaction has succeeded.
-function Detail.finish(t, changes)
+function MPTPlaceableDetail.finish(t, changes)
     t.detailPending = changes
     for _, change in ipairs(changes) do
         if change.metadataFields then
@@ -261,12 +268,12 @@ function Detail.finish(t, changes)
     return true
 end
 
-function Detail.save(t, entry)
-    if t.detailPending then return Detail.finish(t, t.detailPending) end
+function MPTPlaceableDetail.save(t, entry)
+    if t.detailPending then return MPTPlaceableDetail.finish(t, t.detailPending) end
     local draft = t.detailDrafts[entry.uniqueId]
     if not draft then return true end
     local change = {entry = entry, node = draft.node}
-    local ready, reason = Detail.prepare(t, change, true)
+    local ready, reason = MPTPlaceableDetail.prepare(t, change, true)
     if not ready then return false, reason end
     if #change.metadataFields == 0 then
         t.detailDrafts[entry.uniqueId] = nil
@@ -275,11 +282,11 @@ function Detail.save(t, entry)
     local saved, result = MPTXmlTransaction.saveChanges(t, draft.path, {change}, {},
         {normalizeTransforms = false, skipUnchangedWrite = true})
     if not saved then return false, result end
-    return Detail.finish(t, {change})
+    return MPTPlaceableDetail.finish(t, {change})
 end
 
 -- Selection can change while a GE dialog is open. Recheck before resuming.
-function Detail.guard(t, action, entry, resume, cancel)
+function MPTPlaceableDetail.guard(t, action, entry, resume, cancel)
     local drafts = t.detailDrafts or {}
     if t.detailPending then
         t:setUIError("XML saved, retry editor sync before " .. action)
@@ -302,7 +309,7 @@ function Detail.guard(t, action, entry, resume, cancel)
             end
             if choice.save then
                 local ok, reason
-                if entry then ok, reason = Detail.save(t, entry)
+                if entry then ok, reason = MPTPlaceableDetail.save(t, entry)
                 else ok, reason = t:saveUnsavedPreviewChanges(t:collectUnsavedPreviewChanges(), {suppressUIRefresh = true}) end
                 if not ok then return stop(tostring(reason)) end
             elseif entry then drafts[entry.uniqueId] = nil

@@ -2081,6 +2081,7 @@ function ModPlaceableToolkit:clearSelectionFromScenegraph()
         self.ui.selectedFenceSeriesRuntimeKey = nil
         self.ui.selectedFenceSeriesIndex = nil
         self.ui:updateOptionalBooleanControls(nil, nil)
+        if self.ui.refreshDetails then self.ui:refreshDetails() end
     end
 end
 
@@ -5231,7 +5232,7 @@ function ModPlaceableToolkit:collectUnsavedPreviewChanges(runtimeKeyFilter)
             if difference ~= nil and difference.changed then
                 table.insert(changes.transforms, {entry = entry, node = node})
             end
-            if MPTPlaceableMetadata.differsFromEntry(entry, node) then
+            if MPTPlaceableDetail.sceneChanged(entry, node) then
                 table.insert(changes.metadata, {entry = entry, node = node})
             end
         end
@@ -5254,9 +5255,8 @@ function ModPlaceableToolkit:collectUnsavedPreviewChanges(runtimeKeyFilter)
     for _, entry in ipairs(entries) do
         local node = entry.isPreplaced and entry.sceneNode or nil
         if node ~= nil and node ~= 0 and entityExists(node) and not string.isNilOrWhitespace(entry.uniqueId) then
-            local values = MPTPlaceableMetadata.readPreplacedUserAttributes(node, entry)
-            if MPTPlaceableMetadata.valuesDifferFromEntry(entry, values) then
-                table.insert(changes.metadata, {entry = entry, node = node, values = values})
+            if MPTPlaceableDetail.sceneChanged(entry, node) then
+                table.insert(changes.metadata, {entry = entry, node = node})
             end
         end
     end
