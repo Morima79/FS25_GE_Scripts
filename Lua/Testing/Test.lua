@@ -3617,6 +3617,47 @@ function MPTTest:testFenceActionAfterAutosort(toolkitClass, scenario, saveAll)
         assertTrue(rightEnd ~= nil and leftSeries ~= nil, "Could not identify the two fixture sections")
         if scenario == "attributes" then
             return checkFencePreviewReuse(toolkit, entry)
+        elseif scenario == "coordinates" then
+            local writes = 0
+            local function fields()
+                local group = {}
+                for _, key in ipairs({"vector", "x", "y", "z"}) do
+                    group[key] = {setValue = function(field, value)
+                        field.value = value
+                        writes = writes + 1
+                    end}
+                end
+                return group
+            end
+            local ui = MPTUI.new(toolkit)
+            ui.activeToolbarTab = "fence"
+            ui.pointFields, ui.gateEndFields = fields(), fields()
+            ui:updateFenceCoordinates(rightEnd.node)
+            assertEqual(ui.pointFields.vector.value, rightEnd.position, "Wrong model position")
+            local initialWrites = writes
+            for _ = 1, 100 do ui:updateFenceCoordinates(rightEnd.node) end
+            assertEqual(writes, initialWrites, "Unchanged selection rewrote coordinate fields")
+            local original = rightEnd.position
+            rightEnd.position = "-12.345678901 42.000 0"
+            ui:updateFenceCoordinates(rightEnd.node)
+            assertEqual(ui.pointFields.x.value, "-12.345678901", "Lost precision")
+            assertEqual(ui.pointFields.y.value, "42.000", "Lost trailing zeros")
+            assertEqual(ui.pointFields.z.value, "0", "Missing zero")
+            rightEnd.position = original
+            ui:updateFenceCoordinates(nil)
+            assertEqual(ui.pointFields.vector.value, "", "Stale coordinates after deselection")
+            assertEqual(ui.gateEndFields.vector.value, "", "Unexpected gate end")
+            ui.toolkit = {
+                getToolkitSelectionTarget = function() return "stall", nil, nil, 2 end,
+                placeablesByRuntimeKey = {stall = {
+                    husbandryFenceSegments = {[2] = {start = "1 2 3", ["end"] = "1 2 7.351"}},
+                    husbandryFenceControlPoints = {{position = "1 2 7.350"}}
+                }}
+            }
+            ui:updateFenceCoordinates(rightEnd.node)
+            assertEqual(ui.pointFields.vector.value, "1 2 3", "Gate start missing")
+            assertEqual(ui.gateEndFields.vector.value, "1 2 7.351", "Gate end replaced by adjacent panel")
+            return
         elseif scenario == "panel" then
             local endpoint = MPTFencePreview.findControlPointBySegmentSides(points, 3, nil)
             toolkit:selectScenegraphNodeFromUI(endpoint.node)
@@ -8754,6 +8795,9 @@ function MPTTest:start()
     end)
     self:run("Explicit section update discards tilt and scale before sampling points", function()
         return self:testFenceActionAfterAutosort(toolkitClass, "tiltedSeries")
+    end)
+    self:run("Fence coordinates preserve precision and skip unchanged UI writes", function()
+        return self:testFenceActionAfterAutosort(toolkitClass, "coordinates")
     end)
     self:run("Panel refresh preserves the adopted endpoint translation", function()
         return self:testFenceActionAfterAutosort(toolkitClass, "panel")

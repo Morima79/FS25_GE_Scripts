@@ -758,6 +758,7 @@ function MPTUI:onPlaceableChanged()
             and self.toolkit.previewNodesByRuntimeKey[self.selectedRuntimeKey]
             or nil
     end
+    self:updateFenceCoordinates(selectedNode)
     local attributeNode = nil
     if entry ~= nil then
         if entry.isPreplaced then
@@ -839,14 +840,12 @@ local function setCoordinateValues(fields, position)
     position = position or ""
     if fields.position == position then return end
     local x, y, z = position:match("^%s*(%S+)%s+(%S+)%s+(%S+)%s*$")
-    fields.vector:setValue(position)
-    fields.x:setValue(x or "")
-    fields.y:setValue(y or "")
-    fields.z:setValue(z or "")
+    fields.values = {vector = position, x = x or "", y = y or "", z = z or ""}
+    for key, value in pairs(fields.values) do fields[key]:setValue(value) end
     fields.position = position
 end
 
--- Resolve the current model once per selection or replacement of the point list.
+-- Cache only the selection keys, so a model replacement cannot leave stale point references.
 -- Never infer XML coordinates from a terrain-projected node or its local transform.
 function MPTUI:updateFenceCoordinates(node)
     if self.activeToolbarTab ~= "fence" or self.pointFields == nil then return end
@@ -865,39 +864,35 @@ function MPTUI:updateFenceCoordinates(node)
         end
     end
     local entry = selection.key and self.toolkit.placeablesByRuntimeKey[selection.key]
-    local points
-    if entry then
-        if selection.auxiliary or (selection.gate and entry.hasHusbandryFence) then
-            points = entry.husbandryFenceControlPoints
-        else
-            points = entry.fenceControlPoints
-        end
+    local point, gate
+    if entry and selection.gate then
+        -- A shared post may be offset from the actual gate end by a millimetre.
+        local segments = entry.isFence and entry.fenceSegments or entry.husbandryFenceSegments
+        gate = segments and segments[selection.gate]
+    elseif entry then
+        local points = selection.auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
+        point = points and points[selection.index]
     end
-    if selection.points ~= points then
-        selection.points = points
-        selection.first, selection.last = nil, nil
-        if points and selection.gate then
-            local first = MPTFencePreview.findControlPointBySegmentSides(points, nil, selection.gate)
-            if first and first.gateSegmentIndex == selection.gate then
-                selection.first, selection.last = first, points[first.gatePartnerPointIndex]
-            end
-        elseif points then
-            selection.first = points[selection.index]
-        end
-    end
-    setCoordinateValues(self.pointFields, selection.first and selection.first.position)
-    setCoordinateValues(self.gateEndFields, selection.last and selection.last.position)
+    setCoordinateValues(self.pointFields, gate and gate.start or point and point.position)
+    setCoordinateValues(self.gateEndFields, gate and gate["end"])
 end
 
 local function createCoordinateFields(parent, title)
-    UILabel.new(parent, title, false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, -1, 24, BorderDirection.TOP, 6)
+    UILabel.new(parent, title, false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 24, BorderDirection.TOP, 6)
     local fields = {}
     for _, key in ipairs({"vector", "x", "y", "z"}) do
         local row = UIColumnLayoutSizer.new()
         UIPanel.new(parent, row, -1, -1, -1, 25, BorderDirection.BOTTOM, 2)
         local label = key == "vector" and "XYZ" or key:upper()
         UILabel.new(row, label, false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, 32, -1, BorderDirection.RIGHT, 3)
-        fields[key] = UITextArea.new(row, "", TextAlignment.LEFT, true, false, -1, -1, 150, -1, BorderDirection.NONE, 0, 1)
+        -- GE disables selection in native read-only fields. Keep the text selectable
+        -- and restore any edit immediately without ever writing to the point model.
+        local field = UITextArea.new(row, "", TextAlignment.LEFT, false, false, -1, -1, 150, -1, BorderDirection.NONE, 0, 1)
+        fields[key] = field
+        field:setOnChangeCallback(function()
+            local value = fields.values and fields.values[key] or ""
+            if field:getValue() ~= value then field:setValue(value) end
+        end)
     end
     return fields
 end
@@ -917,6 +912,9 @@ function MPTUI:setToolbarTab(tabKey, persist)
     end
     if self.toolkit.settings ~= nil then
         self.toolkit.settings.toolbarTab = normalizedTab
+    end
+    if persist and self.pointFields then
+        self:updateFenceCoordinates(getNumSelected() == 1 and getSelection(0) or nil)
     end
     if persist and self.toolkit.saveSettings ~= nil then
         self.toolkit:saveSettings()
