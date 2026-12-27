@@ -1973,6 +1973,7 @@ function ModPlaceableToolkit:updateSelectionFromScenegraph()
 
     local selectionCount = getNumSelected()
     local node = selectionCount == 1 and getSelection(0) or nil
+    if self.ui.updateFenceCoordinates then self.ui:updateFenceCoordinates(node) end
     local pending = self.pendingScenegraphSelection
     if pending ~= nil then
         local hasDifferentSelection = selectionCount > 1

@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Added:** The Fence tab shows copyable model coordinates for a point or both gate ends, as XYZ or individual values.
 - **Fixed:** Rejecting a direct stall fence transform preserves the rotated section and its gate width.
 - **Fixed:** Refreshing a rotated fence endpoint preserves its new position when joining fences.
 - **Fixed:** Saving an unchanged temporary fence opening closes it and selects the joint without writing XML.
@@ -22,6 +23,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Added:** Im Reiter Fence lassen sich Modellkoordinaten von Zaunpunkten und beiden Gate-Enden einzeln oder als XYZ-Wert kopieren.
 - **Fixed:** Das Zurücksetzen direkter Stallzaun-Eingaben erhält den gedrehten Abschnitt und seine Gatebreite.
 - **Fixed:** Beim Verbinden von Zäunen bleibt der verschobene Endpunkt auch nach der Aktualisierung der GE-Attribute an seiner neuen Position.
 - **Fixed:** Beide Speicherwege schliessen eine unveränderte temporäre Zaunöffnung und wählen den Verbindungspunkt ohne XML-Schreibzugriff aus.

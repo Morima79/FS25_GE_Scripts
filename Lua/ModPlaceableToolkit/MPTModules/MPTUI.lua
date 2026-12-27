@@ -835,6 +835,73 @@ function MPTUI:updateOptionalBooleanControls(entry, node)
     )
 end
 
+local function setCoordinateValues(fields, position)
+    position = position or ""
+    if fields.position == position then return end
+    local x, y, z = position:match("^%s*(%S+)%s+(%S+)%s+(%S+)%s*$")
+    fields.vector:setValue(position)
+    fields.x:setValue(x or "")
+    fields.y:setValue(y or "")
+    fields.z:setValue(z or "")
+    fields.position = position
+end
+
+-- Resolve the current model once per selection or replacement of the point list.
+-- Never infer XML coordinates from a terrain-projected node or its local transform.
+function MPTUI:updateFenceCoordinates(node)
+    if self.activeToolbarTab ~= "fence" or self.pointFields == nil then return end
+    local selection = self.coordinateSelection
+    if selection == nil or selection.node ~= node then
+        selection = {node = node}
+        self.coordinateSelection = selection
+        if node ~= nil and node ~= 0 and entityExists(node) then
+            local key, pointKey, index, gate = self.toolkit:getToolkitSelectionTarget(node)
+            if index or gate then
+                selection.key = key
+                selection.index = tonumber(index)
+                selection.gate = tonumber(gate)
+                selection.auxiliary = pointKey and MPTPreviewManager.isHusbandryFenceRuntimeKey(pointKey)
+            end
+        end
+    end
+    local entry = selection.key and self.toolkit.placeablesByRuntimeKey[selection.key]
+    local points
+    if entry then
+        if selection.auxiliary or (selection.gate and entry.hasHusbandryFence) then
+            points = entry.husbandryFenceControlPoints
+        else
+            points = entry.fenceControlPoints
+        end
+    end
+    if selection.points ~= points then
+        selection.points = points
+        selection.first, selection.last = nil, nil
+        if points and selection.gate then
+            local first = MPTFencePreview.findControlPointBySegmentSides(points, nil, selection.gate)
+            if first and first.gateSegmentIndex == selection.gate then
+                selection.first, selection.last = first, points[first.gatePartnerPointIndex]
+            end
+        elseif points then
+            selection.first = points[selection.index]
+        end
+    end
+    setCoordinateValues(self.pointFields, selection.first and selection.first.position)
+    setCoordinateValues(self.gateEndFields, selection.last and selection.last.position)
+end
+
+local function createCoordinateFields(parent, title)
+    UILabel.new(parent, title, false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, -1, 24, BorderDirection.TOP, 6)
+    local fields = {}
+    for _, key in ipairs({"vector", "x", "y", "z"}) do
+        local row = UIColumnLayoutSizer.new()
+        UIPanel.new(parent, row, -1, -1, -1, 25, BorderDirection.BOTTOM, 2)
+        local label = key == "vector" and "XYZ" or key:upper()
+        UILabel.new(row, label, false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, 32, -1, BorderDirection.RIGHT, 3)
+        fields[key] = UITextArea.new(row, "", TextAlignment.LEFT, true, false, -1, -1, 150, -1, BorderDirection.NONE, 0, 1)
+    end
+    return fields
+end
+
 function MPTUI:setToolbarTab(tabKey, persist)
     local normalizedTab = MPTUI.normalizeToolbarTab(tabKey)
     self.activeToolbarTab = normalizedTab
@@ -1002,6 +1069,9 @@ function MPTUI:buildWindow()
             spacingBefore = MPTUI.DELETE_BUTTON_TOP_SPACING
         }
     }, BorderDirection.NONE)
+
+    self.pointFields = createCoordinateFields(fenceTab, "Model position / gate start")
+    self.gateEndFields = createCoordinateFields(fenceTab, "Gate end")
 
     local advancedTab = createToolbarTab("advanced")
     local attributeGroup = UIRowLayoutSizer.new()
