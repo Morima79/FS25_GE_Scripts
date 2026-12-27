@@ -539,7 +539,7 @@ end
 function MPTXmlTransaction.rollback(backupFilename, targetFilename, message, restoredSuffix)
     local restored, restoreError = MPTXmlTransaction.restoreBackup(backupFilename, targetFilename)
     if not restored then
-        return false, string.format("%s; rollback failed: %s", tostring(message), tostring(restoreError))
+        return false, string.format("%s; rollback failed: %s; backup: %s", tostring(message), tostring(restoreError), tostring(backupFilename))
     end
     return false, tostring(message) .. (restoredSuffix or "; the original map XML was restored")
 end

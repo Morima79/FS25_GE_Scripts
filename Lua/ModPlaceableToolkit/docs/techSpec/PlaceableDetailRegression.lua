@@ -317,6 +317,17 @@ test("one production operation verifies multiple fields and preserves unrelated 
     equal(files[filename][secondKey .. "#position"], "001 2 3.000")
 end)
 
+test("failed restore identifies the surviving backup", function()
+    local draft = fixture()
+    local originalCopy = copyFile
+    copyFile = function() return false end
+    failAt = "verify"
+    local ok, reason = savePatch(draft.entry, {{field = "displayName", value = "Test"}})
+    copyFile = originalCopy
+    assert(not ok and reason:find("rollback failed") and reason:find(backupFilename, 1, true), reason)
+    assert(files[backupFilename])
+end)
+
 test("production identity guard checks source and preplaced flag after backup", function()
     for _, field in ipairs({"#filename", "#modName", "#isPreplaced"}) do
         local draft = fixture()
