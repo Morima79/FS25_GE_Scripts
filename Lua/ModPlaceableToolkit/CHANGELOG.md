@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** Confirming a fence start position in the GIANTS Editor or clicking Save after the automatic preview now applies the move only once.
 - **Fixed:** The release check no longer counts Lua documentation examples and their XML test doubles as toolkit functions or callers.
 - **Fixed:** Moving or rotating a barn now preserves the original gate lengths in its fence, including joints where the next panel starts slightly beyond the gate.
 - **Fixed:** Automatic fence previews now detect movement of either boundary in the same frame that opens a section.
@@ -15,6 +16,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Fixed:** Nach der automatischen Vorschau wird die Verschiebung eines Zaunanfangs beim Bestätigen mit Enter oder beim direkten Speichern nur einmal übernommen.
 - **Fixed:** Die Release-Prüfung zählt Lua-Beispiele aus der Dokumentation und ihre XML-Testobjekte nicht mehr als Toolkit-Funktionen oder Aufrufstellen.
 - **Fixed:** Beim Verschieben oder Drehen eines Stalls bleiben die ursprünglichen Gatelängen erhalten, auch wenn das anschliessende Panel leicht versetzt beginnt.
 - **Fixed:** Die automatische Zaunvorschau erkennt jetzt auch das Verschieben des Start- oder Endpunkts im selben Frame wie das Öffnen des Abschnitts.

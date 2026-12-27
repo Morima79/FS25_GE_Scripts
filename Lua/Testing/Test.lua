@@ -3611,6 +3611,34 @@ function MPTTest:testFenceActionAfterAutosort(toolkitClass, scenario, saveAll)
         assertTrue(rightEnd ~= nil and leftSeries ~= nil, "Could not identify the two fixture sections")
         if scenario == "attributes" then
             return checkFencePreviewReuse(toolkit, entry)
+        elseif scenario == "start" then
+            local point = MPTFencePreview.findControlPointBySegmentSides(points, nil, 2)
+            toolkit:selectScenegraphNodeFromUI(point.node)
+            toolkit.ui = {
+                refreshFenceNodeReferences = function() end,
+                selectFromScenegraph = function() return true end
+            }
+            toolkit:updateFencePreviewAfterTransform()
+            setTranslation(point.node, 0, 0, 1)
+            for _ = 1, 7 do toolkit:updateFencePreviewAfterTransform() end
+            local pending = toolkit.pendingScenegraphSelection
+            assertTrue(pending ~= nil and pending.node == point.node and pending.frames == 1,
+                "Reanchored start leaves a stale GE input until the next frame")
+            toolkit:updateSelectionFromScenegraph()
+            assertEqual(toolkit.pendingScenegraphSelection, nil, "Point refresh was deferred")
+            assertTrue(math.abs(getWorldTranslation(point.node) - 1) < 0.001, "Wrong preview start")
+            toolkit.ui = nil
+            if saveAll then
+                assertTrue(toolkit:syncAllFromUI(), tostring(toolkit.lastUIStatus))
+            else
+                assertTrue(toolkit:saveSelectedChangesFromUI(), tostring(toolkit.lastUIStatus))
+            end
+            local state, reloaded = MPTPlaceablesCache.load(filename, {})
+            assertTrue(reloaded, "Failed to reload moved start")
+            local segments = state.placeablesByRuntimeKey["placeable:0"].fenceSegments
+            assertTrue(math.abs(M79Utils.parseVec3(segments[1].start) - 1) < 0.001, "Wrong saved start")
+            assertEqual(M79Utils.parseVec3(segments[1]["end"]), 8, "Moving the start displaced the joint")
+            return
         elseif scenario == "series" then
             checkSeriesSelection(toolkit, entry)
             toolkit:selectScenegraphNodeFromUI(leftSeries.node)
@@ -8592,7 +8620,7 @@ function MPTTest:start()
     self:run("Section selection distinguishes visible overlap from an exact edit target", function()
         return self:testFenceActionAfterAutosort(toolkitClass, "series")
     end)
-    for _, scenario in ipairs({"joint", "endpoint"}) do
+    for _, scenario in ipairs({"joint", "endpoint", "start"}) do
         for _, saveAll in ipairs({false, true}) do
             self:run("Fence selection after sorting: " .. scenario .. (saveAll and " (all)" or " (selected)"), function()
                 return self:testFenceActionAfterAutosort(toolkitClass, scenario, saveAll)

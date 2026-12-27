@@ -1852,14 +1852,18 @@ function ModPlaceableToolkit:selectScenegraphNodeFromUI(node, refreshAttributePa
     return true
 end
 
-function ModPlaceableToolkit:queueScenegraphNodeSelection(node)
+function ModPlaceableToolkit:queueScenegraphNodeSelection(node, frames)
     if node == nil or node == 0 or not entityExists(node) then
         self:setUIError("Scenegraph selection failed: node is not available")
         return false
     end
 
-    self.pendingScenegraphSelection = {node = node, frames = 2}
+    self.pendingScenegraphSelection = {node = node, frames = frames or 2}
     return true
+end
+
+local function getFencePositionSnapshot(node)
+    return string.format("%.6f %.6f %.6f", getTranslation(node))
 end
 
 local function getFenceTransformSnapshot(node)
@@ -1869,12 +1873,11 @@ local function getFenceTransformSnapshot(node)
         or M79Utils.toBool(getUserAttribute(node, "mptFenceSeries"))
         or M79Utils.toBool(getUserAttribute(node, "mptFencePreview"))
     if not isFenceElement then return nil end
-    local x, y, z = getTranslation(node)
     local rx, ry, rz = getRotation(node)
     local sx, sy, sz = getScale(node)
     return string.format(
-        "%.6f %.6f %.6f|%.6f %.6f %.6f|%.6f %.6f %.6f",
-        x, y, z, rx, ry, rz, sx, sy, sz
+        "%s|%.6f %.6f %.6f|%.6f %.6f %.6f",
+        getFencePositionSnapshot(node), rx, ry, rz, sx, sy, sz
     )
 end
 
@@ -3311,6 +3314,7 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
         end
         options.movedPoints = filteredMovedPoints
     end
+    local editedPosition = self.autoFenceTransformUpdating and selectedPoint and getFencePositionSnapshot(selectedNode)
     local editedTransform = self.autoFenceTransformUpdating and getFenceTransformSnapshot(selectedNode) or nil
     local wholeFenceMove, wholeFenceMoveError = prepareFenceTransform(entry, wrapper, isAuxiliary)
     local selectedTransformWasReset = editedTransform ~= nil and editedTransform ~= getFenceTransformSnapshot(selectedNode)
@@ -3362,8 +3366,11 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     if self.ui ~= nil then self.ui:refreshFenceNodeReferences(entry, isAuxiliary) end
     if self.autoFenceTransformUpdating then
         if entityExists(selectedNode) then
-            -- Keep active GE fields bound unless the toolkit corrected the entered transform.
-            if selectedTransformWasReset or getNumSelected() ~= 1 or getSelection(0) ~= selectedNode then
+            -- Reanchoring can change point coordinates after prepareFenceTransform.
+            -- Refresh in this draw tick before GE commits the old field again on Enter or blur.
+            if editedPosition and editedPosition ~= getFencePositionSnapshot(selectedNode) then
+                self:queueScenegraphNodeSelection(selectedNode, 1)
+            elseif selectedTransformWasReset or getNumSelected() ~= 1 or getSelection(0) ~= selectedNode then
                 self:queueScenegraphNodeSelection(selectedNode)
             end
         else
