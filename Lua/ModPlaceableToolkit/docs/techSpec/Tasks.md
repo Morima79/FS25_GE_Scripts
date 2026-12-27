@@ -6,13 +6,9 @@ Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen 
 
 ## Priorität 1 – Bereinigung und technische Nacharbeit
 
-### Benutzerattribute der Zaunvorschau bereinigen
+### Benutzerattribute der Zaunvorschau prüfen
 
-- [ ] `mptFenceSeriesKey` auf Fencepoints beibehalten, bis die Auswahlwiederherstellung nicht mehr darauf zugreift; erst danach auf `fenceSeries_###` begrenzen.
-- [ ] `mptFenceExpectedScale` getrennt prüfen: Gates lesen den Wert, Serien-Roots werden aktuell fest auf `1 1 1` zurückgesetzt.
-- [ ] `mptFenceOriginalLocalTranslation` und `mptFenceOriginalLocalRotation` erst nach Prüfung des Auxiliary-/Stallzaun-Pfads begrenzen; dort werden sie aktuell gelesen.
-- [ ] Identitäts-, Segmentseiten-, XML-Ausgangs-, Gate- und Konfliktschutzattribute unverändert beibehalten.
-- [ ] Nach der Bereinigung Auswahl, automatische Vorschau, Snap, Öffnen/Schliessen, beide Speicherpfade, Doppel-Gates, Reload und vollständigen Smoke-Test prüfen.
+- [ ] Die offenen manuellen GE-Fälle aus [T89](ManualTestChecklist.md#t89--benutzerattribute-der-zaunvorschau) abschliessen. Die Bereinigung und die automatisierten Regressionstests sind umgesetzt.
 
 ### Modellkoordinaten für Fencepoints
 

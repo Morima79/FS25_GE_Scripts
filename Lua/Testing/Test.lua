@@ -3441,7 +3441,126 @@ function MPTTest:testFenceGateInsertion(toolkit)
     if not ok then error(err, 0) end
 end
 
-function MPTTest:testFenceActionAfterAutosort(toolkitClass)
+local function checkFenceAttributes(points, legacy)
+    assertTrue(#points > 0 and #points.series > 0, "Missing fence topology")
+    for _, series in ipairs(points.series) do
+        assertTrue(series.key ~= nil, "Missing series key")
+        assertEqual(getUserAttribute(series.node, "mptFenceSeriesKey"), series.key, "Wrong series key")
+        if not legacy then
+            assertEqual(getUserAttribute(series.node, "mptFenceExpectedScale"), nil, "Series stores a gate scale")
+        end
+    end
+    for _, point in ipairs(points) do
+        local series = points.segmentSeries[point.beforeSegmentIndex or point.afterSegmentIndex]
+        assertEqual(point.seriesNode, series.node, "Point lost its series node")
+        assertEqual(point.seriesIndex, series.index, "Point lost its series index")
+        assertEqual(point.seriesKey, nil, "Point copied a series key")
+        if not legacy then
+            assertEqual(getUserAttribute(point.node, "mptFenceSeriesKey"), nil, "Point stores a series key")
+        end
+    end
+end
+
+local function checkFenceGateScale(entry)
+    local _, gate = MPTFencePreview.resolveGateSelection(entry.fenceControlPoints, 3)
+    assertTrue(gate ~= nil, "Missing complete gate_003")
+    local expected = getUserAttribute(gate, "mptFenceExpectedScale")
+    assertEqual(expected, M79Utils.fmtPos(getScale(gate)), "Gate scale was not captured")
+    setScale(gate, 2, 3, 4)
+    assertEqual(MPTFencePreview.resetGateTilts(entry, false), 1, "Gate scale was not corrected")
+    assertEqual(M79Utils.fmtPos(getScale(gate)), expected, "Gate scale reset used the wrong baseline")
+end
+
+local function checkFencePreviewReuse(toolkit, entry)
+    local wrapper = toolkit.previewNodesByRuntimeKey[entry.runtimeKey]
+    assertEqual(getUserAttribute(wrapper, "mptFenceOriginalLocalTranslation"), nil, "Normal fence stores local position")
+    assertEqual(getUserAttribute(wrapper, "mptFenceOriginalLocalRotation"), nil, "Normal fence stores local rotation")
+    checkFenceAttributes(entry.fenceControlPoints)
+    checkFenceGateScale(entry)
+    toolkit:refreshPreviewNodeIndex()
+    local points = entry.fenceControlPoints
+    checkFenceAttributes(points)
+    local series = points.segmentSeries[1]
+    local key = series.key
+    setUserAttribute(points[1].node, "mptFenceSeriesKey", UserAttributeType.STRING, "stale")
+    setUserAttribute(series.node, "mptFenceExpectedScale", UserAttributeType.STRING, "2 2 2")
+    toolkit:refreshPreviewNodeIndex()
+    checkFenceAttributes(entry.fenceControlPoints, true)
+    assertEqual(entry.fenceControlPoints.segmentSeries[1].key, key, "Legacy point key changed the section")
+    setScale(series.node, 2, 2, 2)
+    MPTFencePreview.sanitizeSeriesTransforms(entry, false)
+    assertEqual(M79Utils.fmtPos(getScale(series.node)), "1.000 1.000 1.000", "Legacy scale affected the series reset")
+    clearSelection()
+    local rebuilt, reason = MPTFencePreview.rebuildFromModel(entry, wrapper, entry.resolvedXmlFilename,
+        entry.resolvedDefinition, {rebuildControlPoints = true})
+    assertTrue(rebuilt, tostring(reason))
+    checkFenceAttributes(entry.fenceControlPoints)
+    checkFenceGateScale(entry)
+    assertEqual(#MPTFencePreview.getPendingXmlPoints(entry, false), 0, "Rebuild generated an XML change")
+
+    local _, oldGate = MPTFencePreview.resolveGateSelection(entry.fenceControlPoints, 3)
+    addSelection(wrapper)
+    addSelection(oldGate)
+    assertEqual(getNumSelected(), 2, "Could not set up mixed selection")
+    local refreshed, refreshError = MPTFencePreview.rebuildFromModel(entry, wrapper, entry.resolvedXmlFilename,
+        entry.resolvedDefinition)
+    assertTrue(refreshed, tostring(refreshError))
+    assertEqual(getNumSelected(), 1, "Gate rebuild left a stale selection or cleared unrelated nodes")
+    assertEqual(getSelection(0), wrapper, "Gate rebuild lost the selected wrapper")
+    clearSelection()
+
+    local _, gate = MPTFencePreview.resolveGateSelection(entry.fenceControlPoints, 3)
+    local updates = 0
+    toolkit.ui = {
+        refreshFenceNodeReferences = function() updates = updates + 1 end,
+        selectFromScenegraph = function() return true end
+    }
+    toolkit:selectScenegraphNodeFromUI(gate)
+    toolkit:updateFencePreviewAfterTransform()
+    setScale(gate, 2, 1, 1)
+    toolkit:updateFencePreviewAfterTransform()
+    for _ = 1, 5 do toolkit:updateFencePreviewAfterTransform() end
+    assertEqual(updates, 0, "Automatic refresh ran before six stable frames")
+    toolkit:updateFencePreviewAfterTransform()
+    assertEqual(updates, 1, "Automatic preview refresh did not run exactly once")
+    local _, current = MPTFencePreview.resolveGateSelection(entry.fenceControlPoints, 3)
+    assertEqual(getSelection(0), current, "Automatic refresh lost the complete gate")
+    local point = MPTFencePreview.findControlPointBySegmentSides(entry.fenceControlPoints, 1, nil)
+    M79Utils.selectAndRefresh(point.node)
+    toolkit:updateSelectionFromScenegraph()
+    assertEqual(getSelection(0), point.node, "Deferred gate refresh overrode the user selection")
+    assertEqual(toolkit.pendingScenegraphSelection, nil, "Stale selection is still queued")
+    toolkit.ui = nil
+    assertTrue(toolkit:updateSelectedFencePreviewFromUI(), tostring(toolkit.lastUIStatus))
+    assertEqual(#MPTFencePreview.getPendingXmlPoints(entry, false), 0, "Scale correction generated an XML change")
+end
+
+local function checkSeriesSelection(toolkit, entry)
+    local points = entry.fenceControlPoints
+    local selected = points.segmentSeries[2]
+    local other = points.segmentSeries[1]
+    local function restore(candidates, visible, editable)
+        toolkit:selectScenegraphNodeFromUI(selected.node)
+        points.series = candidates
+        local saved, result = toolkit:saveUnsavedPreviewChanges({movedScenePointCount = 0})
+        assertTrue(saved, tostring(result))
+        local target = result.fenceEditTarget
+        assertEqual(target and target.series, editable, "Wrong edit target after section overlap")
+        if visible then
+            assertEqual(getSelection(0), visible.node, "Wrong visible section after overlap")
+        else
+            assertEqual(getSelection(0), selected.node, "Ambiguous overlap selected a different section")
+        end
+    end
+    local original = points.series
+    local expanded = {index = other.index, node = other.node, segmentIndices = {2, 3, 4}}
+    restore({expanded}, expanded, nil)
+    restore({{node = other.node, segmentIndices = {2}}, {node = selected.node, segmentIndices = {3}}}, nil, nil)
+    restore({other}, nil, nil)
+    restore(original, selected, selected)
+end
+
+function MPTTest:testFenceActionAfterAutosort(toolkitClass, scenario, saveAll)
     if MPTPreviewManager.getTemporaryRoot() ~= nil then
         return skip("A temporary preview root already exists; preserving the current previews")
     end
@@ -3468,6 +3587,12 @@ function MPTTest:testFenceActionAfterAutosort(toolkitClass)
             setXMLString(xmlId, segment .. "#start", M79Utils.fmtPos(startX, 68, -200))
             setXMLString(xmlId, segment .. "#end", M79Utils.fmtPos(startX + 8, 68, -200))
         end
+        if scenario then
+            local third = root .. "(2)"
+            setXMLString(xmlId, third .. "#id", scenario == "attributes" and "GATE_4m" or "SEGMENT")
+            setXMLString(xmlId, third .. "#start", "8 68 -200")
+            setXMLString(xmlId, third .. "#end", "12 68 -200")
+        end
         assertTrue(saveXMLFile(xmlId) ~= false, "Could not save reordered action fixture")
         MPTXmlTransaction.closeXml(xmlId)
         xmlId = nil
@@ -3484,6 +3609,41 @@ function MPTTest:testFenceActionAfterAutosort(toolkitClass)
         local rightEnd = MPTFencePreview.findControlPointBySegmentSides(points, 1, nil)
         local leftSeries = points.segmentSeries[2]
         assertTrue(rightEnd ~= nil and leftSeries ~= nil, "Could not identify the two fixture sections")
+        if scenario == "attributes" then
+            return checkFencePreviewReuse(toolkit, entry)
+        elseif scenario == "series" then
+            checkSeriesSelection(toolkit, entry)
+            toolkit:selectScenegraphNodeFromUI(leftSeries.node)
+            local x, y, z = getWorldTranslation(leftSeries.node)
+            setWorldTranslation(leftSeries.node, x + 0.25, y, z)
+            assertTrue(toolkit:saveSelectedChangesFromUI(), tostring(toolkit.lastUIStatus))
+            local saved = toolkit.placeablesByUniqueId[entry.uniqueId]
+            local section = saved.fenceControlPoints.segmentSeries[1]
+            assertEqual(section, saved.fenceControlPoints.segmentSeries[2], "Sorted section split")
+            assertEqual(getSelection(0), section.node, "Selected section changed after sorting")
+            assertTrue(math.abs(M79Utils.parseVec3(saved.fenceSegments[1].start) - 0.25) < 0.01,
+                "Selected section was not saved")
+            return
+        elseif scenario then
+            local joint = scenario == "joint"
+            local before, after = joint and 2 or 1, joint and 3 or nil
+            local selected = MPTFencePreview.findControlPointBySegmentSides(points, before, after)
+            toolkit:selectScenegraphNodeFromUI(selected.node, true)
+            local px, py, pz = getWorldTranslation(selected.node)
+            setWorldTranslation(selected.node, px + 0.25, py, pz)
+            if not saveAll then
+                assertTrue(toolkit:saveSelectedChangesFromUI(), tostring(toolkit.lastUIStatus))
+            else
+                assertTrue(toolkit:syncAllFromUI(), tostring(toolkit.lastUIStatus))
+            end
+            local saved = toolkit.placeablesByUniqueId[entry.uniqueId]
+            local expected = MPTFencePreview.findControlPointBySegmentSides(saved.fenceControlPoints,
+                joint and 1 or 3, joint and 2 or nil)
+            assertTrue(expected ~= nil and getNumSelected() == 1, "Missing selection after sorting")
+            assertEqual(getSelection(0), expected.node, "Sorting changed the selected segment sides")
+            assertTrue(math.abs(getWorldTranslation(expected.node) - px - 0.25) < 0.01, "Selected point lost its move")
+            return
+        end
         toolkit:selectScenegraphNodeFromUI(leftSeries.node)
         local x, y, z = getWorldTranslation(rightEnd.node)
         setWorldTranslation(rightEnd.node, x + 0.25, y, z)
@@ -3563,6 +3723,7 @@ local function saveIndexedMerge(toolkit)
     local other = MPTFencePreview.findControlPointBySegmentSides(otherPoints, nil, 1)
     local ox, oy, oz = getWorldTranslation(other.node)
     setWorldTranslation(other.node, ox - 0.35, oy, oz)
+    toolkit:selectScenegraphNodeFromUI(boundary.node, true)
     local refresh, calls = toolkit.refreshPreviewNodeIndex, 0
     local iterate, scans = MPTPreviewManager.iteratePreviewNodes, 0
     local remove = MPTPreviewManager.deletePreviewNodesByRuntimeKeys
@@ -3583,6 +3744,12 @@ local function saveIndexedMerge(toolkit)
     MPTPreviewManager.iteratePreviewNodes = iterate
     MPTPreviewManager.deletePreviewNodesByRuntimeKeys = remove
     assertTrue(ok and saved, tostring(ok and toolkit.lastUIStatus or saved))
+    local retained = toolkit.placeablesByUniqueId.mptRetainedFence
+    local joint = MPTFencePreview.findControlPointBySegmentSides(retained.fenceControlPoints, 1, 2)
+    assertTrue(joint ~= nil and getNumSelected() == 1, "Missing prepended joint selection")
+    assertEqual(getSelection(0), joint.node, "Merge did not select the retained joint")
+    assertEqual(MPTPreviewManager.getPreviewAttribute(joint.node, "runtimeKey"), retained.runtimeKey,
+        "Merge kept the source runtime key")
     assertEqual(scans, 1, "Two merges should delete four previews in a single scan")
     assertEqual(calls, 1, "Merge should reindex surviving previews once")
     assertTrue(toolkit.previewNodesByUniqueId.mptMergedSource == nil, "Removed preview still indexed")
@@ -3597,7 +3764,62 @@ local function saveIndexedMerge(toolkit)
     end
 end
 
-function MPTTest:testInsertFenceSectionAfterMerge(toolkitClass)
+local function saveGateMovement(toolkit, filename, sourceId, gateIndex, dx, targetId, expectedIndex, count, saveAll, direct)
+    local entry = toolkit.placeablesByUniqueId[sourceId]
+    local _, gate = MPTFencePreview.resolveGateSelection(entry.fenceControlPoints, gateIndex)
+    assertTrue(gate ~= nil, "Missing source gate")
+    toolkit:selectScenegraphNodeFromUI(gate)
+    local x, y, z = getWorldTranslation(gate)
+    setWorldTranslation(gate, x + dx, y, z)
+    local adoptionSelectionCount
+    local adopt = toolkit.adoptMovedFencePoints
+    if direct then
+        -- Observe the interval before the XML transaction restores the final gate.
+        toolkit.adoptMovedFencePoints = function(self, changes)
+            local ok, result = adopt(self, changes)
+            adoptionSelectionCount = getNumSelected()
+            return ok, result
+        end
+    elseif sourceId == targetId then
+        -- T85 stages the panel change before saving the rebuilt gate.
+        assertTrue(toolkit:updateSelectedFencePreviewFromUI(), tostring(toolkit.lastUIStatus))
+        local _, staged = MPTFencePreview.resolveGateSelection(entry.fenceControlPoints, gateIndex)
+        assertTrue(staged ~= nil and getNumSelected() == 1, "Missing gate after preview update")
+        assertEqual(getSelection(0), staged, "Preview update lost the complete gate")
+    end
+    if saveAll then
+        assertTrue(toolkit:syncAllFromUI(), tostring(toolkit.lastUIStatus))
+    else
+        assertTrue(toolkit:saveSelectedChangesFromUI(), tostring(toolkit.lastUIStatus))
+    end
+    if direct then
+        toolkit.adoptMovedFencePoints = adopt
+        assertEqual(adoptionSelectionCount, 0, "Deleted gate remained selected during direct save")
+    end
+    local state, loaded = MPTPlaceablesCache.load(filename, {})
+    assertTrue(loaded, "Could not reload gate fixture")
+    if sourceId ~= targetId then
+        assertEqual(state.placeablesByUniqueId[sourceId], nil, "Merged gate source still exists")
+    end
+    local segments = state.placeablesByUniqueId[targetId].fenceSegments
+    assertEqual(#segments, count, "Wrong segment count after moving gate")
+    local segment = segments[expectedIndex]
+    assertEqual(segment.id, "GATE_2m", "Missing gate at the expected XML index")
+    local width = M79Utils.parseVec3(segment["end"]) - M79Utils.parseVec3(segment.start)
+    assertTrue(math.abs(width - 2) < 0.001, "Gate width changed")
+    local retained = toolkit.placeablesByUniqueId[targetId]
+    local points = retained.fenceControlPoints
+    assertEqual(#points.series, 1, "Gate movement split the fence")
+    local _, rebuilt = MPTFencePreview.resolveGateSelection(points, expectedIndex)
+    assertTrue(rebuilt ~= nil and getNumSelected() == 1, "Missing rebuilt gate selection")
+    assertEqual(getSelection(0), rebuilt, "Selection did not follow the complete gate")
+    assertEqual(MPTPreviewManager.getPreviewAttribute(rebuilt, "runtimeKey"), retained.runtimeKey,
+        "Gate selection kept the wrong runtime key")
+    assertEqual(getUserAttribute(rebuilt, "mptFenceExpectedScale"), M79Utils.fmtPos(getScale(rebuilt)),
+        "Rebuilt gate lost its scale reference")
+end
+
+function MPTTest:testInsertFenceSectionAfterMerge(toolkitClass, gateScenario, saveAll)
     if MPTPreviewManager.getTemporaryRoot() ~= nil then
         return skip("A temporary preview root already exists; preserving the current previews")
     end
@@ -3610,7 +3832,9 @@ function MPTTest:testInsertFenceSectionAfterMerge(toolkitClass)
     local originalSpawn = MPTPlaceableCreator.getTerrainSpawnPosition
     local ok, err = pcall(function()
         MPTPlaceableCreator.getTerrainSpawnPosition = function() return 70, 68, -200 end
-        for _, scenario in ipairs({"internal", "ambiguous", "index", "source", "retained", "competing", "reversed"}) do
+        local scenarios = gateScenario and {gateScenario} or
+            {"internal", "ambiguous", "index", "source", "retained", "competing", "reversed"}
+        for _, scenario in ipairs(scenarios) do
             local selectedSource = scenario == "source"
             local competing = scenario == "competing" or scenario == "reversed"
             local filename = directory .. scenario .. ".xml"
@@ -3620,7 +3844,14 @@ function MPTTest:testInsertFenceSectionAfterMerge(toolkitClass)
                 {uid = "mptRetainedFence", z = -200, x = {10, 18, 26}}
             }
             local internal = scenario == "internal" or scenario == "ambiguous"
-            if internal then
+            if scenario == "collapse" or scenario == "direct" then
+                fixtures = {{uid = "mptDoubleGate", z = -200, x = {0, 2, 4, 6, 14}, gates = {[1] = true, [3] = true}}}
+            elseif scenario == "append" then
+                fixtures = {
+                    {uid = "mptGateTarget", z = -200, x = {0, 8, 16}},
+                    {uid = "mptGateSource", z = -200, x = {16.8, 18.8}, gates = {true}}
+                }
+            elseif internal then
                 fixtures = {{uid = "mptInternalFence", z = -200,
                     x = scenario == "ambiguous" and {-10, -0.6, 8, 16} or {-10, -0.6, 8}}}
             elseif scenario == "index" then
@@ -3642,7 +3873,8 @@ function MPTTest:testInsertFenceSectionAfterMerge(toolkitClass)
                 local root = M79Utils.getFenceSegmentRoot(key, false)
                 for segmentIndex = 1, #fixture.x - 1 do
                     local key = string.format("%s(%d)", root, segmentIndex - 1)
-                    setXMLString(xmlId, key .. "#id", "SEGMENT")
+                    local gate = fixture.gates and fixture.gates[segmentIndex]
+                    setXMLString(xmlId, key .. "#id", gate and "GATE_2m" or "SEGMENT")
                     local startX, startZ = fixture.x[segmentIndex], fixture.z
                     if internal and segmentIndex > 1 then
                         startX = 0
@@ -3666,7 +3898,13 @@ function MPTTest:testInsertFenceSectionAfterMerge(toolkitClass)
                 assertTrue(loaded, tostring(loadError))
             end
 
-            if internal then
+            if scenario == "collapse" or scenario == "direct" then
+                local direct = scenario == "direct"
+                saveGateMovement(toolkit, filename, "mptDoubleGate", 3, -2, "mptDoubleGate", 2, 3, saveAll, direct)
+                saveGateMovement(toolkit, filename, "mptDoubleGate", 2, 2, "mptDoubleGate", 3, 4, saveAll, direct)
+            elseif scenario == "append" then
+                saveGateMovement(toolkit, filename, "mptGateSource", 1, -0.6, "mptGateTarget", 3, 3, saveAll)
+            elseif internal then
                 saveInternalFenceJoin(toolkit, filename, scenario == "ambiguous")
             elseif scenario == "index" then
                 saveIndexedMerge(toolkit)
@@ -6333,6 +6571,7 @@ function MPTTest:testFenceGateSaveSelection(toolkitClass)
             }
         end
         context.loadPlaceablesCache = function(self)
+            clearSelection()
             delete(selectedGateNode)
             local rebuiltGateNode = createTransformGroup("gate_002")
             link(wrapper, rebuiltGateNode)
@@ -6963,13 +7202,20 @@ function MPTTest:testFenceControlPointModelContinuation(toolkitClass)
     local invalidResetX, invalidResetY, invalidResetZ = getTranslation(wrapper)
     assertTrue(invalidChainMove == nil and tostring(invalidChainError):find("segment coordinates", 1, true) ~= nil, "Invalid fence chain accepted a complete movement")
     assertEqual(M79Utils.fmtPos(invalidResetX, invalidResetY, invalidResetZ), "20.000 0.000 30.000", "Blocked complete fence movement was not restored")
-    setRotation(wrapper, 0.15, anchor.rotationY + 0.3, -0.2)
-    local husbandryMove, husbandryMoveError = prepareAndReadFenceMove(wrapper, true, true)
+    local stallWrapper = createTransformGroup("MPT_StallFenceMoveTest")
+    setTranslation(stallWrapper, 20, 0, 30)
+    setRotation(stallWrapper, 0, anchor.rotationY, 0)
+    local initialMove, initialError = prepareAndReadFenceMove(stallWrapper, true, true)
+    assertTrue(initialMove == nil and initialError == nil, "Unchanged stall fence reported a movement")
+    setTranslation(stallWrapper, 24, 2, 28)
+    setRotation(stallWrapper, 0.15, anchor.rotationY + 0.3, -0.2)
+    local husbandryMove, husbandryMoveError = prepareAndReadFenceMove(stallWrapper, true, true)
     assertTrue(husbandryMove == nil and husbandryMoveError == nil, "Husbandry preview transform was not reset automatically")
-    local husbandryX, husbandryY, husbandryZ = getTranslation(wrapper)
-    local husbandryRx, husbandryRy, husbandryRz = getRotation(wrapper)
+    local husbandryX, husbandryY, husbandryZ = getTranslation(stallWrapper)
+    local husbandryRx, husbandryRy, husbandryRz = getRotation(stallWrapper)
     assertEqual(M79Utils.fmtPos(husbandryX, husbandryY, husbandryZ), "20.000 0.000 30.000", "Husbandry preview translation was not restored")
     assertTrue(math.abs(husbandryRx) < 0.001 and math.abs(husbandryRy - anchor.rotationY) < 0.001 and math.abs(husbandryRz) < 0.001, "Husbandry preview rotation was not restored")
+    delete(stallWrapper)
     local preciseHusbandryWrapper = createTransformGroup("MPT_PreciseHusbandryReset")
     setTranslation(preciseHusbandryWrapper, 20.123456789, 0, 30.987654321)
     setRotation(preciseHusbandryWrapper, 0, 0.123456789, 0)
@@ -7332,6 +7578,103 @@ function MPTTest:testFenceOverlapOutlines()
         {start = "3 0.009 0", ["end"] = "1 0.009 0"}
     }, {first, second})
     assertEqual(emittedLines, 8, "A reversed overlap within the vertical tolerance was pruned")
+end
+
+function MPTTest:testTemporaryFenceSnap(toolkitClass, mode, gap)
+    if MPTPreviewManager.getTemporaryRoot() ~= nil then
+        return skip("A temporary preview root already exists; preserving the current previews")
+    end
+    local design = "data/placeables/brandless/fences/EU/fence02/fence02.xml"
+    if not fileExists(gamePath .. design) then return skip("Base-game fence fixture is unavailable") end
+    local directory = getAppDataPath() .. "mpt_snap_" .. getDate("%Y%m%d_%H%M%S") .. "_" .. math.random(1000, 9999) .. "/"
+    local filename = directory .. "placeables.xml"
+    local previous = getNumSelected() == 1 and getSelection(0) or nil
+    createFolder(directory)
+    local xmlId
+    local ok, err = pcall(function()
+        local key = "placeables.placeable(0)"
+        xmlId = createXMLFile("mptSnap", filename, "placeables")
+        assertTrue(xmlId ~= nil and xmlId ~= 0, "Could not create closed fence")
+        setXMLString(xmlId, key .. "#filename", "$" .. design)
+        setXMLString(xmlId, key .. "#uniqueId", "mptSnap")
+        setXMLString(xmlId, key .. "#position", "0 -151 0")
+        setXMLString(xmlId, key .. "#rotation", "0 0 0")
+        local corners = {"100 60 -400", "108 60 -400", "108 60 -392", "100 60 -392"}
+        for i, corner in ipairs(corners) do
+            local segment = M79Utils.getFenceSegmentRoot(key, false) .. "(" .. (i - 1) .. ")"
+            setXMLString(xmlId, segment .. "#id", "SEGMENT")
+            setXMLString(xmlId, segment .. "#start", corner)
+            setXMLString(xmlId, segment .. "#end", corners[i % 4 + 1])
+        end
+        assertTrue(saveXMLFile(xmlId) ~= false, "Could not save closed fence")
+        MPTXmlTransaction.closeXml(xmlId)
+        xmlId = nil
+        local toolkit = toolkitClass.newHeadless()
+        toolkit.settings.placeablesConfigFilename = filename
+        toolkit.settings.backupFolder = directory
+        toolkit.uiErrorPrinter = printWarning
+        assertTrue(toolkit:loadPlaceablesCache(), "Closed fence could not be loaded")
+        local entry = toolkit.placeablesByUniqueId.mptSnap
+        assertTrue(toolkit:recreateModPlaceableNodeFromConfig(entry), "Closed preview missing")
+        local joint = MPTFencePreview.findControlPointBySegmentSides(entry.fenceControlPoints, 4, 1)
+        toolkit:selectScenegraphNodeFromUI(joint.node)
+        assertTrue(toolkit:openSelectedFenceSeriesAtPointFromUI(), tostring(toolkit.lastUIStatus))
+        assertEqual(#entry.fenceControlPoints, 5, "Temporary opening missing")
+        local automatic = mode == "autoEnd" or mode == "autoStart"
+        local startSide = mode == "all" or mode == "autoStart"
+        local boundary = entry.fenceControlPoints[startSide and 1 or 5]
+        if startSide then toolkit:selectScenegraphNodeFromUI(boundary.node) end
+        assertEqual(getSelection(0), boundary.node, "Unexpected opening selection")
+        local x, y, z = getWorldTranslation(boundary.node)
+        if gap > 0 then setWorldTranslation(boundary.node, x + gap, y + 0.35, z) end
+        if automatic then
+            -- No draw tick between opening the section and moving the boundary.
+            local updates = 0
+            toolkit.ui = {
+                refreshEntry = function() end,
+                selectFromScenegraph = function() return true end,
+                refreshFenceNodeReferences = function() updates = updates + 1 end
+            }
+            toolkit:updateFencePreviewAfterTransform()
+            for _ = 1, 5 do toolkit:updateFencePreviewAfterTransform() end
+            assertEqual(updates, 0, "Opening bypassed the six stable frames")
+            toolkit:updateFencePreviewAfterTransform()
+            assertEqual(updates, gap > 0 and 1 or 0, "Unexpected automatic update count")
+            for _ = 1, 8 do toolkit:updateFencePreviewAfterTransform() end
+            assertEqual(updates, gap > 0 and 1 or 0, "Repeated automatic update")
+            toolkit.ui = nil
+        elseif mode == "preview" then
+            assertTrue(toolkit:updateSelectedFencePreviewFromUI(), tostring(toolkit.lastUIStatus))
+        elseif mode == "all" then
+            assertTrue(toolkit:syncAllFromUI(), tostring(toolkit.lastUIStatus))
+        else
+            assertTrue(toolkit:saveSelectedChangesFromUI(), tostring(toolkit.lastUIStatus))
+        end
+        local saved = toolkit.placeablesByUniqueId.mptSnap
+        local points = saved.fenceControlPoints
+        local snapped = gap > 0 and gap <= 0.5
+        assertEqual(#points, snapped and 4 or 5, "Unexpected point count after snap")
+        assertEqual(points.series[1].closed, snapped, "Wrong section topology")
+        local pending = automatic and gap > 0.5
+        assertEqual(#MPTFencePreview.getPendingXmlPoints(saved, false), pending and 1 or 0, "Unexpected pending XML edit")
+        if snapped then
+            assertTrue(saved.fenceOpenedSeriesBreaks == nil, "Temporary opening survived snap")
+            local restored = MPTFencePreview.findControlPointBySegmentSides(points, 4, 1)
+            assertTrue(restored ~= nil and restored.kind == "joint", "Missing restored joint")
+            assertEqual(getSelection(0), restored.node, "Selection did not follow the joint")
+        end
+        local state, loaded = MPTPlaceablesCache.load(filename, {})
+        assertTrue(loaded, "Cannot reload snap fixture")
+        local segments = state.placeablesByUniqueId.mptSnap.fenceSegments
+        local endX = M79Utils.parseVec3(segments[4]["end"])
+        assertTrue(math.abs(endX - (not automatic and gap > 0.5 and 100 + gap or 100)) < 0.001, "Unexpected XML endpoint")
+    end)
+    MPTXmlTransaction.closeXml(xmlId)
+    clearSelection()
+    MPTPreviewManager.clearTemporaryRoot()
+    if previous ~= nil and entityExists(previous) then addSelection(previous) end
+    deleteTestFolder(directory)
+    if not ok then error(err, 0) end
 end
 
 function MPTTest:testClosedFenceSeriesOpening()
@@ -7967,8 +8310,10 @@ function MPTTest:testHusbandryFenceReanchor()
     local ok, err = pcall(function()
         local wrapper = MPTFencePreview.create(toolkit, entry, fenceXml, definition, options)
         assertTrue(wrapper ~= nil, "Could not create the embedded stall-fence preview")
+        checkFenceAttributes(entry.husbandryFenceControlPoints)
         local oldLocalPosition = getUserAttribute(wrapper, "mptFenceOriginalLocalTranslation")
         local oldLocalRotation = getUserAttribute(wrapper, "mptFenceOriginalLocalRotation")
+        assertTrue(oldLocalPosition ~= nil and oldLocalRotation ~= nil, "Missing initial stall-fence references")
         local point = MPTFencePreview.findControlPointBySegmentSides(entry.husbandryFenceControlPoints, nil, 1)
         assertTrue(point ~= nil and point.editable, "Fence start is not editable in the fixture")
         options.movedPoints = {{point = point, observedPosition = "10.200 0.000 20.150"}}
@@ -8170,9 +8515,29 @@ function MPTTest:start()
     self:run("Phase 2 temporary preview lifecycle", function()
         return self:testTemporaryPreviewLifecycle(toolkit)
     end)
+    self:run("Fence attributes survive reindexing, legacy nodes and gate rebuilds", function()
+        return self:testFenceActionAfterAutosort(toolkitClass, "attributes")
+    end)
+    self:run("Section selection distinguishes visible overlap from an exact edit target", function()
+        return self:testFenceActionAfterAutosort(toolkitClass, "series")
+    end)
+    for _, scenario in ipairs({"joint", "endpoint"}) do
+        for _, saveAll in ipairs({false, true}) do
+            self:run("Fence selection after sorting: " .. scenario .. (saveAll and " (all)" or " (selected)"), function()
+                return self:testFenceActionAfterAutosort(toolkitClass, scenario, saveAll)
+            end)
+        end
+    end
     self:run("A section edit keeps its target through automatic XML sorting", function()
         return self:testFenceActionAfterAutosort(toolkitClass)
     end)
+    for _, scenario in ipairs({"direct", "collapse", "append"}) do
+        for _, saveAll in ipairs({false, true}) do
+            self:run("Complete gate selection after " .. scenario .. (saveAll and " (all)" or " (selected)"), function()
+                return self:testInsertFenceSectionAfterMerge(toolkitClass, scenario, saveAll)
+            end)
+        end
+    end
     self:run("Internal joins, competing merges, preview indexing and insertion survive Save All", function()
         return self:testInsertFenceSectionAfterMerge(toolkitClass)
     end)
@@ -8227,6 +8592,14 @@ function MPTTest:start()
     self:run("Closed fence sections open into two temporary boundary points", function()
         return self:testClosedFenceSeriesOpening()
     end)
+    for _, case in ipairs({
+        {"selected", 0}, {"selected", 0.49}, {"all", 0.49}, {"preview", 0.5}, {"selected", 0.51},
+        {"autoEnd", 0}, {"autoEnd", 0.49}, {"autoStart", 0.49}, {"autoEnd", 0.51}
+    }) do
+        self:run("Temporary fence opening: " .. case[1] .. " at " .. case[2] .. " m", function()
+            return self:testTemporaryFenceSnap(toolkitClass, case[1], case[2])
+        end)
+    end
     self:run("Fence overlap outlines preserve tolerance and order", function()
         return self:testFenceOverlapOutlines()
     end)

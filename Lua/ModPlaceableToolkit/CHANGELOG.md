@@ -6,7 +6,17 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** Automatic fence previews now detect movement of either boundary in the same frame that opens a section.
+- **Fixed:** Snapping a temporarily opened fence back to its original joint now restores one selected joint even when no XML coordinates change.
+- **Fixed:** Fence geometry rebuilds deselect obsolete gates before deletion so GIANTS Editor cannot keep a deleted gate selected during a direct save. Other selected nodes are preserved.
+- **Changed:** New fence previews store section keys only on section roots, expected scale only on gates and local transform references only on embedded husbandry fences. Existing previews remain usable until rebuilt.
+
 ### Deutsch
+
+- **Fixed:** Die automatische Zaunvorschau erkennt jetzt auch das Verschieben des Start- oder Endpunkts im selben Frame wie das Öffnen des Abschnitts.
+- **Fixed:** Wenn ein vorübergehend geöffneter Zaun am ursprünglichen Verbindungspunkt einrastet, zeigt die Vorschau wieder einen einzigen ausgewählten Punkt. Das funktioniert auch ohne XML-Änderung.
+- **Fixed:** Vor dem Löschen eines Gates beim Geometrieaufbau hebt das Toolkit dessen Auswahl auf. So bleibt beim direkten Speichern keine gelöschte Gate-ID ausgewählt. Andere ausgewählte Knoten bleiben erhalten.
+- **Changed:** Neue Zaunvorschauen speichern Serienschlüssel nur an Serien-Roots, die Sollskalierung nur an Gates und lokale Transformreferenzen nur an Stallzaun-Wrappern. Bestehende Vorschauen bleiben bis zum Neuaufbau nutzbar.
 
 ## [v1.0.1] - 2026-12-20
 

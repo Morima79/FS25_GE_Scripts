@@ -513,7 +513,7 @@ local function captureWrapperTransform(wrapper, auxiliary)
         setUserAttribute(wrapper, "mptFenceOriginalScale", UserAttributeType.STRING, formatPreciseVector(sx, sy, sz))
         setUserAttribute(wrapper, "mptFenceOriginalYaw", UserAttributeType.FLOAT, getNodeYaw(wrapper))
     end
-    if isBlank(getUserAttribute(wrapper, "mptFenceOriginalLocalTranslation")) then
+    if auxiliary and isBlank(getUserAttribute(wrapper, "mptFenceOriginalLocalTranslation")) then
         captureWrapperLocalTransform(wrapper)
     end
     return true
@@ -1108,8 +1108,7 @@ local function buildControlPoints(segments, fenceData, runtimeKey, options)
             afterSegmentIndex = afterIndex,
             editable = editable == true,
             runtimeKey = runtimeKey,
-            seriesIndex = seriesEntry.index,
-            seriesKey = seriesEntry.key
+            seriesIndex = seriesEntry.index
         }
         table.insert(points, point)
         table.insert(seriesEntry.points, point)
@@ -1734,7 +1733,7 @@ function MPTFencePreview.findSeriesJoinCandidate(points, point, tolerance)
     return candidate, nil
 end
 
-local function resolveMovedSeriesJoins(points, movedPoints, tolerance, allowedPoints, ambiguousPoints)
+local function resolveMovedSeriesJoins(points, movedPoints, tolerance, allowedPoints, ambiguousPoints, joinedLinks)
     tolerance = tonumber(tolerance) or SERIES_JOIN_TOLERANCE
     if tolerance <= 0 then return {}, 0, 0 end
 
@@ -1777,6 +1776,10 @@ local function resolveMovedSeriesJoins(points, movedPoints, tolerance, allowedPo
                         elseif movedByPoint[startPoint] then
                             snappedPositions[startPoint] = currentPositions[endPoint]
                         end
+                        if joinedLinks ~= nil then
+                            local key = getSeriesLinkKey(endPoint.beforeSegmentIndex, startPoint.afterSegmentIndex)
+                            if key ~= nil then joinedLinks[key] = true end
+                        end
                         joinedCount = joinedCount + 1
                     end
                 else
@@ -1794,7 +1797,7 @@ end
 
 MPTFencePreview.resolveMovedSeriesJoins = resolveMovedSeriesJoins
 
-function MPTFencePreview.preparePendingSeriesJoins(entry, auxiliary, pendingPoints, ambiguousPoints)
+function MPTFencePreview.preparePendingSeriesJoins(entry, auxiliary, pendingPoints, ambiguousPoints, joinedLinks)
     if entry == nil or auxiliary then return 0, 0 end
     local points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
     local segments = auxiliary and entry.husbandryFenceSegments or entry.fenceSegments
@@ -1819,7 +1822,8 @@ function MPTFencePreview.preparePendingSeriesJoins(entry, auxiliary, pendingPoin
         movedPoints,
         SERIES_JOIN_TOLERANCE,
         allowedPoints,
-        ambiguousPoints
+        ambiguousPoints,
+        joinedLinks
     )
     local appliedPositions = {}
     local translatedGateNodes = {}
@@ -2464,7 +2468,6 @@ local function positionFenceSeriesRoots(wrapper, topology, segments, fenceData, 
             setScale(seriesNode, 1, 1, 1)
             setUserAttribute(seriesNode, "mptFenceExpectedTranslation", UserAttributeType.STRING, formatPreciseVector(localX, localY, localZ))
             setUserAttribute(seriesNode, "mptFenceExpectedRotation", UserAttributeType.STRING, formatPreciseVector(0, localRotationY, 0))
-            setUserAttribute(seriesNode, "mptFenceExpectedScale", UserAttributeType.STRING, "1.000 1.000 1.000")
         end
     end
 end
@@ -2584,7 +2587,6 @@ local function createControlPointNodes(wrapper, points, segments, fenceData, def
         setUserAttribute(pointNode, "mptFencePointEditable", UserAttributeType.BOOLEAN, point.editable)
         setUserAttribute(pointNode, "mptFencePointIndex", UserAttributeType.INTEGER, point.index)
         setUserAttribute(pointNode, "mptFenceSeriesIndex", UserAttributeType.INTEGER, point.seriesIndex)
-        setUserAttribute(pointNode, "mptFenceSeriesKey", UserAttributeType.STRING, point.seriesKey)
         MPTPreviewManager.setPreviewAttribute(pointNode, "runtimeKey", point.runtimeKey)
         setUserAttribute(pointNode, "mptFenceOriginalPosition", UserAttributeType.STRING, point.position)
         setUserAttribute(pointNode, "mptFenceXmlPosition", UserAttributeType.STRING, point.xmlPosition)
@@ -2697,6 +2699,25 @@ local function resolveLocalTerrainHeight(terrainNode, x, z, fallbackY, anchor)
     return resolveTerrainHeight(terrainNode, worldX, worldZ, worldY) - anchor.y
 end
 
+-- GE 10.0.14 can retain a deleted gate ID. With multiple selections,
+-- removeSelection(gate) can remove a different node and leave the gate selected.
+local function deselectGateBeforeDelete(gate)
+    local count = getNumSelected()
+    for index = 0, count - 1 do
+        if getSelection(index) == gate then
+            local remaining = {}
+            for other = 0, count - 1 do
+                if other ~= index then table.insert(remaining, getSelection(other)) end
+            end
+            clearSelection()
+            for _, node in ipairs(remaining) do
+                if entityExists(node) then addSelection(node) end
+            end
+            return
+        end
+    end
+end
+
 local function rebuildGeometry(wrapper, segments, fenceData, definition, warnings, anchor, topology)
     local gateParents = {wrapper}
     for _, seriesEntry in ipairs(topology ~= nil and topology.series or {}) do
@@ -2716,6 +2737,7 @@ local function rebuildGeometry(wrapper, segments, fenceData, definition, warning
                         setWorldRotation(gateChild, worldRx, worldRy, worldRz)
                     end
                 end
+                deselectGateBeforeDelete(child)
                 delete(child)
             end
         end
@@ -3747,11 +3769,13 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
     -- that is used again during save. This makes the snap visible immediately
     -- without writing XML and keeps unrelated existing gaps untouched.
     local ambiguousPoints = {}
+    options.joinedLinks = options.openedSeriesBreaks ~= nil and {} or nil
     local previewJoinedCount = MPTFencePreview.preparePendingSeriesJoins(
         entry,
         options.auxiliary,
         previewJoinPoints,
-        ambiguousPoints
+        ambiguousPoints,
+        options.joinedLinks
     )
     local placeableJoinCount = 0
     if not options.deferPlaceableJoins then
@@ -3954,7 +3978,6 @@ function MPTFencePreview.restoreControlPoints(entry, wrapper, auxiliary)
                 gateRecoveryBoundary = M79Utils.toBool(getUserAttribute(node, "mptFenceGateRecoveryBoundary")),
                 runtimeKey = MPTPreviewManager.getPreviewAttribute(node, "runtimeKey"),
                 seriesIndex = getUserAttribute(node, "mptFenceSeriesIndex"),
-                seriesKey = getUserAttribute(node, "mptFenceSeriesKey"),
                 node = node
             }
             local seriesEntry = seriesByIndex[points[pointIndex].seriesIndex]

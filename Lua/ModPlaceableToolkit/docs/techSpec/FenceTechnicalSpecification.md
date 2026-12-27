@@ -192,6 +192,7 @@ Beim Speichern gelten folgende Regeln:
 
 - Nur eine tatsächlich verschobene der beiden getrennten Segmentseiten wird geschrieben.
 - Liegen `end` und `start` horizontal innerhalb der 0,5-m-Verbindungstoleranz, zeigt bereits die automatische Vorschau das exakte Einschnappen. Beim Speichern entsteht wieder ein gemeinsamer Joint; dies gilt auch für Start und Ende derselben offenen Serie.
+- Rastet eine verschobene Seite eindeutig am ursprünglichen Gegenpunkt ein und bleiben keine XML-Punktänderungen am Zaun übrig, schliesst die Vorschau die betroffene Öffnung sofort. Die Auswahl folgt dem Joint. Ohne Bewegung bleibt die temporäre Öffnung erhalten.
 - Liegen die beiden Seiten nach der Bewegung ausserhalb der horizontalen Verbindungstoleranz, erzeugt der anschliessende Speicher-Neuaufbau einen offenen Zaunabschnitt mit genau einem Start- und einem Endpunkt.
 - Segment-IDs, XML-Indizes, unbekannte XML-Daten und alle unbeteiligten Segmentseiten bleiben unverändert.
 - Backup, Konfliktschutz, begrenzte `movedPoints` und die Wiederherstellung der Auswahl in Scenegraph und Toolkit-Tree gelten unverändert.
@@ -218,15 +219,21 @@ Eine weiterhin angebotene Ganzzaunbewegung des übergeordneten Fence-Roots darf 
 
 Die Preview-Geometrie wird aus den fachlichen Segmentseiten aufgebaut und auf die aktuelle Terrainhöhe projiziert. Segmentrahmen, Pole und Debug-Umrandungen verwenden die projizierten Zwischenpunkte; die XML-Koordinaten bleiben bis zum Speichern unverändert. Nach einer übernommenen Translation oder Y-Rotation des Stall-Parents werden zusätzlich alle Nicht-Gate-Kontrollpunkt-Nodes erneut auf Terrainhöhe gesetzt und ihre Scenegraph-Ausgangspositionen aktualisiert. Das gespeicherte XML verwendet weiterhin das Delta zur visuellen Ausgangsposition. Horizontale Segmente bis zur Nullsegmentgrenze werden nicht als belastbare Richtung verwendet.
 
+Beim Öffnen einer geschlossenen Serie erfasst das Toolkit die lokalen Transformationen beider neuen Randpunkte vor der Auswahl. Beim ersten Vorschauzyklus vergleicht es den ausgewählten Punkt mit diesem Ausgangszustand. So erkennt es auch eine Verschiebung im selben Frame. Danach verwirft es beide Ausgangswerte.
+
 Nach einer Scenegraph-Transformation wartet die automatische Aktualisierung sechs stabile Frames. Erst danach werden serienlokale Punkte in Modellkoordinaten zurückgerechnet, Gate- und Transformregeln geprüft, ein möglicher Snap angewendet und die Geometrie neu aufgebaut. Damit reagiert die Vorschau nicht auf jeden Zwischenzustand des GE-Gizmos.
 
 ## Interner Preview-Zustand
 
 Fencepoints, Serien-Roots und Gates tragen interne `mptFence*`-Benutzerattribute für XML-Zuordnung, Segmentseite, Ausgangskoordinaten, Gatepartner, Serienidentität und Konfliktschutz.
 
-- `mptFenceSeriesKey` wird gegenwärtig auch auf Fencepoints von der Auswahlwiederherstellung gelesen und darf erst nach einer entsprechenden Auswahlrefaktorierung entfernt werden.
-- `mptFenceExpectedScale` schützt Gate-Skalierung. Der Serien-Reset verwendet aktuell dagegen fest `1 1 1`.
-- `mptFenceOriginalLocalTranslation` und `mptFenceOriginalLocalRotation` werden im Auxiliary-/Husbandry-Pfad ausgewertet.
+- Nur Serien-Roots tragen `mptFenceSeriesKey`. Die Auswahl verwendet bei Punkten die Segmentseiten und bei Gates den Segmentindex. Eine eindeutige Teilüberlappung genügt zur Anzeige einer Serie. Ein Folgeeingriff setzt die vollständige Segmentmenge ohne entferntes Segment voraus.
+- Editierbare Gates speichern ihre Sollskalierung in `mptFenceExpectedScale`. Serien-Roots verwenden beim Aufbau und beim Zurücksetzen fest `1 1 1`.
+- Nur Stallzaun-Wrapper speichern `mptFenceOriginalLocalTranslation` und `mptFenceOriginalLocalRotation`. Beim Neuankern werden beide Referenzen relativ zum Stall erneuert. Die Weltreferenzen bleiben für beide Zaunarten erhalten.
+
+Beim Neuaufbau der Geometrie hängt das Toolkit die Kontrollpunkte vor dem Löschen des alten Gates um. Ist das Gate ausgewählt, setzt das Toolkit die GE-Auswahl vor dem Löschen auf die übrigen gültigen Knoten zurück. Nach dem Speichern erfolgt die Gate-Auswahl über den neu zugeordneten Segmentindex.
+
+Ältere Vorschauknoten dürfen zusätzliche Attribute bis zum regulären Neuaufbau behalten. Die erneute Indizierung ignoriert veraltete Punktschlüssel und die gespeicherte Skalierung von Serien-Roots.
 
 Diese Attribute sind Implementierungszustand und kein dauerhaftes Map-Datenmodell.
 

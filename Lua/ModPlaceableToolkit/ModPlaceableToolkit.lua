@@ -1884,17 +1884,18 @@ function ModPlaceableToolkit:updateFencePreviewAfterTransform()
     end
     local node = getNumSelected() == 1 and getSelection(0) or nil
     local snapshot = getFenceTransformSnapshot(node)
+    local opening = self.openedFenceTransformSnapshots
+    self.openedFenceTransformSnapshots = nil
     if snapshot == nil then
         self.autoFenceTransformNode = nil
         self.autoFenceTransformSnapshot = nil
         self.autoFenceTransformStableFrames = 0
         return
     end
-    if node ~= self.autoFenceTransformNode then
+    if node ~= self.autoFenceTransformNode or opening ~= nil then
         self.autoFenceTransformNode = node
-        self.autoFenceTransformSnapshot = snapshot
+        self.autoFenceTransformSnapshot = opening and opening[node] or snapshot
         self.autoFenceTransformStableFrames = 0
-        return
     end
     if snapshot ~= self.autoFenceTransformSnapshot then
         self.autoFenceTransformSnapshot = snapshot
@@ -3221,6 +3222,40 @@ local function prepareFenceTransform(entry, wrapper, auxiliary)
     return MPTFencePreview.getWholeFenceMove(entry, wrapper, auxiliary)
 end
 
+local function closeFenceBreaks(toolkit, entry, wrapper, fenceXml, definition, options, links)
+    local previous = entry.fenceOpenedSeriesBreaks
+    local remaining = {}
+    for key, enabled in pairs(previous) do
+        if not links[key] then remaining[key] = enabled end
+    end
+    options.openedSeriesBreaks = next(remaining) ~= nil and remaining or nil
+    local rebuilt, result = rebuildFencePreviewForEdit(toolkit, entry, wrapper, fenceXml, definition, options)
+    if not rebuilt then
+        options.openedSeriesBreaks = previous
+        pcall(MPTFencePreview.rebuildFromModel, entry, wrapper, fenceXml, definition, options)
+        return false, result
+    end
+    entry.fenceOpenedSeriesBreaks = options.openedSeriesBreaks
+    return true
+end
+
+-- A snap back to the original XML coordinates leaves no transaction to
+-- reconcile the topology. Only close links actually matched by the join pass.
+local function reconcileSnappedOpenings(toolkit, entry, wrapper, fenceXml, definition, options)
+    if options.joinedLinks == nil then return true end
+    for key in pairs(options.joinedLinks) do
+        if options.openedSeriesBreaks[key] then
+            if #MPTFencePreview.getPendingXmlPoints(entry, false) > 0 then return true end
+            local selection = captureFenceSaveSelection(toolkit)
+            local ok, reason = closeFenceBreaks(toolkit, entry, wrapper, fenceXml, definition, options, options.joinedLinks)
+            if toolkit.ui ~= nil then toolkit.ui:refreshEntry(entry, true) end
+            restoreFenceSaveSelection(toolkit, selection)
+            return ok, reason
+        end
+    end
+    return true
+end
+
 function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
     local selectedPoint = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint"))
@@ -3308,6 +3343,10 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
         ok, result, changedPointCount, previewJoinedCount, previewFilledSegmentCount, previewRemovedSegmentCount = MPTFencePreview.updateSelectedPoint(self, entry, wrapper, fenceXml, definition, options)
     else
         ok, result, changedPointCount, previewJoinedCount, previewFilledSegmentCount, previewRemovedSegmentCount = MPTFencePreview.adoptMovedPoints(self, entry, wrapper, fenceXml, definition, options)
+    end
+    if ok then
+        local closed, reason = reconcileSnappedOpenings(self, entry, wrapper, fenceXml, definition, options)
+        if not closed then ok, result = false, reason end
     end
     if not ok then
         self:setUIError("Fence preview update failed: " .. tostring(result))
@@ -3884,29 +3923,13 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
                 self:setUIError("Close fence section failed: " .. tostring(resolveError))
                 return false
             end
-            local previousBreaks = entry.fenceOpenedSeriesBreaks
-            local remainingBreaks = {}
-            for existingKey, enabled in pairs(previousBreaks or {}) do
-                if existingKey ~= seriesEntry.openedBreakKey then remainingBreaks[existingKey] = enabled end
-            end
-            entry.fenceOpenedSeriesBreaks = next(remainingBreaks) ~= nil and remainingBreaks or nil
-            rebuildOptions.openedSeriesBreaks = entry.fenceOpenedSeriesBreaks
             local endIndexText, startIndexText = seriesEntry.openedBreakKey:match("^(%d+):(%d+)$")
             local beforeSegmentIndex = tonumber(endIndexText)
             local afterSegmentIndex = tonumber(startIndexText)
-
-            local rebuilt, rebuildResult = rebuildFencePreviewForEdit(
-                self,
-                entry,
-                wrapper,
-                fenceXml,
-                definition,
-                rebuildOptions
+            local rebuilt, rebuildResult = closeFenceBreaks(
+                self, entry, wrapper, fenceXml, definition, rebuildOptions, {[seriesEntry.openedBreakKey] = true}
             )
             if not rebuilt then
-                entry.fenceOpenedSeriesBreaks = previousBreaks
-                rebuildOptions.openedSeriesBreaks = previousBreaks
-                pcall(MPTFencePreview.rebuildFromModel, entry, wrapper, fenceXml, definition, rebuildOptions)
                 self:setUIError("Close fence section failed: " .. tostring(rebuildResult))
                 return false
             end
@@ -4020,13 +4043,19 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
         return false
     end
 
+    -- Either new boundary can move before the first draw tick. Keep both
+    -- initial transforms for that tick only, before exposing the selection.
+    local opening = {}
     local openedEndPoint = nil
     for _, candidate in ipairs(entry.fenceControlPoints or {}) do
-        if candidate.beforeSegmentIndex == beforeSegmentIndex and candidate.afterSegmentIndex == nil then
-            openedEndPoint = candidate
-            break
+        local isEnd = candidate.beforeSegmentIndex == beforeSegmentIndex and candidate.afterSegmentIndex == nil
+        local isStart = candidate.afterSegmentIndex == afterSegmentIndex and candidate.beforeSegmentIndex == nil
+        if isEnd then openedEndPoint = candidate end
+        if (isEnd or isStart) and candidate.node ~= nil then
+            opening[candidate.node] = getFenceTransformSnapshot(candidate.node)
         end
     end
+    self.openedFenceTransformSnapshots = opening
     if self.ui ~= nil then
         self.ui.selectedRuntimeKey = entry.runtimeKey
         self.ui.selectedFencePointRuntimeKey = entry.runtimeKey
@@ -5213,6 +5242,8 @@ function ModPlaceableToolkit:adoptMovedFencePoints(changes)
         for _, warning in ipairs(warnings or {}) do
             printWarning(string.format("[MPT] %s (%s)", warning, tostring(fenceXml)))
         end
+        local closed, reason = reconcileSnappedOpenings(self, group.entry, wrapper, fenceXml, definition, options)
+        if not closed then return false, tostring(reason) end
         adoptedPointCount = adoptedPointCount + (changedPointCount or 0)
     end
     return true, adoptedPointCount
