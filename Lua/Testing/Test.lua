@@ -8790,6 +8790,31 @@ function MPTTest:start()
     self:run("T04 synthetic cache classification and validation", function()
         return self:testSyntheticCacheClassification()
     end)
+    self:run("Details compare raw preplaced flags and images with XML", function()
+        local node = createTransformGroup("MPTDetailComparison")
+        local ok, err = pcall(function()
+            local xml = {canBeDeletedOverwrite = false, displayName = "XML only"}
+            local entry = {isPreplaced = true, xmlMetadata = xml}
+            local function differs(key)
+                for _, def in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
+                    if key == def.field then return MPTPlaceableMetadata.nodeDiffers(entry, def, node) end
+                end
+                error(key)
+            end
+            assertTrue(differs("canBeDeletedOverwrite"), "Missing flag treated as false")
+            assertTrue(not differs("displayName"), "XML-only name compared to GE")
+            setUserAttribute(node, "canBeDeletedOverwrite", UserAttributeType.BOOLEAN, false)
+            assertTrue(not differs("canBeDeletedOverwrite"), "Matching false flagged")
+            xml.canBeDeletedOverwrite = true
+            assertTrue(differs("canBeDeletedOverwrite"), "False treated as true")
+            setUserAttribute(node, "customImageFilename", UserAttributeType.STRING, "icon.dds")
+            assertTrue(differs("customImageFilename"), "Node-only image ignored")
+            xml.customImageFilename = "icon.dds"
+            assertTrue(not differs("customImageFilename"), "Matching image flagged")
+        end)
+        delete(node)
+        if not ok then error(err) end
+    end)
     self:run("UI action errors update status and printError", function()
         return self:testUIErrorReporting(toolkit)
     end)

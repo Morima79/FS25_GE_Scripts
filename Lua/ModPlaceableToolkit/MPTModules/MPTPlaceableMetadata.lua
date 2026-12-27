@@ -376,6 +376,15 @@ function MPTPlaceableMetadata.writeXml(xmlFile, key, values)
     return changed
 end
 
+-- UI comparison only. Missing optional flags must not inherit the XML value.
+function MPTPlaceableMetadata.nodeDiffers(entry, definition, node)
+    local name = definition.userAttribute
+    if entry.isPreplaced then name = definition.officialUserAttribute end
+    if not name or not node then return false end
+    return canonicalXmlValue(definition, getUserAttribute(node, name))
+        ~= canonicalXmlValue(definition, getEntryRawValue(entry, definition))
+end
+
 function MPTPlaceableMetadata.fieldDiffersFromEntry(entry, field, value)
     local definition = getDefinition(field)
     return definition ~= nil and entryValueDiffers(entry, definition, value)

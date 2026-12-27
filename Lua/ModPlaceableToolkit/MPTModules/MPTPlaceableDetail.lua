@@ -342,6 +342,11 @@ function MPTPlaceableDetail.save(t, entry)
     local ready, reason = MPTPlaceableDetail.prepare(t, change, true)
     if not ready then return false, reason end
     if #change.metadataFields == 0 then
+        for _, def in ipairs(Metadata.DEFINITIONS) do
+            if draft.edits[def.field] and Metadata.nodeDiffers(entry, def, draft.node) then
+                return false, "XML unchanged. Check GE attribute: " .. def.field
+            end
+        end
         t.detailDrafts[entry.uniqueId] = nil
         return true
     end

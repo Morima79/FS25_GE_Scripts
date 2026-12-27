@@ -1021,9 +1021,16 @@ function MPTUI:refreshDetails()
     panel.title:setText(entry and (tostring(entry.sourceType) .. " / " .. M79Utils.getPlaceableDisplayName(entry)) or "Placeable details")
     panel.id:setText(entry and tostring(entry.uniqueId or "Missing unique ID") or "Select a placeable root")
     panel.status:setText(reason or (draft and "Unsaved metadata" or "No pending edits"))
+    local differs, imageDiffers = false, false
     panel.hint:setText(entry and entry.isPreplaced and "Booleans and image also affect the map" or "Only changed fields are saved")
     for _, def in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
         local key = def.field
+        local mismatch = node and MPTPlaceableMetadata.nodeDiffers(entry, def, node)
+        panel.labels[key]:setText(key .. (mismatch and " *" or ""))
+        if mismatch then
+            differs = true
+            if key == "customImageFilename" then imageDiffers = true end
+        end
         local control = panel[key]
         local value = data and (data.edits[key] or {}).value or nil
         if value == nil then value = data and data.controls[key] or "" end
@@ -1041,6 +1048,9 @@ function MPTUI:refreshDetails()
     panel.save:setEnabled(t.detailPending ~= nil or (node ~= nil and draft ~= nil))
     if entry and entry.xmlMetadata.customImageElementExists and panel.imagePath == "" then
         panel.hint:setText(draft and draft.edits.customImageFilename and "Image marked for removal" or "Empty image element")
+    end
+    if differs then
+        panel.hint:setText(imageDiffers and "* GE differs. Save image in XML for FS." or "* GE differs from XML. Check node.")
     end
     self.fillingDetails = false
 end
@@ -1085,7 +1095,7 @@ local function browseImage(ui)
 end
 
 local function buildDetails(ui, parent)
-    local p, t = {}, ui.toolkit
+    local p, t = {labels = {}}, ui.toolkit
     ui.detailPanel = p
     local function label(text)
         return UILabel.new(parent, text, false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 23, BorderDirection.BOTTOM, 2)
@@ -1093,7 +1103,7 @@ local function buildDetails(ui, parent)
     p.title, p.id, p.status, p.hint = label("Placeable details"), label(""), label(""), label("")
     for _, def in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
         local key = def.field
-        label(key)
+        p.labels[key] = label(key)
         if def.optionalUserAttribute then
             local choice = UIChoice.new(parent, choices, 0, -1, -1, -1, 27, BorderDirection.BOTTOM, 5)
             p[key] = choice
