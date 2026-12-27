@@ -369,4 +369,31 @@ test("no-op and retry of failed projection never write a second transaction", fu
     equal(toolkit.detailDrafts.shed, nil)
 end)
 
+test("image references are bounded and validated again after backup", function()
+    local entry = fixture().entry
+    local path = "D:/MyMap/Icons/Well.dds"
+    local roots = {{directory = "D:/MyMap", prefix = "$mapdir$/"}}
+    local function exists() return true end
+    for _, invalid in ipairs({"D:/MyMap2/a.dds", "D:/MyMap/../a.dds", "D:/MyMap/a.xml", "D:/MyMap/dir:alt.png"}) do
+        assert(not Form.imageReference(invalid, roots, exists))
+    end
+    equal(Form.imageReference(path, roots, exists), "$mapdir$/Icons/Well.dds")
+    local oldRoots, oldExists = Form.imageRoots, fileExists
+    Form.imageRoots = function() return roots end
+    fileExists = function(name)
+        if name == path then return counters.backups == 0 end
+        return oldExists(name)
+    end
+    toolkit.placeablesByUniqueId.shed = entry
+    local draft = Form.begin(toolkit, entry, 10)
+    draft.imageFile = path
+    Form.set(draft, "customImageFilename", "$mapdir$/Icons/Well.dds")
+    toolkit.detailDrafts.shed = draft
+    local saved, err = Form.save(toolkit, entry)
+    Form.imageRoots, fileExists = oldRoots, oldExists
+    assert(not saved and tostring(err):find("does not exist"), tostring(err))
+    equal(counters.backups, 1)
+    equal(counters.writes, 0)
+end)
+
 print(string.format("%d regression groups passed", count))

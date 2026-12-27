@@ -1068,38 +1068,19 @@ local function browseImage(ui)
     local entry = p.entry
     if not entry or not p.node then return end
     local snapshot = MPTPlaceableDetail.begin(t, entry, p.node)
-    local map = MPTPlaceableCreator.getMapModRoot(t)
-    if isBlank(map) then return t:setUIError("Cannot resolve map package") end
-    local roots = {{directory = map, prefix = "Map/"}}
-    if entry.sourceType == "mod" and not isBlank(entry.modName) and entry.modName:match("^[%w_]+$") then
-        local xml = XMLFile.load("mptDetailDependencies", M79Utils.joinPath(map, "modDesc.xml"))
-        if xml then
-            for _, key in xml:iterator("modDesc.dependencies.dependency") do
-                if xml:getString(key) == entry.modName then
-                    local folder = MPTPathResolver.resolveModRoot(entry.modName, t.settings)
-                    if not isBlank(folder) and fileExists(M79Utils.joinPath(folder, "modDesc.xml")) then
-                        table.insert(roots, {directory = folder, prefix = entry.modName .. "/"})
-                    end
-                    break
-                end
-            end
-            xml:delete()
-        end
-    end
-    local start = t.lastImageFolder
-    if not start or not folderExists(start) then start = map end
-    if not isBlank(p.imagePath) then
-        local resolved = MPTPathResolver.resolveFile(p.imagePath, t.settings)
-        if resolved and fileExists(resolved) then start = M79Utils.dirname(resolved) end
-    end
+    local roots = MPTPlaceableDetail.imageRoots(t, entry)
+    if not roots[1] then return t:setUIError("Cannot resolve map package") end
+    local start = MPTPlaceableDetail.imageStart(t, p.imagePath, roots[1].directory)
     local selected = openFileDialog(start, "DDS image|*.dds|PNG image|*.png")
     if isBlank(selected) then return end
     if editableRoot(ui, entry, snapshot) ~= snapshot.node then return t:setUIError("Image target changed") end
     local relative, err = MPTPlaceableDetail.imageReference(selected, roots, fileExists)
     if not relative then return t:setUIError(err) end
     t.lastImageFolder = M79Utils.dirname(selected)
-    -- Candidate package paths are not FS25 network filenames.
-    t:setUIStatus("Image checked: " .. relative .. " | New references pending FS25 validation")
+    editDetail(ui, "customImageFilename", relative)
+    local draft = t.detailDrafts[entry.uniqueId]
+    if draft then draft.imageFile = selected end
+    ui:refreshDetails()
 end
 
 local function buildDetails(ui, parent)

@@ -85,13 +85,58 @@ function MPTPlaceableDetail.imageReference(selected, roots, exists)
             directory = directory:gsub("/+$", "") .. "/"
             if path:sub(1, #directory):lower() == directory:lower() then
                 local relative = path:sub(#directory + 1)
-                if relative ~= "" then
+                if relative ~= "" and not relative:find("[:%$]") then
                     return root.prefix .. relative, nil
                 end
             end
         end
     end
     return nil, "Choose an image inside an approved asset root"
+end
+
+function MPTPlaceableDetail.imageRoots(t, entry)
+    local map = absolutePickerPath(MPTPlaceableCreator.getMapModRoot(t))
+    if not map or not fileExists(M79Utils.joinPath(map, "modDesc.xml")) then return {} end
+    local roots = {{directory = map, prefix = "$mapdir$/"}}
+    local name = entry.modName
+    local token = M79Utils.parseModDirFilename(entry.filename or "")
+    if entry.sourceType ~= "mod" or not name or not name:match("^[%a_][%w_]*$")
+        or (token and token ~= "" and token ~= name) then return roots end
+    local xml = XMLFile.load("mptDetailDependencies", M79Utils.joinPath(map, "modDesc.xml"))
+    if not xml then return roots end
+    local matches = 0
+    for _, key in xml:iterator("modDesc.dependencies.dependency") do
+        if xml:getString(key) == name then matches = matches + 1 end
+    end
+    xml:delete()
+    if matches ~= 1 then return roots end
+    local folder = absolutePickerPath(MPTPathResolver.resolveModRoot(name, t.settings))
+    if not folder or not fileExists(M79Utils.joinPath(folder, "modDesc.xml")) then return roots end
+    local source = MPTPathResolver.resolveFile(entry.filename, {
+        modName = name, modExtractFolder = t.settings.modExtractFolder
+    })
+    local prefix = M79Utils.ensureTrailingSlash(folder)
+    if not source or M79Utils.normalizeSlashes(source):sub(1, #prefix):lower() ~= prefix:lower() then return roots end
+    roots[#roots + 1] = {directory = folder, prefix = "$moddir$" .. name .. "/"}
+    return roots
+end
+
+function MPTPlaceableDetail.imageStart(t, path, map)
+    local resolved
+    if not string.isNilOrWhitespace(path) then
+        if path:sub(1, 1) == "$" or M79Utils.isAbsolutePath(path) then
+            resolved = MPTPathResolver.resolveFile(path, t.settings)
+        else
+            local a = M79Utils.joinPath(map, path)
+            local b = M79Utils.joinPath(M79Utils.dirname(t.settings.placeablesConfigFilename), path)
+            if fileExists(a) then
+                if a:lower() == b:lower() or not fileExists(b) then resolved = a end
+            elseif fileExists(b) then resolved = b end
+        end
+    end
+    if resolved and fileExists(resolved) then return M79Utils.dirname(resolved) end
+    if t.lastImageFolder and folderExists(t.lastImageFolder) then return t.lastImageFolder end
+    return map
 end
 
 local function sameTarget(t, entry, node, draft)
@@ -163,9 +208,11 @@ function MPTPlaceableDetail.fields(entry, draft, scene, detailOnly)
             local ok
             ok, value = decode(def, edit.value)
             if not ok then return nil, key .. ": " .. value end
-            if key == "customImageFilename" and value ~= nil then return nil, "Image reference pending FS25 validation" end
+            if key == "customImageFilename" and value ~= nil and not draft.imageFile then
+                return nil, "Choose an image using Browse image"
+            end
             local before = draft.scene and draft.scene[key]
-            local changedSinceOpen = draft.scene and before ~= current
+            local changedSinceOpen = draft.scene and (not entry.isPreplaced or def.officialUserAttribute) and before ~= current
                 and not (before == nil and current == def.defaultValue)
                 and not (before == nil and def.optionalUserAttribute and current == original)
             if (sceneChanged or changedSinceOpen) and current ~= value and not (current == def.defaultValue and value == nil and not def.optionalUserAttribute) then
@@ -213,6 +260,12 @@ function MPTPlaceableDetail.prepare(t, change, detailOnly)
         local node, err = MPTPlaceableDetail.target(t, entry, draft)
         if not node or node ~= change.node then return false, err or "Placeable was replaced" end
         if draft and t.detailDrafts[entry.uniqueId] ~= draft then return false, "Draft changed" end
+        local image = draft and draft.edits.customImageFilename
+        if image and image.value ~= "" then
+            local roots = MPTPlaceableDetail.imageRoots(t, entry)
+            local ref, err = MPTPlaceableDetail.imageReference(draft.imageFile, roots, fileExists)
+            if not ref or ref ~= image.value then return false, err or "Image package changed" end
+        end
         return true
     end
     local valid, reason = validate()
