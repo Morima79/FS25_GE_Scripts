@@ -68,8 +68,12 @@ function Remove-LuaNonCode {
 
 $resolvedToolkitPath = (Resolve-Path -LiteralPath $ToolkitPath).Path
 $resolvedReferenceRoot = (Resolve-Path -LiteralPath $ReferenceRoot).Path
-$definitionFiles = @(Get-ChildItem -LiteralPath $resolvedToolkitPath -Recurse -File -Filter "*.lua")
-$referenceFiles = @(Get-ChildItem -LiteralPath $resolvedReferenceRoot -Recurse -File -Filter "*.lua")
+# Documentation prototypes and their test doubles are neither toolkit exports
+# nor callers that can satisfy a production or smoke-test reference.
+$docsPrefix = (Join-Path $resolvedToolkitPath 'docs') + [IO.Path]::DirectorySeparatorChar
+$outsideToolkitDocs = { -not $_.FullName.StartsWith($docsPrefix, [StringComparison]::OrdinalIgnoreCase) }
+$definitionFiles = @(Get-ChildItem -LiteralPath $resolvedToolkitPath -Recurse -File -Filter "*.lua" | Where-Object $outsideToolkitDocs)
+$referenceFiles = @(Get-ChildItem -LiteralPath $resolvedReferenceRoot -Recurse -File -Filter "*.lua" | Where-Object $outsideToolkitDocs)
 
 $smokeTestPath = Join-Path $resolvedReferenceRoot "Testing\Test.lua"
 if (Test-Path -LiteralPath $smokeTestPath) {

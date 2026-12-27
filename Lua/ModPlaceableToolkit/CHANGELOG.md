@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** The release check no longer counts Lua documentation examples and their XML test doubles as toolkit functions or callers.
 - **Fixed:** Moving or rotating a barn now preserves the original gate lengths in its fence, including joints where the next panel starts slightly beyond the gate.
 - **Fixed:** Automatic fence previews now detect movement of either boundary in the same frame that opens a section.
 - **Fixed:** Snapping a temporarily opened fence back to its original joint now restores one selected joint even when no XML coordinates change.
@@ -14,6 +15,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Fixed:** Die Release-Prüfung zählt Lua-Beispiele aus der Dokumentation und ihre XML-Testobjekte nicht mehr als Toolkit-Funktionen oder Aufrufstellen.
 - **Fixed:** Beim Verschieben oder Drehen eines Stalls bleiben die ursprünglichen Gatelängen erhalten, auch wenn das anschliessende Panel leicht versetzt beginnt.
 - **Fixed:** Die automatische Zaunvorschau erkennt jetzt auch das Verschieben des Start- oder Endpunkts im selben Frame wie das Öffnen des Abschnitts.
 - **Fixed:** Wenn ein vorübergehend geöffneter Zaun am ursprünglichen Verbindungspunkt einrastet, zeigt die Vorschau wieder einen einzigen ausgewählten Punkt. Das funktioniert auch ohne XML-Änderung.

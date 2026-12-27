@@ -259,7 +259,7 @@ Die Bounding-Box berücksichtigt nur den direkten `placeable`-Teilbaum; `props`,
 
 ## Technische Prüfungen
 
-`PowerShell/Tests/Test-ModPlaceableToolkitReferences.ps1` meldet öffentliche Toolkit-Funktionen ohne statische Verwendung. Dynamische GE-Hooks und UI-Callbacks sowie ausschliesslich für Smoke-Tests exportierte Funktionen stehen in getrennten, begründeten Allowlists. Veraltete Einträge, fehlende Testreferenzen und inzwischen produktiv verwendete Testexporte führen zu einem Fehler.
+`PowerShell/Tests/Test-ModPlaceableToolkitReferences.ps1` meldet öffentliche Toolkit-Funktionen ohne statische Verwendung. Lua-Dateien unter `Lua/ModPlaceableToolkit/docs/` zählen weder als öffentliche Definitionen noch als Aufrufstellen. Der [Regressionstest zum Placeable-Detail](PlaceableDetailSpezifikation.de.md) läuft separat mit Lua 5.4. Dynamische GE-Hooks und UI-Callbacks sowie ausschliesslich für Smoke-Tests exportierte Funktionen stehen in getrennten, begründeten Allowlists. Veraltete Einträge, fehlende Testreferenzen und inzwischen produktiv verwendete Testexporte führen zu einem Fehler.
 
 Der Referenzcheck überwacht zusätzlich die grosse Fence-Control-Point-Testfunktion, damit sie vor Überschreiten des GE-Lua-Limits von 200 lokalen Registern aufgeteilt wird. `Lua/Testing/TestMPTDialogs.lua` führt sechs visuelle Dialogfälle nacheinander aus und beendet die Folge mit einer Abschlussmeldung.
 
