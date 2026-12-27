@@ -3645,15 +3645,30 @@ function MPTTest:testFenceActionAfterAutosort(toolkitClass, scenario, saveAll)
             assertTrue(math.abs(M79Utils.parseVec3(segments[1].start) - 1) < 0.001, "Wrong saved start")
             assertEqual(M79Utils.parseVec3(segments[1]["end"]), 8, "Moving the start displaced the joint")
             return
-        elseif scenario == "series" then
+        elseif scenario == "series" or scenario == "tiltedSeries" then
             checkSeriesSelection(toolkit, entry)
             toolkit:selectScenegraphNodeFromUI(leftSeries.node)
             local x, y, z = getWorldTranslation(leftSeries.node)
-            setWorldTranslation(leftSeries.node, x + 0.25, y, z)
+            if scenario == "tiltedSeries" then
+                setWorldTranslation(leftSeries.node, x + 0.25, y, z + 0.1)
+                local _, yaw = getRotation(leftSeries.node)
+                setRotation(leftSeries.node, 0.07, yaw + 0.03, -0.05)
+                setScale(leftSeries.node, 1.5, 2, 1.7)
+                assertTrue(toolkit:updateSelectedFencePreviewFromUI(), tostring(toolkit.lastUIStatus))
+            else
+                setWorldTranslation(leftSeries.node, x + 0.25, y, z)
+            end
             assertTrue(toolkit:saveSelectedChangesFromUI(), tostring(toolkit.lastUIStatus))
             local saved = toolkit.placeablesByUniqueId[entry.uniqueId]
             local section = saved.fenceControlPoints.segmentSeries[1]
             assertEqual(section, saved.fenceControlPoints.segmentSeries[2], "Sorted section split")
+            for i, expected in ipairs({8, 4}) do
+                local segment = saved.fenceSegments[i]
+                local ax, ay, az = M79Utils.parseVec3(segment.start)
+                local bx, by, bz = M79Utils.parseVec3(segment["end"])
+                assertTrue(math.abs(ay - 68) < 0.001 and math.abs(by - 68) < 0.001, "Tilt leaked into XML")
+                assertTrue(math.abs(math.sqrt((ax-bx)^2 + (az-bz)^2) - expected) < 0.002, "Scale leaked into XML")
+            end
             assertEqual(getSelection(0), section.node, "Selected section changed after sorting")
             assertTrue(math.abs(M79Utils.parseVec3(saved.fenceSegments[1].start) - 0.25) < 0.01,
                 "Selected section was not saved")
@@ -8625,6 +8640,9 @@ function MPTTest:start()
     end)
     self:run("Section selection distinguishes visible overlap from an exact edit target", function()
         return self:testFenceActionAfterAutosort(toolkitClass, "series")
+    end)
+    self:run("Explicit section update discards tilt and scale before sampling points", function()
+        return self:testFenceActionAfterAutosort(toolkitClass, "tiltedSeries")
     end)
     for _, scenario in ipairs({"joint", "endpoint", "start"}) do
         for _, saveAll in ipairs({false, true}) do

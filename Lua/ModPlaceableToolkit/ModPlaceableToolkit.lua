@@ -3291,6 +3291,15 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
 
     options.selectionNode = selectedNode
     local transformSelection = (self.autoFenceTransformUpdating or selectedGate) and captureFenceSaveSelection(self) or nil
+    -- Sample world positions only after removing unsupported tilt and scale.
+    local editedPosition = self.autoFenceTransformUpdating and selectedPoint and getFencePositionSnapshot(selectedNode)
+    local editedTransform = self.autoFenceTransformUpdating and getFenceTransformSnapshot(selectedNode) or nil
+    local wholeFenceMove, wholeFenceMoveError = prepareFenceTransform(entry, wrapper, isAuxiliary)
+    local selectedTransformWasReset = editedTransform ~= nil and editedTransform ~= getFenceTransformSnapshot(selectedNode)
+    if wholeFenceMoveError ~= nil then
+        self:setUIError("Fence preview update failed: " .. tostring(wholeFenceMoveError))
+        return false
+    end
     if selectedSeries then
         local selectedSeriesIndex = tonumber(getUserAttribute(selectedNode, "mptFenceSeriesIndex"))
         local movedPoints = MPTFencePreview.getMovedScenePoints(entry, isAuxiliary)
@@ -3313,14 +3322,6 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
             end
         end
         options.movedPoints = filteredMovedPoints
-    end
-    local editedPosition = self.autoFenceTransformUpdating and selectedPoint and getFencePositionSnapshot(selectedNode)
-    local editedTransform = self.autoFenceTransformUpdating and getFenceTransformSnapshot(selectedNode) or nil
-    local wholeFenceMove, wholeFenceMoveError = prepareFenceTransform(entry, wrapper, isAuxiliary)
-    local selectedTransformWasReset = editedTransform ~= nil and editedTransform ~= getFenceTransformSnapshot(selectedNode)
-    if wholeFenceMoveError ~= nil then
-        self:setUIError("Fence preview update failed: " .. tostring(wholeFenceMoveError))
-        return false
     end
     local ok, result, changedPointCount, previewJoinedCount, previewFilledSegmentCount, previewRemovedSegmentCount
     if wholeFenceMove ~= nil then
