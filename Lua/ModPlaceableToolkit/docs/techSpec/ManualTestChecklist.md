@@ -117,7 +117,39 @@ Die kombinierten Transformationen und die Auswahl wurden in GE per Lua vorbereit
 - [x] **4 · Stallzaun nach Neuverankerung.** Beim Setzen der Weltrotation verlor der GE nahe einer lokalen Vierteldrehung die kleine Winkeländerung. Das Toolkit setzt den Winkel relativ zum Stall und liest die Richtung über die lokale Vorwärtsachse. Drei Vergleiche nach Abschnittsbewegung und anschliessendem Wrapper-Eingriff ergaben jeweils bytegleiche XML-Dateien vor und nach dem zweiten Speichern. Beide Speicherwege und der Reset mit anschliessender Wartezeit wurden geprüft. Null ausstehende und null bewegte Stallzaunpunkte.
 - [x] **5 · Gate im Stallzaun.** Die Abschnittsbewegung verwendet die beiden tatsächlichen Gate-Endpunkte und neun Nachkommastellen. Der zuvor als Bewegung erkannte Rundungsfehler von rund 0,1001 mm beim Wechsel zwischen Welt- und lokalen Koordinaten entfällt. Bei drei aufeinanderfolgenden Bewegungen des Abschnitts 001 von Stall 103 betrug die grösste absolute Längenabweichung vom 4,35-m-Gate weniger als 0,000001 mm. Beide anschliessenden Panels waren nach jedem Speichern verbunden.
 
+### Bedienprüfung auf der Testkarte am 27. Dezember 2026
+
+GE 10.0.14, Stand `4e86bff`, neue vollständige Kartenkopie mit eigener XML, Einstellungen und Backups. Von 36 Einträgen waren 35 künstliche `fence02`-Zäune. Stall 103 stammte aus der Karte. Die SHA-256-Prüfsummen von `map.i3d`, `placeables.xml` und `modDesc.xml` des Originals blieben unverändert.
+
+- [x] **[T85](Archive/ManualTestChecklist_T77-T87.md#t85--lücke-zwischen-getrennten-doppel-gates-füllen) · Beide Panelenden.** Im GE am zweiten Abschnitt lokal X von −1 auf 0 setzen. Innerhalb eines Eintrags sowie mit jeweils einem ausgelagerten Gate am Anfang oder Ende rasteten beide Seiten ein. Selektiv, gesamt und selektiv gespeichert. Übrig blieben `Inside`, `Left` und `Back`, jeweils Gate – Panel – Gate mit Z = −300 → −298 → −290 → −288 m. Nach Reload 34 geladene Einträge, kein Ladefehler. Pro Fall eine Serie und zwei unterschiedliche vollständige Gate-Knoten an Segment 1 und 3.
+- [x] **R04/T88 · Auswahl nach dem Zusammenführen.** Pro Zeile beide Richtungen mit umgekehrt gespeicherten Zielsegmenten. Die sechs Quellfälle über `Save Selected Changes`, die sechs Zielfälle über `Save All Changes` im Toolkit gespeichert. Im ersten Fall X von 0 auf 1 im GE gesetzt. Für die übrigen elf Fälle stellte Lua die Auswahl und den Kontakt her. Nach dem Neuaufbau gehörten alle zwölf Auswahlen zum richtigen Ziel. XML-Kontrolle ergab je drei gerichtete Segmente mit identischen XYZ-Anschlüssen, alle Ziel-IDs T0 bis T11 erhalten, alle Quell-IDs S0 bis S11 entfernt. 22 Einträge verblieben.
+
+| Vor dem Speichern | Nach Anhängen | Nach Voranstellen |
+| --- | --- | --- |
+| Quellpunkt oder Zielpunkt | `fencePoint_003_joint` | `fencePoint_002_joint` |
+| Quellgate | `gate_003` | `gate_001` |
+| Zielgate | `gate_002` | `gate_002` |
+| Quellserie oder Zielserie | `fenceSeries_001` | `fenceSeries_001` |
+
+- [x] **R05 · Auswahlwechsel bei wartender Wiederherstellung.** Ein Testskript forderte pro Frame für die ausgewählte Serie von T11 die reguläre Zwei-Frame-Wiederherstellung an, solange die Auswahl unverändert blieb. Nach 59 Anforderungen im Scenegraph auf `gate_002` von T9 geklickt. Im ersten und zwölften Frame danach blieb das Gate ausgewählt, jeweils ohne wartenden Auftrag. Der Klick war manuell, das Zeitfenster gezielt vorbereitet.
+- [x] **R06 · Abschnitt über Attributfelder.** Am zweiten Abschnitt von `SSeries` lokal X = 0,25 und Z = −19,9 m, Drehungen 4°, 1,72°, −2,86° und Skalierung 1,5 / 2 / 1,7 nacheinander eingegeben. Die Automatik entfernte Neigungen und Skalierung zwischen den Eingaben. Das explizite Update meldete null weitere Bewegungen. Nach selektivem Speichern war der Abschnitt als Serie 001 ausgewählt. Die beiden Panels massen 7,999601 und 4,000800 m bei Y = 68. Der getrennte Abschnitt X = 20 → 28 blieb unverändert.
+- [x] **R05/R06 · Einzelgate.** Am vollständigen `gate_002` in `SSingle` lokal Z von 8 auf 8,1 m gesetzt. Nach dem Neuaufbau über die GE-Felder X-Neigung 4° und später Z-Skalierung 1,7 gesetzt. Beides wurde jeweils nach sechs stabilen Frames zurückgesetzt. Der neue Gate-Knoten blieb bei X = 8,1 m ausgewählt. Nach einer vorübergehenden Unterbrechung der Fensterbedienung das explizite Update erneut ausgelöst und selektiv gespeichert. Beide Anschlüsse lagen bei X = 8,100 und 10,100 m. Die Gate-Auswahl blieb erhalten.
+- [x] **R07/R08 · Wrapper nach Neuverankerung.** Nach dem unten beschriebenen Gesamtspeichern am Stallzaun-Wrapper lokal Z von −4,246 auf −4 m, Rotation X auf 4°, Y auf −88° und Skalierung X auf 1,5 nacheinander gesetzt. Die Vorschau stellte die Referenz bei Welt-X = 403,883 m wieder her. Erneutes Gesamtspeichern meldete keine Änderungen, SHA-256 der XML unverändert.
+- **R09 · Viereck.** `SSquare` am Joint 1 → 2 geöffnet. Ohne Bewegung meldeten beide Speicherwege keine Änderungen, die XML blieb bytegleich. Die Vorschau blieb mit fünf Punkten offen. Erst `Open/Close Fence at Point` stellte vier Joints und die Auswahl von Joint 002 wieder her. Erneut geöffnet und das Ende auf X = 9 statt 8 m verschoben. Das Schliessen wurde zuerst wegen der offenen Änderung und nach selektivem Speichern wegen 1 m Abstand abgewiesen. Bei X = 8,49 und Y = 69 m rastete das Ende nach sechs Frames bei X = 8 und Y = 68 m ein. Explizites Schliessen und Gesamtspeichern ergaben wieder die vier ursprünglichen gerichteten Segmente und den ausgewählten Joint 002.
+
+#### Neuer Befund bei Stall 103
+
+**R05/R08 fehlgeschlagen.** Unter `mptPreview_horseBarnMedium Fence` den Abschnitt `fenceSeries_001` wählen. Im GE-Feld «X verschieben» einmal `0.21` eingeben, die automatische Vorschau abwarten und mit Tab bzw. Enter bestätigen. Lua wählte nur den Ausgangsknoten und protokollierte die Transformation. Die Eingabe und beide Speichervorgänge erfolgten über die Oberfläche.
+
+| Durchlauf | Welt-X vorher | Nach sechs Frames | Nach Bestätigung und in der XML |
+| --- | ---: | ---: | ---: |
+| Tab, selektiv speichern | 404,723 m | 404,513 m | 404,303 m |
+| Nach Reload, Enter, alles speichern | 404,303 m | 404,093 m | 403,883 m |
+
+Jeweils derselbe Knoten innerhalb eines Laufs (225100 bzw. 239415). Die Vorschau setzte lokal X auf 0 zurück. Beim Bestätigen sprang es erneut auf 0,21 m, bevor die Automatik es wieder auf 0 setzte. Bereits vor dem Speichern war die Verschiebung doppelt. Beide Male wurden 14 Zaunpunkte gespeichert. Die XML und die aufeinanderfolgenden Backups bestätigen 42 statt 21 cm pro Eingabe. Das Gate blieb 4,35 m lang und an beiden Seiten verbunden.
+
 ### Offene Prüfungen
 
-- [ ] Die übrigen Bedienvarianten aus [R01–R12](FenceAttributeAnalysis.de.md#gezielte-regressionstests) und [T88](#t88--vollständige-gate-auswahl-nach-segment-neunummerierung-und-zaun-merge) ergänzen. Insbesondere alle Quell- und Zielauswahlen beim Merge, den schnellen Auswahlwechsel vor der verzögerten Wiederherstellung und die per Lua vorbereiteten Kombinationen vollständig von Hand prüfen.
-- [ ] Für [T85](Archive/ManualTestChecklist_T77-T87.md#t85--lücke-zwischen-getrennten-doppel-gates-füllen) das gleichzeitige Wiederverbinden zuvor getrennter Einzelsegmente und beide Panelenden über zwei Placeables manuell nachprüfen.
+- [ ] Die doppelte Verschiebung am Stallzaunabschnitt beheben und beide Abläufe mit einer frischen Ausgangs-XML wiederholen. Jeweils genau 21 cm Verschiebung in Szene und XML erwarten.
+- [ ] Bei R09 das Verhalten beider Speicherwege ohne Bewegung mit dem geforderten Schliessen der temporären Öffnung abgleichen. Die XML-Prüfung bestand, das automatische Schliessen blieb aus.
+- [ ] Für die vollständige Handprüfung aus [R01–R12](FenceAttributeAnalysis.de.md#gezielte-regressionstests) die elf vorbereiteten Kontakte ohne Lua-Bewegung sowie die kombinierten Transformationen an Gate und Stallzaun nachprüfen. Die Feldprüfungen mit aktiver Automatik sind getrennt von den gleichzeitigen Lua-Eingaben zu bewerten.

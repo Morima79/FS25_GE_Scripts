@@ -8,7 +8,7 @@ Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen 
 
 ### Benutzerattribute der Zaunvorschau prüfen
 
-- [ ] Die [verbleibenden manuellen Prüfungen von T89](ManualTestChecklist.md#offene-prüfungen) abschliessen. Die Attributbereinigung ist umgesetzt. Alle fünf Befunde der Nachprüfung sind behoben und im GE nachgetestet.
+- [ ] Die [verbleibenden manuellen Prüfungen von T89](ManualTestChecklist.md#offene-prüfungen) abschliessen. Die Attributbereinigung ist umgesetzt. Die fünf ersten Befunde sind behoben. Bei Stall 103 verdoppelt die Bestätigung im GE-Attributfeld die Abschnittsverschiebung. Ausserdem bleibt eine unbewegte temporäre Öffnung nach beiden Speicherwegen in der Vorschau offen.
 
 ### Modellkoordinaten für Fencepoints
 
