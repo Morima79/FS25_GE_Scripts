@@ -264,4 +264,37 @@ test("preplaced plan stays metadata-only with absent XML transforms", function()
     equal(files[filename][key .. "#rotation"], nil)
 end)
 
+dofile(modules .. "/MPTPlaceableDetail.lua")
+local Form = MPTPlaceableDetail
+test("production patch combines scene and form without touching empty image", function()
+    local entry = {xmlMetadata = {customImageElementExists = true}}
+    local draft = Form.open(Metadata, entry)
+    Form.set(draft, "farmId", "0")
+    Form.set(draft, "canBeDeletedOverwrite", "false")
+    local scene = {displayName = "Barn", customImageFilename = "", farmId = -1}
+    local fields = assert(Form.fields(entry, draft, scene))
+    equal(#fields, 3)
+    equal(fields[1].value, false)
+    equal(fields[2].value, 0)
+    equal(#assert(Form.fields(entry, draft, scene, true)), 2)
+    Form.set(draft, "displayName", "Barn")
+    equal(#assert(Form.fields(entry, draft, scene)), 3)
+    Form.set(draft, "displayName", "Other")
+    assert(not Form.fields(entry, draft, scene))
+end)
+
+test("production patch distinguishes unset and explicit image removal", function()
+    local entry = {xmlMetadata = {customImageElementExists = true, canBeDeletedOverwrite = false}}
+    local draft = Form.open(Metadata, entry)
+    equal(#assert(Form.fields(entry, draft, entry.xmlMetadata)), 0)
+    Form.set(draft, "canBeDeletedOverwrite", "unset")
+    Form.set(draft, "customImageFilename", "")
+    local fields = assert(Form.fields(entry, draft, entry.xmlMetadata))
+    equal(#fields, 2)
+    equal(fields[1].value, nil)
+    equal(fields[2].field, "customImageFilename")
+    Form.set(draft, "farmId", "1.2")
+    assert(not Form.fields(entry, draft, entry.xmlMetadata))
+end)
+
 print(string.format("%d regression groups passed", count))

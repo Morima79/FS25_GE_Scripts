@@ -87,6 +87,9 @@ end
 if not sourceToolkitFile("MPTModules/MPTPlaceableMetadata.lua") then
     return
 end
+if not sourceToolkitFile("MPTModules/MPTPlaceableDetail.lua") then
+    return
+end
 if not sourceToolkitFile("MPTModules/MPTPlaceablesCache.lua") then
     return
 end
@@ -203,6 +206,7 @@ local function initializeToolkitState(self, isHeadless)
     }
     self.mapSettingsProfiles = {}
     self.placeablesCache = {}
+    self.detailDrafts = {}
     self.placeablesByUniqueId = {}
     self.placeablesByRuntimeKey = {}
     self.previewNodesByUniqueId = {}
@@ -2281,6 +2285,7 @@ function ModPlaceableToolkit:indexPreplacedSceneNodes(options, sceneEntries)
                 usedNodes[match.node] = true
                 entry.status.previewLoaded = true
                 entry.sceneNode = match.node
+                entry.ambiguousDetailNode = #(sceneEntriesByUniqueId[entry.uniqueId] or {}) > 1
                 self.previewNodesByRuntimeKey[entry.runtimeKey] = match.node
                 if options.syncOptionalMetadata then
                     MPTPlaceableMetadata.syncOptionalPreplacedUserAttributes(match.node, entry)
