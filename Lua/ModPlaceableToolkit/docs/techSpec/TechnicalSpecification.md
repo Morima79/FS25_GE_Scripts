@@ -57,10 +57,15 @@ Dialog- und Fenstergeometrie werden kompakt als Attribute der jeweiligen Profile
 | `MPTPlaceablesCache` | vollständiges Cache- und Statusmodell der `placeables.xml` |
 | `MPTPlaceableGroups` | XML-Bereiche, Gruppenmarken und gemeinsamer gesicherter Schreibweg für Gruppen und Reihenfolge |
 | `MPTPlaceableOrder` | [Sortiermodell](PlaceableReordering.de.md#sortiermodell-und-schreibweg) für Placeables und Kommentare mit Zuordnung der XML-Indizes |
+| `MPTSettings` | Kartenprofile, Ordner und Fenstergeometrie |
+| `MPTModArchive` | ZIP-Auswahl, Installation und Wiederherstellung beim Ersetzen |
+| `MPTFileOperations` | Binärkopien mit Inhaltsprüfung |
+| `MPTDependencies` | Abgleich und Prüfung der modDesc.xml mit eigener Sicherungsreihe |
+| `MPTFenceDefinition` | Segmentdaten und Zuordnung zu I3D-Knoten |
 | `MPTPathResolver` | Quellen-, Parent-, I3D- und Icon-Auflösung |
 | `MPTPreviewManager` | temporäre Root-Struktur, Preview-Indizes und Lifecycle |
 | `MPTFencePreview`, `MPTFenceSegmentEditor` | Zaunmodell, Geometrie und Segmentaktionen |
-| `MPTFenceCatalog`, `MPTFenceGateCatalog`, `MPTFenceGateEditor` | Zaun-/Gate-Kataloge und Gate-Einfügen |
+| `MPTFenceCatalog`, `MPTFenceGateEditor` | Gemeinsamer Suchlauf für Zäune und Tore, Gate-Einfügen |
 | `MPTRiceFieldPreview` | RiceField-Konturen und Pumpenvorschau |
 | `MPTDebugRenderer` | OBBs, Labels, Auswahl- und Fence-Diagnose |
 | `MPTValidation` | read-only Prüfungen und strukturierte Befunde |

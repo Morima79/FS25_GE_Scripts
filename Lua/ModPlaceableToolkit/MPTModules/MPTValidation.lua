@@ -340,13 +340,13 @@ function MPTValidation.scan(toolkit)
     return result
 end
 
-local function parseToolkitBackupName(filename)
+local function parseToolkitBackupName(filename, prefix)
     local datePart, timePart, suffix = filename:match(
-        "^placeables_bak_(%d%d%d%d%d%d%d%d)_(%d%d%d%d%d%d)_(%d+)%.xml$"
+        "^" .. prefix .. "(%d%d%d%d%d%d%d%d)_(%d%d%d%d%d%d)_(%d+)%.xml$"
     )
     if datePart == nil then
         datePart, timePart = filename:match(
-            "^placeables_bak_(%d%d%d%d%d%d%d%d)_(%d%d%d%d%d%d)%.xml$"
+            "^" .. prefix .. "(%d%d%d%d%d%d%d%d)_(%d%d%d%d%d%d)%.xml$"
         )
         suffix = 1
     end
@@ -354,7 +354,7 @@ local function parseToolkitBackupName(filename)
     return tonumber(datePart .. timePart), tonumber(suffix) or 1
 end
 
-local function pruneXmlBackups(directory, keepCount, protectedFilename)
+local function pruneXmlBackups(directory, keepCount, protectedFilename, prefix)
     if keepCount == nil or keepCount < 1 then
         return 0, nil
     end
@@ -373,7 +373,7 @@ local function pruneXmlBackups(directory, keepCount, protectedFilename)
 
     local backupsByPath = {}
     local function addBackup(path, filenameOnly)
-        local timestamp, sequence = parseToolkitBackupName(filenameOnly)
+        local timestamp, sequence = parseToolkitBackupName(filenameOnly, prefix)
         if timestamp == nil then return end
         local normalizedPath = string.lower(M79Utils.normalizeSlashes(path))
         if backupsByPath[normalizedPath] == nil then
@@ -389,7 +389,8 @@ local function pruneXmlBackups(directory, keepCount, protectedFilename)
     for _, file in ipairs(files) do
         local path = type(file) == "table" and file.path or nil
         local filenameOnly = type(file) == "table" and file.filename or nil
-        if type(file) == "table" and not file.isDirectory and not isBlank(path) and not isBlank(filenameOnly) then
+        if type(file) == "table" and not file.isDirectory and not isBlank(path)
+            and not isBlank(filenameOnly) and filenameOnly:sub(1, #prefix) == prefix then
             local fileDirectory = string.lower(M79Utils.normalizeSlashes(M79Utils.dirname(path))):gsub("/+$", "")
             if fileDirectory == normalizedDirectory then
                 addBackup(path, filenameOnly)
@@ -436,7 +437,8 @@ function MPTValidation.createXmlBackup(filename, options)
     options = options or {}
     if isBlank(filename) or not fileExists(filename) then return nil, MPTLocalization.message("missingXml") end
     local directory = not isBlank(options.backupFolder) and options.backupFolder or M79Utils.dirname(filename)
-    local backupBase = M79Utils.joinPath(directory, "placeables_bak_" .. getDate("%Y%m%d_%H%M%S"))
+    local prefix = options.modDesc and "modDesc_bak_" or "placeables_bak_"
+    local backupBase = M79Utils.joinPath(directory, prefix .. getDate("%Y%m%d_%H%M%S"))
     local backupFilename = backupBase .. ".xml"
     local suffix = 2
     while fileExists(backupFilename) do
@@ -450,16 +452,11 @@ function MPTValidation.createXmlBackup(filename, options)
         return nil, MPTLocalization.message("noCopyApi")
     end
 
-    local ok, result = pcall(copyFile, filename, backupFilename, false)
-    if not ok then
-        ok, result = pcall(copyFile, filename, backupFilename)
-    end
-    if not ok or result == false or not fileExists(backupFilename) then
-        if fileExists(backupFilename) then deleteFile(backupFilename) end
-        return nil, MPTLocalization.message("copySource", "reason", result)
+    if not MPTFileOperations.copyVerified(filename, backupFilename, false) then
+        return nil, MPTLocalization.message("copySource", "reason", MPTLocalization.message("copyFalse"))
     end
 
-    local deleted, cleanupError = pruneXmlBackups(directory, options.maxBackups, backupFilename)
+    local deleted, cleanupError = pruneXmlBackups(directory, options.maxBackups, backupFilename, prefix)
     return backupFilename, nil, {
         deleted = deleted,
         cleanupError = cleanupError

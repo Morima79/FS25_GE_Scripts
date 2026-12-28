@@ -416,19 +416,16 @@ function MPTPlaceableCreator.convertSelectedPlaceable(toolkit, entry)
         return false, transaction
     end
 
+    local function rollbackConversion()
+        return restoreConversion(toolkit, transaction.backupFilename, rootNode, parentNode, parentWasCreated, entry)
+    end
+
     -- GE can retain the deleted selection until the next frame. The converted
     -- root is selected below, once the cache and the tree refer to its new ID.
     clearSelection()
     local previewDeleted, previewDeleteResult = MPTPreviewManager.deletePreviewNodesByRuntimeKey(entry.runtimeKey)
     if not previewDeleted then
-        local restored, restoreError = restoreConversion(
-            toolkit,
-            transaction.backupFilename,
-            rootNode,
-            parentNode,
-            parentWasCreated,
-            entry
-        )
+        local restored, restoreError = rollbackConversion()
         return false, restored
             and (MPTLocalization.message("deletePreviewRestored", "reason", previewDeleteResult))
             or MPTLocalization.message("deletePreviewRollback", "error", previewDeleteResult, "rollback", restoreError)
@@ -437,14 +434,7 @@ function MPTPlaceableCreator.convertSelectedPlaceable(toolkit, entry)
     local cacheOk = toolkit:loadPlaceablesCache({suppressUIRefresh = true})
     local convertedEntry = toolkit.placeablesByUniqueId[uniqueId]
     if not cacheOk or convertedEntry == nil or not convertedEntry.isPreplaced then
-        local restored, restoreError = restoreConversion(
-            toolkit,
-            transaction.backupFilename,
-            rootNode,
-            parentNode,
-            parentWasCreated,
-            entry
-        )
+        local restored, restoreError = rollbackConversion()
         return false, restored
             and MPTLocalization.message("conversionRestored")
             or MPTLocalization.message("conversionRollback", "reason", restoreError)
@@ -647,9 +637,9 @@ local function appendModPlaceable(toolkit, selected)
     end
     local defaultFenceSegmentInfo, segmentInfoError
     if isBlank(selected.defaultFenceSegmentId) then
-        defaultFenceSegmentInfo, segmentInfoError = MPTFencePreview.getDefaultSegmentInfo(selected.absoluteFilename)
+        defaultFenceSegmentInfo, segmentInfoError = MPTFenceDefinition.getDefaultSegmentInfo(selected.absoluteFilename)
     else
-        defaultFenceSegmentInfo, segmentInfoError = MPTFencePreview.getSegmentInfo(
+        defaultFenceSegmentInfo, segmentInfoError = MPTFenceDefinition.getSegmentInfo(
             selected.absoluteFilename,
             selected.defaultFenceSegmentId
         )
@@ -734,14 +724,20 @@ local function appendModPlaceable(toolkit, selected)
     local backupFilename = transaction.backupFilename
     local uniqueId = transaction.writeResult.uniqueId
 
+    local dependencySummary, dependencyError = MPTXmlTransaction.updateDependencies(toolkit)
     local finalized, finalizedResult = MPTPlaceableCreator.finalizeAddedModPlaceable(toolkit, uniqueId)
-    if not finalized then return false, finalizedResult end
+    if not finalized then
+        if dependencyError then
+            finalizedResult = finalizedResult .. MPTLocalization.text("dependencyError", "reason", dependencyError)
+        end
+        return false, finalizedResult
+    end
     local entry = finalizedResult.entry
     local previewOrError = finalizedResult.node
-    local dependencySummary = toolkit:CheckDependencies({suppressMessage = true})
     return true, {
         backupFilename = backupFilename,
         dependencySummary = dependencySummary,
+        dependencyError = dependencyError,
         uniqueId = uniqueId,
         entry = entry,
         node = previewOrError,
@@ -969,6 +965,9 @@ local function addSelectedModPlaceable(toolkit, selected, husbandryFenceChoice)
         or mode == "standard" and MPTLocalization.text("modStandard", "id", result.uniqueId)
         or mode == "stubs" and MPTLocalization.text("modStubs", "id", result.uniqueId)
         or MPTLocalization.text("newMod", "id", result.uniqueId))
+    if result.dependencyError ~= nil then
+        toolkit:setUIError(MPTLocalization.text("dependencyPartial", "reason", result.dependencyError))
+    end
     print(string.format(
         "[MPT] added %s%s '%s'; backup: %s",
         result.isFence and string.format("fence with initial %.3f m panel", result.initialFenceLength) or "mod placeable",
@@ -1022,163 +1021,6 @@ local function addModXml(toolkit, filename, pickedArchive, definition)
     return addSelectedModPlaceable(toolkit, selected, nil)
 end
 
--- GE caches getFileMD5 by filename and suffix, even across an overwrite.
--- Use a fresh shared suffix for each comparison, including rollback checks.
-local comparisonNumber = 0
-local function comparisonSuffix()
-    comparisonNumber = comparisonNumber + 1
-    return string.format("MPT_%s_%d_%d", getDate("%Y%m%d_%H%M%S"), comparisonNumber, math.random(1, 999999))
-end
-
-local function archiveHash(path, suffix)
-    if not fileExists(path) then return nil end
-    local ok, hash = pcall(getFileMD5, path, suffix)
-    if ok and type(hash) == "string" and #hash == 32 then return hash end
-end
-
-local function sameArchive(first, second)
-    local suffix = comparisonSuffix()
-    local hash = archiveHash(first, suffix)
-    return hash ~= nil and hash == archiveHash(second, suffix)
-end
-
-local function copyArchive(source, target, replace)
-    local ok, result = pcall(copyFile, source, target, replace)
-    return ok and result ~= false and sameArchive(source, target)
-end
-
-function MPTPlaceableCreator.isArchiveItemPath(relative)
-    local path = M79Utils.normalizeSlashes(relative)
-    return path:lower():match("%.xml$") ~= nil and not path:match("^[/ $]")
-        and not path:find(":", 1, true) and not ("/" .. path):find("/../", 1, true)
-end
-
--- Read only store metadata for the picker. Resolve the actual definition and
--- its resources through the installed mod root after the copy is verified.
-local function archiveChoices(root)
-    local choices, seen = {}, {}
-    local desc = XMLFile.loadIfExists("mptArchiveDesc", M79Utils.joinPath(root, "modDesc.xml"))
-    if not desc then return choices end
-    for _, key in desc:iterator("modDesc.storeItems.storeItem") do
-        local relative = M79Utils.normalizeSlashes(desc:getString(key .. "#xmlFilename", "")):gsub("^%./", "")
-        local lower = relative:lower()
-        if MPTPlaceableCreator.isArchiveItemPath(relative) and not seen[lower] then
-            seen[lower] = true
-            local path = M79Utils.joinPath(root, relative)
-            local xml = fileExists(path) and loadXMLFile("mptArchiveItem", path)
-            if xml and xml ~= 0 then
-                if hasXMLProperty(xml, "placeable") then
-                    local name = getXMLString(xml, "placeable.storeData.name." .. MPTLocalization.languageCode)
-                        or getXMLString(xml, "placeable.storeData.name.en")
-                        or getXMLString(xml, "placeable.storeData.name")
-                    local label = not isBlank(name) and name:sub(1, 1) ~= "$" and (name .. "  (" .. relative .. ")") or relative
-                    table.insert(choices, {label = label, relative = relative})
-                end
-                delete(xml)
-            end
-        end
-    end
-    desc:delete()
-    return choices
-end
-
-local function importModArchive(toolkit, filename)
-    local function fail(message)
-        reportCreatorError(toolkit, MPTLocalization.text("addModFailed"), message)
-        return false
-    end
-    local folder = M79Utils.ensureTrailingSlash(toolkit.settings.modExtractFolder)
-    if folder == "" or not folderExists(folder) then return fail(MPTLocalization.message("zipFolder", "path", folder)) end
-    local source = M79Utils.normalizeSlashes(filename)
-    local name = source:match("([^/]+)%.[zZ][iI][pP]$")
-    if not name or not name:match("^[%a_][%w_]*$") then return fail(MPTLocalization.message("zipName", "path", source)) end
-    local sourceRoot = source:sub(1, -5)
-    local root = folder .. name
-    local target = root .. ".zip"
-    if folderExists(root) then return fail(MPTLocalization.message("zipShadow", "path", root)) end
-    if folderExists(sourceRoot) then return fail(MPTLocalization.message("zipShadow", "path", sourceRoot)) end
-    if not fileExists(source) then return fail(MPTLocalization.message("zipRead", "path", source)) end
-    local samePath = source:lower() == target:lower()
-    local choices = archiveChoices(sourceRoot)
-    if #choices == 0 then return fail(MPTLocalization.message("zipEmpty", "path", source)) end
-
-    local function validPaths()
-        return folder == M79Utils.ensureTrailingSlash(toolkit.settings.modExtractFolder)
-            and not folderExists(root) and not folderExists(sourceRoot) and fileExists(source)
-    end
-
-    local function install(choice, previous, suffix, sourceHash, sourceSuffix)
-        if not validPaths() or fileExists(target) ~= (previous ~= nil) then
-            return fail(MPTLocalization.message("zipChanged", "path", target))
-        end
-        local backup
-        if previous then
-            backup = getAppDataPath() .. "mpt_restore_" .. suffix .. ".tmp"
-            if fileExists(backup) or not copyArchive(target, backup, false) then
-                return fail(MPTLocalization.message("zipBackup", "path", backup))
-            end
-            -- Check the fresh snapshot against the file the user approved.
-            if archiveHash(backup, suffix) ~= previous then
-                deleteFile(backup)
-                return fail(MPTLocalization.message("zipChanged", "path", target))
-            end
-        end
-        local installed = M79Utils.joinPath(root, choice.relative)
-        local copied = copyArchive(source, target, previous ~= nil)
-        local verified = copied and (not sourceHash or archiveHash(target, sourceSuffix) == sourceHash)
-        -- An already mounted archive can keep its old directory in GE even
-        -- after the physical copy succeeds. Keep the rollback until resolution.
-        local definition
-        if verified and fileExists(installed) then
-            local selected = MPTPlaceableCreator.classifyModXmlPath(installed, folder)
-            if selected then definition = resolveModDefinition(toolkit, selected) end
-        end
-        if not definition then
-            if backup then
-                if not sameArchive(target, backup) and not copyArchive(backup, target, true) then
-                    return fail(MPTLocalization.message("zipRestore", "path", backup))
-                end
-                deleteFile(backup)
-            elseif copied then
-                deleteFile(target)
-            end
-            if verified and previous then return fail(MPTLocalization.message("zipMounted", "path", target)) end
-            return fail(MPTLocalization.message("zipCopy", "path", target))
-        end
-        if backup then deleteFile(backup) end
-        toolkit.fenceCatalogCache, toolkit.fenceGateCatalogCache = nil, nil
-        print("[MPT] Installed mod ZIP: " .. target)
-        return addModXml(toolkit, installed, source, definition)
-    end
-
-    local function choose(choice)
-        if not choice then return false end
-        if not validPaths() then return fail(MPTLocalization.message("zipChanged", "path", target)) end
-        local installed = M79Utils.joinPath(root, choice.relative)
-        if samePath then return addModXml(toolkit, installed, source) end
-        if not fileExists(target) then return install(choice) end
-        local suffix = comparisonSuffix()
-        local previous = archiveHash(target, suffix)
-        if not previous then return fail(MPTLocalization.message("zipRead", "path", target)) end
-        local hash = archiveHash(source, suffix)
-        if not hash then return fail(MPTLocalization.message("zipRead", "path", source)) end
-        if previous == hash then return addModXml(toolkit, installed, source) end
-
-        -- Reserve a suffix not yet used on the target for post-copy validation.
-        local sourceSuffix = comparisonSuffix()
-        local sourceHash = archiveHash(source, sourceSuffix)
-        if not sourceHash then return fail(MPTLocalization.message("zipRead", "path", source)) end
-        MPTDialog.showYesNo(MPTLocalization.text("zipReplaceTitle"),
-            MPTLocalization.text("zipReplace", "path", target), function(confirmed)
-                if confirmed then install(choice, previous, suffix, sourceHash, sourceSuffix) end
-            end)
-        return true
-    end
-    if #choices == 1 then return choose(choices[1]) end
-    MPTDialog.showChoice(MPTLocalization.text("addMod"), MPTLocalization.text("zipChoose", "path", name), choices, choose)
-    return true
-end
-
 function MPTPlaceableCreator.addModPlaceableFromUI(toolkit)
     local settingKey = "lastModPlaceableConfig"
     local startPath = MPTPlaceableCreator.getDialogStartPath(
@@ -1192,7 +1034,9 @@ function MPTPlaceableCreator.addModPlaceableFromUI(toolkit)
         return false
     end
 
-    if filename:lower():match("%.zip$") then return importModArchive(toolkit, filename) end
+    if filename:lower():match("%.zip$") then
+        return MPTModArchive.import(toolkit, filename, resolveModDefinition, addModXml, reportCreatorError)
+    end
     return addModXml(toolkit, filename)
 end
 
@@ -1235,7 +1079,7 @@ local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
         return false, definitionError
     end
 
-    local defaultFenceSegmentId = MPTFencePreview.getDefaultSegmentId(xmlFilename)
+    local defaultFenceSegmentId = MPTFenceDefinition.getDefaultSegmentId(xmlFilename)
     if defaultFenceSegmentId ~= nil then
         local added, result = appendModPlaceable(toolkit, {
             absoluteFilename = xmlFilename,

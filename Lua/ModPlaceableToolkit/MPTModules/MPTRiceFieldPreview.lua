@@ -7,9 +7,7 @@
 MPTRiceFieldPreview = {}
 MPTRiceFieldPreview.PUMP_NODE_NAME = "riceFieldPump"
 
-local function isValidNode(node)
-    return node ~= nil and node ~= 0 and entityExists(node)
-end
+local isValidNode = M79Utils.isValidNode
 
 local function getCurveOrientation(vertices)
     local signedArea = 0

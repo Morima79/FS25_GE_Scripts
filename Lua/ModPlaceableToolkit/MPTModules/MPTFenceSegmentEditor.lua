@@ -7,9 +7,6 @@ MPTFenceSegmentEditor = {}
 
 local isBlank = M79Utils.isBlank
 
-local function closeXml(xmlId)
-    MPTXmlTransaction.closeXml(xmlId)
-end
 function MPTFenceSegmentEditor.shouldDeleteFencePlaceable(entry, auxiliary, operation)
     return operation == "delete"
         and auxiliary ~= true
@@ -53,7 +50,7 @@ local function readStructurePlan(filename, entry, auxiliary, operation, values)
         plan.segments = segments
         return plan
     end)
-    closeXml(xmlId)
+    MPTXmlTransaction.closeXml(xmlId)
     if not ok then return nil, result end
     return result, nil
 end
@@ -483,7 +480,7 @@ local function verifyPlan(plan, writeResult)
         end
         return expectedCount
     end)
-    closeXml(xmlId)
+    MPTXmlTransaction.closeXml(xmlId)
     if not ok then return false, result end
     return true, result
 end

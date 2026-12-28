@@ -73,8 +73,24 @@ function MPTPathResolver.defaultModsFolder()
     return standard
 end
 
+local function matchesModRoot(context, name)
+    if isBlank(context.modRoot) then return false end
+    if isBlank(name) then return true end
+    local owner = context.modName
+    if isBlank(owner) then
+        owner = M79Utils.normalizeSlashes(context.modRoot):match("([^/]+)/?$")
+    end
+    return owner ~= nil and owner:lower() == name:lower()
+end
+
+local function switchMod(context, name)
+    if not matchesModRoot(context, name) then context.modRoot = nil end
+    context.sourceType = "mod"
+    context.modName = name
+end
+
 function MPTPathResolver.resolveModRoot(modName, context)
-    if context ~= nil and MPTPathResolver.hasModRoot(context.modRoot) then
+    if context ~= nil and matchesModRoot(context, modName) and MPTPathResolver.hasModRoot(context.modRoot) then
         return M79Utils.ensureTrailingSlash(context.modRoot)
     end
 
@@ -152,7 +168,7 @@ function MPTPathResolver.resolveFile(rawFilename, context)
     end
 
     if not isBlank(modRelative) then
-        if not isBlank(context.modRoot) then
+        if matchesModRoot(context, modName) then
             addCandidate(candidates, seen, M79Utils.joinPath(context.modRoot, modRelative), "modRoot")
         end
         if not isBlank(context.modExtractFolder) then
@@ -252,8 +268,7 @@ function MPTPathResolver.resolvePlaceableXml(entry, context)
     local lower = string.lower(normalized)
     local embeddedModName, modRelative = M79Utils.parseModDirFilename(normalized)
     if not isBlank(modRelative) then
-        context.sourceType = "mod"
-        context.modName = embeddedModName
+        switchMod(context, embeddedModName)
     elseif string.startsWith(lower, "$data") then
         context.sourceType = "basegame"
         context.modName = nil
@@ -262,17 +277,21 @@ function MPTPathResolver.resolvePlaceableXml(entry, context)
         context.modName = nil
     else
         context.sourceType = entry.sourceType or context.sourceType
-        context.modName = entry.modName or context.modName
+        if context.sourceType == "mod" then
+            switchMod(context, entry.modName or context.modName)
+        else
+            context.modName = entry.modName
+        end
     end
     return MPTPathResolver.resolveFile(filename, context)
 end
 
-function MPTPathResolver.resolveHusbandryFence(placeableXmlFilename, context)
+function MPTPathResolver.resolveHusbandryFence(placeableXmlFilename, context, cache)
     if isBlank(placeableXmlFilename) then
         return nil, nil, MPTLocalization.message("xmlFilename")
     end
 
-    local placeableDefinition, placeableError = MPTPathResolver.resolvePlaceableDefinition(placeableXmlFilename, context)
+    local placeableDefinition, placeableError = MPTPathResolver.resolvePlaceableDefinition(placeableXmlFilename, context, nil, cache)
     if placeableDefinition == nil then
         return nil, nil, placeableError
     end
@@ -289,7 +308,9 @@ function MPTPathResolver.resolveHusbandryFence(placeableXmlFilename, context)
         return nil, nil, resolveError
     end
 
-    local definition, definitionError = MPTPathResolver.resolvePlaceableDefinition(resolvedFenceXml, context)
+    local modName, relative = M79Utils.parseModDirFilename(husbandryFence.rawFilename)
+    if not isBlank(relative) then switchMod(fenceContext, modName) end
+    local definition, definitionError = MPTPathResolver.resolvePlaceableDefinition(resolvedFenceXml, fenceContext, nil, cache)
     if definition == nil then
         return nil, nil, definitionError
     end
@@ -462,7 +483,7 @@ local function readHusbandryFence(xmlId, xmlFilename)
     }
 end
 
-function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
+local function readPlaceableDefinition(xmlFilename, context, state)
     context = context or {}
     state = state or {visited = {}, depth = 0, chain = {}}
     local normalizedXml = M79Utils.normalizeSlashes(xmlFilename)
@@ -519,8 +540,16 @@ function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
             return nil, parentResolveError
         end
 
+        local parentMod, relative = M79Utils.parseModDirFilename(parentFilename)
+        if not isBlank(relative) then
+            switchMod(parentContext, parentMod)
+        elseif parentFilename:lower():match("^%$data") then
+            parentContext.sourceType, parentContext.modName, parentContext.modRoot = "basegame", nil, nil
+        elseif parentFilename:lower():match("^%$mapdir%$") then
+            parentContext.sourceType, parentContext.modName, parentContext.modRoot = "map", nil, nil
+        end
         local parentState = {visited = state.visited, depth = state.depth + 1, chain = state.chain}
-        definition, parentResolveError = MPTPathResolver.resolvePlaceableDefinition(resolvedParent, context, parentState)
+        definition, parentResolveError = readPlaceableDefinition(resolvedParent, parentContext, parentState)
         if definition == nil then
             return nil, parentResolveError
         end
@@ -567,6 +596,30 @@ function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
         inheritanceChain = state.chain
     }
     return definition, nil
+end
+
+-- Definition tables are mutable on preview entries. Keep the template private
+-- to one load and never cache failures or partial inheritance chains.
+local function copyDefinition(value)
+    if type(value) ~= "table" then return value end
+    local copy = {}
+    for key, item in pairs(value) do copy[key] = copyDefinition(item) end
+    return copy
+end
+
+function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state, cache)
+    if not cache or state then return readPlaceableDefinition(xmlFilename, context, state) end
+    context = context or {}
+    local key = table.concat({
+        M79Utils.normalizeSlashes(xmlFilename), context.sourceType or "", context.modName or "",
+        context.modRoot or "", context.modExtractFolder or "", context.mapRoot or "",
+        context.modDescFilename or "", context.gamePath or "", context.relativeBaseDirectory or "",
+        tostring(context.storeItemsFilenameMapping)
+    }, "|")
+    if cache[key] then return copyDefinition(cache[key]) end
+    local definition, reason = readPlaceableDefinition(xmlFilename, context)
+    if definition then cache[key] = copyDefinition(definition) end
+    return definition, reason
 end
 
 local function resolveNodePath(i3dRoot, nodePath)

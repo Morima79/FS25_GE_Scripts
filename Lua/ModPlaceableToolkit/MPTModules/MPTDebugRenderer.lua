@@ -9,9 +9,7 @@ MPTDebugRenderer = {}
 MPTDebugRenderer.DISABLED_COLOR = {0.9, 0.5, 0.5, 1}
 MPTDebugRenderer.ENABLED_COLOR = {0.5, 0.9, 0.5, 1}
 
-local function isValidNode(node)
-    return node ~= nil and node ~= 0 and entityExists(node)
-end
+local isValidNode = M79Utils.isValidNode
 
 local function areNumbers(...)
     for index = 1, select("#", ...) do

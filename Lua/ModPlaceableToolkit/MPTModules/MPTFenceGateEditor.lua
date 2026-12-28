@@ -7,9 +7,6 @@ MPTFenceGateEditor = {}
 
 local isBlank = M79Utils.isBlank
 
-local function closeXml(xmlId)
-    MPTXmlTransaction.closeXml(xmlId)
-end
 
 function MPTFenceGateEditor.analyze(filename, entry, auxiliary, point, gate)
     if entry == nil or point == nil or gate == nil or isBlank(entry.key) then
@@ -100,7 +97,7 @@ function MPTFenceGateEditor.analyze(filename, entry, auxiliary, point, gate)
             placeableCount = #state.entries
         }
     end)
-    closeXml(xmlId)
+    MPTXmlTransaction.closeXml(xmlId)
     if not ok then return nil, result end
     return result, nil
 end
@@ -215,7 +212,7 @@ local function verifyPlan(plan, writeResult)
             selectedRuntimeKey = plan.foreignUniqueId == nil and plan.entry.runtimeKey or nil
         }
     end)
-    closeXml(xmlId)
+    MPTXmlTransaction.closeXml(xmlId)
     if not ok then return false, result end
     return true, result
 end

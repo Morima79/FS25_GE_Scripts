@@ -6,6 +6,12 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Reuse independent copies of resolved definitions within each preview load. Separate settings, archive handling, XML dependencies and fence definitions.
+
+- **Changed:** Scan fence and gate resources together, reset definitions after archive changes and respect explicit mod roots.
+
+- **Fixed:** Verify XML copies and dependency writes, defer dependency removal until scene deletion succeeds and report partial saves.
+
 - **Added:** Load ZIP mods from the configured mods folder and select placeables from external ZIPs. The toolkit copies the archive before loading, reuses identical files and asks before replacing a different version.
 
 - **Changed:** The tree reuses unchanged rows. When rebuilding the tree, the toolkit loads entries in collapsed XML groups on first expansion or Scenegraph selection.
@@ -50,6 +56,12 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 - **Changed:** New fence previews store section keys only on section roots, expected scale only on gates and local transform references only on embedded husbandry fences. Existing previews remain usable until rebuilt.
 
 ### Deutsch
+
+- **Geändert:** Jeder Vorschau-Ladevorgang nutzt eigene Kopien bereits aufgelöster Definitionen. Einstellungen, ZIP-Import, XML-Abhängigkeiten und Zaundefinitionen sind in getrennten Modulen gebündelt.
+
+- **Geändert:** Zäune und Tore nutzen eine gemeinsame Suche. Nach einem Archivwechsel werden Definitionen neu geladen. Explizite Modpfade haben Vorrang.
+
+- **Behoben:** XML-Kopien und Änderungen an der modDesc.xml werden geprüft. Abhängigkeiten werden erst nach erfolgreichem Löschen in der Szene entfernt. Teilerfolge werden gemeldet.
 
 - **Neu:** ZIP-Mods aus dem eingestellten Mod-Ordner laden und Objekte aus externen ZIPs auswählen. Das Toolkit kopiert die ZIP vor dem Laden, verwendet identische Dateien erneut und fragt vor dem Ersetzen einer anderen Version nach.
 

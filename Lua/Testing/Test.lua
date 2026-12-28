@@ -1725,6 +1725,7 @@ function MPTTest:testDependencySynchronization(toolkit)
     local ownModName = testFolder:gsub("/+$", ""):match("([^/]+)$")
     local originalPlaceablesFilename = toolkit.settings.placeablesConfigFilename
     local originalModDescFilename = toolkit.settings.modDescFilename
+    local originalBackupFolder = toolkit.settings.backupFolder
     createFolder(testFolder)
 
     local ok, err = pcall(function()
@@ -1754,6 +1755,9 @@ function MPTTest:testDependencySynchronization(toolkit)
 
         toolkit.settings.placeablesConfigFilename = placeablesFilename
         toolkit.settings.modDescFilename = modDescFilename
+        toolkit.settings.backupFolder = testFolder
+        local suffix = MPTFileOperations.newSuffix()
+        local original = MPTFileOperations.hash(modDescFilename, suffix)
 
         local result = toolkit:CheckDependencies({
             suppressMessage = true,
@@ -1763,6 +1767,8 @@ function MPTTest:testDependencySynchronization(toolkit)
             }
         })
         assertTrue(result ~= nil, "Dependency synchronization returned no result")
+        assertTrue(original ~= nil and MPTFileOperations.hash(result.backupFilename, suffix) == original,
+            "Dependency backup differs from the original modDesc")
         assertEqual(result.added, 2, "Dependency synchronization added the wrong number of dependencies")
         assertEqual(result.removed, 3, "Dependency synchronization removed the wrong number of dependencies")
 
@@ -1776,12 +1782,14 @@ function MPTTest:testDependencySynchronization(toolkit)
         verify:delete()
 
         local repeated = toolkit:CheckDependencies({suppressMessage = true})
+        assertTrue(repeated.backupFilename == nil, "Unchanged dependencies created a backup")
         assertEqual(repeated.added, 0, "Repeated dependency synchronization added another entry")
         assertEqual(repeated.removed, 0, "Repeated dependency synchronization removed another entry")
     end)
 
     toolkit.settings.placeablesConfigFilename = originalPlaceablesFilename
     toolkit.settings.modDescFilename = originalModDescFilename
+    toolkit.settings.backupFolder = originalBackupFolder
     deleteTestFolder(testFolder)
     if not ok then error(err, 0) end
 end
@@ -3363,7 +3371,7 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
 end
 
 function MPTTest:testFenceGateInsertion(toolkit)
-    assertTrue(MPTFenceGateCatalog ~= nil, "MPTFenceGateCatalog is not loaded")
+    assertTrue(MPTFenceCatalog ~= nil, "MPTFenceCatalog is not loaded")
     assertTrue(MPTFenceGateEditor ~= nil, "MPTFenceGateEditor is not loaded")
     local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
     local filename = getAppDataPath() .. "mpt_gate_insert_" .. suffix .. ".xml"
@@ -3374,8 +3382,7 @@ function MPTTest:testFenceGateInsertion(toolkit)
     local filesToDelete = {filename, fenceFilename, parentFenceFilename, storeImageFilename}
     local originalFilename = toolkit.settings.placeablesConfigFilename
     local originalBackupFolder = toolkit.settings.backupFolder
-    local originalGateCatalogCache = toolkit.fenceGateCatalogCache
-    local originalFenceCatalogCache = toolkit.fenceCatalogCache
+    local originalFenceCatalogCache = toolkit.resourceCatalog
 
     local parentFenceXml = XMLFile.create("mptGateCatalogParentFixture", parentFenceFilename, "placeable")
     assertTrue(parentFenceXml ~= nil, "Could not create parent gate catalog fixture")
@@ -3429,22 +3436,22 @@ function MPTTest:testFenceGateInsertion(toolkit)
             filename = fenceFilename, sourceType = "map", position = "0.000 -151.000 0.000",
             rotation = "0.00 0.00 0.00", isFence = true
         }
-        local gates = MPTFenceGateCatalog.collect(toolkit, entry, true, fenceFilename)
+        local gates = MPTFenceCatalog.collectGates(toolkit, entry, true, fenceFilename)
         assertEqual(#gates, 1, "Husbandry gate catalog did not stay on the current design")
         assertTrue(gates[1].currentDesign, "Current-design gate was not marked")
         assertTrue(gates[1].label:find("[" .. MPTLocalization.text("currentFence") .. "]", 1, true) ~= nil, "Gate origin is not visible")
         assertTrue(gates[1].label:find("Test Fence", 1, true) ~= nil, "Gate label omitted the store display name")
         assertTrue(gates[1].label:find("[mpt_gate_catalog_", 1, true) ~= nil, "Gate label omitted the source filename")
         assertEqual(gates[1].imageFilename, storeImageFilename, "Gate catalog did not resolve the compiled DDS store image")
-        local basegameResolved = MPTFenceGateCatalog.resolveStoreItemFilename("$dataS/storeItems.xml", toolkit.gamePath)
+        local basegameResolved = MPTFenceCatalog.resolveStoreItemFilename("$dataS/storeItems.xml", toolkit.gamePath)
         assertTrue(not string.isNilOrWhitespace(basegameResolved), "Basegame StoreItems path could not be resolved from the toolkit game path")
         assertEqual(
             basegameResolved,
             M79Utils.joinPath(toolkit.gamePath, "dataS/storeItems.xml"),
             "Basegame StoreItems path differs from the deterministic game-relative path"
         )
-        assertTrue(MPTFenceGateCatalog.resolveStoreItemFilename("$dataS/storeItems.xml", nil) == nil, "Missing game path was not rejected safely")
-        local localizedFenceName = MPTFenceGateCatalog.resolveBasegameLocalizedName("$l10n_shopItem_fenceEU_10")
+        assertTrue(MPTFenceCatalog.resolveStoreItemFilename("$dataS/storeItems.xml", nil) == nil, "Missing game path was not rejected safely")
+        local localizedFenceName = MPTFenceCatalog.resolveBasegameLocalizedName("$l10n_shopItem_fenceEU_10")
         assertTrue(not string.isNilOrWhitespace(localizedFenceName), "Basegame fence localization could not be read")
         assertTrue(localizedFenceName ~= "shopItem_fenceEU_10", "Basegame fence localization returned its technical key")
 
@@ -3456,20 +3463,22 @@ function MPTTest:testFenceGateInsertion(toolkit)
         toolkit.settings.modDescFilename = ""
         toolkit.settings.modExtractFolder = ""
         toolkit.placeablesCache = {entry, entry}
-        toolkit.fenceCatalogCache = nil
-        local inspect, inspections = MPTFencePreview.getCatalogSegmentId, 0
-        MPTFencePreview.getCatalogSegmentId = function(...)
+        toolkit.resourceCatalog = nil
+        local inspect, inspections = MPTFenceDefinition.getCatalogSegmentId, 0
+        MPTFenceDefinition.getCatalogSegmentId = function(...)
             inspections = inspections + 1
             return inspect(...)
         end
         local fenceCatalogCallOk, fences = pcall(MPTFenceCatalog.collect, toolkit)
-        MPTFencePreview.getCatalogSegmentId = inspect
+        local gateCallOk, sharedGates = pcall(MPTFenceCatalog.collectGates, toolkit, nil, false, nil)
+        MPTFenceDefinition.getCatalogSegmentId = inspect
         toolkit.gamePath = savedGamePath
         toolkit.settings.modDescFilename = savedModDescFilename
         toolkit.settings.modExtractFolder = savedModExtractFolder
         toolkit.placeablesCache = savedPlaceablesCache
         assertTrue(fenceCatalogCallOk, "Fence catalog fixture failed: " .. tostring(fences))
-        assertEqual(inspections, 1, "Duplicate map entries repeated the fence catalog inspection")
+        assertTrue(gateCallOk and #sharedGates == #gates, "Shared scan lost gate entries")
+        assertEqual(inspections, 1, "Fence and gate catalogs repeated the same inspection")
         assertEqual(#fences, 1, "Fence catalog did not retain exactly the fixture fence")
         assertEqual(fences[1].defaultSegmentId, "PANEL", "Fence catalog selected the gate instead of the normal segment")
         assertTrue(fences[1].label:find("[" .. MPTLocalization.text("map") .. "] Test Fence", 1, true) ~= nil, "Fence catalog omitted origin or display name")
@@ -3584,8 +3593,7 @@ function MPTTest:testFenceGateInsertion(toolkit)
 
     toolkit.settings.placeablesConfigFilename = originalFilename
     toolkit.settings.backupFolder = originalBackupFolder
-    toolkit.fenceGateCatalogCache = originalGateCatalogCache
-    toolkit.fenceCatalogCache = originalFenceCatalogCache
+    toolkit.resourceCatalog = originalFenceCatalogCache
     deleteTestFiles(filesToDelete)
     deleteTestFolder(backupFolder)
     if not ok then error(err, 0) end
@@ -4258,17 +4266,17 @@ function MPTTest:testFenceDefinitionCache()
         xmlId = nil
         assertEqual(order(), "3,1,4,2", "The cached definition was unexpectedly parsed again")
         assertEqual(MPTFenceCatalog.getDefaultSegmentId(filename), "panel", "Catalog bypassed the snapshot")
-        assertEqual(MPTFencePreview.getDefaultSegmentInfo(filename).panelLength, 4, "Unmapped panel length lost")
-        local first = MPTFencePreview.readFenceData(filename, {namedPanel = "1>0"})
-        local second = MPTFencePreview.readFenceData(filename, {namedPanel = "2>0"})
+        assertEqual(MPTFenceDefinition.getDefaultSegmentInfo(filename).panelLength, 4, "Unmapped panel length lost")
+        local first = MPTFenceDefinition.readFenceData(filename, {namedPanel = "1>0"})
+        local second = MPTFenceDefinition.readFenceData(filename, {namedPanel = "2>0"})
         assertEqual(first.panel.panels[1].nodePath, "1>0", "First mapping was overwritten")
         assertEqual(second.panel.panels[1].nodePath, "2>0", "Second mapping reused stale geometry")
-        MPTFencePreview.clearFenceDefinitionCache()
+        MPTFenceDefinition.clearFenceDefinitionCache()
         assertEqual(MPTFenceCatalog.getDefaultSegmentId(filename), "changed", "Catalog retained stale data")
         assertEqual(order(), "3,2,1,4", "Clearing the cache did not load the modified class")
     end)
     MPTXmlTransaction.closeXml(xmlId)
-    MPTFencePreview.clearFenceDefinitionCache()
+    MPTFenceDefinition.clearFenceDefinitionCache()
     deleteTestFiles({filename})
     if not ok then error(err, 0) end
 end
@@ -5219,6 +5227,12 @@ function MPTTest:testPathResolutionStrategies()
 
         local resolvedMod = MPTPathResolver.resolveFile("$moddir$" .. modName .. "/modPlaceable.xml", context)
         assertEqual(resolvedMod, M79Utils.normalizeSlashes(modFile), "$moddir$ resolution failed")
+        local foreignContext = {modName = modName, modRoot = modRoot, modExtractFolder = extractRoot}
+        local foreignName = "$moddir$FS25_MPTMissingSource/modPlaceable.xml"
+        assertTrue(MPTPathResolver.resolveFile(foreignName, foreignContext) == nil, "Foreign mod reused a local file")
+        assertTrue(MPTPathResolver.resolvePlaceableXml({filename = foreignName}, foreignContext) == nil,
+            "Changing source reused the previous root")
+        assertTrue(foreignContext.modRoot == nil, "Stale mod root survived a source change")
         local modTitle, resolvedModDesc = MPTPathResolver.resolveModDescTitleFromSource(resolvedMod)
         assertEqual(modTitle, "MPT Testmod", "German modDesc title was not resolved")
         assertEqual(resolvedModDesc, M79Utils.normalizeSlashes(modDescFilename), "Unexpected modDesc title source")
@@ -5237,10 +5251,14 @@ function MPTTest:testPathResolutionStrategies()
         }
         local resolvedModDefinition = MPTPathResolver.resolvePlaceableXml(modSceneEntry, modSceneContext)
         assertEqual(resolvedModDefinition, M79Utils.normalizeSlashes(modDefinitionFile), "Scenegraph $moddir$ XML resolution failed")
-        local modDefinition, modDefinitionError = MPTPathResolver.resolvePlaceableDefinition(resolvedModDefinition, modSceneContext)
+        local batch = {}
+        local modDefinition, modDefinitionError = MPTPathResolver.resolvePlaceableDefinition(resolvedModDefinition, modSceneContext, nil, batch)
         assertTrue(modDefinition ~= nil, "Scenegraph $moddir$ definition failed: " .. tostring(modDefinitionError))
         assertEqual(modDefinition.i3dFilename, M79Utils.normalizeSlashes(modI3dFile), "Mod-root-relative I3D path was duplicated")
 
+        modDefinition.i3dMappings.mptTest = "modified"
+        local repeated = MPTPathResolver.resolvePlaceableDefinition(resolvedModDefinition, modSceneContext, nil, batch)
+        assertTrue(next(batch) ~= nil and repeated.i3dMappings.mptTest == nil, "Batch shared mutable entry data")
         local resolvedData = MPTPathResolver.resolveFile("$dataS/scripts/std.lua", context)
         assertEqual(resolvedData, M79Utils.normalizeSlashes(gamePath .. "dataS/scripts/std.lua"), "$dataS resolution failed")
 
@@ -6765,10 +6783,10 @@ end
 function MPTTest:testPlaceableCreatorPaths()
     assertEqual(MPTPlaceableCreator.getDialogDirectory("D:/External/FS25_Sheds.ZIP"), "D:/External",
         "ZIP picker must remember the real source directory")
-    assertTrue(MPTPlaceableCreator.isArchiveItemPath("sheds/small.XML"), "Nested ZIP placeable rejected")
+    assertTrue(MPTModArchive.isArchiveItemPath("sheds/small.XML"), "Nested ZIP placeable rejected")
     for _, path in ipairs({"../outside.xml", "nested/../../outside.xml", "D:/outside.xml",
         "/outside.xml", "$data/placeable.xml", "nested/file.i3d"}) do
-        assertTrue(not MPTPlaceableCreator.isArchiveItemPath(path), "Invalid ZIP item accepted: " .. path)
+        assertTrue(not MPTModArchive.isArchiveItemPath(path), "Invalid ZIP item accepted: " .. path)
     end
     assertTrue(MPTPlaceableCreator ~= nil, "MPTPlaceableCreator is not loaded")
 
@@ -7314,8 +7332,10 @@ function MPTTest:testSelectedPlaceableDeletion(toolkit)
             dependencyUpdateCount = dependencyUpdateCount + 1
             return {added = 0, removed = 1, filename = "D:/MPTMap/modDesc.xml"}
         end
-        local deleted, result = MPTPlaceableDeleter.execute(toolkit, plan)
+        local deleted, result = MPTPlaceableDeleter.execute(toolkit, plan, true)
+        assertEqual(dependencyUpdateCount, 0, "Dependency update preceded preview deletion")
         assertTrue(deleted, "Placeable deletion failed: " .. tostring(result))
+        MPTPlaceableDeleter.finishDependencies(toolkit, plan, result)
         assertEqual(dependencyUpdateCount, 1, "Placeable deletion did not update dependencies exactly once")
         assertTrue(result.dependencySummary ~= nil and result.dependencySummary.removed == 1, "Placeable deletion dependency result is missing")
         assertTrue(result.dependencyError == nil, "Successful placeable deletion dependency update reported an error")
@@ -7635,7 +7655,7 @@ function MPTTest:testFenceControlPointModelContinuation(toolkitClass)
     directPathXml:setFloat("placeable.fence.segment(0).panels.panel(0)#length", 2)
     directPathXml:save()
     directPathXml:delete()
-    local directFenceData, directFenceError = MPTFencePreview.readFenceData(directPathFilename, {})
+    local directFenceData, directFenceError = MPTFenceDefinition.readFenceData(directPathFilename, {})
     deleteFile(directPathFilename)
     assertTrue(directFenceData ~= nil, "Direct fence-node-path fixture failed: " .. tostring(directFenceError))
     assertEqual(directFenceData.DIRECT.poles[1].nodePath, "0>0", "Direct fence pole path was discarded")
@@ -9498,7 +9518,7 @@ function MPTTest:testHusbandryFenceCreationModel()
     }
 
     local ok, err = pcall(function()
-        local segmentInfo, segmentError = MPTFencePreview.getDefaultSegmentInfo(filename)
+        local segmentInfo, segmentError = MPTFenceDefinition.getDefaultSegmentInfo(filename)
         assertTrue(segmentInfo ~= nil, "Fence segment metadata was not read: " .. tostring(segmentError))
         assertEqual(segmentInfo.id, "testPanel", "Fence segment metadata returned the wrong id")
         assertTrue(math.abs(segmentInfo.panelLength - 3.6) < 0.000001,

@@ -398,6 +398,8 @@
         <e k="foreignPreview" v="Foreign gate was inserted, but its preview could not be loaded: %{reason}s" tag="format"/>
         <e k="gateSelection" v="Gate was inserted, but gate_%{index}s could not be selected in the rebuilt preview" tag="format"/>
         <e k="dependenciesAdded" v="; dependencies added: %{count}d" tag="format"/>
+        <e k="dependencyVerification" v="Could not verify modDesc.xml"/>
+        <e k="dependencyPartial" v="XML saved, dependency update failed. %{reason}s" tag="format"/>
         <e k="dependencyError" v="; dependency update failed: %{reason}s" tag="format"/>
         <e k="gateAdded" v="Inserted gate %{gate}s from %{source}s; backup: %{backup}s%{details}s" tag="format"/>
         <e k="loadGates" v="Loading Gate Catalog"/>

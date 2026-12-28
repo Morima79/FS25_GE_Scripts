@@ -35,10 +35,6 @@ function MPTPlaceableDeleter.analyze(filename, uniqueId)
     }, nil
 end
 
-function MPTPlaceableDeleter.restoreBackup(backupFilename, filename)
-    return MPTXmlTransaction.restoreBackup(backupFilename, filename)
-end
-
 local function planMatches(expected, actual)
     return actual ~= nil
         and expected.filename == actual.filename
@@ -46,7 +42,7 @@ local function planMatches(expected, actual)
         and expected.sourceSnapshot == actual.sourceSnapshot
 end
 
-function MPTPlaceableDeleter.execute(toolkit, plan)
+function MPTPlaceableDeleter.execute(toolkit, plan, deferDependencies)
     if toolkit == nil or plan == nil then
         return false, MPTLocalization.message("deletePlan")
     end
@@ -93,18 +89,20 @@ function MPTPlaceableDeleter.execute(toolkit, plan)
     })
     if not transactionOk then return false, transaction end
 
-    local dependencySummary, dependencyError
-    if not isBlank(plan.targetEntry.modName) then
-        dependencySummary, dependencyError = MPTXmlTransaction.updateDependencies(toolkit, {[plan.targetEntry.modName] = true})
-    end
-
-    return true, {
+    local result = {
         removed = 1,
         backupFilename = transaction.backupFilename,
-        removedIndex = plan.targetEntry.index,
-        dependencySummary = dependencySummary,
-        dependencyError = dependencyError
+        removedIndex = plan.targetEntry.index
     }
+    if not deferDependencies then MPTPlaceableDeleter.finishDependencies(toolkit, plan, result) end
+    return true, result
+end
+
+function MPTPlaceableDeleter.finishDependencies(toolkit, plan, result)
+    if not isBlank(plan.targetEntry.modName) then
+        result.dependencySummary, result.dependencyError = MPTXmlTransaction.updateDependencies(
+            toolkit, {[plan.targetEntry.modName] = true})
+    end
 end
 
 function MPTPlaceableDeleter.deletePreplacedSceneNode(entry)

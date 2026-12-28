@@ -11,7 +11,7 @@ local isBlank = M79Utils.isBlank
 -- Called after a successful XML edit. Dependency errors must not undo that edit.
 function MPTXmlTransaction.updateDependencies(toolkit, removableModNames, errorPrefix)
     if toolkit.CheckDependencies == nil then return nil, MPTLocalization.message("noDependencyUpdate") end
-    local ok, result = pcall(toolkit.CheckDependencies, toolkit, {
+    local ok, result, reason = pcall(toolkit.CheckDependencies, toolkit, {
         suppressMessage = true,
         removableModNames = removableModNames
     })
@@ -20,7 +20,7 @@ function MPTXmlTransaction.updateDependencies(toolkit, removableModNames, errorP
         if errorPrefix ~= nil then printError(errorPrefix .. message) end
         return nil, message
     end
-    if result == nil then return nil, MPTLocalization.message("noDependencyResult") end
+    if result == nil then return nil, reason or MPTLocalization.message("noDependencyResult") end
     return result, nil
 end
 
@@ -521,11 +521,7 @@ function MPTXmlTransaction.restoreBackup(backupFilename, targetFilename)
     if type(copyFile) ~= "function" then
         return false, MPTLocalization.message("noCopyApi")
     end
-    local ok, result = pcall(copyFile, backupFilename, targetFilename, true)
-    if not ok then
-        return false, tostring(result)
-    end
-    if result == false or not fileExists(targetFilename) then
+    if not MPTFileOperations.copyVerified(backupFilename, targetFilename, true) then
         return false, MPTLocalization.message("copyFalse")
     end
     return true, nil

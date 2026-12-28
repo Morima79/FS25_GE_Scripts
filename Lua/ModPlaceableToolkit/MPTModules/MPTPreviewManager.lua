@@ -62,9 +62,7 @@ function MPTPreviewManager.splitFencePreviewRuntimeKey(runtimeKey)
     return runtimeKey, false
 end
 
-local function isValidNode(node)
-    return node ~= nil and node ~= 0 and entityExists(node)
-end
+local isValidNode = M79Utils.isValidNode
 
 function MPTPreviewManager.getPreviewAttribute(node, key)
     local definition = MPTPreviewManager.ATTRIBUTE_DEFINITIONS[key]

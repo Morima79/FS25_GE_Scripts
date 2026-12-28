@@ -115,6 +115,7 @@ end
 if not sourceToolkitFile("MPTModules/MPTPathResolver.lua") then
     return
 end
+if not sourceToolkitFile("MPTModules/MPTFenceDefinition.lua") then return end
 if not sourceToolkitFile("MPTModules/MPTFencePreview.lua") then
     return
 end
@@ -124,6 +125,8 @@ end
 if not sourceToolkitFile("MPTModules/MPTUI.lua") then
     return
 end
+if not sourceToolkitFile("MPTModules/MPTFileOperations.lua") then return end
+if not sourceToolkitFile("MPTModules/MPTDependencies.lua") then return end
 if not sourceToolkitFile("MPTModules/MPTValidation.lua") then
     return
 end
@@ -133,15 +136,13 @@ end
 if not sourceToolkitFile("MPTModules/MPTFenceSegmentEditor.lua") then
     return
 end
-if not sourceToolkitFile("MPTModules/MPTFenceGateCatalog.lua") then
-    return
-end
 if not sourceToolkitFile("MPTModules/MPTFenceCatalog.lua") then
     return
 end
 if not sourceToolkitFile("MPTModules/MPTFenceGateEditor.lua") then
     return
 end
+if not sourceToolkitFile("MPTModules/MPTModArchive.lua") then return end
 if not sourceToolkitFile("MPTModules/MPTPlaceableCreator.lua") then
     return
 end
@@ -153,85 +154,9 @@ if not sourceToolkitFile("MPTModules/MPTPlaceableDeleter.lua") then
 end
 
 ModPlaceableToolkit = {}
-ModPlaceableToolkit.WINDOW_WIDTH = 600
-ModPlaceableToolkit.WINDOW_HEIGHT = -1
-ModPlaceableToolkit.DEFAULT_WINDOW_X = -1
-ModPlaceableToolkit.DEFAULT_WINDOW_Y = -1
-ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH = 1166
-ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT = 1059
-ModPlaceableToolkit.MAP_SETTINGS_VERSION = 5
-ModPlaceableToolkit.MAP_SETTING_NAMES = {
-    "modExtractFolder",
-    "placeablesConfigFilename",
-    "backupFolder",
-    "lastPlaceableConfig",
-    "lastSavegamePlaceablesConfig",
-    "lastModPlaceableConfig",
-    "lastPreplacedPlaceableConfig",
-    "modDescFilename",
-    "autoJump",
-    "autoJumpFencePoints",
-    "showGroups",
-    "showComments",
-    "toolbarTab",
-    "detailView",
-    "dialogOffsetX",
-    "dialogOffsetY",
-    "windowX",
-    "windowY",
-    "windowWidth",
-    "windowHeight",
-    "groupWindowX",
-    "groupWindowY",
-    "groupWindowWidth",
-    "groupWindowHeight"
-}
-ModPlaceableToolkit.MAP_SETTING_TYPES = {
-    autoJump = "bool",
-    autoJumpFencePoints = "bool",
-    showGroups = "bool",
-    showComments = "bool",
-    dialogOffsetX = "int",
-    dialogOffsetY = "int",
-    windowX = "int",
-    windowY = "int",
-    windowWidth = "int",
-    windowHeight = "int",
-    groupWindowX = "int",
-    groupWindowY = "int",
-    groupWindowWidth = "int",
-    groupWindowHeight = "int"
-}
-
-ModPlaceableToolkit.SETTINGS_PATH = getAppDataPath() .. "modPlaceableToolkit.xml"
+if not sourceToolkitFile("MPTModules/MPTSettings.lua") then return end
 ModPlaceableToolkit.TEMP_ROOT_NAME = MPTPreviewManager.TEMP_ROOT_NAME
 ModPlaceableToolkit.PREVIEW_PREFIX = MPTPreviewManager.PREVIEW_PREFIX
-
-local defaultModsFolder
-local function getDefaultMapSetting(settingName)
-    if settingName == "modExtractFolder" then
-        defaultModsFolder = defaultModsFolder or MPTPathResolver.defaultModsFolder()
-        return defaultModsFolder
-    end
-    if settingName == "autoJump" or settingName == "showGroups" or settingName == "showComments" then return false end
-    if settingName == "autoJumpFencePoints" then return true end
-    if settingName == "toolbarTab" then return "placeables" end
-    if settingName == "detailView" then return "automatic" end
-    if settingName == "windowX" then return ModPlaceableToolkit.DEFAULT_WINDOW_X end
-    if settingName == "windowY" then return ModPlaceableToolkit.DEFAULT_WINDOW_Y end
-    if settingName == "windowWidth" then return ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH end
-    if settingName == "windowHeight" then return ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT end
-    if ModPlaceableToolkit.MAP_SETTING_TYPES[settingName] == "int" then return nil end
-    return ""
-end
-
-function ModPlaceableToolkit.defaultMapSettings()
-    local settings = {}
-    for _, name in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
-        settings[name] = getDefaultMapSetting(name)
-    end
-    return settings
-end
 
 local function initializeToolkitState(self, isHeadless)
     self.window = nil
@@ -252,151 +177,6 @@ local function initializeToolkitState(self, isHeadless)
     self.autoFenceTransformSnapshot = nil
     self.autoFenceTransformStableFrames = 0
     self.autoFenceTransformUpdating = false
-end
-
-local function getMapSettingXmlPath(key, settingName)
-    local compactPaths = {
-        dialogOffsetX = ".dialog#offsetX",
-        dialogOffsetY = ".dialog#offsetY",
-        windowX = ".window#x",
-        windowY = ".window#y",
-        windowWidth = ".window#width",
-        windowHeight = ".window#height",
-        groupWindowX = ".groupWindow#x",
-        groupWindowY = ".groupWindow#y",
-        groupWindowWidth = ".groupWindow#width",
-        groupWindowHeight = ".groupWindow#height"
-    }
-    return key .. (compactPaths[settingName] or ("." .. settingName))
-end
-
-local function readMapSetting(xmlFile, key, settingName)
-    local valueType = ModPlaceableToolkit.MAP_SETTING_TYPES[settingName]
-    local defaultValue = getDefaultMapSetting(settingName)
-    local settingPath = getMapSettingXmlPath(key, settingName)
-    if valueType == "bool" then
-        return xmlFile:getBool(settingPath, defaultValue)
-    elseif valueType == "int" then
-        return xmlFile:getInt(settingPath, defaultValue)
-    end
-    local value = xmlFile:getString(settingPath, defaultValue)
-    if settingName == "modExtractFolder" then
-        local legacy = getAppDataPath() .. "GE_ModCache/"
-        if M79Utils.isBlank(value) or (value == legacy and not folderExists(legacy)) then
-            return defaultValue
-        end
-    end
-    return value
-end
-
-local function readMapSettingsProfiles(xmlFile)
-    local profiles = {}
-    for _, key in xmlFile:iterator("settings.maps.map") do
-        local profile = {
-            mapId = xmlFile:getString(key .. "#id", ""),
-            sceneFilename = xmlFile:getString(key .. "#sceneFilename", "")
-        }
-        for _, settingName in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
-            profile[settingName] = readMapSetting(xmlFile, key, settingName)
-        end
-        table.insert(profiles, profile)
-    end
-    return profiles
-end
-
-local function writeMapSetting(xmlFile, key, settingName, value)
-    local valueType = ModPlaceableToolkit.MAP_SETTING_TYPES[settingName]
-    local settingPath = getMapSettingXmlPath(key, settingName)
-    if valueType == "bool" then
-        xmlFile:setBool(settingPath, value == true)
-    elseif valueType == "int" then
-        if value ~= nil then
-            xmlFile:setInt(settingPath, value)
-        end
-    else
-        xmlFile:setString(settingPath, value or "")
-    end
-end
-
-function ModPlaceableToolkit:getSettingsSceneFilename()
-    if not string.isNilOrWhitespace(self.settingsSceneFilenameOverride) then
-        return self.settingsSceneFilenameOverride
-    end
-    return getSceneFilename()
-end
-
-function ModPlaceableToolkit.getMapSettingsSceneKey(sceneFilename)
-    if string.isNilOrWhitespace(sceneFilename) then
-        return nil
-    end
-    return string.lower(M79Utils.normalizeSlashes(sceneFilename))
-end
-
-function ModPlaceableToolkit:getCurrentMapSettingsIdentity()
-    local sceneFilename = self:getSettingsSceneFilename()
-    local sceneKey = ModPlaceableToolkit.getMapSettingsSceneKey(sceneFilename)
-    if self.settingsMapIdOverride ~= nil then
-        return self.settingsMapIdOverride, sceneFilename, sceneKey
-    end
-
-    local definition = self:resolveCurrentMapDefinition()
-    local mapId = definition ~= nil and definition.candidate ~= nil and definition.candidate.id or nil
-    return mapId, sceneFilename, sceneKey
-end
-
-function ModPlaceableToolkit:getCurrentMapDisplayName()
-    local mapId, sceneFilename = self:getCurrentMapSettingsIdentity()
-    if not string.isNilOrWhitespace(mapId) then
-        return mapId
-    end
-    local normalizedSceneFilename = M79Utils.normalizeSlashes(sceneFilename or "")
-    local sceneName = normalizedSceneFilename:match("([^/]+)%.i3d$") or normalizedSceneFilename:match("([^/]+)$")
-    return not string.isNilOrWhitespace(sceneName) and sceneName or MPTLocalization.text("unknownMap")
-end
-
-function ModPlaceableToolkit:findMapSettingsProfile(mapId, sceneKey)
-    if sceneKey ~= nil then
-        for _, profile in ipairs(self.mapSettingsProfiles or {}) do
-            if ModPlaceableToolkit.getMapSettingsSceneKey(profile.sceneFilename) == sceneKey then
-                return profile
-            end
-        end
-    end
-    local normalizedMapId = not string.isNilOrWhitespace(mapId) and string.lower(mapId) or nil
-    if normalizedMapId ~= nil then
-        local unavailableMatches = {}
-        for _, profile in ipairs(self.mapSettingsProfiles or {}) do
-            if not string.isNilOrWhitespace(profile.mapId) and string.lower(profile.mapId) == normalizedMapId then
-                if string.isNilOrWhitespace(profile.sceneFilename) or not fileExists(profile.sceneFilename) then
-                    table.insert(unavailableMatches, profile)
-                end
-            end
-        end
-        if #unavailableMatches == 1 then
-            return unavailableMatches[1]
-        end
-    end
-    return nil
-end
-
-function ModPlaceableToolkit:updateCurrentMapSettingsProfile()
-    local mapId, sceneFilename, sceneKey = self:getCurrentMapSettingsIdentity()
-    if string.isNilOrWhitespace(mapId) and sceneKey == nil then
-        return false
-    end
-
-    self.mapSettingsProfiles = self.mapSettingsProfiles or {}
-    local profile = self:findMapSettingsProfile(mapId, sceneKey)
-    if profile == nil then
-        profile = {}
-        table.insert(self.mapSettingsProfiles, profile)
-    end
-    profile.mapId = mapId or ""
-    profile.sceneFilename = not string.isNilOrWhitespace(sceneFilename) and M79Utils.normalizeSlashes(sceneFilename) or ""
-    for _, settingName in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
-        profile[settingName] = self.settings[settingName]
-    end
-    return true
 end
 
 -- GE closes the toolkit window before another user script starts. Keep only
@@ -516,209 +296,6 @@ function ModPlaceableToolkit.newHeadless()
     return self
 end
 
-function ModPlaceableToolkit:configureDialogPosition()
-    MPTDialog.configurePosition(
-        self.settings.dialogOffsetX,
-        self.settings.dialogOffsetY,
-        function()
-            if self.window ~= nil then
-                local windowX, windowY = self.window:getPosition()
-                local windowWidth, windowHeight = self.window:getSize()
-                if windowX ~= nil and windowY ~= nil then
-                    return windowX, windowY, windowWidth, windowHeight
-                end
-            end
-            return self.settings.windowX, self.settings.windowY, self.settings.windowWidth, self.settings.windowHeight
-        end,
-        function(offsetX, offsetY)
-            self.settings.dialogOffsetX = offsetX
-            self.settings.dialogOffsetY = offsetY
-            if self.window ~= nil then
-                local windowX, windowY = self.window:getPosition()
-                local windowWidth, windowHeight = self.window:getSize()
-                if windowX ~= nil then self.settings.windowX = windowX end
-                if windowY ~= nil then self.settings.windowY = windowY end
-                if windowWidth ~= nil and windowWidth > 0 then self.settings.windowWidth = windowWidth end
-                if windowHeight ~= nil and windowHeight > 0 then self.settings.windowHeight = windowHeight end
-            end
-            self:saveSettings()
-        end
-    )
-end
-
-function ModPlaceableToolkit:loadSettings()
-    local xmlFile = XMLFile.loadIfExists("placeableToolkitSettings", ModPlaceableToolkit.SETTINGS_PATH)
-    if xmlFile == nil then
-        return
-    end
-
-    self.mapSettingsProfiles = readMapSettingsProfiles(xmlFile)
-
-    local mapId, _, sceneKey = self:getCurrentMapSettingsIdentity()
-    local currentProfile = self:findMapSettingsProfile(mapId, sceneKey)
-    if currentProfile ~= nil then
-        for _, settingName in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
-            self.settings[settingName] = currentProfile[settingName]
-        end
-        self.settings.lastPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastPlaceableConfig)
-        self.settings.lastSavegamePlaceablesConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastSavegamePlaceablesConfig)
-        self.settings.lastModPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastModPlaceableConfig)
-        self.settings.lastPreplacedPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastPreplacedPlaceableConfig)
-    end
-
-    xmlFile:delete()
-end
-
-function ModPlaceableToolkit:findMapModDescFilename()
-    local sceneFilename = self:getSettingsSceneFilename()
-    if string.isNilOrWhitespace(sceneFilename) then
-        return nil
-    end
-
-    local path = M79Utils.dirname(sceneFilename)
-    local depth = 0
-    local maxDepth = 8
-
-    while not string.isNilOrWhitespace(path) and depth <= maxDepth do
-        local modDescFilename = M79Utils.ensureTrailingSlash(path) .. "modDesc.xml"
-        if fileExists(modDescFilename) then
-            return modDescFilename
-        end
-
-        local parent = M79Utils.dirname(path)
-        if string.isNilOrWhitespace(parent) or parent == path then
-            break
-        end
-
-        path = parent
-        depth = depth + 1
-    end
-
-    return nil
-end
-
-function ModPlaceableToolkit:resolveCurrentMapDefinition()
-    local sceneFilename = self:getSettingsSceneFilename()
-    local sceneKey = ModPlaceableToolkit.getMapSettingsSceneKey(sceneFilename)
-    if self.currentMapDefinition ~= nil and self.currentMapDefinition.sceneKey == sceneKey then
-        return self.currentMapDefinition
-    end
-
-    local modDescFilename = self:findMapModDescFilename()
-    if string.isNilOrWhitespace(modDescFilename) then
-        return nil
-    end
-
-    local xmlFile = XMLFile.load("mptModDesc", modDescFilename)
-    if xmlFile == nil or not xmlFile:hasProperty("modDesc.maps") then
-        if xmlFile ~= nil then
-            xmlFile:delete()
-        end
-        return nil
-    end
-
-    local modDirectory = Utils.getDirectory(modDescFilename)
-    local normalizedSceneFilename = string.lower(M79Utils.normalizeSlashes(sceneFilename))
-    local candidates = {}
-    local matchingCandidate = nil
-
-    for _, key in xmlFile:iterator("modDesc.maps.map") do
-        local relativePlaceablesFilename = xmlFile:getString(key .. "#defaultPlaceablesXMLFilename")
-        if not string.isNilOrWhitespace(relativePlaceablesFilename) then
-            local relativeConfigFilename = xmlFile:getString(key .. "#configFilename")
-            local candidate = {
-                id = xmlFile:getString(key .. "#id"),
-                filename = Utils.getFilename(relativePlaceablesFilename, modDirectory),
-                configFilename = not string.isNilOrWhitespace(relativeConfigFilename) and Utils.getFilename(relativeConfigFilename, modDirectory) or nil
-            }
-            table.insert(candidates, candidate)
-
-            if not string.isNilOrWhitespace(candidate.configFilename) then
-                local mapXmlFile = XMLFile.load("mptMapConfig", candidate.configFilename)
-                if mapXmlFile ~= nil then
-                    local relativeMapI3DFilename = mapXmlFile:getString("map.filename")
-                    local mapI3DFilename = not string.isNilOrWhitespace(relativeMapI3DFilename) and Utils.getFilename(relativeMapI3DFilename, modDirectory) or nil
-                    mapXmlFile:delete()
-
-                    if not string.isNilOrWhitespace(mapI3DFilename) and string.lower(M79Utils.normalizeSlashes(mapI3DFilename)) == normalizedSceneFilename then
-                        matchingCandidate = candidate
-                    end
-                end
-            end
-        end
-    end
-
-    xmlFile:delete()
-
-    local selectedCandidate = matchingCandidate
-    if selectedCandidate == nil and #candidates == 1 then
-        selectedCandidate = candidates[1]
-    end
-    self.currentMapDefinition = {
-        sceneKey = sceneKey,
-        sceneFilename = sceneFilename,
-        modDescFilename = modDescFilename,
-        candidate = selectedCandidate
-    }
-    return self.currentMapDefinition
-end
-
-function ModPlaceableToolkit:autoDetectPlaceablesConfigFilename()
-    local definition = self:resolveCurrentMapDefinition()
-    if definition == nil then
-        return false
-    end
-    local selectedCandidate = definition.candidate
-    if selectedCandidate == nil then
-        printWarning(string.format("[MPT] Could not uniquely match scene '%s' to a map in '%s'", tostring(definition.sceneFilename), tostring(definition.modDescFilename)))
-        return false
-    end
-
-    self.settings.modDescFilename = definition.modDescFilename
-    if string.isNilOrWhitespace(self.settings.placeablesConfigFilename) or not fileExists(self.settings.placeablesConfigFilename) then
-        self.settings.placeablesConfigFilename = selectedCandidate.filename
-    end
-    self:saveSettings()
-
-    print(string.format("[MPT] configured placeables.xml for map '%s': %s", tostring(selectedCandidate.id), tostring(self.settings.placeablesConfigFilename)))
-    return true
-end
-
-function ModPlaceableToolkit:saveSettings()
-    local existingXml = XMLFile.loadIfExists("placeableToolkitSettingsMerge", ModPlaceableToolkit.SETTINGS_PATH)
-    if existingXml ~= nil then
-        -- Separate GE instances keep their own in-memory map profile. Reload
-        -- the shared file immediately before writing so saving one map does
-        -- not discard a profile that another instance wrote meanwhile.
-        self.mapSettingsProfiles = readMapSettingsProfiles(existingXml)
-        existingXml:delete()
-    end
-    self:updateCurrentMapSettingsProfile()
-
-    local xmlFile = XMLFile.create("placeableToolkitSettings", ModPlaceableToolkit.SETTINGS_PATH, "settings")
-    if xmlFile == nil then
-        return
-    end
-
-    xmlFile:setInt("settings.maps#version", ModPlaceableToolkit.MAP_SETTINGS_VERSION)
-    table.sort(self.mapSettingsProfiles, function(left, right)
-        local leftKey = string.lower(tostring(left.mapId or "") .. "\n" .. tostring(left.sceneFilename or ""))
-        local rightKey = string.lower(tostring(right.mapId or "") .. "\n" .. tostring(right.sceneFilename or ""))
-        return leftKey < rightKey
-    end)
-    for index, profile in ipairs(self.mapSettingsProfiles) do
-        local key = string.format("settings.maps.map(%d)", index - 1)
-        xmlFile:setString(key .. "#id", profile.mapId or "")
-        xmlFile:setString(key .. "#sceneFilename", profile.sceneFilename or "")
-        for _, settingName in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
-            writeMapSetting(xmlFile, key, settingName, profile[settingName])
-        end
-    end
-
-    xmlFile:save()
-    xmlFile:delete()
-end
-
 function ModPlaceableToolkit:generateUI(treeState)
     self.ui = MPTUI.new(self)
     if treeState then
@@ -810,35 +387,8 @@ function ModPlaceableToolkit:onClose()
     g_currentPlaceableToolkitDialog = nil
 end
 
-function ModPlaceableToolkit:resetWindowGeometry()
-    self.settings.windowWidth = ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH
-    self.settings.windowHeight = ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT
-    self.skipWindowGeometrySave = true
-    self:saveSettings()
-
-    self:setUIStatusSilent(MPTLocalization.text("sizeReset"))
-    print("[MPT] window size reset; reopen the toolkit to apply the default size")
-    self:close()
-end
-
-function ModPlaceableToolkit:saveWindowGeometry(window, prefix)
-    window = window or self.window
-    prefix = prefix or "window"
-    if window == nil then return end
-    local x, y = window:getPosition()
-    local width, height = window:getSize()
-    if not width or not height or width <= 0 or height <= 0 then return end
-    if x ~= nil then self.settings[prefix .. "X"] = x end
-    if y ~= nil then self.settings[prefix .. "Y"] = y end
-    self.settings[prefix .. "Width"] = width
-    self.settings[prefix .. "Height"] = height
-    self:saveSettings()
-    print(string.format("[MPT] saved %s geometry %d x %d at %s, %s", prefix, width, height, tostring(x), tostring(y)))
-end
-
 function ModPlaceableToolkit:setModExtractFolder(folder)
-    self.fenceGateCatalogCache = nil
-    self.fenceCatalogCache = nil
+    MPTFenceCatalog.invalidate(self)
     if string.isNilOrWhitespace(folder) then
         return
     end
@@ -916,8 +466,7 @@ end
 
 function ModPlaceableToolkit:loadPlaceablesCache(options)
     options = options or {}
-    self.fenceGateCatalogCache = nil
-    self.fenceCatalogCache = nil
+    self.resourceCatalog = nil
     local result, ok = MPTPlaceablesCache.load(self.settings.placeablesConfigFilename, {
         modExtractFolder = self.settings.modExtractFolder,
         readGroups = true
@@ -1072,6 +621,9 @@ function ModPlaceableToolkit:addFenceFromCatalogFromUI()
                         "length", string.format("%.3f", result.initialFenceLength),
                         "backup", tostring(result.backupFilename),
                         "count", dependencySummary.added or 0))
+                    if result.dependencyError ~= nil then
+                        self:setUIError(MPTLocalization.text("dependencyPartial", "reason", result.dependencyError))
+                    end
                     print(string.format(
                         "[MPT] inserted fence '%s' from %s as '%s'; backup: %s",
                         tostring(fence.fenceName),
@@ -1468,7 +1020,7 @@ function ModPlaceableToolkit:reloadFromUI(options)
         return false
     end
 
-    MPTFencePreview.clearFenceDefinitionCache()
+    MPTFenceCatalog.invalidate(self)
     self.previewNodesByUniqueId = {}
     self.previewNodesByRuntimeKey = {}
     local cacheCallOk, cacheOk = pcall(self.loadPlaceablesCache, self, {
@@ -1830,7 +1382,7 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI(options)
             return
         end
         resetPreviewSelection(self)
-        local deleted, result = MPTPlaceableDeleter.execute(self, plan)
+        local deleted, result = MPTPlaceableDeleter.execute(self, plan, true)
         if not deleted then
             self:setUIError(MPTLocalization.text("deleteError", "reason", result))
             MPTDialog.showMessage(MPTLocalization.text("deleteFailed"), tostring(result))
@@ -1839,7 +1391,7 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI(options)
 
         local previewsDeleted, previewDeleteResult = MPTPreviewManager.deletePreviewNodesByRuntimeKey(entry.runtimeKey)
         if not previewsDeleted then
-            local restored, restoreError = MPTPlaceableDeleter.restoreBackup(
+            local restored, restoreError = MPTXmlTransaction.restoreBackup(
                 result.backupFilename,
                 plan.filename
             )
@@ -1854,7 +1406,7 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI(options)
 
         local nodeDeleted, nodeError = MPTPlaceableDeleter.deletePreplacedSceneNode(entry)
         if not nodeDeleted then
-            local restored, restoreError = MPTPlaceableDeleter.restoreBackup(
+            local restored, restoreError = MPTXmlTransaction.restoreBackup(
                 result.backupFilename,
                 plan.filename
             )
@@ -1867,12 +1419,16 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI(options)
             return
         end
 
+        MPTPlaceableDeleter.finishDependencies(self, plan, result)
         local refreshed = refreshAfterPlaceableDeletion(self, selectionTarget)
         if not refreshed then
             self:setUIError(MPTLocalization.text("deleteCache"))
             return
         end
         self:setUIStatusSilent(MPTLocalization.text("deleted", "name", tostring(name)))
+        if result.dependencyError ~= nil then
+            self:setUIError(MPTLocalization.text("dependencyPartial", "reason", result.dependencyError))
+        end
         print(string.format(
             "[MPT] deleted placeable '%s' (uniqueId=%s); removed %d preview node(s); backup: %s; dependencies removed: %s",
             tostring(name),
@@ -2172,7 +1728,7 @@ function ModPlaceableToolkit:syncSelectedFromUI()
     end
     M79Utils.selectAndRefresh(node)
     local runtimeKey = self.selectedPlaceableRuntimeKey
-    local result, err, _, savedMessage = self:updateSelectedModPlaceableInXml({suppressUIRefresh = true})
+    local _, err, _, savedMessage = self:updateSelectedModPlaceableInXml({suppressUIRefresh = true})
     if err == nil and self.ui ~= nil then
         local refreshedEntry = self.placeablesByRuntimeKey[runtimeKey]
         self.ui:refreshEntry(refreshedEntry, refreshedEntry ~= nil and (refreshedEntry.isFence or refreshedEntry.hasHusbandryFence))
@@ -2530,7 +2086,7 @@ local function buildResolverContext(toolkit, entry, modRoot)
     }
 end
 
-local function resolveEntryDefinition(toolkit, entry, placeableXmlAbs, modRoot)
+local function resolveEntryDefinition(toolkit, entry, placeableXmlAbs, modRoot, definitionCache)
     local context = buildResolverContext(toolkit, entry, modRoot)
 
     local resolvedXml = placeableXmlAbs
@@ -2550,7 +2106,7 @@ local function resolveEntryDefinition(toolkit, entry, placeableXmlAbs, modRoot)
     end
 
     local definition
-    definition, resolveError = MPTPathResolver.resolvePlaceableDefinition(resolvedXml, context)
+    definition, resolveError = MPTPathResolver.resolvePlaceableDefinition(resolvedXml, context, nil, definitionCache)
     if definition == nil then
         table.insert(toolkit.validationIssues, {
             severity = "error",
@@ -2570,7 +2126,7 @@ local function getIndexedPreview(toolkit, runtimeKey)
     return node ~= nil and node ~= 0 and entityExists(node) and node or nil
 end
 
-function ModPlaceableToolkit:loadHusbandryFencePreviews(entries)
+function ModPlaceableToolkit:loadHusbandryFencePreviews(entries, definitionCache)
     local summary = {loaded = 0, alreadyLoaded = 0, failed = 0}
     for _, entry in ipairs(entries or self.placeablesCache or {}) do
         if entry.hasHusbandryFence then
@@ -2589,7 +2145,7 @@ function ModPlaceableToolkit:loadHusbandryFencePreviews(entries)
                 local resolvedPlaceableXml, _, placeableResolveError = MPTPathResolver.resolvePlaceableXml(definitionEntry, context)
                 local definition, fenceXml, fenceError
                 if resolvedPlaceableXml ~= nil then
-                    definition, fenceXml, fenceError = MPTPathResolver.resolveHusbandryFence(resolvedPlaceableXml, context)
+                    definition, fenceXml, fenceError = MPTPathResolver.resolveHusbandryFence(resolvedPlaceableXml, context, definitionCache)
                 else
                     fenceError = placeableResolveError
                 end
@@ -3829,7 +3385,7 @@ function ModPlaceableToolkit:insertNewFenceSeriesFromUI()
         self:setUIError(MPTLocalization.text("resolvePreview", "reason", resolveError))
         return false
     end
-    local segmentInfo, segmentError = MPTFencePreview.getDefaultSegmentInfo(fenceXml)
+    local segmentInfo, segmentError = MPTFenceDefinition.getDefaultSegmentInfo(fenceXml)
     if segmentInfo == nil then
         self:setUIError(MPTLocalization.text("sectionInsertError", "reason", segmentError))
         return false
@@ -4366,7 +3922,7 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
         auxiliary
             and MPTLocalization.text("scanStall")
             or MPTLocalization.text("scanGates"),
-        function() return MPTFenceGateCatalog.collect(self, entry, auxiliary, fenceXml) end,
+        function() return MPTFenceCatalog.collectGates(self, entry, auxiliary, fenceXml) end,
         showGateCatalog
     )
 end
@@ -4697,8 +4253,8 @@ function ModPlaceableToolkit:saveSelectedChangesFromUI()
     return self:syncSelectedFromUI()
 end
 
-local function loadXmlAndImportI3dNode(toolkit, entry, placeableXmlAbs, modRoot)
-    local definition, resolvedXml = resolveEntryDefinition(toolkit, entry, placeableXmlAbs, modRoot)
+local function loadXmlAndImportI3dNode(toolkit, entry, placeableXmlAbs, modRoot, definitionCache)
+    local definition, resolvedXml = resolveEntryDefinition(toolkit, entry, placeableXmlAbs, modRoot, definitionCache)
     if definition == nil then
         return nil
     end
@@ -4753,7 +4309,7 @@ local function buildTransformAttrsFromNode(node, entry)
 end
 
 -- Import all mod placeables from the XML file.
-function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
+function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry, definitionCache)
     if entry == nil then
         return false, MPTLocalization.message("missingEntry")
     end
@@ -4785,7 +4341,7 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
     end
 
     if entry.isFence then
-        local definition, resolvedXml = resolveEntryDefinition(self, entry, nil, modRoot)
+        local definition, resolvedXml = resolveEntryDefinition(self, entry, nil, modRoot, definitionCache)
         if definition == nil then
             return false, MPTLocalization.message("fenceResources")
         end
@@ -4810,7 +4366,7 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
         return true, wrapper
     end
 
-    local i3dRef, dispName, definition, resolvedXml = loadXmlAndImportI3dNode(self, entry, nil, modRoot)
+    local i3dRef, dispName, definition, resolvedXml = loadXmlAndImportI3dNode(self, entry, nil, modRoot, definitionCache)
     if i3dRef == nil then
         return false, MPTLocalization.message("objectResources")
     end
@@ -4889,7 +4445,7 @@ local function addPreviewLoadSummary(target, source)
     end
 end
 
-local function processDynamicPartsForEntry(toolkit, entry, summary)
+local function processDynamicPartsForEntry(toolkit, entry, summary, definitionCache)
     if entry.loadedDynamicPartSummary ~= nil then
         addPreviewLoadSummary(summary.dynamicallyLoadedParts, entry.loadedDynamicPartSummary)
         entry.loadedDynamicPartSummary = nil
@@ -4908,7 +4464,7 @@ local function processDynamicPartsForEntry(toolkit, entry, summary)
         local definition = definitionEntry == entry and entry.resolvedDefinition or nil
         local resolvedXml = definitionEntry == entry and entry.resolvedXmlFilename or nil
         if definition == nil or string.isNilOrWhitespace(resolvedXml) then
-            definition, resolvedXml = resolveEntryDefinition(toolkit, definitionEntry, nil, nil)
+            definition, resolvedXml = resolveEntryDefinition(toolkit, definitionEntry, nil, nil, definitionCache)
             if definitionEntry == entry then
                 entry.resolvedDefinition = definition
                 entry.resolvedXmlFilename = resolvedXml
@@ -4941,6 +4497,7 @@ function ModPlaceableToolkit:createPlaceablePreviewLoadState(options)
         if entry.isPreplaced then table.insert(preplacedEntries, entry) end
     end
     return {
+        definitionCache = {},
         entries = entries,
         husbandryEntries = husbandryEntries,
         preplacedEntries = preplacedEntries,
@@ -4969,7 +4526,7 @@ function ModPlaceableToolkit:stepPlaceablePreviewLoad(state)
         elseif entry.status.previewLoaded then
             state.summary.alreadyLoaded = state.summary.alreadyLoaded + 1
         else
-            local ok, err = self:recreateModPlaceableNodeFromConfig(entry)
+            local ok, err = self:recreateModPlaceableNodeFromConfig(entry, state.definitionCache)
             if ok then
                 state.summary.loaded = state.summary.loaded + 1
             else
@@ -5010,7 +4567,7 @@ function ModPlaceableToolkit:stepPlaceablePreviewLoad(state)
         local firstIndex = state.index
         local processed = 0
         while state.index <= #entries and processed < 5 do
-            processDynamicPartsForEntry(self, entries[state.index], state.summary)
+            processDynamicPartsForEntry(self, entries[state.index], state.summary, state.definitionCache)
             state.index = state.index + 1
             processed = processed + 1
         end
@@ -5031,7 +4588,7 @@ function ModPlaceableToolkit:stepPlaceablePreviewLoad(state)
             state.phase = "finalize"
             return self:stepPlaceablePreviewLoad(state)
         end
-        addPreviewLoadSummary(state.summary.husbandryFences, self:loadHusbandryFencePreviews({entry}))
+        addPreviewLoadSummary(state.summary.husbandryFences, self:loadHusbandryFencePreviews({entry}, state.definitionCache))
         local current = state.index
         state.index = state.index + 1
         return {
@@ -5656,155 +5213,11 @@ function ModPlaceableToolkit:updateSelectedModPlaceableInXml(options)
 end
 
 function ModPlaceableToolkit:CheckDependencies(options)
-    options = options or {}
-    local removableModNames = options.removableModNames or {}
-    if string.isNilOrWhitespace(self.settings.placeablesConfigFilename) then
-        printError("[MPT] CheckDependencies: placeablesConfigFilename ist nicht gesetzt.")
-        return nil
+    local result, reason = MPTDependencies.update(self, options)
+    if result == nil and not (options and options.suppressMessage) then
+        self:setUIError(reason or MPTLocalization.message("noDependencyResult"))
     end
-
-    -- 1) Collect required mods from placeables.xml.
-    local requiredMods = {}
-
-    local cfg = XMLFile.load("placeableConfig", self.settings.placeablesConfigFilename)
-    if cfg == nil then
-        printError("[MPT] CheckDependencies: Konnte placeables.xml nicht laden: " .. tostring(self.settings.placeablesConfigFilename))
-        return nil
-    end
-
-    for _, key in cfg:iterator("placeables.placeable") do
-        local modName = cfg:getString(key .. "#modName")
-        if not string.isNilOrWhitespace(modName) then
-            requiredMods[modName] = true
-        end
-    end
-
-    cfg:delete()
-
-    -- Keep dependencies used by vehicles in the adjacent vehicles.xml and add
-    -- any that are missing. A mod can provide both vehicles and placeables.
-    local vehiclesConfigFilename = options.vehiclesConfigFilename
-    if string.isNilOrWhitespace(vehiclesConfigFilename) then
-        vehiclesConfigFilename = M79Utils.dirname(self.settings.placeablesConfigFilename) .. "/vehicles.xml"
-    end
-    vehiclesConfigFilename = M79Utils.normalizeSlashes(vehiclesConfigFilename)
-    if fileExists(vehiclesConfigFilename) then
-        local vehicles = XMLFile.load("vehicleConfig", vehiclesConfigFilename)
-        if vehicles == nil then
-            printError("[MPT] CheckDependencies: Konnte vehicles.xml nicht laden: " .. tostring(vehiclesConfigFilename))
-            return nil
-        end
-        for _, key in vehicles:iterator("vehicles.vehicle") do
-            local modName = vehicles:getString(key .. "#modName")
-            if not string.isNilOrWhitespace(modName) then
-                requiredMods[modName] = true
-            end
-        end
-        vehicles:delete()
-    end
-
-    -- 2) Resolve the modDesc.xml path, using the override when provided.
-    local modDescFilename = self.settings.modDescFilename
-    if string.isNilOrWhitespace(modDescFilename) then
-        local p = M79Utils.normalizeSlashes(self.settings.placeablesConfigFilename)
-
-        -- Use the directory before "/maps/" as the mod root.
-        local modRoot = p:match("^(.-)/maps/")
-        if not string.isNilOrWhitespace(modRoot) then
-            modDescFilename = modRoot .. "/modDesc.xml"
-        else
-            -- Fall back to moving four directories up from placeables.xml.
-            local up = p
-            for i = 1, 4 do
-                up = M79Utils.dirname(up)
-            end
-            modDescFilename = M79Utils.normalizeSlashes(up) .. "/modDesc.xml"
-        end
-    end
-
-    modDescFilename = M79Utils.normalizeSlashes(modDescFilename)
-    local ownModName = M79Utils.dirname(modDescFilename):match("([^/]+)$")
-    if not string.isNilOrWhitespace(ownModName) then
-        requiredMods[ownModName] = nil
-    end
-
-    -- 3) Load modDesc.xml.
-    local md = XMLFile.load("modDesc", modDescFilename)
-    if md == nil then
-        printError("[MPT] CheckDependencies: Konnte modDesc.xml nicht laden: " .. tostring(modDescFilename))
-        return nil
-    end
-
-    -- Find the dependency element under either supported XML root.
-    local depRoot = "modDesc.dependencies"
-    if not md:hasProperty(depRoot) and md:hasProperty("dependencies") then
-        depRoot = "dependencies"
-    end
-
-    -- 4) Read existing dependencies in their original order.
-    local depEntries = {}
-
-    if md:hasProperty(depRoot) then
-        for _, dkey in md:iterator(depRoot .. ".dependency") do
-            local name = md:getString(dkey)
-            table.insert(depEntries, {
-                key = dkey,
-                name = name
-            })
-        end
-    end
-
-    -- 5) Keep existing dependencies except duplicates, the map mod itself,
-    --    and explicitly removable placeable mods that are no longer required.
-    --    Other dependencies may still be needed, for example by vehicles.xml.
-    local desiredDependencies = {}
-    local desiredSet = {}
-    local removedNames = {}
-    for _, e in ipairs(depEntries) do
-        local shouldKeep = not string.isNilOrWhitespace(e.name)
-            and e.name ~= ownModName
-            and not desiredSet[e.name]
-            and (requiredMods[e.name] or not removableModNames[e.name])
-        if shouldKeep then
-            desiredSet[e.name] = true
-            table.insert(desiredDependencies, e.name)
-        else
-            table.insert(removedNames, tostring(e.name or ""))
-        end
-    end
-
-    -- 6) Append missing dependencies in sorted order.
-    local missing = {}
-    for modName, _ in pairs(requiredMods) do
-        if not desiredSet[modName] then
-            table.insert(missing, modName)
-        end
-    end
-    table.sort(missing)
-
-    for _, modName in ipairs(missing) do
-        desiredSet[modName] = true
-        table.insert(desiredDependencies, modName)
-    end
-
-    local added = #missing
-    local removed = #removedNames
-    if added > 0 or removed > 0 then
-        for index = #depEntries, 1, -1 do
-            md:removeProperty(depEntries[index].key)
-        end
-        for index, modName in ipairs(desiredDependencies) do
-            md:setString(string.format("%s.dependency(%d)", depRoot, index - 1), modName)
-        end
-        md:save()
-    end
-    md:delete()
-
-    if not options.suppressMessage then
-        self:setUIStatusSilent(MPTLocalization.text("dependenciesUpdated", "added", added, "removed", removed))
-    end
-    print(string.format("[MPT] CheckDependencies: modDesc.xml abgeglichen. Added=%d Removed=%d (%s)", added, removed, modDescFilename))
-    return {added = added, removed = removed, unused = removed, filename = modDescFilename}
+    return result, reason
 end
 
 ModPlaceableToolkit.new()

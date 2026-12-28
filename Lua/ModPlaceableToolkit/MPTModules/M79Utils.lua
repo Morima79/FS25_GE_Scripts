@@ -182,3 +182,7 @@ function M79Utils.getPlaceableDisplayName(entry, fallback)
     end
     return fallback or MPTLocalization.text("unnamed")
 end
+
+function M79Utils.isValidNode(node)
+    return node ~= nil and node ~= 0 and entityExists(node)
+end
