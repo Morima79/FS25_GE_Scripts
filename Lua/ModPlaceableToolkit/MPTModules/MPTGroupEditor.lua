@@ -151,13 +151,49 @@ local function previewList(rows, width)
     return list
 end
 
+-- Keep unconfirmed input separate from the shared order draft. The same
+-- scrollable field shows the complete text for a deletion confirmation.
+local function commentDialog(parent, operation, section, text, apply)
+    local px = MPTDialog.px
+    local removing = operation == "delete"
+    local title = removing and MPTLocalization.text("commentRemove")
+        or operation == "edit" and MPTLocalization.text("commentChange") or MPTLocalization.text("commentNew")
+    local x, y = parent:getPosition()
+    local frame = UIRowLayoutSizer.new()
+    local window = UIWindow.new(frame, title, true, true, x + px(35), y + px(45))
+    local rows = UIRowLayoutSizer.new()
+    UIPanel.new(frame, rows, -1, -1, px(560), -1, BorderDirection.ALL, px(12), 1)
+    UILabel.new(rows, section, false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, px(560), px(30))
+    local input = UITextArea.new(rows, text, TextAlignment.LEFT, removing, true,
+        -1, -1, px(560), px(155), BorderDirection.NONE, 0, 1)
+    local status = UILabel.new(rows, "", true, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, px(560), px(48))
+    local buttons = UIColumnLayoutSizer.new()
+    UIPanel.new(rows, buttons, -1, -1, px(560), -1)
+    local function close() window:close() end
+    local function accept()
+        local result, reason = apply(input:getValue())
+        if result then return close() end
+        status:setText(MPTDialog.wrapText(tostring(reason), 70))
+        window:refresh()
+    end
+    UIButton.new(buttons, removing and MPTLocalization.text("commentDelete") or MPTLocalization.text("commentApply"),
+        accept, nil, -1, -1, -1, px(30), BorderDirection.RIGHT, px(6), 1)
+    UIButton.new(buttons, MPTLocalization.text("cancel"), close, nil, -1, -1, -1, px(30), BorderDirection.NONE, 0, 1)
+    window:fit()
+    window:showWindow()
+end
+
+local function positionLabel(position)
+    return position and string.format("%03d", position) or "–"
+end
+
 -- Share the dialog's list and save button. Only the order draft knows how
 -- to move nodes. Widget indices are zero-based, choice values one-based.
-local function orderControls(owner, row, list, save, action, show, close, initialKey)
+local function orderControls(owner, window, row, list, save, action, show, close, initialKey)
     local px = MPTDialog.px
     local targetRow = row(MPTLocalization.text("orderTo"))
     local destination = UIChoice.new(targetRow, {}, 0, -1, -1, -1, px(27), BorderDirection.NONE, 0, 1)
-    local controls, draft, view, active, rendering, full = {}
+    local controls, draft, view, active, rendering, full, previous = {}
     local function current()
         return view and view.rows[(list:getSelectedItem() or -1) + 1]
     end
@@ -169,12 +205,22 @@ local function orderControls(owner, row, list, save, action, show, close, initia
         controls.up:setEnabled(up == true)
         controls.down:setEnabled(down == true)
         controls.last:setEnabled(down == true)
-        controls.section:setEnabled(selected ~= nil and destination:getValue() - 1 ~= selected.section)
-        controls.reset:setEnabled(view ~= nil and view.changed)
+        local live = selected ~= nil and not selected.deleted
+        local comment = selected ~= nil and selected.kind == "comment"
+        controls.section:setEnabled(live and destination:getValue() - 1 ~= selected.section)
+        controls.before:setEnabled(live)
+        controls.after:setEnabled(live)
+        controls.append:setEnabled(view ~= nil)
+        controls.edit:setEnabled(comment and live)
+        controls.delete:setEnabled(comment)
+        controls.delete:setText(selected and selected.deleted and MPTLocalization.text("commentRestore")
+            or MPTLocalization.text("commentDelete"))
+        controls.reset:setEnabled(view ~= nil and (view.changed or view.hasDeleted == true))
         action:setEnabled(not view or not view.changed)
         save:setEnabled(view ~= nil and view.changed)
-        full:setValue(selected and selected.text or "")
-        if selected then show(view.changed and MPTLocalization.text("orderPending") or MPTLocalization.text("orderHint")) end
+        previous:setValue(selected and (selected.deleted and selected.text or selected.originalText) or "")
+        full:setValue(selected and not selected.deleted and selected.text or "")
+        if view then show(view.changed and MPTLocalization.text("orderPending") or MPTLocalization.text("orderHint")) end
     end
     local function sectionName(section)
         local name = section.name ~= "" and section.name or MPTLocalization.text("groupFree")
@@ -185,15 +231,18 @@ local function orderControls(owner, row, list, save, action, show, close, initia
         list:clear()
         local focus = 0
         for i, entry in ipairs(view.rows) do
-            local changed = entry.originalPosition ~= entry.position or entry.originalSection ~= entry.section
+            local changed = entry.edited or entry.deleted or entry.originalPosition ~= entry.position
+                or entry.originalSection ~= entry.section
             local label = entry.kind == "comment" and MPTPlaceableGroups.commentLabel(entry.text)
                 or M79Utils.getPlaceableDisplayName(owner.placeablesCache[entry.originalIndex + 1])
             local section = sectionName(view.sections[entry.section])
-            if entry.originalSection ~= entry.section then
+            if entry.originalPosition and entry.originalSection ~= entry.section then
                 section = sectionName(view.sections[entry.originalSection]) .. " → " .. section
             end
-            list:append(string.format("%s%03d → %03d    |    %s    |    %s",
-                changed and "*  " or "    ", entry.originalPosition, entry.position, label, section), changed)
+            if entry.deleted then label = MPTLocalization.text("commentDeleted") .. " · " .. label end
+            list:append(string.format("%s%s → %s    |    %s    |    %s",
+                changed and "*  " or "    ", positionLabel(entry.originalPosition),
+                positionLabel(entry.position), label, section), changed)
             if entry.key == key then focus = i - 1 end
         end
         if #view.rows > 0 then list:setSelectedItem(focus) end
@@ -212,8 +261,8 @@ local function orderControls(owner, row, list, save, action, show, close, initia
         if not result then return show(reason) end
         render(result, selected and selected.key or initialKey)
     end
-    local function add(line, operation, label, size)
-        controls[operation] = UIButton.new(line, label, function() move(operation) end, nil,
+    local function add(line, operation, label, size, handler)
+        controls[operation] = UIButton.new(line, label, function() (handler or move)(operation) end, nil,
             -1, -1, size or -1, px(27), BorderDirection.LEFT, px(4), size and 0 or 1)
     end
     add(targetRow, "section", MPTLocalization.text("orderMove"), px(135))
@@ -223,8 +272,37 @@ local function orderControls(owner, row, list, save, action, show, close, initia
     add(line, "down", MPTLocalization.text("orderDown"))
     add(line, "last", MPTLocalization.text("orderLast"))
     add(line, "reset", MPTLocalization.text("reset"))
-    full = UITextArea.new(row(MPTLocalization.text("xmlComment"), 60), "", TextAlignment.LEFT, true, true,
-        -1, -1, -1, px(58), BorderDirection.NONE, 0, 1)
+    local function change(operation)
+        local selected = current()
+        local key = selected and selected.key
+        local target = destination:getValue() - 1
+        local function apply(text)
+            local result, reason = draft:comment(operation, key, text, target)
+            if result then render(result, result.focus) end
+            return result, reason
+        end
+        if operation == "delete" and selected.deleted then
+            operation = "restore"
+            local restored, reason = apply()
+            if not restored then show(reason) end
+            return
+        end
+        local section = operation == "append" and target or selected.section
+        local existing = operation == "edit" or operation == "delete"
+        commentDialog(window, operation, sectionName(view.sections[section]), existing and selected.text or "", apply)
+    end
+    local comments = row(MPTLocalization.text("xmlComment"))
+    add(comments, "before", MPTLocalization.text("commentBefore"), nil, change)
+    add(comments, "after", MPTLocalization.text("commentAfter"), nil, change)
+    add(comments, "append", MPTLocalization.text("commentAppend"), nil, change)
+    add(comments, "edit", MPTLocalization.text("commentEdit"), nil, change)
+    add(comments, "delete", MPTLocalization.text("commentDelete"), nil, change)
+    local fields = row(MPTLocalization.text("commentOld") .. " → " .. MPTLocalization.text("commentCurrent"), 60)
+    local function display()
+        return UITextArea.new(fields, "", TextAlignment.LEFT, true, true,
+            -1, -1, -1, px(58), BorderDirection.LEFT, px(4), 1)
+    end
+    previous, full = display(), display()
     list.tree:setOnItemSelectCallback(update)
     destination:setOnChangeCallback(update)
     local function configure(enabled)
@@ -249,7 +327,9 @@ local function orderControls(owner, row, list, save, action, show, close, initia
         close()
         if result.reloadError then return owner:setUIError(tostring(result.reloadError)) end
         owner.ui:refreshWidgets(false, true)
-        if selected then owner.ui:selectOrderedRow(selected.targetKey) end
+        if not selected or not selected.targetKey or not owner.ui:selectOrderedRow(selected.targetKey) then
+            owner.ui:selectOrderedRow(nil)
+        end
         owner:setUIStatus(MPTLocalization.text("orderSaved"))
     end
     return configure, commit
@@ -261,13 +341,6 @@ function MPTGroupEditor.open(owner)
     local ui = owner.ui
     local comment = ui.itemToComment[tostring(ui.placeableList:getSelectedItem())]
     local onlyComments = draft.count == 0
-    if onlyComments then
-        local found = false
-        for _, node in ipairs(owner.placeableNodes or {}) do
-            if node.kind == "comment" then found = true break end
-        end
-        if not found then return owner:setUIError(MPTLocalization.text("groupEmpty")) end
-    end
     local selected = ui.itemToGroup[tostring(ui.placeableList:getSelectedItem())]
     local objects, sections, ordinals = {}, {}, {}
     local focus, active = 0, nil
@@ -300,7 +373,7 @@ function MPTGroupEditor.open(owner)
     if w and h and w > 0 and h > 0 then
         panelWidth = math.max(width, w - MPTDialog.frameWidth - 2 * padding)
         -- Keep the controls usable after a DPI change or a very small resize.
-        panelHeight = math.max(px(492), h - MPTDialog.frameHeight - 2 * padding)
+        panelHeight = math.max(px(525), h - MPTDialog.frameHeight - 2 * padding)
         window:enableAutoMinSize(false)
     end
     UIPanel.new(frame, rows, -1, -1, panelWidth, panelHeight, BorderDirection.ALL, padding, 1)
@@ -327,7 +400,7 @@ function MPTGroupEditor.open(owner)
     local action = choice(MPTLocalization.text("groupAction"), labels, initial)
     local groupRows, orderRows = UIRowLayoutSizer.new(), UIRowLayoutSizer.new()
     local groupPanel = UIPanel.new(rows, groupRows, -1, -1, width, px(132))
-    local orderPanel = UIPanel.new(rows, orderRows, -1, -1, width, px(132))
+    local orderPanel = UIPanel.new(rows, orderRows, -1, -1, width, px(165))
     parent = groupRows
     local target = choice(MPTLocalization.text("groupSection"), sections, (active or 1) - 1)
     local name = UITextArea.new(row(MPTLocalization.text("groupName")), "", TextAlignment.LEFT, false, false,
@@ -448,7 +521,7 @@ function MPTGroupEditor.open(owner)
     end)
     button(MPTLocalization.text("cancel"), close)
     parent = orderRows
-    configureOrder, commitOrder = orderControls(owner, row, list, save, action, show, close,
+    configureOrder, commitOrder = orderControls(owner, window, row, list, save, action, show, close,
         comment and comment.key or ui.selectedRuntimeKey or ("placeable:" .. focus))
     configure()
     action:setOnChangeCallback(configure)

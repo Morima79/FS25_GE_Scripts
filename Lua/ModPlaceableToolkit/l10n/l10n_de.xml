@@ -100,6 +100,24 @@
         <e k="groupsInactive" v="Gruppen inaktiv"/>
         <e k="xmlComments" v="Kommentare"/>
         <e k="xmlComment" v="Kommentar"/>
+        <e k="commentBlank" v="Gib einen Kommentartext ein."/>
+        <e k="commentReserved" v="Das Präfix g: ist für Gruppen reserviert. Verwende die Gruppenaktionen."/>
+        <e k="commentDash" v="Doppelte Bindestriche und ein Bindestrich am Ende sind nicht erlaubt."/>
+        <e k="commentCharacter" v="Der Text enthält unzulässige XML-Zeichen."/>
+        <e k="commentLoss" v="GE kann den Text nicht unverändert speichern. Prüfe die Zeilenumbrüche."/>
+        <e k="commentBefore" v="Davor einfügen"/>
+        <e k="commentAfter" v="Danach einfügen"/>
+        <e k="commentAppend" v="Ans Zielende"/>
+        <e k="commentEdit" v="Bearbeiten"/>
+        <e k="commentDelete" v="Löschen"/>
+        <e k="commentRestore" v="Wiederherstellen"/>
+        <e k="commentDeleted" v="Gelöscht"/>
+        <e k="commentNew" v="Neuer Kommentar"/>
+        <e k="commentChange" v="Kommentar bearbeiten"/>
+        <e k="commentRemove" v="Diesen Kommentar zum Löschen vormerken?"/>
+        <e k="commentApply" v="In Vorschau übernehmen"/>
+        <e k="commentOld" v="Vorher"/>
+        <e k="commentCurrent" v="Nachher"/>
         <e k="orderMode" v="Reihenfolge"/>
         <e k="orderColumns" v="Alle Quellen   ·   Position vorher → nachher   ·   Eintrag   ·   Abschnitt vorher → nachher"/>
         <e k="orderTo" v="Zielabschnitt"/>
@@ -108,15 +126,14 @@
         <e k="orderDown" v="↓ Nach unten"/>
         <e k="orderFirst" v="An den Anfang"/>
         <e k="orderLast" v="Ans Ende"/>
-        <e k="orderHint" v="Zeile auswählen und verschieben. Die Vorschau zeigt alle Quellen und Kommentare."/>
+        <e k="orderHint" v="Zeile wählen oder einen Kommentar am Ende des Zielabschnitts einfügen."/>
         <e k="orderPending" v="Speichern oder zurücksetzen, um die Aktion zu wechseln."/>
-        <e k="orderSaved" v="Reihenfolge gespeichert."/>
+        <e k="orderSaved" v="Reihenfolge und Kommentare gespeichert."/>
         <e k="orderPosition" v="Position"/>
         <e k="xmlGroups" v="XML-Gruppen"/>
         <e k="editGroups" v="Gruppen bearbeiten"/>
         <e k="orderReload" v="Reihenfolge gespeichert. Die Vorschauen konnten nicht vollständig aufgebaut werden. Vor weiteren Änderungen neu laden."/>
         <e k="groupPending" v="Laden abwarten und offene Objekt-, Zaun- oder Metadatenänderungen zuerst speichern oder verwerfen."/>
-        <e k="groupEmpty" v="Die XML-Datei enthält keine Placeables."/>
         <e k="groupNameHint" v="Einen Gruppennamen eingeben."/>
         <e k="groupNoChange" v="Der Abschnitt bleibt unverändert."/>
         <e k="groupSplitHint" v="Zum Teilen ein Mitglied ab dem zweiten Eintrag des Abschnitts wählen."/>
@@ -144,7 +161,7 @@
         <e k="groupPreview" v="Änderungen prüfen"/>
         <e k="groupChanges" v="Betroffen sind %{count}d / %{total}d. Mit * markierte Zuordnungen prüfen. XML nicht parallel bearbeiten." tag="format"/>
         <e k="groupSaved" v="Gruppen gespeichert und geprüft."/>
-        <e k="groupReadOnly" v="GE kann diese XML-Datei nicht bytegleich reproduzieren oder prüfen. Gruppen bleiben schreibgeschützt."/>
+        <e k="groupReadOnly" v="GE kann diese XML-Datei nicht bytegleich reproduzieren oder prüfen. Gruppen und Kommentare bleiben schreibgeschützt."/>
         <e k="groupStale" v="Die Karte oder der XML-Stand hat sich geändert. Bitte neu laden."/>
         <e k="groupBadEdit" v="Ungültige Gruppenmarke, Position oder Änderung."/>
         <e k="groupMismatch" v="Die XML-Prüfung für die Gruppenänderung ist fehlgeschlagen."/>

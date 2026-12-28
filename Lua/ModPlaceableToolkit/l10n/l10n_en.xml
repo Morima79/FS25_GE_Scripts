@@ -100,6 +100,24 @@
         <e k="groupsInactive" v="Groups inactive"/>
         <e k="xmlComments" v="Comments"/>
         <e k="xmlComment" v="Comment"/>
+        <e k="commentBlank" v="Enter comment text."/>
+        <e k="commentReserved" v="The prefix g: is reserved for groups. Use the group actions."/>
+        <e k="commentDash" v="Avoid double hyphens and a final hyphen."/>
+        <e k="commentCharacter" v="The text contains invalid XML characters."/>
+        <e k="commentLoss" v="GE cannot preserve this text exactly. Check the line breaks."/>
+        <e k="commentBefore" v="Insert before"/>
+        <e k="commentAfter" v="Insert after"/>
+        <e k="commentAppend" v="At destination end"/>
+        <e k="commentEdit" v="Edit"/>
+        <e k="commentDelete" v="Delete"/>
+        <e k="commentRestore" v="Restore"/>
+        <e k="commentDeleted" v="Deleted"/>
+        <e k="commentNew" v="New comment"/>
+        <e k="commentChange" v="Edit comment"/>
+        <e k="commentRemove" v="Mark this comment for deletion?"/>
+        <e k="commentApply" v="Apply to preview"/>
+        <e k="commentOld" v="Before"/>
+        <e k="commentCurrent" v="After"/>
         <e k="orderMode" v="Order"/>
         <e k="orderColumns" v="All sources   ·   Previous → new position   ·   Entry   ·   Previous → new section"/>
         <e k="orderTo" v="Destination"/>
@@ -108,15 +126,14 @@
         <e k="orderDown" v="↓ Move down"/>
         <e k="orderFirst" v="Move to start"/>
         <e k="orderLast" v="Move to end"/>
-        <e k="orderHint" v="Select a row to move. The preview includes all sources and comments."/>
+        <e k="orderHint" v="Select a row or append a comment to the destination section."/>
         <e k="orderPending" v="Save or reset the order before switching actions."/>
-        <e k="orderSaved" v="Order saved."/>
+        <e k="orderSaved" v="Order and comments saved."/>
         <e k="orderPosition" v="Position"/>
         <e k="xmlGroups" v="XML groups"/>
         <e k="editGroups" v="Edit groups"/>
         <e k="orderReload" v="Order saved. Previews could not be fully rebuilt. Reload before making further changes."/>
         <e k="groupPending" v="Wait for loading to finish and save or discard pending object, fence or metadata changes first."/>
-        <e k="groupEmpty" v="The XML file contains no placeables."/>
         <e k="groupNameHint" v="Enter a group name."/>
         <e k="groupNoChange" v="The section is unchanged."/>
         <e k="groupSplitHint" v="To split, choose the second or a later member of the section."/>
@@ -144,7 +161,7 @@
         <e k="groupPreview" v="Preview changes"/>
         <e k="groupChanges" v="Affected entries (%{count}d / %{total}d). Check rows marked with *. Avoid concurrent XML edits." tag="format"/>
         <e k="groupSaved" v="Groups saved and verified."/>
-        <e k="groupReadOnly" v="GE cannot reproduce or check this XML file byte for byte. Groups remain read-only."/>
+        <e k="groupReadOnly" v="GE cannot reproduce or check this XML file byte for byte. Groups and comments remain read-only."/>
         <e k="groupStale" v="The map or XML has changed. Reload before editing groups."/>
         <e k="groupBadEdit" v="Invalid group marker, position or edit."/>
         <e k="groupMismatch" v="XML verification of the group edit failed."/>

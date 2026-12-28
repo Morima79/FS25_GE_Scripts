@@ -48,6 +48,54 @@ function MPTPlaceableGroups.commentLabel(text)
     return MPTLocalization.text("xmlComment") .. "  ·  " .. line
 end
 
+local function markerName(text)
+    return text:match("^%s*g:%s*(.-)%s*$")
+end
+
+-- GE has no Lua utf8 library. Accept XML 1.0 characters encoded as UTF-8
+-- scalars only. In particular reject truncated, overlong and surrogate forms.
+local function isSpace(code)
+    return code == 32 or (code >= 9 and code <= 13) or code == 0x85 or code == 0xA0
+        or code == 0x1680 or (code >= 0x2000 and code <= 0x200A) or code == 0x2028
+        or code == 0x2029 or code == 0x202F or code == 0x205F or code == 0x3000
+end
+
+local function xmlCharacters(text)
+    local i, content = 1, false
+    while i <= #text do
+        local b = text:byte(i)
+        local size, code
+        if b < 0x80 then size, code = 1, b
+        elseif b < 0xC2 or b > 0xF4 then return false
+        elseif b < 0xE0 then size, code = 2, b % 32
+        elseif b < 0xF0 then size, code = 3, b % 16
+        else size, code = 4, b % 8 end
+        for j = i + 1, i + size - 1 do
+            local nextByte = text:byte(j)
+            if not nextByte or nextByte < 0x80 or nextByte > 0xBF then return false end
+            code = code * 64 + nextByte - 0x80
+        end
+        if (size == 3 and code < 0x800) or (size == 4 and code < 0x10000)
+            or (code < 32 and code ~= 9 and code ~= 10 and code ~= 13)
+            or (code >= 0xD800 and code <= 0xDFFF) or code == 0xFFFE or code == 0xFFFF or code > 0x10FFFF then
+            return false
+        end
+        content = content or not isSpace(code)
+        i = i + size
+    end
+    return true, content
+end
+
+function MPTPlaceableGroups.commentError(text)
+    if type(text) ~= "string" then return MPTLocalization.message("commentBlank") end
+    local valid, content = xmlCharacters(text)
+    if not valid then return MPTLocalization.message("commentCharacter") end
+    if not content then return MPTLocalization.message("commentBlank") end
+    if markerName(text) then return MPTLocalization.message("commentReserved") end
+    if text:find("--", 1, true) or text:sub(-1) == "-" then return MPTLocalization.message("commentDash") end
+    if text:find("\r", 1, true) then return MPTLocalization.message("commentLoss") end
+end
+
 -- GE has no comment iterator. Only inspect the serialization of a parsed handle.
 -- Skip quoted attributes as a unit, including '>' and comment-like values.
 local function tagEnd(xml, pos)
@@ -81,7 +129,7 @@ local function scan(xml, count)
             local last = assert(xml:find("-->", start + 4, true))
             if depth == 1 then
                 local text = xml:sub(start + 4, last - 1)
-                local name = text:match("^%s*g:%s*(.-)%s*$")
+                local name = markerName(text)
                 if name then
                     assert(not text:find("[\r\n]"))
                     active = nil
@@ -106,7 +154,9 @@ local function scan(xml, count)
             assert(xml:sub(start, start + 1) ~= "<!")
             local last = tagEnd(xml, start + 1)
             if xml:sub(start + 1, start + 1) == "/" then
-                if depth == 1 then layout.starts[index] = start end
+                if depth == 1 then
+                    layout.starts[index], layout.rootClose = start, start
+                end
                 if depth == 2 and pending then
                     pending.last = last
                     pending = nil
@@ -115,7 +165,10 @@ local function scan(xml, count)
             else
                 local name = xml:match("^<([^%s/>]+)", start)
                 local empty = xml:sub(last - 1, last - 1) == "/"
-                if depth == 0 then assert(name == "placeables") end
+                if depth == 0 then
+                    assert(name == "placeables")
+                    layout.rootEnd = last
+                end
                 if depth == 1 and name == "placeable" then
                     local node = append("placeable", index, start, last)
                     if not empty then pending = node end
@@ -313,8 +366,12 @@ local function checkOrder(base, plan, layout)
     requireEdit(#layout.nodes == #plan.nodes and #layout.markers == #base.markers, mismatch)
     for i, original in ipairs(plan.nodes) do
         local node = layout.nodes[i]
-        requireEdit(node.kind == original.kind
-            and layout.xml:sub(node.first, node.last) == base.xml:sub(original.first, original.last), mismatch)
+        requireEdit(node.kind == original.kind, mismatch)
+        if node.kind == "comment" then
+            requireEdit(node.text == original.text and node.key == plan.keys[original.key], mismatch)
+        else
+            requireEdit(layout.xml:sub(node.first, node.last) == base.xml:sub(original.first, original.last), mismatch)
+        end
         if node.kind == "placeable" then
             requireEdit(plan.indices[original.before] == node.before, mismatch)
             if layout.state then
@@ -342,7 +399,8 @@ local function commit(toolkit, file, base, candidate, plan)
         local tx = MPTXmlTransaction
         local function verify(path)
             local after = inspect(path)
-            requireEdit(after.xml == candidate and matches(path, candidate), MPTLocalization.message("groupMismatch"))
+            requireEdit(after.xml == candidate and matches(path, candidate),
+                plan and plan.edited and MPTLocalization.message("commentLoss") or MPTLocalization.message("groupMismatch"))
             if plan then
                 checkOrder(base, plan, after)
             else

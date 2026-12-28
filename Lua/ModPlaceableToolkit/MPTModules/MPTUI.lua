@@ -805,6 +805,7 @@ end
 -- Respect the source filter and the map's comment visibility setting.
 function MPTUI:selectOrderedRow(key)
     local item = self.commentItems[key] or self.entryRootItems[key]
+    if key == nil then item = self.placeableList:getRootItem() end
     if not item then return false end
     self.rebuildingWidgets = true
     selectTreeItem(self, item)
