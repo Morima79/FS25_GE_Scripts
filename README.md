@@ -26,6 +26,7 @@ Use [ModPlaceableToolkit](Lua/ModPlaceableToolkit/README.md) to edit placeables 
 | Area | Tools |
 | --- | --- |
 | Extract mods and map dependencies, convert textures, and build ZIP packages | [PowerShell tools](PowerShell/README.md) |
+| Test FS25 with audio disabled and a separate mods folder | [Silent test profile](PowerShell/docs/HelperSkripts.md#stummes-fs25-testprofil) |
 | Keep map projects in version control | [GitHub setup guide](docs/Instructions/FS25_Map_zu_GitHub_hinzufuegen.md) |
 
 ## License

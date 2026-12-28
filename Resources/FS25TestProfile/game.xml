@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<game>
+    <language>1</language>
+    <graphic>
+        <display>
+            <width>2560</width>
+            <height>1440</height>
+            <brightness>0.900000</brightness>
+            <fullscreenMode>windowed_fullscreen</fullscreenMode>
+            <vsync adaptive="true">true</vsync>
+            <userConfirmed>true</userConfirmed>
+            <previousWidth>1280</previousWidth>
+            <previousHeight>720</previousHeight>
+            <previousFullscreenMode>windowed_fullscreen</previousFullscreenMode>
+            <scaling>1.000000</scaling>
+            <rtScaling>1.000000</rtScaling>
+            <brightnessNits>600.000000</brightnessNits>
+            <hdrGamma>1.160000</hdrGamma>
+            <overlayBrightnessNits>680.000000</overlayBrightnessNits>
+            <hdrOutput>true</hdrOutput>
+        </display>
+        <scalability>
+            <performanceClass>Ultra</performanceClass>
+            <textureFiltering>Aniso 16</textureFiltering>
+            <ssaoQuality>High</ssaoQuality>
+            <maxNumShadowLights>10</maxNumShadowLights>
+            <volumeMeshTessellationCoeff>0.500000</volumeMeshTessellationCoeff>
+            <lodDistanceCoeff>2.000000</lodDistanceCoeff>
+            <foliageViewDistanceCoeff>2.000000</foliageViewDistanceCoeff>
+            <viewDistanceCoeff>2.000000</viewDistanceCoeff>
+            <shadowQuality>1.000000</shadowQuality>
+            <screenSpaceReflectionsQuality>Ultra</screenSpaceReflectionsQuality>
+            <foliageLODDistanceCoeff>2.000000</foliageLODDistanceCoeff>
+            <postProcessAA>DLAA</postProcessAA>
+        </scalability>
+        <renderer>D3D_12</renderer>
+    </graphic>
+    <audio enable="false" volume="0.000000" inactiveWindowVolume="0.000000" />
+    <input>
+        <joystick enable="true" vibration="false" deadzone="0.14" />
+        <mouse enable="true" />
+        <keyboard enable="true" />
+        <headTracking active="true" trackir="true" tobiieyex="true" />
+    </input>
+    <usbBeaconLight enable="true" />
+    <logging>
+        <file enable="true" filename="log.txt" />
+        <console enable="true" />
+    </logging>
+    <development>
+        <controls>true</controls>
+        <openDevConsole onWarnings="false" onErrors="false" />
+    </development>
+    <startMode>1</startMode>
+</game>

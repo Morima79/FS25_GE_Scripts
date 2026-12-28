@@ -26,6 +26,7 @@ Mit dem [ModPlaceableToolkit](Lua/ModPlaceableToolkit/README.de.md) bearbeitest 
 | Bereich | Werkzeuge |
 | --- | --- |
 | Mods und Kartenabhängigkeiten entpacken, Texturen konvertieren und ZIP-Pakete erstellen | [PowerShell-Werkzeuge](PowerShell/README.md) |
+| FS25 mit ausgeschalteter Audioausgabe und eigenem Modordner testen | [Stummes Testprofil](PowerShell/docs/HelperSkripts.md#stummes-fs25-testprofil) |
 | Kartenprojekte unter Versionskontrolle halten | [GitHub-Anleitung](docs/Instructions/FS25_Map_zu_GitHub_hinzufuegen.md) |
 
 ## Lizenz

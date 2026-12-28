@@ -1,5 +1,20 @@
 # PowerShell-Helfer für FS25
 
+## Stummes FS25-Testprofil
+
+Für jeden Spieltest eine neue Kopie der [Profilvorlage](../../Resources/FS25TestProfile) ausserhalb des Repositorys und von OneDrive anlegen. FS25 aktualisiert die XML-Dateien beim Beenden. Deshalb nur die Kopie mit `-profile` starten.
+
+```powershell
+$testRoot = Join-Path ([IO.Path]::GetTempPath()) ('fs25-' + [guid]::NewGuid().ToString('N'))
+$testProfile = & '.\PowerShell\Helpers\New-FS25TestProfile.ps1' -Path (Join-Path $testRoot 'profile')
+```
+
+Der Helfer prüft die Audioeinstellungen, kopiert `game.xml` und `gameSettings.xml` und erstellt einen leeren Ordner `mods`. Bereits vorhandene Zielordner bleiben unverändert. Kopiere nur die benötigten Testkarten und Mods nach `$testProfile\mods`. Starte die lokale Spielinstallation mit den Argumenten `-profile "<absoluter Profilpfad>" -skipStartVideos`. Setze für den Profilpfad den vollständigen Wert von `$testProfile` ein.
+
+Die Vorlage verwendet Deutsch, 2560 × 1440 im randlosen Vollbild, HDR, Ultra, DLAA und 90 FPS als Obergrenze. Passe bei Bedarf nur die Kopie an die Testhardware an. Persönliche Daten, Spielstände, Gerätebelegungen und externe Modpfade gehören nicht in die Vorlage.
+
+Die Audioausgabe ist deaktiviert. Sämtliche Lautstärken einschliesslich Menümusik und Hintergrundlautstärke stehen auf null. Radio und Streams sind ausgeschaltet. In FS25 1.26.0.0 zeigt die `log.txt` der Kopie unter `Sound System` den Eintrag `Driver: NULL`. Prüfe dazu `Master Volume` und `Music Volume` auf `0.000` sowie `Mod Directory` auf den Testordner.
+
 ## Mod-ZIPs entpacken
 
 Skript: `PowerShell/Helpers/Expand-FS25ModArchives.ps1`
