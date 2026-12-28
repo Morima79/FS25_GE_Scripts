@@ -1095,23 +1095,24 @@ local function browseImage(ui)
 end
 
 local function buildDetails(ui, parent)
+    -- Leave room for both action rows in a 672-unit high GE work area.
     local p, t = {labels = {}}, ui.toolkit
     ui.detailPanel = p
     local function label(text)
-        return UILabel.new(parent, text, false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 23, BorderDirection.BOTTOM, 2)
+        return UILabel.new(parent, text, false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, 300, 20, BorderDirection.BOTTOM, 1)
     end
     p.title, p.id, p.status, p.hint = label("Placeable details"), label(""), label(""), label("")
     for _, def in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
         local key = def.field
         p.labels[key] = label(key)
         if def.optionalUserAttribute then
-            local choice = UIChoice.new(parent, choices, 0, -1, -1, -1, 27, BorderDirection.BOTTOM, 5)
+            local choice = UIChoice.new(parent, choices, 0, -1, -1, -1, 27, BorderDirection.BOTTOM, 2)
             p[key] = choice
             choice:setOnChangeCallback(function()
                 editDetail(ui, key, MPTPlaceableDetail.booleanOptions[choice:getValue()])
             end)
         else
-            local field = UITextArea.new(parent, "", TextAlignment.LEFT, false, false, -1, -1, -1, 27, BorderDirection.BOTTOM, 5)
+            local field = UITextArea.new(parent, "", TextAlignment.LEFT, false, false, -1, -1, -1, 27, BorderDirection.BOTTOM, 2)
             p[key] = field
             field:setOnChangeCallback(function()
                 if ui.fillingDetails then return end
@@ -1123,7 +1124,7 @@ local function buildDetails(ui, parent)
     end
     local function actions(left, right, first, second)
         local row = UIColumnLayoutSizer.new()
-        UIPanel.new(parent, row, -1, -1, -1, 30, BorderDirection.BOTTOM, 6)
+        UIPanel.new(parent, row, -1, -1, -1, 30, BorderDirection.BOTTOM, 2)
         return UIButton.new(row, left, first, t, -1, -1, -1, 28, BorderDirection.RIGHT, 4, 1),
             UIButton.new(row, right, second, t, -1, -1, -1, 28, BorderDirection.NONE, 0, 1)
     end
@@ -1195,10 +1196,28 @@ function MPTUI:restoreTreeState(state)
     end
 end
 
+-- GE clamps fitted sizes to the work area but leaves saved offsets untouched.
+-- Fit an invisible sizer since UIWindow has no screen query or position setter.
+local function windowOrigin(settings)
+    local x, y = settings.windowX, settings.windowY
+    -- Negative desktop coordinates can refer to a secondary display.
+    if x < 0 or y < 0 then return x, y end
+    local rows = UIRowLayoutSizer.new()
+    local probe = UIWindow.new(rows, "Layout", true, false, 0, 0, 10000, 10000)
+    UIPanel.new(rows, UIRowLayoutSizer.new(), -1, -1, 10000, 10000, BorderDirection.NONE, 0, 1)
+    probe:fit()
+    local width, height = probe:getSize()
+    probe:close()
+    local minHeight = MPTUI.LIST_MINIMUM_HEIGHT + MPTUI.WINDOW_FIXED_HEIGHT
+    return math.max(0, math.min(x, width - math.max(settings.windowWidth, MPTUI.PATH_FIELD_MINIMUM_WIDTH + MPTUI.TOOLBAR_WIDTH + MPTUI.WINDOW_PATH_FIELD_OFFSET))),
+        math.max(0, math.min(y, height - math.max(settings.windowHeight, minHeight)))
+end
+
 function MPTUI:buildWindow()
     local owner = self.toolkit
     local frame = UIRowLayoutSizer.new()
-    owner.window = UIWindow.new(frame, "Mod-Placeable Toolkit", true, false, owner.settings.windowX, owner.settings.windowY, owner.settings.windowWidth, owner.settings.windowHeight)
+    local x, y = windowOrigin(owner.settings)
+    owner.window = UIWindow.new(frame, "Mod-Placeable Toolkit", true, false, x, y, owner.settings.windowWidth, owner.settings.windowHeight)
     local border = UIRowLayoutSizer.new()
     UIPanel.new(frame, border, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
     local layout = UIColumnLayoutSizer.new()
