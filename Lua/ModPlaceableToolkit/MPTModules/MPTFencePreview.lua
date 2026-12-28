@@ -90,7 +90,7 @@ function MPTFencePreview.getCatalogSegments(filename, xmlId)
     if catalogSegments[key] ~= nil then return catalogSegments[key] end
     if xmlId == nil then
         local handle = loadXMLFile("mptFenceCatalogSelection", filename)
-        if handle == nil or handle == 0 then return nil, "Could not inspect selected fence XML" end
+        if handle == nil or handle == 0 then return nil, MPTLocalization.text("inspectFence") end
         local ok, result = pcall(MPTFencePreview.getCatalogSegments, filename, handle)
         MPTXmlTransaction.closeXml(handle)
         if not ok then return nil, tostring(result) end
@@ -2955,7 +2955,7 @@ function MPTFencePreview.rebuildFromModel(entry, wrapper, resolvedXmlFilename, d
     options = options or {}
     local segments = options.segments or (options.auxiliary and entry.husbandryFenceSegments or entry.fenceSegments) or {}
     if wrapper == nil or wrapper == 0 or not entityExists(wrapper) then
-        return false, "Fence preview is not loaded"
+        return false, MPTLocalization.text("fenceUnloaded")
     end
     if definition == nil or #segments == 0 then
         return false, "Fence entry has no segments"
@@ -3763,6 +3763,7 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
                     "Blocked crossing over adjacent gate segment %d; the complete gate was reset to its last valid position",
                     crossedGateSegmentIndex
                 ))
+                warnings.crossingWarning = warnings[#warnings]
                 gateChanged, gatePositionError = refreshGatePointPositions(gatePoints)
                 if gateChanged == nil then return false, gatePositionError end
             end

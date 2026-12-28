@@ -220,7 +220,7 @@ end
 function MPTFenceGateEditor.execute(toolkit, plan)
     local ok, transaction = MPTXmlTransaction.executeFenceEdit(
         toolkit, plan, plan.root, editSegments, verifyPlan,
-        "Map placeables XML changed before gate insertion", "Fence gate insertion failed: "
+        "Map placeables XML changed before gate insertion", MPTLocalization.text("gateFailed")
     )
     if not ok then return false, transaction end
     local result = transaction.verificationResult

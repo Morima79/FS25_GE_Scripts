@@ -134,5 +134,262 @@
         <e k="unchanged" v="No selected changes"/>
         <e k="noChanges" v="No changed placeable transforms, metadata or fence points found"/>
         <e k="noIcon" v="No store icon is available for this entry."/>
+        <e k="unknownMap" v="Unknown Map"/>
+        <e k="confirmSaveXml" v="Save %{objects}d changed placeable transform(s), %{metadata}d changed metadata set(s) and %{points}d changed fence point(s) to placeables.xml?" tag="format"/>
+        <e k="saveBeforeClose" v="Save changes before closing?"/>
+        <e k="sizeReset" v="Window size reset; reopen the toolkit to apply the default size"/>
+        <e k="folderExample" v="Mod folder example: %{path}s" tag="format"/>
+        <e k="saveMapHint" v=" | Save map in GE"/>
+        <e k="catalogLoaded" v="Catalog loaded"/>
+        <e k="taskFailed" v=" failed: "/>
+        <e k="loadingFences" v="Loading Fence Catalog"/>
+        <e k="scanFences" v="Scanning Basegame, map and extracted-mod fences..."/>
+        <e k="noFences" v="No Basegame, map or extracted-mod fences were found; verify the map sources or configure the Extracted Mods Folder"/>
+        <e k="chooseFence" v="Select a fence. The list includes Basegame, map and extracted-mod fences."/>
+        <e k="insertFenceCancelled" v="Fence insertion cancelled"/>
+        <e k="insertFenceFailed" v="Fence insertion failed: "/>
+        <e k="fenceInserted" v="Inserted fence %{name}s from %{source}s with initial %{length}s m panel; backup: %{backup}s; dependencies added: %{count}d" tag="format"/>
+        <e k="anchorMismatch" v="Husbandry fence %{id}s differs from the configured building anchor: XML='%{xml}s', building='%{building}s'" tag="format"/>
+        <e k="validationResult" v="Validation finished: %{errors}d errors, %{warnings}d warnings" tag="format"/>
+        <e k="saveBeforeValidation" v="Save changes before validating?"/>
+        <e k="validationPrompt" v="Save %{objects}d changed placeable transform(s), %{metadata}d changed metadata set(s) and %{points}d changed fence point(s) before Validate Data reloads the XML?&#10;&#10;Yes: save and validate. No: cancel validation." tag="format"/>
+        <e k="validationSkipped" v="Validation cancelled; preview changes remain unsaved"/>
+        <e k="validationCancelled" v="Validation cancelled: "/>
+        <e k="preplacedGone" v="Preplaced Scenegraph object is no longer available"/>
+        <e k="preplacedType" v="Scenegraph object is no longer a preplaced Placeable.onCreate object"/>
+        <e k="preplacedIdChanged" v="Preplaced Scenegraph uniqueId changed after validation"/>
+        <e k="preplacedAttributes" v="Preplaced Scenegraph user attributes could not be read"/>
+        <e k="preplacedChanged" v="Preplaced Scenegraph object changed after validation"/>
+        <e k="preplacedRemains" v="Preplaced Scenegraph object still exists after deletion"/>
+        <e k="preplacedIdMissing" v="Preplaced XML entry has no uniqueId"/>
+        <e k="pendingDraft" v="Resolve the pending detail draft first"/>
+        <e k="preplacedFlagChanged" v="Validated XML entry is no longer marked as preplaced"/>
+        <e k="repairSyncFailed" v="Preplaced synchronization repair failed: "/>
+        <e k="repairFailed" v="Preplaced repair failed"/>
+        <e k="preplacedSynced" v="Preplaced Scenegraph and map XML are synchronized"/>
+        <e k="repairMissing" v="Repair missing preplaced XML entry?"/>
+        <e k="repairPrompt" v="The Scenegraph object '%{name}s' has no matching isPreplaced entry in placeables.xml.&#10;&#10;UniqueId: %{id}s&#10;&#10;Yes: create the XML entry from the Scenegraph user attributes.&#10;No: delete the Scenegraph object and all its children. Save the map to persist a deletion." tag="format"/>
+        <e k="deleteOrphan" v="Delete orphan preplaced XML entry?"/>
+        <e k="orphanPrompt" v="The isPreplaced XML entry '%{id}s' has no matching Scenegraph object. It cannot be reconstructed because its geometry and transform are not stored in placeables.xml.&#10;&#10;Delete this XML entry? A backup is created before writing." tag="format"/>
+        <e k="repairHint" v=". Run Validate Data to repair or remove orphan entries."/>
+        <e k="reloadPrompt" v="Save %{objects}d changed placeable transform(s), %{metadata}d changed metadata set(s) and %{points}d changed fence point(s) before reloading XML data and rebuilding previews?" tag="format"/>
+        <e k="saveBeforeReload" v="Save changes before reloading?"/>
+        <e k="reloadCancelled" v="Reload cancelled: "/>
+        <e k="discardChanges" v="Discard unsaved changes?"/>
+        <e k="discardPrompt" v="Reload XML data, rebuild all previews and permanently discard the detected changes?"/>
+        <e k="reloadUnmarked" v="Reload failed; refusing to delete unmarked node '%{name}s'" tag="format"/>
+        <e k="reloadFailed" v="Reload failed; see console"/>
+        <e k="rebuildFailed" v="Reload failed while rebuilding previews; see console"/>
+        <e k="reloadResult" v="XML and previews reloaded: %{loaded}d loaded, %{existing}d existing, %{failed}d failed" tag="format"/>
+        <e k="xmlFilter" v="Placeable XML File|*.xml"/>
+        <e k="importMissing" v="Import Savegame failed: Map placeables XML is missing; select it with Browse XML first"/>
+        <e k="importFailed" v="Import Savegame failed"/>
+        <e k="selectMapXml" v="Map placeables XML is missing; select it with Browse XML first"/>
+        <e k="savegameFilter" v="Savegame Placeables XML|*.xml"/>
+        <e k="importReloadFailed" v="Import Savegame failed: Map placeables XML could not be reloaded"/>
+        <e k="mapReloadFailed" v="Map placeables XML could not be reloaded"/>
+        <e k="importError" v="Import Savegame failed: "/>
+        <e k="alreadyImported" v="Savegame import: all %{count}d placeables already exist" tag="format"/>
+        <e k="importWarning" v="&#10;&#10;Warning: No savegame uniqueId currently exists in the map XML. Verify that the savegame belongs to this map."/>
+        <e k="importTitle" v="Import Savegame placeables?"/>
+        <e k="importPrompt" v="Import %{count}d missing placeable(s) into the map XML?&#10;&#10;Current map entries: %{current}d&#10;Map-only entries: %{mapOnly}d&#10;Savegame entries: %{savegame}d&#10;Import entries: %{missing}d%{warning}s&#10;&#10;A map XML backup is created before writing. Missing mod dependencies are updated after the import." tag="format"/>
+        <e k="dependenciesChanged" v="; dependencies added: %{added}d, removed: %{removed}d" tag="format"/>
+        <e k="dependenciesFailed" v="; dependency update failed"/>
+        <e k="importResult" v="Imported %{count}d savegame placeable(s); %{existing}d already existed%{dependencies}s" tag="format"/>
+        <e k="deleteUnavailable" v="Delete failed: selected preplaced Scenegraph node is not available"/>
+        <e k="deleteError" v="Delete failed: "/>
+        <e k="deleteFailed" v="Delete selected object failed"/>
+        <e k="deletePermanent" v="&#10;&#10;The real preplaced Scenegraph node and all its children will also be deleted. Save the map to persist this Scenegraph change."/>
+        <e k="deleteTemporary" v="&#10;&#10;The temporary preview will be removed."/>
+        <e k="deleteStale" v="Deletion cancelled: the target changed"/>
+        <e k="deletePreviewRestored" v="Preview deletion failed; map XML was restored: "/>
+        <e k="deletePreviewRollback" v="Preview deletion failed and XML rollback failed: %{error}s; rollback: %{rollback}s" tag="format"/>
+        <e k="deleteNodeRestored" v="Preplaced Scenegraph deletion failed; map XML was restored: "/>
+        <e k="deleteNodeRollback" v="Preplaced Scenegraph deletion failed and XML rollback failed: %{error}s; rollback: %{rollback}s" tag="format"/>
+        <e k="deleteCache" v="Placeable was deleted, but the cache could not be refreshed; reload XML data manually"/>
+        <e k="deleted" v="Deleted placeable '%{name}s'" tag="format"/>
+        <e k="deleteTitle" v="Delete selected object?"/>
+        <e k="deletePrompt" v="Delete the complete selected placeable?&#10;&#10;Name: %{name}s&#10;UniqueId: %{id}s&#10;XML entry: placeable(%{index}d)%{details}s&#10;&#10;A map XML backup is created before deletion." tag="format"/>
+        <e k="previewAvailable" v="Preview available: "/>
+        <e k="previewRetryFailed" v="Preview retry failed: "/>
+        <e k="nodeUnavailable" v="Scenegraph selection failed: node is not available"/>
+        <e k="nodeSelectFailed" v="Scenegraph selection failed: "/>
+        <e k="selectionMissingId" v="Selected preplaced placeable has no uniqueId"/>
+        <e k="selectionMissingNode" v="Selected preplaced Scenegraph node is not available"/>
+        <e k="selectionMetadata" v="Selected preplaced placeable metadata could not be read"/>
+        <e k="selectionUnloaded" v="Selected preview is not loaded"/>
+        <e k="selectionSynced" v="Selected preview synchronized"/>
+        <e k="saveAllError" v="Save all changes failed: "/>
+        <e k="saveResult" v="Saved all changes: %{objects}d placeable transform(s), %{metadata}d metadata set(s), %{points}d fence point(s), %{merged}d fence placeable(s) merged, %{normalized}d additional XML transform entry/entries normalized" tag="format"/>
+        <e k="idsComplete" v="All placeables already have a uniqueId"/>
+        <e k="addIdsTitle" v="Add missing unique IDs?"/>
+        <e k="addIdsPrompt" v="%{prefix}sAdd a generated uniqueId to %{count}d placeable entries?&#10;&#10;The filename, position and rotation are verified and an XML backup is created first." tag="format"/>
+        <e k="idsAdded" v="Added %{count}d missing unique IDs" tag="format"/>
+        <e k="idsFailed" v="Adding unique IDs failed: "/>
+        <e k="idsUnchanged" v="Unique IDs not changed"/>
+        <e k="fenceUnloaded" v="Fence preview is not loaded"/>
+        <e k="fenceResources" v="Fence XML or I3D could not be resolved"/>
+        <e k="anchorResolve" v="Husbandry fence building anchors could not be resolved: "/>
+        <e k="designResolve" v="Husbandry fence definition could not be resolved: "/>
+        <e k="stallResolve" v="Husbandry placeable XML could not be resolved: "/>
+        <e k="repairAnchorsTitle" v="Correct husbandry fence anchors?"/>
+        <e k="repairAnchorsPrompt" v="Validation found %{points}d husbandry fence endpoint(s) on %{objects}d placeable(s) that do not match the configured building anchors. Correct them now? A backup is created and the affected fence previews are rebuilt." tag="format"/>
+        <e k="repairAnchorsCancelled" v="Husbandry fence anchor repair cancelled: save or discard the current preview changes, then run Validate Data again"/>
+        <e k="repairAnchorsFailed" v="Husbandry fence anchor repair failed: "/>
+        <e k="anchorsRepaired" v="Corrected %{count}d husbandry fence endpoint(s); backup: %{backup}s" tag="format"/>
+        <e k="mergeCache" v="Merged fence cache could not be reloaded"/>
+        <e k="fenceAfterRefresh" v="Fence placeable could not be found after XML refresh: "/>
+        <e k="fenceRebuild" v="Fence preview %{id}s could not be rebuilt: %{error}s" tag="format"/>
+        <e k="fenceDeleteRestored" v="Fence preview deletion failed; map XML was restored: %{error}s%{details}s" tag="format"/>
+        <e k="restorePreviewError" v="; preview restore failed: "/>
+        <e k="fenceDeleteRollback" v="Fence preview deletion failed and XML rollback failed: %{error}s; rollback: %{rollback}s" tag="format"/>
+        <e k="mergeRollback" v="Merged fence preview refresh failed and XML rollback failed: %{error}s; rollback: %{rollback}s" tag="format"/>
+        <e k="mergeRestored" v="Merged fence preview refresh failed; map XML was restored: %{error}s%{details}s" tag="format"/>
+        <e k="closeSectionError" v="Close fence section failed: "/>
+        <e k="closedOpenings" v="Closed %{count}d temporary fence opening(s); XML is unchanged" tag="format"/>
+        <e k="selectFence" v="Select one fence or fence control point first"/>
+        <e k="missingFence" v="Fence entry could not be found"/>
+        <e k="updateFenceError" v="Fence preview update failed: "/>
+        <e k="stallRestored" v="Stall fence transform restored; XML is unchanged"/>
+        <e k="warning" v="Warning: "/>
+        <e k="previewRemoved" v="Fence preview removed %{count}d collapsed segment(s) between adjacent gates; XML is unchanged" tag="format"/>
+        <e k="previewAdded" v="Fence preview added %{count}d pending segment(s) between separated adjacent gates; XML is unchanged" tag="format"/>
+        <e k="previewSnapped" v="Fence preview snapped %{count}d moved end-to-start connection(s) horizontally; XML is unchanged" tag="format"/>
+        <e k="previewMoved" v="Fence preview updated from %{count}d moved point(s); XML is unchanged" tag="format"/>
+        <e k="selectPointGate" v="Select one editable fence control point or gate first"/>
+        <e k="selectPart" v="Select one fence point, gate or fence section first"/>
+        <e k="stalePoint" v="Selected fence point no longer matches the loaded preview; reload XML data"/>
+        <e k="noSplit" v="Selected gate has no adjacent normal fence segment that can be split"/>
+        <e k="beforeEditError" v="Fence changes could not be saved before the structure edit: "/>
+        <e k="reselectElement" v="Fence was saved, but the selected element changed; select it again before editing"/>
+        <e k="gateDetached" v="Fence was saved, but the selected gate no longer has an adjacent fence segment"/>
+        <e k="editFailed" v="Fence segment edit failed: "/>
+        <e k="editResolve" v="Fence XML was edited, but its preview could not be resolved: "/>
+        <e k="editRebuild" v="Fence XML was edited, but its preview could not be rebuilt: "/>
+        <e k="startGateMoved" v="deleted at start point; neighbouring gate and its inner connection moved rigidly"/>
+        <e k="endGateMoved" v="deleted at end point; neighbouring gate and its inner connection moved rigidly"/>
+        <e k="startJointMoved" v="deleted at start point; neighbouring joint moved to deleted segment's start position"/>
+        <e k="endJointMoved" v="deleted at end point; neighbouring joint moved to deleted segment's end position"/>
+        <e k="segmentResult" v="Fence segment %{action}s; %{count}d segment(s); backup: %{backup}s" tag="format"/>
+        <e k="selectNormal" v="Select one loaded normal fence element first"/>
+        <e k="insertNormal" v="New fence sections can only be inserted into a loaded normal fence"/>
+        <e k="notNormal" v="Selected element does not belong to a normal fence"/>
+        <e k="beforeSectionError" v="Fence changes could not be saved before inserting a section: "/>
+        <e k="missingAfterSave" v="Fence was saved, but its refreshed cache entry could not be found"/>
+        <e k="resolvePreview" v="Fence preview could not be resolved: "/>
+        <e k="sectionInsertError" v="Fence section insertion failed: "/>
+        <e k="sectionPreviewError" v="Fence section was inserted, but its preview could not be rebuilt: "/>
+        <e k="sectionAdded" v="Inserted new %{length}s m fence section; %{count}d segment(s); backup: %{backup}s" tag="format"/>
+        <e k="selectNormalSection" v="Select one normal fence section first"/>
+        <e k="reverseNormal" v="Only normal fence sections can be reversed"/>
+        <e k="ambiguousSection" v="Selected fence section is incomplete or ambiguous and cannot be reversed safely"/>
+        <e k="beforeReverseError" v="Fence changes could not be saved before reversing the section: "/>
+        <e k="reverseReselect" v="Fence was saved, but the selected section changed; select it again before reversing"/>
+        <e k="reverseFailed" v="Fence section reversal failed: "/>
+        <e k="reversePreview" v="Fence section was reversed, but its preview could not be rebuilt: "/>
+        <e k="reversed" v="Reversed fence section %{section}s; %{count}d segment(s); backup: %{backup}s" tag="format"/>
+        <e k="selectBoundary" v="Select one editable normal fence joint, start point or end point"/>
+        <e k="openNormal" v="Only normal fence sections can be opened or closed"/>
+        <e k="openingDirty" v="The temporary opening has other unsaved changes; save or reload the selected fence before closing the unchanged opening"/>
+        <e k="closedConnection" v="Closed temporary fence opening at segment connection %{from}d -&gt; %{to}d; XML is unchanged" tag="format"/>
+        <e k="invalidBoundary" v="Close fence section failed: A boundary point has invalid coordinates"/>
+        <e k="invalidGateBoundary" v="Close fence section failed: The selected gate boundary has no complete gate transform"/>
+        <e k="snapped" v="Fence boundaries are snapped end-to-start in the preview; save changes to persist the closed section"/>
+        <e k="openFailed" v="Open fence section failed: "/>
+        <e k="beforeOpen" v="Save or reload the selected fence changes before opening a closed section"/>
+        <e k="openedConnection" v="Opened fence section at segment connection %{from}d -&gt; %{to}d; move one of the two coincident boundary points before saving" tag="format"/>
+        <e k="selectEditable" v="Select one editable fence control point first"/>
+        <e k="selectNonGate" v="Select one editable non-gate fence control point first"/>
+        <e k="beforeGateError" v="Fence changes could not be saved before inserting a gate: "/>
+        <e k="gateReselect" v="Fence was saved, but the selected control point changed; select it again before inserting a gate"/>
+        <e k="catalogResolve" v="Fence gate catalog could not resolve the selected fence: "/>
+        <e k="noStallGates" v="The current husbandry-fence design defines no compatible gates; husbandry fences only use gates from their own fence XML"/>
+        <e k="noGates" v="No compatible fence gates were found; verify the fence sources and configure the Extracted Mods Folder for mod gates"/>
+        <e k="pickStallGate" v="Select a gate from the current husbandry-fence design."/>
+        <e k="pickGate" v="Select a gate. The list includes the current fence, Basegame, map and extracted-mod fences."/>
+        <e k="gateCancelled" v="Gate insertion cancelled"/>
+        <e k="gateStale" v="Fence selection changed while the gate dialog was open; insert cancelled"/>
+        <e k="gateFailed" v="Fence gate insertion failed: "/>
+        <e k="gateResolve" v="Gate was inserted, but the edited fence preview could not be resolved: "/>
+        <e k="gatePreview" v="Gate was inserted, but the edited fence preview could not be rebuilt: "/>
+        <e k="foreignCache" v="Foreign gate was inserted, but its new placeable cache entry could not be loaded"/>
+        <e k="foreignPreview" v="Foreign gate was inserted, but its preview could not be loaded: "/>
+        <e k="gateSelection" v="Gate was inserted, but gate_%{index}s could not be selected in the rebuilt preview" tag="format"/>
+        <e k="dependenciesAdded" v="; dependencies added: %{count}d" tag="format"/>
+        <e k="dependencyError" v="; dependency update failed: "/>
+        <e k="gateAdded" v="Inserted gate %{gate}s from %{source}s; backup: %{backup}s%{details}s" tag="format"/>
+        <e k="loadGates" v="Loading Gate Catalog"/>
+        <e k="scanStall" v="Scanning the current husbandry-fence design..."/>
+        <e k="scanGates" v="Scanning the current fence, Basegame, map and extracted-mod gates..."/>
+        <e k="configuredMissing" v="Configured placeables.xml does not exist"/>
+        <e k="savePointsFailed" v="Could not save fence points: "/>
+        <e k="pointKey" v="Selected fence point has no runtime key"/>
+        <e k="saveFenceFailed" v="Fence save failed: "/>
+        <e k="pointsUnchanged" v="No changed fence points found"/>
+        <e k="adoptError" v="Fence point adoption failed: "/>
+        <e k="moveError" v="Complete fence movement failed: "/>
+        <e k="pointSaveError" v="Fence point save failed: "/>
+        <e k="pointsMerged" v="Saved %{points}d fence point(s) to placeables.xml; merged %{merged}d fence placeable(s)" tag="format"/>
+        <e k="pointsSaved" v="Saved %{points}d fence point(s) to placeables.xml" tag="format"/>
+        <e k="stallSaveError" v="Save selected stall changes failed: "/>
+        <e k="stallSaved" v="Saved selected stall: %{objects}d placeable transform(s), %{metadata}d metadata set(s), %{points}d fence point(s)" tag="format"/>
+        <e k="selectionSaveError" v="Save selected changes failed: "/>
+        <e k="i3dError" v="I3D could not be loaded: "/>
+        <e k="fenceGeometry" v="Fence preview geometry cannot be synchronized as a placeable transform"/>
+        <e k="riceGeometry" v="RiceField preview uses world-space field coordinates and cannot be synchronized as a placeable transform"/>
+        <e k="skipTransform" v="Missing uniqueId; transform sync skipped"/>
+        <e k="missingEntry" v="Missing entry"/>
+        <e k="createFencePreview" v="Fence preview could not be created"/>
+        <e k="objectResources" v="Placeable XML or I3D could not be loaded"/>
+        <e k="createWrapper" v="Preview wrapper could not be created"/>
+        <e k="loadingObjects" v="Loading placeable previews %{current}d / %{total}d (%{id}s)" tag="format"/>
+        <e k="indexNodes" v="Indexing loaded and preplaced nodes"/>
+        <e k="loadingParts" v="Loading dynamic parts %{current}d / %{total}d" tag="format"/>
+        <e k="loadingStalls" v="Loading husbandry fences %{current}d / %{total}d" tag="format"/>
+        <e k="previewsDone" v="Placeable previews loaded"/>
+        <e k="preparing" v="Preparing placeable previews..."/>
+        <e k="loadingFailed" v="Preview loading failed; see console"/>
+        <e k="rejectPoints" v="%{id}s: Refusing to adopt %{points}d fence points from %{candidates}d detected candidate(s)" tag="format"/>
+        <e k="syncHint" v="XML saved, retry editor sync in Placeable details"/>
+        <e k="adoptMoved" v="Moved fence points could not be adopted: "/>
+        <e k="adoptMovement" v="Complete fence movement could not be adopted: "/>
+        <e k="readPreplaced" v="Preplaced metadata could not be read"/>
+        <e k="geometryRoot" v="Geometry roots cannot write placeable transforms"/>
+        <e k="preparePoints" v="Fence points could not be prepared: "/>
+        <e k="cancelled" v="Cancelled"/>
+        <e k="nothingToClear" v="No temporary previews to clear"/>
+        <e k="unmarked" v="Refusing to delete unmarked node '%{name}s'" tag="format"/>
+        <e k="clearReload" v="Previews cleared, but XML reload failed; see console"/>
+        <e k="cleared" v="Cleared %{count}d temporary previews" tag="format"/>
+        <e k="clearCancelled" v="Clear cancelled: "/>
+        <e k="clearPrompt" v="Save %{objects}d changed placeable transform(s), %{metadata}d changed metadata set(s) and %{points}d changed fence point(s) before clearing %{count}d temporary previews?&#10;&#10;Yes: save and clear. No: discard changes and clear." tag="format"/>
+        <e k="clearWaiting" v="Clear awaiting save decision"/>
+        <e k="saveBeforeClear" v="Save changes before clearing?"/>
+        <e k="noNode" v="No node selected"/>
+        <e k="savedPreplaced" v="Saved preplaced metadata: boughtWithFarmlandOverwrite=%{value}s customImageFilename=%{image}s (uniqueId=%{id}s); position and rotation unchanged" tag="format"/>
+        <e k="unchangedPreplaced" v="No XML changes: preplaced metadata is already unchanged for %{id}s; position and rotation unchanged" tag="format"/>
+        <e k="missingPreviewCache" v="Selected preview is missing from the XML cache; reload before saving"/>
+        <e k="xmlUpdate" v="Could not update placeables.xml: "/>
+        <e k="savedObject" v="Saved placeable: transformChanged=%{transform}s metadataChanged=%{metadata}s position=%{position}s rotation=%{rotation}s (uniqueId=%{id}s); normalized %{normalized}d additional XML transform entry/entries" tag="format"/>
+        <e k="normalized" v="Selected transform unchanged; normalized %{count}d XML transform entry/entries" tag="format"/>
+        <e k="objectUnchanged" v="No XML changes: placeable transform and metadata are already unchanged (uniqueId=%{id}s)" tag="format"/>
+        <e k="dependenciesUpdated" v="Dependencies updated: %{added}d added, %{removed}d removed" tag="format"/>
+        <e k="progressBusy" v="Another progress task is already running"/>
+        <e k="progressCallback" v="Progress task has no step callback"/>
+        <e k="progressCancelled" v="Progress task was cancelled"/>
+        <e k="invalidStep" v="Progress step returned an invalid result"/>
+        <e k="listenerFailed" v="GIANTS Editor could not create the progress update listener"/>
+        <e k="iconViewport" v="Store icon is shown in the viewport."/>
+        <e k="missingFenceXml" v="Fence XML is missing"/>
+        <e k="inspectFence" v="Could not inspect selected fence XML"/>
+        <e k="currentFence" v="Current fence"/>
+        <e k="modOrigin" v="Mod: "/>
+        <e k="pointInserted" v="inserted at %{point}s" tag="format"/>
+        <e k="pointDeleted" v="deleted at %{point}s" tag="format"/>
+        <e k="gateDeleted" v="deleted with selected gate"/>
+        <e k="sectionDeleted" v="deleted with selected section"/>
+        <e k="startPoint" v="start point"/>
+        <e k="endPoint" v="end point"/>
+        <e k="jointPoint" v="joint"/>
     </elements>
 </l10n>

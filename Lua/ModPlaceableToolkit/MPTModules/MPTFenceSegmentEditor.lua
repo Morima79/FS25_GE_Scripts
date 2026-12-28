@@ -496,7 +496,7 @@ function MPTFenceSegmentEditor.execute(toolkit, plan)
     end
     local transactionOk, transaction = MPTXmlTransaction.executeFenceEdit(
         toolkit, plan, plan.segmentRoot, editSegments, verifyPlan,
-        "Map placeables XML changed before the fence edit", "Fence segment edit failed: "
+        "Map placeables XML changed before the fence edit", MPTLocalization.text("editFailed")
     )
     if not transactionOk then return false, transaction end
     local order = transaction.writeResult.order

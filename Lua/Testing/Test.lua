@@ -109,7 +109,7 @@ function MPTTest:testLegacyPendingSaveHookRemoved(toolkit)
 end
 
 function MPTTest:testUIErrorReporting(toolkit)
-    local suffix = toolkit.detailMapChanged and " | Save map in GE" or ""
+    local suffix = toolkit.detailMapChanged and MPTLocalization.text("saveMapHint") or ""
     local originalUI = toolkit.ui
     local originalStatus = toolkit.lastUIStatus
     local originalErrorPrinter = toolkit.uiErrorPrinter
@@ -136,8 +136,8 @@ function MPTTest:testUIErrorReporting(toolkit)
         printedMessage = nil
         displayedMessage = nil
         assertTrue(not toolkit:selectScenegraphNodeFromUI(nil), "Invalid Scenegraph selection was accepted")
-        assertEqual(displayedMessage, "Scenegraph selection failed: node is not available" .. suffix, "Scenegraph selection error did not update the status label")
-        assertEqual(printedMessage, "[MPT] Scenegraph selection failed: node is not available", "Scenegraph selection error did not use printError")
+        assertEqual(displayedMessage, MPTLocalization.text("nodeUnavailable") .. suffix, "Scenegraph selection error did not update the status label")
+        assertEqual(printedMessage, "[MPT] " .. MPTLocalization.text("nodeUnavailable"), "Scenegraph selection error did not use printError")
     end)
 
     toolkit.uiErrorPrinter = originalErrorPrinter
@@ -841,8 +841,8 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
             return true, {}
         end
         MPTDialog.showYesNo = function(title, prompt, callback)
-            assertEqual(title, "Save changes before validating?", "Validate Data used the wrong save-prompt title")
-            assertTrue(prompt:find("No: cancel validation", 1, true) ~= nil, "Validate Data save prompt did not explain the cancel path")
+            assertEqual(title, MPTLocalization.text("saveBeforeValidation"), "Validate Data used the wrong save-prompt title")
+            assertTrue(prompt:find(MPTLocalization.languageCode == "de" and "Nein: Prüfung abbrechen" or "No: cancel validation", 1, true) ~= nil, "Validate Data save prompt did not explain the cancel path")
             callback(true)
         end
         toolkit:validateDataFromUI()
@@ -3353,7 +3353,7 @@ function MPTTest:testFenceGateInsertion(toolkit)
         local gates = MPTFenceGateCatalog.collect(toolkit, entry, true, fenceFilename)
         assertEqual(#gates, 1, "Husbandry gate catalog did not stay on the current design")
         assertTrue(gates[1].currentDesign, "Current-design gate was not marked")
-        assertTrue(gates[1].label:find("[Current fence]", 1, true) ~= nil, "Gate origin is not visible")
+        assertTrue(gates[1].label:find("[" .. MPTLocalization.text("currentFence") .. "]", 1, true) ~= nil, "Gate origin is not visible")
         assertTrue(gates[1].label:find("Test Fence", 1, true) ~= nil, "Gate label omitted the store display name")
         assertTrue(gates[1].label:find("[mpt_gate_catalog_", 1, true) ~= nil, "Gate label omitted the source filename")
         assertEqual(gates[1].imageFilename, storeImageFilename, "Gate catalog did not resolve the compiled DDS store image")
@@ -3393,7 +3393,7 @@ function MPTTest:testFenceGateInsertion(toolkit)
         assertEqual(inspections, 1, "Duplicate map entries repeated the fence catalog inspection")
         assertEqual(#fences, 1, "Fence catalog did not retain exactly the fixture fence")
         assertEqual(fences[1].defaultSegmentId, "PANEL", "Fence catalog selected the gate instead of the normal segment")
-        assertTrue(fences[1].label:find("[Map] Test Fence", 1, true) ~= nil, "Fence catalog omitted origin or display name")
+        assertTrue(fences[1].label:find("[" .. MPTLocalization.text("map") .. "] Test Fence", 1, true) ~= nil, "Fence catalog omitted origin or display name")
         assertEqual(fences[1].imageFilename, storeImageFilename, "Fence catalog did not reuse the gate-catalog store image")
         local fenceSelection, fenceSelectionError = MPTPlaceableCreator.buildFenceCatalogSelection(toolkit, fences[1])
         assertTrue(fenceSelection ~= nil, "Fence catalog selection could not be prepared: " .. tostring(fenceSelectionError))

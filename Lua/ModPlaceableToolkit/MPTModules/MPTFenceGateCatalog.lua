@@ -197,7 +197,7 @@ local function getDisplayName(storeData, filename, customEnvironment)
         or storeData.nameDe
         or storeData.nameEn
     if isBlank(name) then
-        name = M79Utils.normalizeSlashes(filename):match("([^/]+)%.xml$") or "Fence"
+        name = M79Utils.normalizeSlashes(filename):match("([^/]+)%.xml$") or MPTLocalization.text("fence")
     end
     return name
 end
@@ -241,7 +241,7 @@ local function addFenceFile(result, seen, candidate, currentXml, catalogKind)
     local fenceName = getDisplayName(storeData, candidate.resolvedFilename, candidate.modName)
     local fenceFilename = M79Utils.normalizeSlashes(candidate.resolvedFilename):match("([^/]+)%.xml$")
         or M79Utils.normalizeSlashes(candidate.resolvedFilename):match("([^/]+)$")
-        or "Fence"
+        or MPTLocalization.text("fence")
     local imageFilename = getImageFilename(storeData, candidate)
     local isCurrent = not isBlank(currentXml)
         and fileKey == normalizedKey(currentXml)
@@ -251,7 +251,7 @@ local function addFenceFile(result, seen, candidate, currentXml, catalogKind)
         local dedupeKey = string.lower(id)
         if not gateIds[dedupeKey] then
             gateIds[dedupeKey] = true
-            local origin = isCurrent and "Current fence" or candidate.origin
+            local origin = isCurrent and MPTLocalization.text("currentFence") or candidate.origin
             table.insert(result, {
                 id = id,
                 length = length,
@@ -307,13 +307,13 @@ local function addRecursive(result, seen, root, sourceType, currentXml, catalogK
     for _, file in ipairs(files) do
         local filename = getRecursiveFilePath(file)
         if filename ~= nil and string.endsWith(string.lower(filename), ".xml") then
-            local assetRoot, origin, modName = root, "Map", nil
+            local assetRoot, origin, modName = root, MPTLocalization.text("map"), nil
             local placeableFilename
             if sourceType == "mod" then
                 local relative = M79Utils.normalizeSlashes(filename):sub(#prefix + 1)
                 modName = relative:match("^([^/]+)")
                 if not isBlank(modName) then assetRoot = M79Utils.joinPath(root, modName) end
-                origin = "Mod: " .. tostring(modName or "unknown")
+                origin = MPTLocalization.text("modOrigin") .. tostring(modName or "unknown")
                 placeableFilename = makeModFilename(filename, assetRoot, modName)
             else
                 placeableFilename = makeMapFilename(filename, root)
@@ -345,7 +345,7 @@ local function addStoreItems(result, seen, filename, baseDirectory, origin, sour
             local placeableFilename = raw
             if string.startsWith(lowerRaw, "$data") then
                 candidateSourceType = "basegame"
-                candidateOrigin = "Basegame"
+                candidateOrigin = MPTLocalization.text("basegame")
             elseif sourceType == "map" then
                 placeableFilename = makeMapFilename(resolved, baseDirectory)
             end
@@ -365,7 +365,7 @@ local function addMapStoreItems(result, seen, toolkit, mapRoot, currentXml, cata
     local modDescFilename = toolkit.settings.modDescFilename
     local modDesc = not isBlank(modDescFilename) and XMLFile.loadIfExists("mptFenceGateMapModDesc", modDescFilename) or nil
     if modDesc == nil then return end
-    addStoreItems(result, seen, modDescFilename, mapRoot, "Map", "map", currentXml, catalogKind, modDesc)
+    addStoreItems(result, seen, modDescFilename, mapRoot, MPTLocalization.text("map"), "map", currentXml, catalogKind, modDesc)
     for _, mapKey in modDesc:iterator("modDesc.maps.map") do
         local configFilename = MPTFenceGateCatalog.resolveStoreItemFilename(
             modDesc:getString(mapKey .. "#configFilename"),
@@ -380,7 +380,7 @@ local function addMapStoreItems(result, seen, toolkit, mapRoot, currentXml, cata
                     seen,
                     MPTFenceGateCatalog.resolveStoreItemFilename(storeItems, mapRoot),
                     mapRoot,
-                    "Map",
+                    MPTLocalization.text("map"),
                     "map",
                     currentXml,
                     catalogKind
@@ -420,7 +420,7 @@ local function collectCatalog(toolkit, entry, auxiliary, currentXml, catalogKind
             resolvedFilename = currentXml,
             placeableFilename = entry.filename,
             sourceType = entry.sourceType,
-            origin = "Current fence",
+            origin = MPTLocalization.text("currentFence"),
             modName = currentModName,
             assetRoot = currentAssetRoot
         }, currentXml, catalogKind)
@@ -445,8 +445,8 @@ local function collectCatalog(toolkit, entry, auxiliary, currentXml, catalogKind
                 resolvedFilename = resolved,
                 placeableFilename = otherEntry.filename,
                 sourceType = otherEntry.sourceType,
-                origin = otherEntry.sourceType == "basegame" and "Basegame"
-                    or (otherEntry.sourceType == "mod" and ("Mod: " .. tostring(otherModName or "unknown")) or "Map"),
+                origin = otherEntry.sourceType == "basegame" and MPTLocalization.text("basegame")
+                    or (otherEntry.sourceType == "mod" and (MPTLocalization.text("modOrigin") .. tostring(otherModName or "unknown")) or MPTLocalization.text("map")),
                 modName = otherModName,
                 assetRoot = otherEntry.sourceType == "basegame" and toolkit.gamePath
                     or (otherEntry.sourceType == "mod" and not isBlank(otherModName)
@@ -458,7 +458,7 @@ local function collectCatalog(toolkit, entry, auxiliary, currentXml, catalogKind
     local gameRoot = toolkit.gamePath
     local basegameStoreItems = MPTFenceGateCatalog.resolveStoreItemFilename("$dataS/storeItems.xml", gameRoot)
     if not isBlank(basegameStoreItems) then
-        addStoreItems(result, seen, basegameStoreItems, gameRoot, "Basegame", "basegame", currentXml, catalogKind)
+        addStoreItems(result, seen, basegameStoreItems, gameRoot, MPTLocalization.text("basegame"), "basegame", currentXml, catalogKind)
     end
     mapRoot = context.mapRoot
     if not isBlank(mapRoot) then

@@ -348,7 +348,7 @@ function MPTPreviewManager.loadDynamicallyLoadedParts(placeableRoot, definition,
                 if isValidNode(loadedRoot) then
                     delete(loadedRoot)
                 end
-                warn(part, "I3D could not be loaded: " .. tostring(part.filename))
+                warn(part, MPTLocalization.text("i3dError") .. tostring(part.filename))
             else
                 local partNode = MPTPathResolver.resolveI3DNode(loadedRoot, part.node or "0")
                 local linkNode = MPTPathResolver.resolveI3DNode(baseI3DRoot, part.linkNode or "0>", definition.i3dMappings)

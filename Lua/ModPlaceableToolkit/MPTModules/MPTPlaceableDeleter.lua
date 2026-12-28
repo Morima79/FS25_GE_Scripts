@@ -112,7 +112,7 @@ function MPTPlaceableDeleter.deletePreplacedSceneNode(entry)
     if entry == nil or not entry.isPreplaced then return true, nil end
     local node = entry.sceneNode
     if node == nil or node == 0 or not entityExists(node) then
-        return false, "Selected preplaced Scenegraph node is not available"
+        return false, MPTLocalization.text("selectionMissingNode")
     end
     local ok, deleteError = pcall(delete, node)
     if not ok then return false, tostring(deleteError) end

@@ -278,10 +278,10 @@ end
 function MPTDialog.runProgressTask(options)
     options = options or {}
     if MPTDialog.activeProgressTask ~= nil then
-        return nil, "Another progress task is already running"
+        return nil, MPTLocalization.text("progressBusy")
     end
     if type(options.step) ~= "function" then
-        return nil, "Progress task has no step callback"
+        return nil, MPTLocalization.text("progressCallback")
     end
 
     local x, y = resolveProgressPosition()
@@ -305,7 +305,7 @@ function MPTDialog.runProgressTask(options)
         dialog.window:setOnCloseCallback(function()
             if not task.closingDialog then
                 task.dialog = nil
-                closeProgressTask(task, false, "Progress task was cancelled")
+                closeProgressTask(task, false, MPTLocalization.text("progressCancelled"))
             end
         end)
     end
@@ -327,7 +327,7 @@ function MPTDialog.runProgressTask(options)
         end
         if stepResult == nil then stepResult = {} end
         if type(stepResult) ~= "table" then
-            closeProgressTask(self, false, "Progress step returned an invalid result")
+            closeProgressTask(self, false, MPTLocalization.text("invalidStep"))
             return
         end
         self.completedUnits = math.min(self.total, self.completedUnits + math.max(tonumber(stepResult.completed) or 0, 0))
@@ -347,7 +347,7 @@ function MPTDialog.runProgressTask(options)
     if task.listener == nil then
         task.closingDialog = true
         dialog:close()
-        return nil, "GIANTS Editor could not create the progress update listener"
+        return nil, MPTLocalization.text("listenerFailed")
     end
     MPTDialog.activeProgressTask = task
     if task.startedUpdateLoop then startUpdateLoop() end
@@ -357,7 +357,7 @@ end
 function MPTDialog.cancelProgressTask(task)
     task = task or MPTDialog.activeProgressTask
     if task == nil or task.completed then return false end
-    closeProgressTask(task, false, "Progress task was cancelled")
+    closeProgressTask(task, false, MPTLocalization.text("progressCancelled"))
     return true
 end
 
@@ -542,7 +542,7 @@ function MPTDialog.showChoice(title, text, choices, callback, selectText, cancel
         BorderDirection.ALL, MPTDialog.CONTENT_PADDING, 1)
     local imageHint = nil
     if hasChoiceImages then
-        imageHint = UILabel.new(choiceSizer, "Store icon is shown in the viewport.", true,
+        imageHint = UILabel.new(choiceSizer, MPTLocalization.text("iconViewport"), true,
             TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1,
             MPTDialog.TEXT_WIDTH, MPTDialog.LINE_HEIGHT,
             BorderDirection.BOTTOM, MPTDialog.CHOICE_IMAGE_GAP)
@@ -561,7 +561,7 @@ function MPTDialog.showChoice(title, text, choices, callback, selectText, cancel
         local sourceFilename = type(choice) == "table" and choice.imageFilename or nil
         imagePreview = createChoiceImagePreview(sourceFilename)
         imageHint:setText(imagePreview ~= nil
-            and "Store icon is shown in the viewport."
+            and MPTLocalization.text("iconViewport")
             or MPTLocalization.text("noIcon"))
         if canOfferChoiceImage(sourceFilename) and imagePreview == nil then
             printWarning(string.format(

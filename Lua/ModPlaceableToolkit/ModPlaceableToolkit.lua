@@ -326,7 +326,7 @@ function ModPlaceableToolkit:getCurrentMapDisplayName()
     end
     local normalizedSceneFilename = M79Utils.normalizeSlashes(sceneFilename or "")
     local sceneName = normalizedSceneFilename:match("([^/]+)%.i3d$") or normalizedSceneFilename:match("([^/]+)$")
-    return not string.isNilOrWhitespace(sceneName) and sceneName or "Unknown Map"
+    return not string.isNilOrWhitespace(sceneName) and sceneName or MPTLocalization.text("unknownMap")
 end
 
 function ModPlaceableToolkit:findMapSettingsProfile(mapId, sceneKey)
@@ -727,13 +727,11 @@ function ModPlaceableToolkit:onClose()
     local promptPreviewSave = function()
         local saveableCount = #previewChanges.transforms + #previewChanges.metadata + previewChanges.fencePointChangeCount
         if saveableCount > 0 then
-            local prompt = string.format(
-                "Save %d changed placeable transform(s), %d changed metadata set(s) and %d changed fence point(s) to placeables.xml?",
-                #previewChanges.transforms,
-                #previewChanges.metadata,
-                previewChanges.fencePointChangeCount
-            )
-            MPTDialog.showYesNo("Save changes before closing?", prompt, function(saveChanges)
+            local prompt = MPTLocalization.text("confirmSaveXml",
+                "objects", #previewChanges.transforms,
+                "metadata", #previewChanges.metadata,
+                "points", previewChanges.fencePointChangeCount)
+            MPTDialog.showYesNo(MPTLocalization.text("saveBeforeClose"), prompt, function(saveChanges)
                 if not saveChanges then
                     printWarning("[MPT] Toolkit closed with unsaved preview changes; preview nodes remain in the Scenegraph")
                     closeTemporaryFenceSections()
@@ -776,7 +774,7 @@ function ModPlaceableToolkit:resetWindowGeometry()
     self.skipWindowGeometrySave = true
     self:saveSettings()
 
-    self:setUIStatusSilent("Window size reset; reopen the toolkit to apply the default size")
+    self:setUIStatusSilent(MPTLocalization.text("sizeReset"))
     print("[MPT] window size reset; reopen the toolkit to apply the default size")
     self:close()
 end
@@ -813,7 +811,7 @@ function ModPlaceableToolkit:setModExtractFolder(folder)
         exampleModName = "<ModName>"
     end
     local expectedModFolder = self.settings.modExtractFolder .. exampleModName .. "/"
-    local message = string.format("Mod folder example: %s", expectedModFolder)
+    local message = MPTLocalization.text("folderExample", "path", expectedModFolder)
     self:setUIStatusSilent(message)
     print("[MPT] " .. message)
 end
@@ -922,7 +920,7 @@ function ModPlaceableToolkit:setUIStatus(message)
 end
 
 function ModPlaceableToolkit:setUIStatusSilent(message)
-    if self.detailMapChanged then message = tostring(message) .. " | Save map in GE" end
+    if self.detailMapChanged then message = tostring(message) .. MPTLocalization.text("saveMapHint") end
     self.lastUIStatus = message
     if self.ui ~= nil and self.ui.statusLabel ~= nil then
         self.ui.statusLabel:setText(message)
@@ -966,7 +964,7 @@ function ModPlaceableToolkit:loadCatalogWithProgress(title, text, collector, onC
             return {
                 completed = 1,
                 done = true,
-                text = "Catalog loaded",
+                text = MPTLocalization.text("catalogLoaded"),
                 result = collector()
             }
         end,
@@ -976,11 +974,11 @@ function ModPlaceableToolkit:loadCatalogWithProgress(title, text, collector, onC
         end,
         onError = function(message)
             self.catalogLoadTask = nil
-            self:setUIError(tostring(title) .. " failed: " .. tostring(message))
+            self:setUIError(tostring(title) .. MPTLocalization.text("taskFailed") .. tostring(message))
         end
     })
     if task == nil then
-        self:setUIError(tostring(title) .. " failed: " .. tostring(taskError))
+        self:setUIError(tostring(title) .. MPTLocalization.text("taskFailed") .. tostring(taskError))
         return false
     end
     self.catalogLoadTask = task
@@ -989,26 +987,26 @@ end
 
 function ModPlaceableToolkit:addFenceFromCatalogFromUI()
     return self:loadCatalogWithProgress(
-        "Loading Fence Catalog",
-        "Scanning Basegame, map and extracted-mod fences...",
+        MPTLocalization.text("loadingFences"),
+        MPTLocalization.text("scanFences"),
         function() return MPTFenceCatalog.collect(self) end,
         function(fences)
             if #fences == 0 then
-                self:setUIError("No Basegame, map or extracted-mod fences were found; verify the map sources or configure the Extracted Mods Folder")
+                self:setUIError(MPTLocalization.text("noFences"))
                 return
             end
             MPTDialog.showChoice(
-                "Insert New Fence",
-                "Select a fence. The list includes Basegame, map and extracted-mod fences.",
+                MPTLocalization.text("insertFence"),
+                MPTLocalization.text("chooseFence"),
                 fences,
                 function(fence)
                     if fence == nil then
-                        self:setUIStatus("Fence insertion cancelled")
+                        self:setUIStatus(MPTLocalization.text("insertFenceCancelled"))
                         return
                     end
                     local inserted, result = MPTPlaceableCreator.addFenceFromCatalog(self, fence)
                     if not inserted then
-                        self:setUIError("Fence insertion failed: " .. tostring(result))
+                        self:setUIError(MPTLocalization.text("insertFenceFailed") .. tostring(result))
                         return
                     end
                     local endPoint = result.entry ~= nil and MPTFencePreview.findControlPointBySegmentSides(
@@ -1018,14 +1016,12 @@ function ModPlaceableToolkit:addFenceFromCatalogFromUI()
                     ) or nil
                     selectFenceControlPoint(self, result.entry, endPoint)
                     local dependencySummary = result.dependencySummary or {}
-                    self:setUIStatus(string.format(
-                        "Inserted fence %s from %s with initial %.3f m panel; backup: %s; dependencies added: %d",
-                        tostring(fence.fenceName),
-                        tostring(fence.origin),
-                        result.initialFenceLength,
-                        tostring(result.backupFilename),
-                        dependencySummary.added or 0
-                    ))
+                    self:setUIStatus(MPTLocalization.text("fenceInserted",
+                        "name", tostring(fence.fenceName),
+                        "source", tostring(fence.origin),
+                        "length", string.format("%.3f", result.initialFenceLength),
+                        "backup", tostring(result.backupFilename),
+                        "count", dependencySummary.added or 0))
                     print(string.format(
                         "[MPT] inserted fence '%s' from %s as '%s'; backup: %s",
                         tostring(fence.fenceName),
@@ -1085,10 +1081,10 @@ function ModPlaceableToolkit:runReadOnlyValidation()
         table.insert(result.issues, {
             severity = "warning",
             code = "HUSBANDRY_FENCE_" .. string.upper(side) .. "_MISMATCH",
-            message = string.format(
-                "Husbandry fence %s differs from the configured building anchor: XML='%s', building='%s'",
-                side, tostring(current), tostring(expected)
-            ),
+            message = MPTLocalization.text("anchorMismatch",
+                "id", side,
+                "xml", tostring(current),
+                "building", tostring(expected)),
             uniqueId = entry.uniqueId,
             runtimeKey = entry.runtimeKey,
             entry = entry
@@ -1104,7 +1100,7 @@ function ModPlaceableToolkit:runReadOnlyValidation()
         local message = string.format("[%s] %s%s", issue.code, issue.message, issue.runtimeKey ~= nil and (" | " .. issue.runtimeKey) or "")
         if issue.severity == "error" then printError("[MPT] " .. message) else printWarning("[MPT] " .. message) end
     end
-    local summary = string.format("Validation finished: %d errors, %d warnings", result.errors, result.warnings)
+    local summary = MPTLocalization.text("validationResult", "errors", result.errors, "warnings", result.warnings)
     self:setUIStatus(summary)
     if not cacheLoaded then
         return result
@@ -1135,21 +1131,19 @@ function ModPlaceableToolkit:validateDataFromUI()
         return self:runReadOnlyValidation()
     end
     MPTDialog.showYesNo(
-        "Save changes before validating?",
-        string.format(
-            "Save %d changed placeable transform(s), %d changed metadata set(s) and %d changed fence point(s) before Validate Data reloads the XML?\n\nYes: save and validate. No: cancel validation.",
-            #changes.transforms,
-            #changes.metadata,
-            changes.fencePointChangeCount
-        ),
+        MPTLocalization.text("saveBeforeValidation"),
+        MPTLocalization.text("validationPrompt",
+            "objects", #changes.transforms,
+            "metadata", #changes.metadata,
+            "points", changes.fencePointChangeCount),
         function(saveChanges)
             if not saveChanges then
-                self:setUIStatus("Validation cancelled; preview changes remain unsaved")
+                self:setUIStatus(MPTLocalization.text("validationSkipped"))
                 return
             end
             local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {suppressUIRefresh = true})
             if not saved then
-                self:setUIError("Validation cancelled: " .. tostring(saveResult))
+                self:setUIError(MPTLocalization.text("validationCancelled") .. tostring(saveResult))
                 return
             end
             self:runReadOnlyValidation()
@@ -1161,17 +1155,17 @@ end
 function ModPlaceableToolkit:repairPreplacedSceneXmlEntry(sceneEntry)
     local node = sceneEntry ~= nil and sceneEntry.node or nil
     if node == nil or node == 0 or not entityExists(node) then
-        return false, "Preplaced Scenegraph object is no longer available"
+        return false, MPTLocalization.text("preplacedGone")
     end
     if getUserAttribute(node, "onCreate") ~= "Placeable.onCreate" then
-        return false, "Scenegraph object is no longer a preplaced Placeable.onCreate object"
+        return false, MPTLocalization.text("preplacedType")
     end
     local uniqueId = getUserAttribute(node, "uniqueId")
     if string.isNilOrWhitespace(uniqueId) or uniqueId ~= sceneEntry.uniqueId then
-        return false, "Preplaced Scenegraph uniqueId changed after validation"
+        return false, MPTLocalization.text("preplacedIdChanged")
     end
     local values = MPTPlaceableMetadata.readPreplacedUserAttributes(node, {isPreplaced = true})
-    if values == nil then return false, "Preplaced Scenegraph user attributes could not be read" end
+    if values == nil then return false, MPTLocalization.text("preplacedAttributes") end
     return MPTXmlTransaction.appendPreplacedEntries(
         self,
         self.settings.placeablesConfigFilename,
@@ -1182,34 +1176,34 @@ end
 function ModPlaceableToolkit:deleteOrphanPreplacedSceneNode(sceneEntry)
     local node = sceneEntry ~= nil and sceneEntry.node or nil
     if node == nil or node == 0 or not entityExists(node) then
-        return false, "Preplaced Scenegraph object is no longer available"
+        return false, MPTLocalization.text("preplacedGone")
     end
     if getUserAttribute(node, "onCreate") ~= "Placeable.onCreate"
         or getUserAttribute(node, "uniqueId") ~= sceneEntry.uniqueId then
-        return false, "Preplaced Scenegraph object changed after validation"
+        return false, MPTLocalization.text("preplacedChanged")
     end
     self.syncingSelectionFromToolkit = true
     clearSelection()
     self.syncingSelectionFromToolkit = false
     local ok, deleteError = pcall(delete, node)
     if not ok then return false, tostring(deleteError) end
-    if entityExists(node) then return false, "Preplaced Scenegraph object still exists after deletion" end
+    if entityExists(node) then return false, MPTLocalization.text("preplacedRemains") end
     MPTDebugRenderer.invalidate(self)
     return true, {removed = 1}
 end
 
 function ModPlaceableToolkit:deleteOrphanPreplacedXmlEntry(entry)
     if entry == nil or string.isNilOrWhitespace(entry.uniqueId) then
-        return false, "Preplaced XML entry has no uniqueId"
+        return false, MPTLocalization.text("preplacedIdMissing")
     end
-    if (self.detailDrafts or {})[entry.uniqueId] then return false, "Resolve the pending detail draft first" end
+    if (self.detailDrafts or {})[entry.uniqueId] then return false, MPTLocalization.text("pendingDraft") end
     local plan, planError = MPTPlaceableDeleter.analyze(
         self.settings.placeablesConfigFilename,
         entry.uniqueId
     )
     if plan == nil then return false, planError end
     if not plan.targetEntry.isPreplaced then
-        return false, "Validated XML entry is no longer marked as preplaced"
+        return false, MPTLocalization.text("preplacedFlagChanged")
     end
     return MPTPlaceableDeleter.execute(self, plan)
 end
@@ -1226,14 +1220,14 @@ function ModPlaceableToolkit:promptRepairPreplacedSynchronization(synchronizatio
 
     local repairIndex = 0
     local function reportFailure(message)
-        self:setUIError("Preplaced synchronization repair failed: " .. tostring(message))
-        MPTDialog.showMessage("Preplaced repair failed", tostring(message))
+        self:setUIError(MPTLocalization.text("repairSyncFailed") .. tostring(message))
+        MPTDialog.showMessage(MPTLocalization.text("repairFailed"), tostring(message))
     end
     local function finishRepairs()
         self:loadPlaceablesCache()
         local remaining = MPTValidation.scanPreplacedSynchronization(self)
         if remaining.isSynchronized then
-            self:setUIStatus("Preplaced Scenegraph and map XML are synchronized")
+            self:setUIStatus(MPTLocalization.text("preplacedSynced"))
         else
             self:setUIStatus(MPTValidation.formatPreplacedSynchronizationSummary(remaining))
         end
@@ -1250,12 +1244,8 @@ function ModPlaceableToolkit:promptRepairPreplacedSynchronization(synchronizatio
         if repair.kind == "sceneWithoutXml" then
             local sceneEntry = repair.sceneEntry
             MPTDialog.showYesNo(
-                "Repair missing preplaced XML entry?",
-                string.format(
-                    "The Scenegraph object '%s' has no matching isPreplaced entry in placeables.xml.\n\nUniqueId: %s\n\nYes: create the XML entry from the Scenegraph user attributes.\nNo: delete the Scenegraph object and all its children. Save the map to persist a deletion.",
-                    tostring(sceneEntry.name or sceneEntry.node),
-                    tostring(sceneEntry.uniqueId)
-                ),
+                MPTLocalization.text("repairMissing"),
+                MPTLocalization.text("repairPrompt", "name", tostring(sceneEntry.name or sceneEntry.node), "id", tostring(sceneEntry.uniqueId)),
                 function(addXmlEntry)
                     local ok, result
                     if addXmlEntry == true then
@@ -1292,11 +1282,8 @@ function ModPlaceableToolkit:promptRepairPreplacedSynchronization(synchronizatio
 
         local entry = repair.entry
         MPTDialog.showYesNo(
-            "Delete orphan preplaced XML entry?",
-            string.format(
-                "The isPreplaced XML entry '%s' has no matching Scenegraph object. It cannot be reconstructed because its geometry and transform are not stored in placeables.xml.\n\nDelete this XML entry? A backup is created before writing.",
-                tostring(entry.uniqueId)
-            ),
+            MPTLocalization.text("deleteOrphan"),
+            MPTLocalization.text("orphanPrompt", "id", tostring(entry.uniqueId)),
             function(deleteXmlEntry)
                 if deleteXmlEntry then
                     local ok, result = self:deleteOrphanPreplacedXmlEntry(entry)
@@ -1323,7 +1310,7 @@ end
 function ModPlaceableToolkit:validatePreplacedSynchronizationForImport()
     local result = MPTValidation.scanPreplacedSynchronization(self)
     if result.isSynchronized then return true, result end
-    return false, MPTValidation.formatPreplacedSynchronizationSummary(result) .. ". Run Validate Data to repair or remove orphan entries.", result
+    return false, MPTValidation.formatPreplacedSynchronizationSummary(result) .. MPTLocalization.text("repairHint"), result
 end
 
 local function removePreviewDrawListeners(toolkit)
@@ -1373,25 +1360,23 @@ function ModPlaceableToolkit:reloadFromUI(options)
     if not options.skipUnsavedCheck then
         local changes = self:collectUnsavedPreviewChanges()
         if hasPreviewChanges(changes) then
-            local prompt = string.format(
-                "Save %d changed placeable transform(s), %d changed metadata set(s) and %d changed fence point(s) before reloading XML data and rebuilding previews?",
-                #changes.transforms,
-                #changes.metadata,
-                changes.fencePointChangeCount
-            )
-            MPTDialog.showYesNo("Save changes before reloading?", prompt, function(saveChanges)
+            local prompt = MPTLocalization.text("reloadPrompt",
+                "objects", #changes.transforms,
+                "metadata", #changes.metadata,
+                "points", changes.fencePointChangeCount)
+            MPTDialog.showYesNo(MPTLocalization.text("saveBeforeReload"), prompt, function(saveChanges)
                 if saveChanges then
                     local saved, saveError = self:saveUnsavedPreviewChanges(changes, {suppressUIRefresh = true})
                     if not saved then
-                        self:setUIError("Reload cancelled: " .. tostring(saveError))
+                        self:setUIError(MPTLocalization.text("reloadCancelled") .. tostring(saveError))
                         return
                     end
                     self:reloadFromUI({skipUnsavedCheck = true})
                     return
                 end
                 MPTDialog.showYesNo(
-                    "Discard unsaved changes?",
-                    "Reload XML data, rebuild all previews and permanently discard the detected changes?",
+                    MPTLocalization.text("discardChanges"),
+                    MPTLocalization.text("discardPrompt"),
                     function(discardChanges)
                         if discardChanges then
                             self:reloadFromUI({skipUnsavedCheck = true})
@@ -1412,7 +1397,7 @@ function ModPlaceableToolkit:reloadFromUI(options)
     local cleared, removedCount = MPTPreviewManager.clearTemporaryRoot()
     if not cleared then
         finishPreviewRebuild(self)
-        self:setUIError(string.format("Reload failed; refusing to delete unmarked node '%s'", ModPlaceableToolkit.TEMP_ROOT_NAME))
+        self:setUIError(MPTLocalization.text("reloadUnmarked", "name", ModPlaceableToolkit.TEMP_ROOT_NAME))
         return false
     end
 
@@ -1433,7 +1418,7 @@ function ModPlaceableToolkit:reloadFromUI(options)
         self:refreshPreviewNodeIndex()
         if self.ui ~= nil then self.ui:refreshWidgets(nil, true) end
         finishPreviewRebuild(self)
-        self:setUIStatusSilent("Reload failed; see console")
+        self:setUIStatusSilent(MPTLocalization.text("reloadFailed"))
         refreshViewport(true)
         return false
     end
@@ -1447,7 +1432,7 @@ function ModPlaceableToolkit:reloadFromUI(options)
         if self.ui ~= nil then self.ui:refreshWidgets(nil, true) end
         finishPreviewRebuild(self)
         printError("[MPT] Reload preview rebuild failed: " .. tostring(previewSummary))
-        self:setUIStatusSilent("Reload failed while rebuilding previews; see console")
+        self:setUIStatusSilent(MPTLocalization.text("rebuildFailed"))
         refreshViewport(true)
         return false
     end
@@ -1467,7 +1452,10 @@ function ModPlaceableToolkit:reloadFromUI(options)
     self:printUIIssues()
     refreshViewport(true)
     print(string.format("[MPT] Reload removed %d previews", removedCount))
-    self:setUIStatus(string.format("XML and previews reloaded: %d loaded, %d existing, %d failed", loaded, existing, failed))
+    self:setUIStatus(MPTLocalization.text("reloadResult",
+        "loaded", loaded,
+        "existing", existing,
+        "failed", failed))
     return failed == 0
 end
 
@@ -1483,7 +1471,7 @@ function ModPlaceableToolkit:openPlaceablesXmlFromUI()
         MPTPlaceableCreator.getDialogDirectory(displayedPlaceablesFilename),
         MPTPlaceableCreator.getMapModRoot(self)
     )
-    local filepath = openFileDialog(startPath, "Placeable XML File|*.xml")
+    local filepath = openFileDialog(startPath, MPTLocalization.text("xmlFilter"))
     if string.isNilOrWhitespace(filepath) then return false end
     self.settings.lastPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(filepath)
     if self:setPlaceableConfigFile(filepath) == false then return false end
@@ -1495,8 +1483,8 @@ end
 function ModPlaceableToolkit:importSavegamePlaceablesFromUI()
     local targetFilename = MPTPlaceableCreator.getDisplayedPath(self, "placeablesConfigFilenameText", "placeablesConfigFilename")
     if string.isNilOrWhitespace(targetFilename) or not fileExists(targetFilename) then
-        self:setUIError("Import Savegame failed: Map placeables XML is missing; select it with Browse XML first")
-        MPTDialog.showMessage("Import Savegame failed", "Map placeables XML is missing; select it with Browse XML first")
+        self:setUIError(MPTLocalization.text("importMissing"))
+        MPTDialog.showMessage(MPTLocalization.text("importFailed"), MPTLocalization.text("selectMapXml"))
         return false
     end
     if targetFilename ~= self.settings.placeablesConfigFilename then
@@ -1509,73 +1497,65 @@ function ModPlaceableToolkit:importSavegamePlaceablesFromUI()
         MPTPlaceableCreator.getDialogDirectory(self.settings.lastSavegamePlaceablesConfig),
         MPTPlaceableCreator.getDialogDirectory(targetFilename)
     )
-    local sourceFilename = openFileDialog(startPath, "Savegame Placeables XML|*.xml")
+    local sourceFilename = openFileDialog(startPath, MPTLocalization.text("savegameFilter"))
     if string.isNilOrWhitespace(sourceFilename) then return false end
     self.settings.lastSavegamePlaceablesConfig = MPTPlaceableCreator.getDialogDirectory(sourceFilename)
     self:saveSettings()
 
     if not self:loadPlaceablesCache() then
-        self:setUIError("Import Savegame failed: Map placeables XML could not be reloaded")
-        MPTDialog.showMessage("Import Savegame failed", "Map placeables XML could not be reloaded")
+        self:setUIError(MPTLocalization.text("importReloadFailed"))
+        MPTDialog.showMessage(MPTLocalization.text("importFailed"), MPTLocalization.text("mapReloadFailed"))
         return false
     end
 
     local plan, planError = MPTSavegameImporter.analyze(sourceFilename, targetFilename)
     if plan == nil then
-        self:setUIError("Import Savegame failed: " .. tostring(planError))
-        MPTDialog.showMessage("Import Savegame failed", tostring(planError))
+        self:setUIError(MPTLocalization.text("importError") .. tostring(planError))
+        MPTDialog.showMessage(MPTLocalization.text("importFailed"), tostring(planError))
         return false
     end
     local synchronized, synchronizationError = self:validatePreplacedSynchronizationForImport()
     if not synchronized then
-        self:setUIError("Import Savegame failed: " .. synchronizationError)
-        MPTDialog.showMessage("Import Savegame failed", synchronizationError)
+        self:setUIError(MPTLocalization.text("importError") .. synchronizationError)
+        MPTDialog.showMessage(MPTLocalization.text("importFailed"), synchronizationError)
         return false
     end
     if plan.missingCount == 0 then
-        self:setUIStatus(string.format("Savegame import: all %d placeables already exist", plan.sourceCount))
+        self:setUIStatus(MPTLocalization.text("alreadyImported", "count", plan.sourceCount))
         return true
     end
 
     local overlapWarning = plan.existingCount == 0
-        and "\n\nWarning: No savegame uniqueId currently exists in the map XML. Verify that the savegame belongs to this map."
+        and MPTLocalization.text("importWarning")
         or ""
-    MPTDialog.showYesNo("Import Savegame placeables?", string.format(
-        "Import %d missing placeable(s) into the map XML?\n\nCurrent map entries: %d\nMap-only entries: %d\nSavegame entries: %d\nImport entries: %d%s\n\nA map XML backup is created before writing. Missing mod dependencies are updated after the import.",
-        plan.missingCount,
-        plan.targetCount,
-        plan.mapOnlyCount,
-        plan.sourceCount,
-        plan.missingCount,
-        overlapWarning
-    ), function(yes)
+    MPTDialog.showYesNo(MPTLocalization.text("importTitle"), MPTLocalization.text("importPrompt",
+        "count", plan.missingCount,
+        "current", plan.targetCount,
+        "mapOnly", plan.mapOnlyCount,
+        "savegame", plan.sourceCount,
+        "missing", plan.missingCount,
+        "warning", overlapWarning), function(yes)
         if not yes then return end
         local stillSynchronized, currentSynchronizationError = self:validatePreplacedSynchronizationForImport()
         if not stillSynchronized then
-            self:setUIError("Import Savegame failed: " .. currentSynchronizationError)
-            MPTDialog.showMessage("Import Savegame failed", currentSynchronizationError)
+            self:setUIError(MPTLocalization.text("importError") .. currentSynchronizationError)
+            MPTDialog.showMessage(MPTLocalization.text("importFailed"), currentSynchronizationError)
             return
         end
         local ok, result = MPTSavegameImporter.execute(self, plan)
         if not ok then
-            self:setUIError("Import Savegame failed: " .. tostring(result))
-            MPTDialog.showMessage("Import Savegame failed", tostring(result))
+            self:setUIError(MPTLocalization.text("importError") .. tostring(result))
+            MPTDialog.showMessage(MPTLocalization.text("importFailed"), tostring(result))
             return
         end
         self:reloadFromUI()
         local dependencyStatus = result.dependencySummary ~= nil
-            and string.format(
-                "; dependencies added: %d, removed: %d",
-                result.dependencySummary.added,
-                result.dependencySummary.removed or 0
-            )
-            or "; dependency update failed"
-        self:setUIStatusSilent(string.format(
-            "Imported %d savegame placeable(s); %d already existed%s",
-            result.imported,
-            result.existing,
-            dependencyStatus
-        ))
+            and MPTLocalization.text("dependenciesChanged", "added", result.dependencySummary.added, "removed", result.dependencySummary.removed or 0)
+            or MPTLocalization.text("dependenciesFailed")
+        self:setUIStatusSilent(MPTLocalization.text("importResult",
+            "count", result.imported,
+            "existing", result.existing,
+            "dependencies", dependencyStatus))
         print(string.format(
             "[MPT] imported %d savegame placeable(s); %d existing; backup: %s; dependencies added: %s; removed: %s",
             result.imported,
@@ -1755,7 +1735,7 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI(options)
         return false
     end
     if entry.isPreplaced and (entry.sceneNode == nil or not entityExists(entry.sceneNode)) then
-        self:setUIError("Delete failed: selected preplaced Scenegraph node is not available")
+        self:setUIError(MPTLocalization.text("deleteUnavailable"))
         return false
     end
 
@@ -1767,26 +1747,26 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI(options)
         entry.uniqueId
     )
     if plan == nil then
-        self:setUIError("Delete failed: " .. tostring(planError))
-        MPTDialog.showMessage("Delete selected object failed", tostring(planError))
+        self:setUIError(MPTLocalization.text("deleteError") .. tostring(planError))
+        MPTDialog.showMessage(MPTLocalization.text("deleteFailed"), tostring(planError))
         return false
     end
 
     local name = M79Utils.getPlaceableDisplayName(entry)
     local selectionTarget = getDeletionNeighbor(self, entry)
     local preplacedWarning = entry.isPreplaced
-        and "\n\nThe real preplaced Scenegraph node and all its children will also be deleted. Save the map to persist this Scenegraph change."
-        or "\n\nThe temporary preview will be removed."
+        and MPTLocalization.text("deletePermanent")
+        or MPTLocalization.text("deleteTemporary")
     local function deletePlaceable()
         if (self.detailDrafts or {})[entry.uniqueId] or self.placeablesByRuntimeKey[entry.runtimeKey] ~= entry then
-            self:setUIError("Deletion cancelled: the target changed")
+            self:setUIError(MPTLocalization.text("deleteStale"))
             return
         end
         resetPreviewSelection(self)
         local deleted, result = MPTPlaceableDeleter.execute(self, plan)
         if not deleted then
-            self:setUIError("Delete failed: " .. tostring(result))
-            MPTDialog.showMessage("Delete selected object failed", tostring(result))
+            self:setUIError(MPTLocalization.text("deleteError") .. tostring(result))
+            MPTDialog.showMessage(MPTLocalization.text("deleteFailed"), tostring(result))
             return
         end
 
@@ -1798,14 +1778,10 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI(options)
             )
             refreshAfterPlaceableDeletion(self)
             local message = restored
-                and ("Preview deletion failed; map XML was restored: " .. tostring(previewDeleteResult))
-                or string.format(
-                    "Preview deletion failed and XML rollback failed: %s; rollback: %s",
-                    tostring(previewDeleteResult),
-                    tostring(restoreError)
-                )
+                and (MPTLocalization.text("deletePreviewRestored") .. tostring(previewDeleteResult))
+                or MPTLocalization.text("deletePreviewRollback", "error", tostring(previewDeleteResult), "rollback", tostring(restoreError))
             self:setUIError(message)
-            MPTDialog.showMessage("Delete selected object failed", message)
+            MPTDialog.showMessage(MPTLocalization.text("deleteFailed"), message)
             return
         end
 
@@ -1817,23 +1793,19 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI(options)
             )
             refreshAfterPlaceableDeletion(self)
             local message = restored
-                and ("Preplaced Scenegraph deletion failed; map XML was restored: " .. tostring(nodeError))
-                or string.format(
-                    "Preplaced Scenegraph deletion failed and XML rollback failed: %s; rollback: %s",
-                    tostring(nodeError),
-                    tostring(restoreError)
-                )
+                and (MPTLocalization.text("deleteNodeRestored") .. tostring(nodeError))
+                or MPTLocalization.text("deleteNodeRollback", "error", tostring(nodeError), "rollback", tostring(restoreError))
             self:setUIError(message)
-            MPTDialog.showMessage("Delete selected object failed", message)
+            MPTDialog.showMessage(MPTLocalization.text("deleteFailed"), message)
             return
         end
 
         local refreshed = refreshAfterPlaceableDeletion(self, selectionTarget)
         if not refreshed then
-            self:setUIError("Placeable was deleted, but the cache could not be refreshed; reload XML data manually")
+            self:setUIError(MPTLocalization.text("deleteCache"))
             return
         end
-        self:setUIStatusSilent(string.format("Deleted placeable '%s'", tostring(name)))
+        self:setUIStatusSilent(MPTLocalization.text("deleted", "name", tostring(name)))
         print(string.format(
             "[MPT] deleted placeable '%s' (uniqueId=%s); removed %d preview node(s); backup: %s; dependencies removed: %s",
             tostring(name),
@@ -1848,13 +1820,11 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI(options)
     if options.skipConfirmation then
         deletePlaceable()
     else
-        MPTDialog.showYesNo("Delete selected object?", string.format(
-            "Delete the complete selected placeable?\n\nName: %s\nUniqueId: %s\nXML entry: placeable(%d)%s\n\nA map XML backup is created before deletion.",
-            tostring(name),
-            tostring(entry.uniqueId),
-            plan.targetEntry.index,
-            preplacedWarning
-        ), function(yes)
+        MPTDialog.showYesNo(MPTLocalization.text("deleteTitle"), MPTLocalization.text("deletePrompt",
+            "name", tostring(name),
+            "id", tostring(entry.uniqueId),
+            "index", plan.targetEntry.index,
+            "details", preplacedWarning), function(yes)
             if yes then deletePlaceable() end
         end)
     end
@@ -1873,16 +1843,16 @@ function ModPlaceableToolkit:retrySelectedPreviewFromUI()
         self.ui:refreshEntry(entry, ok and (entry.isFence or entry.hasHusbandryFence))
     end
     if ok then
-        self:setUIStatus("Preview available: " .. tostring(entry.uniqueId))
+        self:setUIStatus(MPTLocalization.text("previewAvailable") .. tostring(entry.uniqueId))
     else
-        self:setUIError("Preview retry failed: " .. tostring(result))
+        self:setUIError(MPTLocalization.text("previewRetryFailed") .. tostring(result))
     end
     return ok
 end
 
 function ModPlaceableToolkit:selectScenegraphNodeFromUI(node, refreshAttributePanels)
     if node == nil or node == 0 or not entityExists(node) then
-        self:setUIError("Scenegraph selection failed: node is not available")
+        self:setUIError(MPTLocalization.text("nodeUnavailable"))
         return false
     end
 
@@ -1890,7 +1860,7 @@ function ModPlaceableToolkit:selectScenegraphNodeFromUI(node, refreshAttributePa
     local ok, selectionError = pcall(M79Utils.selectAndRefresh, node)
     self.syncingSelectionFromToolkit = false
     if not ok then
-        self:setUIError("Scenegraph selection failed: " .. tostring(selectionError))
+        self:setUIError(MPTLocalization.text("nodeSelectFailed") .. tostring(selectionError))
         return false
     end
     self.lastScenegraphSelectionCount = 1
@@ -1901,7 +1871,7 @@ end
 
 function ModPlaceableToolkit:queueScenegraphNodeSelection(node, frames)
     if node == nil or node == 0 or not entityExists(node) then
-        self:setUIError("Scenegraph selection failed: node is not available")
+        self:setUIError(MPTLocalization.text("nodeUnavailable"))
         return false
     end
 
@@ -2114,15 +2084,15 @@ end
 function ModPlaceableToolkit:syncSelectedPreplacedMetadata(entry, node, options)
     options = options or {}
     if entry == nil or string.isNilOrWhitespace(entry.uniqueId) then
-        return false, "Selected preplaced placeable has no uniqueId"
+        return false, MPTLocalization.text("selectionMissingId")
     end
     if node == nil or node == 0 or not entityExists(node) then
-        return false, "Selected preplaced Scenegraph node is not available"
+        return false, MPTLocalization.text("selectionMissingNode")
     end
 
     local values = MPTPlaceableMetadata.readPreplacedUserAttributes(node, entry)
     if values == nil then
-        return false, "Selected preplaced placeable metadata could not be read"
+        return false, MPTLocalization.text("selectionMetadata")
     end
     local saved, result = MPTXmlTransaction.savePreplacedMetadata(
         self,
@@ -2138,7 +2108,7 @@ end
 function ModPlaceableToolkit:syncSelectedFromUI()
     local node = self.previewNodesByRuntimeKey[self.selectedPlaceableRuntimeKey]
     if node == nil or not entityExists(node) then
-        self:setUIStatus("Selected preview is not loaded")
+        self:setUIStatus(MPTLocalization.text("selectionUnloaded"))
         return false
     end
     M79Utils.selectAndRefresh(node)
@@ -2150,7 +2120,7 @@ function ModPlaceableToolkit:syncSelectedFromUI()
     end
     if err == nil then
         if entityExists(node) then self:queueScenegraphNodeSelection(node) end
-        self:setUIStatus(savedMessage or "Selected preview synchronized")
+        self:setUIStatus(savedMessage or MPTLocalization.text("selectionSynced"))
     else
         self:setUIStatusSilent(tostring(err))
     end
@@ -2169,17 +2139,15 @@ function ModPlaceableToolkit:syncAllFromUI()
     end
     local saved, saveResult = self:saveUnsavedPreviewChanges(changes)
     if not saved then
-        self:setUIError("Save all changes failed: " .. tostring(saveResult))
+        self:setUIError(MPTLocalization.text("saveAllError") .. tostring(saveResult))
         return false
     end
-    local message = string.format(
-        "Saved all changes: %d placeable transform(s), %d metadata set(s), %d fence point(s), %d fence placeable(s) merged, %d additional XML transform entry/entries normalized",
-        saveResult.transforms or 0,
-        saveResult.metadata or 0,
-        saveResult.fencePoints or 0,
-        saveResult.mergedFencePlaceables or 0,
-        saveResult.normalizedTransforms or 0
-    )
+    local message = MPTLocalization.text("saveResult",
+        "objects", saveResult.transforms or 0,
+        "metadata", saveResult.metadata or 0,
+        "points", saveResult.fencePoints or 0,
+        "merged", saveResult.mergedFencePlaceables or 0,
+        "normalized", saveResult.normalizedTransforms or 0)
     self:setUIStatus(message)
     return true
 end
@@ -2217,23 +2185,23 @@ end
 function ModPlaceableToolkit:promptAddMissingUniqueIds(messagePrefix)
     local missingCount = self:getMissingUniqueIdCount()
     if missingCount == 0 then
-        self:setUIStatus("All placeables already have a uniqueId")
+        self:setUIStatus(MPTLocalization.text("idsComplete"))
         return false
     end
 
-    MPTDialog.showYesNo("Add missing unique IDs?", string.format("%sAdd a generated uniqueId to %d placeable entries?\n\nThe filename, position and rotation are verified and an XML backup is created first.", messagePrefix or "", missingCount), function(yes)
+    MPTDialog.showYesNo(MPTLocalization.text("addIdsTitle"), MPTLocalization.text("addIdsPrompt", "prefix", messagePrefix or "", "count", missingCount), function(yes)
         if not yes then return end
         local ok, result = self:addMissingUniqueIds()
         if ok then
-            self:setUIStatusSilent(string.format("Added %d missing unique IDs", result.added))
+            self:setUIStatusSilent(MPTLocalization.text("idsAdded", "count", result.added))
             print(string.format(
                 "[MPT] added %d missing unique IDs; backup: %s",
                 result.added,
                 tostring(result.backupFilename)
             ))
         else
-            self:setUIError("Adding unique IDs failed: " .. tostring(result))
-            MPTDialog.showMessage("Unique IDs not changed", tostring(result))
+            self:setUIError(MPTLocalization.text("idsFailed") .. tostring(result))
+            MPTDialog.showMessage(MPTLocalization.text("idsUnchanged"), tostring(result))
         end
     end)
     return true
@@ -2601,7 +2569,7 @@ local function resolveFencePreviewEditContext(toolkit, entry, auxiliary)
     local runtimeKey = MPTPreviewManager.getFencePreviewRuntimeKey(entry.runtimeKey, auxiliary)
     local wrapper = getIndexedPreview(toolkit, runtimeKey)
     if wrapper == nil or not entityExists(wrapper) then
-        return nil, nil, nil, nil, "Fence preview is not loaded"
+        return nil, nil, nil, nil, MPTLocalization.text("fenceUnloaded"), "unloaded"
     end
 
     local definition, fenceXml, resolveError
@@ -2638,7 +2606,7 @@ local function resolveFencePreviewEditContext(toolkit, entry, auxiliary)
             entry.resolvedXmlFilename = fenceXml
         end
         if definition == nil then
-            resolveError = "Fence XML or I3D could not be resolved"
+            resolveError = MPTLocalization.text("fenceResources")
         end
     end
 
@@ -2722,13 +2690,13 @@ function ModPlaceableToolkit:scanHusbandryFenceAnchors()
                             })
                         end
                     else
-                        addResolutionIssue(entry, "Husbandry fence building anchors could not be resolved: " .. tostring(anchorError))
+                        addResolutionIssue(entry, MPTLocalization.text("anchorResolve") .. tostring(anchorError))
                     end
                 else
-                    addResolutionIssue(entry, "Husbandry fence definition could not be resolved: " .. tostring(definitionError or fenceResolveError))
+                    addResolutionIssue(entry, MPTLocalization.text("designResolve") .. tostring(definitionError or fenceResolveError))
                 end
             else
-                addResolutionIssue(entry, "Husbandry placeable XML could not be resolved: " .. tostring(placeableResolveError))
+                addResolutionIssue(entry, MPTLocalization.text("stallResolve") .. tostring(placeableResolveError))
             end
         end
     end
@@ -2746,17 +2714,13 @@ function ModPlaceableToolkit:promptRepairHusbandryFenceAnchors(repairs)
     end
 
     MPTDialog.showYesNo(
-        "Correct husbandry fence anchors?",
-        string.format(
-            "Validation found %d husbandry fence endpoint(s) on %d placeable(s) that do not match the configured building anchors. Correct them now? A backup is created and the affected fence previews are rebuilt.",
-            pointCount,
-            #repairs
-        ),
+        MPTLocalization.text("repairAnchorsTitle"),
+        MPTLocalization.text("repairAnchorsPrompt", "points", pointCount, "objects", #repairs),
         function(yes)
             if not yes then return end
             local changes = self:collectUnsavedPreviewChanges()
             if hasPreviewChanges(changes) then
-                self:setUIError("Husbandry fence anchor repair cancelled: save or discard the current preview changes, then run Validate Data again")
+                self:setUIError(MPTLocalization.text("repairAnchorsCancelled"))
                 return
             end
 
@@ -2768,7 +2732,7 @@ function ModPlaceableToolkit:promptRepairHusbandryFenceAnchors(repairs)
                 {normalizeTransforms = false}
             )
             if not saved then
-                self:setUIError("Husbandry fence anchor repair failed: " .. tostring(result))
+                self:setUIError(MPTLocalization.text("repairAnchorsFailed") .. tostring(result))
                 return
             end
 
@@ -2801,11 +2765,7 @@ function ModPlaceableToolkit:promptRepairHusbandryFenceAnchors(repairs)
                     self.ui:selectPlaceableByUniqueId(selectedUniqueId)
                 end
             end
-            self:setUIStatus(string.format(
-                "Corrected %d husbandry fence endpoint(s); backup: %s",
-                pointCount,
-                tostring(result.backupFilename)
-            ))
+            self:setUIStatus(MPTLocalization.text("anchorsRepaired", "count", pointCount, "backup", tostring(result.backupFilename)))
         end
     )
     return true
@@ -2910,7 +2870,7 @@ end
 
 local function reloadFencePlaceableMergePreviews(toolkit, merges, includeSources)
     local cacheOk = toolkit:loadPlaceablesCache({suppressUIRefresh = true})
-    if not cacheOk then return false, "Merged fence cache could not be reloaded" end
+    if not cacheOk then return false, MPTLocalization.text("mergeCache") end
 
     local uniqueIds = {}
     for _, merge in ipairs(merges or {}) do
@@ -2920,13 +2880,13 @@ local function reloadFencePlaceableMergePreviews(toolkit, merges, includeSources
     for uniqueId in pairs(uniqueIds) do
         local entry = toolkit.placeablesByUniqueId[uniqueId]
         if entry == nil then
-            return false, "Fence placeable could not be found after XML refresh: " .. tostring(uniqueId)
+            return false, MPTLocalization.text("fenceAfterRefresh") .. tostring(uniqueId)
         end
         local existing = toolkit.previewNodesByRuntimeKey[entry.runtimeKey]
         if existing == nil or not entityExists(existing) then
             local recreated, recreateError = toolkit:recreateModPlaceableNodeFromConfig(entry)
             if not recreated then
-                return false, string.format("Fence preview %s could not be rebuilt: %s", tostring(uniqueId), tostring(recreateError))
+                return false, MPTLocalization.text("fenceRebuild", "id", tostring(uniqueId), "error", tostring(recreateError))
             end
         end
     end
@@ -2949,15 +2909,7 @@ local function finalizeFencePlaceableMerges(toolkit, merges, backupFilename)
     if not deleted then
         local restored, restoreError = MPTXmlTransaction.restoreBackup(backupFilename, toolkit.settings.placeablesConfigFilename)
         local reloadOk, reloadError = reloadFencePlaceableMergePreviews(toolkit, merges, true)
-        return false, restored and string.format(
-            "Fence preview deletion failed; map XML was restored: %s%s",
-            tostring(deleteError),
-            reloadOk and "" or "; preview restore failed: " .. tostring(reloadError)
-        ) or string.format(
-            "Fence preview deletion failed and XML rollback failed: %s; rollback: %s",
-            tostring(deleteError),
-            tostring(restoreError)
-        )
+        return false, restored and MPTLocalization.text("fenceDeleteRestored", "error", tostring(deleteError), "details", reloadOk and "" or MPTLocalization.text("restorePreviewError") .. tostring(reloadError)) or MPTLocalization.text("fenceDeleteRollback", "error", tostring(deleteError), "rollback", tostring(restoreError))
     end
 
     local refreshed, refreshError = reloadFencePlaceableMergePreviews(toolkit, merges, false)
@@ -2977,17 +2929,9 @@ local function finalizeFencePlaceableMerges(toolkit, merges, backupFilename)
         restoredPreviews, restoredPreviewError = reloadFencePlaceableMergePreviews(toolkit, merges, true)
     end
     if not restored then
-        return false, string.format(
-            "Merged fence preview refresh failed and XML rollback failed: %s; rollback: %s",
-            tostring(refreshError),
-            tostring(restoreError)
-        )
+        return false, MPTLocalization.text("mergeRollback", "error", tostring(refreshError), "rollback", tostring(restoreError))
     end
-    return false, string.format(
-        "Merged fence preview refresh failed; map XML was restored: %s%s",
-        tostring(refreshError),
-        restoredPreviews and "" or "; preview restore failed: " .. tostring(restoredPreviewError)
-    )
+    return false, MPTLocalization.text("mergeRestored", "error", tostring(refreshError), "details", restoredPreviews and "" or MPTLocalization.text("restorePreviewError") .. tostring(restoredPreviewError))
 end
 
 local function captureFenceSaveSelection(toolkit)
@@ -3322,7 +3266,7 @@ closeUnchangedFenceOpenings = function(toolkit, selectedEntry, seriesIndex)
         if links and next(links) then
             local wrapper, xml, definition, options, reason = resolveFencePreviewEditContext(toolkit, entry, false)
             if not wrapper then
-                toolkit:setUIError("Close fence section failed: " .. tostring(reason))
+                toolkit:setUIError(MPTLocalization.text("closeSectionError") .. tostring(reason))
                 return false
             end
             local selection = captureFenceSaveSelection(toolkit)
@@ -3338,14 +3282,14 @@ closeUnchangedFenceOpenings = function(toolkit, selectedEntry, seriesIndex)
                 end
             end
             if not ok then
-                toolkit:setUIError("Close fence section failed: " .. tostring(result))
+                toolkit:setUIError(MPTLocalization.text("closeSectionError") .. tostring(result))
                 return false
             end
             for _ in pairs(links) do count = count + 1 end
         end
     end
     if count == 0 then return nil end
-    toolkit:setUIStatus(string.format("Closed %d temporary fence opening(s); XML is unchanged", count))
+    toolkit:setUIStatus(MPTLocalization.text("closedOpenings", "count", count))
     refreshViewport(true)
     return true
 end
@@ -3374,7 +3318,7 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     local selectedGate = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFenceGateControl"))
     local selectedSeries = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFenceSeries"))
     if not selectedPoint and not selectedFence and not selectedGate and not selectedSeries then
-        self:setUIStatus("Select one fence or fence control point first")
+        self:setUIStatus(MPTLocalization.text("selectFence"))
         return false
     end
 
@@ -3382,14 +3326,14 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     local entryRuntimeKey, isAuxiliary = MPTPreviewManager.splitFencePreviewRuntimeKey(runtimeKey)
     local entry = self.placeablesByRuntimeKey[entryRuntimeKey]
     if entry == nil then
-        self:setUIError("Fence entry could not be found")
+        self:setUIError(MPTLocalization.text("missingFence"))
         return false
     end
 
-    local wrapper, fenceXml, definition, options, resolveError = resolveFencePreviewEditContext(self, entry, isAuxiliary)
+    local wrapper, fenceXml, definition, options, resolveError, reason = resolveFencePreviewEditContext(self, entry, isAuxiliary)
     if wrapper == nil then
-        local message = "Fence preview update failed: " .. tostring(resolveError)
-        if isAuxiliary or resolveError == "Fence preview is not loaded" then
+        local message = MPTLocalization.text("updateFenceError") .. tostring(resolveError)
+        if isAuxiliary or reason == "unloaded" then
             self:setUIError(message)
         else
             self:setUIStatusSilent(message)
@@ -3405,14 +3349,14 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     local wrapperEdit = self.autoFenceTransformUpdating and isAuxiliary and selectedNode == wrapper
     local wholeFenceMove, wholeFenceMoveError = prepareFenceTransform(entry, wrapper, isAuxiliary, wrapperEdit)
     if wholeFenceMoveError ~= nil then
-        self:setUIError("Fence preview update failed: " .. tostring(wholeFenceMoveError))
+        self:setUIError(MPTLocalization.text("updateFenceError") .. tostring(wholeFenceMoveError))
         return false
     end
     -- A rejected local edit of the stall fence has no point movement to adopt.
     -- Resampling the rebuilt gate here can round its precise endpoints to millimetres.
     if wrapperEdit and wholeFenceMove == nil then
         self:queueScenegraphNodeSelection(wrapper, 1)
-        self:setUIStatus("Stall fence transform restored; XML is unchanged")
+        self:setUIStatus(MPTLocalization.text("stallRestored"))
         return true
     end
     if selectedSeries then
@@ -3469,15 +3413,12 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
         if not closed then ok, result = false, reason end
     end
     if not ok then
-        self:setUIError("Fence preview update failed: " .. tostring(result))
+        self:setUIError(MPTLocalization.text("updateFenceError") .. tostring(result))
         return false
     end
-    local gateCrossingWarning = nil
+    local gateCrossingWarning = result and result.crossingWarning
     for _, warning in ipairs(result or {}) do
         printWarning(string.format("[MPT] %s (%s)", warning, tostring(fenceXml)))
-        if string.startsWith(warning, "Blocked crossing over adjacent gate segment") then
-            gateCrossingWarning = warning
-        end
     end
     if self.ui ~= nil then self.ui:refreshFenceNodeReferences(entry, isAuxiliary) end
     if selectedGate then
@@ -3497,24 +3438,15 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
         end
     end
     if gateCrossingWarning ~= nil then
-        self:setUIStatus("Warning: " .. gateCrossingWarning)
+        self:setUIStatus(MPTLocalization.text("warning") .. gateCrossingWarning)
     elseif (previewRemovedSegmentCount or 0) > 0 then
-        self:setUIStatus(string.format(
-            "Fence preview removed %d collapsed segment(s) between adjacent gates; XML is unchanged",
-            previewRemovedSegmentCount
-        ))
+        self:setUIStatus(MPTLocalization.text("previewRemoved", "count", previewRemovedSegmentCount))
     elseif (previewFilledSegmentCount or 0) > 0 then
-        self:setUIStatus(string.format(
-            "Fence preview added %d pending segment(s) between separated adjacent gates; XML is unchanged",
-            previewFilledSegmentCount
-        ))
+        self:setUIStatus(MPTLocalization.text("previewAdded", "count", previewFilledSegmentCount))
     elseif (previewJoinedCount or 0) > 0 then
-        self:setUIStatus(string.format(
-            "Fence preview snapped %d moved end-to-start connection(s) horizontally; XML is unchanged",
-            previewJoinedCount
-        ))
+        self:setUIStatus(MPTLocalization.text("previewSnapped", "count", previewJoinedCount))
     else
-        self:setUIStatus(string.format("Fence preview updated from %d moved point(s); XML is unchanged", changedPointCount or 0))
+        self:setUIStatus(MPTLocalization.text("previewMoved", "count", changedPointCount or 0))
     end
     return true
 end
@@ -3537,7 +3469,7 @@ local function resolveSelectedFenceEntry(toolkit, selectedNode)
         and toolkit.placeablesByRuntimeKey[entryRuntimeKey]
         or nil
     if entry == nil then
-        toolkit:setUIError("Fence entry could not be found")
+        toolkit:setUIError(MPTLocalization.text("missingFence"))
         return nil
     end
 
@@ -3557,8 +3489,8 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
         or operation == "insert" and not selectedPoint and not selectedGate
         or operation == "delete" and not selectedPoint and not selectedGate and not selectedSeries then
         self:setUIError(operation == "insert"
-            and "Select one editable fence control point or gate first"
-            or "Select one fence point, gate or fence section first")
+            and MPTLocalization.text("selectPointGate")
+            or MPTLocalization.text("selectPart"))
         return false
     end
 
@@ -3568,7 +3500,7 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
     local pointIndex = selectedPoint and tonumber(getUserAttribute(selectedNode, "mptFencePointIndex")) or nil
     local point = pointIndex ~= nil and points ~= nil and points[pointIndex] or nil
     if selectedPoint and (point == nil or point.node ~= selectedNode) then
-        self:setUIError("Selected fence point no longer matches the loaded preview; reload XML data")
+        self:setUIError(MPTLocalization.text("stalePoint"))
         return false
     end
 
@@ -3576,7 +3508,7 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
     if operation == "insert" and selectedGate then
         point, insertSegmentIndex = MPTFencePreview.findGateInsertionPoint(points, gateSegmentIndex)
         if point == nil then
-            self:setUIError("Selected gate has no adjacent normal fence segment that can be split")
+            self:setUIError(MPTLocalization.text("noSplit"))
             return false
         end
     end
@@ -3597,12 +3529,12 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
         })
     end
 
-    local saveOk, saveResult = savePendingEntryChanges(self, entry, "Fence changes could not be saved before the structure edit: ")
+    local saveOk, saveResult = savePendingEntryChanges(self, entry, MPTLocalization.text("beforeEditError"))
     if not saveOk then return false end
     if saveResult ~= nil then
         local target = saveResult.fenceEditTarget
         if target == nil then
-            self:setUIError("Fence was saved, but the selected element changed; select it again before editing")
+            self:setUIError(MPTLocalization.text("reselectElement"))
             return false
         end
         entry = target.entry
@@ -3614,7 +3546,7 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
         if selectedGate and operation == "insert" then
             point, insertSegmentIndex = MPTFencePreview.findGateInsertionPoint(points, gateSegmentIndex)
             if point == nil then
-                self:setUIError("Fence was saved, but the selected gate no longer has an adjacent fence segment")
+                self:setUIError(MPTLocalization.text("gateDetached"))
                 return false
             end
         end
@@ -3645,12 +3577,12 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
         )
     end
     if plan == nil then
-        self:setUIError("Fence segment edit failed: " .. tostring(analyzeError))
+        self:setUIError(MPTLocalization.text("editFailed") .. tostring(analyzeError))
         return false
     end
     local edited, result = MPTFenceSegmentEditor.execute(self, plan)
     if not edited then
-        self:setUIError("Fence segment edit failed: " .. tostring(result))
+        self:setUIError(MPTLocalization.text("editFailed") .. tostring(result))
         return false
     end
 
@@ -3669,7 +3601,7 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
         auxiliary
     )
     if wrapper == nil then
-        self:setUIError("Fence XML was edited, but its preview could not be resolved: " .. tostring(resolveError))
+        self:setUIError(MPTLocalization.text("editResolve") .. tostring(resolveError))
         return false
     end
     local rebuilt, rebuildResult = rebuildFencePreviewForEdit(
@@ -3681,7 +3613,7 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
         rebuildOptions
     )
     if not rebuilt then
-        self:setUIError("Fence XML was edited, but its preview could not be rebuilt: " .. tostring(rebuildResult))
+        self:setUIError(MPTLocalization.text("editRebuild") .. tostring(rebuildResult))
         return false
     end
     for _, warning in ipairs(rebuildResult or {}) do
@@ -3772,23 +3704,23 @@ function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)
         self:selectScenegraphNodeFromUI(selectedNode, true)
     end
 
-    local action = operation == "insert" and ("inserted at " .. tostring(plan.pointKind) .. " point")
+    local pointLabel = plan.pointKind == "start" and MPTLocalization.text("startPoint")
+        or plan.pointKind == "end" and MPTLocalization.text("endPoint") or MPTLocalization.text("jointPoint")
+    local action = operation == "insert" and MPTLocalization.text("pointInserted", "point", pointLabel)
         or plan.deletionMode == "startRemove" and plan.coordinateUpdates ~= nil
-            and "deleted at start point; neighbouring gate and its inner connection moved rigidly"
+            and MPTLocalization.text("startGateMoved")
         or plan.deletionMode == "endRemove" and plan.coordinateUpdates ~= nil
-            and "deleted at end point; neighbouring gate and its inner connection moved rigidly"
+            and MPTLocalization.text("endGateMoved")
         or plan.deletionMode == "startRemove"
-            and "deleted at start point; neighbouring joint moved to deleted segment's start position"
+            and MPTLocalization.text("startJointMoved")
         or plan.deletionMode == "endRemove"
-            and "deleted at end point; neighbouring joint moved to deleted segment's end position"
-        or plan.selectionKind ~= nil and ("deleted selected " .. tostring(plan.selectionKind))
-        or ("deleted at " .. tostring(plan.pointKind) .. " point")
-    self:setUIStatus(string.format(
-        "Fence segment %s; %d segment(s); backup: %s",
-        action,
-        result.segmentCount,
-        tostring(result.backupFilename)
-    ))
+            and MPTLocalization.text("endJointMoved")
+        or plan.selectionKind ~= nil and (plan.selectionKind == "gate" and MPTLocalization.text("gateDeleted") or MPTLocalization.text("sectionDeleted"))
+        or MPTLocalization.text("pointDeleted", "point", pointLabel)
+    self:setUIStatus(MPTLocalization.text("segmentResult",
+        "action", action,
+        "count", result.segmentCount,
+        "backup", tostring(result.backupFilename)))
     print(string.format(
         "[MPT] Partially rebuilt fence preview '%s'; other previews were retained",
         MPTPreviewManager.getFencePreviewRuntimeKey(entryRuntimeKey, auxiliary)
@@ -3799,21 +3731,21 @@ end
 function ModPlaceableToolkit:insertNewFenceSeriesFromUI()
     local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
     if selectedNode == nil or selectedNode == 0 then
-        self:setUIError("Select one loaded normal fence element first")
+        self:setUIError(MPTLocalization.text("selectNormal"))
         return false
     end
     local runtimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
     if string.isNilOrWhitespace(runtimeKey) or MPTPreviewManager.isHusbandryFenceRuntimeKey(runtimeKey) then
-        self:setUIError("New fence sections can only be inserted into a loaded normal fence")
+        self:setUIError(MPTLocalization.text("insertNormal"))
         return false
     end
     local entry = self.placeablesByRuntimeKey[runtimeKey]
     if entry == nil or not entry.isFence then
-        self:setUIError("Selected element does not belong to a normal fence")
+        self:setUIError(MPTLocalization.text("notNormal"))
         return false
     end
     local uniqueId = entry.uniqueId
-    local saveOk, saveResult = savePendingEntryChanges(self, entry, "Fence changes could not be saved before inserting a section: ")
+    local saveOk, saveResult = savePendingEntryChanges(self, entry, MPTLocalization.text("beforeSectionError"))
     if not saveOk then return false end
     if saveResult ~= nil then
         local merges = saveResult.fencePlaceableMerges or {}
@@ -3831,19 +3763,19 @@ function ModPlaceableToolkit:insertNewFenceSeriesFromUI()
             entry = nil
         end
         if entry == nil or not entry.isFence then
-            self:setUIError("Fence was saved, but its refreshed cache entry could not be found")
+            self:setUIError(MPTLocalization.text("missingAfterSave"))
             return false
         end
     end
 
     local wrapper, fenceXml, definition, rebuildOptions, resolveError = resolveFencePreviewEditContext(self, entry, false)
     if wrapper == nil then
-        self:setUIError("Fence preview could not be resolved: " .. tostring(resolveError))
+        self:setUIError(MPTLocalization.text("resolvePreview") .. tostring(resolveError))
         return false
     end
     local segmentInfo, segmentError = MPTFencePreview.getDefaultSegmentInfo(fenceXml)
     if segmentInfo == nil then
-        self:setUIError("Fence section insertion failed: " .. tostring(segmentError))
+        self:setUIError(MPTLocalization.text("sectionInsertError") .. tostring(segmentError))
         return false
     end
     local x, y, z = MPTPlaceableCreator.getTerrainSpawnPosition()
@@ -3857,19 +3789,19 @@ function ModPlaceableToolkit:insertNewFenceSeriesFromUI()
         endPosition
     )
     if plan == nil then
-        self:setUIError("Fence section insertion failed: " .. tostring(planError))
+        self:setUIError(MPTLocalization.text("sectionInsertError") .. tostring(planError))
         return false
     end
     local inserted, result = MPTFenceSegmentEditor.execute(self, plan)
     if not inserted then
-        self:setUIError("Fence section insertion failed: " .. tostring(result))
+        self:setUIError(MPTLocalization.text("sectionInsertError") .. tostring(result))
         return false
     end
     entry.fenceSegments = result.segments
     rebuildOptions.segments = result.segments
     local rebuilt, rebuildResult = rebuildFencePreviewForEdit(self, entry, wrapper, fenceXml, definition, rebuildOptions)
     if not rebuilt then
-        self:setUIError("Fence section was inserted, but its preview could not be rebuilt: " .. tostring(rebuildResult))
+        self:setUIError(MPTLocalization.text("sectionPreviewError") .. tostring(rebuildResult))
         return false
     end
     entry.status.previewLoaded = true
@@ -3890,12 +3822,10 @@ function ModPlaceableToolkit:insertNewFenceSeriesFromUI()
         self.ui:refreshEntry(entry, true)
     end
     selectFenceControlPoint(self, entry, endPoint)
-    self:setUIStatus(string.format(
-        "Inserted new %.3f m fence section; %d segment(s); backup: %s",
-        segmentInfo.panelLength,
-        result.segmentCount,
-        tostring(result.backupFilename)
-    ))
+    self:setUIStatus(MPTLocalization.text("sectionAdded",
+        "length", string.format("%.3f", segmentInfo.panelLength),
+        "count", result.segmentCount,
+        "backup", tostring(result.backupFilename)))
     refreshViewport(true)
     return true
 end
@@ -3904,12 +3834,12 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
     local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
     if selectedNode == nil or selectedNode == 0
         or not M79Utils.toBool(getUserAttribute(selectedNode, "mptFenceSeries")) then
-        self:setUIError("Select one normal fence section first")
+        self:setUIError(MPTLocalization.text("selectNormalSection"))
         return false
     end
     local runtimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
     if string.isNilOrWhitespace(runtimeKey) or MPTPreviewManager.isHusbandryFenceRuntimeKey(runtimeKey) then
-        self:setUIError("Only normal fence sections can be reversed")
+        self:setUIError(MPTLocalization.text("reverseNormal"))
         return false
     end
     local entry = self.placeablesByRuntimeKey[runtimeKey]
@@ -3919,15 +3849,15 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
         and points.series[seriesIndex]
         or nil
     if entry == nil or seriesEntry == nil or seriesEntry.valid == false then
-        self:setUIError("Selected fence section is incomplete or ambiguous and cannot be reversed safely")
+        self:setUIError(MPTLocalization.text("ambiguousSection"))
         return false
     end
-    local saveOk, saveResult = savePendingEntryChanges(self, entry, "Fence changes could not be saved before reversing the section: ")
+    local saveOk, saveResult = savePendingEntryChanges(self, entry, MPTLocalization.text("beforeReverseError"))
     if not saveOk then return false end
     if saveResult ~= nil then
         local target = saveResult.fenceEditTarget
         if target == nil or target.series == nil or target.series.valid == false then
-            self:setUIError("Fence was saved, but the selected section changed; select it again before reversing")
+            self:setUIError(MPTLocalization.text("reverseReselect"))
             return false
         end
         entry = target.entry
@@ -3942,7 +3872,7 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
         false
     )
     if wrapper == nil then
-        self:setUIError("Fence section reversal failed: " .. tostring(resolveError))
+        self:setUIError(MPTLocalization.text("reverseFailed") .. tostring(resolveError))
         return false
     end
     local plan, planError = MPTFenceSegmentEditor.analyzeReverseSeries(
@@ -3953,12 +3883,12 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
         seriesIndex
     )
     if plan == nil then
-        self:setUIError("Fence section reversal failed: " .. tostring(planError))
+        self:setUIError(MPTLocalization.text("reverseFailed") .. tostring(planError))
         return false
     end
     local reversed, result = MPTFenceSegmentEditor.execute(self, plan)
     if not reversed then
-        self:setUIError("Fence section reversal failed: " .. tostring(result))
+        self:setUIError(MPTLocalization.text("reverseFailed") .. tostring(result))
         return false
     end
 
@@ -3966,7 +3896,7 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
     rebuildOptions.segments = result.segments
     local rebuilt, rebuildResult = rebuildFencePreviewForEdit(self, entry, wrapper, fenceXml, definition, rebuildOptions)
     if not rebuilt then
-        self:setUIError("Fence section was reversed, but its preview could not be rebuilt: " .. tostring(rebuildResult))
+        self:setUIError(MPTLocalization.text("reversePreview") .. tostring(rebuildResult))
         return false
     end
 
@@ -3998,12 +3928,10 @@ function ModPlaceableToolkit:reverseSelectedFenceSeriesFromUI()
         end
         self:selectScenegraphNodeFromUI(refreshedSeries.node, true)
     end
-    self:setUIStatus(string.format(
-        "Reversed fence section %03d; %d segment(s); backup: %s",
-        refreshedSeries ~= nil and refreshedSeries.index or seriesIndex,
-        plan.reverseCount,
-        tostring(result.backupFilename)
-    ))
+    self:setUIStatus(MPTLocalization.text("reversed",
+        "section", string.format("%03d", refreshedSeries ~= nil and refreshedSeries.index or seriesIndex),
+        "count", plan.reverseCount,
+        "backup", tostring(result.backupFilename)))
     refreshViewport(true)
     return true
 end
@@ -4012,12 +3940,12 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
     local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
     if selectedNode == nil or selectedNode == 0
         or not M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint")) then
-        self:setUIError("Select one editable normal fence joint, start point or end point")
+        self:setUIError(MPTLocalization.text("selectBoundary"))
         return false
     end
     local runtimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
     if string.isNilOrWhitespace(runtimeKey) or MPTPreviewManager.isHusbandryFenceRuntimeKey(runtimeKey) then
-        self:setUIError("Only normal fence sections can be opened or closed")
+        self:setUIError(MPTLocalization.text("openNormal"))
         return false
     end
     local entry = self.placeablesByRuntimeKey[runtimeKey]
@@ -4025,7 +3953,7 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
     local points = entry ~= nil and entry.fenceControlPoints or nil
     local point = pointIndex ~= nil and points ~= nil and points[pointIndex] or nil
     if point == nil or point.node ~= selectedNode then
-        self:setUIError("Selected fence point no longer matches the loaded preview; reload XML data")
+        self:setUIError(MPTLocalization.text("stalePoint"))
         return false
     end
     local seriesEntry = points.series ~= nil and points.series[point.seriesIndex] or nil
@@ -4036,7 +3964,7 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
         if seriesEntry ~= nil and not string.isNilOrWhitespace(seriesEntry.openedBreakKey) then
             local changes = self:collectUnsavedPreviewChanges(entry.runtimeKey)
             if needsPreviewSave(changes) then
-                self:setUIError("The temporary opening has other unsaved changes; save or reload the selected fence before closing the unchanged opening")
+                self:setUIError(MPTLocalization.text("openingDirty"))
                 return false
             end
 
@@ -4046,7 +3974,7 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
                 false
             )
             if wrapper == nil then
-                self:setUIError("Close fence section failed: " .. tostring(resolveError))
+                self:setUIError(MPTLocalization.text("closeSectionError") .. tostring(resolveError))
                 return false
             end
             local endIndexText, startIndexText = seriesEntry.openedBreakKey:match("^(%d+):(%d+)$")
@@ -4056,7 +3984,7 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
                 self, entry, wrapper, fenceXml, definition, rebuildOptions, {[seriesEntry.openedBreakKey] = true}
             )
             if not rebuilt then
-                self:setUIError("Close fence section failed: " .. tostring(rebuildResult))
+                self:setUIError(MPTLocalization.text("closeSectionError") .. tostring(rebuildResult))
                 return false
             end
 
@@ -4081,24 +4009,20 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
                 end
                 self:selectScenegraphNodeFromUI(closedJoint.node, true)
             end
-            self:setUIStatus(string.format(
-                "Closed temporary fence opening at segment connection %d -> %d; XML is unchanged",
-                beforeSegmentIndex or 0,
-                afterSegmentIndex or 0
-            ))
+            self:setUIStatus(MPTLocalization.text("closedConnection", "from", beforeSegmentIndex or 0, "to", afterSegmentIndex or 0))
             refreshViewport(true)
             return true
         end
 
         local candidate, closeError = MPTFencePreview.findSeriesJoinCandidate(points, point)
         if candidate == nil then
-            self:setUIError("Close fence section failed: " .. tostring(closeError))
+            self:setUIError(MPTLocalization.text("closeSectionError") .. tostring(closeError))
             return false
         end
         local targetX, targetY, targetZ = M79Utils.parseVec3(candidate.position)
         local pointX, pointY, pointZ = M79Utils.parseVec3(point.position)
         if targetX == nil or pointX == nil then
-            self:setUIError("Close fence section failed: A boundary point has invalid coordinates")
+            self:setUIError(MPTLocalization.text("invalidBoundary"))
             return false
         end
         local alreadySnapped = math.abs(targetX - pointX) < 0.001
@@ -4110,7 +4034,7 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
                 local gateNode = getParent(point.node)
                 if gateNode == nil or gateNode == 0
                     or not M79Utils.toBool(getUserAttribute(gateNode, "mptFenceGateControl")) then
-                    self:setUIError("Close fence section failed: The selected gate boundary has no complete gate transform")
+                    self:setUIError(MPTLocalization.text("invalidGateBoundary"))
                     return false
                 end
                 local gateX, gateY, gateZ = getWorldTranslation(gateNode)
@@ -4125,20 +4049,20 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
             end
             if not self:updateSelectedFencePreviewFromUI() then return false end
         end
-        self:setUIStatus("Fence boundaries are snapped end-to-start in the preview; save changes to persist the closed section")
+        self:setUIStatus(MPTLocalization.text("snapped"))
         refreshViewport(true)
         return true
     end
 
     local linkKey, openError = MPTFencePreview.getOpenedSeriesBreak(points, point)
     if linkKey == nil then
-        self:setUIError("Open fence section failed: " .. tostring(openError))
+        self:setUIError(MPTLocalization.text("openFailed") .. tostring(openError))
         return false
     end
 
     local changes = self:collectUnsavedPreviewChanges(entry.runtimeKey)
     if needsPreviewSave(changes) then
-        self:setUIError("Save or reload the selected fence changes before opening a closed section")
+        self:setUIError(MPTLocalization.text("beforeOpen"))
         return false
     end
 
@@ -4148,7 +4072,7 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
         false
     )
     if wrapper == nil then
-        self:setUIError("Open fence section failed: " .. tostring(resolveError))
+        self:setUIError(MPTLocalization.text("openFailed") .. tostring(resolveError))
         return false
     end
     local previousBreaks = entry.fenceOpenedSeriesBreaks
@@ -4165,7 +4089,7 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
         entry.fenceOpenedSeriesBreaks = previousBreaks
         rebuildOptions.openedSeriesBreaks = previousBreaks
         pcall(MPTFencePreview.rebuildFromModel, entry, wrapper, fenceXml, definition, rebuildOptions)
-        self:setUIError("Open fence section failed: " .. tostring(rebuildResult))
+        self:setUIError(MPTLocalization.text("openFailed") .. tostring(rebuildResult))
         return false
     end
 
@@ -4198,11 +4122,7 @@ function ModPlaceableToolkit:openSelectedFenceSeriesAtPointFromUI()
         end
         self:selectScenegraphNodeFromUI(openedEndPoint.node, true)
     end
-    self:setUIStatus(string.format(
-        "Opened fence section at segment connection %d -> %d; move one of the two coincident boundary points before saving",
-        beforeSegmentIndex,
-        afterSegmentIndex
-    ))
+    self:setUIStatus(MPTLocalization.text("openedConnection", "from", beforeSegmentIndex, "to", afterSegmentIndex))
     refreshViewport(true)
     return true
 end
@@ -4211,7 +4131,7 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
     local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
     if selectedNode == nil or selectedNode == 0
         or not M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint")) then
-        self:setUIError("Select one editable fence control point first")
+        self:setUIError(MPTLocalization.text("selectEditable"))
         return false
     end
 
@@ -4220,10 +4140,10 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
     local pointIndex = tonumber(getUserAttribute(selectedNode, "mptFencePointIndex"))
     local point = pointIndex ~= nil and points ~= nil and points[pointIndex] or nil
     if point == nil or point.node ~= selectedNode or not point.editable or point.gateSegmentIndex ~= nil then
-        self:setUIError("Select one editable non-gate fence control point first")
+        self:setUIError(MPTLocalization.text("selectNonGate"))
         return false
     end
-    local saveOk, saveResult = savePendingEntryChanges(self, entry, "Fence changes could not be saved before inserting a gate: ")
+    local saveOk, saveResult = savePendingEntryChanges(self, entry, MPTLocalization.text("beforeGateError"))
     if not saveOk then return false end
     if saveResult ~= nil then
         local target = saveResult.fenceEditTarget
@@ -4231,7 +4151,7 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
         selectedNode = point ~= nil and point.node or nil
         if point == nil or not point.editable or point.gateSegmentIndex ~= nil
             or selectedNode == nil or not entityExists(selectedNode) then
-            self:setUIError("Fence was saved, but the selected control point changed; select it again before inserting a gate")
+            self:setUIError(MPTLocalization.text("gateReselect"))
             return false
         end
         entry = target.entry
@@ -4241,27 +4161,27 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
 
     local wrapper, fenceXml, _, _, resolveError = resolveFencePreviewEditContext(self, entry, auxiliary)
     if wrapper == nil then
-        self:setUIError("Fence gate catalog could not resolve the selected fence: " .. tostring(resolveError))
+        self:setUIError(MPTLocalization.text("catalogResolve") .. tostring(resolveError))
         return false
     end
     local function showGateCatalog(gates)
         if #gates == 0 then
             self:setUIError(auxiliary
-                and "The current husbandry-fence design defines no compatible gates; husbandry fences only use gates from their own fence XML"
-                or "No compatible fence gates were found; verify the fence sources and configure the Extracted Mods Folder for mod gates")
+                and MPTLocalization.text("noStallGates")
+                or MPTLocalization.text("noGates"))
             return
         end
 
         local scopeText = auxiliary
-            and "Select a gate from the current husbandry-fence design."
-            or "Select a gate. The list includes the current fence, Basegame, map and extracted-mod fences."
-        MPTDialog.showChoice("Insert Gate at Point", scopeText, gates, function(gate)
+            and MPTLocalization.text("pickStallGate")
+            or MPTLocalization.text("pickGate")
+        MPTDialog.showChoice(MPTLocalization.text("insertGate"), scopeText, gates, function(gate)
         if gate == nil then
-            self:setUIStatus("Gate insertion cancelled")
+            self:setUIStatus(MPTLocalization.text("gateCancelled"))
             return
         end
         if getNumSelected() ~= 1 or getSelection(0) ~= selectedNode then
-            self:setUIError("Fence selection changed while the gate dialog was open; insert cancelled")
+            self:setUIError(MPTLocalization.text("gateStale"))
             return
         end
         local plan, analyzeError = MPTFenceGateEditor.analyze(
@@ -4272,12 +4192,12 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
             gate
         )
         if plan == nil then
-            self:setUIError("Fence gate insertion failed: " .. tostring(analyzeError))
+            self:setUIError(MPTLocalization.text("gateFailed") .. tostring(analyzeError))
             return
         end
         local inserted, result = MPTFenceGateEditor.execute(self, plan)
         if not inserted then
-            self:setUIError("Fence gate insertion failed: " .. tostring(result))
+            self:setUIError(MPTLocalization.text("gateFailed") .. tostring(result))
             return
         end
 
@@ -4290,7 +4210,7 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
             self, entry, auxiliary
         )
         if currentWrapper == nil then
-            self:setUIError("Gate was inserted, but the edited fence preview could not be resolved: " .. tostring(rebuildError))
+            self:setUIError(MPTLocalization.text("gateResolve") .. tostring(rebuildError))
             return
         end
         local rebuilt, rebuildResult = rebuildFencePreviewForEdit(
@@ -4302,7 +4222,7 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
             rebuildOptions
         )
         if not rebuilt then
-            self:setUIError("Gate was inserted, but the edited fence preview could not be rebuilt: " .. tostring(rebuildResult))
+            self:setUIError(MPTLocalization.text("gatePreview") .. tostring(rebuildResult))
             return
         end
 
@@ -4313,7 +4233,7 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
             })
             local newEntry = cacheOk and cacheResult.placeablesByUniqueId[result.selectedUniqueId] or nil
             if newEntry == nil then
-                self:setUIError("Foreign gate was inserted, but its new placeable cache entry could not be loaded")
+                self:setUIError(MPTLocalization.text("foreignCache"))
                 return
             end
             table.insert(self.placeablesCache, newEntry)
@@ -4321,7 +4241,7 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
             self.placeablesByRuntimeKey[newEntry.runtimeKey] = newEntry
             local previewLoaded, previewError = self:recreateModPlaceableNodeFromConfig(newEntry)
             if not previewLoaded then
-                self:setUIError("Foreign gate was inserted, but its preview could not be loaded: " .. tostring(previewError))
+                self:setUIError(MPTLocalization.text("foreignPreview") .. tostring(previewError))
                 return
             end
             selectedEntry = newEntry
@@ -4364,31 +4284,26 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
             if selectedGateNode ~= nil and entityExists(selectedGateNode) then
                 self:selectScenegraphNodeFromUI(selectedGateNode, true)
             else
-                self:setUIError(string.format(
-                    "Gate was inserted, but gate_%03d could not be selected in the rebuilt preview",
-                    tonumber(result.gateSegmentIndex) or 0
-                ))
+                self:setUIError(MPTLocalization.text("gateSelection", "index", string.format("%03d", tonumber(result.gateSegmentIndex) or 0)))
                 return
             end
         end
         refreshViewport(true)
         local dependencyText = dependencySummary ~= nil
-            and string.format("; dependencies added: %d", dependencySummary.added or 0)
-            or (dependencyError ~= nil and ("; dependency update failed: " .. tostring(dependencyError)) or "")
-        self:setUIStatus(string.format(
-            "Inserted gate %s from %s; backup: %s%s",
-            tostring(gate.id),
-            tostring(gate.origin),
-            tostring(result.backupFilename),
-            dependencyText
-        ))
+            and MPTLocalization.text("dependenciesAdded", "count", dependencySummary.added or 0)
+            or (dependencyError ~= nil and (MPTLocalization.text("dependencyError") .. tostring(dependencyError)) or "")
+        self:setUIStatus(MPTLocalization.text("gateAdded",
+            "gate", tostring(gate.id),
+            "source", tostring(gate.origin),
+            "backup", tostring(result.backupFilename),
+            "details", dependencyText))
         end, MPTLocalization.text("insert"), MPTLocalization.text("cancel"))
     end
     return self:loadCatalogWithProgress(
-        "Loading Gate Catalog",
+        MPTLocalization.text("loadGates"),
         auxiliary
-            and "Scanning the current husbandry-fence design..."
-            or "Scanning the current fence, Basegame, map and extracted-mod gates...",
+            and MPTLocalization.text("scanStall")
+            or MPTLocalization.text("scanGates"),
         function() return MPTFenceGateCatalog.collect(self, entry, auxiliary, fenceXml) end,
         showGateCatalog
     )
@@ -4524,13 +4439,13 @@ function ModPlaceableToolkit:saveFencePointGroupsToXml(groups, fenceSaveSelectio
 
     local filename = self.settings.placeablesConfigFilename
     if string.isNilOrWhitespace(filename) or not fileExists(filename) then
-        return false, "Configured placeables.xml does not exist"
+        return false, MPTLocalization.text("configuredMissing")
     end
 
     local saved, transaction = MPTXmlTransaction.saveChanges(self, filename, {}, preparedGroups, {
         fencePlaceableMerges = fencePlaceableMerges
     })
-    if not saved then return false, "Could not save fence points: " .. tostring(transaction) end
+    if not saved then return false, MPTLocalization.text("savePointsFailed") .. tostring(transaction) end
 
     local reconciled, completedMerges = reconcileSavedFenceGroups(self, preparedGroups, transaction, fenceSaveSelection)
     if not reconciled then return false, completedMerges end
@@ -4559,25 +4474,25 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
     local selectedSeries = selectedNode ~= nil and selectedNode ~= 0 and M79Utils.toBool(getUserAttribute(selectedNode, "mptFenceSeries"))
     local selectedSeriesIndex = selectedSeries and getUserAttribute(selectedNode, "mptFenceSeriesIndex") or nil
     if not selectedPoint and not selectedFence and not selectedGate and not selectedSeries then
-        self:setUIStatus("Select one fence or fence control point first")
+        self:setUIStatus(MPTLocalization.text("selectFence"))
         return false
     end
     local runtimeKey = MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey")
     if string.isNilOrWhitespace(runtimeKey) then
-        self:setUIError("Selected fence point has no runtime key")
+        self:setUIError(MPTLocalization.text("pointKey"))
         return false
     end
     local entryRuntimeKey, auxiliary = MPTPreviewManager.splitFencePreviewRuntimeKey(runtimeKey)
     local entry = self.placeablesByRuntimeKey[entryRuntimeKey]
     if entry == nil then
-        self:setUIError("Fence entry could not be found")
+        self:setUIError(MPTLocalization.text("missingFence"))
         return false
     end
     local wrapper = self.previewNodesByRuntimeKey[runtimeKey]
     local placeableSaveSelection = selectedFence and capturePlaceableRootSaveSelection(self, entry, selectedNode) or nil
     local wholeFenceMove, wholeFenceMoveError = prepareFenceTransform(entry, wrapper, auxiliary)
     if wholeFenceMoveError ~= nil then
-        self:setUIError("Fence save failed: " .. tostring(wholeFenceMoveError))
+        self:setUIError(MPTLocalization.text("saveFenceFailed") .. tostring(wholeFenceMoveError))
         return false
     end
     local pendingPoints = MPTFencePreview.getPendingXmlPoints(entry, auxiliary)
@@ -4610,7 +4525,7 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
             local closed = closeUnchangedFenceOpenings(self, entry, selectedSeriesIndex)
             if closed ~= nil then return closed end
         end
-        self:setUIStatus("No changed fence points found")
+        self:setUIStatus(MPTLocalization.text("pointsUnchanged"))
         return true
     end
 
@@ -4622,7 +4537,7 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
             }
         })
         if not adopted then
-            self:setUIError("Fence point adoption failed: " .. tostring(adoptError))
+            self:setUIError(MPTLocalization.text("adoptError") .. tostring(adoptError))
             return false
         end
     end
@@ -4633,7 +4548,7 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
             }
         })
         if not adopted then
-            self:setUIError("Complete fence movement failed: " .. tostring(adoptError))
+            self:setUIError(MPTLocalization.text("moveError") .. tostring(adoptError))
             return false
         end
     end
@@ -4650,7 +4565,7 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
         ok, result = self:saveFencePointsToXml(entry, auxiliary, fenceSaveSelection)
     end
     if not ok then
-        self:setUIError("Fence point save failed: " .. tostring(result))
+        self:setUIError(MPTLocalization.text("pointSaveError") .. tostring(result))
         return false
     end
     local completedMerges = result.fencePlaceableMerges or {}
@@ -4665,13 +4580,9 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
     restoreFenceSaveSelection(self, fenceSaveSelection)
     restorePlaceableRootSaveSelection(self, placeableSaveSelection)
     if #completedMerges > 0 then
-        self:setUIStatus(string.format(
-            "Saved %d fence point(s) to placeables.xml; merged %d fence placeable(s)",
-            result.saved,
-            #completedMerges
-        ))
+        self:setUIStatus(MPTLocalization.text("pointsMerged", "points", result.saved, "merged", #completedMerges))
     else
-        self:setUIStatus(string.format("Saved %d fence point(s) to placeables.xml", result.saved))
+        self:setUIStatus(MPTLocalization.text("pointsSaved", "points", result.saved))
     end
     print(string.format("[MPT] Fence point backup: %s", tostring(result.backupFilename)))
     return true
@@ -4694,15 +4605,13 @@ function ModPlaceableToolkit:saveSelectedChangesFromUI()
         local placeableSaveSelection = capturePlaceableRootSaveSelection(self, entry, selectedNode)
         local entryUniqueId = entry.uniqueId
         local entryRuntimeKey = entry.runtimeKey
-        local saveOk, saveResult = savePendingEntryChanges(self, entry, "Save selected stall changes failed: ")
+        local saveOk, saveResult = savePendingEntryChanges(self, entry, MPTLocalization.text("stallSaveError"))
         if not saveOk then return false end
         if saveResult ~= nil then
-            self:setUIStatus(string.format(
-                "Saved selected stall: %d placeable transform(s), %d metadata set(s), %d fence point(s)",
-                saveResult.transforms or 0,
-                saveResult.metadata or 0,
-                saveResult.fencePoints or 0
-            ))
+            self:setUIStatus(MPTLocalization.text("stallSaved",
+                "objects", saveResult.transforms or 0,
+                "metadata", saveResult.metadata or 0,
+                "points", saveResult.fencePoints or 0))
             local refreshedEntry = not string.isNilOrWhitespace(entryUniqueId)
                 and self.placeablesByUniqueId[entryUniqueId]
                 or nil
@@ -4715,7 +4624,7 @@ function ModPlaceableToolkit:saveSelectedChangesFromUI()
         end
     end
     if selectedRoot then
-        local ok, result = savePendingEntryChanges(self, entry, "Save selected changes failed: ")
+        local ok, result = savePendingEntryChanges(self, entry, MPTLocalization.text("selectionSaveError"))
         if ok then self:setUIStatus(result and MPTLocalization.text("saved") or MPTLocalization.text("unchanged")) end
         return ok
     end
@@ -4734,7 +4643,7 @@ local function loadXmlAndImportI3dNode(toolkit, entry, placeableXmlAbs, modRoot)
             severity = "error",
             code = "UNRESOLVED_I3D",
             uniqueId = entry ~= nil and entry.uniqueId or nil,
-            message = "I3D could not be loaded: " .. tostring(definition.i3dFilename)
+            message = MPTLocalization.text("i3dError") .. tostring(definition.i3dFilename)
         })
         printError("[MPT] I3D could not be loaded: " .. tostring(definition.i3dFilename))
         return nil
@@ -4759,13 +4668,13 @@ end
 
 local function buildTransformAttrsFromNode(node, entry)
     if M79Utils.toBool(getUserAttribute(node, "mptFencePreview")) then
-        return nil, "Fence preview geometry cannot be synchronized as a placeable transform"
+        return nil, MPTLocalization.text("fenceGeometry")
     end
     if M79Utils.toBool(getUserAttribute(node, "mptRiceFieldPreview")) then
-        return nil, "RiceField preview uses world-space field coordinates and cannot be synchronized as a placeable transform"
+        return nil, MPTLocalization.text("riceGeometry")
     end
     local uniqueId = MPTPreviewManager.getPreviewAttribute(node, "uniqueId")
-    if string.isNilOrWhitespace(uniqueId) then return nil, "Missing uniqueId; transform sync skipped" end
+    if string.isNilOrWhitespace(uniqueId) then return nil, MPTLocalization.text("skipTransform") end
     local x, y, z = getWorldTranslation(node)
     local rx, ry, rz = getWorldRotation(node)
     local attrs = MPTPlaceableMetadata.readUserAttributes(
@@ -4782,7 +4691,7 @@ end
 -- Import all mod placeables from the XML file.
 function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
     if entry == nil then
-        return false, "Missing entry"
+        return false, MPTLocalization.text("missingEntry")
     end
     if string.isNilOrWhitespace(entry.runtimeKey) then
         entry.runtimeKey = string.format("placeable:%s", tostring(entry.index or "unknown"))
@@ -4814,7 +4723,7 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
     if entry.isFence then
         local definition, resolvedXml = resolveEntryDefinition(self, entry, nil, modRoot)
         if definition == nil then
-            return false, "Fence XML or I3D could not be resolved"
+            return false, MPTLocalization.text("fenceResources")
         end
         entry.resolvedDefinition = definition
         entry.resolvedXmlFilename = resolvedXml
@@ -4823,7 +4732,7 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
         end
         local wrapper, warnings = MPTFencePreview.create(self, entry, resolvedXml, definition)
         if wrapper == nil then
-            return false, warnings ~= nil and table.concat(warnings, "; ") or "Fence preview could not be created"
+            return false, warnings ~= nil and table.concat(warnings, "; ") or MPTLocalization.text("createFencePreview")
         end
         for _, warning in ipairs(warnings or {}) do
             printWarning(string.format("[MPT] %s (%s)", warning, tostring(resolvedXml)))
@@ -4841,7 +4750,7 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
 
     local i3dRef, dispName, definition, resolvedXml = loadXmlAndImportI3dNode(self, entry, nil, modRoot)
     if i3dRef == nil then
-        return false, "Placeable XML or I3D could not be loaded"
+        return false, MPTLocalization.text("objectResources")
     end
     entry.resolvedDefinition = definition
     entry.resolvedXmlFilename = resolvedXml
@@ -4869,7 +4778,7 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry)
     }
 
     local wrapper = createPreviewNode(i3dRef, attrs)
-    if wrapper == nil then return false, "Preview wrapper could not be created" end
+    if wrapper == nil then return false, MPTLocalization.text("createWrapper") end
 
     if entry.isRiceField then
         local positioned, positionError = MPTRiceFieldPreview.apply(self, entry, wrapper)
@@ -5010,7 +4919,10 @@ function ModPlaceableToolkit:stepPlaceablePreviewLoad(state)
         state.index = state.index + 1
         return {
             completed = 1,
-            text = string.format("Loading placeable previews %d / %d (%s)", current, #entries, tostring(entry.runtimeKey))
+            text = MPTLocalization.text("loadingObjects",
+                "current", current,
+                "total", #entries,
+                "id", tostring(entry.runtimeKey))
         }
     end
 
@@ -5029,7 +4941,7 @@ function ModPlaceableToolkit:stepPlaceablePreviewLoad(state)
         end
         state.phase = "dynamicParts"
         state.index = 1
-        return {completed = 1, text = "Indexing loaded and preplaced nodes"}
+        return {completed = 1, text = MPTLocalization.text("indexNodes")}
     end
 
     if state.phase == "dynamicParts" then
@@ -5047,7 +4959,7 @@ function ModPlaceableToolkit:stepPlaceablePreviewLoad(state)
         end
         return {
             completed = processed,
-            text = string.format("Loading dynamic parts %d / %d", math.min(firstIndex + processed - 1, #entries), #entries)
+            text = MPTLocalization.text("loadingParts", "current", math.min(firstIndex + processed - 1, #entries), "total", #entries)
         }
     end
 
@@ -5062,7 +4974,7 @@ function ModPlaceableToolkit:stepPlaceablePreviewLoad(state)
         state.index = state.index + 1
         return {
             completed = 1,
-            text = string.format("Loading husbandry fences %d / %d", current, #state.husbandryEntries)
+            text = MPTLocalization.text("loadingStalls", "current", current, "total", #state.husbandryEntries)
         }
     end
 
@@ -5071,7 +4983,7 @@ function ModPlaceableToolkit:stepPlaceablePreviewLoad(state)
     print(string.format("[MPT] husbandry fences: %d loaded, %d existing, %d failed", summary.husbandryFences.loaded, summary.husbandryFences.alreadyLoaded, summary.husbandryFences.failed))
     print(string.format("[MPT] dynamically loaded parts: %d loaded, %d existing, %d filtered, %d failed", summary.dynamicallyLoadedParts.loaded, summary.dynamicallyLoadedParts.alreadyLoaded, summary.dynamicallyLoadedParts.filtered, summary.dynamicallyLoadedParts.failed))
     state.phase = "done"
-    return {completed = 0, text = "Placeable previews loaded", done = true, result = summary}
+    return {completed = 0, text = MPTLocalization.text("previewsDone"), done = true, result = summary}
 end
 
 function ModPlaceableToolkit:loadAllPlaceablePreviews(options)
@@ -5090,7 +5002,7 @@ function ModPlaceableToolkit:startPlaceablePreviewLoad(options)
     local task, taskError = MPTDialog.runProgressTask({
         title = options.title or MPTLocalization.text("loadObjects"),
         total = state.totalUnits,
-        text = "Preparing placeable previews...",
+        text = MPTLocalization.text("preparing"),
         delayUpdates = 2,
         step = function()
             return self:stepPlaceablePreviewLoad(state)
@@ -5109,7 +5021,7 @@ function ModPlaceableToolkit:startPlaceablePreviewLoad(options)
                 self.ui:refreshWidgets(nil, true)
             end
             printError("[MPT] Background preview load failed: " .. tostring(message))
-            self:setUIStatusSilent("Preview loading failed; see console")
+            self:setUIStatusSilent(MPTLocalization.text("loadingFailed"))
             refreshViewport(true)
             if options.onError ~= nil then options.onError(message) end
         end
@@ -5273,12 +5185,10 @@ function ModPlaceableToolkit:adoptMovedFencePoints(changes)
         local allowedPointCount = 0
         for _ in pairs(allowedPoints) do allowedPointCount = allowedPointCount + 1 end
         if (changedPointCount or 0) > allowedPointCount then
-            return false, string.format(
-                "%s: Refusing to adopt %d fence points from %d detected candidate(s)",
-                tostring(group.entry.runtimeKey),
-                changedPointCount or 0,
-                allowedPointCount
-            )
+            return false, MPTLocalization.text("rejectPoints",
+                "id", tostring(group.entry.runtimeKey),
+                "points", changedPointCount or 0,
+                "candidates", allowedPointCount)
         end
         for _, warning in ipairs(warnings or {}) do
             printWarning(string.format("[MPT] %s (%s)", warning, tostring(fenceXml)))
@@ -5342,7 +5252,7 @@ end
 
 function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     if changes.detailError then return false, changes.detailError end
-    if self.detailPending then return false, "XML saved, retry editor sync in Placeable details" end
+    if self.detailPending then return false, MPTLocalization.text("syncHint") end
     options = options or {}
     local fenceSaveSelection = captureFenceSaveSelection(self)
     local placeableSaveSelection
@@ -5359,7 +5269,7 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     if changes.movedScenePointCount > 0 then
         local adopted, adoptResult = self:adoptMovedFencePoints(changes)
         if not adopted then
-            return false, "Moved fence points could not be adopted: " .. tostring(adoptResult)
+            return false, MPTLocalization.text("adoptMoved") .. tostring(adoptResult)
         end
         adoptedFencePoints = adoptResult or 0
         refreshAdoptedFenceChanges(self, changes, changes.movedFenceGroups)
@@ -5368,7 +5278,7 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     if #(changes.movedWholeFenceGroups or {}) > 0 then
         local adopted, adoptResult = self:adoptMovedWholeFences(changes)
         if not adopted then
-            return false, "Complete fence movement could not be adopted: " .. tostring(adoptResult)
+            return false, MPTLocalization.text("adoptMovement") .. tostring(adoptResult)
         end
         adoptedWholeFencePoints = adoptResult or 0
         refreshAdoptedFenceChanges(self, changes, changes.movedWholeFenceGroups)
@@ -5408,11 +5318,11 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
         local attrs
         if placeableChange.entry.isPreplaced then
             attrs = MPTPlaceableMetadata.readPreplacedUserAttributes(placeableChange.node, placeableChange.entry)
-            if attrs == nil then return false, "Preplaced metadata could not be read" end
+            if attrs == nil then return false, MPTLocalization.text("readPreplaced") end
             attrs.uniqueId = placeableChange.entry.uniqueId
             placeableChange.metadataOnly = true
         elseif placeableChange.entry.isFence or placeableChange.entry.isRiceField then
-            if placeableChange.transformChanged then return false, "Geometry roots cannot write placeable transforms" end
+            if placeableChange.transformChanged then return false, MPTLocalization.text("geometryRoot") end
             attrs = {uniqueId = placeableChange.entry.uniqueId}
         else
             local attrError
@@ -5441,7 +5351,7 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
         changes.pendingFenceGroups
     )
     if preparedFenceGroups == nil then
-        return false, "Fence points could not be prepared: " .. tostring(prepareError)
+        return false, MPTLocalization.text("preparePoints") .. tostring(prepareError)
     end
     if #placeableChanges == 0 and preparedFencePointCount == 0 then
         local _, fenceEditTarget = restoreFenceSaveSelection(self, fenceSaveSelection)
@@ -5519,7 +5429,7 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation, onC
     if MPTPlaceableDetail.guard(self, MPTLocalization.text("beforeClearingPreviews"), nil, function()
         self:clearTemporaryPreviewNodes(requireConfirmation, onComplete)
     end, function()
-        if onComplete then onComplete(false, "Cancelled") end
+        if onComplete then onComplete(false, MPTLocalization.text("cancelled")) end
     end) then return nil, "pending" end
     local function finish(success, result)
         if type(onComplete) == "function" then
@@ -5534,7 +5444,7 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation, onC
     local previewCount = #MPTPreviewManager.collectPreviewNodes()
     if temporaryRoot == nil and previewCount == 0 then
         print("[MPT] No temporary preview nodes to clear")
-        self:setUIStatusSilent("No temporary previews to clear")
+        self:setUIStatusSilent(MPTLocalization.text("nothingToClear"))
         return finish(true, 0)
     end
 
@@ -5546,7 +5456,7 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation, onC
         local ok, removedCount = MPTPreviewManager.clearTemporaryRoot()
         if not ok then
             finishPreviewRebuild(self)
-            local message = string.format("Refusing to delete unmarked node '%s'", ModPlaceableToolkit.TEMP_ROOT_NAME)
+            local message = MPTLocalization.text("unmarked", "name", ModPlaceableToolkit.TEMP_ROOT_NAME)
             self:setUIError(message)
             return finish(false, message)
         end
@@ -5565,7 +5475,7 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation, onC
             self:refreshPreviewNodeIndex()
             if self.ui ~= nil then self.ui:refreshWidgets(nil, true) end
             finishPreviewRebuild(self)
-            local message = "Previews cleared, but XML reload failed; see console"
+            local message = MPTLocalization.text("clearReload")
             self:setUIStatusSilent(message)
             refreshViewport(true)
             return finish(false, message)
@@ -5575,7 +5485,7 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation, onC
         end
         finishPreviewRebuild(self)
         refreshViewport(true)
-        self:setUIStatusSilent(string.format("Cleared %d temporary previews", removedCount))
+        self:setUIStatusSilent(MPTLocalization.text("cleared", "count", removedCount))
         print(string.format("[MPT] Cleared %d temporary preview nodes", removedCount))
         return finish(true, removedCount)
     end
@@ -5585,7 +5495,7 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation, onC
     local saveChangesAndClear = function()
         local saved, saveError = self:saveUnsavedPreviewChanges(changes, {suppressUIRefresh = true})
         if not saved then
-            local message = "Clear cancelled: " .. tostring(saveError)
+            local message = MPTLocalization.text("clearCancelled") .. tostring(saveError)
             self:setUIError(message)
             return finish(false, message)
         end
@@ -5594,15 +5504,13 @@ function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation, onC
 
     if requireConfirmation then
         if hasPreviewChanges(changes) then
-            local prompt = string.format(
-                "Save %d changed placeable transform(s), %d changed metadata set(s) and %d changed fence point(s) before clearing %d temporary previews?\n\nYes: save and clear. No: discard changes and clear.",
-                #changes.transforms,
-                #changes.metadata,
-                changes.fencePointChangeCount,
-                previewCount
-            )
-            self:setUIStatusSilent("Clear awaiting save decision")
-            MPTDialog.showYesNo("Save changes before clearing?", prompt, function(saveChanges)
+            local prompt = MPTLocalization.text("clearPrompt",
+                "objects", #changes.transforms,
+                "metadata", #changes.metadata,
+                "points", changes.fencePointChangeCount,
+                "count", previewCount)
+            self:setUIStatusSilent(MPTLocalization.text("clearWaiting"))
+            MPTDialog.showYesNo(MPTLocalization.text("saveBeforeClear"), prompt, function(saveChanges)
                 if saveChanges then
                     saveChangesAndClear()
                 else
@@ -5622,7 +5530,7 @@ function ModPlaceableToolkit:updateSelectedModPlaceableInXml(options)
     local selNode = getSelection(0)
     if selNode == 0 or selNode == nil then
         printError("[MPT] No node selected")
-        return false, "No node selected"
+        return false, MPTLocalization.text("noNode")
     end
     local preplacedEntry = self:getSelectedPreplacedEntry(selNode)
     if preplacedEntry ~= nil then
@@ -5633,8 +5541,11 @@ function ModPlaceableToolkit:updateSelectedModPlaceableInXml(options)
         end
         local values = MPTPlaceableMetadata.readPreplacedUserAttributes(selNode, preplacedEntry) or {}
         local message = changed
-            and string.format("Saved preplaced metadata: boughtWithFarmlandOverwrite=%s customImageFilename=%s (uniqueId=%s); position and rotation unchanged", tostring(values.boughtWithFarmlandOverwrite), tostring(values.customImageFilename), tostring(preplacedEntry.uniqueId))
-            or string.format("No XML changes: preplaced metadata is already unchanged for %s; position and rotation unchanged", tostring(preplacedEntry.uniqueId))
+            and MPTLocalization.text("savedPreplaced",
+                "value", tostring(values.boughtWithFarmlandOverwrite),
+                "image", tostring(values.customImageFilename),
+                "id", tostring(preplacedEntry.uniqueId))
+            or MPTLocalization.text("unchangedPreplaced", "id", tostring(preplacedEntry.uniqueId))
         if backupFilename ~= nil then
             print("[MPT] XML backup created: " .. backupFilename)
         end
@@ -5651,7 +5562,7 @@ function ModPlaceableToolkit:updateSelectedModPlaceableInXml(options)
         return false, err
     end
     if entry == nil then
-        return false, "Selected preview is missing from the XML cache; reload before saving"
+        return false, MPTLocalization.text("missingPreviewCache")
     end
 
     local saved, transaction = MPTXmlTransaction.saveChanges(self, self.settings.placeablesConfigFilename, {{
@@ -5661,7 +5572,7 @@ function ModPlaceableToolkit:updateSelectedModPlaceableInXml(options)
         syncMetadata = true
     }}, nil, {skipUnchangedWrite = true})
     if not saved then
-        local message = "Could not update placeables.xml: " .. tostring(transaction)
+        local message = MPTLocalization.text("xmlUpdate") .. tostring(transaction)
         printError("[MPT] " .. message)
         return false, message
     end
@@ -5673,10 +5584,16 @@ function ModPlaceableToolkit:updateSelectedModPlaceableInXml(options)
     local metadataChanged = writeResult.metadata > 0
     local normalizedEntryCount = writeResult.normalizedTransforms
     local message = (changed or metadataChanged)
-        and string.format("Saved placeable: transformChanged=%s metadataChanged=%s position=%s rotation=%s (uniqueId=%s); normalized %d additional XML transform entry/entries", tostring(changed), tostring(metadataChanged), tostring(attrs.position), tostring(attrs.rotation), tostring(attrs.uniqueId), normalizedEntryCount)
+        and MPTLocalization.text("savedObject",
+            "transform", tostring(changed),
+            "metadata", tostring(metadataChanged),
+            "position", tostring(attrs.position),
+            "rotation", tostring(attrs.rotation),
+            "id", tostring(attrs.uniqueId),
+            "normalized", normalizedEntryCount)
         or (normalizedEntryCount > 0
-            and string.format("Selected transform unchanged; normalized %d XML transform entry/entries", normalizedEntryCount)
-            or string.format("No XML changes: placeable transform and metadata are already unchanged (uniqueId=%s)", tostring(attrs.uniqueId)))
+            and MPTLocalization.text("normalized", "count", normalizedEntryCount)
+            or MPTLocalization.text("objectUnchanged", "id", tostring(attrs.uniqueId)))
     return true, nil, changed or metadataChanged, message
 end
 
@@ -5826,7 +5743,7 @@ function ModPlaceableToolkit:CheckDependencies(options)
     md:delete()
 
     if not options.suppressMessage then
-        self:setUIStatusSilent(string.format("Dependencies updated: %d added, %d removed", added, removed))
+        self:setUIStatusSilent(MPTLocalization.text("dependenciesUpdated", "added", added, "removed", removed))
     end
     print(string.format("[MPT] CheckDependencies: modDesc.xml abgeglichen. Added=%d Removed=%d (%s)", added, removed, modDescFilename))
     return {added = added, removed = removed, unused = removed, filename = modDescFilename}

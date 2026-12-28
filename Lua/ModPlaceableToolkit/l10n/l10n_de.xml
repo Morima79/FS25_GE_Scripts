@@ -134,5 +134,262 @@
         <e k="unchanged" v="Auswahl unverändert"/>
         <e k="noChanges" v="Keine Änderungen an Position, Drehung, Metadaten oder Zaunpunkten gefunden"/>
         <e k="noIcon" v="Für diesen Eintrag ist kein Shopbild verfügbar."/>
+        <e k="unknownMap" v="Unbekannte Karte"/>
+        <e k="confirmSaveXml" v="Änderungen in placeables.xml speichern?&#10;Objekttransformationen: %{objects}d, Metadatensätze: %{metadata}d, Zaunpunkte: %{points}d" tag="format"/>
+        <e k="saveBeforeClose" v="Vor dem Schliessen speichern?"/>
+        <e k="sizeReset" v="Fenstergrösse zurückgesetzt. Öffne das Toolkit erneut, um die Standardgrösse anzuwenden."/>
+        <e k="folderExample" v="Beispiel für einen Mod-Ordner: %{path}s" tag="format"/>
+        <e k="saveMapHint" v=" | Karte in GE speichern"/>
+        <e k="catalogLoaded" v="Katalog geladen"/>
+        <e k="taskFailed" v=" fehlgeschlagen: "/>
+        <e k="loadingFences" v="Zaunkatalog laden"/>
+        <e k="scanFences" v="Suche Zäune im Grundspiel, auf der Karte und in entpackten Mods …"/>
+        <e k="noFences" v="Keine Zäune gefunden. Prüfe die Kartenquellen oder wähle den Ordner für entpackte Mods."/>
+        <e k="chooseFence" v="Wähle einen Zaun aus dem Grundspiel, der Karte oder den entpackten Mods."/>
+        <e k="insertFenceCancelled" v="Einfügen des Zauns abgebrochen"/>
+        <e k="insertFenceFailed" v="Zaun konnte nicht eingefügt werden: "/>
+        <e k="fenceInserted" v="Zaun %{name}s aus %{source}s mit einem %{length}s m langen Anfangselement eingefügt. Sicherung: %{backup}s. Hinzugefügte Abhängigkeiten: %{count}d" tag="format"/>
+        <e k="anchorMismatch" v="Stallzaun %{id}s weicht vom Gebäudeanker ab. XML: '%{xml}s', Gebäude: '%{building}s'" tag="format"/>
+        <e k="validationResult" v="Prüfung abgeschlossen. Fehler: %{errors}d, Warnungen: %{warnings}d" tag="format"/>
+        <e k="saveBeforeValidation" v="Vor der Prüfung speichern?"/>
+        <e k="validationPrompt" v="Änderungen vor dem Neuladen der XML zur Datenprüfung speichern?&#10;Objekttransformationen: %{objects}d, Metadatensätze: %{metadata}d, Zaunpunkte: %{points}d&#10;&#10;Ja: speichern und prüfen. Nein: Prüfung abbrechen." tag="format"/>
+        <e k="validationSkipped" v="Prüfung abgebrochen. Vorschauänderungen bleiben ungespeichert."/>
+        <e k="validationCancelled" v="Prüfung abgebrochen: "/>
+        <e k="preplacedGone" v="Vorplatziertes Scenegraph-Objekt nicht mehr verfügbar"/>
+        <e k="preplacedType" v="Das Scenegraph-Objekt ist kein vorplatziertes Placeable.onCreate-Objekt mehr."/>
+        <e k="preplacedIdChanged" v="Die uniqueId im Scenegraph hat sich seit der Prüfung geändert."/>
+        <e k="preplacedAttributes" v="Benutzerattribute des vorplatzierten Scenegraph-Objekts nicht lesbar"/>
+        <e k="preplacedChanged" v="Vorplatziertes Scenegraph-Objekt seit der Prüfung geändert"/>
+        <e k="preplacedRemains" v="Vorplatziertes Scenegraph-Objekt nach dem Löschen noch vorhanden"/>
+        <e k="preplacedIdMissing" v="Vorplatzierter XML-Eintrag ohne uniqueId"/>
+        <e k="pendingDraft" v="Schliesse zuerst den offenen Detailentwurf ab."/>
+        <e k="preplacedFlagChanged" v="Geprüfter XML-Eintrag nicht mehr als vorplatziert markiert"/>
+        <e k="repairSyncFailed" v="Abgleich vorplatzierter Objekte fehlgeschlagen: "/>
+        <e k="repairFailed" v="Reparatur vorplatzierter Objekte fehlgeschlagen"/>
+        <e k="preplacedSynced" v="Vorplatzierte Objekte im Scenegraph und in der Karten-XML stimmen überein."/>
+        <e k="repairMissing" v="Fehlenden XML-Eintrag reparieren?"/>
+        <e k="repairPrompt" v="Für das Scenegraph-Objekt '%{name}s' fehlt der isPreplaced-Eintrag in placeables.xml.&#10;&#10;UniqueId: %{id}s&#10;&#10;Ja: XML-Eintrag aus den Benutzerattributen erzeugen.&#10;Nein: Scenegraph-Objekt mit allen Unterknoten löschen. Speichere die Karte, um die Löschung zu übernehmen." tag="format"/>
+        <e k="deleteOrphan" v="Verwaisten XML-Eintrag löschen?"/>
+        <e k="orphanPrompt" v="Zum XML-Eintrag '%{id}s' mit isPreplaced fehlt das Scenegraph-Objekt. Geometrie und Transformation sind nicht in placeables.xml gespeichert. Das Objekt lässt sich daher nicht rekonstruieren.&#10;&#10;XML-Eintrag löschen? Vor dem Schreiben wird eine Sicherung erstellt." tag="format"/>
+        <e k="repairHint" v=". Führe «Daten prüfen» aus, um verwaiste Einträge zu reparieren oder zu entfernen."/>
+        <e k="reloadPrompt" v="Änderungen vor dem Neuladen der XML und dem Neuaufbau der Vorschauen speichern?&#10;Objekttransformationen: %{objects}d, Metadatensätze: %{metadata}d, Zaunpunkte: %{points}d" tag="format"/>
+        <e k="saveBeforeReload" v="Vor dem Neuladen speichern?"/>
+        <e k="reloadCancelled" v="Neuladen abgebrochen: "/>
+        <e k="discardChanges" v="Ungespeicherte Änderungen verwerfen?"/>
+        <e k="discardPrompt" v="XML neu laden, Vorschauen neu aufbauen und die erkannten Änderungen dauerhaft verwerfen?"/>
+        <e k="reloadUnmarked" v="Neuladen abgebrochen. Unmarkierter Knoten '%{name}s' wird nicht gelöscht." tag="format"/>
+        <e k="reloadFailed" v="Neuladen fehlgeschlagen. Siehe Konsole."/>
+        <e k="rebuildFailed" v="Neuaufbau der Vorschauen beim Neuladen fehlgeschlagen. Siehe Konsole."/>
+        <e k="reloadResult" v="XML und Vorschauen neu geladen. Geladen: %{loaded}d, vorhanden: %{existing}d, fehlgeschlagen: %{failed}d" tag="format"/>
+        <e k="xmlFilter" v="Objekt-XML|*.xml"/>
+        <e k="importMissing" v="Spielstandimport fehlgeschlagen. Wähle zuerst die fehlende Objekt-XML der Karte über «XML wählen»."/>
+        <e k="importFailed" v="Spielstandimport fehlgeschlagen"/>
+        <e k="selectMapXml" v="Objekt-XML der Karte fehlt. Wähle sie zuerst über «XML wählen»."/>
+        <e k="savegameFilter" v="Objekt-XML des Spielstands|*.xml"/>
+        <e k="importReloadFailed" v="Spielstandimport fehlgeschlagen. Objekt-XML der Karte konnte nicht neu geladen werden."/>
+        <e k="mapReloadFailed" v="Objekt-XML der Karte konnte nicht neu geladen werden."/>
+        <e k="importError" v="Spielstandimport fehlgeschlagen: "/>
+        <e k="alreadyImported" v="Alle %{count}d Objekte des Spielstands sind bereits vorhanden." tag="format"/>
+        <e k="importWarning" v="&#10;&#10;Warnung: Keine uniqueId des Spielstands kommt in der Karten-XML vor. Prüfe, ob der Spielstand zu dieser Karte gehört."/>
+        <e k="importTitle" v="Spielstandobjekte importieren?"/>
+        <e k="importPrompt" v="Fehlende Objekte in die Karten-XML importieren (%{count}d)?&#10;&#10;Aktuelle Karteneinträge: %{current}d&#10;Nur auf der Karte: %{mapOnly}d&#10;Spielstandeinträge: %{savegame}d&#10;Zu importieren: %{missing}d%{warning}s&#10;&#10;Vor dem Schreiben wird die Karten-XML gesichert. Nach dem Import werden fehlende Mod-Abhängigkeiten aktualisiert." tag="format"/>
+        <e k="dependenciesChanged" v=". Abhängigkeiten hinzugefügt: %{added}d, entfernt: %{removed}d" tag="format"/>
+        <e k="dependenciesFailed" v=". Aktualisierung der Abhängigkeiten fehlgeschlagen"/>
+        <e k="importResult" v="Objekte aus Spielstand importiert: %{count}d, bereits vorhanden: %{existing}d%{dependencies}s" tag="format"/>
+        <e k="deleteUnavailable" v="Löschen fehlgeschlagen. Der ausgewählte vorplatzierte Scenegraph-Knoten ist nicht verfügbar."/>
+        <e k="deleteError" v="Löschen fehlgeschlagen: "/>
+        <e k="deleteFailed" v="Auswahl konnte nicht gelöscht werden"/>
+        <e k="deletePermanent" v="&#10;&#10;Der echte vorplatzierte Scenegraph-Knoten und alle Unterknoten werden ebenfalls gelöscht. Speichere anschliessend die Karte."/>
+        <e k="deleteTemporary" v="&#10;&#10;Die temporäre Vorschau wird entfernt."/>
+        <e k="deleteStale" v="Löschen abgebrochen. Das Ziel hat sich geändert."/>
+        <e k="deletePreviewRestored" v="Vorschau konnte nicht gelöscht werden. Karten-XML wiederhergestellt: "/>
+        <e k="deletePreviewRollback" v="Löschen der Vorschau fehlgeschlagen: %{error}s. Wiederherstellung der XML fehlgeschlagen: %{rollback}s" tag="format"/>
+        <e k="deleteNodeRestored" v="Vorplatziertes Objekt konnte nicht gelöscht werden. Karten-XML wiederhergestellt: "/>
+        <e k="deleteNodeRollback" v="Löschen des vorplatzierten Objekts fehlgeschlagen: %{error}s. Wiederherstellung der XML fehlgeschlagen: %{rollback}s" tag="format"/>
+        <e k="deleteCache" v="Objekt gelöscht. Zwischenspeicher konnte nicht aktualisiert werden. Lade die XML manuell neu."/>
+        <e k="deleted" v="Objekt '%{name}s' gelöscht" tag="format"/>
+        <e k="deleteTitle" v="Ausgewähltes Objekt löschen?"/>
+        <e k="deletePrompt" v="Ausgewähltes Objekt vollständig löschen?&#10;&#10;Name: %{name}s&#10;UniqueId: %{id}s&#10;XML-Eintrag: placeable(%{index}d)%{details}s&#10;&#10;Vor dem Löschen wird die Karten-XML gesichert." tag="format"/>
+        <e k="previewAvailable" v="Vorschau verfügbar: "/>
+        <e k="previewRetryFailed" v="Erneuter Vorschauversuch fehlgeschlagen: "/>
+        <e k="nodeUnavailable" v="Scenegraph-Auswahl fehlgeschlagen. Knoten nicht verfügbar."/>
+        <e k="nodeSelectFailed" v="Scenegraph-Auswahl fehlgeschlagen: "/>
+        <e k="selectionMissingId" v="Vorplatziertes Objekt ohne uniqueId ausgewählt"/>
+        <e k="selectionMissingNode" v="Ausgewählter vorplatzierter Scenegraph-Knoten nicht verfügbar"/>
+        <e k="selectionMetadata" v="Metadaten des ausgewählten vorplatzierten Objekts nicht lesbar"/>
+        <e k="selectionUnloaded" v="Ausgewählte Vorschau nicht geladen"/>
+        <e k="selectionSynced" v="Ausgewählte Vorschau abgeglichen"/>
+        <e k="saveAllError" v="Speichern aller Änderungen fehlgeschlagen: "/>
+        <e k="saveResult" v="Alle Änderungen gespeichert. Objekttransformationen: %{objects}d, Metadatensätze: %{metadata}d, Zaunpunkte: %{points}d, zusammengeführte Zäune: %{merged}d, weitere normalisierte XML-Transformationen: %{normalized}d" tag="format"/>
+        <e k="idsComplete" v="Alle Objekte haben bereits eine uniqueId."/>
+        <e k="addIdsTitle" v="Fehlende IDs ergänzen?"/>
+        <e k="addIdsPrompt" v="%{prefix}sGenerierte uniqueId für %{count}d Objekte ergänzen?&#10;&#10;Zuerst werden Dateiname, Position und Drehung geprüft und die XML gesichert." tag="format"/>
+        <e k="idsAdded" v="Fehlende IDs ergänzt: %{count}d" tag="format"/>
+        <e k="idsFailed" v="Ergänzen der IDs fehlgeschlagen: "/>
+        <e k="idsUnchanged" v="IDs unverändert"/>
+        <e k="fenceUnloaded" v="Zaunvorschau nicht geladen"/>
+        <e k="fenceResources" v="Zaun-XML oder I3D nicht gefunden"/>
+        <e k="anchorResolve" v="Gebäudeanker des Stallzauns nicht gefunden: "/>
+        <e k="designResolve" v="Stallzaundefinition nicht gefunden: "/>
+        <e k="stallResolve" v="Stall-XML nicht gefunden: "/>
+        <e k="repairAnchorsTitle" v="Stallzaunanker korrigieren?"/>
+        <e k="repairAnchorsPrompt" v="Abweichende Endpunkte an Stallzäunen: %{points}d. Betroffene Objekte: %{objects}d. Jetzt korrigieren? Eine Sicherung wird erstellt und die betroffenen Zaunvorschauen werden neu aufgebaut." tag="format"/>
+        <e k="repairAnchorsCancelled" v="Korrektur abgebrochen. Speichere oder verwirf die Vorschauänderungen und führe «Daten prüfen» erneut aus."/>
+        <e k="repairAnchorsFailed" v="Korrektur der Stallzaunanker fehlgeschlagen: "/>
+        <e k="anchorsRepaired" v="Korrigierte Stallzaun-Endpunkte: %{count}d. Sicherung: %{backup}s" tag="format"/>
+        <e k="mergeCache" v="Zwischenspeicher zusammengeführter Zäune konnte nicht neu geladen werden"/>
+        <e k="fenceAfterRefresh" v="Zaun nach XML-Aktualisierung nicht gefunden: "/>
+        <e k="fenceRebuild" v="Neuaufbau der Zaunvorschau %{id}s fehlgeschlagen: %{error}s" tag="format"/>
+        <e k="fenceDeleteRestored" v="Zaunvorschau konnte nicht gelöscht werden. Karten-XML wiederhergestellt: %{error}s%{details}s" tag="format"/>
+        <e k="restorePreviewError" v=". Wiederherstellung der Vorschau fehlgeschlagen: "/>
+        <e k="fenceDeleteRollback" v="Löschen der Zaunvorschau fehlgeschlagen: %{error}s. XML-Wiederherstellung fehlgeschlagen: %{rollback}s" tag="format"/>
+        <e k="mergeRollback" v="Aktualisierung der gemeinsamen Zaunvorschau fehlgeschlagen: %{error}s. XML-Wiederherstellung fehlgeschlagen: %{rollback}s" tag="format"/>
+        <e k="mergeRestored" v="Gemeinsame Zaunvorschau konnte nicht aktualisiert werden. Karten-XML wiederhergestellt: %{error}s%{details}s" tag="format"/>
+        <e k="closeSectionError" v="Schliessen des Zaunabschnitts fehlgeschlagen: "/>
+        <e k="closedOpenings" v="Temporäre Zaunöffnungen geschlossen: %{count}d. XML unverändert." tag="format"/>
+        <e k="selectFence" v="Wähle zuerst einen Zaun oder Zaunkontrollpunkt."/>
+        <e k="missingFence" v="Zauneintrag nicht gefunden"/>
+        <e k="updateFenceError" v="Aktualisierung der Zaunvorschau fehlgeschlagen: "/>
+        <e k="stallRestored" v="Stallzauntransformation wiederhergestellt. XML unverändert."/>
+        <e k="warning" v="Warnung: "/>
+        <e k="previewRemoved" v="In der Vorschau entfernte Segmente zwischen aneinanderliegenden Toren: %{count}d. XML unverändert." tag="format"/>
+        <e k="previewAdded" v="In der Vorschau ergänzte Segmente zwischen getrennten Toren: %{count}d. XML unverändert." tag="format"/>
+        <e k="previewSnapped" v="In der Vorschau horizontal verbundene End- und Startpunkte: %{count}d. XML unverändert." tag="format"/>
+        <e k="previewMoved" v="Zaunvorschau aktualisiert. Verschobene Punkte: %{count}d. XML unverändert." tag="format"/>
+        <e k="selectPointGate" v="Wähle zuerst einen bearbeitbaren Zaunkontrollpunkt oder ein Tor."/>
+        <e k="selectPart" v="Wähle zuerst einen Zaunpunkt, ein Tor oder einen Zaunabschnitt."/>
+        <e k="stalePoint" v="Der ausgewählte Zaunpunkt passt nicht mehr zur Vorschau. Lade die XML neu."/>
+        <e k="noSplit" v="Das ausgewählte Tor hat kein angrenzendes normales Zaunsegment zum Teilen."/>
+        <e k="beforeEditError" v="Zaunänderungen konnten vor dem Umbau nicht gespeichert werden: "/>
+        <e k="reselectElement" v="Zaun gespeichert. Das gewählte Element hat sich geändert. Wähle es vor dem Bearbeiten erneut aus."/>
+        <e k="gateDetached" v="Zaun gespeichert. Am ausgewählten Tor liegt kein Zaunsegment mehr an."/>
+        <e k="editFailed" v="Bearbeitung des Zaunsegments fehlgeschlagen: "/>
+        <e k="editResolve" v="Zaun-XML geändert. Vorschau nicht gefunden: "/>
+        <e k="editRebuild" v="Zaun-XML geändert. Neuaufbau der Vorschau fehlgeschlagen: "/>
+        <e k="startGateMoved" v="am Anfang gelöscht. Benachbartes Tor samt innerer Verbindung verschoben"/>
+        <e k="endGateMoved" v="am Ende gelöscht. Benachbartes Tor samt innerer Verbindung verschoben"/>
+        <e k="startJointMoved" v="am Anfang gelöscht. Nachbarknoten an den Anfang des gelöschten Segments verschoben"/>
+        <e k="endJointMoved" v="am Ende gelöscht. Nachbarknoten ans Ende des gelöschten Segments verschoben"/>
+        <e k="segmentResult" v="Zaunsegment %{action}s. Segmente: %{count}d. Sicherung: %{backup}s" tag="format"/>
+        <e k="selectNormal" v="Wähle zuerst ein geladenes Element eines normalen Zauns."/>
+        <e k="insertNormal" v="Neue Abschnitte können nur in einen geladenen normalen Zaun eingefügt werden."/>
+        <e k="notNormal" v="Das ausgewählte Element gehört zu keinem normalen Zaun."/>
+        <e k="beforeSectionError" v="Zaunänderungen konnten vor dem Einfügen des Abschnitts nicht gespeichert werden: "/>
+        <e k="missingAfterSave" v="Zaun gespeichert. Aktualisierter Eintrag im Zwischenspeicher nicht gefunden."/>
+        <e k="resolvePreview" v="Zaunvorschau nicht gefunden: "/>
+        <e k="sectionInsertError" v="Einfügen des Zaunabschnitts fehlgeschlagen: "/>
+        <e k="sectionPreviewError" v="Zaunabschnitt eingefügt. Neuaufbau der Vorschau fehlgeschlagen: "/>
+        <e k="sectionAdded" v="Neuer Zaunabschnitt mit %{length}s m eingefügt. Segmente: %{count}d. Sicherung: %{backup}s" tag="format"/>
+        <e k="selectNormalSection" v="Wähle zuerst einen normalen Zaunabschnitt."/>
+        <e k="reverseNormal" v="Nur normale Zaunabschnitte lassen sich umkehren."/>
+        <e k="ambiguousSection" v="Der gewählte Zaunabschnitt ist unvollständig oder mehrdeutig. Sicheres Umkehren ist nicht möglich."/>
+        <e k="beforeReverseError" v="Zaunänderungen konnten vor dem Umkehren nicht gespeichert werden: "/>
+        <e k="reverseReselect" v="Zaun gespeichert. Wähle den geänderten Abschnitt vor dem Umkehren erneut aus."/>
+        <e k="reverseFailed" v="Umkehren des Zaunabschnitts fehlgeschlagen: "/>
+        <e k="reversePreview" v="Zaunabschnitt umgekehrt. Neuaufbau der Vorschau fehlgeschlagen: "/>
+        <e k="reversed" v="Zaunabschnitt %{section}s umgekehrt. Segmente: %{count}d. Sicherung: %{backup}s" tag="format"/>
+        <e k="selectBoundary" v="Wähle einen bearbeitbaren Verbindungs-, Start- oder Endpunkt eines normalen Zauns."/>
+        <e k="openNormal" v="Nur normale Zaunabschnitte lassen sich öffnen oder schliessen."/>
+        <e k="openingDirty" v="Die temporäre Öffnung enthält weitere Änderungen. Speichere den Zaun oder lade ihn neu, bevor du die unveränderte Öffnung schliesst."/>
+        <e k="closedConnection" v="Temporäre Öffnung an der Segmentverbindung %{from}d -&gt; %{to}d geschlossen. XML unverändert." tag="format"/>
+        <e k="invalidBoundary" v="Schliessen fehlgeschlagen. Ein Randpunkt hat ungültige Koordinaten."/>
+        <e k="invalidGateBoundary" v="Schliessen fehlgeschlagen. Die Transformation am ausgewählten Torrand ist unvollständig."/>
+        <e k="snapped" v="Ende und Anfang in der Vorschau verbunden. Speichere die Änderungen, um den Abschnitt dauerhaft zu schliessen."/>
+        <e k="openFailed" v="Öffnen des Zaunabschnitts fehlgeschlagen: "/>
+        <e k="beforeOpen" v="Speichere den ausgewählten Zaun oder lade ihn neu, bevor du einen geschlossenen Abschnitt öffnest."/>
+        <e k="openedConnection" v="Abschnitt an der Segmentverbindung %{from}d -&gt; %{to}d geöffnet. Verschiebe vor dem Speichern einen der beiden deckungsgleichen Randpunkte." tag="format"/>
+        <e k="selectEditable" v="Wähle zuerst einen bearbeitbaren Zaunkontrollpunkt."/>
+        <e k="selectNonGate" v="Wähle zuerst einen bearbeitbaren Zaunkontrollpunkt ausserhalb eines Tors."/>
+        <e k="beforeGateError" v="Zaunänderungen konnten vor dem Einfügen des Tors nicht gespeichert werden: "/>
+        <e k="gateReselect" v="Zaun gespeichert. Wähle den geänderten Kontrollpunkt vor dem Einfügen des Tors erneut aus."/>
+        <e k="catalogResolve" v="Torkatalog konnte den ausgewählten Zaun nicht auflösen: "/>
+        <e k="noStallGates" v="Die aktuelle Stallzaundefinition enthält keine passenden Tore. Stallzäune unterstützen nur Tore aus ihrer eigenen Zaun-XML."/>
+        <e k="noGates" v="Keine passenden Tore gefunden. Prüfe die Zaunquellen und wähle für Mod-Tore den Ordner für entpackte Mods."/>
+        <e k="pickStallGate" v="Wähle ein Tor der aktuellen Stallzaundefinition."/>
+        <e k="pickGate" v="Wähle ein Tor des aktuellen Zauns, des Grundspiels, der Karte oder der entpackten Mods."/>
+        <e k="gateCancelled" v="Einfügen des Tors abgebrochen"/>
+        <e k="gateStale" v="Die Zaunauswahl hat sich bei geöffnetem Tordialog geändert. Einfügen abgebrochen."/>
+        <e k="gateFailed" v="Einfügen des Tors fehlgeschlagen: "/>
+        <e k="gateResolve" v="Tor eingefügt. Geänderte Zaunvorschau nicht gefunden: "/>
+        <e k="gatePreview" v="Tor eingefügt. Neuaufbau der Zaunvorschau fehlgeschlagen: "/>
+        <e k="foreignCache" v="Fremdes Tor eingefügt. Neuer Eintrag im Zwischenspeicher konnte nicht geladen werden."/>
+        <e k="foreignPreview" v="Fremdes Tor eingefügt. Laden der Vorschau fehlgeschlagen: "/>
+        <e k="gateSelection" v="Tor eingefügt. gate_%{index}s konnte in der neuen Vorschau nicht ausgewählt werden." tag="format"/>
+        <e k="dependenciesAdded" v=". Hinzugefügte Abhängigkeiten: %{count}d" tag="format"/>
+        <e k="dependencyError" v=". Aktualisierung der Abhängigkeiten fehlgeschlagen: "/>
+        <e k="gateAdded" v="Tor %{gate}s aus %{source}s eingefügt. Sicherung: %{backup}s%{details}s" tag="format"/>
+        <e k="loadGates" v="Torkatalog laden"/>
+        <e k="scanStall" v="Prüfe die aktuelle Stallzaundefinition …"/>
+        <e k="scanGates" v="Suche Tore im aktuellen Zaun, im Grundspiel, auf der Karte und in entpackten Mods …"/>
+        <e k="configuredMissing" v="Konfigurierte placeables.xml fehlt"/>
+        <e k="savePointsFailed" v="Zaunpunkte konnten nicht gespeichert werden: "/>
+        <e k="pointKey" v="Dem ausgewählten Zaunpunkt fehlt der Laufzeitschlüssel."/>
+        <e k="saveFenceFailed" v="Zaun konnte nicht gespeichert werden: "/>
+        <e k="pointsUnchanged" v="Keine geänderten Zaunpunkte gefunden"/>
+        <e k="adoptError" v="Übernahme der Zaunpunkte fehlgeschlagen: "/>
+        <e k="moveError" v="Verschieben des gesamten Zauns fehlgeschlagen: "/>
+        <e k="pointSaveError" v="Speichern des Zaunpunkts fehlgeschlagen: "/>
+        <e k="pointsMerged" v="In placeables.xml gespeicherte Zaunpunkte: %{points}d. Zusammengeführte Zäune: %{merged}d" tag="format"/>
+        <e k="pointsSaved" v="In placeables.xml gespeicherte Zaunpunkte: %{points}d" tag="format"/>
+        <e k="stallSaveError" v="Speichern des ausgewählten Stalls fehlgeschlagen: "/>
+        <e k="stallSaved" v="Stall gespeichert. Objekttransformationen: %{objects}d, Metadatensätze: %{metadata}d, Zaunpunkte: %{points}d" tag="format"/>
+        <e k="selectionSaveError" v="Speichern der Auswahl fehlgeschlagen: "/>
+        <e k="i3dError" v="I3D konnte nicht geladen werden: "/>
+        <e k="fenceGeometry" v="Zaunvorschaugeometrie kann nicht als Objekttransformation abgeglichen werden."/>
+        <e k="riceGeometry" v="Die Reisfeldvorschau verwendet Weltkoordinaten und kann nicht als Objekttransformation abgeglichen werden."/>
+        <e k="skipTransform" v="uniqueId fehlt. Transformationsabgleich übersprungen."/>
+        <e k="missingEntry" v="Eintrag fehlt"/>
+        <e k="createFencePreview" v="Zaunvorschau konnte nicht erstellt werden"/>
+        <e k="objectResources" v="Objekt-XML oder I3D konnte nicht geladen werden"/>
+        <e k="createWrapper" v="Vorschaugruppe konnte nicht erstellt werden"/>
+        <e k="loadingObjects" v="Lade Objektvorschauen %{current}d / %{total}d (%{id}s)" tag="format"/>
+        <e k="indexNodes" v="Erfasse geladene und vorplatzierte Knoten"/>
+        <e k="loadingParts" v="Lade dynamische Teile %{current}d / %{total}d" tag="format"/>
+        <e k="loadingStalls" v="Lade Stallzäune %{current}d / %{total}d" tag="format"/>
+        <e k="previewsDone" v="Objektvorschauen geladen"/>
+        <e k="preparing" v="Bereite Objektvorschauen vor …"/>
+        <e k="loadingFailed" v="Laden der Vorschauen fehlgeschlagen. Siehe Konsole."/>
+        <e k="rejectPoints" v="%{id}s: Übernahme von %{points}d Zaunpunkten aus %{candidates}d Kandidaten abgelehnt" tag="format"/>
+        <e k="syncHint" v="XML gespeichert. Wiederhole den Editorabgleich in den Objektdetails."/>
+        <e k="adoptMoved" v="Verschobene Zaunpunkte konnten nicht übernommen werden: "/>
+        <e k="adoptMovement" v="Bewegung des gesamten Zauns konnte nicht übernommen werden: "/>
+        <e k="readPreplaced" v="Metadaten des vorplatzierten Objekts nicht lesbar"/>
+        <e k="geometryRoot" v="Geometriewurzeln können keine Objekttransformationen schreiben."/>
+        <e k="preparePoints" v="Vorbereitung der Zaunpunkte fehlgeschlagen: "/>
+        <e k="cancelled" v="Abgebrochen"/>
+        <e k="nothingToClear" v="Keine temporären Vorschauen vorhanden"/>
+        <e k="unmarked" v="Unmarkierter Knoten '%{name}s' wird nicht gelöscht" tag="format"/>
+        <e k="clearReload" v="Vorschauen entfernt. Neuladen der XML fehlgeschlagen. Siehe Konsole."/>
+        <e k="cleared" v="Temporäre Vorschauen entfernt: %{count}d" tag="format"/>
+        <e k="clearCancelled" v="Entfernen abgebrochen: "/>
+        <e k="clearPrompt" v="Änderungen speichern (Objekttransformationen: %{objects}d, Metadatensätze: %{metadata}d, Zaunpunkte: %{points}d), bevor %{count}d temporäre Vorschauen entfernt werden?&#10;&#10;Ja: speichern und entfernen. Nein: Änderungen verwerfen und Vorschauen entfernen." tag="format"/>
+        <e k="clearWaiting" v="Entfernen wartet auf Speicherentscheidung"/>
+        <e k="saveBeforeClear" v="Vor dem Entfernen speichern?"/>
+        <e k="noNode" v="Kein Knoten ausgewählt"/>
+        <e k="savedPreplaced" v="Vorplatzierte Metadaten gespeichert: boughtWithFarmlandOverwrite=%{value}s customImageFilename=%{image}s (uniqueId=%{id}s). Position und Drehung unverändert." tag="format"/>
+        <e k="unchangedPreplaced" v="Keine XML-Änderungen. Metadaten für %{id}s, Position und Drehung unverändert." tag="format"/>
+        <e k="missingPreviewCache" v="Ausgewählte Vorschau fehlt im XML-Zwischenspeicher. Lade die XML vor dem Speichern neu."/>
+        <e k="xmlUpdate" v="Aktualisierung von placeables.xml fehlgeschlagen: "/>
+        <e k="savedObject" v="Objekt gespeichert: transformChanged=%{transform}s metadataChanged=%{metadata}s Position=%{position}s Drehung=%{rotation}s (uniqueId=%{id}s). Weitere normalisierte XML-Transformationen: %{normalized}d" tag="format"/>
+        <e k="normalized" v="Transformation unverändert. Normalisierte XML-Transformationen: %{count}d" tag="format"/>
+        <e k="objectUnchanged" v="Keine XML-Änderungen. Transformation und Metadaten unverändert (uniqueId=%{id}s)." tag="format"/>
+        <e k="dependenciesUpdated" v="Abhängigkeiten aktualisiert. Hinzugefügt: %{added}d, entfernt: %{removed}d" tag="format"/>
+        <e k="progressBusy" v="Ein anderer Vorgang läuft bereits"/>
+        <e k="progressCallback" v="Schrittaufruf fehlt"/>
+        <e k="progressCancelled" v="Vorgang abgebrochen"/>
+        <e k="invalidStep" v="Ungültiges Schrittergebnis"/>
+        <e k="listenerFailed" v="GE konnte die Fortschrittsanzeige nicht registrieren"/>
+        <e k="iconViewport" v="Das Shop-Symbol wird im Ansichtsfenster angezeigt."/>
+        <e k="missingFenceXml" v="Zaun-XML fehlt"/>
+        <e k="inspectFence" v="Ausgewählte Zaun-XML konnte nicht geprüft werden"/>
+        <e k="currentFence" v="Aktueller Zaun"/>
+        <e k="modOrigin" v="Mod: "/>
+        <e k="pointInserted" v="am %{point}s eingefügt" tag="format"/>
+        <e k="pointDeleted" v="am %{point}s gelöscht" tag="format"/>
+        <e k="gateDeleted" v="mit ausgewähltem Tor gelöscht"/>
+        <e k="sectionDeleted" v="mit ausgewähltem Abschnitt gelöscht"/>
+        <e k="startPoint" v="Startpunkt"/>
+        <e k="endPoint" v="Endpunkt"/>
+        <e k="jointPoint" v="Verbindungspunkt"/>
     </elements>
 </l10n>

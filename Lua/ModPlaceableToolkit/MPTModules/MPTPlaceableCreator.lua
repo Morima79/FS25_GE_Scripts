@@ -430,8 +430,8 @@ function MPTPlaceableCreator.convertSelectedPlaceable(toolkit, entry)
             entry
         )
         return false, restored
-            and ("Preview deletion failed; map XML was restored: " .. tostring(previewDeleteResult))
-            or string.format("Preview deletion failed and XML rollback failed: %s; rollback: %s", tostring(previewDeleteResult), tostring(restoreError))
+            and (MPTLocalization.text("deletePreviewRestored") .. tostring(previewDeleteResult))
+            or MPTLocalization.text("deletePreviewRollback", "error", tostring(previewDeleteResult), "rollback", tostring(restoreError))
     end
 
     local cacheOk = toolkit:loadPlaceablesCache({suppressUIRefresh = true})
@@ -991,7 +991,7 @@ function MPTPlaceableCreator.addModPlaceableFromUI(toolkit)
         MPTPlaceableCreator.getDisplayedPath(toolkit, "modExtractFolderText", "modExtractFolder"),
         MPTPlaceableCreator.getMapModRoot(toolkit)
     )
-    local filename = openFileDialog(startPath, "Placeable XML File|*.xml")
+    local filename = openFileDialog(startPath, MPTLocalization.text("xmlFilter"))
     if isBlank(filename) then
         return false
     end
@@ -1052,7 +1052,7 @@ local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
         mapModRoot,
         M79Utils.joinPath(EditorUtils.getGameBasePath(), "data")
     )
-    local xmlFilename = openFileDialog(startPath, "Placeable XML File|*.xml")
+    local xmlFilename = openFileDialog(startPath, MPTLocalization.text("xmlFilter"))
     if isBlank(xmlFilename) then
         return nil
     end
