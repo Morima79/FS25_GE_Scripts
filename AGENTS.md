@@ -51,6 +51,13 @@ Vor einer eigenen Hilfsimplementierung prüfen, ob dort bereits eine passende Re
 - Die neuesten Logeinträge stehen am Dateiende.
 - Logmeldungen nicht isoliert interpretieren, sondern zusammen mit Mod-Pfad, XML-Datei, i3d-Datei und vorausgehenden Fehlern beurteilen.
 
+## Verbindliche Vorgabe für alle FS25-Spieltests
+
+- Für jeden FS25-Spieltest mit [New-FS25TestProfile.ps1](PowerShell/Helpers/New-FS25TestProfile.ps1) eine neue, isolierte Kopie der [stummen Profilvorlage](Resources/FS25TestProfile) in einem eigenen temporären Ordner ausserhalb des Repositorys und von OneDrive erstellen.
+- FS25 ausschliesslich mit `-profile "<absoluter Pfad zur Profilkopie>"` starten. Nur die benötigten Testkarten und Mods in den Modordner der Kopie legen. Das persönliche Spielprofil, seine Spielstände und die Vorlage unverändert lassen.
+- Die Audioausgabe während des gesamten Tests deaktiviert lassen. Alle Lautstärken einschliesslich Menümusik und Hintergrundlautstärke müssen auf null bleiben. Radio und Streams bleiben ausgeschaltet.
+- Nach dem Start in der `log.txt` der Kopie den Modordner und die stumme Audioausgabe gemäss [Prüfanleitung](PowerShell/docs/HelperSkripts.md#stummes-fs25-testprofil) kontrollieren.
+
 ## Sprache und Git
 
 - Mit dem Benutzer Deutsch in Schweizer Schreibweise kommunizieren (`ss`).
