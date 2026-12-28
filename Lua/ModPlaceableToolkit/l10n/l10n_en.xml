@@ -391,5 +391,130 @@
         <e k="startPoint" v="start point"/>
         <e k="endPoint" v="end point"/>
         <e k="jointPoint" v="joint"/>
+        <e k="gateContext" v="Fence gate insertion context is incomplete; reload XML data and select one current fence point"/>
+        <e k="gatePoint" v="Select an editable non-gate fence point before inserting a gate"/>
+        <e k="stallGateOnly" v="Husbandry fences only accept gates from their own fence design; select a gate offered for the current husbandry fence"/>
+        <e k="pointDetached" v="Selected fence point has no adjacent segment; reload XML data and select a valid start or end point"/>
+        <e k="pointMissingSegment" v="Selected fence point references a missing segment; reload XML data and select the current point"/>
+        <e k="pointConflictGate" v="Fence point coordinates changed externally; reload before inserting a gate"/>
+        <e k="invalidNeighbour" v="Adjacent fence segment has invalid coordinates; correct the fence XML and reload XML data"/>
+        <e k="gateTooLong" v="Selected segment is %{length}s m long, but gate '%{gate}s' needs %{required}s m; choose a shorter gate or lengthen the segment first" tag="format"/>
+        <e k="foreignNeedsSegment" v="A foreign gate needs a remaining segment in the selected fence placeable; add another normal section or choose a gate from the current design"/>
+        <e k="verifyGate" v="Could not verify inserted gate"/>
+        <e k="gateCount" v="Gate insertion changed the placeable count unexpectedly"/>
+        <e k="gateIndex" v="Edited fence placeable index is unavailable"/>
+        <e k="gateUnrelated" v="Gate insertion changed unrelated placeable(%{index}d)" tag="format"/>
+        <e k="verifyForeign" v="Foreign gate placeable could not be verified"/>
+        <e k="verifyModGate" v="Foreign mod gate source could not be verified"/>
+        <e k="verifySegment" v="Inserted gate segment could not be verified"/>
+        <e k="verifyGateCoordinates" v="Inserted gate coordinates could not be verified"/>
+        <e k="beforeGateChanged" v="Map placeables XML changed before gate insertion"/>
+        <e k="loadFenceXml" v="Could not load fence XML: "/>
+        <e k="noNormalSegment" v="Fence definition has no normal segment"/>
+        <e k="noSegmentId" v="Fence definition has no normal segment with id '"/>
+        <e k="noStallSections" v="Placeable definition has no husbandry fence sections"/>
+        <e k="missingRoot" v="Placeable I3D root is not available"/>
+        <e k="stallSegmentId" v="Husbandry fence section %{index}d has no segmentId" tag="format"/>
+        <e k="stallNode" v="Husbandry fence node '%{name}s' could not be resolved" tag="format"/>
+        <e k="stallNodeCount" v="Husbandry fence section %{index}d has fewer than two resolved nodes" tag="format"/>
+        <e k="stallZero" v="Husbandry fence section %{index}d contains a zero-length horizontal segment" tag="format"/>
+        <e k="stallMode" v="Unsupported husbandry fence creation mode: "/>
+        <e k="stallCustomLast" v="Customizable husbandry fence section must be the last section"/>
+        <e k="stallCustomCount" v="Start/end pieces require exactly one customizable husbandry fence section; found %{count}d" tag="format"/>
+        <e k="stallBoundary" v="Customizable husbandry fence contains a zero-length boundary segment"/>
+        <e k="stallEmpty" v="Husbandry fence definition produced no segments"/>
+        <e k="stallTilt" v="Unsupported stall X/Z rotation was reset; position and Y rotation were preserved"/>
+        <e k="stallMovement" v="Unsupported husbandry-fence preview movement or rotation was reset"/>
+        <e k="fenceTiltScale" v="Unsupported fence X/Z rotation and scale were reset; position and Y rotation were preserved"/>
+        <e k="fenceScale" v="Unsupported fence scale was reset; position and rotation were preserved"/>
+        <e k="fenceTilt" v="Unsupported fence X/Z rotation was reset; position and Y rotation were preserved"/>
+        <e k="invalidChain" v="The complete fence cannot be moved because its segment coordinates are invalid; correct the fence XML coordinates and reload XML data"/>
+        <e k="invalidWrapper" v="The stored original fence-wrapper transform is invalid"/>
+        <e k="resetScale" v="A complete fence may be translated and rotated; reset its scale to 1 1 1 before updating or saving"/>
+        <e k="resetTilt" v="A complete fence may only be rotated around the Y axis; reset its X/Z rotation before updating or saving"/>
+        <e k="selectJoint" v="Select one editable joint of a closed normal fence section"/>
+        <e k="gateJoint" v="A fence section cannot be opened at a joint belonging to a gate; select a non-gate joint or move the complete gate unit"/>
+        <e k="openJoint" v="The selected joint does not belong to a closed fence section; select a joint in a closed normal section or use a boundary point to close an open section"/>
+        <e k="incompleteJoint" v="The selected joint has no complete directed segment connection; correct the segment topology in XML and reload XML data"/>
+        <e k="skipJoining" v="Skipped automatic joining at %{count}d ambiguous moved fence boundary point(s) within %{distance}s m horizontally" tag="format"/>
+        <e k="selectEnd" v="Select one editable start or end point"/>
+        <e k="noMatch" v="No compatible end-to-start point lies within %{distance}s m horizontally; move the selected boundary closer to one compatible opposite boundary" tag="format"/>
+        <e k="multipleMatches" v="More than one compatible point lies within %{distance}s m horizontally; move competing boundaries apart until exactly one match remains" tag="format"/>
+        <e k="notReciprocal" v="The nearby point is not a reciprocal unique match within %{distance}s m horizontally; move competing boundaries apart until both sides select only each other" tag="format"/>
+        <e k="noFiller" v="Adjacent gates were separated, but the fence definition has no normal segment for filling the gap"/>
+        <e k="collapseFailed" v="Collapsed adjacent-gate segment could not snap the complete moved gate to a direct connection"/>
+        <e k="separateGateChanges" v="One gate move cannot insert and remove normal adjacent-gate segments at the same time; save the changes separately"/>
+        <e k="missingFenceRoot" v="Fence entry or preview root is missing"/>
+        <e k="emptyFence" v="Fence has no segments"/>
+        <e k="pointNode" v="Fence point %{id}s has no Scenegraph node" tag="format"/>
+        <e k="pointDetachedId" v="Fence point %{id}s has no adjacent segment" tag="format"/>
+        <e k="pointPrevious" v="Fence point %{id}s references a missing previous segment" tag="format"/>
+        <e k="pointNext" v="Fence point %{id}s references a missing next segment" tag="format"/>
+        <e k="noPoints" v="Fence has no control points"/>
+        <e k="unknownSegment" v="Fence segment definition '%{id}s' not found" tag="format"/>
+        <e k="segmentParent" v="Fence segment %{index}d could not create a valid preview parent" tag="format"/>
+        <e k="emptyFenceEntry" v="Fence entry has no segments"/>
+        <e k="missingTopology" v="Fence-series topology is missing; rebuild the control points"/>
+        <e k="geometryFailed" v="Fence geometry could not be rebuilt"/>
+        <e k="localCoordinates" v="Fence segment %{index}d could not be converted to preview-local coordinates" tag="format"/>
+        <e k="segmentCoordinates" v="Fence segment %{index}d has invalid start/end coordinates" tag="format"/>
+        <e k="zeroSegment" v="Fence segment %{index}d has zero length" tag="format"/>
+        <e k="gateMapping" v="Fence gate mapping not found for '%{id}s'" tag="format"/>
+        <e k="noPanels" v="Fence segment definition '%{id}s' has no panels" tag="format"/>
+        <e k="sourceGroup" v="Could not create fence source group"/>
+        <e k="fenceI3d" v="Fence I3D could not be loaded: "/>
+        <e k="applyPositions" v="Fence Scenegraph positions could not be applied to the model"/>
+        <e k="invalidGatePoint" v="A gate control point has invalid coordinates; correct the fence XML and reload XML data"/>
+        <e k="gatePairCount" v="An editable gate no longer has exactly two control points; reload the fence preview before editing it"/>
+        <e k="gatePair" v="The gate control-point pairing is inconsistent; reload the fence preview before editing it"/>
+        <e k="gateTransform" v="The editable gate has no complete gate transform; reload the fence preview and select the complete gate unit"/>
+        <e k="gateScaleFailed" v="A gate scale change could not be reset; reload the fence preview"/>
+        <e k="gateScale" v="Blocked gate scale change was reset"/>
+        <e k="gateRotation" v="A gate may only be rotated around the Y axis; reset its X/Z rotation or reload the fence preview"/>
+        <e k="gateWidthFailed" v="A gate width change could not be reset; reload the fence preview"/>
+        <e k="gateWidth" v="Blocked gate width change was reset"/>
+        <e k="gateCrossFailed" v="A gate crossing could not be reset; reload the fence preview"/>
+        <e k="gateCross" v="Blocked crossing over adjacent gate segment %{index}d; the complete gate was reset to its last valid position" tag="format"/>
+        <e k="movedDetached" v="A moved fence point has no adjacent segment"/>
+        <e k="movedPrevious" v="A moved fence point references a missing previous segment"/>
+        <e k="movedNext" v="A moved fence point references a missing next segment"/>
+        <e k="mergePrepared" v="Prepared automatic merge of %{count}d matching fence placeable(s) when the fence is saved" tag="format"/>
+        <e k="fillPrepared" v="Prepared %{count}d normal fence segment(s) to fill newly separated adjacent gates when the fence is saved" tag="format"/>
+        <e k="removePrepared" v="Prepared removal of %{count}d collapsed normal fence segment(s) between adjacent gates when the fence is saved" tag="format"/>
+        <e k="anchorFailed" v="Fence preview anchor could not be calculated"/>
+        <e k="selectTreePoint" v="Select one fence control point in the Scenegraph or toolkit tree"/>
+        <e k="otherFence" v="The selected fence point belongs to a different fence"/>
+        <e k="wrongPreview" v="The selected fence point no longer matches the loaded preview"/>
+        <e k="missingPartner" v="A moved gate has no valid partner control point; reload the fence preview and select the complete gate unit"/>
+        <e k="fullGateWidth" v="A complete fence transform changed a gate width; reset the transform or reload the fence preview"/>
+        <e k="keepGateWidth" v="A moved or rotated gate must retain its width; move or rotate the complete gate unit instead"/>
+        <e k="fenceContext" v="Fence context is incomplete"/>
+        <e k="missingXmlRoot" v="XML root 'placeables' is missing"/>
+        <e k="pointContext" v="Fence control-point context is incomplete; reload XML data and select one current fence point"/>
+        <e k="unknownOperation" v="Unknown fence segment operation"/>
+        <e k="unsafePoint" v="Selected point '%{id}s' is not an editable start, joint or end with a safe adjacent fence segment (editable=%{editable}s, before=%{before}s, after=%{after}s, gate=%{gate}s, insert=%{insert}s)" tag="format"/>
+        <e k="segmentGone" v="The selected fence point references a missing segment; reload XML data and select the current point"/>
+        <e k="pointConflict" v="Fence point coordinates changed externally; reload before editing segments"/>
+        <e k="neighbourGate" v="The adjacent gate has invalid coordinates; correct the fence XML and reload XML data"/>
+        <e k="neighbourSegment" v="The adjacent fence segment has invalid coordinates; correct the fence XML and reload XML data"/>
+        <e k="shortSegment" v="The adjacent fence segment is too short to split safely; lengthen the segment before inserting another one"/>
+        <e k="lastSegment" v="The last remaining fence segment cannot be deleted here; delete the complete fence placeable instead"/>
+        <e k="startAmbiguous" v="The selected start point has no unique connected following segment; select a complete section or correct the fence topology"/>
+        <e k="endAmbiguous" v="The selected end point has no unique connected previous segment; select a complete section or correct the fence topology"/>
+        <e k="differentDesigns" v="Adjacent segments use different definitions and cannot be merged safely; delete a complete section or edit the XML explicitly"/>
+        <e k="differentAttributes" v="Adjacent segments contain different attributes or child elements and cannot be merged safely; delete a complete section or edit the XML explicitly"/>
+        <e k="elementMissing" v="Selected fence element references a missing segment"/>
+        <e k="emptyElement" v="Selected fence element contains no segments"/>
+        <e k="lastSection" v="The last fence section cannot be deleted; delete the fence placeable instead"/>
+        <e k="gatePrevious" v="Selected gate has multiple preceding segments and cannot be closed safely; remove the ambiguity or edit the XML explicitly"/>
+        <e k="gateNext" v="Selected gate has multiple following segments and cannot be closed safely; remove the ambiguity or edit the XML explicitly"/>
+        <e k="incompleteSection" v="New fence section data is incomplete"/>
+        <e k="sectionMissing" v="Selected fence section references a missing segment"/>
+        <e k="emptySection" v="Selected fence section contains no segments"/>
+        <e k="verifyEdited" v="Could not verify edited fence segments"/>
+        <e k="editedCount" v="Edited fence has an unexpected segment count"/>
+        <e k="verifyEditedSegment" v="Edited fence segment(%{index}d) could not be verified" tag="format"/>
+        <e k="missingEditPlan" v="Fence segment edit plan is missing"/>
+        <e k="beforeEditChanged" v="Map placeables XML changed before the fence edit"/>
     </elements>
 </l10n>

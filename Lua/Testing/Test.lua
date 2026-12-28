@@ -1895,7 +1895,7 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         entry.fenceControlPoints[3].position = "5.250 0.000 0.000"
         local gateWidthSaved, gateWidthError = toolkit:saveFencePointsToXml(entry, false)
         assertTrue(not gateWidthSaved, "Fence-point save accepted a changed gate width")
-        assertTrue(tostring(gateWidthError):find("width", 1, true) ~= nil, "Gate-width diagnostic is missing")
+        assertTrue(tostring(gateWidthError):find(MPTLocalization.languageCode == "de" and "breite" or "width", 1, true) ~= nil, "Gate-width diagnostic is missing")
         entry.fenceControlPoints[3].position = "5.000 0.000 0.000"
 
         entry.fenceOpenedSeriesBreaks = {["temporary-opening"] = true}
@@ -2908,7 +2908,7 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         removeXMLProperty(conflictXml, "placeables#externalEdit")
         saveXMLFile(conflictXml)
         MPTXmlTransaction.closeXml(conflictXml)
-        assertTrue(not conflictOk and tostring(conflictError):find("changed before", 1, true) ~= nil,
+        assertTrue(not conflictOk and tostring(conflictError):find(MPTLocalization.text("beforeEditChanged"), 1, true) ~= nil,
             "Fence edit did not detect the external XML change")
         assertEqual(marker, "keep", "Fence edit rolled back over the external change")
         local inserted, insertResult = MPTFenceSegmentEditor.execute(toolkit, insertPlan)
@@ -3259,7 +3259,7 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
             filename, elementEntry, false, {1}, "section"
         )
         assertTrue(lastSeriesPlan == nil, "The last fence section was not protected")
-        assertTrue(string.find(tostring(lastSeriesError), "last fence section", 1, true) ~= nil,
+        assertTrue(string.find(tostring(lastSeriesError), MPTLocalization.text("lastSection"), 1, true) ~= nil,
             "Last fence-section protection returned the wrong error")
         local addSeriesPlan, addSeriesError = MPTFenceSegmentEditor.analyzeAddSeries(
             filename, elementEntry, "panel", "30.000 0.000 10.000", "32.000 0.000 10.000"
@@ -6232,13 +6232,13 @@ function MPTTest:testRestrictionRecoveryGuidance()
     assertTrue(not duplicateConvertible, "Duplicate uniqueId remained convertible")
     assertTrue(
         tostring(duplicateError):find("Validate Data", 1, true) ~= nil
-            and tostring(duplicateError):find("reload XML data", 1, true) ~= nil,
+            and tostring(duplicateError):find(MPTLocalization.languageCode == "de" and "Lade die XML neu" or "reload XML data", 1, true) ~= nil,
         "Duplicate uniqueId restriction did not name validation and reload"
     )
 
     local _, gateContextError = MPTFenceGateEditor.analyze(nil, nil, false, nil, nil)
     assertTrue(
-        tostring(gateContextError):find("reload XML data", 1, true) ~= nil,
+        tostring(gateContextError):find(MPTLocalization.languageCode == "de" and "Lade die XML neu" or "reload XML data", 1, true) ~= nil,
         "Gate insertion context restriction did not name reload"
     )
 
@@ -6250,7 +6250,7 @@ function MPTTest:testRestrictionRecoveryGuidance()
         gateSegmentIndex = 1
     })
     assertTrue(
-        tostring(gateOpenError):find("select a non-gate joint", 1, true) ~= nil,
+        tostring(gateOpenError):find(MPTLocalization.text("gateJoint"), 1, true) ~= nil,
         "Gate-joint opening restriction did not name the supported selection"
     )
 
@@ -6263,7 +6263,7 @@ function MPTTest:testRestrictionRecoveryGuidance()
     }
     local _, boundaryError = MPTFencePreview.findSeriesJoinCandidate({boundary}, boundary)
     assertTrue(
-        tostring(boundaryError):find("move the selected boundary", 1, true) ~= nil,
+        tostring(boundaryError):find(MPTLocalization.languageCode == "de" and "Verschiebe den gewählten Randpunkt" or "move the selected boundary", 1, true) ~= nil,
         "Fence-boundary restriction did not name the corrective movement"
     )
 
@@ -7391,13 +7391,13 @@ function MPTTest:testFenceControlPointModelContinuation(toolkitClass)
     local scaleReset, scaleWarning = MPTFencePreview.sanitizeWrapperTransform(wrapper, false)
     local resetFenceSx, resetFenceSy, resetFenceSz = getScale(wrapper)
     local scaledFenceX, scaledFenceY, scaledFenceZ = getTranslation(wrapper)
-    assertTrue(scaleReset and tostring(scaleWarning):find("scale", 1, true) ~= nil, "Unsupported fence scale was not reset")
+    assertTrue(scaleReset and tostring(scaleWarning):find(MPTLocalization.languageCode == "de" and "Skalierung" or "scale", 1, true) ~= nil, "Unsupported fence scale was not reset")
     assertEqual(M79Utils.fmtPos(resetFenceSx, resetFenceSy, resetFenceSz), "1.000 1.000 1.000", "Fence scale reset restored the wrong scale")
     assertEqual(M79Utils.fmtPos(scaledFenceX, scaledFenceY, scaledFenceZ), "30.000 2.000 27.000", "Fence scale reset removed a valid translation")
     setTranslation(wrapper, 25, 1, 28)
     local invalidChainMove, invalidChainError = prepareAndReadFenceMove(wrapper, false, false)
     local invalidResetX, invalidResetY, invalidResetZ = getTranslation(wrapper)
-    assertTrue(invalidChainMove == nil and tostring(invalidChainError):find("segment coordinates", 1, true) ~= nil, "Invalid fence chain accepted a complete movement")
+    assertTrue(invalidChainMove == nil and tostring(invalidChainError):find(MPTLocalization.text("invalidChain"), 1, true) ~= nil, "Invalid fence chain accepted a complete movement")
     assertEqual(M79Utils.fmtPos(invalidResetX, invalidResetY, invalidResetZ), "20.000 0.000 30.000", "Blocked complete fence movement was not restored")
     local stallWrapper = createTransformGroup("MPT_StallFenceMoveTest")
     setTranslation(stallWrapper, 20, 0, 30)
@@ -7469,7 +7469,7 @@ function MPTTest:testFenceControlPointModelContinuation(toolkitClass)
     assertTrue(math.abs(rotatedMove.rotationY - 0.1) < 0.001, "Whole-fence rotation offset differs")
     setRotation(wrapper, 0.1, anchor.rotationY, 0)
     local tiltReset, tiltWarning = MPTFencePreview.sanitizeWrapperTransform(wrapper, false)
-    assertTrue(tiltReset and tostring(tiltWarning):find("X/Z rotation", 1, true) ~= nil, "Unsupported whole-fence tilt was not reset")
+    assertTrue(tiltReset and tostring(tiltWarning):find(MPTLocalization.languageCode == "de" and "X/Z-Drehung" or "X/Z rotation", 1, true) ~= nil, "Unsupported whole-fence tilt was not reset")
     local tiltedMove, tiltedMoveError = prepareAndReadFenceMove(wrapper, false, true)
     local resetTiltX, _, resetTiltZ = getRotation(wrapper)
     assertTrue(tiltedMove == nil and tiltedMoveError == nil and math.abs(resetTiltX) < 0.001 and math.abs(resetTiltZ) < 0.001, "Reset whole-fence tilt still reported a movement")
@@ -7521,7 +7521,7 @@ function MPTTest:testFenceControlPointModelContinuation(toolkitClass)
     end
     wholeFenceEntry.fenceSegmentChainValid = false
     local rejectedStage, rejectedStageError = MPTFencePreview.stageFenceFromScene(wholeFenceEntry, sceneWrapper, false, true)
-    assertTrue(rejectedStage == nil and tostring(rejectedStageError):find("segment coordinates are invalid", 1, true) ~= nil, "Invalid normal-fence coordinates were translated")
+    assertTrue(rejectedStage == nil and tostring(rejectedStageError):find(MPTLocalization.text("invalidChain"), 1, true) ~= nil, "Invalid normal-fence coordinates were translated")
 
     local stallRoot = createTransformGroup("MPT scoped stall root")
     link(sceneWrapper, stallRoot)
@@ -8461,7 +8461,7 @@ function MPTTest:testFenceVariantValidation(toolkitClass)
 
             local error = changes.fenceTransformErrors[1]
             assertEqual(error.auxiliary, auxiliary, "Invalid movement was reported on the wrong fence variant")
-            assertTrue(error.message:find("segment coordinates are invalid", 1, true) ~= nil,
+            assertTrue(error.message:find(MPTLocalization.text("invalidChain"), 1, true) ~= nil,
                 "Invalid fence movement did not explain the coordinate error")
             assertEqual(getTranslation(root), 0, "A rejected movement displaced the fence root locally")
             if auxiliary then

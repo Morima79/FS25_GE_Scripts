@@ -34,13 +34,13 @@ end
 
 local function readStructurePlan(filename, entry, auxiliary, operation, values)
     if entry == nil or isBlank(entry.key) then
-        return nil, "Fence context is incomplete"
+        return nil, MPTLocalization.text("fenceContext")
     end
     local xmlId, openError = MPTXmlTransaction.openPlaceablesXml(filename, "mptFenceStructureEditAnalyze")
     if xmlId == nil then return nil, openError end
     local ok, result = pcall(function()
         local segmentRoot = M79Utils.getFenceSegmentRoot(entry.key, auxiliary)
-        if not hasXMLProperty(xmlId, "placeables") then error("XML root 'placeables' is missing") end
+        if not hasXMLProperty(xmlId, "placeables") then error(MPTLocalization.text("missingXmlRoot")) end
         local segments = MPTXmlTransaction.readFenceSegments(xmlId, segmentRoot, getSegmentPayloadSnapshot)
         local plan = values or {}
         plan.filename = filename
@@ -60,10 +60,10 @@ end
 
 local function readPlan(filename, entry, auxiliary, point, operation, insertSegmentIndex)
     if entry == nil or point == nil or isBlank(entry.key) then
-        return nil, "Fence control-point context is incomplete; reload XML data and select one current fence point"
+        return nil, MPTLocalization.text("pointContext")
     end
     if operation ~= "insert" and operation ~= "delete" then
-        return nil, "Unknown fence segment operation"
+        return nil, MPTLocalization.text("unknownOperation")
     end
     local beforeIndex = tonumber(point.beforeSegmentIndex)
     local afterIndex = tonumber(point.afterSegmentIndex)
@@ -76,15 +76,13 @@ local function readPlan(filename, entry, auxiliary, point, operation, insertSegm
         and insertSegmentIndex ~= tonumber(point.gateSegmentIndex)
         and (insertSegmentIndex == beforeIndex or insertSegmentIndex == afterIndex)
     if not point.editable or pointKind == nil or point.gateSegmentIndex ~= nil and not gateInsertion then
-        return nil, string.format(
-            "Selected point '%s' is not an editable start, joint or end with a safe adjacent fence segment (editable=%s, before=%s, after=%s, gate=%s, insert=%s)",
-            tostring(point.name),
-            tostring(point.editable),
-            tostring(point.beforeSegmentIndex),
-            tostring(point.afterSegmentIndex),
-            tostring(point.gateSegmentIndex),
-            tostring(insertSegmentIndex)
-        )
+        return nil, MPTLocalization.text("unsafePoint",
+            "id", tostring(point.name),
+            "editable", tostring(point.editable),
+            "before", tostring(point.beforeSegmentIndex),
+            "after", tostring(point.afterSegmentIndex),
+            "gate", tostring(point.gateSegmentIndex),
+            "insert", tostring(insertSegmentIndex))
     end
     local plan, planError = readStructurePlan(filename, entry, auxiliary, operation)
     if plan == nil then return nil, planError end
@@ -92,14 +90,14 @@ local function readPlan(filename, entry, auxiliary, point, operation, insertSegm
         local segments, segmentCount = plan.segments, plan.segmentCount
         if beforeIndex ~= nil and (beforeIndex < 1 or beforeIndex > segmentCount)
             or afterIndex ~= nil and (afterIndex < 1 or afterIndex > segmentCount) then
-            error("The selected fence point references a missing segment; reload XML data and select the current point")
+            error(MPTLocalization.text("segmentGone"))
         end
 
         local beforeSegment = beforeIndex ~= nil and segments[beforeIndex] or nil
         local afterSegment = afterIndex ~= nil and segments[afterIndex] or nil
         if beforeSegment ~= nil and beforeSegment["end"] ~= point.beforeXmlPosition
             or afterSegment ~= nil and afterSegment.start ~= point.afterXmlPosition then
-            error("Fence point coordinates changed externally; reload before editing segments")
+            error(MPTLocalization.text("pointConflict"))
         end
 
         local function createPlan(values)
@@ -144,7 +142,7 @@ local function readPlan(filename, entry, auxiliary, point, operation, insertSegm
             local endX, endY, endZ = M79Utils.parseVec3(gateSegment["end"])
             local boundaryX, boundaryY, boundaryZ = M79Utils.parseVec3(boundaryValue)
             if startX == nil or endX == nil or boundaryX == nil then
-                error("The adjacent gate has invalid coordinates; correct the fence XML and reload XML data")
+                error(MPTLocalization.text("neighbourGate"))
             end
             local anchorX, anchorY, anchorZ = startX, startY, startZ
             if side == "end" then anchorX, anchorY, anchorZ = endX, endY, endZ end
@@ -174,11 +172,11 @@ local function readPlan(filename, entry, auxiliary, point, operation, insertSegm
             local sx, sy, sz = M79Utils.parseVec3(splitSegment.start)
             local ex, ey, ez = M79Utils.parseVec3(splitSegment["end"])
             if sx == nil or ex == nil then
-                error("The adjacent fence segment has invalid coordinates; correct the fence XML and reload XML data")
+                error(MPTLocalization.text("neighbourSegment"))
             end
             local length = math.sqrt((ex - sx)^2 + (ey - sy)^2 + (ez - sz)^2)
             if length < 0.004 then
-                error("The adjacent fence segment is too short to split safely; lengthen the segment before inserting another one")
+                error(MPTLocalization.text("shortSegment"))
             end
             local midpoint = M79Utils.fmtPos((sx + ex) * 0.5, (sy + ey) * 0.5, (sz + ez) * 0.5)
             return createPlan({
@@ -190,13 +188,13 @@ local function readPlan(filename, entry, auxiliary, point, operation, insertSegm
         end
 
         if segmentCount <= 1 then
-            error("The last remaining fence segment cannot be deleted here; delete the complete fence placeable instead")
+            error(MPTLocalization.text("lastSegment"))
         end
         if pointKind == "start" then
             local nextIndex = findUniqueConnectedSegment("start", afterSegment["end"], afterIndex)
             local nextSegment = nextIndex ~= nil and segments[nextIndex] or nil
             if nextSegment == nil then
-                error("The selected start point has no unique connected following segment; select a complete section or correct the fence topology")
+                error(MPTLocalization.text("startAmbiguous"))
             end
             local coordinateUpdates = buildRigidGateBoundaryUpdates(nextIndex, "start", afterSegment.start)
             local selectionSegmentIndex = nextIndex - (nextIndex > afterIndex and 1 or 0)
@@ -218,7 +216,7 @@ local function readPlan(filename, entry, auxiliary, point, operation, insertSegm
             local previousIndex = findUniqueConnectedSegment("end", beforeSegment.start, beforeIndex)
             local previousSegment = previousIndex ~= nil and segments[previousIndex] or nil
             if previousSegment == nil then
-                error("The selected end point has no unique connected previous segment; select a complete section or correct the fence topology")
+                error(MPTLocalization.text("endAmbiguous"))
             end
             local coordinateUpdates = buildRigidGateBoundaryUpdates(previousIndex, "end", beforeSegment["end"])
             local selectionSegmentIndex = previousIndex - (previousIndex > beforeIndex and 1 or 0)
@@ -239,10 +237,10 @@ local function readPlan(filename, entry, auxiliary, point, operation, insertSegm
         end
 
         if beforeSegment.id ~= afterSegment.id then
-            error("Adjacent segments use different definitions and cannot be merged safely; delete a complete section or edit the XML explicitly")
+            error(MPTLocalization.text("differentDesigns"))
         end
         if beforeSegment.payload ~= afterSegment.payload then
-            error("Adjacent segments contain different attributes or child elements and cannot be merged safely; delete a complete section or edit the XML explicitly")
+            error(MPTLocalization.text("differentAttributes"))
         end
         return createPlan({
             deletionMode = "merge",
@@ -274,13 +272,13 @@ function MPTFenceSegmentEditor.analyzeDeleteElement(filename, entry, auxiliary, 
     local removeCount = 0
     for index in pairs(removeIndices) do
         if index < 1 or index > plan.segmentCount then
-            return nil, "Selected fence element references a missing segment"
+            return nil, MPTLocalization.text("elementMissing")
         end
         removeCount = removeCount + 1
     end
-    if removeCount == 0 then return nil, "Selected fence element contains no segments" end
+    if removeCount == 0 then return nil, MPTLocalization.text("emptyElement") end
     if removeCount >= plan.segmentCount then
-        return nil, "The last fence section cannot be deleted; delete the fence placeable instead"
+        return nil, MPTLocalization.text("lastSection")
     end
     local predecessorIndex, successorIndex, multiplePredecessors, multipleSuccessors =
         MPTFencePreview.findRemovalNeighbours(plan.segments, removeIndices)
@@ -292,13 +290,13 @@ function MPTFenceSegmentEditor.analyzeDeleteElement(filename, entry, auxiliary, 
             plan.extendAttribute = "end"
             plan.extendValue = removedSegment["end"]
         elseif multiplePredecessors then
-            return nil, "Selected gate has multiple preceding segments and cannot be closed safely; remove the ambiguity or edit the XML explicitly"
+            return nil, MPTLocalization.text("gatePrevious")
         elseif successorIndex ~= nil then
             plan.extendIndex = successorIndex
             plan.extendAttribute = "start"
             plan.extendValue = removedSegment.start
         elseif multipleSuccessors then
-            return nil, "Selected gate has multiple following segments and cannot be closed safely; remove the ambiguity or edit the XML explicitly"
+            return nil, MPTLocalization.text("gateNext")
         end
     end
 
@@ -338,7 +336,7 @@ end
 
 function MPTFenceSegmentEditor.analyzeAddSeries(filename, entry, segmentId, startPosition, endPosition)
     if isBlank(segmentId) or M79Utils.parseVec3(startPosition) == nil or M79Utils.parseVec3(endPosition) == nil then
-        return nil, "New fence section data is incomplete"
+        return nil, MPTLocalization.text("incompleteSection")
     end
     local plan, planError = readStructurePlan(filename, entry, false, "addSeries", {
         addedSegment = {id = segmentId, start = startPosition, ["end"] = endPosition},
@@ -364,11 +362,11 @@ function MPTFenceSegmentEditor.analyzeReverseSeries(filename, entry, auxiliary, 
     local reverseCount = 0
     for index in pairs(reverseIndices) do
         if index < 1 or index > plan.segmentCount then
-            return nil, "Selected fence section references a missing segment"
+            return nil, MPTLocalization.text("sectionMissing")
         end
         reverseCount = reverseCount + 1
     end
-    if reverseCount == 0 then return nil, "Selected fence section contains no segments" end
+    if reverseCount == 0 then return nil, MPTLocalization.text("emptySection") end
     plan.reverseCount = reverseCount
     return plan, nil
 end
@@ -457,7 +455,7 @@ local function verifyPlan(plan, writeResult)
     local order = writeResult.order
     local xmlId = loadXMLFile("mptFenceSegmentEditVerify", plan.filename)
     if xmlId == nil or xmlId == 0 then
-        return false, "Could not verify edited fence segments"
+        return false, MPTLocalization.text("verifyEdited")
     end
     local ok, result = pcall(function()
         local expectedCount = plan.segmentCount
@@ -467,7 +465,7 @@ local function verifyPlan(plan, writeResult)
             - (plan.operation == "deleteElement" and plan.removeCount or 0)
         local actualCount = getXMLNumOfElements(xmlId, plan.segmentRoot) or 0
         if actualCount ~= expectedCount then
-            error("Edited fence has an unexpected segment count")
+            error(MPTLocalization.text("editedCount"))
         end
 
         local ordered, orderError = MPTXmlTransaction.verifyFenceOrder(xmlId, plan.segmentRoot, order)
@@ -480,7 +478,7 @@ local function verifyPlan(plan, writeResult)
                 or getXMLString(xmlId, key .. "#start") ~= segment.start
                 or getXMLString(xmlId, key .. "#end") ~= segment["end"]
                 or segment.payload ~= nil and getSegmentPayloadSnapshot(xmlId, key) ~= segment.payload then
-                error(string.format("Edited fence segment(%d) could not be verified", index - 1))
+                error(MPTLocalization.text("verifyEditedSegment", "index", index - 1))
             end
         end
         return expectedCount
@@ -492,11 +490,11 @@ end
 
 function MPTFenceSegmentEditor.execute(toolkit, plan)
     if toolkit == nil or plan == nil then
-        return false, "Fence segment edit plan is missing"
+        return false, MPTLocalization.text("missingEditPlan")
     end
     local transactionOk, transaction = MPTXmlTransaction.executeFenceEdit(
         toolkit, plan, plan.segmentRoot, editSegments, verifyPlan,
-        "Map placeables XML changed before the fence edit", MPTLocalization.text("editFailed")
+        MPTLocalization.text("beforeEditChanged"), MPTLocalization.text("editFailed")
     )
     if not transactionOk then return false, transaction end
     local order = transaction.writeResult.order

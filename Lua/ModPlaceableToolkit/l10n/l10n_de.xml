@@ -391,5 +391,130 @@
         <e k="startPoint" v="Startpunkt"/>
         <e k="endPoint" v="Endpunkt"/>
         <e k="jointPoint" v="Verbindungspunkt"/>
+        <e k="gateContext" v="Angaben zum Einfügen des Tors unvollständig. Lade die XML neu und wähle einen aktuellen Zaunpunkt."/>
+        <e k="gatePoint" v="Wähle vor dem Einfügen einen bearbeitbaren Zaunpunkt ausserhalb eines Tors."/>
+        <e k="stallGateOnly" v="Stallzäune unterstützen nur Tore der eigenen Zaunart. Wähle ein für diesen Stallzaun angebotenes Tor."/>
+        <e k="pointDetached" v="Am gewählten Punkt liegt kein Segment an. Lade die XML neu und wähle einen gültigen Start- oder Endpunkt."/>
+        <e k="pointMissingSegment" v="Der gewählte Zaunpunkt verweist auf ein fehlendes Segment. Lade die XML neu und wähle den aktuellen Punkt."/>
+        <e k="pointConflictGate" v="Zaunpunktkoordinaten extern geändert. Lade die XML vor dem Einfügen des Tors neu."/>
+        <e k="invalidNeighbour" v="Das angrenzende Zaunsegment hat ungültige Koordinaten. Korrigiere die Zaun-XML und lade sie neu."/>
+        <e k="gateTooLong" v="Das Segment ist %{length}s m lang. Tor '%{gate}s' benötigt %{required}s m. Wähle ein kürzeres Tor oder verlängere das Segment." tag="format"/>
+        <e k="foreignNeedsSegment" v="Bei einem fremden Tor muss ein Segment im Zaun verbleiben. Ergänze einen normalen Abschnitt oder wähle ein Tor der aktuellen Zaunart."/>
+        <e k="verifyGate" v="Eingefügtes Tor konnte nicht geprüft werden"/>
+        <e k="gateCount" v="Objektanzahl beim Einfügen des Tors unerwartet geändert"/>
+        <e k="gateIndex" v="Index des bearbeiteten Zauns nicht verfügbar"/>
+        <e k="gateUnrelated" v="Einfügen des Tors hat unbeteiligtes Objekt placeable(%{index}d) geändert" tag="format"/>
+        <e k="verifyForeign" v="Fremdes Torobjekt konnte nicht geprüft werden"/>
+        <e k="verifyModGate" v="Quelle des fremden Mod-Tors konnte nicht geprüft werden"/>
+        <e k="verifySegment" v="Eingefügtes Torsegment konnte nicht geprüft werden"/>
+        <e k="verifyGateCoordinates" v="Eingefügte Torkoordinaten konnten nicht geprüft werden"/>
+        <e k="beforeGateChanged" v="Objekt-XML der Karte vor dem Einfügen des Tors geändert"/>
+        <e k="loadFenceXml" v="Zaun-XML konnte nicht geladen werden: "/>
+        <e k="noNormalSegment" v="Zaun enthält kein normales Segment"/>
+        <e k="noSegmentId" v="Zaun enthält kein normales Segment mit der ID '"/>
+        <e k="noStallSections" v="Objektdefinition enthält keine Stallzaunabschnitte"/>
+        <e k="missingRoot" v="I3D-Wurzel des Objekts nicht verfügbar"/>
+        <e k="stallSegmentId" v="Stallzaunabschnitt %{index}d hat keine segmentId" tag="format"/>
+        <e k="stallNode" v="Stallzaunknoten '%{name}s' nicht gefunden" tag="format"/>
+        <e k="stallNodeCount" v="In Stallzaunabschnitt %{index}d wurden weniger als zwei Knoten gefunden." tag="format"/>
+        <e k="stallZero" v="Stallzaunabschnitt %{index}d enthält ein horizontal längenloses Segment." tag="format"/>
+        <e k="stallMode" v="Nicht unterstützter Modus zum Erstellen des Stallzauns: "/>
+        <e k="stallCustomLast" v="Der anpassbare Stallzaunabschnitt muss der letzte Abschnitt sein."/>
+        <e k="stallCustomCount" v="Anfangs- und Endstücke erfordern genau einen anpassbaren Stallzaunabschnitt. Gefunden: %{count}d" tag="format"/>
+        <e k="stallBoundary" v="Anpassbarer Stallzaun enthält ein Randsegment der Länge null"/>
+        <e k="stallEmpty" v="Stallzaundefinition hat keine Segmente erzeugt"/>
+        <e k="stallTilt" v="X/Z-Drehung des Stalls zurückgesetzt. Position und Y-Drehung beibehalten."/>
+        <e k="stallMovement" v="Unzulässige Verschiebung oder Drehung der Stallzaunvorschau zurückgesetzt"/>
+        <e k="fenceTiltScale" v="X/Z-Drehung und Skalierung des Zauns zurückgesetzt. Position und Y-Drehung beibehalten."/>
+        <e k="fenceScale" v="Skalierung des Zauns zurückgesetzt. Position und Drehung beibehalten."/>
+        <e k="fenceTilt" v="X/Z-Drehung des Zauns zurückgesetzt. Position und Y-Drehung beibehalten."/>
+        <e k="invalidChain" v="Der gesamte Zaun kann wegen ungültiger Segmentkoordinaten nicht verschoben werden. Korrigiere die XML-Koordinaten und lade die XML neu."/>
+        <e k="invalidWrapper" v="Gespeicherte Ausgangstransformation der Zaungruppe ungültig"/>
+        <e k="resetScale" v="Ein kompletter Zaun lässt sich verschieben und drehen. Setze vor dem Aktualisieren oder Speichern die Skalierung auf 1 1 1 zurück."/>
+        <e k="resetTilt" v="Ein kompletter Zaun lässt sich nur um die Y-Achse drehen. Setze vor dem Aktualisieren oder Speichern die X/Z-Drehung zurück."/>
+        <e k="selectJoint" v="Wähle einen bearbeitbaren Verbindungspunkt eines geschlossenen normalen Zaunabschnitts."/>
+        <e k="gateJoint" v="An einem Tor lässt sich der Abschnitt nicht öffnen. Wähle einen Verbindungspunkt ausserhalb des Tors oder verschiebe das gesamte Tor."/>
+        <e k="openJoint" v="Der gewählte Punkt gehört zu keinem geschlossenen Abschnitt. Wähle einen Verbindungspunkt in einem geschlossenen normalen Abschnitt oder schliesse einen offenen Abschnitt an einem Randpunkt."/>
+        <e k="incompleteJoint" v="Die gerichtete Segmentverbindung am gewählten Punkt ist unvollständig. Korrigiere die Verbindungen in der XML und lade sie neu."/>
+        <e k="skipJoining" v="Keine automatische Verbindung für %{count}d mehrdeutige verschobene Randpunkte im horizontalen Abstand von %{distance}s m" tag="format"/>
+        <e k="selectEnd" v="Wähle einen bearbeitbaren Start- oder Endpunkt."/>
+        <e k="noMatch" v="Kein passendes Gegenstück innerhalb von %{distance}s m horizontal. Verschiebe den gewählten Randpunkt näher an einen passenden Gegenpunkt." tag="format"/>
+        <e k="multipleMatches" v="Mehrere passende Punkte innerhalb von %{distance}s m horizontal. Verschiebe die Randpunkte auseinander, bis genau ein Treffer bleibt." tag="format"/>
+        <e k="notReciprocal" v="Keine beidseitig eindeutige Zuordnung innerhalb von %{distance}s m horizontal. Trenne die Randpunkte, bis beide Seiten nur zueinander passen." tag="format"/>
+        <e k="noFiller" v="Benachbarte Tore getrennt. Die Zaundefinition enthält kein normales Segment zum Schliessen der Lücke."/>
+        <e k="collapseFailed" v="Das verschobene Tor konnte nach dem Zusammenfallen des Zwischensegments nicht direkt angeschlossen werden."/>
+        <e k="separateGateChanges" v="Eine Torbewegung kann nicht gleichzeitig Zwischensegmente einfügen und entfernen. Speichere die Änderungen einzeln."/>
+        <e k="missingFenceRoot" v="Zauneintrag oder Vorschauwurzel fehlt"/>
+        <e k="emptyFence" v="Zaun hat keine Segmente"/>
+        <e k="pointNode" v="Zaunpunkt %{id}s hat keinen Scenegraph-Knoten" tag="format"/>
+        <e k="pointDetachedId" v="Zaunpunkt %{id}s hat kein angrenzendes Segment" tag="format"/>
+        <e k="pointPrevious" v="Zaunpunkt %{id}s verweist auf ein fehlendes vorheriges Segment" tag="format"/>
+        <e k="pointNext" v="Zaunpunkt %{id}s verweist auf ein fehlendes Folgesegment" tag="format"/>
+        <e k="noPoints" v="Zaun hat keine Kontrollpunkte"/>
+        <e k="unknownSegment" v="Zaunsegmentdefinition '%{id}s' nicht gefunden" tag="format"/>
+        <e k="segmentParent" v="Für Zaunsegment %{index}d konnte keine Vorschaugruppe erstellt werden." tag="format"/>
+        <e k="emptyFenceEntry" v="Zauneintrag hat keine Segmente"/>
+        <e k="missingTopology" v="Zaunverbindungen fehlen. Erstelle die Kontrollpunkte neu."/>
+        <e k="geometryFailed" v="Zaungeometrie konnte nicht neu aufgebaut werden"/>
+        <e k="localCoordinates" v="Zaunsegment %{index}d konnte nicht in lokale Vorschaukoordinaten umgerechnet werden." tag="format"/>
+        <e k="segmentCoordinates" v="Zaunsegment %{index}d hat ungültige Start- oder Endkoordinaten" tag="format"/>
+        <e k="zeroSegment" v="Zaunsegment %{index}d hat die Länge null" tag="format"/>
+        <e k="gateMapping" v="Keine Torzuordnung für '%{id}s' gefunden" tag="format"/>
+        <e k="noPanels" v="Zaunsegmentdefinition '%{id}s' enthält keine Zaunelemente" tag="format"/>
+        <e k="sourceGroup" v="Quellgruppe für den Zaun konnte nicht erstellt werden"/>
+        <e k="fenceI3d" v="Zaun-I3D konnte nicht geladen werden: "/>
+        <e k="applyPositions" v="Scenegraph-Positionen des Zauns konnten nicht ins Modell übernommen werden"/>
+        <e k="invalidGatePoint" v="Torkontrollpunkt mit ungültigen Koordinaten. Korrigiere die Zaun-XML und lade sie neu."/>
+        <e k="gatePairCount" v="Ein bearbeitbares Tor hat nicht mehr genau zwei Kontrollpunkte. Lade die Zaunvorschau vor dem Bearbeiten neu."/>
+        <e k="gatePair" v="Die Zuordnung der Torkontrollpunkte ist widersprüchlich. Lade die Zaunvorschau vor dem Bearbeiten neu."/>
+        <e k="gateTransform" v="Tortransformation unvollständig. Lade die Zaunvorschau neu und wähle das gesamte Tor."/>
+        <e k="gateScaleFailed" v="Torskalierung konnte nicht zurückgesetzt werden. Lade die Zaunvorschau neu."/>
+        <e k="gateScale" v="Unzulässige Torskalierung zurückgesetzt"/>
+        <e k="gateRotation" v="Ein Tor darf nur um die Y-Achse gedreht werden. Setze die X/Z-Drehung zurück oder lade die Zaunvorschau neu."/>
+        <e k="gateWidthFailed" v="Torbreite konnte nicht zurückgesetzt werden. Lade die Zaunvorschau neu."/>
+        <e k="gateWidth" v="Unzulässige Änderung der Torbreite zurückgesetzt"/>
+        <e k="gateCrossFailed" v="Torüberschneidung konnte nicht zurückgesetzt werden. Lade die Zaunvorschau neu."/>
+        <e k="gateCross" v="Überschneidung mit benachbartem Torsegment %{index}d verhindert. Das gesamte Tor wurde auf die letzte gültige Position zurückgesetzt." tag="format"/>
+        <e k="movedDetached" v="Verschobener Zaunpunkt ohne angrenzendes Segment"/>
+        <e k="movedPrevious" v="Verschobener Zaunpunkt verweist auf fehlendes vorheriges Segment"/>
+        <e k="movedNext" v="Verschobener Zaunpunkt verweist auf fehlendes Folgesegment"/>
+        <e k="mergePrepared" v="Beim Speichern werden %{count}d passende Zaunobjekte automatisch zusammengeführt." tag="format"/>
+        <e k="fillPrepared" v="Beim Speichern werden %{count}d normale Zaunsegmente zwischen den getrennten Toren ergänzt." tag="format"/>
+        <e k="removePrepared" v="Beim Speichern werden %{count}d zusammengefallene Zaunsegmente zwischen benachbarten Toren entfernt." tag="format"/>
+        <e k="anchorFailed" v="Anker der Zaunvorschau konnte nicht berechnet werden"/>
+        <e k="selectTreePoint" v="Wähle einen Zaunkontrollpunkt im Scenegraph oder im Toolkit-Baum."/>
+        <e k="otherFence" v="Der gewählte Punkt gehört zu einem anderen Zaun."/>
+        <e k="wrongPreview" v="Der gewählte Zaunpunkt passt nicht mehr zur geladenen Vorschau."/>
+        <e k="missingPartner" v="Dem verschobenen Tor fehlt ein gültiger zweiter Kontrollpunkt. Lade die Zaunvorschau neu und wähle das gesamte Tor."/>
+        <e k="fullGateWidth" v="Die Zauntransformation hat eine Torbreite geändert. Setze sie zurück oder lade die Zaunvorschau neu."/>
+        <e k="keepGateWidth" v="Beim Verschieben oder Drehen muss die Torbreite erhalten bleiben. Verschiebe oder drehe das gesamte Tor."/>
+        <e k="fenceContext" v="Zaunangaben unvollständig"/>
+        <e k="missingXmlRoot" v="XML-Wurzel 'placeables' fehlt"/>
+        <e k="pointContext" v="Angaben zum Zaunkontrollpunkt unvollständig. Lade die XML neu und wähle einen aktuellen Zaunpunkt."/>
+        <e k="unknownOperation" v="Unbekannte Zaunsegmentaktion"/>
+        <e k="unsafePoint" v="Punkt '%{id}s' ist kein bearbeitbarer Start-, Verbindungs- oder Endpunkt mit sicherem Nachbarsegment (bearbeitbar=%{editable}s, davor=%{before}s, danach=%{after}s, Tor=%{gate}s, einfügen=%{insert}s)." tag="format"/>
+        <e k="segmentGone" v="Der ausgewählte Zaunpunkt verweist auf ein fehlendes Segment. Lade die XML neu und wähle den aktuellen Punkt."/>
+        <e k="pointConflict" v="Zaunpunktkoordinaten extern geändert. Lade die XML vor dem Bearbeiten der Segmente neu."/>
+        <e k="neighbourGate" v="Angrenzendes Tor mit ungültigen Koordinaten. Korrigiere die Zaun-XML und lade sie neu."/>
+        <e k="neighbourSegment" v="Angrenzendes Zaunsegment mit ungültigen Koordinaten. Korrigiere die Zaun-XML und lade sie neu."/>
+        <e k="shortSegment" v="Das Nachbarsegment ist zum Teilen zu kurz. Verlängere es vor dem Einfügen."/>
+        <e k="lastSegment" v="Das letzte Zaunsegment kann hier nicht gelöscht werden. Lösche das gesamte Zaunobjekt."/>
+        <e k="startAmbiguous" v="Dem Startpunkt fehlt ein eindeutiges Folgesegment. Wähle einen vollständigen Abschnitt oder korrigiere die Zaunverbindungen."/>
+        <e k="endAmbiguous" v="Dem Endpunkt fehlt ein eindeutiger Vorgänger. Wähle einen vollständigen Abschnitt oder korrigiere die Zaunverbindungen."/>
+        <e k="differentDesigns" v="Verschiedene Segmentdefinitionen verhindern sicheres Zusammenführen. Lösche einen ganzen Abschnitt oder bearbeite die XML direkt."/>
+        <e k="differentAttributes" v="Verschiedene Attribute oder Unterelemente verhindern sicheres Zusammenführen. Lösche einen ganzen Abschnitt oder bearbeite die XML direkt."/>
+        <e k="elementMissing" v="Das ausgewählte Zaunelement verweist auf ein fehlendes Segment."/>
+        <e k="emptyElement" v="Das ausgewählte Zaunelement enthält keine Segmente."/>
+        <e k="lastSection" v="Der letzte Zaunabschnitt kann nicht gelöscht werden. Lösche das Zaunobjekt."/>
+        <e k="gatePrevious" v="Das gewählte Tor hat mehrere Vorgänger. Kläre die Zuordnung oder bearbeite die XML direkt, um die Lücke sicher zu schliessen."/>
+        <e k="gateNext" v="Das gewählte Tor hat mehrere Folgesegmente. Kläre die Zuordnung oder bearbeite die XML direkt, um die Lücke sicher zu schliessen."/>
+        <e k="incompleteSection" v="Angaben zum neuen Zaunabschnitt unvollständig"/>
+        <e k="sectionMissing" v="Der gewählte Zaunabschnitt verweist auf ein fehlendes Segment."/>
+        <e k="emptySection" v="Der gewählte Zaunabschnitt enthält keine Segmente."/>
+        <e k="verifyEdited" v="Bearbeitete Zaunsegmente konnten nicht geprüft werden"/>
+        <e k="editedCount" v="Unerwartete Segmentanzahl im bearbeiteten Zaun"/>
+        <e k="verifyEditedSegment" v="Geändertes Zaunsegment(%{index}d) konnte nicht geprüft werden" tag="format"/>
+        <e k="missingEditPlan" v="Bearbeitungsplan für Zaunsegment fehlt"/>
+        <e k="beforeEditChanged" v="Objekt-XML der Karte vor der Zaunbearbeitung geändert"/>
     </elements>
 </l10n>

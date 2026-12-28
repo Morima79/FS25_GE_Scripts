@@ -13,20 +13,20 @@ end
 
 function MPTFenceGateEditor.analyze(filename, entry, auxiliary, point, gate)
     if entry == nil or point == nil or gate == nil or isBlank(entry.key) then
-        return nil, "Fence gate insertion context is incomplete; reload XML data and select one current fence point"
+        return nil, MPTLocalization.text("gateContext")
     end
     if not point.editable or point.gateSegmentIndex ~= nil then
-        return nil, "Select an editable non-gate fence point before inserting a gate"
+        return nil, MPTLocalization.text("gatePoint")
     end
     if auxiliary and not gate.currentDesign then
-        return nil, "Husbandry fences only accept gates from their own fence design; select a gate offered for the current husbandry fence"
+        return nil, MPTLocalization.text("stallGateOnly")
     end
     local beforeIndex = tonumber(point.beforeSegmentIndex)
     local afterIndex = tonumber(point.afterSegmentIndex)
     local pointKind = beforeIndex ~= nil and afterIndex ~= nil and "joint"
         or (beforeIndex == nil and afterIndex ~= nil and "start"
         or (beforeIndex ~= nil and afterIndex == nil and "end" or nil))
-    if pointKind == nil then return nil, "Selected fence point has no adjacent segment; reload XML data and select a valid start or end point" end
+    if pointKind == nil then return nil, MPTLocalization.text("pointDetached") end
     local targetIndex = pointKind == "start" and afterIndex or beforeIndex
     local xmlId, openError = MPTXmlTransaction.openPlaceablesXml(filename, "mptFenceGateInsertAnalyze")
     if xmlId == nil then return nil, openError end
@@ -36,18 +36,21 @@ function MPTFenceGateEditor.analyze(filename, entry, auxiliary, point, gate)
         local root = M79Utils.getFenceSegmentRoot(entry.key, auxiliary)
         local segments = MPTXmlTransaction.readFenceSegments(xmlId, root)
         local target = segments[targetIndex]
-        if target == nil then error("Selected fence point references a missing segment; reload XML data and select the current point") end
+        if target == nil then error(MPTLocalization.text("pointMissingSegment")) end
         if beforeIndex ~= nil and (segments[beforeIndex] == nil or segments[beforeIndex]["end"] ~= point.beforeXmlPosition)
             or afterIndex ~= nil and (segments[afterIndex] == nil or segments[afterIndex].start ~= point.afterXmlPosition) then
-            error("Fence point coordinates changed externally; reload before inserting a gate")
+            error(MPTLocalization.text("pointConflictGate"))
         end
         local sx, sy, sz = M79Utils.parseVec3(target.start)
         local ex, ey, ez = M79Utils.parseVec3(target["end"])
-        if sx == nil or ex == nil then error("Adjacent fence segment has invalid coordinates; correct the fence XML and reload XML data") end
+        if sx == nil or ex == nil then error(MPTLocalization.text("invalidNeighbour")) end
         local dx, dy, dz = ex - sx, ey - sy, ez - sz
         local segmentLength = math.sqrt(dx * dx + dy * dy + dz * dz)
         if segmentLength + 0.001 < gate.length then
-            error(string.format("Selected segment is %.2f m long, but gate '%s' needs %.2f m; choose a shorter gate or lengthen the segment first", segmentLength, gate.id, gate.length))
+            error(MPTLocalization.text("gateTooLong",
+                "length", string.format("%.2f", segmentLength),
+                "gate", gate.id,
+                "required", string.format("%.2f", gate.length)))
         end
         local ratio = gate.length / segmentLength
         local gateStart, gateEnd
@@ -60,7 +63,7 @@ function MPTFenceGateEditor.analyze(filename, entry, auxiliary, point, gate)
         end
         local remainderLength = segmentLength - gate.length
         if not gate.currentDesign and remainderLength < 0.004 then
-            error("A foreign gate needs a remaining segment in the selected fence placeable; add another normal section or choose a gate from the current design")
+            error(MPTLocalization.text("foreignNeedsSegment"))
         end
         local existingIds = {}
         for uniqueId in pairs(state.entriesByUniqueId or {}) do existingIds[uniqueId] = true end
@@ -163,19 +166,19 @@ end
 
 local function verifyPlan(plan, writeResult)
     local xmlId = loadXMLFile("mptFenceGateInsertVerify", plan.filename)
-    if xmlId == nil or xmlId == 0 then return false, "Could not verify inserted gate" end
+    if xmlId == nil or xmlId == 0 then return false, MPTLocalization.text("verifyGate") end
     local ok, result = pcall(function()
         local finalState, finalStateError = MPTXmlTransaction.readOpenPlaceablesState(xmlId, plan.filename)
         if finalState == nil then error(finalStateError) end
         local expectedPlaceableCount = plan.placeableCount + (plan.gate.currentDesign and 0 or 1)
         if #finalState.entries ~= expectedPlaceableCount then
-            error("Gate insertion changed the placeable count unexpectedly")
+            error(MPTLocalization.text("gateCount"))
         end
         for index = 1, plan.placeableCount do
-            if plan.entryIndex == nil then error("Edited fence placeable index is unavailable") end
+            if plan.entryIndex == nil then error(MPTLocalization.text("gateIndex")) end
             if index ~= (plan.entryIndex + 1)
                 and finalState.entries[index].snapshot ~= plan.beforeEntries[index].snapshot then
-                error(string.format("Gate insertion changed unrelated placeable(%d)", index - 1))
+                error(MPTLocalization.text("gateUnrelated", "index", index - 1))
             end
         end
         local gateRoot = plan.root
@@ -186,22 +189,22 @@ local function verifyPlan(plan, writeResult)
             local placeableKey = string.format("placeables.placeable(%d)", plan.placeableCount)
             if getXMLString(xmlId, placeableKey .. "#uniqueId") ~= plan.foreignUniqueId
                 or getXMLString(xmlId, placeableKey .. "#filename") ~= plan.gate.placeableFilename then
-                error("Foreign gate placeable could not be verified")
+                error(MPTLocalization.text("verifyForeign"))
             end
             if plan.gate.sourceType == "mod"
                 and getXMLString(xmlId, placeableKey .. "#modName") ~= plan.gate.modName then
-                error("Foreign mod gate source could not be verified")
+                error(MPTLocalization.text("verifyModGate"))
             end
             gateRoot = M79Utils.getFenceSegmentRoot(placeableKey, false)
             verified, verifyError = MPTXmlTransaction.verifyFenceOrder(xmlId, gateRoot, writeResult.foreignOrder)
             if not verified then error(verifyError) end
         end
-        if gateIndex == nil then error("Inserted gate segment could not be verified") end
+        if gateIndex == nil then error(MPTLocalization.text("verifySegment")) end
         local gateKey = string.format("%s(%d)", gateRoot, gateIndex - 1)
         if getXMLString(xmlId, gateKey .. "#id") ~= plan.gate.id
             or getXMLString(xmlId, gateKey .. "#start") ~= plan.gateStart
             or getXMLString(xmlId, gateKey .. "#end") ~= plan.gateEnd then
-            error("Inserted gate coordinates could not be verified")
+            error(MPTLocalization.text("verifyGateCoordinates"))
         end
         local segments = MPTXmlTransaction.readFenceSegments(xmlId, plan.root)
         return {
@@ -220,7 +223,7 @@ end
 function MPTFenceGateEditor.execute(toolkit, plan)
     local ok, transaction = MPTXmlTransaction.executeFenceEdit(
         toolkit, plan, plan.root, editSegments, verifyPlan,
-        "Map placeables XML changed before gate insertion", MPTLocalization.text("gateFailed")
+        MPTLocalization.text("beforeGateChanged"), MPTLocalization.text("gateFailed")
     )
     if not ok then return false, transaction end
     local result = transaction.verificationResult

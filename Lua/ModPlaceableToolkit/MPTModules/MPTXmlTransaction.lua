@@ -316,7 +316,7 @@ function MPTXmlTransaction.readOpenPlaceablesState(xmlId, filename, options)
     options = options or {}
     local ok, state = pcall(function()
         if not hasXMLProperty(xmlId, "placeables") then
-            error("XML root 'placeables' is missing")
+            error(MPTLocalization.text("missingXmlRoot"))
         end
         local snapshots = {}
         local result = {
