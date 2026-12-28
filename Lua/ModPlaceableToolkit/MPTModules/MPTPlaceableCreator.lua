@@ -416,6 +416,9 @@ function MPTPlaceableCreator.convertSelectedPlaceable(toolkit, entry)
         return false, transaction
     end
 
+    -- GE can retain the deleted selection until the next frame. The converted
+    -- root is selected below, once the cache and the tree refer to its new ID.
+    clearSelection()
     local previewDeleted, previewDeleteResult = MPTPreviewManager.deletePreviewNodesByRuntimeKey(entry.runtimeKey)
     if not previewDeleted then
         local restored, restoreError = restoreConversion(
