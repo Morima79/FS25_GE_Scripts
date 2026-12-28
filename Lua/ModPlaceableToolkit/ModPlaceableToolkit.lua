@@ -172,6 +172,7 @@ ModPlaceableToolkit.MAP_SETTING_NAMES = {
     "autoJump",
     "autoJumpFencePoints",
     "showGroups",
+    "showComments",
     "toolbarTab",
     "detailView",
     "dialogOffsetX",
@@ -189,6 +190,7 @@ ModPlaceableToolkit.MAP_SETTING_TYPES = {
     autoJump = "bool",
     autoJumpFencePoints = "bool",
     showGroups = "bool",
+    showComments = "bool",
     dialogOffsetX = "int",
     dialogOffsetY = "int",
     windowX = "int",
@@ -207,7 +209,7 @@ ModPlaceableToolkit.PREVIEW_PREFIX = MPTPreviewManager.PREVIEW_PREFIX
 
 local function getDefaultMapSetting(settingName)
     if settingName == "modExtractFolder" then return getAppDataPath() .. "GE_ModCache/" end
-    if settingName == "autoJump" or settingName == "showGroups" then return false end
+    if settingName == "autoJump" or settingName == "showGroups" or settingName == "showComments" then return false end
     if settingName == "autoJumpFencePoints" then return true end
     if settingName == "toolbarTab" then return "placeables" end
     if settingName == "detailView" then return "automatic" end

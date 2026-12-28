@@ -98,6 +98,20 @@
         <e k="previewMismatch" v="Preview identity mismatch"/>
         <e k="conflict" v="Draft conflict: target or XML changed"/>
         <e k="groupsInactive" v="Groups inactive"/>
+        <e k="xmlComments" v="Comments"/>
+        <e k="xmlComment" v="Comment"/>
+        <e k="orderMode" v="Order"/>
+        <e k="orderColumns" v="All sources   ·   Previous → new position   ·   Entry   ·   Previous → new section"/>
+        <e k="orderTo" v="Destination"/>
+        <e k="orderMove" v="Move"/>
+        <e k="orderUp" v="↑ Move up"/>
+        <e k="orderDown" v="↓ Move down"/>
+        <e k="orderFirst" v="Move to start"/>
+        <e k="orderLast" v="Move to end"/>
+        <e k="orderHint" v="Select a row to move. The preview includes all sources and comments."/>
+        <e k="orderPending" v="Save or reset the order before switching actions."/>
+        <e k="orderSaved" v="Order saved."/>
+        <e k="orderPosition" v="Position"/>
         <e k="xmlGroups" v="XML groups"/>
         <e k="editGroups" v="Edit groups"/>
         <e k="orderReload" v="Order saved. Previews could not be fully rebuilt. Reload before making further changes."/>

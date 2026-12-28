@@ -12,6 +12,7 @@ At startup the toolkit uses the editor language for controls, dialogs, catalog l
 
 ## Features
 
+- Turn on **Comments** next to the object count to see XML comments. Use **Groups… → Action → Order** to move placeables and comments within or between sections and preview all changes before saving.
 - Enable **XML groups** beside Sources to fold marked sections of `placeables.xml` in the tree. The toolkit remembers the setting per map.
 - Use **Groups…** beside the source filter or **Advanced → Edit groups** to create, rename, split, resize or dissolve sections. Resize the preview and select the start and end directly from the list of all sources in XML order.
 - Load and position base-game, map and mod placeables as temporary previews.

@@ -37,6 +37,17 @@ function MPTPlaceableGroups.checkParents(entries, groups, strict, indices)
     return true
 end
 
+-- Keep the original comment in the model and shorten only its display text.
+function MPTPlaceableGroups.commentLabel(text)
+    local line = text:gsub("%s+", " "):match("^%s*(.-)%s*$")
+    local limit = 84
+    if #line > limit then
+        while line:byte(limit + 1) >= 128 and line:byte(limit + 1) < 192 do limit = limit - 1 end
+        line = line:sub(1, limit) .. "…"
+    end
+    return MPTLocalization.text("xmlComment") .. "  ·  " .. line
+end
+
 -- GE has no comment iterator. Only inspect the serialization of a parsed handle.
 -- Skip quoted attributes as a unit, including '>' and comment-like values.
 local function tagEnd(xml, pos)

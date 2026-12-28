@@ -108,6 +108,14 @@ Neue Objekte werden hinter der Abschlussmarke angefügt. Löschst Du das letzte 
 
 Vermeide gleichzeitige Bearbeitungen der Datei. Bei ungültigen Abschnittsgrenzen sind Schreibvorgänge auf der Karten-XML gesperrt. Prüfe die Marken und lade die korrigierte Datei neu. Kann GE sie nicht bytegleich wiedergeben, bleiben die Gruppen schreibgeschützt. Bei einem veralteten Entwurf die Vorschau mit dem aktuellen Stand vergleichen, abbrechen und die XML neu laden.
 
+### Placeables und Kommentare umsortieren
+
+1. Schalte bei Bedarf **Kommentare** neben der Objektanzahl ein. Das Toolkit merkt sich diese Einstellung pro Karte. Freie XML-Kommentare bleiben auch bei einem Quellenfilter sichtbar. Änderungen am Text sind hier nicht möglich.
+2. Wähle ein Objekt oder einen Kommentar und öffne **Gruppen… → Aktion → Reihenfolge**. Bei einem Kommentar ist die Aktion bereits ausgewählt. Die Liste enthält alle Quellen und freien Kommentare, auch wenn sie im Baum ausgeblendet sind. Das Kommentarfeld zeigt den vollständigen Text der ausgewählten Kommentarzeile.
+3. Mit **Nach oben**, **Nach unten**, **An den Anfang** und **Ans Ende** verschiebst Du eine Zeile innerhalb ihres Abschnitts. Für einen Wechsel wählst Du den **Zielabschnitt** und klickst auf **Verschieben**. Die Zeile landet am Ende des Abschnitts. Die Zahl in eckigen Klammern unterscheidet gleichnamige Gruppen und freie Bereiche. Auch leere Abschnitte sind erreichbar.
+4. Prüfe die markierten Zeilen. Die Positionsnummern zählen Kommentare mit und unterscheiden sich deshalb von den XML-Indizes der Placeables. Freie Kommentare lassen sich einzeln bewegen. Kommentare innerhalb eines Objekts und alle Zaunsegmente bleiben Teil des Objekts.
+5. Führe weitere Schritte aus oder klicke auf **Zurücksetzen**. **Abbrechen** verwirft den Entwurf. **Speichern** übernimmt die Änderungen gemeinsam mit einer Sicherung. Ändern sich Objektindizes, baut das Toolkit die Vorschauen neu auf. Bei einer Fehlermeldung zum Neuaufbau lade die XML erneut, bevor Du weiterarbeitest.
+
 ## Placeable-Baum
 
 Jeder Root-Eintrag enthält den XML-Index, den Typ, den Status, den Anzeigenamen und den XML-Pfad.

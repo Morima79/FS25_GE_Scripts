@@ -154,6 +154,15 @@ function MPTUI:rebuildModel()
     if not selectedIndex then self.sourceFilter = "all" end
 
     self.groups, self.groupWarning = resolveGroups(self.toolkit)
+    self.comments, self.hasCommentGroups = {}, false
+    if self.toolkit.settings and self.toolkit.settings.showComments then
+        for _, node in ipairs(self.toolkit.placeableNodes or {}) do
+            if node.kind == "comment" then
+                self.comments[#self.comments + 1] = node
+                if node.group then self.hasCommentGroups = true end
+            end
+        end
+    end
     self.visibleEntries = {}
     for _, entry in ipairs(self.toolkit.placeablesCache or {}) do
         if self:matchesFilter(entry) then
@@ -417,7 +426,8 @@ function MPTUI:refreshEntry(entry, rebuildFenceItems, modelIsCurrent, deferLabel
     self.fencePointParents = self.fencePointParents or {}
     self.fenceRootItems = self.fenceRootItems or {}
     if not modelIsCurrent then self:rebuildModel() end
-    if self.groups ~= self.renderedGroups then
+    if self.groups ~= self.renderedGroups or (self.toolkit.settings and self.toolkit.settings.showComments
+        and self.renderedNodes ~= self.toolkit.placeableNodes) then
         if modelIsCurrent then return false end
         self:refreshWidgets(true, true)
         return self.entryRootItems[entry.runtimeKey] ~= nil
@@ -485,7 +495,7 @@ function MPTUI:appendEntry(entry)
     end
 
     self:rebuildModel()
-    if self.groups ~= self.renderedGroups or (self.groups and self.groups[entry.index]) then
+    if #self.comments > 0 or self.groups ~= self.renderedGroups or (self.groups and self.groups[entry.index]) then
         self:refreshWidgets(true, true)
         return self.entryRootItems[entry.runtimeKey] ~= nil
     end
@@ -552,7 +562,7 @@ end
 local function refreshGroupControl(ui)
     if not ui.groupPanel then return end
     local warning = ui.groupWarning and tostring(ui.groupWarning)
-    ui.groupPanel:setVisible(ui.toolkit.placeableGroups ~= nil or warning ~= nil)
+    ui.groupPanel:setVisible(ui.toolkit.placeableGroups ~= nil or ui.hasCommentGroups or warning ~= nil)
     ui.groupCheckbox:setVisible(not warning)
     ui.groupHint:setVisible(warning ~= nil)
     if warning and warning ~= ui.lastGroupWarning then
@@ -577,6 +587,9 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
     local sourceIndex = self:rebuildModel()
     refreshGroupControl(self)
     self.renderedGroups = self.groups
+    local selectedComment = self.itemToComment and self.itemToComment[tostring(self.placeableList:getSelectedItem())]
+    local restoreComment = selectedComment and self.renderedNodes == self.toolkit.placeableNodes and selectedComment.key
+    self.renderedNodes = self.toolkit.placeableNodes
     local itemToRestore = nil
     local placeableUniqueIdToRestore = self.placeableUniqueIdToRestore
     local placeableRuntimeKeyToRestore = isBlank(placeableUniqueIdToRestore) and self.selectedRuntimeKey or nil
@@ -614,7 +627,21 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
         self.parentNodeItems = {}
         self.groupItems, self.itemToGroup = {}, {}
         self.groupFolds = self.groupFolds or {}
+        self.itemToComment, self.commentItems = {}, {}
+        local cursor = 1
+        local function appendComments(before)
+            while self.comments[cursor] and self.comments[cursor].before <= before do
+                local node = self.comments[cursor]
+                local grouped = not self.groupWarning and self.toolkit.settings.showGroups
+                local parent = appendGroup(self, grouped and node.group, root)
+                local item = self.placeableList:appendItem(MPTPlaceableGroups.commentLabel(node.text), parent)
+                self.itemToComment[tostring(item)], self.commentItems[node.key] = node, item
+                if parent ~= root then self.itemParents[tostring(item)] = parent end
+                cursor = cursor + 1
+            end
+        end
         for _, entry in ipairs(self.visibleEntries) do
+            appendComments(entry.index)
             local group = self.groups and self.groups[entry.index]
             local section = appendGroup(self, group, root)
             local itemParent = section
@@ -657,10 +684,14 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
                 self.placeableList:collapseItem(collapseItem)
             end
         end
+        appendComments(math.huge)
         for key, item in pairs(self.groupItems) do
             if self.groupFolds[key] == false then self.placeableList:collapseItem(item) end
         end
-        if itemToRestore ~= nil then
+        if restoreComment and self.commentItems[restoreComment] then
+            itemToRestore = self.commentItems[restoreComment]
+            selectTreeItem(self, itemToRestore)
+        elseif itemToRestore ~= nil then
             self.placeableList:setSelectedItem(itemToRestore)
         else
             self.placeableList:scrollToTop()
@@ -771,6 +802,17 @@ function MPTUI:refreshFenceNodeReferences(entry, auxiliary)
     return refreshed
 end
 
+-- Respect the source filter and the map's comment visibility setting.
+function MPTUI:selectOrderedRow(key)
+    local item = self.commentItems[key] or self.entryRootItems[key]
+    if not item then return false end
+    self.rebuildingWidgets = true
+    selectTreeItem(self, item)
+    self.rebuildingWidgets = false
+    self:onPlaceableChanged()
+    return true
+end
+
 function MPTUI:selectPlaceableByUniqueId(uniqueId)
     if isBlank(uniqueId) then
         return false
@@ -792,6 +834,14 @@ end
 function MPTUI:onPlaceableChanged()
     if self.rebuildingWidgets then return end
     local itemId = self.placeableList:getSelectedItem()
+    local comment = self.itemToComment and self.itemToComment[tostring(itemId)]
+    if comment then
+        self.toolkit.pendingScenegraphSelection = nil
+        self.toolkit:clearSelectionFromScenegraph()
+        self:updateFenceCoordinates(nil)
+        self.toolkit:setUIStatusSilent(comment.text)
+        return
+    end
     if itemId and self.itemToGroup and self.itemToGroup[tostring(itemId)] then
         self.toolkit:clearSelectionFromScenegraph()
         return
@@ -1494,6 +1544,13 @@ function MPTUI:buildWindow()
     local placeableHeader = UIColumnLayoutSizer.new()
     UIPanel.new(placeableColumn, placeableHeader, -1, -1, -1, px(24), BorderDirection.BOTTOM, 3)
     self.placeableListLabel = UILabel.new(placeableHeader, self:getPlaceableListTitle(), false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.RIGHT, 5, 1)
+    self.commentCheckbox = UICheckBox.new(placeableHeader, MPTLocalization.text("xmlComments"), -1, -1, -1, -1)
+    self.commentCheckbox:setValue(owner.settings.showComments == true)
+    self.commentCheckbox:setOnChangeCallback(function()
+        owner.settings.showComments = self.commentCheckbox:getValue()
+        self:refreshWidgets(false, true)
+        owner:saveSettings()
+    end)
     local jumpToSizer = UIRowLayoutSizer.new()
     local jumpToPanel = UIPanel.new(placeableHeader, jumpToSizer, -1, -1, px(115), -1, BorderDirection.ALL, 3)
     jumpToPanel:setBackgroundColor(0.82, 0.9, 1, 1)

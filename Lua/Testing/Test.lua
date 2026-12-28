@@ -4670,6 +4670,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         context.settings.autoJump = seed % 2 == 0
         context.settings.autoJumpFencePoints = seed % 3 == 0
         context.settings.showGroups = seed % 2 == 0
+        context.settings.showComments = seed % 2 ~= 0
         context.settings.detailView = seed % 2 == 0 and "integrated" or "separate"
         context.settings.toolbarTab = seed % 2 == 0 and "fence" or "advanced"
         context.settings.dialogOffsetX = seed + 1
@@ -4696,6 +4697,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         assertEqual(context.settings.autoJump, seed % 2 == 0, messagePrefix .. " Jump to differs")
         assertEqual(context.settings.autoJumpFencePoints, seed % 3 == 0, messagePrefix .. " fence-point Jump to differs")
         assertEqual(context.settings.showGroups, seed % 2 == 0, messagePrefix .. " XML grouping differs")
+        assertEqual(context.settings.showComments, seed % 2 ~= 0, messagePrefix .. " XML comment visibility differs")
         assertEqual(context.settings.detailView, seed % 2 == 0 and "integrated" or "separate", messagePrefix .. " detail view differs")
         assertEqual(context.settings.toolbarTab, seed % 2 == 0 and "fence" or "advanced", messagePrefix .. " toolbar tab differs")
         assertEqual(context.settings.dialogOffsetX, seed + 1, messagePrefix .. " dialog X offset differs")
@@ -5924,6 +5926,12 @@ local function testGroupedWriters()
         assertTrue(order, tostring(why))
         local split, rejected = order:move("placeable:0", "section", 2)
         assertTrue(not split and hasMessage(rejected, "groupConflict"), "Moved one sibling across boundary")
+        local sibling = owner.placeablesCache[2]
+        local sceneNode = sibling.sceneNode
+        sibling.sceneNode = nil
+        local unsafe, missing = order:move("placeable:0", "section", 2)
+        sibling.sceneNode = sceneNode
+        assertTrue(not unsafe and hasMessage(missing, "groupParentMissing"), "Unresolved sibling allowed a split")
         assertTrue(not order:preview().changed, "Rejected move changed the order")
         assertTrue(not order:move("placeable:0", "down").changed, "Identical blocks caused a write")
 
@@ -6277,6 +6285,37 @@ function MPTTest:testPhase4UIModel(toolkit)
         assertTrue(ui:selectFromScenegraph("placeable:3"), "Filtered group selection failed")
         assertEqual(ui.sourceFilter, "all", "Hidden group did not reset the filter")
         assertTrue(tree.expandedItems[tostring(ui.groupItems[second.key])], "Selected group did not expand")
+        owner.placeableNodes = {
+            {kind = "comment", key = "comment:1", before = 0, text = " same ", group = first},
+            {kind = "comment", key = "comment:2", before = 1, text = " same ", group = first},
+            {kind = "comment", key = "comment:3", before = 3, text = "two\nlines", group = {key = "C:1", name = "C"}},
+            {kind = "comment", key = "comment:4", before = 5, text = " last "}
+        }
+        owner.settings.showComments = true
+        owner.ui = ui
+        owner.clearSelectionFromScenegraph = ModPlaceableToolkit.clearSelectionFromScenegraph
+        owner.setUIStatusSilent = ModPlaceableToolkit.setUIStatusSilent
+        ui:refreshWidgets(false, true)
+        assertEqual(tree:getChildItemAt(ui.groupItems[first.key], 2), ui.commentItems["comment:2"])
+        assertTrue(ui.commentItems["comment:1"] ~= ui.commentItems["comment:2"])
+        assertTrue(ui:selectOrderedRow("comment:3"))
+        assertTrue(not ui.selectedRuntimeKey and not ui.selectedUniqueId)
+        assertEqual(owner.lastUIStatus, "two\nlines")
+        assertTrue(not ui.commentItems["comment:3"].label:find("\n"))
+        ui:setFilter("map")
+        assertEqual(#ui.visibleEntries, 1)
+        assertTrue(ui.groupItems["C:1"] and ui.commentItems["comment:4"])
+        assertEqual(tree:getSelectedItem(), ui.commentItems["comment:3"])
+        assertTrue(not ui:selectOrderedRow("placeable:0"))
+        owner.settings.showGroups = false
+        ui:refreshWidgets(false, true)
+        assertEqual(tree:getNumOfChildItems("root"), 5)
+        assertEqual(tree:getChildItemAt("root", 4), ui.commentItems["comment:4"])
+        owner.settings.showComments = false
+        ui:refreshWidgets(false, true)
+        assertTrue(not next(ui.itemToComment))
+        owner.ui, owner.placeableNodes = nil, nil
+        ui.sourceFilter = "all"
         owner.settings, owner.placeableGroups = nil, nil
         ui.selectedRuntimeKey, ui.selectedUniqueId = nil, nil
         owner.restoredRuntimeKey = nil
@@ -6507,6 +6546,12 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertTrue(not ui.groups and ui.groupWarning.code == "groupConflict", "Split Scenegraph parent accepted")
     owner.placeableGroups = {[4] = section, [5] = section}
     ui:refreshWidgets(false, true)
+    owner.settings.showComments = true
+    owner.placeableNodes = {{kind = "comment", key = "comment:1", before = 5, text = " between siblings ", group = section}}
+    ui:refreshWidgets(false, true)
+    assertEqual(ui.itemParents[tostring(ui.commentItems["comment:1"])], ui.groupItems[section.key],
+        "Comment between siblings became a Scenegraph child")
+    owner.settings.showComments, owner.placeableNodes = false, nil
     local parentItem = ui.parentNodeItems[tostring(preplacedParent)]
     assertEqual(ui.itemParents[tostring(parentItem)], ui.groupItems[section.key], "Scenegraph parent outside its group")
     assertTrue(parentItem ~= nil, "Preplaced Scenegraph parent was not added to the toolkit tree")

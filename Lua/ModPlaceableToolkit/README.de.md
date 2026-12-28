@@ -8,6 +8,7 @@ Das **ModPlaceableToolkit** erweitert das GIANTS Placeable Toolkit im **GIANTS E
 
 ## Funktionsumfang
 
+- **Kommentare** neben der Objektanzahl einblenden. Über [Gruppen… → Aktion → Reihenfolge](docs/user/UserInterface.md#placeables-und-kommentare-umsortieren) Placeables und Kommentare innerhalb eines Abschnitts oder zwischen Gruppen verschieben und die Änderungen vor dem Speichern prüfen.
 - [XML-Gruppen](docs/user/UserInterface.md#xml-gruppen) neben «Quellen» einschalten und markierte Abschnitte der `placeables.xml` im Baum auf- und zuklappen. Das Toolkit merkt sich die Einstellung pro Karte.
 - Über **Gruppen…** neben dem Quellenfilter oder **Erweitert → Gruppen bearbeiten** Abschnitte erstellen, umbenennen, teilen, begrenzen oder auflösen. In der vergrösserbaren Vorschau kannst Du Anfang und Ende direkt aus der Liste aller Quellen in XML-Reihenfolge übernehmen.
 - Basegame-, Map- und Mod-Placeables als temporäre Vorschauen laden und positionieren

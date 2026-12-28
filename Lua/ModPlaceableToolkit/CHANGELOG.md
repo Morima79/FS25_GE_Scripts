@@ -6,7 +6,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
-- **Changed:** Placeables and comments share an XML reader, ordering model and verified backup and write operations. The ordering controls are still pending.
+- **Added:** Show XML comments in the tree per map. Use Groups… → Order to move placeables and comments within or between sections and save the previewed changes with one backup.
+- **Fixed:** The group preview keeps the selected row visible when moving to the start or end.
 - **Fixed:** Duplicate IDs no longer assign two preview nodes to the first object during index refresh.
 - **Added:** Edit XML groups beside the source filter or under Advanced. Set range boundaries from the resizable preview. The dialog remembers its size and position per map and shows the XML index and object name without the technical ID. Preview membership changes across all sources before creating, renaming, splitting, resizing or dissolving a section.
 - **Changed:** Map writes check group boundaries before and after saving. Merging fences across sections requires confirmation and shows which fence and group will remain. Group edits require a byte-for-byte XML round trip.
@@ -44,7 +45,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
-- **Changed:** Placeables und Kommentare nutzen einen gemeinsamen XML-Lesepfad, ein Sortiermodell und einen geprüften Schreibweg mit Backup. Die Bedienelemente zum Sortieren folgen noch.
+- **Added:** XML-Kommentare pro Karte im Baum einblenden. Über Gruppen… → Reihenfolge Placeables und Kommentare innerhalb eines Abschnitts oder zwischen Gruppen verschieben und alle Vorschauänderungen mit einer Sicherung speichern.
+- **Fixed:** In der Gruppenvorschau bleibt die gewählte Zeile beim Verschieben an den Anfang oder ans Ende sichtbar.
 - **Fixed:** Bei doppelten IDs werden beim Aktualisieren der Vorschauen nicht mehr beide Knoten dem ersten Objekt zugeordnet.
 - **Added:** XML-Gruppen neben dem Quellenfilter oder unter «Erweitert» erstellen, umbenennen, teilen, neu begrenzen oder auflösen. Die vergrösserbare Änderungsvorschau zeigt alle Quellen und übernimmt Bereichsgrenzen aus der Liste. Der Dialog merkt sich Grösse und Position pro Karte und zeigt XML-Index und Objektname ohne technische ID.
 - **Changed:** Schreibvorgänge prüfen die Gruppengrenzen vor und nach dem Speichern. Beim Verbinden von Zäunen über Abschnittsgrenzen zeigt eine Rückfrage den verbleibenden Zaun und seine Gruppe. Gruppenänderungen erfordern eine bytegleich reproduzierbare XML-Datei.

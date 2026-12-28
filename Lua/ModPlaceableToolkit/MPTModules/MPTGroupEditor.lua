@@ -119,11 +119,155 @@ local function refreshTree(ui, draft, selected)
     if restore and ui.groupItems[restore] then ui.placeableList:setSelectedItem(ui.groupItems[restore]) end
 end
 
+-- UIList selects off-screen rows without scrolling. Use the same flat tree
+-- for both previews and keep native item handles out of the draft.
+local function previewList(rows, width)
+    local tree = UITree.new(rows, "", -1, -1, width, MPTDialog.px(243), BorderDirection.NONE, 0, 1)
+    local root = tree:getRootItem()
+    local list, items, indices = {tree = tree}, {}, {}
+    function list:clear()
+        indices = {}
+        for i = #items, 1, -1 do
+            tree:removeItem(items[i])
+            items[i] = nil
+        end
+    end
+    function list:append(label, changed)
+        local item = tree:appendItem(label, root)
+        indices[tostring(item)] = #items
+        items[#items + 1] = item
+        if changed then tree:setItemBackgroundColor(item, 0.8, 0.93, 0.99) end
+    end
+    function list:getSelectedItem()
+        return indices[tostring(tree:getSelectedItem())]
+    end
+    function list:setSelectedItem(index)
+        if not items[index + 1] then return end
+        tree:expandItem(root)
+        tree:setSelectedItem(items[index + 1])
+        if index == 0 then tree:scrollToTop()
+        elseif index == #items - 1 then tree:scrollToBottom() end
+    end
+    return list
+end
+
+-- Share the dialog's list and save button. Only the order draft knows how
+-- to move nodes. Widget indices are zero-based, choice values one-based.
+local function orderControls(owner, row, list, save, action, show, close, initialKey)
+    local px = MPTDialog.px
+    local targetRow = row(MPTLocalization.text("orderTo"))
+    local destination = UIChoice.new(targetRow, {}, 0, -1, -1, -1, px(27), BorderDirection.NONE, 0, 1)
+    local controls, draft, view, active, rendering, full = {}
+    local function current()
+        return view and view.rows[(list:getSelectedItem() or -1) + 1]
+    end
+    local function update()
+        if not active or rendering then return end
+        local selected = current()
+        local up, down = selected and selected.canMoveUp, selected and selected.canMoveDown
+        controls.first:setEnabled(up == true)
+        controls.up:setEnabled(up == true)
+        controls.down:setEnabled(down == true)
+        controls.last:setEnabled(down == true)
+        controls.section:setEnabled(selected ~= nil and destination:getValue() - 1 ~= selected.section)
+        controls.reset:setEnabled(view ~= nil and view.changed)
+        action:setEnabled(not view or not view.changed)
+        save:setEnabled(view ~= nil and view.changed)
+        full:setValue(selected and selected.text or "")
+        if selected then show(view.changed and MPTLocalization.text("orderPending") or MPTLocalization.text("orderHint")) end
+    end
+    local function sectionName(section)
+        local name = section.name ~= "" and section.name or MPTLocalization.text("groupFree")
+        return string.format("[%02d] %s", section.section, name)
+    end
+    local function render(result, key)
+        rendering, view = true, result
+        list:clear()
+        local focus = 0
+        for i, entry in ipairs(view.rows) do
+            local changed = entry.originalPosition ~= entry.position or entry.originalSection ~= entry.section
+            local label = entry.kind == "comment" and MPTPlaceableGroups.commentLabel(entry.text)
+                or M79Utils.getPlaceableDisplayName(owner.placeablesCache[entry.originalIndex + 1])
+            local section = sectionName(view.sections[entry.section])
+            if entry.originalSection ~= entry.section then
+                section = sectionName(view.sections[entry.originalSection]) .. " → " .. section
+            end
+            list:append(string.format("%s%03d → %03d    |    %s    |    %s",
+                changed and "*  " or "    ", entry.originalPosition, entry.position, label, section), changed)
+            if entry.key == key then focus = i - 1 end
+        end
+        if #view.rows > 0 then list:setSelectedItem(focus) end
+        rendering = false
+        update()
+    end
+    local function move(operation)
+        local selected = current()
+        if not selected and operation ~= "reset" then return end
+        local result, reason
+        if operation == "reset" then
+            result, reason = draft:reset()
+        else
+            result, reason = draft:move(selected.key, operation, destination:getValue() - 1)
+        end
+        if not result then return show(reason) end
+        render(result, selected and selected.key or initialKey)
+    end
+    local function add(line, operation, label, size)
+        controls[operation] = UIButton.new(line, label, function() move(operation) end, nil,
+            -1, -1, size or -1, px(27), BorderDirection.LEFT, px(4), size and 0 or 1)
+    end
+    add(targetRow, "section", MPTLocalization.text("orderMove"), px(135))
+    local line = row(MPTLocalization.text("orderPosition"))
+    add(line, "first", MPTLocalization.text("orderFirst"))
+    add(line, "up", MPTLocalization.text("orderUp"))
+    add(line, "down", MPTLocalization.text("orderDown"))
+    add(line, "last", MPTLocalization.text("orderLast"))
+    add(line, "reset", MPTLocalization.text("reset"))
+    full = UITextArea.new(row(MPTLocalization.text("xmlComment"), 60), "", TextAlignment.LEFT, true, true,
+        -1, -1, -1, px(58), BorderDirection.NONE, 0, 1)
+    list.tree:setOnItemSelectCallback(update)
+    destination:setOnChangeCallback(update)
+    local function configure(enabled)
+        active = enabled
+        if not active then return end
+        draft, view = nil, nil
+        list:clear()
+        local reason
+        draft, reason = MPTPlaceableGroups.beginEdit(owner, "order")
+        if draft then view, reason = draft:preview() end
+        if not view then update() return show(reason) end
+        local labels = {}
+        for i = 0, #view.sections do labels[i + 1] = sectionName(view.sections[i]) end
+        destination:setChoices(labels, 0)
+        render(view, initialKey)
+    end
+    local function commit()
+        if not view or not view.changed then return end
+        local selected = current()
+        local saved, result = draft:save()
+        if not saved then return show(result) end
+        close()
+        if result.reloadError then return owner:setUIError(tostring(result.reloadError)) end
+        owner.ui:refreshWidgets(false, true)
+        if selected then owner.ui:selectOrderedRow(selected.targetKey) end
+        owner:setUIStatus(MPTLocalization.text("orderSaved"))
+    end
+    return configure, commit
+end
+
 function MPTGroupEditor.open(owner)
     local draft, errorText = MPTPlaceableGroups.beginEdit(owner)
     if not draft then return owner:setUIError(tostring(errorText)) end
-    if draft.count == 0 then return owner:setUIError(MPTLocalization.text("groupEmpty")) end
     local ui = owner.ui
+    local comment = ui.itemToComment[tostring(ui.placeableList:getSelectedItem())]
+    local onlyComments = draft.count == 0
+    if onlyComments then
+        local found = false
+        for _, node in ipairs(owner.placeableNodes or {}) do
+            if node.kind == "comment" then found = true break end
+        end
+        if not found then return owner:setUIError(MPTLocalization.text("groupEmpty")) end
+    end
     local selected = ui.itemToGroup[tostring(ui.placeableList:getSelectedItem())]
     local objects, sections, ordinals = {}, {}, {}
     local focus, active = 0, nil
@@ -160,9 +304,10 @@ function MPTGroupEditor.open(owner)
         window:enableAutoMinSize(false)
     end
     UIPanel.new(frame, rows, -1, -1, panelWidth, panelHeight, BorderDirection.ALL, padding, 1)
-    local function row(label)
+    local parent = rows
+    local function row(label, height)
         local line = UIColumnLayoutSizer.new()
-        UIPanel.new(rows, line, -1, -1, width, px(29), BorderDirection.BOTTOM, px(4))
+        UIPanel.new(parent, line, -1, -1, width, px(height or 29), BorderDirection.BOTTOM, px(4))
         UILabel.new(line, label, false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, px(130), px(27))
         return line
     end
@@ -175,18 +320,26 @@ function MPTGroupEditor.open(owner)
         labels[2], labels[3] = MPTLocalization.text("groupRename"), MPTLocalization.text("groupSplit")
         labels[4], labels[5] = MPTLocalization.text("groupResize"), MPTLocalization.text("groupDissolve")
     end
-    local action = choice(MPTLocalization.text("groupAction"), labels, active and 1 or 0)
+    if onlyComments then labels, actions = {}, {} end
+    local orderIndex = #labels + 1
+    labels[orderIndex], actions[orderIndex] = MPTLocalization.text("orderMode"), "order"
+    local initial = (comment or onlyComments) and orderIndex - 1 or (active and 1 or 0)
+    local action = choice(MPTLocalization.text("groupAction"), labels, initial)
+    local groupRows, orderRows = UIRowLayoutSizer.new(), UIRowLayoutSizer.new()
+    local groupPanel = UIPanel.new(rows, groupRows, -1, -1, width, px(132))
+    local orderPanel = UIPanel.new(rows, orderRows, -1, -1, width, px(132))
+    parent = groupRows
     local target = choice(MPTLocalization.text("groupSection"), sections, (active or 1) - 1)
     local name = UITextArea.new(row(MPTLocalization.text("groupName")), "", TextAlignment.LEFT, false, false,
         -1, -1, -1, px(27), BorderDirection.NONE, 0, 1)
     local first = choice(MPTLocalization.text("groupFirst"), objects, focus)
     local last = choice(MPTLocalization.text("groupLast"), objects, focus)
-    UILabel.new(rows, MPTLocalization.text("groupColumns"), false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, width, px(23))
-    local list = UIList.new(rows, -1, -1, width, px(220), BorderDirection.NONE, 0, 1)
+    local list = previewList(rows, width)
     local status = UILabel.new(rows, "", true, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, width, px(48), BorderDirection.TOP, px(6))
     local buttons = UIColumnLayoutSizer.new()
     UIPanel.new(rows, buttons, -1, -1, width, -1)
-    local pending, save, closed, setFirst, setLast
+    local pending, save, closed, setFirst, setLast, previewButton
+    local ordering, configureOrder, commitOrder
     local function show(message)
         status:setText(MPTDialog.wrapText(tostring(message), 95))
         window:refresh()
@@ -200,9 +353,8 @@ function MPTGroupEditor.open(owner)
             local retained = resizing and draft.groups[i - 1] and groups[i - 1]
             local changed = old ~= new and not retained
             if retained then old = new end
-            local item = list:appendItem((changed and "*  " or "    ") .. object .. "    |    " .. old .. (changed and "  ->  " .. new or ""))
+            list:append((changed and "*  " or "    ") .. object .. "    |    " .. old .. (changed and "  ->  " .. new or ""), changed)
             if changed then
-                list:setItemBackgroundColor(item, 0.8, 0.93, 0.99)
                 count, start = count + 1, start or i - 1
             end
         end
@@ -213,6 +365,7 @@ function MPTGroupEditor.open(owner)
         return {actions[action:getValue()], ordinals[target:getValue()] or 0, first:getValue() - 1, last:getValue() - 1, name:getValue()}
     end
     local function invalidate()
+        if ordering then return end
         if pending then
             local selectedRow = list:getSelectedItem()
             render(nil)
@@ -224,6 +377,17 @@ function MPTGroupEditor.open(owner)
     end
     local function configure()
         local mode, ordinal = actions[action:getValue()], ordinals[target:getValue()] or 0
+        ordering = mode == "order"
+        pending = nil
+        groupPanel:setVisible(not ordering)
+        orderPanel:setVisible(ordering)
+        setFirst:setVisible(not ordering)
+        setLast:setVisible(not ordering)
+        previewButton:setVisible(not ordering)
+        list.tree:setItemText(list.tree:getRootItem(), ordering and MPTLocalization.text("orderColumns") or MPTLocalization.text("groupColumns"))
+        configureOrder(ordering)
+        if ordering then return end
+        render(nil)
         local range = section(draft, ordinal)
         local create, split, resize = mode == "create", mode == "split", mode == "resize"
         target:setEnabled(not create)
@@ -259,7 +423,7 @@ function MPTGroupEditor.open(owner)
     end
     setFirst = button(MPTLocalization.text("groupSetFirst"), function() useSelection(first) end)
     setLast = button(MPTLocalization.text("groupSetLast"), function() useSelection(last) end)
-    button(MPTLocalization.text("groupPreview"), function()
+    previewButton = button(MPTLocalization.text("groupPreview"), function()
         invalidate()
         local values = inputs()
         local result, reason = MPTGroupEditor.preview(draft, values[1], values[2], values[3], values[4], values[5])
@@ -270,6 +434,7 @@ function MPTGroupEditor.open(owner)
         show(MPTLocalization.text("groupChanges", "count", count, "total", draft.count))
     end)
     save = button(MPTLocalization.text("save"), function()
+        if ordering then return commitOrder() end
         if not pending then return end
         for i, value in ipairs(inputs()) do
             if pending.values[i] ~= value then return invalidate() end
@@ -282,7 +447,9 @@ function MPTGroupEditor.open(owner)
         owner:setUIStatus(MPTLocalization.text("groupSaved"))
     end)
     button(MPTLocalization.text("cancel"), close)
-    render(nil)
+    parent = orderRows
+    configureOrder, commitOrder = orderControls(owner, row, list, save, action, show, close,
+        comment and comment.key or ui.selectedRuntimeKey or ("placeable:" .. focus))
     configure()
     action:setOnChangeCallback(configure)
     target:setOnChangeCallback(configure)

@@ -98,6 +98,20 @@
         <e k="previewMismatch" v="Vorschau stimmt nicht überein"/>
         <e k="conflict" v="Konflikt: Ziel oder XML geändert"/>
         <e k="groupsInactive" v="Gruppen inaktiv"/>
+        <e k="xmlComments" v="Kommentare"/>
+        <e k="xmlComment" v="Kommentar"/>
+        <e k="orderMode" v="Reihenfolge"/>
+        <e k="orderColumns" v="Alle Quellen   ·   Position vorher → nachher   ·   Eintrag   ·   Abschnitt vorher → nachher"/>
+        <e k="orderTo" v="Zielabschnitt"/>
+        <e k="orderMove" v="Verschieben"/>
+        <e k="orderUp" v="↑ Nach oben"/>
+        <e k="orderDown" v="↓ Nach unten"/>
+        <e k="orderFirst" v="An den Anfang"/>
+        <e k="orderLast" v="Ans Ende"/>
+        <e k="orderHint" v="Zeile auswählen und verschieben. Die Vorschau zeigt alle Quellen und Kommentare."/>
+        <e k="orderPending" v="Speichern oder zurücksetzen, um die Aktion zu wechseln."/>
+        <e k="orderSaved" v="Reihenfolge gespeichert."/>
+        <e k="orderPosition" v="Position"/>
         <e k="xmlGroups" v="XML-Gruppen"/>
         <e k="editGroups" v="Gruppen bearbeiten"/>
         <e k="orderReload" v="Reihenfolge gespeichert. Die Vorschauen konnten nicht vollständig aufgebaut werden. Vor weiteren Änderungen neu laden."/>

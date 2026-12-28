@@ -1,10 +1,10 @@
 # T98 – Placeables und Kommentar-Knoten umsortieren
 
-**28.12.2026 · Lesepfad, Sortiermodell und Schreibweg im GE geprüft. Baumansicht, Dialog und FS25-Abnahme offen.** Der [Gruppeneditor aus T97](PlaceableGroupEditing.de.md) verändert Abschnittsgrenzen. T98 verschiebt im Entwurf jeweils ein vollständiges Placeable oder einen freien Kommentar innerhalb eines Abschnitts oder zwischen Gruppen. Die übrigen Objekte behalten ihre relative Reihenfolge und ihre Gruppenzugehörigkeit. Position, Rotation und Scenegraph-Hierarchie bleiben unverändert.
+**28.12.2026 · In GE 10.0.14 und FS25 1.26.0.0 abgenommen.** Der [Gruppeneditor aus T97](PlaceableGroupEditing.de.md) verändert Abschnittsgrenzen. T98 verschiebt im Entwurf jeweils ein vollständiges Placeable oder einen freien Kommentar innerhalb eines Abschnitts oder zwischen Gruppen. Die übrigen Objekte behalten ihre relative Reihenfolge und ihre Gruppenzugehörigkeit. Position, Rotation und Scenegraph-Hierarchie bleiben unverändert.
 
-## Vorgeschlagene Bedienung
+## Bedienung
 
-Im bestehenden Gruppendialog einen Modus «Reihenfolge» ergänzen. Die Vorschau bleibt die einzige Liste. Sie zeigt alle Quellen in XML-Reihenfolge mit Abschnitt und je nach Zeilentyp mit Placeable-Index und Name oder einer Kommentarvorschau. Ein ausgewähltes Placeable im Baum bestimmt die Startzeile. Bei einem Zaun ist das ganze Placeable die Einheit. Mehrfachauswahl, Unterelemente als eigene Zeilen und das Verschieben ganzer Gruppen sind für den ersten Schritt ausgeklammert.
+Der [Gruppendialog](../user/UserInterface.md#placeables-und-kommentare-umsortieren) bietet die Aktion «Reihenfolge». Die Vorschau bleibt die einzige Liste. Sie zeigt alle Quellen in XML-Reihenfolge mit bisheriger und neuer Zeilenposition, Objektname oder Kommentarvorschau und Abschnitt. Ein ausgewähltes Placeable im Baum bestimmt die Startzeile. Bei einem Zaun ist das ganze Placeable die Einheit. Mehrfachauswahl, Unterelemente als eigene Zeilen und das Verschieben ganzer Gruppen sind für den ersten Schritt ausgeklammert.
 
 | Bedienelement | Wirkung auf die markierte Zeile |
 |---|---|
@@ -31,7 +31,7 @@ Nach jedem Schritt die bewegte Zeile sichtbar und markiert halten. Geänderte Ze
 
 Als eigenständige Zeile zählt jeder normale XML-Kommentar direkt unter `<placeables>`. Das gilt auch vor dem ersten und nach dem letzten Objekt, bei mehreren Kommentaren hintereinander und auf Karten ohne Gruppen. Die bestehende Erkennung für `<!-- g:Name -->` und `<!-- g: -->` hat Vorrang. Diese Marken steuern den Abschnitt. Kommentare innerhalb eines Placeables reisen mit dessen XML-Block. Kommentare ausserhalb der Wurzel bleiben unberührt.
 
-**Objektbaum.** «Kommentare anzeigen» pro Karte unabhängig von «Gruppen anzeigen» anbieten, zunächst ausgeschaltet. Eine Zeile mit dem Präfix «Kommentar» und einer gekürzten einzeiligen Vorschau anzeigen. Der vollständige Text bleibt im Modell erhalten und ist bei Auswahl lesbar. Die Auswahl öffnet keine Objektdetails, erzeugt keinen Scenegraph-Knoten und erlaubt keine Placeable-Aktionen. Beim Ausblenden einer ausgewählten Kommentarzeile die Auswahl aufheben.
+**Objektbaum.** «Kommentare» ist pro Karte unabhängig von «XML-Gruppen» wählbar und zunächst ausgeschaltet. Eine Zeile mit dem Präfix «Kommentar» und einer gekürzten einzeiligen Vorschau anzeigen. Der vollständige Text bleibt im Modell erhalten und ist bei Auswahl lesbar. Die Auswahl öffnet keine Objektdetails, erzeugt keinen Scenegraph-Knoten und erlaubt keine Placeable-Aktionen. Beim Ausblenden einer ausgewählten Kommentarzeile die Auswahl aufheben.
 
 Kommentare haben keine Quelle. Bei eingeschalteter Anzeige bleiben sie auch unter einem Quellenfilter sichtbar, einschliesslich Abschnitten mit ausschliesslich Kommentaren. Bei ausgeblendeten Gruppen stehen sie auf der obersten Ebene. Die Zusammenfassung nach Scenegraph-Eltern kann die Reihenfolge im Baum verdecken. Kommentare bleiben auf Abschnittsebene und werden keinem Elternobjekt zugeschrieben. Für das Verschieben gilt die vollständige XML-Folge im Dialog.
 
@@ -118,6 +118,10 @@ Vier isolierte Kartenkopien mit insgesamt 388 Placeables. Pro Datei das letzte O
 
 In der geladenen Lernkarte den Zaun aus dem ersten in den zweiten gleichnamigen Abschnitt verschoben und im selben Entwurf den mehrzeiligen Kommentar an den Anfang eines anderen Abschnitts gesetzt. Die Datei entsprach der unabhängigen Byteprüfung. Die Auswahl wechselte von Index 0 auf 3 und blieb am Zaun. Eine zweite Kopie zeigte eine falsche Zuordnung bei doppelter ID. Nach Korrektur blieben die ausgewählten Brunnen ohne ID von 1 auf 4 und mit doppelter ID von 1 auf 0 anhand ihrer Position identifizierbar.
 
-## Nächste Schritte
+## Abschlussprüfung
 
-Die [Kommentar-Knoten](#kommentar-knoten) im Baum und den Modus «Reihenfolge» im bestehenden Gruppendialog anbinden. Die [Abnahme](ManualTestChecklist.md#t98--reihenfolge-und-gruppenwechsel) schliesst einen Spielvergleich ein, da sich die XML-Ladereihenfolge tatsächlich ändert.
+In der [GE-Abnahme](ManualTestChecklist.md#t98--reihenfolge-und-gruppenwechsel) blieb die Auswahl in UIList beim Sprung ans Ende ausserhalb des sichtbaren Bereichs. Beide Vorschauen verwenden deshalb einen flachen UITree mit gemeinsamer Zeilenzuordnung. Die Überschrift zählt nicht als Eintrag.
+
+Für den Spielvergleich dienten zwei Kopien der Lernkarte mit der ursprünglichen und der im GE umsortierten XML. FS25 speicherte den Zaun zunächst an Position 1, nach dem Umsortieren an Position 3 hinter den ersten beiden Brunnen. Beide Folgen blieben nach dem Neuladen stabil. Der Vergleich der vollständigen Elemente nach uniqueId ergab in allen vier Spielständen dieselben Daten. Wie bei T96 erhielt der Zaun in beiden Karrieren farmId 0, die vier Brunnen farmId 1. Beide Karten-XML blieben bytegleich zum jeweiligen Start.
+
+Ein temporäres Testskript betätigte das Tor per Animation und protokollierte beide Flügel. Beim ersten Start war das Tor teilweise offen. Die anfängliche Prüfung auf Rückkehr zur Startstellung meldete deshalb trotz vollständigem Schliessen einen Fehler. Die korrigierte Prüfung verglich die Endstellungen direkt. In beiden neu geladenen Karrieren öffneten die Flügel bis −1,5708 und +1,5708 Radiant und schlossen bis 0. Die Folge SEGMENT, GATE_4m, SEGMENT blieb erhalten. Im Spielprotokoll gab es keine Fehler und nur die Multiplayer-Hinweise zu den entpackten Testkarten.
