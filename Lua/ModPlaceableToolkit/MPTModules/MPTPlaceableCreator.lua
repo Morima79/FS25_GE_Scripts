@@ -579,7 +579,7 @@ local function appendPreplacedPlaceable(toolkit, uniqueId, boughtWithFarmlandOve
             end
             return true, currentState
         end,
-        write = function(currentState)
+        write = function(currentState, save)
             local xmlFile = XMLFile.load("mptAddPreplacedPlaceable", mapFilename)
             if xmlFile == nil then return false, MPTLocalization.message("reopenMap") end
             local key
@@ -591,7 +591,7 @@ local function appendPreplacedPlaceable(toolkit, uniqueId, boughtWithFarmlandOve
                     xmlFile:setBool(key .. "#boughtWithFarmlandOverwrite", true)
                 end
                 writeHusbandryFenceSegments(xmlFile, key, husbandryFenceSegments)
-                local saveResult = xmlFile:save()
+                local saveResult = save(xmlFile)
                 if saveResult == false then error(MPTLocalization.message("saveFalse")) end
             end)
             xmlFile:delete()
@@ -667,7 +667,7 @@ local function appendModPlaceable(toolkit, selected)
         revalidate = function(beforeState)
             return revalidateAppendState(mapFilename, beforeState)
         end,
-        write = function(currentState)
+        write = function(currentState, save)
             local identity = table.concat({selected.gameFilename, position, rotation, tostring(#currentState.snapshot)}, "|")
             local uniqueId = Utils.getUniqueId(identity, currentState.existingUniqueIds, "placeable")
             local key = string.format("placeables.placeable(%d)", #currentState.snapshot)
@@ -691,7 +691,7 @@ local function appendModPlaceable(toolkit, selected)
                     xmlFile:setString(segmentKey .. "#end", fenceEnd)
                 end
                 writeHusbandryFenceSegments(xmlFile, key, selected.husbandryFenceSegments)
-                local saveResult = xmlFile:save()
+                local saveResult = save(xmlFile)
                 if saveResult == false then error(MPTLocalization.message("saveFalse")) end
             end)
             xmlFile:delete()

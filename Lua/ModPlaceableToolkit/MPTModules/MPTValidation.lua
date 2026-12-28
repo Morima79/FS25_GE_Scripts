@@ -184,29 +184,18 @@ function MPTValidation.formatPreplacedSynchronizationSummary(result)
 end
 
 local function scanDependencies(toolkit, result)
-    local modDescFilename = toolkit.settings.modDescFilename
-    if isBlank(modDescFilename) or not fileExists(modDescFilename) then return end
-    local xmlFile = XMLFile.load("mptValidationModDesc", modDescFilename)
-    if xmlFile == nil then return end
-
-    local required = {}
-    local ownModName = M79Utils.dirname(M79Utils.normalizeSlashes(modDescFilename)):match("([^/]+)$")
-    for _, entry in ipairs(toolkit.placeablesCache or {}) do
-        if entry.sourceType == "mod" and not isBlank(entry.modName) and entry.modName ~= ownModName then required[entry.modName] = true end
+    local filename = toolkit.settings.placeablesConfigFilename
+    if isBlank(filename) or not fileExists(filename) then return end
+    local modDescFilename = MPTDependencies.owner(filename, toolkit.settings.modDescFilename)
+    if not modDescFilename then
+        addIssue(result, "warning", "MAP_CONFIG_MISMATCH", MPTLocalization.message("foreignMapConfig"))
+        return
     end
-    local placeablesFilename = toolkit.settings.placeablesConfigFilename
-    if not isBlank(placeablesFilename) then
-        local vehiclesFilename = M79Utils.normalizeSlashes(M79Utils.dirname(placeablesFilename) .. "/vehicles.xml")
-        if fileExists(vehiclesFilename) then
-            local vehiclesFile = XMLFile.load("mptValidationVehicles", vehiclesFilename)
-            if vehiclesFile ~= nil then
-                for _, key in vehiclesFile:iterator("vehicles.vehicle") do
-                    local modName = vehiclesFile:getString(key .. "#modName")
-                    if not isBlank(modName) and modName ~= ownModName then required[modName] = true end
-                end
-                vehiclesFile:delete()
-            end
-        end
+    local required = MPTDependencies.collect(filename, modDescFilename)
+    local xmlFile = required and XMLFile.load("mptValidationModDesc", modDescFilename)
+    if not xmlFile then
+        addIssue(result, "error", "DEPENDENCY_READ", MPTLocalization.message("dependencyVerification"))
+        return
     end
     local existing = {}
     local dependencyRoot = xmlFile:hasProperty("modDesc.dependencies") and "modDesc.dependencies" or "dependencies"

@@ -59,8 +59,8 @@ function MPTPlaceableDeleter.execute(toolkit, plan, deferDependencies)
             return MPTXmlTransaction.openVerifiedXml(plan.filename, currentPlan.sourceSnapshot,
                 MPTLocalization.message("afterBackup"))
         end,
-        write = function(xmlFile)
-            return MPTXmlTransaction.writeVerifiedXml(xmlFile, function()
+        write = function(xmlFile, save)
+            return MPTXmlTransaction.writeVerifiedXml(xmlFile, save, function()
                 xmlFile:removeProperty(plan.targetEntry.key)
                 return plan.targetEntry.index
             end)
@@ -99,18 +99,31 @@ function MPTPlaceableDeleter.execute(toolkit, plan, deferDependencies)
 end
 
 function MPTPlaceableDeleter.finishDependencies(toolkit, plan, result)
-    if not isBlank(plan.targetEntry.modName) then
+    local name = MPTDependencies.modName(plan.targetEntry.modName, plan.targetEntry.filename)
+    if not isBlank(name) then
         result.dependencySummary, result.dependencyError = MPTXmlTransaction.updateDependencies(
-            toolkit, {[plan.targetEntry.modName] = true})
+            toolkit, {[name] = true})
     end
 end
 
-function MPTPlaceableDeleter.deletePreplacedSceneNode(entry)
-    if entry == nil or not entry.isPreplaced then return true, nil end
+function MPTPlaceableDeleter.checkSceneNode(entry)
+    if not entry.isPreplaced then return true end
     local node = entry.sceneNode
     if node == nil or node == 0 or not entityExists(node) then
         return false, MPTLocalization.message("selectionMissingNode")
     end
+    if isBlank(entry.uniqueId) or getUserAttribute(node, "onCreate") ~= "Placeable.onCreate"
+        or getUserAttribute(node, "uniqueId") ~= entry.uniqueId then
+        return false, MPTLocalization.message("preplacedChanged")
+    end
+    return true
+end
+
+function MPTPlaceableDeleter.deletePreplacedSceneNode(entry)
+    if not entry.isPreplaced then return true end
+    local valid, reason = MPTPlaceableDeleter.checkSceneNode(entry)
+    if not valid then return false, reason end
+    local node = entry.sceneNode
     local ok, deleteError = pcall(delete, node)
     if not ok then return false, tostring(deleteError) end
     if entityExists(node) then return false, MPTLocalization.message("nodeRemains") end

@@ -194,23 +194,6 @@ local function requireEdit(condition, reason)
     if not condition then error(reason, 0) end
 end
 
--- GE caches checksums by path and second argument, even after a write.
--- Use a fresh comparison key for each pair, never copy read-only attributes.
-local serial = 0
-local function nextKey()
-    serial = serial + 1
-    return "mpt_groups_" .. getDate("%Y%m%d_%H%M%S") .. "_" .. serial .. "_"
-        .. tostring(getTimeSec()):gsub("%D", "") .. "_" .. tostring(math.random(100000, 999999))
-end
-
-local function fingerprint(path, key)
-    requireEdit(type(getFileMD5) == "function" and fileExists(path), MPTLocalization.message("groupReadOnly"))
-    local value = getFileMD5(path, key)
-    requireEdit(type(value) == "string" and #value == 32 and value:match("^%x+$")
-        and not value:match("^0+$"), MPTLocalization.message("groupReadOnly"))
-    return value
-end
-
 local function inspect(path)
     local tx = MPTXmlTransaction
     local id, err = tx.openPlaceablesXml(path, "mptGroupEdit")
@@ -228,27 +211,9 @@ local function inspect(path)
     return doc
 end
 
-local function withStage(text, callback)
-    local path = M79Utils.joinPath(getAppDataPath(), nextKey() .. ".xml")
-    requireEdit(not fileExists(path) and type(deleteFile) == "function", MPTLocalization.message("groupReadOnly"))
-    local out = io.open(path, "w")
-    requireEdit(out, MPTLocalization.message("groupReadOnly"))
-    local written, reason = pcall(function() out:write(text) end)
-    local closed = pcall(function() out:close() end)
-    local ok, value, detail = pcall(function()
-        if not written then error(reason, 0) end
-        requireEdit(closed, MPTLocalization.message("groupReadOnly"))
-        return callback(path)
-    end)
-    if fileExists(path) then deleteFile(path) end
-    if not ok then error(value, 0) end
-    return value, detail
-end
-
 local function matches(path, text)
-    return withStage(text, function(reference)
-        local key = nextKey()
-        return fingerprint(path, key) == fingerprint(reference, key)
+    return MPTFileOperations.withStage(text, function(reference)
+        return MPTFileOperations.sameContents(path, reference)
     end)
 end
 
@@ -362,7 +327,7 @@ local function commit(toolkit, file, base, candidate, plan)
     end
     unchanged()
     if candidate == base.xml then return true, {unchanged = true} end
-    return withStage(candidate, function(stage)
+    return MPTFileOperations.withStage(candidate, function(stage)
         local tx = MPTXmlTransaction
         local function verify(path)
             local after = inspect(path)
@@ -400,8 +365,7 @@ local function commit(toolkit, file, base, candidate, plan)
                 -- A different file could be a concurrent edit or a partial copy.
                 -- Never overwrite unknown bytes. Keep the backup for recovery.
                 requireEdit(matches(file, candidate) and matches(backup, base.xml), MPTLocalization.message("groupUnknown"))
-                local restored, err = tx.restoreBackup(backup, file)
-                if not restored then error(err, 0) end
+                requireEdit(MPTFileOperations.copyVerified(backup, file, true), MPTLocalization.message("copyFalse"))
                 requireEdit(matches(file, base.xml), MPTLocalization.message("groupMismatch"))
                 return MPTLocalization.message("originalRestored", "reason", reason)
             end

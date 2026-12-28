@@ -41,6 +41,27 @@ local function archiveChoices(root)
     return choices
 end
 
+-- GE has no atomic rename. Reserve the absent destination with a short,
+-- unique marker using no-overwrite mode before copying the staged archive.
+-- A failed final copy can then be cleaned up without claiming an older ZIP.
+function MPTModArchive.copyNew(source, target, validPaths)
+    local files = MPTFileOperations
+    local stage = target .. "." .. files.newSuffix() .. ".tmp"
+    if fileExists(target) or fileExists(stage) then return false end
+    local ok, installed = pcall(function()
+        if not files.copyVerified(source, stage, false) then return false end
+        return files.withStage(files.newSuffix(), function(marker)
+            if not validPaths() or fileExists(target) then return false end
+            if not files.copyVerified(marker, target, false) then return false end
+            if files.copyVerified(stage, target, true) then return true end
+            if fileExists(target) then deleteFile(target) end
+            return false
+        end)
+    end)
+    if fileExists(stage) then deleteFile(stage) end
+    return ok and installed == true
+end
+
 function MPTModArchive.import(toolkit, filename, resolveModDefinition, addModXml, reportCreatorError)
     local function fail(message)
         reportCreatorError(toolkit, MPTLocalization.text("addModFailed"), message)
@@ -83,7 +104,12 @@ function MPTModArchive.import(toolkit, filename, resolveModDefinition, addModXml
             end
         end
         local installed = M79Utils.joinPath(root, choice.relative)
-        local verified = MPTFileOperations.copyVerified(source, target, previous ~= nil, sourceHash, sourceSuffix)
+        local verified
+        if previous then
+            verified = MPTFileOperations.copyVerified(source, target, true, sourceHash, sourceSuffix)
+        else
+            verified = MPTModArchive.copyNew(source, target, validPaths)
+        end
         -- An already mounted archive can keep its old directory in GE even
         -- after the physical copy succeeds. Keep the rollback until resolution.
         local definition
@@ -97,7 +123,7 @@ function MPTModArchive.import(toolkit, filename, resolveModDefinition, addModXml
                     return fail(MPTLocalization.message("zipRestore", "path", backup))
                 end
                 deleteFile(backup)
-            elseif verified then
+            elseif verified and MPTFileOperations.sameContents(source, target) then
                 deleteFile(target)
             end
             if verified and previous then return fail(MPTLocalization.message("zipMounted", "path", target)) end

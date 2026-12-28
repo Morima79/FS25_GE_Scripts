@@ -230,7 +230,6 @@
         <e k="preplacedIdChanged" v="Preplaced Scenegraph uniqueId changed after validation"/>
         <e k="preplacedAttributes" v="Preplaced Scenegraph user attributes could not be read"/>
         <e k="preplacedChanged" v="Preplaced Scenegraph object changed after validation"/>
-        <e k="preplacedRemains" v="Preplaced Scenegraph object still exists after deletion"/>
         <e k="preplacedIdMissing" v="Preplaced XML entry has no uniqueId"/>
         <e k="pendingDraft" v="Resolve the pending detail draft first"/>
         <e k="preplacedFlagChanged" v="Validated XML entry is no longer marked as preplaced"/>
@@ -398,6 +397,10 @@
         <e k="foreignPreview" v="Foreign gate was inserted, but its preview could not be loaded: %{reason}s" tag="format"/>
         <e k="gateSelection" v="Gate was inserted, but gate_%{index}s could not be selected in the rebuilt preview" tag="format"/>
         <e k="dependenciesAdded" v="; dependencies added: %{count}d" tag="format"/>
+        <e k="unsafeRecovery" v="Unsafe to restore. Check backup at %{path}s" tag="format"/>
+        <e k="foreignMapConfig" v="Cannot match placeables.xml to modDesc.xml. Dependency update cancelled."/>
+        <e k="settingsInvalid" v="Could not verify the file or map profile."/>
+        <e k="settingsFailure" v="Failed to save settings. %{reason}s" tag="format"/>
         <e k="dependencyVerification" v="Could not verify modDesc.xml"/>
         <e k="dependencyPartial" v="XML saved, dependency update failed. %{reason}s" tag="format"/>
         <e k="dependencyError" v="; dependency update failed: %{reason}s" tag="format"/>

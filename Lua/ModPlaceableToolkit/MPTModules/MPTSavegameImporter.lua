@@ -218,7 +218,7 @@ function MPTSavegameImporter.execute(toolkit, plan)
             if files == nil then return false, err end
             return true, files
         end,
-        write = function(files)
+        write = function(files, save)
             local sourceId, targetId = files.sourceId, files.targetId
             local ok, writeError = pcall(function()
                 for offset, entry in ipairs(files.plan.missingEntries) do
@@ -231,7 +231,7 @@ function MPTSavegameImporter.execute(toolkit, plan)
                         getImportXmlOptions(entry)
                     )
                 end
-                local saveResult = saveXMLFile(targetId)
+                local saveResult = save(targetId)
                 if saveResult == false then error(MPTLocalization.message("saveMapXml")) end
             end)
             MPTXmlTransaction.closeXml(sourceId)

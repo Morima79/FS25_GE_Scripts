@@ -269,7 +269,7 @@ function MPTXmlTransaction.executeFenceEdit(toolkit, plan, root, edit, verify, c
         -- Pass the verified handle directly to write. A conflict here must never
         -- trigger rollback over an external edit made during backup.
         revalidate = function() return openFenceEdit(plan, changedMessage) end,
-        write = function(targetId)
+        write = function(targetId, save)
             local ok, result = pcall(function()
                 local gateIndex, foreignRoot = rebuildFenceSegments(targetId, root, plan.segmentCount, function(staged)
                     return edit(plan, staged, targetId)
@@ -283,7 +283,7 @@ function MPTXmlTransaction.executeFenceEdit(toolkit, plan, root, edit, verify, c
                 elseif gateIndex ~= nil then
                     gateIndex = order.newIndexByOld[gateIndex]
                 end
-                if saveXMLFile(targetId) == false then error(MPTLocalization.message("saveMapXml")) end
+                if save(targetId) == false then error(MPTLocalization.message("saveMapXml")) end
                 return {order = order, foreignOrder = foreignOrder, gateSegmentIndex = gateIndex}
             end)
             MPTXmlTransaction.closeXml(targetId)
@@ -408,10 +408,10 @@ function MPTXmlTransaction.openVerifiedXml(filename, expected, changedMessage)
     return true, xmlFile
 end
 
-function MPTXmlTransaction.writeVerifiedXml(xmlFile, edit)
+function MPTXmlTransaction.writeVerifiedXml(xmlFile, save, edit)
     local ok, result = pcall(function()
         local value = edit()
-        if xmlFile:save() == false then error(MPTLocalization.message("saveFalse")) end
+        if save(xmlFile) == false then error(MPTLocalization.message("saveFalse")) end
         return value
     end)
     xmlFile:delete()
@@ -459,8 +459,8 @@ function MPTXmlTransaction.convertToPreplaced(toolkit, filename, entry, uniqueId
             return MPTXmlTransaction.openVerifiedXml(filename, beforeState.snapshot,
                 MPTLocalization.message("objectsBackup"))
         end,
-        write = function(xmlFile)
-            return MPTXmlTransaction.writeVerifiedXml(xmlFile, function()
+        write = function(xmlFile, save)
+            return MPTXmlTransaction.writeVerifiedXml(xmlFile, save, function()
                 local key = targetKey
                 for _, attributePath in ipairs({"#modName", "#filename", "#position", "#rotation"}) do
                     local path = key .. attributePath
@@ -514,6 +514,8 @@ function MPTXmlTransaction.snapshotsMatch(expected, actual)
     return true
 end
 
+-- Late scene recovery can only undo the last toolkit write to this file.
+local lastWrite = {}
 function MPTXmlTransaction.restoreBackup(backupFilename, targetFilename)
     if isBlank(backupFilename) or not fileExists(backupFilename) then
         return false, MPTLocalization.message("backupMissing", "path", backupFilename)
@@ -521,8 +523,10 @@ function MPTXmlTransaction.restoreBackup(backupFilename, targetFilename)
     if type(copyFile) ~= "function" then
         return false, MPTLocalization.message("noCopyApi")
     end
-    if not MPTFileOperations.copyVerified(backupFilename, targetFilename, true) then
-        return false, MPTLocalization.message("copyFalse")
+    local guard = lastWrite[targetFilename]
+    lastWrite[targetFilename] = nil
+    if not guard or not guard.restore(targetFilename, backupFilename) then
+        return false, MPTLocalization.message("unsafeRecovery", "path", backupFilename)
     end
     return true, nil
 end
@@ -587,6 +591,12 @@ function MPTXmlTransaction.execute(toolkit, spec)
     if boundaries and not MPTPlaceableGroups.matchesBoundaries(boundaries, spec.filename) then
         return false, MPTLocalization.message("groupStale")
     end
+    local guard
+    if not spec.recover then
+        local reason
+        guard, reason = MPTFileOperations.prepareWrite(spec.filename, backupFilename)
+        if not guard then return false, reason end
+    end
     local currentState = beforeState
     if spec.revalidate ~= nil then
         local revalidateOk, revalidateResult = callStage(spec.revalidate, beforeState, backupFilename)
@@ -608,7 +618,8 @@ function MPTXmlTransaction.execute(toolkit, spec)
         return MPTXmlTransaction.rollback(backupFilename, spec.filename, message)
     end
 
-    local writeOk, writeResult = callStage(spec.write, currentState)
+    lastWrite[spec.filename] = guard
+    local writeOk, writeResult = callStage(spec.write, currentState, guard and guard.save)
     if not writeOk then
         return recover(MPTLocalization.message("writeFailed", "reason", writeResult))
     end
@@ -851,8 +862,8 @@ function MPTXmlTransaction.savePreplacedMetadata(toolkit, filename, entry, value
             return MPTXmlTransaction.openVerifiedXml(filename, beforeState.state.snapshot,
                 MPTLocalization.message("placedBackup"))
         end,
-        write = function(xmlFile)
-            return MPTXmlTransaction.writeVerifiedXml(xmlFile, function()
+        write = function(xmlFile, save)
+            return MPTXmlTransaction.writeVerifiedXml(xmlFile, save, function()
                 MPTPlaceableMetadata.writeXml(xmlFile, current.entry.key, values)
                 return current.entry.key
             end)
@@ -928,8 +939,8 @@ function MPTXmlTransaction.addMissingUniqueIds(toolkit, filename, entries)
         filename = filename,
         preflight = function() return verifyEntries("mptVerifyMissingUniqueIdsBefore", false) end,
         revalidate = function() return verifyEntries("mptVerifyMissingUniqueIdsAfterBackup", false, true) end,
-        write = function(xmlFile)
-            return MPTXmlTransaction.writeVerifiedXml(xmlFile, function()
+        write = function(xmlFile, save)
+            return MPTXmlTransaction.writeVerifiedXml(xmlFile, save, function()
                 local existingUniqueIds = {}
                 for _, key in xmlFile:iterator("placeables.placeable") do
                     local uniqueId = xmlFile:getString(key .. "#uniqueId")
@@ -1000,8 +1011,8 @@ function MPTXmlTransaction.appendPreplacedEntries(toolkit, filename, entries)
             return MPTXmlTransaction.openVerifiedXml(filename, beforeState.snapshot,
                 MPTLocalization.message("changedDuringBackup"))
         end,
-        write = function(xmlFile)
-            return MPTXmlTransaction.writeVerifiedXml(xmlFile, function()
+        write = function(xmlFile, save)
+            return MPTXmlTransaction.writeVerifiedXml(xmlFile, save, function()
                 for offset, request in ipairs(requests) do
                     local key = string.format("placeables.placeable(%d)", beforeCount + offset - 1)
                     xmlFile:setBool(key .. "#isPreplaced", true)
@@ -1506,7 +1517,7 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
         revalidate = function()
             return verifyCurrentXml("mptVerifyXmlTransactionAfterBackup", true)
         end,
-        write = function(xmlFile)
+        write = function(xmlFile, save)
             local ok, writeResult = pcall(function()
                 local placeablesOk, placeableResult = MPTXmlTransaction.applyPlaceableChanges(xmlFile, placeableChanges)
                 if not placeablesOk then error(placeableResult) end
@@ -1534,7 +1545,7 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                     or fencePointCount > 0 or fenceSegmentCount > 0 or removedFenceSegmentCount > 0
                     or normalizedEntryCount > 0 or #merges > 0
                 if hasChanges or not options.skipUnchangedWrite then
-                    local saveResult = xmlFile:save()
+                    local saveResult = save(xmlFile)
                     if saveResult == false then error(MPTLocalization.message("saveFalse")) end
                 end
                 return {

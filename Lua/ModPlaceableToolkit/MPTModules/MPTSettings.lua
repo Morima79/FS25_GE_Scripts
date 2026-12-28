@@ -393,22 +393,7 @@ function ModPlaceableToolkit:autoDetectPlaceablesConfigFilename()
     return true
 end
 
-function ModPlaceableToolkit:saveSettings()
-    local existingXml = XMLFile.loadIfExists("placeableToolkitSettingsMerge", ModPlaceableToolkit.SETTINGS_PATH)
-    if existingXml ~= nil then
-        -- Separate GE instances keep their own in-memory map profile. Reload
-        -- the shared file immediately before writing so saving one map does
-        -- not discard a profile that another instance wrote meanwhile.
-        self.mapSettingsProfiles = readMapSettingsProfiles(existingXml)
-        existingXml:delete()
-    end
-    self:updateCurrentMapSettingsProfile()
-
-    local xmlFile = XMLFile.create("placeableToolkitSettings", ModPlaceableToolkit.SETTINGS_PATH, "settings")
-    if xmlFile == nil then
-        return
-    end
-
+local function writeProfiles(self, xmlFile)
     xmlFile:setInt("settings.maps#version", ModPlaceableToolkit.MAP_SETTINGS_VERSION)
     table.sort(self.mapSettingsProfiles, function(left, right)
         local leftKey = string.lower(tostring(left.mapId or "") .. "\n" .. tostring(left.sceneFilename or ""))
@@ -424,8 +409,66 @@ function ModPlaceableToolkit:saveSettings()
         end
     end
 
-    xmlFile:save()
-    xmlFile:delete()
+    return saveXMLFileToMemory(xmlFile.handle)
+end
+
+local function saveProfiles(self)
+    local path = ModPlaceableToolkit.SETTINGS_PATH
+    local files = MPTFileOperations
+    local exists = fileExists(path)
+    local key = files.newSuffix()
+    local original = exists and files.hash(path, key)
+    if exists then
+        local existing = XMLFile.load("placeableToolkitSettingsMerge", path)
+        if not existing then return false end
+        local ok, profiles = pcall(function()
+            if existing:getRootName() == "settings" then return readMapSettingsProfiles(existing) end
+        end)
+        existing:delete()
+        if not ok or not profiles or not original then return false end
+        self.mapSettingsProfiles = profiles
+    end
+    if not self:updateCurrentMapSettingsProfile() then return false end
+    local xml = XMLFile.create("placeableToolkitSettings", path, "settings")
+    if not xml then return false end
+    local ok, text = pcall(writeProfiles, self, xml)
+    xml:delete()
+    if not ok or type(text) ~= "string" or text == "" then return false end
+
+    return files.withStage(text, function(stage)
+        local check = XMLFile.load("mptCheckSettings", stage)
+        if not check then return false end
+        local valid = check:getInt("settings.maps#version") == ModPlaceableToolkit.MAP_SETTINGS_VERSION
+            and check:getNumOfElements("settings.maps.map") == #self.mapSettingsProfiles
+        check:delete()
+        if not valid then return false end
+        local backup = path .. "." .. key .. ".tmp"
+        if exists then
+            if fileExists(backup) or not files.copyVerified(path, backup, false) then return false end
+            if files.hash(backup, key) ~= original or not files.sameContents(path, backup) then
+                deleteFile(backup)
+                return false, MPTLocalization.message("changedDuringBackup")
+            end
+        elseif fileExists(path) then
+            return false, MPTLocalization.message("changedDuringBackup")
+        end
+        if not files.copyVerified(stage, path, exists) then
+            if exists then return false, MPTLocalization.message("unsafeRecovery", "path", backup) end
+            return false
+        end
+        if exists then deleteFile(backup) end
+        return true
+    end)
+end
+
+function ModPlaceableToolkit:saveSettings()
+    local ok, saved, reason = pcall(saveProfiles, self)
+    if ok and saved then return true end
+    local message = MPTLocalization.text("settingsFailure", "reason",
+        tostring(not ok and saved or reason or MPTLocalization.message("settingsInvalid")))
+    printWarning("[MPT] " .. message)
+    if self.ui then self:setUIError(message) end
+    return false, message
 end
 
 function ModPlaceableToolkit:resetWindowGeometry()

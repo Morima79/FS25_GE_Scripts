@@ -230,7 +230,6 @@
         <e k="preplacedIdChanged" v="Die uniqueId im Scenegraph hat sich seit der Prüfung geändert."/>
         <e k="preplacedAttributes" v="Benutzerattribute des vorplatzierten Scenegraph-Objekts nicht lesbar"/>
         <e k="preplacedChanged" v="Vorplatziertes Scenegraph-Objekt seit der Prüfung geändert"/>
-        <e k="preplacedRemains" v="Vorplatziertes Scenegraph-Objekt nach dem Löschen noch vorhanden"/>
         <e k="preplacedIdMissing" v="Vorplatzierter XML-Eintrag ohne uniqueId"/>
         <e k="pendingDraft" v="Schliesse zuerst den offenen Detailentwurf ab."/>
         <e k="preplacedFlagChanged" v="Geprüfter XML-Eintrag nicht mehr als vorplatziert markiert"/>
@@ -398,6 +397,10 @@
         <e k="foreignPreview" v="Fremdes Tor eingefügt. Laden der Vorschau fehlgeschlagen: %{reason}s" tag="format"/>
         <e k="gateSelection" v="Tor eingefügt. gate_%{index}s konnte in der neuen Vorschau nicht ausgewählt werden." tag="format"/>
         <e k="dependenciesAdded" v=". Hinzugefügte Abhängigkeiten: %{count}d" tag="format"/>
+        <e k="unsafeRecovery" v="Wiederherstellung nicht sicher. Sicherung prüfen unter %{path}s" tag="format"/>
+        <e k="foreignMapConfig" v="Die gewählte placeables.xml gehört nicht eindeutig zur modDesc.xml. Abgleich abgebrochen."/>
+        <e k="settingsInvalid" v="Datei oder Kartenprofil konnte nicht geprüft werden."/>
+        <e k="settingsFailure" v="Einstellungen konnten nicht gespeichert werden. %{reason}s" tag="format"/>
         <e k="dependencyVerification" v="modDesc.xml konnte nicht geprüft werden"/>
         <e k="dependencyPartial" v="XML gespeichert, Aktualisierung der Abhängigkeiten fehlgeschlagen. %{reason}s" tag="format"/>
         <e k="dependencyError" v=". Aktualisierung der Abhängigkeiten fehlgeschlagen: %{reason}s" tag="format"/>

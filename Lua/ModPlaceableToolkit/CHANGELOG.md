@@ -6,6 +6,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** Check map ownership and scene identity, preserve external XML edits, detect embedded mod references and verify staged ZIP and settings writes. Split preview loading and fence drawing into modules.
+
 - **Changed:** Reuse independent copies of resolved definitions within each preview load. Separate settings, archive handling, XML dependencies and fence definitions.
 
 - **Changed:** Scan fence and gate resources together, reset definitions after archive changes and respect explicit mod roots.
@@ -56,6 +58,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 - **Changed:** New fence previews store section keys only on section roots, expected scale only on gates and local transform references only on embedded husbandry fences. Existing previews remain usable until rebuilt.
 
 ### Deutsch
+
+- **Behoben:** Kartenzuordnung und Knotenidentität werden geprüft. Externe XML-Änderungen bleiben erhalten. Eingebettete Modpfade werden erkannt, ZIPs und Einstellungen vor dem Kopieren geprüft. Vorschau und Zaunzeichnung nutzen eigene Module.
 
 - **Geändert:** Jeder Vorschau-Ladevorgang nutzt eigene Kopien bereits aufgelöster Definitionen. Einstellungen, ZIP-Import, XML-Abhängigkeiten und Zaundefinitionen sind in getrennten Modulen gebündelt.
 

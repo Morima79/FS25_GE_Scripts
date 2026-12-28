@@ -63,6 +63,8 @@ Dialog- und Fenstergeometrie werden kompakt als Attribute der jeweiligen Profile
 | `MPTDependencies` | Abgleich und Prüfung der modDesc.xml mit eigener Sicherungsreihe |
 | `MPTFenceDefinition` | Segmentdaten und Zuordnung zu I3D-Knoten |
 | `MPTPathResolver` | Quellen-, Parent-, I3D- und Icon-Auflösung |
+| `MPTPreviewLoad` | Gemeinsamer Ablauf für sofortiges und schrittweises Laden |
+| `MPTFenceDrawing` | Zaunlinien, überlappende Abschnitte und Zeichenereignisse |
 | `MPTPreviewManager` | temporäre Root-Struktur, Preview-Indizes und Lifecycle |
 | `MPTFencePreview`, `MPTFenceSegmentEditor` | Zaunmodell, Geometrie und Segmentaktionen |
 | `MPTFenceCatalog`, `MPTFenceGateEditor` | Gemeinsamer Suchlauf für Zäune und Tore, Gate-Einfügen |
@@ -176,15 +178,21 @@ Schreibende Änderungen an der `placeables.xml` verwenden `MPTXmlTransaction.exe
 4. **Write:** Änderung anwenden und XML speichern.
 5. **Verify:** Datei neu lesen und erwartete Änderungen sowie unveränderte Daten prüfen.
 
-Ein automatischer Rollback aus dem Backup erfolgt nur, wenn **Write** oder **Verify** fehlschlägt. Fehler vor dem Schreibzugriff verändern die Quelldatei nicht. Anschliessend werden Cache, Preview, Tree und Auswahl gezielt aktualisiert.
+Die Wiederherstellung nach einem Schreib-, Prüf- oder Szenenfehler setzt voraus, dass die Sicherung unverändert ist und das Ziel noch dem erwarteten Schreibstand entspricht. Bei fremden Änderungen bleibt die Datei unangetastet. Die Fehlermeldung nennt das Backup. Fehler vor dem Schreibzugriff verändern die Quelldatei nicht. Anschliessend werden Cache, Preview, Tree und Auswahl gezielt aktualisiert.
 
 Toolkit-Einstellungen und der Dependency-Abgleich der `modDesc.xml` verwenden eigene verifizierte Speicherpfade und sind nicht Teil der `placeables.xml`-Transaktion.
 
 `Save Selected Changes` und `Save All Changes` schreiben normale Placeable-Transforms, editierbare Metadaten und zulässige Fencepoint-Änderungen. Bei echten Preplaced-Einträgen werden keine `position`- oder `rotation`-Attribute erzeugt. Unbekannte Attribute und Subelemente bleiben erhalten.
 
+Der Abgleich sucht die nächstgelegene `modDesc.xml` oberhalb der gewählten `placeables.xml`. Weicht sie vom Kartenprofil ab, unterbleibt der Schreibzugriff. Prüfung und Abgleich lesen Modnamen aus expliziten `$moddir$`-Pfaden und ersatzweise aus `modName`. Das gilt auch für die benachbarte `vehicles.xml`.
+
+Beim Erstimport einer ZIP prüft das Toolkit eine Zwischenkopie im Zielordner. Es reserviert den freien Zielnamen vor dem Kopieren und entfernt eine fehlgeschlagene Kopie. Der GE stellt kein atomares Umbenennen bereit. Ein Prozessabbruch während des Kopierens kann daher eine unvollständige Datei zurücklassen.
+
+Vor dem Speichern der Einstellungen werden vorhandene Profile erneut eingelesen. Eine Zwischenkopie muss sich mit der erwarteten Version und Profilanzahl öffnen lassen. Bei fehlgeschlagener Übertragung bleibt die Sicherung der bisherigen Einstellungen erhalten.
+
 ### XML-Serialisierung und Backup-Aufbewahrung
 
-Die `placeables.xml` wird mit dem GIANTS-Mechanismus `XMLFile.load(...):save()` bearbeitet. Kommentare blieben in den bisherigen GE-Läufen erhalten; Leerzeilen und Formatierung sind jedoch kein stabiler Vertrag und können sich ändern.
+Das Toolkit ermittelt den erwarteten XML-Inhalt mit `saveXMLFileToMemory` und speichert das erneut geprüfte Dokument mit `XMLFile:save()` oder `saveXMLFile`. Für Gruppen und Sortierung wird die geprüfte Zwischenkopie übernommen. Kommentare blieben in den bisherigen GE-Läufen erhalten; Leerzeilen und Formatierung sind jedoch kein stabiler Vertrag und können sich ändern.
 
 Neue Placeable-Einträge schreiben die Kernattribute ausdrücklich in der Reihenfolge `modName`, `filename`, `uniqueId`, `position` und `rotation`; die Metadaten folgen ihrer zentralen Definitionsreihenfolge. Positionen werden mit drei, Rotationen mit zwei Dezimalstellen normalisiert. Bestehende Einträge werden über ihre eindeutige `uniqueId` gefunden. Nicht zugeordnete Attribute und Subelemente bleiben erhalten.
 

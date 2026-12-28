@@ -1665,6 +1665,49 @@ function MPTTest:testGeometryRootMetadata(toolkitClass)
     if not ok then error(err, 0) end
 end
 
+local function testArchiveCopyFailures()
+    local folder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_copy_" .. MPTFileOperations.newSuffix())
+    createFolder(folder)
+    local source, target = folder .. "input.bin", folder .. "output.bin"
+    local native = copyFile
+    local function write(path, data)
+        local file = assert(io.open(path, "w"))
+        file:write(data)
+        file:close()
+    end
+    local function valid() return true end
+    local ok, message = pcall(function()
+        write(source, "archive fixture")
+        for _, mode in ipairs({"stage", "partial", "corrupt"}) do
+            local injected = false
+            copyFile = function(from, to, replace)
+                if (mode == "stage" and from == source) or (mode ~= "stage" and to == target and replace) then
+                    injected = true
+                    write(to, "partial")
+                    return mode == "corrupt"
+                end
+                return native(from, to, replace)
+            end
+            local copied = MPTModArchive.copyNew(source, target, valid)
+            copyFile = native
+            assertTrue(injected and not copied and not fileExists(target), "Incomplete ZIP after " .. mode)
+        end
+        local installed = MPTModArchive.copyNew(source, target, function()
+            write(target, "another writer")
+            return true
+        end)
+        assertTrue(not installed and fileExists(target) and not MPTFileOperations.sameContents(source, target),
+            "Concurrent ZIP installation was replaced")
+        assertTrue(not MPTModArchive.copyNew(source, target, valid), "Existing ZIP overwritten")
+        deleteFile(target)
+        assertTrue(MPTModArchive.copyNew(source, target, valid) and MPTFileOperations.sameContents(source, target),
+            "Valid staged ZIP copy failed")
+    end)
+    copyFile = native
+    deleteTestFolder(folder)
+    if not ok then error(message, 0) end
+end
+
 function MPTTest:testConfiguredBackupFolderAndRetention()
     local testSuffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
     local sourceFilename = getAppDataPath() .. "mpt_backup_source_" .. testSuffix .. ".xml"
@@ -1732,14 +1775,14 @@ function MPTTest:testDependencySynchronization(toolkit)
         local placeables = XMLFile.create("mptDependencyPlaceables", placeablesFilename, "placeables")
         assertTrue(placeables ~= nil, "Could not create dependency placeables fixture")
         placeables:setString("placeables.placeable(0)#modName", "FS25_RequiredExisting")
-        placeables:setString("placeables.placeable(1)#modName", "FS25_RequiredNew")
+        placeables:setString("placeables.placeable(1)#filename", "$moddir$FS25_RequiredNew/shed.xml")
         placeables:save()
         placeables:delete()
 
         local vehicles = XMLFile.create("mptDependencyVehicles", vehiclesFilename, "vehicles")
         assertTrue(vehicles ~= nil, "Could not create dependency vehicles fixture")
         vehicles:setString("vehicles.vehicle(0)#modName", "FS25_VehicleDependency")
-        vehicles:setString("vehicles.vehicle(1)#modName", "FS25_VehicleDependencyNew")
+        vehicles:setString("vehicles.vehicle(1)#filename", "$moddir$FS25_VehicleDependencyNew/truck.xml")
         vehicles:save()
         vehicles:delete()
 
@@ -1759,6 +1802,12 @@ function MPTTest:testDependencySynchronization(toolkit)
         local suffix = MPTFileOperations.newSuffix()
         local original = MPTFileOperations.hash(modDescFilename, suffix)
 
+        toolkit.settings.modDescFilename = testFolder .. "other/modDesc.xml"
+        local refused, reason = toolkit:CheckDependencies({suppressMessage = true})
+        assertTrue(refused == nil and hasMessage(reason, "foreignMapConfig"), "Foreign map accepted")
+        toolkit.settings.modDescFilename = modDescFilename
+        local required = MPTDependencies.collect(placeablesFilename, modDescFilename)
+        assertTrue(required.FS25_RequiredNew and required.FS25_VehicleDependencyNew, "Embedded mod names ignored")
         local result = toolkit:CheckDependencies({
             suppressMessage = true,
             removableModNames = {
@@ -4513,10 +4562,10 @@ function MPTTest:testAtomicXmlTransaction(toolkit)
 
         local rollbackOk, rollbackError = MPTXmlTransaction.execute(toolkit, {
             filename = filename,
-            write = function()
+            write = function(_, save)
                 local broken = XMLFile.load("mptAtomicRollbackWrite", filename)
                 broken:setString("placeables.placeable(0)#position", "999 999 999")
-                broken:save()
+                save(broken)
                 broken:delete()
                 return true, true
             end,
@@ -4529,6 +4578,29 @@ function MPTTest:testAtomicXmlTransaction(toolkit)
         verify = XMLFile.load("mptAtomicRollbackResult", filename)
         assertEqual(verify:getString("placeables.placeable(0)#position"), "1.000 2.000 3.000", "Rollback did not restore the atomic transaction result")
         verify:delete()
+
+        local rejected, reason = MPTXmlTransaction.execute(toolkit, {
+            filename = filename,
+            write = function(_, save)
+                local doc = XMLFile.load("mptGuardedWrite", filename)
+                doc:setString("placeables#owner", "toolkit")
+                save(doc)
+                doc:delete()
+                return true
+            end,
+            verify = function()
+                local external = XMLFile.load("mptConcurrentWriter", filename)
+                external:setString("placeables#owner", "external")
+                external:save()
+                external:delete()
+                return false, "Injected concurrent write"
+            end
+        })
+        local preserved = XMLFile.load("mptCheckConcurrentWrite", filename)
+        local owner = preserved:getString("placeables#owner")
+        preserved:delete()
+        assertTrue(not rejected and hasMessage(reason, "rollbackFailed") and owner == "external",
+            "Rollback overwrote a concurrent edit after a verified write")
     end)
 
     toolkit.settings.placeablesConfigFilename = originalFilename
@@ -4775,7 +4847,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         assertEqual(mapBContext.settings.modExtractFolder, defaultModFolder, "New map inherited another map's mod folder")
 
         setMapValues(mapAContext, "D:/MPT_Test/MapA", 101)
-        mapAContext:saveSettings()
+        assertTrue(mapAContext:saveSettings(), "Map settings verification failed")
 
         local movedMapAContext = createSettingsContext("mapA", movedMapAFilename)
         movedMapAContext:loadSettings()
@@ -4842,6 +4914,16 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         assertTrue(hasCompactMapWindowGeometry, "Map-specific window geometry was not written as compact attributes")
         assertTrue(not hasExpandedMapDialogPosition, "Map-specific dialog position was written as expanded elements")
         assertTrue(not hasExpandedMapWindowGeometry, "Map-specific window geometry was written as expanded elements")
+
+        local foreign = XMLFile.create("mptWrongSettingsRoot", settingsFilename, "other")
+        foreign:setString("other#owner", "external")
+        foreign:save()
+        foreign:delete()
+        local saved, errorMessage = mapAContext:saveSettings()
+        local untouched = XMLFile.load("mptCheckWrongSettingsRoot", settingsFilename)
+        local owner = untouched and untouched:getString("other#owner")
+        if untouched then untouched:delete() end
+        assertTrue(not saved and errorMessage ~= nil and owner == "external", "Unrecognised settings file was overwritten")
     end)
 
     toolkitClass.SETTINGS_PATH = originalSettingsPath
@@ -6046,7 +6128,9 @@ local function testGroupedWriters()
             filename = path,
             write = function() write("C") return true end
         })
-        assertTrue(not saved and hasMessage(failure, "originalRestored"), "Unexpected marker change was accepted")
+        assertTrue(not saved and hasMessage(failure, "rollbackFailed"), "Unowned external edit was overwritten")
+        assertEqual(MPTPlaceableGroups.boundaries(path).markers[1].name, "C", "External edit lost")
+        write("B")
         for _, uid in ipairs({"first", "last", "middle"}) do
             local plan = MPTPlaceableDeleter.analyze(path, uid)
             local deleted, result = MPTPlaceableDeleter.execute(owner, plan)
@@ -7313,9 +7397,9 @@ function MPTTest:testSelectedPlaceableDeletion(toolkit)
                 save = function() saves = saves + 1 return false end,
                 delete = function() closes = closes + 1 end
             }
-            local edited = MPTXmlTransaction.writeVerifiedXml(file, function() error("edit failed") end)
+            local edited = MPTXmlTransaction.writeVerifiedXml(file, file.save, function() error("edit failed") end)
             assertTrue(not edited and saves == 0 and closes == 1, "Failed edit must close without saving")
-            local saved = MPTXmlTransaction.writeVerifiedXml(file, function() return 1 end)
+            local saved = MPTXmlTransaction.writeVerifiedXml(file, file.save, function() return 1 end)
             assertTrue(not saved and saves == 1 and closes == 2, "Failed write must close the document once")
         end
         local accepted, conflict = MPTXmlTransaction.openVerifiedXml(filename, plan.sourceSnapshot .. "stale", "conflict")
@@ -7354,10 +7438,17 @@ function MPTTest:testSelectedPlaceableDeletion(toolkit)
         assertTrue(missingPlan == nil and not string.isNilOrWhitespace(missingError), "Deleted uniqueId still passed deletion analysis")
 
         local preplacedNode = createTransformGroup("MPT_DeletePreplacedNode")
-        local nodeDeleted, nodeError = MPTPlaceableDeleter.deletePreplacedSceneNode({
-            isPreplaced = true,
-            sceneNode = preplacedNode
-        })
+        local target = {isPreplaced = true, sceneNode = preplacedNode, uniqueId = "expected"}
+        setUserAttribute(preplacedNode, "uniqueId", UserAttributeType.STRING, "other")
+        setUserAttribute(preplacedNode, "onCreate", UserAttributeType.STRING, "Placeable.onCreate")
+        assertTrue(not MPTPlaceableDeleter.deletePreplacedSceneNode(target) and entityExists(preplacedNode),
+            "Reassigned Scenegraph node was deleted")
+        setUserAttribute(preplacedNode, "uniqueId", UserAttributeType.STRING, "expected")
+        setUserAttribute(preplacedNode, "onCreate", UserAttributeType.STRING, "Other.onCreate")
+        assertTrue(not MPTPlaceableDeleter.deletePreplacedSceneNode(target) and entityExists(preplacedNode),
+            "Changed Scenegraph callback was ignored")
+        setUserAttribute(preplacedNode, "onCreate", UserAttributeType.STRING, "Placeable.onCreate")
+        local nodeDeleted, nodeError = MPTPlaceableDeleter.deletePreplacedSceneNode(target)
         assertTrue(nodeDeleted, "Preplaced Scenegraph deletion failed: " .. tostring(nodeError))
         assertTrue(not entityExists(preplacedNode), "Preplaced Scenegraph node still exists after deletion")
         assertTrue(MPTPlaceableDeleter.deletePreplacedSceneNode({isPreplaced = false}), "Temporary preview deletion was not delegated to reload")
@@ -9847,6 +9938,7 @@ function MPTTest:start()
     self:run("T93 geometry roots share protected metadata saves", function()
         return self:testGeometryRootMetadata(toolkitClass)
     end)
+    self:run("Staged archive copy handles partial writes, corruption and conflicts", testArchiveCopyFailures)
     self:run("Configured backup folder and retention", function()
         return self:testConfiguredBackupFolderAndRetention()
     end)
