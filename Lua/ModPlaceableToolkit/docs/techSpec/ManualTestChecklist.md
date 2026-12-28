@@ -220,6 +220,8 @@ Die abschliessende XML beider Vergleichsläufe war bytegleich (SHA-256 `7BBB9F96
 
 ## T92 Placeable-Details
 
+**Fachlich abgeschlossen am 28.12.2026.** [Abnahmeergebnis und Grenzen](#t92--ergebnis-der-abnahme-auf-qhd). Die folgenden Teilprüfungen sind chronologisch dokumentiert.
+
 **Teilabnahme am 27.12.2026.** [Prüfmatrix](PlaceableDetailSpezifikation.de.md#prototyp-und-regressionstests) mit GIANTS Editor 10.0.14 und FS25 1.26.0.0. Vollständige isolierte I3D der Testkarte mit eigener Toolkit-Konfiguration, separaten Backups und einer auf sechs Einträge reduzierten XML. Der Kiosk ohne passenden Scenegraph-Knoten blieb bewusst als Negativfall enthalten. Eine Leuchte wurde nur in der Kopie zum echten Preplaced konvertiert. Für das Spiel wurden fünf Einträge, eigene Mod-Kopien und ein leeres Testprofil verwendet.
 
 | Fall | Ausgeführt und beobachtet | Noch zu prüfen |
@@ -246,7 +248,7 @@ Die abschliessende XML beider Vergleichsläufe war bytegleich (SHA-256 `7BBB9F96
 
 ### Nachtest vom 28.12.2026
 
-**T92 bleibt offen.** Stand `7149309`, GIANTS Editor 10.0.14 und FS25 1.26.0.0. Frische Kopie der Testkarte mit eigener Toolkit-Konfiguration, eigenen Backups und eigenem Spielprofil. Für die Bedienung fünf Einträge, für die Reisfeldprobe zusätzlich ein künstliches RiceField, für den Lasttest die vollständige Liste. Nur in der Kopie wurde die Leuchte zum Preplaced konvertiert. Die folgende Auswertung ergänzt den Stand vom 27.12. und unterscheidet Bedienung von gezielten Eingriffen per GE-Lua.
+**Zwischenstand.** Stand `7149309`, GIANTS Editor 10.0.14 und FS25 1.26.0.0. Frische Kopie der Testkarte mit eigener Toolkit-Konfiguration, eigenen Backups und eigenem Spielprofil. Für die Bedienung fünf Einträge, für die Reisfeldprobe zusätzlich ein künstliches RiceField, für den Lasttest die vollständige Liste. Nur in der Kopie wurde die Leuchte zum Preplaced konvertiert. Die folgende Auswertung ergänzt den Stand vom 27.12. und unterscheidet Bedienung von gezielten Eingriffen per GE-Lua.
 
 | Fall | Ergebnis |
 | --- | --- |
@@ -295,7 +297,7 @@ Fortsetzung in derselben isolierten GE-Sitzung mit Stand `7149309`. Der Testtrei
 
 **Zaun und Reisfeld – Spielwirkung bestätigt.** Beide im bisherigen Editor gesetzten Werte `canBeDeletedOverwrite="false"` standen nach dem Laden und nach beiden Speichervorgängen am richtigen Objekt. Im neu geladenen Spielstand lieferte die reine Abfrage von `getSellAction()` für fence13 und `mptTestRice` jeweils `SELL_AND_SPECTATOR_FARM`, obwohl das separate Basisfeld `canBeDeleted` true war. Brunnen und Pumpe ohne Override lieferten `SELL_AND_DELETE`. Kein Verkauf durchgeführt. Keine Fehler im Spiel-Log. Damit ist der bisherige Bearbeitungsweg für dieses Feld spielrelevant. Vor einer Ablösung muss die neue Ansicht diese Funktion ebenfalls anbieten.
 
-**Abnahmestand.** T92 bleibt offen. Die spätere [DPI-Prüfung](#dpi-test-ge-01-am-28122026) ergänzt diesen Stand. Die Befunde zu Baumzustand, Hausname, fehlender Kennzeichnung abweichender Node-Werte und gesperrter Ansicht nach Reload sowie den abgeschnittenen Konflikthinweis nach einer Korrektur erneut prüfen. Originalkarte und reguläre Toolkit-Einstellungen laut SHA-256 unverändert.
+**Zwischenstand vor dem DPI-Test.** Die spätere [DPI-Prüfung](#dpi-test-ge-01-am-28122026) ergänzt diesen Stand. Die Befunde zu Baumzustand, Hausname, fehlender Kennzeichnung abweichender Node-Werte und gesperrter Ansicht nach Reload sowie den abgeschnittenen Konflikthinweis nach einer Korrektur erneut prüfen. Originalkarte und reguläre Toolkit-Einstellungen laut SHA-256 unverändert.
 
 ### DPI-Test GE-01 am 28.12.2026
 
@@ -337,7 +339,7 @@ GIANTS Editor 10.0.14, frische vollständige Kopie der Testkarte mit separater K
 | 200 % | 1054 × 980 | 1054 × 672 bei 226, 0. Rechte und untere Kante innerhalb der Arbeitsfläche. |
 | 200 % | 1210 × 980 | 1210 × 672 bei 70, 0. «Reset» und «Save metadata» sichtbar und aktiv. Mit «Save metadata» `DPI200fix` gespeichert, XML samt unverändertem Bildpfad kontrolliert. |
 
-Anschliessend Windows auf 100 % zurückgesetzt und 2560 × 1440 kontrolliert. Physische 4K-Anzeige weiterhin offen. Bei 200 % endet die linke Werkzeugleiste im Reiter Fence vor den Koordinatenfeldern. Diese gehören zur separaten Zaunbearbeitung.
+Anschliessend Windows auf 100 % zurückgesetzt und 2560 × 1440 kontrolliert. Keine physische 4K-Anzeige geprüft. Bei 200 % endet die linke Werkzeugleiste im Reiter Fence vor den Koordinatenfeldern. Diese gehören zur separaten Zaunbearbeitung.
 
 **Konvertierung und Stabilität.** Im ersten Lauf endete der GE bei der kombinierten Konvertierungs- und Metadatenprobe nach dem Schreiben der Leuchten-XML. Windows meldete `0xc0000374` in `ntdll.dll`. Eine eindeutige Zuordnung des Heapfehlers ist damit nicht möglich. Die Konvertierung hebt jetzt vor dem Löschen der Vorschau die Auswahl auf. Nach Neustart aus der unveränderten Test-I3D und Wiederherstellung des Leuchteneintrags gelang die Konvertierung. Nach der vollständigen Suite zusätzlich den Brunnen und eine zweite Testleuchte mit eigener ID konvertiert, jeweils im selben Durchlauf ausgewählt, Schalter gespeichert, fehlendes Attribut geprüft und Bild per Auswahl gespeichert. Kein erneuter Absturz. Fünf temporäre Vorschauen entfernt, isolierte I3D gespeichert. Beide Leuchten-IDs und Bildattribute in der I3D kontrolliert.
 
@@ -371,6 +373,17 @@ GE 10.0.14 mit frischer Kopie der Testkarte, eigener Konfiguration, eigenen Back
 
 **Regression.** 83 GE-Tests bestanden, 0 fehlgeschlagen, 0 übersprungen. Die Profilprüfung deckt getrennte Werte pro Map und den Standard für alte Profile ab. Beim Wechsel der Werkzeugreiter prüft der Test die Aktualisierung ohne Rücksprung zur Startgrösse. Referenzprüfung und `git diff --check` bestanden.
 
+### T92 – Ergebnis der Abnahme auf QHD
+
+**Stand 28.12.2026** · Auswertung der protokollierten GE- und FS25-Läufe bis `3c3c4b3`. Die Spalten mit noch ausstehenden Prüfungen vom 27.12. beschreiben den damaligen Zwischenstand. Für die Bewertung gelten die späteren Nachtests.
+
+- **Bearbeiten und Speichern.** Die [Nachtests](#nachtest-vom-28122026) und die [ergänzende Bedienprüfung](#ergänzende-bedienprüfung-am-28122026) belegen den Entwurfsschutz, die getrennten Speicherwege, Konfliktbehandlung und Wiederherstellung nach Schreibfehlern. Die Bildanzeige wurde im Spiel geprüft. Bei Preplaced-Objekten für den ersten Spielstart auch den Bildpfad in der Karten-XML abgleichen.
+- **Fenster und Skalierung.** Die [Korrekturprüfung](#korrekturprüfung-t92-am-28122026) belegt auf 2560 × 1440 das Einpassen bei 100, 150 und 200 %. Bei 200 % waren beide Detailaktionen erreichbar. Die [anschliessende Fensterprüfung](#detail-view-und-fenstergrösse-am-28122026) belegt bei 100 % den Ansichtswechsel mit Entwurf, Verkleinern und die Speicherung pro Karte. Letzter protokollierter GE-Lauf mit 83 bestandenen, 0 fehlgeschlagenen und 0 übersprungenen Tests.
+- **Grenzen.** Die Koordinatenfelder im Reiter Fence waren bei 200 % im früheren Lauf abgeschnitten. Nach der letzten Fensteränderung ist ihre Sichtbarkeit nur bei 100 % belegt. Separat bei 200 % nachprüfen. Den einmaligen Heapfehler bei der Konvertierung weiter beobachten. Drei Nachtests ohne Wiederholung erlauben keine Aussage zur Ursache.
+- **Kompatibilität.** Die Ablösung für Zaun und Reisfeld erfolgte mit [T93](#t93--metadaten-an-zaun--und-reisfeldwurzeln).
+
+**Abnahmeumfang.** Die physische 4K-Sichtprüfung wurde am 28.12.2026 als Abnahmekriterium gestrichen. Beide verfügbaren Anzeigen unterstützen maximal 2560 × 1440. Es liegt kein 4K-Testergebnis vor.
+
 ## T93 – Metadaten an Zaun- und Reisfeldwurzeln
 
 **Teilprüfung am 28.12.2026.** GE 10.0.14, isolierte Kopie der Testkarte mit eigenem Profil, eigener XML und separaten Backups. Fenster angefordert und initialisiert mit 1166 × 1059. Nach Neustart **84 GE-Tests bestanden, 0 fehlgeschlagen, 0 übersprungen**.
@@ -395,4 +408,4 @@ GE 10.0.14 mit frischer Kopie der Testkarte, eigener Konfiguration, eigenen Back
 3. Vorschau entfernt, I3D im GE gespeichert und beide `$data/placeables/…`-Werte direkt in der Datei geprüft. Testkarte mit einem reinen Diagnose-Skript gepackt. SHA-256 von I3D und Karten-XML im ZIP stimmte mit den Testdateien überein.
 4. In FS25 1.26.0.0 mit isoliertem Profil und `FS25_<TestMap>.zip` eine neue Karriere gestartet. Das Spiel meldete für beide IDs `isPreplaced=true` und die jeweilige Grundspiel-XML, für die Pumpe `false`. Nach dem Speichern enthielt `savegame1/placeables.xml` beide Preplaced-IDs und die reguläre Pumpe. Keine Fehler im Spiel-Log. Die Multiplayer-Hinweise betrafen die entpackten Abhängigkeiten.
 
-**Ergebnis:** Der Konvertierungsfehler ist behoben. Die Prüfsummen der ursprünglichen Karte (I3D, Placeables und Modbeschreibung) und der regulären Toolkit-Einstellungen blieben gleich. Der Bildtest aus FS-01 ist separat abzunehmen.
+**Ergebnis:** Der Konvertierungsfehler ist behoben. Die Prüfsummen der ursprünglichen Karte (I3D, Placeables und Modbeschreibung) und der regulären Toolkit-Einstellungen blieben gleich. Die separate [Sichtkontrolle aus FS-01](#ergänzende-bedienprüfung-am-28122026) bestand am 28.12.2026.
