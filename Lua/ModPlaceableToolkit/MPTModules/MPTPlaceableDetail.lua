@@ -370,15 +370,14 @@ function MPTPlaceableDetail.guard(t, action, entry, resume, cancel)
         if cancel then cancel() end
         if message then t:setUIError(message) end
     end
-    MPTDialog.showChoice("Unsaved placeable details", "Before " .. action .. ", choose how to handle pending changes.",
-        {{label = entry and "Save metadata" or "Save all changes", save = true}, {label = "Discard detail drafts"}},
+    MPTDialog.showSaveDiscardCancel("Unsaved placeable details", "How would you like to handle unsaved changes before " .. action .. "?",
         function(choice)
-            if not choice then return stop() end
+            if choice ~= "save" and choice ~= "discard" then return stop() end
             if path ~= t.settings.placeablesConfigFilename or revision ~= t.detailRevision or drafts ~= t.detailDrafts
                 or (entry and (t.placeablesByUniqueId[entry.uniqueId] ~= entry or t.selectedPlaceableRuntimeKey ~= entry.runtimeKey)) then
                 return stop("Target changed while the dialog was open")
             end
-            if choice.save then
+            if choice == "save" then
                 local ok, reason
                 if entry then ok, reason = MPTPlaceableDetail.save(t, entry)
                 else ok, reason = t:saveUnsavedPreviewChanges(t:collectUnsavedPreviewChanges(), {suppressUIRefresh = true}) end
@@ -387,6 +386,6 @@ function MPTPlaceableDetail.guard(t, action, entry, resume, cancel)
             else t.detailDrafts = {} end
             if t.ui and t.ui.refreshDetails and not t.detailClosing then t.ui:refreshDetails() end
             resume()
-        end, "Continue", "Cancel")
+        end, entry and "Save metadata" or "Save all changes", entry and "Discard detail draft" or "Discard detail drafts")
     return true
 end

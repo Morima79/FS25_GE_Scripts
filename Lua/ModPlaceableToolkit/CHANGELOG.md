@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Save, discard or cancel unsaved placeable details with one click. The narrower detail panel leaves more room for the tree.
 - **Fixed:** The toolkit adjusts saved offsets to the available primary work area and keeps both detail actions accessible at 200% scaling.
 - **Fixed:** Reload unlocks placeable details immediately. Cancelling close restores the tree branches and filter. Store name templates fall back to the mod title and fence merge errors fit the status line.
 - **Fixed:** Details mark fields where the Scenegraph differs from XML, including missing flags and images stored only in the I3D. Conversion clears the selection before removing the preview.
@@ -29,6 +30,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Bei offenen Placeable-Entwürfen genügt ein Klick zum Speichern, Verwerfen oder Abbrechen. Der schmalere Detailbereich lässt mehr Platz für den Baum.
 - **Fixed:** Das Toolkit begrenzt die gespeicherte Fensterposition auf die verfügbare Hauptanzeige. Beide Detailaktionen bleiben bei 200 % Skalierung erreichbar.
 - **Fixed:** Nach dem Neuladen sind die Details sofort bedienbar. Beim Abbruch des Schliessens bleiben Baumzweige und Filter erhalten. Statt Platzhaltern erscheint der Modtitel. Der Konflikthinweis beim Zusammenführen von Zäunen passt in die Statuszeile.
 - **Fixed:** Die Details markieren Abweichungen zwischen Scenegraph und XML, darunter fehlende Schalter und reine I3D-Bilder. Die Konvertierung hebt die Auswahl vor dem Entfernen der Vorschau auf.

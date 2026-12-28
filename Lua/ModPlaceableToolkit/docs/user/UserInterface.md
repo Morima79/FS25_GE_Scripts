@@ -38,6 +38,16 @@ Oben im rechten Arbeitsbereich stehen drei Pfadzeilen zur Verfügung.
 
 Wähle im Baum oder Scenegraph ein geladenes Hauptobjekt mit eindeutiger ID. Rechts neben dem Baum kannst du die beiden optionalen Schalter, `farmId`, `displayName`, `nameL10nKey` und das Bild bearbeiten. Bei einer eingestellten Startbreite unter 1080 Pixeln öffnet **Placeable details...** ein eigenes Fenster. Bei Gruppen, Mehrfachauswahl, Unterpunkten, Zaun- und RiceField-Wurzeln sowie unklarer Zuordnung bleibt das Formular gesperrt. Der bisherige Editor für optionale Attribute bleibt verfügbar.
 
+Die Detailspalte bleibt 360 Pixel breit. Wenn du das Hauptfenster verbreiterst, bekommt der Baum den zusätzlichen Platz.
+
+Bei offenen Entwürfen bietet **Unsaved placeable details** drei direkte Aktionen an.
+
+- **Save all changes** speichert die offenen Änderungen einschliesslich Vorschauänderungen. Vor einer Konvertierung oder Löschung speichert **Save metadata** nur den Entwurf des betroffenen Objekts.
+- **Discard detail drafts** verwirft die Detailentwürfe. Die Einzelfassung **Discard detail draft** betrifft nur das ausgewählte Objekt. Für andere Vorschauänderungen kann eine weitere Rückfrage folgen.
+- **Cancel** oder das X bricht die angeforderte Aktion ab und behält die Entwürfe.
+
+Ein Klick genügt. Die frühere Bestätigung mit **Continue** entfällt.
+
 - Ein Stern am Feld zeigt beim Laden der Details eine Abweichung zwischen XML und Scenegraph. Prüfe vor dem Speichern die User Attributes. Fehlt am Preplaced ein in der XML gesetzter Schalter, stellt **Reload XML Data** die Schalter aus der XML wieder her. Sichere vorher gewünschte Änderungen.
 - Bei einem Bild nur in der I3D kann die erste Karriere das Standardbild zeigen. Prüfe den Pfad und sichere ihn mit **Save Selected Changes** auch in der XML. Dabei werden weitere Änderungen der Auswahl mitgespeichert. Für ein neues Bild verwende **Browse image** und **Save metadata**.
 - Ein nicht gesetzter Schalter entfernt den XML-Wert. Ein ausdrückliches Nein speichert `false`. Bei `farmId` bleibt die Null erhalten, `-1` entfernt den Wert.

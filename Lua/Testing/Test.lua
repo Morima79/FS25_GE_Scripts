@@ -8791,6 +8791,35 @@ function MPTTest:start()
     self:run("T04 synthetic cache classification and validation", function()
         return self:testSyntheticCacheClassification()
     end)
+    self:run("Detail decisions cancel safely and respect the draft scope", function()
+        local original = MPTDialog.showSaveDiscardCancel
+        local ok, err = pcall(function()
+            local entry = {uniqueId = "a", runtimeKey = "first"}
+            local t = {settings = {}, detailDrafts = {a = {}, b = {}},
+                placeablesByUniqueId = {a = entry}, selectedPlaceableRuntimeKey = "first"}
+            local answer, resumed, cancelled
+            MPTDialog.showSaveDiscardCancel = function(_, _, callback) answer = callback end
+            function t:setUIError(message) self.error = message end
+            local function decide(target, choice, change)
+                resumed, cancelled = false, false
+                assertTrue(MPTPlaceableDetail.guard(t, "test", target,
+                    function() resumed = true end, function() cancelled = true end), "Missing prompt")
+                if change then t.detailRevision = 1 end
+                answer(choice)
+                assertTrue(resumed ~= cancelled, "Expected exactly one outcome")
+            end
+            decide(nil, "cancel")
+            assertTrue(cancelled and t.detailDrafts.a and t.detailDrafts.b ~= nil, "Cancel lost drafts")
+            decide(nil, "discard", true)
+            assertTrue(cancelled and t.error ~= nil and t.detailDrafts.a ~= nil, "Stale discard accepted")
+            decide(entry, "discard")
+            assertTrue(resumed and not t.detailDrafts.a and t.detailDrafts.b ~= nil, "Wrong discard scope")
+            decide(nil, "discard")
+            assertTrue(resumed and not next(t.detailDrafts), "Global discard left drafts")
+        end)
+        MPTDialog.showSaveDiscardCancel = original
+        if not ok then error(err) end
+    end)
     self:run("Details compare raw preplaced flags and images with XML", function()
         local node = createTransformGroup("MPTDetailComparison")
         local ok, err = pcall(function()

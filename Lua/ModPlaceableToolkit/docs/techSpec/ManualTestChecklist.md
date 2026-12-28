@@ -343,6 +343,21 @@ Anschliessend Windows auf 100 % zurückgesetzt und 2560 × 1440 kontrolliert. Ph
 
 **Regression.** Bei geladenen Vorschauen zunächst 52 bestanden und 30 aus Schutzgründen ausgelassen. Mit leerem Vorschauordner 81 bestanden, eine veraltete Erwartung zum Zusatz «Save map in GE» fehlgeschlagen. Erwartung an den Zustand der Karte gebunden. Schlusslauf mit leerem Vorschauordner und isoliertem Testpfad **82 bestanden, 0 fehlgeschlagen, 0 übersprungen**. Neue Prüfung für fehlende und explizit falsche Attribute, reine XML-Namen und abweichende Bilder. Referenzprüfung bestanden. SHA-256 der Original-I3D, der Placeables, der Modbeschreibung und der regulären Toolkit-Konfiguration unverändert.
 
+### Direktwahl und Detailbreite am 28.12.2026
+
+GE 10.0.14 bei 100 % Skalierung, neue isolierte Testkarte mit eigenen Einstellungen, Backups und den ersten drei Originaleinträgen in der Test-XML. GE-Lua bereitete die Entwürfe und einzelne Aktionen vor. Die Antworten erfolgten per Maus im echten Dialog. Die früheren Schritte mit Liste und «Continue» beschreiben den alten Stand.
+
+| Probe | Beobachtung |
+| --- | --- |
+| «Reload XML Data» und «Cancel» | Dialog im Bildschirmbild 482 × 126 Pixel. Alle drei Aktionen direkt sichtbar. Der Brunnenentwurf `TestButton` blieb im Formular und im Entwurfsspeicher. SHA-256 der Test-XML unverändert. |
+| Schliessen und X im Dialog | Hauptfenster wieder aufgebaut, erneut 1210 × 980. Entwurf erhalten, SHA-256 unverändert. |
+| «Save all changes» vor Reload | Ein Klick. Ein Backup, Brunnenname in der XML, drei Vorschauen geladen, kein Fehler und kein offener Entwurf. |
+| «Discard detail drafts» | Echter Button und produktive Entscheidungslogik mit separatem künstlichem Entwurfsspeicher. Fortsetzung mit leerem Speicher, SHA-256 der Test-XML unverändert. |
+| «Save metadata» vor Konvertierung | Zweizeilige Frage und drei vollständig lesbare Schaltflächen. Pumpenname `PumpButton` in der XML, Brunnenname erhalten. Die Fortsetzung meldete den Aufruf ohne tatsächliche Konvertierung. |
+| Fensterbreiten | GE initialisierte 1210, 1054 und 1080 jeweils mit der angeforderten Breite und Höhe 980. Bei 1210 und 1080 blieb die rechte Spalte 360 breit. Bei 1054 öffnete «Placeable details...» ein separates Fenster. In allen drei Ansichten waren die sechs Felder und beide Aktionszeilen sichtbar. |
+
+**Regression und Isolation.** 83 GE-Tests bestanden, 0 fehlgeschlagen, 0 übersprungen. Der neue Test prüft Abbruch, zwischenzeitlich geänderte Entwürfe und getrenntes Verwerfen für ein Objekt oder alle Objekte. Referenzprüfung und `git diff --check` bestanden. SHA-256 der ursprünglichen I3D, Placeables, Modbeschreibung und regulären Toolkit-Einstellungen unverändert. Andere DPI-Stufen wurden für diese Änderung nicht erneut geprüft.
+
 ## Konvertierung von Basegame-Objekten
 
 **Nachtest vom 27.12.2026 zum separaten T92-Befund.** Bei der Konvertierung übernahm das Toolkit `data/…` direkt aus der Karten-XML in das I3D-Attribut `xmlFilename`. FS25 suchte die Leuchte im ZIP der Karte. Die Konvertierung verwendet jetzt für diese Basegame-Quellen `$data/…`. Die Änderung gilt für neue Konvertierungen. Vorhandene I3D-Knoten werden nicht migriert.

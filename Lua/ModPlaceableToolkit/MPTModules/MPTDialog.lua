@@ -228,7 +228,7 @@ local function deferCallback(callback, value)
     if state.listener == nil then callback(value) end
 end
 
-function MPTDialog.resolvePosition(wrappedText, windowX, windowY)
+function MPTDialog.resolvePosition(wrappedText, windowX, windowY, contentWidth)
     if windowX ~= nil and windowY ~= nil then return windowX, windowY end
     local anchorX, anchorY, anchorWidth, anchorHeight = getAnchorGeometry()
     if anchorX == nil then return windowX or -1, windowY or -1 end
@@ -239,7 +239,8 @@ function MPTDialog.resolvePosition(wrappedText, windowX, windowY)
     local _, lineCount = string.gsub(wrappedText, "\n", "\n")
     lineCount = lineCount + 1
     local estimatedHeight = lineCount * MPTDialog.LINE_HEIGHT + MPTDialog.WINDOW_VERTICAL_OVERHEAD
-    local centeredX = anchorX + math.max(20, ((anchorWidth or MPTDialog.CONTENT_WIDTH) - MPTDialog.CONTENT_WIDTH) * 0.5)
+    contentWidth = contentWidth or MPTDialog.CONTENT_WIDTH
+    local centeredX = anchorX + math.max(20, ((anchorWidth or contentWidth) - contentWidth) * 0.5)
     local centeredY = anchorY + math.max(20, ((anchorHeight or estimatedHeight) - estimatedHeight) * 0.5)
     return centeredX, centeredY
 end
@@ -373,9 +374,11 @@ local function rememberPosition(window)
     end
 end
 
-local function createDialog(title, text, buttons, closeValue, callback, windowX, windowY)
-    local wrappedText = MPTDialog.wrapText(text)
-    local initialX, initialY = MPTDialog.resolvePosition(wrappedText, windowX, windowY)
+local function createDialog(title, text, buttons, closeValue, callback, windowX, windowY, contentWidth)
+    contentWidth = contentWidth or MPTDialog.CONTENT_WIDTH
+    local textWidth = contentWidth - 2 * MPTDialog.CONTENT_PADDING
+    local wrappedText = MPTDialog.wrapText(text, math.floor(MPTDialog.WRAP_COLUMNS * textWidth / MPTDialog.TEXT_WIDTH))
+    local initialX, initialY = MPTDialog.resolvePosition(wrappedText, windowX, windowY, contentWidth)
     local frame = UIRowLayoutSizer.new()
     local window = UIWindow.new(
         frame,
@@ -387,7 +390,7 @@ local function createDialog(title, text, buttons, closeValue, callback, windowX,
     )
 
     local background = UIRowLayoutSizer.new()
-    UIPanel.new(frame, background, -1, -1, MPTDialog.CONTENT_WIDTH, -1, BorderDirection.NONE, 0, 1)
+    UIPanel.new(frame, background, -1, -1, contentWidth, -1, BorderDirection.NONE, 0, 1)
 
     local border = UIRowLayoutSizer.new()
     local backgroundPanel = UIPanel.new(background, border, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
@@ -403,7 +406,7 @@ local function createDialog(title, text, buttons, closeValue, callback, windowX,
         VerticalAlignment.TOP,
         -1,
         -1,
-        MPTDialog.TEXT_WIDTH,
+        textWidth,
         -1,
         BorderDirection.NONE,
         0,
@@ -413,7 +416,7 @@ local function createDialog(title, text, buttons, closeValue, callback, windowX,
     UIHorizontalLine.new(background, -1, -1, -1, -1, BorderDirection.BOTTOM, 0, 0)
 
     local buttonSizer = UIColumnLayoutSizer.new()
-    UIPanel.new(background, buttonSizer, -1, -1, MPTDialog.CONTENT_WIDTH, -1, BorderDirection.ALL, 10, 0)
+    UIPanel.new(background, buttonSizer, -1, -1, contentWidth, -1, BorderDirection.ALL, 10, 0)
     UILabel.new(buttonSizer, "", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
 
     local completed = false
@@ -434,7 +437,7 @@ local function createDialog(title, text, buttons, closeValue, callback, windowX,
             nil,
             -1,
             -1,
-            MPTDialog.BUTTON_WIDTH,
+            button.width or MPTDialog.BUTTON_WIDTH,
             MPTDialog.BUTTON_HEIGHT,
             index < #buttons and BorderDirection.RIGHT or BorderDirection.NONE,
             index < #buttons and MPTDialog.BUTTON_GAP or 0,
@@ -489,6 +492,14 @@ function MPTDialog.showYesNo(title, text, callback, yesText, noText, windowX, wi
         windowX,
         windowY
     )
+end
+
+function MPTDialog.showSaveDiscardCancel(title, text, callback, saveText, discardText)
+    return createDialog(title, text, {
+        {text = saveText or "Save", value = "save", width = 140},
+        {text = discardText or "Discard", value = "discard", width = 160},
+        {text = "Cancel", value = "cancel"}
+    }, "cancel", callback, nil, nil, 480)
 end
 
 function MPTDialog.showChoice(title, text, choices, callback, selectText, cancelText, windowX, windowY)

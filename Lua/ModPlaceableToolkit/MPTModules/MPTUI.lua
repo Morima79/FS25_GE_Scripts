@@ -1153,16 +1153,16 @@ end
 local function addDetailPanel(ui, lists, left)
     if ui.toolkit.settings.windowWidth >= 1080 then
         local right = UIRowLayoutSizer.new()
-        UIPanel.new(lists, right, -1, -1, 310, -1, BorderDirection.LEFT, 10, 1)
+        UIPanel.new(lists, right, -1, -1, 360, -1, BorderDirection.LEFT, 10, 0)
         buildDetails(ui, right)
     else
         UIButton.new(left, "Placeable details...", function()
             if ui.detailWindow then return end
             local frame = UIRowLayoutSizer.new()
-            local window = UIWindow.new(frame, "Placeable details", true, false, -1, -1, 480, 560)
+            local window = UIWindow.new(frame, "Placeable details", true, false, -1, -1, 400, 560)
             ui.detailWindow = window
             local rows = UIRowLayoutSizer.new()
-            UIPanel.new(frame, rows, -1, -1, 440, 530, BorderDirection.ALL, 10, 1)
+            UIPanel.new(frame, rows, -1, -1, 360, 530, BorderDirection.ALL, 10, 1)
             buildDetails(ui, rows)
             window:setOnCloseCallback(function() ui.detailPanel, ui.detailWindow = nil, nil end)
             window:showWindow()
