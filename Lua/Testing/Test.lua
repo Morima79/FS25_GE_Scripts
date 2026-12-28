@@ -4650,26 +4650,8 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
     local defaultModFolder = getAppDataPath() .. "GE_ModCache/"
 
     local function createSettingsContext(mapId, sceneFilename)
-        local settings = {}
-        for key, value in pairs(toolkit.settings) do
-            settings[key] = value
-        end
-        for _, settingName in ipairs(toolkitClass.MAP_SETTING_NAMES) do
-            settings[settingName] = ""
-        end
-        settings.modExtractFolder = defaultModFolder
-        settings.autoJump = false
-        settings.autoJumpFencePoints = true
-        settings.toolbarTab = "placeables"
-        settings.detailView = "automatic"
-        settings.dialogOffsetX = nil
-        settings.dialogOffsetY = nil
-        settings.windowX = toolkitClass.DEFAULT_WINDOW_X
-        settings.windowY = toolkitClass.DEFAULT_WINDOW_Y
-        settings.windowWidth = toolkitClass.DEFAULT_WINDOW_WIDTH
-        settings.windowHeight = toolkitClass.DEFAULT_WINDOW_HEIGHT
         return setmetatable({
-            settings = settings,
+            settings = toolkitClass.defaultMapSettings(),
             mapSettingsProfiles = {},
             settingsSceneFilenameOverride = sceneFilename,
             settingsMapIdOverride = mapId
@@ -4696,6 +4678,10 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         context.settings.windowY = seed + 4
         context.settings.windowWidth = 1100 + seed
         context.settings.windowHeight = 900 + seed
+        context.settings.groupWindowX = -900 + seed
+        context.settings.groupWindowY = seed + 6
+        context.settings.groupWindowWidth = 920 + seed
+        context.settings.groupWindowHeight = 640 + seed
     end
 
     local function assertMapValues(context, prefix, seed, messagePrefix)
@@ -4718,6 +4704,10 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         assertEqual(context.settings.windowY, seed + 4, messagePrefix .. " window Y differs")
         assertEqual(context.settings.windowWidth, 1100 + seed, messagePrefix .. " window width differs")
         assertEqual(context.settings.windowHeight, 900 + seed, messagePrefix .. " window height differs")
+        assertEqual(context.settings.groupWindowX, -900 + seed, messagePrefix .. " group X differs")
+        assertEqual(context.settings.groupWindowY, seed + 6, messagePrefix .. " group Y differs")
+        assertEqual(context.settings.groupWindowWidth, 920 + seed, messagePrefix .. " group width differs")
+        assertEqual(context.settings.groupWindowHeight, 640 + seed, messagePrefix .. " group height differs")
     end
 
     createFolder(testRoot)
@@ -4775,6 +4765,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         assertEqual(mapBContext.settings.detailView, "automatic", "New map inherited the previous detail view")
         assertEqual(mapBContext.settings.toolbarTab, "placeables", "New map inherited another map's toolbar tab")
         assertTrue(mapBContext.settings.dialogOffsetX == nil and mapBContext.settings.dialogOffsetY == nil, "New map inherited another map's dialog position")
+        assertEqual(mapBContext.settings.groupWindowWidth, nil, "New map inherited group dialog geometry")
         assertEqual(mapBContext.settings.windowWidth, toolkitClass.DEFAULT_WINDOW_WIDTH, "New map inherited another map's window width")
         setMapValues(mapBContext, "D:/MPT_Test/MapB", 202)
         mapBContext:saveSettings()

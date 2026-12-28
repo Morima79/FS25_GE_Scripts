@@ -176,7 +176,11 @@ ModPlaceableToolkit.MAP_SETTING_NAMES = {
     "windowX",
     "windowY",
     "windowWidth",
-    "windowHeight"
+    "windowHeight",
+    "groupWindowX",
+    "groupWindowY",
+    "groupWindowWidth",
+    "groupWindowHeight"
 }
 ModPlaceableToolkit.MAP_SETTING_TYPES = {
     autoJump = "bool",
@@ -187,38 +191,44 @@ ModPlaceableToolkit.MAP_SETTING_TYPES = {
     windowX = "int",
     windowY = "int",
     windowWidth = "int",
-    windowHeight = "int"
+    windowHeight = "int",
+    groupWindowX = "int",
+    groupWindowY = "int",
+    groupWindowWidth = "int",
+    groupWindowHeight = "int"
 }
 
 ModPlaceableToolkit.SETTINGS_PATH = getAppDataPath() .. "modPlaceableToolkit.xml"
 ModPlaceableToolkit.TEMP_ROOT_NAME = MPTPreviewManager.TEMP_ROOT_NAME
 ModPlaceableToolkit.PREVIEW_PREFIX = MPTPreviewManager.PREVIEW_PREFIX
 
+local function getDefaultMapSetting(settingName)
+    if settingName == "modExtractFolder" then return getAppDataPath() .. "GE_ModCache/" end
+    if settingName == "autoJump" or settingName == "showGroups" then return false end
+    if settingName == "autoJumpFencePoints" then return true end
+    if settingName == "toolbarTab" then return "placeables" end
+    if settingName == "detailView" then return "automatic" end
+    if settingName == "windowX" then return ModPlaceableToolkit.DEFAULT_WINDOW_X end
+    if settingName == "windowY" then return ModPlaceableToolkit.DEFAULT_WINDOW_Y end
+    if settingName == "windowWidth" then return ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH end
+    if settingName == "windowHeight" then return ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT end
+    if ModPlaceableToolkit.MAP_SETTING_TYPES[settingName] == "int" then return nil end
+    return ""
+end
+
+function ModPlaceableToolkit.defaultMapSettings()
+    local settings = {}
+    for _, name in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
+        settings[name] = getDefaultMapSetting(name)
+    end
+    return settings
+end
+
 local function initializeToolkitState(self, isHeadless)
     self.window = nil
     self.isHeadless = isHeadless == true
     self.gamePath = gamePath
-    self.settings = {
-        modExtractFolder = getAppDataPath() .. "GE_ModCache/",
-        placeablesConfigFilename = "",
-        backupFolder = "",
-        lastPlaceableConfig = "",
-        lastSavegamePlaceablesConfig = "",
-        lastModPlaceableConfig = "",
-        lastPreplacedPlaceableConfig = "",
-        modDescFilename = "",
-        autoJump = false,
-        autoJumpFencePoints = true,
-        showGroups = false,
-        toolbarTab = "placeables",
-        detailView = "automatic",
-        dialogOffsetX = nil,
-        dialogOffsetY = nil,
-        windowX = ModPlaceableToolkit.DEFAULT_WINDOW_X,
-        windowY = ModPlaceableToolkit.DEFAULT_WINDOW_Y,
-        windowWidth = ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH,
-        windowHeight = ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT
-    }
+    self.settings = ModPlaceableToolkit.defaultMapSettings()
     self.mapSettingsProfiles = {}
     self.placeablesCache = {}
     self.detailDrafts = {}
@@ -235,20 +245,6 @@ local function initializeToolkitState(self, isHeadless)
     self.autoFenceTransformUpdating = false
 end
 
-local function getDefaultMapSetting(settingName)
-    if settingName == "modExtractFolder" then return getAppDataPath() .. "GE_ModCache/" end
-    if settingName == "autoJump" or settingName == "showGroups" then return false end
-    if settingName == "autoJumpFencePoints" then return true end
-    if settingName == "toolbarTab" then return "placeables" end
-    if settingName == "detailView" then return "automatic" end
-    if settingName == "windowX" then return ModPlaceableToolkit.DEFAULT_WINDOW_X end
-    if settingName == "windowY" then return ModPlaceableToolkit.DEFAULT_WINDOW_Y end
-    if settingName == "windowWidth" then return ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH end
-    if settingName == "windowHeight" then return ModPlaceableToolkit.DEFAULT_WINDOW_HEIGHT end
-    if settingName == "dialogOffsetX" or settingName == "dialogOffsetY" then return nil end
-    return ""
-end
-
 local function getMapSettingXmlPath(key, settingName)
     local compactPaths = {
         dialogOffsetX = ".dialog#offsetX",
@@ -256,7 +252,11 @@ local function getMapSettingXmlPath(key, settingName)
         windowX = ".window#x",
         windowY = ".window#y",
         windowWidth = ".window#width",
-        windowHeight = ".window#height"
+        windowHeight = ".window#height",
+        groupWindowX = ".groupWindow#x",
+        groupWindowY = ".groupWindow#y",
+        groupWindowWidth = ".groupWindow#width",
+        groupWindowHeight = ".groupWindow#height"
     }
     return key .. (compactPaths[settingName] or ("." .. settingName))
 end
@@ -805,16 +805,19 @@ function ModPlaceableToolkit:resetWindowGeometry()
     self:close()
 end
 
-function ModPlaceableToolkit:saveWindowGeometry()
-    if self.window == nil then return end
-    local windowX, windowY = self.window:getPosition()
-    local windowWidth, windowHeight = self.window:getSize()
-    if windowX ~= nil then self.settings.windowX = windowX end
-    if windowY ~= nil then self.settings.windowY = windowY end
-    if windowWidth ~= nil and windowWidth > 0 then self.settings.windowWidth = windowWidth end
-    if windowHeight ~= nil and windowHeight > 0 then self.settings.windowHeight = windowHeight end
+function ModPlaceableToolkit:saveWindowGeometry(window, prefix)
+    window = window or self.window
+    prefix = prefix or "window"
+    if window == nil then return end
+    local x, y = window:getPosition()
+    local width, height = window:getSize()
+    if not width or not height or width <= 0 or height <= 0 then return end
+    if x ~= nil then self.settings[prefix .. "X"] = x end
+    if y ~= nil then self.settings[prefix .. "Y"] = y end
+    self.settings[prefix .. "Width"] = width
+    self.settings[prefix .. "Height"] = height
     self:saveSettings()
-    print(string.format("[MPT] saved window geometry %d x %d at %d, %d", self.settings.windowWidth, self.settings.windowHeight, self.settings.windowX, self.settings.windowY))
+    print(string.format("[MPT] saved %s geometry %d x %d at %s, %s", prefix, width, height, tostring(x), tostring(y)))
 end
 
 function ModPlaceableToolkit:setModExtractFolder(folder)

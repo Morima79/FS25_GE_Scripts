@@ -119,9 +119,12 @@
         <e k="groupAction" v="Aktion"/>
         <e k="groupSection" v="Abschnitt"/>
         <e k="groupName" v="Neuer Name"/>
+        <e k="groupShortcut" v="Gruppen…"/>
+        <e k="groupSetFirst" v="Als Anfang"/>
+        <e k="groupSetLast" v="Als Ende"/>
         <e k="groupFirst" v="Erster Eintrag"/>
         <e k="groupLast" v="Letzter Eintrag"/>
-        <e k="groupColumns" v="XML-Reihenfolge (alle Quellen)     ·     Objekt und ID     ·     Abschnitt vorher → nachher"/>
+        <e k="groupColumns" v="XML-Reihenfolge (alle Quellen)     ·     Objekt     ·     Abschnitt vorher → nachher"/>
         <e k="groupPreviewHint" v="Aktion und Angaben wählen, dann die Änderungen prüfen."/>
         <e k="groupPreview" v="Änderungen prüfen"/>
         <e k="groupChanges" v="Betroffen sind %{count}d / %{total}d. Mit * markierte Zuordnungen prüfen. XML nicht parallel bearbeiten." tag="format"/>

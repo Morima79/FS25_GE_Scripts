@@ -128,7 +128,7 @@ function MPTGroupEditor.open(owner)
     local objects, sections, ordinals = {}, {}, {}
     local focus, active = 0, nil
     for i, entry in ipairs(owner.placeablesCache) do
-        objects[i] = string.format("[%03d] %s  |  %s", entry.index, M79Utils.getPlaceableDisplayName(entry), entry.uniqueId or "-")
+        objects[i] = string.format("[%03d] %s", entry.index, M79Utils.getPlaceableDisplayName(entry))
         if ui.selectedRuntimeKey and entry.runtimeKey == ui.selectedRuntimeKey then focus = entry.index end
     end
     for i in ipairs(draft.markers) do
@@ -145,10 +145,21 @@ function MPTGroupEditor.open(owner)
     local px = MPTDialog.px
     local width = px(760)
     local frame = UIRowLayoutSizer.new()
+    local settings = owner.settings
     local x, y = owner.window:getPosition()
-    local window = UIWindow.new(frame, MPTLocalization.text("editGroups"), false, true, x + px(25), y + px(35))
+    local w, h = settings.groupWindowWidth, settings.groupWindowHeight
+    local window = UIWindow.new(frame, MPTLocalization.text("editGroups"), true, true,
+        settings.groupWindowX or x + px(25), settings.groupWindowY or y + px(35))
     local rows = UIRowLayoutSizer.new()
-    UIPanel.new(frame, rows, -1, -1, width, -1, BorderDirection.ALL, px(12))
+    local padding = px(12)
+    local panelWidth, panelHeight = width, -1
+    if w and h and w > 0 and h > 0 then
+        panelWidth = math.max(width, w - MPTDialog.frameWidth - 2 * padding)
+        -- Keep the controls usable after a DPI change or a very small resize.
+        panelHeight = math.max(px(492), h - MPTDialog.frameHeight - 2 * padding)
+        window:enableAutoMinSize(false)
+    end
+    UIPanel.new(frame, rows, -1, -1, panelWidth, panelHeight, BorderDirection.ALL, padding, 1)
     local function row(label)
         local line = UIColumnLayoutSizer.new()
         UIPanel.new(rows, line, -1, -1, width, px(29), BorderDirection.BOTTOM, px(4))
@@ -171,11 +182,11 @@ function MPTGroupEditor.open(owner)
     local first = choice(MPTLocalization.text("groupFirst"), objects, focus)
     local last = choice(MPTLocalization.text("groupLast"), objects, focus)
     UILabel.new(rows, MPTLocalization.text("groupColumns"), false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, width, px(23))
-    local list = UIList.new(rows, -1, -1, width, px(220))
+    local list = UIList.new(rows, -1, -1, width, px(220), BorderDirection.NONE, 0, 1)
     local status = UILabel.new(rows, "", true, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, width, px(48), BorderDirection.TOP, px(6))
     local buttons = UIColumnLayoutSizer.new()
     UIPanel.new(rows, buttons, -1, -1, width, -1)
-    local pending, save, closed
+    local pending, save, closed, setFirst, setLast
     local function show(message)
         status:setText(MPTDialog.wrapText(tostring(message), 95))
         window:refresh()
@@ -202,7 +213,11 @@ function MPTGroupEditor.open(owner)
         return {actions[action:getValue()], ordinals[target:getValue()] or 0, first:getValue() - 1, last:getValue() - 1, name:getValue()}
     end
     local function invalidate()
-        if pending then render(nil) end
+        if pending then
+            local selectedRow = list:getSelectedItem()
+            render(nil)
+            if selectedRow and selectedRow >= 0 then list:setSelectedItem(selectedRow) end
+        end
         pending = nil
         save:setEnabled(false)
         show(MPTLocalization.text("groupPreviewHint"))
@@ -213,8 +228,11 @@ function MPTGroupEditor.open(owner)
         local create, split, resize = mode == "create", mode == "split", mode == "resize"
         target:setEnabled(not create)
         name:setEnabled(create or split or mode == "rename")
-        first:setEnabled(create or split or resize)
-        last:setEnabled(create or resize)
+        local canSetFirst, canSetLast = create or split or resize, create or resize
+        first:setEnabled(canSetFirst)
+        setFirst:setEnabled(canSetFirst)
+        last:setEnabled(canSetLast)
+        setLast:setEnabled(canSetLast)
         name:setValue(mode == "rename" and range.name or "")
         local from = create and focus or range.first
         if split then
@@ -227,11 +245,20 @@ function MPTGroupEditor.open(owner)
     local function close()
         if closed then return end
         closed = true
+        owner:saveWindowGeometry(window, "groupWindow")
         window:close()
     end
     local function button(label, callback)
-        return UIButton.new(buttons, label, callback, nil, -1, -1, px(175), px(30), BorderDirection.RIGHT, px(8))
+        return UIButton.new(buttons, label, callback, nil, -1, -1, -1, px(30), BorderDirection.RIGHT, px(6), 1)
     end
+    local function useSelection(field)
+        local index = list:getSelectedItem()
+        if not index or not objects[index + 1] then return end
+        field:setChoices(objects, index)
+        invalidate()
+    end
+    setFirst = button(MPTLocalization.text("groupSetFirst"), function() useSelection(first) end)
+    setLast = button(MPTLocalization.text("groupSetLast"), function() useSelection(last) end)
     button(MPTLocalization.text("groupPreview"), function()
         invalidate()
         local values = inputs()

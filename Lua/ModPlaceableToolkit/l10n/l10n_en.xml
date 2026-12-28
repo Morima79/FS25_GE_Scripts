@@ -119,9 +119,12 @@
         <e k="groupAction" v="Action"/>
         <e k="groupSection" v="Section"/>
         <e k="groupName" v="New name"/>
+        <e k="groupShortcut" v="Groups…"/>
+        <e k="groupSetFirst" v="Set start"/>
+        <e k="groupSetLast" v="Set end"/>
         <e k="groupFirst" v="First entry"/>
         <e k="groupLast" v="Last entry"/>
-        <e k="groupColumns" v="XML order (all sources)     ·     Object and ID     ·     Section before → after"/>
+        <e k="groupColumns" v="XML order (all sources)     ·     Object     ·     Section before → after"/>
         <e k="groupPreviewHint" v="Choose an action and enter the details, then preview the changes."/>
         <e k="groupPreview" v="Preview changes"/>
         <e k="groupChanges" v="Affected entries (%{count}d / %{total}d). Check rows marked with *. Avoid concurrent XML edits." tag="format"/>

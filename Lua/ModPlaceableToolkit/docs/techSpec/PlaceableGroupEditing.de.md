@@ -4,7 +4,11 @@
 
 ## Bedienung und Umfang
 
-Im Reiter «Erweitert» öffnet sich ein modaler Dialog. «Gruppen bearbeiten» öffnet eine Vorschau der ungefilterten XML-Reihenfolge mit Index, Objektname, ID und bisherigem Abschnitt. Bei einer Karte ohne Marken ist nur «Erstellen» verfügbar. Ein Gruppen- oder Objektknoten bestimmt die Vorauswahl. Sichtbare Baumzeilen eignen sich wegen Quellenfilter, Scenegraph-Eltern und Zaununterelementen nicht als Bereichsgrenzen.
+«Gruppen…» neben dem Quellenfilter und «Gruppen bearbeiten» im Reiter «Erweitert» öffnen denselben vergrösserbaren Dialog. Die Lua-Bindings von GE 10.0.14 bieten für `UITree` Ereignisse für Auswahl und Aufklappzustand. Für Rechtsklick oder Drag & Drop fehlt ein entsprechender Callback. «Als Anfang» und «Als Ende» verwenden den Index der markierten Vorschauzeile.
+
+Die Vorschau zeigt alle Einträge in XML-Reihenfolge mit Index, Objektname und bisherigem Abschnitt. Die Liste und die beiden Bereichsfelder verzichten auf die technische ID. Das Kartenprofil speichert Position und Grösse in `groupWindow` unabhängig vom Hauptfenster. GE passt modale Fenster beim Öffnen dem Inhalt an. Deshalb zieht das Toolkit den gemessenen Fensterrahmen und die Innenabstände von der gespeicherten Aussengrösse ab.
+
+Bei einer Karte ohne Marken ist nur «Erstellen» verfügbar. Ein Gruppen- oder Objektknoten bestimmt die Vorauswahl. Sichtbare Baumzeilen eignen sich wegen Quellenfilter, Scenegraph-Eltern und Zaununterelementen nicht als Bereichsgrenzen.
 
 | Aktion | Gewünschte Wirkung |
 |---|---|

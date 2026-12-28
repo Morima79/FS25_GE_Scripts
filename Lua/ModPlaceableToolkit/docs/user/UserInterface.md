@@ -93,10 +93,16 @@ Bei fehlendem Abschluss oder wenn ein gemeinsamer Scenegraph-Elternknoten auf me
 
 ### Gruppen bearbeiten
 
-1. Speichere oder verwirf offene Objekt-, Zaun- und Metadatenänderungen. Wähle bei Bedarf eine Gruppe oder ein Objekt im Baum und öffne **Erweitert → Gruppen bearbeiten**. Das geht auch ohne vorhandene Gruppen und bei ausgeschalteter Gruppenansicht.
-2. Wähle eine Aktion. Zum **Erstellen** gib einen Namen und den ersten und letzten freien Eintrag an. Zum **Umbenennen** oder **Auflösen** wähle den Abschnitt anhand der XML-Indizes. Beim **Teilen** wird der gewählte Eintrag das erste Mitglied der neuen Gruppe. Beim **Verschieben der Grenzen** darfst Du keine andere Gruppe überdecken. Passe zuerst die Nachbargruppe an.
+1. Speichere oder verwirf offene Objekt-, Zaun- und Metadatenänderungen. Wähle eine Gruppe oder ein Objekt im Baum und klicke neben dem Quellenfilter auf **Gruppen…**. Alternativ öffne **Erweitert → Gruppen bearbeiten**. Das geht auch ohne vorhandene Gruppen und bei ausgeschalteter Gruppenansicht.
+2. Wähle die gewünschte Aktion.
+   - **Erstellen** – Gib einen Namen ein. Markiere in der Liste den ersten freien Eintrag und klicke auf **Als Anfang**. Markiere den letzten Eintrag und klicke auf **Als Ende**. Du kannst auch die beiden Dropdowns verwenden.
+   - **Umbenennen** oder **Auflösen** – Wähle den Abschnitt anhand der XML-Indizes.
+   - **Teilen** – Der gewählte Eintrag wird das erste Mitglied der neuen Gruppe.
+   - **Grenzen verschieben** – Vermeide Überschneidungen, indem Du zuerst die Nachbargruppe anpasst.
 3. Klicke auf **Änderungen prüfen**. Die Liste enthält alle Quellen in XML-Reihenfolge, auch ausgefilterte Objekte. Die Nummer vor einem Gruppennamen kennzeichnet deren Anfang. Ein Stern markiert Änderungen. Beim Auflösen bleiben die Objekte erhalten.
 4. Kontrolliere die Zuordnungen und wähle **Speichern** oder **Abbrechen**. Jede weitere Eingabe erfordert eine neue Prüfung. Nach dem Speichern aktualisiert sich der Baum. Schalte für die gruppierte Darstellung bei Bedarf **XML-Gruppen** ein.
+
+Ziehe den Fensterrand auf, um mehr Zeilen oder längere Namen zu sehen. Das Toolkit merkt sich Grösse und Position des Gruppendialogs pro Karte, auch beim Abbrechen. Gleichnamige Objekte unterscheidest Du am XML-Index vor dem Namen.
 
 Neue Objekte werden hinter der Abschlussmarke angefügt. Löschst Du das letzte Mitglied einer Gruppe, bleiben die Marken als leerer Abschnitt erhalten. Verbindest Du Zäune aus verschiedenen Abschnitten, zeigt eine Rückfrage vor dem Speichern, welcher XML-Eintrag entfällt und welcher Zaun die Segmente übernimmt. Die Gruppenzuordnung des verbleibenden Zauns gilt weiter. «Nein» bricht den gesamten Speichervorgang ab.
 

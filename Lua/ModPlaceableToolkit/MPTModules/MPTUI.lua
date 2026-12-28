@@ -1203,7 +1203,10 @@ local function windowBounds(settings)
     local probe = UIWindow.new(rows, "Layout", true, false, 0, 0, 1, 1)
     UIPanel.new(rows, UIRowLayoutSizer.new(), -1, -1, 500, 300, BorderDirection.NONE, 0)
     probe:fit()
-    local _, base = probe:getSize()
+    local outerWidth, base = probe:getSize()
+    -- Modal windows fit to their content when shown. Convert saved outer
+    -- sizes back to client sizes using this same native frame measurement.
+    MPTDialog.frameWidth, MPTDialog.frameHeight = outerWidth - 500, base - 300
     UILabel.new(rows, "XYZ", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.NONE, 0)
     probe:fit()
     local _, measured = probe:getSize()
@@ -1484,6 +1487,8 @@ function MPTUI:buildWindow()
         owner:saveSettings()
     end)
     self.groupHint = UILabel.new(groupRow, MPTLocalization.text("groupsInactive"), false, TextAlignment.LEFT, VerticalAlignment.CENTER)
+    UIButton.new(sourceRow, MPTLocalization.text("groupShortcut"), function() owner:editGroups() end,
+        owner, -1, -1, px(88), px(27), BorderDirection.LEFT, px(4))
     local placeableColumn = UIRowLayoutSizer.new()
     UIPanel.new(left, placeableColumn, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
     local placeableHeader = UIColumnLayoutSizer.new()
