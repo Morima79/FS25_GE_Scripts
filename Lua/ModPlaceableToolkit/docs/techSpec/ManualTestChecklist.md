@@ -314,6 +314,35 @@ Für jede Speicherprobe per GE-Lua die konvertierte Leuchte ausgewählt und eine
 
 **Folge für T92.** Gespeicherte Position und Fenstergrösse gemeinsam auf die verfügbare Arbeitsfläche begrenzen. Bei geringer Höhe beide Detailaktionen erreichbar halten und nach der Korrektur erneut prüfen. Die globale Auswahlaktion kann weitere Änderungen einschliessen und ist kein gleichwertiger Ersatz.
 
+### Korrekturprüfung T92 am 28.12.2026
+
+GIANTS Editor 10.0.14, frische vollständige Kopie der Testkarte mit separater Konfiguration, XML und Backups. Erst fünf Einträge, ab der Konfliktprobe zwei zusätzliche künstliche fence13. GE-Lua bereitete Ausgangslagen und Entwürfe vor. Dialogantworten, das Öffnen des Zaunzweigs und die unten genannten Speicheraktionen erfolgten per Maus.
+
+| Fall | Ursache und Nachtest |
+| --- | --- |
+| GE-01 | Die Eltern-XML enthielt eine Namensvorlage. Vor der Korrektur im GE `%s 02 %s (%s)`, danach «Modernes Häuser Set» aus der Modbeschreibung. Das ist ein Ersatzname, keine Übersetzung der einzelnen Hausvariante. |
+| GE-01 / GE-07 | Beim Schliessen zerstört GE den Baum. Nach «Cancel» waren die Pumpe und ihr ungespeicherter Name `Tree92` ausgewählt, fence13 und «Zaunabs. 001» weiterhin offen und `gate_002` sichtbar. Die Wiederherstellung verwendet Faltungsereignisse und die Zuordnung der neuen Baumzeilen. |
+| GE-02 / FS-01 | An der konvertierten Leuchte `canBeDeletedOverwrite=true` gespeichert, am Knoten entfernt und denselben Wert bestätigt. Die bisherige Normalisierung verdeckte das fehlende Attribut. Der direkte Aufruf meldete nun «XML unchanged» und das betroffene Feld. Stern sowohl am Schalter als auch am nur in der I3D gesetzten Bäckereibild. «Save Selected Changes» übernahm genau einen Metadatensatz und keine Transformation. XML enthielt danach `true` und `$mapdir$/maps/placeables/farms/mapIcon_bakery.dds`. |
+| GE-07 | Entwurf `Reload92` vor Reload mit «Save all changes» bestätigt. Vier Vorschauen geladen, ein vorhandener Knoten, kein Fehler. Der Status «Loading previews» verschwand ohne Auswahlwechsel. Eingabefeld aktiv und Schalter am Knoten wieder true. Vorher wurde die Ansicht vor dem Ende des Neuaufbaus aktualisiert. |
+| GE-06 | Zweiten Testzaun auf 15 cm Abstand verschoben. «Save All Changes» mit Namensentwurf `Merge92` stoppte vor dem Schreiben. SHA-256 der XML identisch, Entwurf erhalten. «Save metadata and transforms before merging fences.» einschliesslich vorangestellter Fehlermeldung und Kartenhinweis vollständig sichtbar. |
+
+**Bild beim ersten Spielstart.** Die FS25-Referenz in `Placeable.lua` liest den Bildpfad aus `.customImage#filename`. Fehlt er, kann `getImageFilename()` das Store-Bild liefern. Die Korrektur macht den fehlenden XML-Abgleich sichtbar. Das Toolkit überschreibt beim Öffnen keine Dateien. Für den Spielnachweis gelten die obigen FS-01-Läufe mit und ohne XML-Eintrag. Kein neuer FS25-Start in dieser Korrekturprüfung.
+
+**GE-01 bei hoher Skalierung.** Windows-Hauptanzeige 2560 × 1440. GE begrenzt beim Einpassen die Grösse, rechnet aber den gespeicherten Versatz nicht ein. Ein unsichtbares Fenster misst die verfügbare Fläche vor dem Öffnen. Negative Desktopkoordinaten bleiben wegen möglicher Zweitmonitore erhalten. Die kompakteren Zeilen schaffen Platz für beide Detailaktionen.
+
+| Skalierung | Vorgegeben bei X = 385, Y = 60 | Tatsächlich im GE |
+| --- | --- | --- |
+| 100 % | 1110 × 980 | 1110 × 980 bei 385, 60. «Reset» am Pumpenentwurf benutzt. |
+| 150 % | 1054 × 980 | 1054 × 912 bei 385, 0. Unterkante innerhalb der Arbeitsfläche. |
+| 200 % | 1054 × 980 | 1054 × 672 bei 226, 0. Rechte und untere Kante innerhalb der Arbeitsfläche. |
+| 200 % | 1210 × 980 | 1210 × 672 bei 70, 0. «Reset» und «Save metadata» sichtbar und aktiv. Mit «Save metadata» `DPI200fix` gespeichert, XML samt unverändertem Bildpfad kontrolliert. |
+
+Anschliessend Windows auf 100 % zurückgesetzt und 2560 × 1440 kontrolliert. Physische 4K-Anzeige weiterhin offen. Bei 200 % endet die linke Werkzeugleiste im Reiter Fence vor den Koordinatenfeldern. Diese gehören zur separaten Zaunbearbeitung.
+
+**Konvertierung und Stabilität.** Im ersten Lauf endete der GE bei der kombinierten Konvertierungs- und Metadatenprobe nach dem Schreiben der Leuchten-XML. Windows meldete `0xc0000374` in `ntdll.dll`. Eine eindeutige Zuordnung des Heapfehlers ist damit nicht möglich. Die Konvertierung hebt jetzt vor dem Löschen der Vorschau die Auswahl auf. Nach Neustart aus der unveränderten Test-I3D und Wiederherstellung des Leuchteneintrags gelang die Konvertierung. Nach der vollständigen Suite zusätzlich den Brunnen und eine zweite Testleuchte mit eigener ID konvertiert, jeweils im selben Durchlauf ausgewählt, Schalter gespeichert, fehlendes Attribut geprüft und Bild per Auswahl gespeichert. Kein erneuter Absturz. Fünf temporäre Vorschauen entfernt, isolierte I3D gespeichert. Beide Leuchten-IDs und Bildattribute in der I3D kontrolliert.
+
+**Regression.** Bei geladenen Vorschauen zunächst 52 bestanden und 30 aus Schutzgründen ausgelassen. Mit leerem Vorschauordner 81 bestanden, eine veraltete Erwartung zum Zusatz «Save map in GE» fehlgeschlagen. Erwartung an den Zustand der Karte gebunden. Schlusslauf mit leerem Vorschauordner und isoliertem Testpfad **82 bestanden, 0 fehlgeschlagen, 0 übersprungen**. Neue Prüfung für fehlende und explizit falsche Attribute, reine XML-Namen und abweichende Bilder. Referenzprüfung bestanden. SHA-256 der Original-I3D, der Placeables, der Modbeschreibung und der regulären Toolkit-Konfiguration unverändert.
+
 ## Konvertierung von Basegame-Objekten
 
 **Nachtest vom 27.12.2026 zum separaten T92-Befund.** Bei der Konvertierung übernahm das Toolkit `data/…` direkt aus der Karten-XML in das I3D-Attribut `xmlFilename`. FS25 suchte die Leuchte im ZIP der Karte. Die Konvertierung verwendet jetzt für diese Basegame-Quellen `$data/…`. Die Änderung gilt für neue Konvertierungen. Vorhandene I3D-Knoten werden nicht migriert.

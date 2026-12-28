@@ -6,6 +6,9 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** The toolkit adjusts saved offsets to the available primary work area and keeps both detail actions accessible at 200% scaling.
+- **Fixed:** Reload unlocks placeable details immediately. Cancelling close restores the tree branches and filter. Store name templates fall back to the mod title and fence merge errors fit the status line.
+- **Fixed:** Details mark fields where the Scenegraph differs from XML, including missing flags and images stored only in the I3D. Conversion clears the selection before removing the preview.
 - **Fixed:** Converting a base-game placeable now writes `$data/` in the map I3D so the game can load its XML from the base game.
 - **Added:** Placeable details keep per-object drafts for six metadata fields, including custom images. Save metadata separately or with selected or all changes.
 - **Added:** The Fence tab shows copyable model coordinates for a point or both gate ends, as XYZ or individual values.
@@ -26,6 +29,9 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Fixed:** Das Toolkit begrenzt die gespeicherte Fensterposition auf die verfügbare Hauptanzeige. Beide Detailaktionen bleiben bei 200 % Skalierung erreichbar.
+- **Fixed:** Nach dem Neuladen sind die Details sofort bedienbar. Beim Abbruch des Schliessens bleiben Baumzweige und Filter erhalten. Statt Platzhaltern erscheint der Modtitel. Der Konflikthinweis beim Zusammenführen von Zäunen passt in die Statuszeile.
+- **Fixed:** Die Details markieren Abweichungen zwischen Scenegraph und XML, darunter fehlende Schalter und reine I3D-Bilder. Die Konvertierung hebt die Auswahl vor dem Entfernen der Vorschau auf.
 - **Fixed:** Beim Konvertieren von Basegame-Placeables schreibt das Toolkit `$data/` in die Karten-I3D. So findet das Spiel die XML im Grundspiel.
 - **Added:** Die Detailansicht behält Entwürfe für sechs Metadatenfelder einschliesslich Bild je Placeable. Metadaten lassen sich einzeln, mit der Auswahl oder mit allen Änderungen speichern.
 - **Added:** Im Reiter Fence lassen sich Modellkoordinaten von Zaunpunkten und beiden Gate-Enden einzeln oder als XYZ-Wert kopieren.
