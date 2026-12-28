@@ -418,7 +418,12 @@ GE 10.0.14 mit frischer Kopie der Testkarte, eigener Konfiguration, eigenen Back
 - [x] Entpacktes Prefab mit beiden Sprachdateien ausserhalb des Entwicklungsverzeichnisses starten. Deutsch kam aus GE, Englisch wurde für den Test über den Sprachcode vorgegeben. In beiden Läufen bestanden je 84 GE-Tests ohne Fehler oder Auslassungen. Hauptfenster und Zaunreiter in beiden Sprachen gesichtet.
 - [x] Im deutschen Hauptfenster einen Entwurf beim Neuladen mit «Abbrechen» erhalten und über «Metadaten speichern» als `false` in der Test-XML prüfen. Nach den Testläufen die abgeschnittene Beschriftung auf «Alles speichern» kürzen. Der erste Wiederaufruf im selben Lua-Zustand verwendete noch den alten Text. Nach explizitem Neuladen der Kataloge und erneutem Öffnen waren alle drei Schaltflächen lesbar. «Alles speichern» schrieb `true` und lud alle fünf Vorschauen fehlerfrei.
 - [x] Referenzprüfung mit 133 Schlüsseln pro Sprache sowie Gegenproben für fehlende, ungenutzte, doppelte und leere Einträge, falsche Platzhaltertypen und ungültige Platzhaltersyntax durchführen.
-- [ ] Nach Migration der übrigen Texte in beiden GE-Sprachen wiederholt öffnen und auf doppelte Registrierung prüfen. Spiel- und Modnamen mit dem Ausgangsstand vergleichen.
+**Erweiterte Sprachprüfung vom 28.12.2026** in GE 10.0.14 mit isolierter Kartenkopie und Testkontext ohne Hauptfenster.
+
+- [x] 788 Schlüssel je Sprache im Editor aufgerufen und benannte Platzhalter mit Testwerten formatiert. Keine fehlende Übersetzung oder verbliebene Platzhalter. Der englische Text zum Schlüssel `unknown` lautet ebenfalls `unknown`. Der reine Vergleich von Text und Schlüssel ergab hier einen Fehlalarm.
+- [x] Nach Anpassung zweier sprachabhängiger Testerwartungen bestanden bei deutscher Initialisierung 84 Tests. Bei englischem Sprachcode vor dem Laden der Module bestanden ebenfalls 84 Tests. Jeweils keine Fehler und keine Auslassungen. Die englische Prüfung verwendete einen vorgegebenen Sprachcode im deutschen GE.
+- [x] Gegenprobe mit Sprachwechsel nach der Initialisierung ergab drei fehlerhafte Tests. Die Beschriftung des Mod-Ordners und die Meldung zu ungültigen Zaunkoordinaten waren noch deutsch. Für den unterstützten Ablauf die Sprache vor dem Start wählen und das Toolkit neu laden.
+- [ ] In beiden GE-Sprachen wiederholt öffnen und auf doppelte Registrierung prüfen. Spiel- und Modnamen mit dem Ausgangsstand vergleichen.
 - [ ] Bei 100, 150 und 200 % beide Detailansichten, kompakte Zaunwerkzeuge, Dialoge, Status- und Fehlermeldungen prüfen. Auswahl, Entwürfe, XML und Optionen vergleichen und die vollständige Regression wiederholen.
 
 ## Konvertierung von Basegame-Objekten

@@ -20,7 +20,7 @@ Das **ModPlaceableToolkit** erweitert das GIANTS Placeable Toolkit im **GIANTS E
 
 ## Sprache
 
-Hauptfenster und Objektdetails folgen der Sprache des Editors. Deutsch und Englisch sind verfügbar. Bei anderen Sprachen und fehlenden Übersetzungen erscheint Englisch. Einzelne Dialoge und Meldungen verwenden noch ihre ursprünglichen Texte.
+Beim Start übernimmt das Toolkit die Sprache des Editors für die Oberfläche, Dialoge, Katalogbeschriftungen, Fortschrittsanzeigen und Meldungen. Deutsch und Englisch sind verfügbar. Bei anderen Sprachen und fehlenden Übersetzungen erscheint Englisch. Starte das Toolkit nach einem Sprachwechsel neu. Technische Bezeichner, XML-Werte sowie Namen aus Spiel und Mods behalten ihre eigene Bedeutung.
 
 ## Voraussetzungen und Installation
 

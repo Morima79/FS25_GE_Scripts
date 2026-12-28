@@ -8,7 +8,7 @@ ModPlaceableToolkit extends the GIANTS Placeable Toolkit for Farming Simulator 2
 
 ## Language
 
-The main window and placeable details follow the editor language. German and English are available. Unsupported languages and missing translations fall back to English. Some dialogs and messages still use their original wording.
+At startup the toolkit uses the editor language for controls, dialogs, catalog labels, progress, status messages and errors. German and English are available. Unsupported languages and missing translations fall back to English. Restart the toolkit after changing the editor language. Technical identifiers and XML values remain unchanged. Game and mod names still come from their original sources.
 
 ## Features
 

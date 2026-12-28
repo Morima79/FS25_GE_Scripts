@@ -8,7 +8,7 @@ Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen 
 
 ### T95 – Mehrsprachigkeit des ModPlaceableToolkits
 
-**In Umsetzung.** [Erste Paket- und Sprachprüfung](ManualTestChecklist.md#t95--mehrsprachigkeit). Hauptfenster, Detailansichten, Zaunwerkzeuge und gemeinsame Dialogaktionen verwenden die Sprachdateien. Die vollständige Migration der Fachmeldungen und die Abnahme stehen noch aus.
+**Übersetzungen umgesetzt, Abnahme offen.** Die [Sprachprüfung](ManualTestChecklist.md#t95--mehrsprachigkeit) umfasst 788 Schlüssel je Sprache und beide GE-Testläufe. Noch offen sind die Architekturprüfung, der Vergleich der Katalognamen und die Sichtprüfung über alle Skalierungen.
 
 **Ziel** Beim Öffnen bestimmt die GE-Sprache die sichtbaren Toolkit-Texte. Deutsch und Englisch sind die ersten Sprachdateien. Bei unbekannter Sprache, fehlender Datei oder fehlendem Einzeltext greift Englisch. Ein Sprachwechsel im laufenden Fenster ist für die erste Version nicht vorgesehen.
 
@@ -19,7 +19,8 @@ Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen 
 - [x] **GE-Probe.** Vor dem UI-Umbau in einer isolierten Sitzung zwei kleine XML-Kataloge nach dem GIANTS-Schema `l10n.elements.e` mit `k` und `v` laden. Fehlende und leere Schlüssel, Sonderzeichen, mehrfaches Öffnen und Verhalten bei fehlender Datei prüfen. Erst nach dem Lauf festlegen, wie ein fehlender Schlüssel zuverlässig erkennbar ist.
 - [x] **Zentraler Zugriff.** Ein Modul `MPTModules/MPTLocalization.lua` vor den Verbrauchern laden. Eine Sprachwahl je Sitzung, eigene Kataloge unter `l10n/l10n_en.xml` und `l10n/l10n_de.xml` relativ zum Toolkit. Die GIANTS-Klasse nur bei Bedarf laden. Globale Spieltexte und andere Skripte unverändert lassen. Über eine gemeinsame Funktion Schlüssel auflösen und benannte Platzhalter formatieren. Fehlt auch Englisch, den Schlüssel sichtbar machen und nur einmal pro Schlüssel warnen.
 - [ ] **Keine Redundanz.** Bestehende Sprachermittlung aus dem Gate-Katalog gemeinsam nutzen. Spiel- und Modnamen mit ihrem bisherigen Kontext und der bisherigen Priorität auflösen. Keine parallelen Tabellen je Ansicht, keine Abfragen auf übersetzte Anzeigetexte. Wiederkehrende Aktionen mit gleicher Bedeutung erhalten denselben Schlüssel. Technische IDs, XML-Feldnamen und Werte, Pfade, Benutzereingaben und gespeicherte Einstellungen bleiben sprachneutral.
-- [ ] **Umstellung.** Zuerst Reiter und gemeinsame Aktionen, danach beide Detailansichten, Dialoge, Zaunwerkzeuge, Kataloge, Fortschritt, Status und sichtbare Fehler. Vollständige Sätze übersetzen. Fachmodule liefern Codes und Parameter für die Anzeige. Reine Diagnoseprotokolle behalten stabile Kennungen.
+- [x] **Übersetzungen.** Reiter und gemeinsame Aktionen, beide Detailansichten, Dialoge, Zaunwerkzeuge, Katalogbeschriftungen, Fortschritt, Status und sichtbare Fehler in beiden Sprachdateien führen.
+- [ ] **Architekturprüfung.** Vollständige Sätze und die Trennung von Anzeige und Fachlogik prüfen. Fachmodule liefern Codes und Parameter für die Anzeige. Einige Fehlerpfade geben noch direkt lokalisierte Texte zurück. Reine Diagnoseprotokolle behalten stabile Kennungen.
 - [x] **Auslieferung.** In `New-ModPlaceableToolkitPrefab.ps1` beide Sprachdateien explizit einbeziehen. Im erzeugten Archiv Pfade prüfen und das entpackte Toolkit ohne Zugriff auf die Entwicklungsquellen starten. Anleitungen und Changelog zweisprachig aktualisieren.
 
 #### Abnahme

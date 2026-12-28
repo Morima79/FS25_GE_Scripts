@@ -6,7 +6,7 @@ Dieses Kapitel beschreibt die Bedienelemente und ihre Bedeutung. Ausführliche A
 
 ## Sprache des Editors
 
-Beim Öffnen verwendet das Toolkit die GE-Sprache. Die englischen Bezeichnungen dieser Anleitung entsprechen auf Deutsch unter anderem «Objekte» (Placeables), «Zaun» (Fence), «Erweitert» (Advanced) und «Objektdetails» (Placeable details). «Nicht gesetzt» entfernt einen Schalter beim Speichern. «Nein (false)» setzt ihn ausdrücklich auf false. XML-Feldnamen, IDs und Pfade bleiben unverändert. Die Dateien `l10n/l10n_de.xml` und `l10n/l10n_en.xml` gehören neben den Modulordner ins Toolkit-Verzeichnis.
+Beim Öffnen verwendet das Toolkit die GE-Sprache für die Oberfläche, Dialoge, Katalogbeschriftungen und Meldungen. Nach einem Sprachwechsel muss das Toolkit neu gestartet werden. Namen von Spiel- und Modobjekten stammen weiterhin aus den jeweiligen Quelldaten. Die englischen Bezeichnungen dieser Anleitung entsprechen auf Deutsch unter anderem «Objekte» (Placeables), «Zaun» (Fence), «Erweitert» (Advanced) und «Objektdetails» (Placeable details). «Nicht gesetzt» entfernt einen Schalter beim Speichern. «Nein (false)» setzt ihn ausdrücklich auf false. XML-Feldnamen, IDs und Pfade bleiben unverändert. Die Dateien `l10n/l10n_de.xml` und `l10n/l10n_en.xml` gehören neben den Modulordner ins Toolkit-Verzeichnis.
 
 ## Aufbau des Hauptfensters
 
