@@ -135,17 +135,28 @@ function MPTUI:rebuildModel()
         table.insert(self.sources, {key = modName, label = modName})
     end
 
+    local selectedIndex
+    for index, source in ipairs(self.sources) do
+        if source.key == self.sourceFilter then
+            selectedIndex = index
+            break
+        end
+    end
+    -- A reload can remove the selected mod from the available sources.
+    if not selectedIndex then self.sourceFilter = "all" end
+
     self.visibleEntries = {}
     for _, entry in ipairs(self.toolkit.placeablesCache or {}) do
         if self:matchesFilter(entry) then
             table.insert(self.visibleEntries, entry)
         end
     end
+    return selectedIndex or 1
 end
 
-function MPTUI:setFilter(filterKey)
+function MPTUI:setFilter(filterKey, refreshSources)
     self.sourceFilter = filterKey or "all"
-    self:rebuildModel()
+    self:refreshWidgets(refreshSources)
 end
 
 function MPTUI:getSummary()
@@ -522,7 +533,7 @@ end
 
 function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
     self.rebuildingWidgets = true
-    self:rebuildModel()
+    local sourceIndex = self:rebuildModel()
     local itemToRestore = nil
     local placeableUniqueIdToRestore = self.placeableUniqueIdToRestore
     local placeableRuntimeKeyToRestore = isBlank(placeableUniqueIdToRestore) and self.selectedRuntimeKey or nil
@@ -532,12 +543,11 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
     local fenceGateSegmentIndexToRestore = isBlank(placeableUniqueIdToRestore) and self.selectedFenceGateSegmentIndex or nil
     local fenceSeriesRuntimeKeyToRestore = isBlank(placeableUniqueIdToRestore) and self.selectedFenceSeriesRuntimeKey or nil
     local fenceSeriesIndexToRestore = isBlank(placeableUniqueIdToRestore) and self.selectedFenceSeriesIndex or nil
-    if refreshSources ~= false and self.sourceList ~= nil then
-        self.sourceList:clear()
-        for index, source in ipairs(self.sources) do
-            self.sourceList:appendItem(source.label)
-            if source.key == self.sourceFilter then self.sourceList:setSelectedItem(index - 1) end
-        end
+    if refreshSources ~= false and self.sourceChoice then
+        local labels = {}
+        for index, source in ipairs(self.sources) do labels[index] = source.label end
+        -- UIChoice takes a zero-based selection but returns a one-based value.
+        self.sourceChoice:setChoices(labels, sourceIndex - 1)
     end
     if self.placeableList ~= nil then
         local root = self.placeableList:getRootItem()
@@ -728,10 +738,10 @@ end
 
 function MPTUI:onSourceChanged()
     if self.rebuildingWidgets then return end
-    local index = self.sourceList:getSelectedItem()
-    local source = index ~= nil and self.sources[index + 1] or nil
-    self:setFilter(source ~= nil and source.key or "all")
-    self:refreshWidgets(false)
+    local source = self.sources[self.sourceChoice:getValue()]
+    if source and source.key ~= self.sourceFilter then
+        self:setFilter(source.key, false)
+    end
 end
 
 function MPTUI:onPlaceableChanged()
@@ -1408,12 +1418,12 @@ function MPTUI:buildWindow()
     -- borders and title bar so the resulting outer size matches the saved size.
     local listHeight = math.max(1, height - px(MPTUI.WINDOW_FIXED_HEIGHT))
     UIPanel.new(rows, lists, -1, -1, -1, listHeight, BorderDirection.BOTTOM, 8, 1)
-    local sourceColumn = UIRowLayoutSizer.new()
+    local sourceRow = UIColumnLayoutSizer.new()
     local left = UIRowLayoutSizer.new()
     UIPanel.new(lists, left, -1, -1, px(390), -1, BorderDirection.NONE, 0, 1)
-    UIPanel.new(left, sourceColumn, -1, -1, -1, px(126), BorderDirection.BOTTOM, 5, 0)
-    self.sourceListLabel = UILabel.new(sourceColumn, self:getSourceListTitle(), false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, px(24), BorderDirection.BOTTOM, 3)
-    self.sourceList = UIList.new(sourceColumn, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
+    UIPanel.new(left, sourceRow, -1, -1, -1, px(28), BorderDirection.BOTTOM, 5, 0)
+    self.sourceListLabel = UILabel.new(sourceRow, self:getSourceListTitle(), false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, -1, -1, BorderDirection.RIGHT, 8)
+    self.sourceChoice = UIChoice.new(sourceRow, {}, 0, -1, -1, -1, px(27), BorderDirection.NONE, 0, 1)
     local placeableColumn = UIRowLayoutSizer.new()
     UIPanel.new(left, placeableColumn, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
     local placeableHeader = UIColumnLayoutSizer.new()
@@ -1436,7 +1446,7 @@ function MPTUI:buildWindow()
         owner:setAutoJumpFencePoints(self.fencePointJumpCheckbox:getValue())
     end)
     self.placeableList = UITree.new(placeableColumn, MPTLocalization.text("objects"), -1, -1, -1, -1, BorderDirection.NONE, 1, 1)
-    self.sourceList:setOnChangeCallback(function() self:onSourceChanged() end, self)
+    self.sourceChoice:setOnChangeCallback(function() self:onSourceChanged() end)
     self.foldStates = {}
     self.placeableList:setOnItemFoldStateChangedCallback(function(item, expanded)
         self.foldStates[tostring(item)] = expanded

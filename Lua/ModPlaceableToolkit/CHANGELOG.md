@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** The Sources dropdown leaves more vertical space for the placeable tree. If the selected mod disappears on reload, the filter returns to All.
 - **Fixed:** Confirmation and selection dialogs use the same text scale as the main window. Save and discard buttons remain readable at 150% and 200%.
 - **Changed:** Toolkit errors retain their codes and named parameters until display. The reference check now verifies Lua argument names against the language files.
 - **Added:** Controls, dialogs, catalog labels, progress, validation results and error messages now follow the editor language at startup. German and English are included, with English as the fallback.
@@ -38,6 +39,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Das Dropdown für die Quellen lässt dem Objektbaum mehr Platz in der Höhe. Fehlt der ausgewählte Mod nach dem Neuladen, wechselt der Filter auf «Alle».
 - **Fixed:** Bestätigungs- und Auswahldialoge übernehmen die Textskalierung des Hauptfensters. Die Schaltflächen zum Speichern und Verwerfen bleiben bei 150 und 200 % lesbar.
 - **Changed:** Fehlermeldungen behalten ihre Codes und benannten Parameter bis zur Anzeige. Die Referenzprüfung gleicht die Lua-Parameternamen mit den Sprachdateien ab.
 - **Added:** Bedienelemente, Dialoge, Katalogbeschriftungen, Fortschritt, Prüfergebnisse und Fehlermeldungen folgen der Editorsprache beim Start. Deutsch und Englisch sind enthalten. Bei fehlenden Übersetzungen greift Englisch.

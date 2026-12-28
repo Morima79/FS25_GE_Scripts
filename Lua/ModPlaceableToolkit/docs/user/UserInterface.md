@@ -63,19 +63,19 @@ Ein Klick genügt. Die frühere Bestätigung mit **Continue** entfällt.
 
 ## Quellenfilter
 
-Die Liste **Sources** steht über dem Placeable-Baum. Sie filtert die Anzeige und behält die Reihenfolge aus der `placeables.xml` bei.
+Wähle im Dropdown **Quellen** über dem Placeable-Baum die gewünschte Quelle. Der Baum behält die Reihenfolge aus der `placeables.xml` bei. Wenn der ausgewählte Mod nach dem Neuladen fehlt, springt die Auswahl auf **Alle** zurück.
 
 Folgende Filter sind verfügbar:
 
 | Filter | Anzeige |
 |---|---|
-| **All** | Alle eingelesenen Placeables |
-| **Basegame** | Placeables aus dem Basisspiel |
-| **Map** | Placeables aus der aktuellen Map |
-| **Fences** | Normale Zäune und Placeables mit Stallzaun |
+| **Alle** | Alle eingelesenen Placeables |
+| **Grundspiel** | Placeables aus dem Basisspiel |
+| **Karte** | Placeables aus der aktuellen Map |
+| **Zäune** | Normale Zäune und Placeables mit Stallzaun |
 | **Modname** | Placeables des jeweiligen externen Mods |
 
-Wird im Scenegraph ein Objekt ausgewählt, das durch den aktuellen Filter ausgeblendet ist, wechselt das Toolkit für die Synchronisierung automatisch auf **All**.
+Wird im Scenegraph ein Objekt ausgewählt, das durch den aktuellen Filter ausgeblendet ist, wechselt das Toolkit für die Synchronisierung automatisch auf **Alle**.
 
 Die Überschrift des Placeable-Baums zeigt die Anzahl der sichtbaren Einträge und die Gesamtzahl an:
 

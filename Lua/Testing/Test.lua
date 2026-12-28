@@ -5612,12 +5612,33 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertTrue(ui:matchesRestoreTarget(owner.placeablesCache[2], nil, "placeable:1"), "Runtime-key selection could not be restored")
     assertTrue(not ui:matchesRestoreTarget(owner.placeablesCache[1], nil, "placeable:1"), "Runtime-key selection matched the wrong entry")
     assertTrue(ui:matchesRestoreTarget(owner.placeablesCache[3], "modA", "placeable:0"), "Explicit uniqueId selection did not take precedence")
-    ui:setFilter("FS25_ModA")
+    local selected, labels
+    ui.sourceChoice = {
+        setChoices = function(_, choices, index)
+            labels, selected = choices, index + 1
+            ui:onSourceChanged()
+        end,
+        getValue = function() return selected end
+    }
+    ui:refreshWidgets()
+    assertEqual(selected, 1, "Source dropdown did not start at All")
+    assertEqual(labels[5], "FS25_ModA", "Source dropdown lost the mod name")
+    selected = 5
+    ui:onSourceChanged()
+    assertEqual(ui.sourceFilter, "FS25_ModA", "Source dropdown selected the wrong mod")
+    owner.modNames = {"FS25_ModB", "FS25_ModA"}
+    ui:refreshWidgets()
+    assertEqual(selected, 6, "Source dropdown did not follow the mod after reordering")
     assertEqual(#ui.visibleEntries, 1, "Mod filter returned wrong entry count")
     assertEqual(ui:getPlaceableListTitle(), de and "Objekte (1 / 5)" or "Placeables (1 / 5)", "Unexpected filtered placeable list title")
     assertEqual(ui.visibleEntries[1].uniqueId, "modA", "Mod filter returned wrong entry")
     local severity = ui:getEntryStatus(ui.visibleEntries[1])
     assertEqual(severity, "error", "Missing mod did not produce error status")
+    owner.modNames = {"FS25_ModB"}
+    ui:refreshWidgets()
+    assertEqual(selected, 1, "Missing mod did not reset the dropdown")
+    assertEqual(#ui.visibleEntries, 5, "Missing mod left the tree filtered")
+    owner.modNames = {"FS25_ModA", "FS25_ModB"}
     ui:setFilter("map")
     severity = ui:getEntryStatus(ui.visibleEntries[1])
     assertEqual(severity, "warning", "Unloaded preview did not produce warning status")
