@@ -4983,6 +4983,11 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         local fenceRuntimeChild = createTransformGroup("MPT_LifecycleFencePoint")
         link(preview, fenceRuntimeChild)
         MPTPreviewManager.setPreviewAttribute(fenceRuntimeChild, "runtimeKey", "placeable:2")
+        local ambiguous = MPTPreviewManager.remapPreviewRuntimeKeys({
+            mptLifecycleTest = {runtimeKey = "placeable:1", index = 1, status = {duplicateUniqueId = true}}
+        })
+        assertEqual(ambiguous, 0, "Duplicate ID reassigned a different preview")
+        assertEqual(MPTPreviewManager.getPreviewAttribute(preview, "runtimeKey"), "placeable:2")
         local remapped = MPTPreviewManager.remapPreviewRuntimeKeys({
             mptLifecycleTest = {runtimeKey = "placeable:1", index = 1}
         })
@@ -5567,6 +5572,152 @@ function MPTTest:testDynamicallyLoadedPartPreview()
     end
 end
 
+function MPTTest:testPlaceableOrder()
+    local dir = getAppDataPath() .. "mpt_order_" .. getDate("%Y%m%d_%H%M%S") .. "_" .. math.random(1000, 9999)
+    assertTrue(not folderExists(dir), "Order fixture in use")
+    createFolder(dir)
+    local path = dir .. "/placeables.xml"
+    local nativeCopy, backups, reloads = copyFile, 0, 0
+    local owner = {
+        settings = {placeablesConfigFilename = path, backupFolder = dir},
+        getBackupFolder = ModPlaceableToolkit.getBackupFolder,
+        hasPendingGroupChanges = ModPlaceableToolkit.hasPendingGroupChanges,
+        collectUnsavedPreviewChanges = function() return {} end,
+        createPlaceablesXmlBackup = function(self, file)
+            backups = backups + 1
+            return ModPlaceableToolkit.createPlaceablesXmlBackup(self, file)
+        end
+    }
+    local function write(xml)
+        local out = assert(io.open(path, "w"))
+        out:write(xml)
+        out:close()
+    end
+    local function load()
+        local doc = assert(MPTPlaceableGroups.boundaries(path))
+        owner.placeableLayoutXml = doc.xml
+        owner.placeablesCache = MPTXmlTransaction.readPlaceablesState(path, "mptOrder").entries
+        return doc
+    end
+    function owner:reloadFromUI(options)
+        reloads = reloads + 1
+        local doc = load()
+        assertEqual(doc.xml, options.expectedXml)
+        self.orderReloadRequired = nil
+        return true
+    end
+    local function begin()
+        local draft, reason = MPTPlaceableGroups.beginEdit(owner, "order")
+        assertTrue(draft, tostring(reason))
+        return draft
+    end
+    local function reject(draft, code)
+        local ok, err = draft:save()
+        assertTrue(not ok and hasMessage(err, code), tostring(err))
+    end
+    local ok, err = pcall(function()
+        local id = assert(loadXMLFileFromMemory("mptOrder", [[<placeables extra="9">
+            <!-- g:Hof --><!-- same --><placeable uniqueId="same"><custom><!-- inner --></custom></placeable>
+            <placeable uniqueId="same" x="2"/><!-- same --><!-- g:Empty --><!-- g:Hof -->
+            <placeable x="3"/><!-- g: --><!-- tail -->
+        </placeables>]]))
+        local original = saveXMLFileToMemory(id)
+        delete(id)
+        write(original)
+        load()
+        local d = begin()
+        assertTrue(not d:move("marker:1", "down"))
+        assertTrue(not d:move("comment:1", "up"))
+        assertTrue(not d:move("placeable:0", "section", 1))
+        assertTrue(not d:move("placeable:0", "section", 99))
+        assertTrue(not d:move("unknown", "last"))
+        assertTrue(d:move("placeable:1", "first"))
+        assertTrue(not d:reset().changed)
+        assertTrue(d:move("comment:2", "first"))
+        assertTrue(not d:move("comment:2", "last").changed)
+        local saved, result = d:save()
+        assertTrue(saved and result.unchanged and backups == 0)
+        d = begin()
+        local preview = d:move("comment:2", "section", 2)
+        assertEqual(preview.rows[4].section, 2)
+        assertEqual(preview.rows[4].originalPosition, 4)
+        assertEqual(preview.indices[1], 1)
+        local atStart = d:move("comment:2", "section", 0)
+        assertEqual(atStart.rows[1].position, 1)
+        assertEqual(atStart.rows[1].originalPosition, 4)
+        saved, result = d:save()
+        assertTrue(saved and not result.reloadError, tostring(result))
+        assertEqual(result.keys["comment:2"], "comment:1")
+        assertEqual(owner.placeableNodes[1].text, " same ")
+        assertEqual(reloads, 0)
+        assertEqual(backups, 1)
+        reject(d, "groupStale")
+        write(original)
+        load()
+        d = begin()
+        assertTrue(d:move("placeable:0", "down"))
+        assertTrue(d:move("placeable:0", "section", 3))
+        assertTrue(d:move("comment:1", "section", 2))
+        preview = d:move("placeable:0", "up")
+        assertEqual(preview.indices[0], 1)
+        assertEqual(preview.indices[1], 0)
+        assertEqual(preview.indices[2], 2)
+        preview.rows[1].text, preview.indices[0] = "tamper", 99
+        assertEqual(MPTPlaceableGroups.boundaries(path).xml, original)
+        owner.detailPending = true
+        reject(d, "groupPending")
+        owner.detailPending = nil
+        assertEqual(backups, 1)
+        local external = original:gsub("inner", "outside")
+        write(external)
+        reject(d, "groupStale")
+        write(original)
+        local backup = owner.createPlaceablesXmlBackup
+        owner.createPlaceablesXmlBackup = function(self, file)
+            local name = backup(self, file)
+            write(external)
+            return name
+        end
+        reject(d, "groupStale")
+        assertEqual(MPTPlaceableGroups.boundaries(path).xml, external)
+        owner.createPlaceablesXmlBackup = backup
+        write(original)
+        local intercepted = false
+        copyFile = function(src, dst, overwrite)
+            local copied = nativeCopy(src, dst, overwrite)
+            if dst == path and not intercepted then intercepted = true return false end
+            return copied
+        end
+        reject(d, "originalRestored")
+        copyFile = nativeCopy
+        assertEqual(MPTPlaceableGroups.boundaries(path).xml, original)
+        local before = backups
+        saved, result = d:save()
+        assertTrue(saved and not result.reloadError, tostring(result))
+        assertEqual(backups, before + 1)
+        assertEqual(reloads, 1)
+        assertEqual(result.indices[0], 1)
+        assertEqual(MPTPlaceableGroups.boundaries(result.backupFilename).xml, original)
+        local after = load()
+        assertEqual(after.groups[0].key, "Hof:1")
+        assertEqual(after.groups[1].key, "Hof:2")
+        assertEqual(after.groups[2].key, "Hof:2")
+        assertTrue(after.xml:find('x="2"', 1, true) < after.xml:find("inner", 1, true))
+        d = begin()
+        assertTrue(d:move("placeable:1", "down"))
+        owner.reloadFromUI = function() return false end
+        saved, result = d:save()
+        assertTrue(saved and result.reloadError and owner.orderReloadRequired)
+        assertTrue(not MPTPlaceableGroups.beginEdit(owner, "order"))
+        local accepted, reason = MPTXmlTransaction.execute(owner, {filename = path})
+        assertTrue(not accepted and hasMessage(reason, "orderReload"))
+    end)
+    copyFile = nativeCopy
+    local removed, cleanupError = deleteTestFolder(dir)
+    assertTrue(removed, cleanupError)
+    if not ok then error(err, 0) end
+end
+
 local function testPlaceableGroupWrites()
     local dir = getAppDataPath() .. "mpt_group_write_" .. getDate("%Y%m%d_%H%M%S") .. "_" .. math.random(1000, 9999)
     assertTrue(not folderExists(dir), "Group fixture folder in use")
@@ -5618,6 +5769,8 @@ local function testPlaceableGroupWrites()
         reject({{before = 0, name = "A"}}, "invalidGroups")
         reject({{before = 4, name = "B"}}, "groupBadEdit")
         save(draft, create)
+        assertEqual(owner.placeableNodes[3].kind, "comment")
+        assertTrue(owner.placeableNodes[3].group == owner.placeableGroups[0], "Stale comment after group save")
         reject(create, "groupStale")
         assertTrue(save(begin(), {{marker = 1, name = "Hof Süd"}}).unchanged, "No-op wrote a backup")
         save(begin(), {{before = 1, name = "Hof Süd"}})
@@ -5765,6 +5918,14 @@ local function testGroupedWriters()
         assertTrue(not partial and hasMessage(conflict, "groupConflict"), "Split sibling preview allowed")
         local both = MPTGroupEditor.preview(draft, "create", 0, 0, 1, "Pair")
         assertTrue(both ~= nil, "Whole sibling group rejected")
+        local grouped = draft:save(both.edits)
+        assertTrue(grouped, "Could not group preplaced pair")
+        local order, why = MPTPlaceableGroups.beginEdit(owner, "order")
+        assertTrue(order, tostring(why))
+        local split, rejected = order:move("placeable:0", "section", 2)
+        assertTrue(not split and hasMessage(rejected, "groupConflict"), "Moved one sibling across boundary")
+        assertTrue(not order:preview().changed, "Rejected move changed the order")
+        assertTrue(not order:move("placeable:0", "down").changed, "Identical blocks caused a write")
 
         local function write(name)
             local out = assert(io.open(path, "w"))
@@ -5812,6 +5973,46 @@ local function testGroupedWriters()
     local removed, cleanupError = deleteTestFolder(dir)
     assertTrue(removed, cleanupError)
     if not ok then error(err, 0) end
+end
+
+function MPTTest:testPlaceableLayout()
+    local function read(body, count)
+        local id = assert(loadXMLFileFromMemory("mptLayoutTest", "<placeables>" .. body .. "</placeables>"))
+        local groups, warning, layout = MPTPlaceableGroups.read(id, count)
+        delete(id)
+        return layout, warning, groups
+    end
+    local comment = "<!-- same -->"
+    local item = '<placeable uniqueId="same"/>'
+    local plain, warning = read(comment .. item .. comment, 1)
+    assertTrue(plain and not warning and not plain.groups, "Ungrouped layout unavailable")
+    assertEqual(#plain.nodes, 3)
+    assertEqual(plain.nodes[2].key, "placeable:0")
+    assertEqual(plain.nodes[1].text, plain.nodes[3].text)
+    assertTrue(plain.nodes[1].key ~= plain.nodes[3].key, "Identical comments merged")
+    local marker, stop = "<!-- g:East -->", "<!-- g: -->"
+    local body = marker .. comment .. marker .. "<!-- line one\nline two -->"
+        .. '<placeable><vendor><placeable/></vendor><!-- g:nested --></placeable>' .. stop .. comment .. item
+    local doc, err, groups = read(body, 2)
+    assertTrue(doc and not err and groups, "Grouped layout unavailable")
+    assertEqual(#doc.nodes, 8)
+    assertEqual(#doc.markers, 3)
+    local previous = 0
+    for i, node in ipairs(doc.nodes) do
+        assertTrue(node.first > previous and node.last >= node.first, "Overlapping XML ranges")
+        previous = node.last
+        assertEqual(node.section, ({1, 1, 2, 2, 2, 3, 3, 3})[i])
+    end
+    assertEqual(doc.nodes[2].group.key, "East:1")
+    assertEqual(doc.nodes[4].group.key, "East:2")
+    assertTrue(doc.nodes[4].text:find("line two", 1, true) ~= nil, "Multiline comment truncated")
+    local block = doc.nodes[5]
+    assertTrue(block.group == groups[0] and not doc.nodes[7].group and not groups[1], "Wrong group")
+    local xml = doc.xml:sub(block.first, block.last)
+    assertTrue(xml:find("g:nested", 1, true) and xml:match("</placeable>$"), "Incomplete XML subtree")
+    assertEqual(doc.xml:sub(doc.nodes[8].first, doc.nodes[8].last), item)
+    local invalid, reason = read(body .. marker, 2)
+    assertTrue(not invalid and reason.code == "invalidGroups", "Partial layout escaped")
 end
 
 local function testPlaceableGroups()
@@ -9372,8 +9573,10 @@ function MPTTest:start()
     self:run("Auxiliary aiSpline and pipe effect nodes are hidden", function()
         return self:testAuxiliarySceneNodesAreHidden()
     end)
+    self:run("Ordered placeable, comment and marker ranges", function() self:testPlaceableLayout() end)
     self:run("XML group boundaries and malformed markers", testPlaceableGroups)
     self:run("Group boundaries survive deletion, repair, creation and rollback", testGroupedWriters)
+    self:run("Shared XML order, guarded writes and recovery", function() self:testPlaceableOrder() end)
     self:run("Lossless XML group edits, stale files and rollback", testPlaceableGroupWrites)
     self:run("Phase 4 UI model, filters and status", function()
         return self:testPhase4UIModel(toolkit)

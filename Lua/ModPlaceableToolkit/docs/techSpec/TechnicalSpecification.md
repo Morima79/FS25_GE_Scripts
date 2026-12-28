@@ -55,6 +55,8 @@ Dialog- und Fenstergeometrie werden kompakt als Attribute der jeweiligen Profile
 | `MPTDialog`, `MPTUI` | Dialoge, Widgets, Tree, Filter, Status und Auswahl |
 | `MPTPlaceableMetadata` | XML- und Scenegraph-Metadaten |
 | `MPTPlaceablesCache` | vollständiges Cache- und Statusmodell der `placeables.xml` |
+| `MPTPlaceableGroups` | XML-Bereiche, Gruppenmarken und gemeinsamer gesicherter Schreibweg für Gruppen und Reihenfolge |
+| `MPTPlaceableOrder` | [Sortiermodell](PlaceableReordering.de.md#sortiermodell-und-schreibweg) für Placeables und Kommentare mit Zuordnung der XML-Indizes |
 | `MPTPathResolver` | Quellen-, Parent-, I3D- und Icon-Auflösung |
 | `MPTPreviewManager` | temporäre Root-Struktur, Preview-Indizes und Lifecycle |
 | `MPTFencePreview`, `MPTFenceSegmentEditor` | Zaunmodell, Geometrie und Segmentaktionen |

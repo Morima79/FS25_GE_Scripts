@@ -15,13 +15,13 @@ end
 
 -- Include hidden siblings. An unresolved parent is unsafe when multiple
 -- preplaced objects would land in different sections.
-function MPTPlaceableGroups.checkParents(entries, groups, strict)
+function MPTPlaceableGroups.checkParents(entries, groups, strict, indices)
     if not groups then return true end
     local parents, first, unresolved, different = {}, nil, false, false
     for _, entry in ipairs(entries) do
         if entry.isPreplaced then
             local parent = MPTPlaceableGroups.sceneParent(entry)
-            local group = groups[entry.index] or false
+            local group = groups[indices and indices[entry.index] or entry.index] or false
             if first == nil then first = group end
             different = different or first ~= group
             if not parent then
@@ -48,10 +48,21 @@ local function tagEnd(xml, pos)
     end
 end
 
-local function scan(xml, count, layout)
-    if not layout and not xml:find("g:", 1, true) then return nil end
+-- Byte ranges refer to this GE serialization only. A section is the ordinal
+-- of its opening marker (including stops), or zero before the first marker.
+local function scan(xml, count)
+    local layout = {xml = xml, starts = {}, markers = {}, nodes = {}}
     local groups, occurrences = {}, {}
-    local pos, depth, index, active = 1, 0, 0, nil
+    local pos, depth, index, comments = 1, 0, 0, 0
+    local active, pending
+    local function append(kind, ordinal, first, last)
+        local node = {
+            kind = kind, key = kind .. ":" .. ordinal, first = first, last = last,
+            before = index, section = #layout.markers, group = active
+        }
+        layout.nodes[#layout.nodes + 1] = node
+        return node
+    end
     while true do
         local start = xml:find("<", pos, true)
         if not start then break end
@@ -62,14 +73,18 @@ local function scan(xml, count, layout)
                 local name = text:match("^%s*g:%s*(.-)%s*$")
                 if name then
                     assert(not text:find("[\r\n]"))
-                    if layout then
-                        table.insert(layout.markers, {first = start, last = last + 2, before = index, name = name})
-                    end
                     active = nil
                     if name ~= "" then
                         occurrences[name] = (occurrences[name] or 0) + 1
                         active = {first = index, name = name, key = name .. ":" .. occurrences[name]}
                     end
+                    local ordinal = #layout.markers + 1
+                    local marker = append("marker", ordinal, start, last + 2)
+                    marker.section, marker.name, marker.text = ordinal, name, xml:sub(start, last + 2)
+                    layout.markers[ordinal] = marker
+                else
+                    comments = comments + 1
+                    append("comment", comments, start, last + 2).text = text
                 end
             end
             pos = last + 3
@@ -80,31 +95,41 @@ local function scan(xml, count, layout)
             assert(xml:sub(start, start + 1) ~= "<!")
             local last = tagEnd(xml, start + 1)
             if xml:sub(start + 1, start + 1) == "/" then
-                if layout and depth == 1 then layout.starts[index] = start end
+                if depth == 1 then layout.starts[index] = start end
+                if depth == 2 and pending then
+                    pending.last = last
+                    pending = nil
+                end
                 depth = depth - 1
             else
                 local name = xml:match("^<([^%s/>]+)", start)
+                local empty = xml:sub(last - 1, last - 1) == "/"
                 if depth == 0 then assert(name == "placeables") end
                 if depth == 1 and name == "placeable" then
-                    if layout then layout.starts[index] = start end
+                    local node = append("placeable", index, start, last)
+                    if not empty then pending = node end
+                    layout.starts[index] = start
                     groups[index] = active
                     index = index + 1
                 end
-                if xml:sub(last - 1, last - 1) ~= "/" then depth = depth + 1 end
+                if not empty then depth = depth + 1 end
             end
             pos = last + 1
         end
     end
-    assert(depth == 0 and not active and index == count)
-    if next(groups) then return groups end
+    assert(depth == 0 and not pending and not active and index == count)
+    if next(groups) then layout.groups = groups end
+    return layout
 end
 
--- Publish only after validating the whole document. Indices are zero-based,
--- independent of unique IDs, source filters and the order of visible rows.
+-- Keep the original group and warning results for callers that only need
+-- membership. Never expose partial nodes after a failed scan.
 function MPTPlaceableGroups.read(id, count)
-    local ok, groups = pcall(function() return scan(saveXMLFileToMemory(id), count) end)
+    local ok, layout = pcall(function()
+        return scan(saveXMLFileToMemory(id), count or getXMLNumOfElements(id, "placeables.placeable") or 0)
+    end)
     if not ok then return nil, MPTLocalization.message("invalidGroups") end
-    return groups
+    return layout.groups, nil, layout
 end
 
 -- Ordinary writers may append after the final stop or remove whole entries.
@@ -113,20 +138,9 @@ function MPTPlaceableGroups.boundaries(path)
     local tx = MPTXmlTransaction
     local id, reason = tx.openPlaceablesXml(path, "mptGroupBoundaries")
     if not id then return nil, reason end
-    local ok, layout = pcall(function()
-        local xml = saveXMLFileToMemory(id)
-        local result = {markers = {}, starts = {}}
-        if xml:find("g:", 1, true) then
-            result.groups = scan(xml, getXMLNumOfElements(id, "placeables.placeable") or 0, result)
-            for _, marker in ipairs(result.markers) do
-                marker.text = xml:sub(marker.first, marker.last)
-            end
-        end
-        return result
-    end)
+    local _, warning, layout = MPTPlaceableGroups.read(id)
     tx.closeXml(id)
-    if not ok then return nil, MPTLocalization.message("invalidGroups") end
-    return layout
+    return layout, warning
 end
 
 function MPTPlaceableGroups.matchesBoundaries(expected, path, removed)
@@ -171,10 +185,9 @@ local function inspect(path)
     local ok, doc = pcall(function()
         local state, reason = tx.readOpenPlaceablesState(id, path)
         if not state then error(reason, 0) end
-        local result = {xml = saveXMLFileToMemory(id), state = state, starts = {}, markers = {}}
-        local parsed, groups = pcall(scan, result.xml, #state.entries, result)
-        requireEdit(parsed, MPTLocalization.message("invalidGroups"))
-        result.groups = groups
+        local _, warning, result = MPTPlaceableGroups.read(id, #state.entries)
+        requireEdit(result, warning)
+        result.state = state
         return result
     end)
     tx.closeXml(id)
@@ -269,7 +282,7 @@ local function patch(doc, edits)
     return table.concat(parts)
 end
 
-local function checkCache(toolkit, state, groups)
+local function checkCache(toolkit, state, groups, indices)
     local cached = toolkit.placeablesCache
     local stale = MPTLocalization.message("groupStale")
     requireEdit(cached and #cached == #state.entries, stale)
@@ -278,13 +291,38 @@ local function checkCache(toolkit, state, groups)
         requireEdit(row.index == entry.index and row.uniqueId == entry.uniqueId
             and row.isPreplaced == entry.isPreplaced, stale)
     end
-    local valid, reason = MPTPlaceableGroups.checkParents(cached, groups, true)
+    local valid, reason = MPTPlaceableGroups.checkParents(cached, groups, true, indices)
     if not valid then error(reason, 0) end
 end
 
-local function commit(toolkit, file, base, edits)
-    local candidate = patch(base, edits)
+-- Compare the exact sequence as well as the parsed payload. T97 keeps its
+-- whole-document snapshot check, which intentionally rejects permutations.
+local function checkOrder(base, plan, layout)
+    local mismatch = MPTLocalization.message("groupMismatch")
+    requireEdit(#layout.nodes == #plan.nodes and #layout.markers == #base.markers, mismatch)
+    for i, original in ipairs(plan.nodes) do
+        local node = layout.nodes[i]
+        requireEdit(node.kind == original.kind
+            and layout.xml:sub(node.first, node.last) == base.xml:sub(original.first, original.last), mismatch)
+        if node.kind == "placeable" then
+            requireEdit(plan.indices[original.before] == node.before, mismatch)
+            if layout.state then
+                requireEdit(layout.state.entries[node.before + 1].snapshot
+                    == base.state.entries[original.before + 1].snapshot, mismatch)
+            end
+        end
+    end
+end
+
+local function checkReady(toolkit, base)
+    requireEdit(not toolkit.orderReloadRequired and toolkit.placeableLayoutXml == base.xml,
+        MPTLocalization.message("groupStale"))
+    requireEdit(not toolkit:hasPendingGroupChanges(), MPTLocalization.message("groupPending"))
+end
+
+local function commit(toolkit, file, base, candidate, plan)
     local function unchanged()
+        if plan then checkReady(toolkit, base) end
         requireEdit(toolkit.settings.placeablesConfigFilename == file and matches(file, base.xml), MPTLocalization.message("groupStale"))
     end
     unchanged()
@@ -293,14 +331,18 @@ local function commit(toolkit, file, base, edits)
         local tx = MPTXmlTransaction
         local function verify(path)
             local after = inspect(path)
-            requireEdit(after.xml == candidate and after.state.snapshot == base.state.snapshot
-                and matches(path, candidate), MPTLocalization.message("groupMismatch"))
-            checkCache(toolkit, base.state, after.groups)
-            return true, after.groups
+            requireEdit(after.xml == candidate and matches(path, candidate), MPTLocalization.message("groupMismatch"))
+            if plan then
+                checkOrder(base, plan, after)
+            else
+                requireEdit(after.state.snapshot == base.state.snapshot, MPTLocalization.message("groupMismatch"))
+            end
+            checkCache(toolkit, base.state, after.groups, plan and plan.indices)
+            return true, {groups = after.groups, nodes = after.nodes, xml = after.xml}
         end
         verify(stage)
         return tx.execute(toolkit, {
-            editGroups = true,
+            layoutEdit = plan and "order" or "groups",
             filename = file,
             preflight = function()
                 unchanged()
@@ -331,14 +373,52 @@ local function commit(toolkit, file, base, edits)
     end)
 end
 
--- Internal until the editor is available. Bind a draft to the original path
--- and bytes. Expose only copies of the marker metadata to the caller.
-function MPTPlaceableGroups.beginEdit(toolkit)
+local function publish(toolkit, verified)
+    toolkit.placeableGroups, toolkit.placeableNodes, toolkit.groupWarning = verified.groups, verified.nodes, nil
+    toolkit.placeableLayoutXml = verified.xml
+end
+
+local function beginOrder(toolkit, file, base)
+    checkReady(toolkit, base)
+    local function validate(plan)
+        local layout = scan(plan.xml, #base.state.entries)
+        checkOrder(base, plan, layout)
+        checkCache(toolkit, base.state, layout.groups, plan.indices)
+    end
+    local function persist(plan)
+        local saved, result = commit(toolkit, file, base, plan.xml, plan)
+        if not saved or result.unchanged then return saved, result end
+        result.indices, result.keys = plan.indices, plan.keys
+        if not plan.reordered then
+            publish(toolkit, result.verificationResult)
+            return true, result
+        end
+        -- The file has been verified and committed. A rebuild failure must
+        -- not be reported as a failed write or allow another stale write.
+        toolkit.orderReloadRequired = true
+        local called, loaded = pcall(toolkit.reloadFromUI, toolkit, {
+            skipUnsavedCheck = true, orderKeys = plan.keys, expectedXml = plan.xml
+        })
+        if not called or not loaded then
+            toolkit.orderReloadRequired = true
+            result.reloadError = MPTLocalization.message("orderReload")
+            if not called then printError("[MPT] Order reload failed: " .. tostring(loaded)) end
+        end
+        return true, result
+    end
+    return MPTPlaceableOrder.new(base, validate, persist)
+end
+
+-- Both modes bind their private draft to the same source path and bytes.
+function MPTPlaceableGroups.beginEdit(toolkit, mode)
     local ok, result = pcall(function()
         local file = toolkit.settings.placeablesConfigFilename
+        requireEdit(not toolkit.orderReloadRequired, MPTLocalization.message("groupStale"))
         local base = inspect(file)
         requireEdit(matches(file, base.xml), MPTLocalization.message("groupReadOnly"))
         checkCache(toolkit, base.state, base.groups)
+        if mode == "order" then return beginOrder(toolkit, file, base) end
+        requireEdit(mode == nil, MPTLocalization.message("groupBadEdit"))
         local markers = {}
         for i, marker in ipairs(base.markers) do
             markers[i] = {before = marker.before, name = marker.name}
@@ -346,19 +426,21 @@ function MPTPlaceableGroups.beginEdit(toolkit)
         local function preview(_, edits)
             local ok, result = pcall(function()
                 local candidate = patch(base, edits)
-                local parsed, groups = pcall(scan, candidate, #base.state.entries)
+                local parsed, layout = pcall(scan, candidate, #base.state.entries)
                 requireEdit(parsed, MPTLocalization.message("invalidGroups"))
-                checkCache(toolkit, base.state, groups)
-                return groups or {}
+                checkCache(toolkit, base.state, layout.groups)
+                return layout.groups or {}
             end)
             if not ok then return nil, result end
             return result
         end
         local function save(_, edits)
-            local called, saved, detail = pcall(commit, toolkit, file, base, edits)
+            local called, saved, detail = pcall(function()
+                return commit(toolkit, file, base, patch(base, edits))
+            end)
             if not called then return false, saved end
             if saved and not detail.unchanged then
-                toolkit.placeableGroups, toolkit.groupWarning = detail.verificationResult, nil
+                publish(toolkit, detail.verificationResult)
             end
             return saved, detail
         end

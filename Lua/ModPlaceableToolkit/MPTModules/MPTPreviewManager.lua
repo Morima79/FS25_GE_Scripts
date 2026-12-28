@@ -506,6 +506,9 @@ function MPTPreviewManager.remapPreviewRuntimeKeys(placeablesByUniqueId, preview
             and placeablesByUniqueId ~= nil
             and placeablesByUniqueId[uniqueId]
             or nil
+        -- A duplicate ID maps to the first occurrence only. Keep the XML
+        -- index assigned to each preview during creation in this case.
+        if entry and entry.status and entry.status.duplicateUniqueId then return end
         if entry ~= nil and not string.isNilOrWhitespace(entry.runtimeKey) then
             local expectedRuntimeKey = MPTPreviewManager.getFencePreviewRuntimeKey(entry.runtimeKey, auxiliary)
             local previousRuntimeKey = currentRuntimeKey

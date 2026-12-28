@@ -100,6 +100,7 @@
         <e k="groupsInactive" v="Groups inactive"/>
         <e k="xmlGroups" v="XML groups"/>
         <e k="editGroups" v="Edit groups"/>
+        <e k="orderReload" v="Order saved. Previews could not be fully rebuilt. Reload before making further changes."/>
         <e k="groupPending" v="Wait for loading to finish and save or discard pending object, fence or metadata changes first."/>
         <e k="groupEmpty" v="The XML file contains no placeables."/>
         <e k="groupNameHint" v="Enter a group name."/>

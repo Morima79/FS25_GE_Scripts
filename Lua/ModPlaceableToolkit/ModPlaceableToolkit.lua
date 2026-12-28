@@ -94,6 +94,9 @@ end
 if not sourceToolkitFile("MPTModules/MPTPlaceableDetail.lua") then
     return
 end
+if not sourceToolkitFile("MPTModules/MPTPlaceableOrder.lua") then
+    return
+end
 if not sourceToolkitFile("MPTModules/MPTPlaceableGroups.lua") then
     return
 end
@@ -907,6 +910,8 @@ function ModPlaceableToolkit:loadPlaceablesCache(options)
         readGroups = true
     })
     self.placeableGroups, self.groupWarning = result.groups, result.groupWarning
+    self.placeableNodes = result.placeableNodes
+    self.placeableLayoutXml = result.placeableLayoutXml
 
     self.placeablesCache = result.placeablesCache
     self.placeablesByUniqueId = result.placeablesByUniqueId
@@ -1157,9 +1162,13 @@ local function needsPreviewSave(changes)
         or (changes.fenceTransformErrors ~= nil and #changes.fenceTransformErrors > 0)
 end
 
+function ModPlaceableToolkit:hasPendingGroupChanges()
+    return self.previewLoadTask or self.rebuildingPreviews or self.detailPending or next(self.detailDrafts or {})
+        or needsPreviewSave(self:collectUnsavedPreviewChanges())
+end
+
 function ModPlaceableToolkit:editGroups()
-    if self.previewLoadTask or self.detailPending or next(self.detailDrafts or {})
-        or needsPreviewSave(self:collectUnsavedPreviewChanges()) then
+    if self:hasPendingGroupChanges() then
         self:setUIError(MPTLocalization.text("groupPending"))
         return
     end
@@ -1431,6 +1440,10 @@ function ModPlaceableToolkit:reloadFromUI(options)
 
     local selectedUniqueId = self.selectedPlaceableUniqueId
     local selectedRuntimeKey = self.selectedPlaceableRuntimeKey
+    if options.orderKeys then
+        selectedRuntimeKey = options.orderKeys[selectedRuntimeKey]
+        selectedUniqueId = nil
+    end
     self.rebuildingPreviews = true
     resetPreviewSelection(self)
     removePreviewDrawListeners(self)
@@ -1450,7 +1463,7 @@ function ModPlaceableToolkit:reloadFromUI(options)
         suppressPreviewIndexRefresh = true,
         syncScenegraphMetadata = true
     })
-    if not cacheCallOk or not cacheOk then
+    if not cacheCallOk or not cacheOk or (options.expectedXml and self.placeableLayoutXml ~= options.expectedXml) then
         if not cacheCallOk then
             printError("[MPT] Reload cache failed: " .. tostring(cacheOk))
         else
@@ -1492,6 +1505,7 @@ function ModPlaceableToolkit:reloadFromUI(options)
     finishPreviewRebuild(self)
     self:printUIIssues()
     refreshViewport(true)
+    if failed == 0 then self.orderReloadRequired = nil end
     print(string.format("[MPT] Reload removed %d previews", removedCount))
     self:setUIStatus(MPTLocalization.text("reloadResult",
         "loaded", loaded,

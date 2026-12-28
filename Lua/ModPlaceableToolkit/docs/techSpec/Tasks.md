@@ -6,6 +6,17 @@ Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen 
 
 ## Priorität 2 – Bedienung und Dokumentation
 
+### T98 – Placeables und Kommentar-Knoten umsortieren
+
+- [x] [Machbarkeitsprüfung für Placeables](PlaceableReordering.de.md) mit zwölf Dateiversuchen und GE-Neuaufbau für ein Objekt mit eindeutiger ID.
+- [x] Gemeinsamer XML-Lesepfad für vollständige Placeables, Kommentare und Gruppenmarken einschliesslich Cache und T97.
+- [x] [Kommentarversuche im GE](PlaceableReordering.de.md#kommentarversuche-im-ge) mit 14 byteweise geprüften Verschiebungen.
+- [x] [Sortiermodell](PlaceableReordering.de.md#sortiermodell-und-schreibweg) mit Abschnittswechsel und Indexzuordnung unabhängig von IDs umgesetzt und geprüft.
+- [ ] [Kommentar-Knoten](PlaceableReordering.de.md#kommentar-knoten) optional im Baum und vollständig in der gemischten Vorschau darstellen.
+- [x] Gemeinsamen Schreibweg mit Backup, Rücksicherung und Vorschauaufbau geprüft. Doppelte IDs führen nicht mehr zur falschen Zuordnung der Vorschauknoten.
+- [ ] Gruppendialog um Pfeile, Anfang, Ende, Zielauswahl und gemeinsame Änderungsvorschau erweitern.
+- [ ] [GE- und FS25-Abnahme](ManualTestChecklist.md#t98--reihenfolge-und-gruppenwechsel) durchführen.
+
 ### T97 – Placeable-Gruppen bearbeiten
 
 - [x] Am 28.12.2026 in GE 10.0.14 und FS25 1.26.0.0 abgeschlossen. [Gruppeneditor und Schreibwege](PlaceableGroupEditing.de.md) · [Abnahme](ManualTestChecklist.md#t97--integrationsabnahme) · [Isolierte GE-Probe](PlaceableGroupWriteProbe.lua)

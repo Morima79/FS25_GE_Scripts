@@ -220,7 +220,10 @@ function MPTPlaceablesCache.load(filename, options)
     end
 
     if options and options.readGroups then
-        result.groups, result.groupWarning = MPTPlaceableGroups.read(xmlFile.handle, #result.placeablesCache)
+        local groups, warning, layout = MPTPlaceableGroups.read(xmlFile.handle, #result.placeablesCache)
+        result.groups, result.groupWarning = groups, warning
+        result.placeableNodes = layout and layout.nodes
+        result.placeableLayoutXml = layout and layout.xml
     end
     xmlFile:delete()
 

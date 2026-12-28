@@ -558,6 +558,7 @@ function MPTXmlTransaction.execute(toolkit, spec)
         return false, MPTLocalization.message("transactionConfig")
     end
 
+    if toolkit.orderReloadRequired then return false, MPTLocalization.message("orderReload") end
     local beforeState = nil
     if spec.preflight ~= nil then
         local preflightOk, preflightResult = callStage(spec.preflight)
@@ -568,7 +569,12 @@ function MPTXmlTransaction.execute(toolkit, spec)
     end
 
     local boundaries
-    if not spec.editGroups then
+    if spec.layoutEdit == "groups" or spec.layoutEdit == "order" then
+        -- Only the staged layout writer may intentionally move boundaries.
+        if not (spec.preflight and spec.revalidate and spec.verify and spec.recover) then
+            return false, MPTLocalization.message("transactionConfig")
+        end
+    else
         local reason
         boundaries, reason = MPTPlaceableGroups.boundaries(spec.filename)
         if not boundaries then return false, reason end

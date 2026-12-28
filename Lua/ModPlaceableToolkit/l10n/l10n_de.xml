@@ -100,6 +100,7 @@
         <e k="groupsInactive" v="Gruppen inaktiv"/>
         <e k="xmlGroups" v="XML-Gruppen"/>
         <e k="editGroups" v="Gruppen bearbeiten"/>
+        <e k="orderReload" v="Reihenfolge gespeichert. Die Vorschauen konnten nicht vollständig aufgebaut werden. Vor weiteren Änderungen neu laden."/>
         <e k="groupPending" v="Laden abwarten und offene Objekt-, Zaun- oder Metadatenänderungen zuerst speichern oder verwerfen."/>
         <e k="groupEmpty" v="Die XML-Datei enthält keine Placeables."/>
         <e k="groupNameHint" v="Einen Gruppennamen eingeben."/>
