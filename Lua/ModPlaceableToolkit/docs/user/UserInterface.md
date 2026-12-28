@@ -83,6 +83,14 @@ Die Überschrift des Placeable-Baums zeigt die Anzahl der sichtbaren Einträge u
 Placeables (sichtbar / gesamt)
 ```
 
+## XML-Gruppen
+
+Enthält die Karten-XML markierte Abschnitte, erscheint neben **Quellen** die Option **XML-Gruppen**. Sie ist anfangs ausgeschaltet. Das Toolkit merkt sich die Einstellung pro Karte. Klappe die Gruppen über das Plus oder Minus im Baum auf und zu. Der Quellenfilter blendet leere Gruppen aus. Der Zähler berücksichtigt nur Objekte.
+
+Ein einzeiliger Kommentar wie `<!-- g:Hof Süd -->` direkt unter `<placeables>` beginnt einen Abschnitt. Die nächste Marke beginnt einen neuen Abschnitt, auch bei gleichem Namen. Schliesse den letzten Abschnitt mit `<!-- g: -->` ab. Nachfolgende Objekte bleiben ausserhalb der Gruppen. [XML-Beispiel](../techSpec/PlaceableGrouping.de.md#format)
+
+Bei fehlendem Abschluss oder wenn ein gemeinsamer Scenegraph-Elternknoten auf mehrere Abschnitte verteilt wäre, erscheint **Gruppen inaktiv**. Die GE-Konsole nennt den Grund. Die bisherige Baumansicht bleibt verfügbar. Die Gruppen gehören zur Karten-XML. FS25 übernimmt die Gruppenkommentare beim Speichern nicht in die `placeables.xml` des Spielstands. Das Toolkit zeigt die Gruppen nur an. Es bietet keine Bearbeitung der Marken an.
+
 ## Placeable-Baum
 
 Jeder Root-Eintrag enthält den XML-Index, den Typ, den Status, den Anzeigenamen und den XML-Pfad.

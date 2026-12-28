@@ -97,6 +97,10 @@
         <e k="preplacedMismatch" v="Preplaced identity mismatch"/>
         <e k="previewMismatch" v="Preview identity mismatch"/>
         <e k="conflict" v="Draft conflict: target or XML changed"/>
+        <e k="groupsInactive" v="Groups inactive"/>
+        <e k="xmlGroups" v="XML groups"/>
+        <e k="invalidGroups" v="Invalid XML groups. Keeping the original tree."/>
+        <e k="groupConflict" v="A Scenegraph parent spans multiple XML sections. Keeping the original tree."/>
         <e k="sources" v="Sources (%{count}d)" tag="format"/>
         <e k="objectCount" v="Placeables (%{visible}d / %{total}d)" tag="format"/>
         <e k="summary" v="Entries: %{total}d | Previews: %{previews}d | Errors: %{errors}d | Warnings: %{warnings}d" tag="format"/>

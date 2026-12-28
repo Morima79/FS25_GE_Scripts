@@ -4644,6 +4644,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         context.settings.modDescFilename = prefix .. "/modDesc.xml"
         context.settings.autoJump = seed % 2 == 0
         context.settings.autoJumpFencePoints = seed % 3 == 0
+        context.settings.showGroups = seed % 2 == 0
         context.settings.detailView = seed % 2 == 0 and "integrated" or "separate"
         context.settings.toolbarTab = seed % 2 == 0 and "fence" or "advanced"
         context.settings.dialogOffsetX = seed + 1
@@ -4665,6 +4666,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         assertEqual(context.settings.modDescFilename, prefix .. "/modDesc.xml", messagePrefix .. " modDesc filename differs")
         assertEqual(context.settings.autoJump, seed % 2 == 0, messagePrefix .. " Jump to differs")
         assertEqual(context.settings.autoJumpFencePoints, seed % 3 == 0, messagePrefix .. " fence-point Jump to differs")
+        assertEqual(context.settings.showGroups, seed % 2 == 0, messagePrefix .. " XML grouping differs")
         assertEqual(context.settings.detailView, seed % 2 == 0 and "integrated" or "separate", messagePrefix .. " detail view differs")
         assertEqual(context.settings.toolbarTab, seed % 2 == 0 and "fence" or "advanced", messagePrefix .. " toolbar tab differs")
         assertEqual(context.settings.dialogOffsetX, seed + 1, messagePrefix .. " dialog X offset differs")
@@ -5531,6 +5533,32 @@ function MPTTest:testDynamicallyLoadedPartPreview()
     end
 end
 
+local function testPlaceableGroups()
+    local function read(body, count)
+        local id = loadXMLFileFromMemory("mptGroupTest", "<placeables>" .. body .. "</placeables>")
+        assertTrue(id and id ~= 0, "Group fixture did not parse")
+        local groups, warning = MPTPlaceableGroups.read(id, count)
+        delete(id)
+        return groups, warning
+    end
+    local item = '<placeable uniqueId="same" displayName="&lt;!-- g:Fake --&gt;"/>'
+    local marker, stop = "<!-- g:Hof Süd -->", "<!-- g: -->"
+    local groups, warning = read(item .. "<!-- keep <placeable/> -->", 1)
+    assertTrue(not groups and not warning, "Ungrouped XML changed")
+    groups, warning = read(marker .. stop, 0)
+    assertTrue(not groups and not warning, "Empty group created a row")
+    local body = item .. marker .. '<placeable><!-- g:Nested --><newFence/></placeable>'
+        .. item .. marker .. item .. stop .. item
+    groups, warning = read(body, 5)
+    assertTrue(groups and not warning and not groups[0] and not groups[4], "Incorrect group boundaries")
+    assertEqual(groups[1].name, "Hof Süd", "Group name changed")
+    assertTrue(groups[1] == groups[2] and groups[2].key ~= groups[3].key, "Merged separate XML sections")
+    for _, data in ipairs({{body, 4}, {marker .. item, 1}, {"<!-- g:B\nC -->" .. item .. stop, 1}}) do
+        groups, warning = read(data[1], data[2])
+        assertTrue(not groups and warning and warning.code == "invalidGroups", "Unsafe partial grouping")
+    end
+end
+
 function MPTTest:testPhase4UIModel(toolkit)
     assertTrue(MPTUI ~= nil, "MPTUI is not loaded")
     assertTrue(MPTDialog.CHOICE_LIST_HEIGHT >= 560, "Choice dialogs are still too low")
@@ -5747,6 +5775,30 @@ function MPTTest:testPhase4UIModel(toolkit)
     end
     ui.placeableList = tree
     ui.sourceFilter = "all"
+    do
+        local first, second = {key = "A:1", name = "A"}, {key = "A:2", name = "A"}
+        owner.placeableGroups = {[0] = first, [1] = first, [3] = second}
+        owner.settings = {showGroups = false}
+        ui:refreshWidgets(false, true)
+        assertEqual(tree:getNumOfChildItems("root"), 5, "Grouping enabled without opt-in")
+        owner.settings.showGroups = true
+        ui:refreshWidgets(false, true)
+        local firstItem, secondItem = ui.groupItems[first.key], ui.groupItems[second.key]
+        assertTrue(firstItem and secondItem and firstItem ~= secondItem, "Group identity lost")
+        assertEqual(tree:getNumOfChildItems(firstItem), 2, "Group members missing")
+        assertEqual(tree:getChildItemAt(firstItem, 1), ui.entryRootItems["placeable:1"], "Incorrect XML order")
+        assertEqual(tree:getChildItemAt(secondItem, 0), ui.entryRootItems["placeable:3"], "Fence outside its group")
+        assertTrue(not ui.itemToEntry[tostring(firstItem)], "Group became a placeable")
+        ui.groupFolds[second.key] = false
+        ui:setFilter("map")
+        assertTrue(not ui.groupItems[second.key], "Empty group visible after filtering")
+        assertTrue(ui:selectFromScenegraph("placeable:3"), "Filtered group selection failed")
+        assertEqual(ui.sourceFilter, "all", "Hidden group did not reset the filter")
+        assertTrue(tree.expandedItems[tostring(ui.groupItems[second.key])], "Selected group did not expand")
+        owner.settings, owner.placeableGroups = nil, nil
+        ui.selectedRuntimeKey, ui.selectedUniqueId = nil, nil
+        owner.restoredRuntimeKey = nil
+    end
     ui.selectedRuntimeKey = "placeable:1"
     ui:refreshWidgets(false)
     local restoredEntry = ui.itemToEntry[tostring(tree.selectedItem)]
@@ -5966,7 +6018,15 @@ function MPTTest:testPhase4UIModel(toolkit)
     ui.selectedFencePointIndex = nil
     ui:refreshWidgets(false, true)
 
+    local section = {name = "Farm", key = "Farm:1"}
+    owner.settings = {showGroups = true}
+    owner.placeableGroups = {[4] = section}
+    ui:refreshWidgets(false, true)
+    assertTrue(not ui.groups and ui.groupWarning.code == "groupConflict", "Split Scenegraph parent accepted")
+    owner.placeableGroups = {[4] = section, [5] = section}
+    ui:refreshWidgets(false, true)
     local parentItem = ui.parentNodeItems[tostring(preplacedParent)]
+    assertEqual(ui.itemParents[tostring(parentItem)], ui.groupItems[section.key], "Scenegraph parent outside its group")
     assertTrue(parentItem ~= nil, "Preplaced Scenegraph parent was not added to the toolkit tree")
     assertEqual(#tree.children[tostring(parentItem)], 2, "Preplaced entries were not grouped below their Scenegraph parent")
     setUserAttribute(preplacedB, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, false)
@@ -9029,6 +9089,7 @@ function MPTTest:start()
     self:run("Auxiliary aiSpline and pipe effect nodes are hidden", function()
         return self:testAuxiliarySceneNodesAreHidden()
     end)
+    self:run("XML group boundaries and malformed markers", testPlaceableGroups)
     self:run("Phase 4 UI model, filters and status", function()
         return self:testPhase4UIModel(toolkit)
     end)

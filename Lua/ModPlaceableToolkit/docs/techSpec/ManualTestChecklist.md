@@ -450,3 +450,26 @@ GE 10.0.14 mit frischer Kopie der Testkarte, eigener Konfiguration, eigenen Back
 4. In FS25 1.26.0.0 mit isoliertem Profil und `FS25_<TestMap>.zip` eine neue Karriere gestartet. Das Spiel meldete für beide IDs `isPreplaced=true` und die jeweilige Grundspiel-XML, für die Pumpe `false`. Nach dem Speichern enthielt `savegame1/placeables.xml` beide Preplaced-IDs und die reguläre Pumpe. Keine Fehler im Spiel-Log. Die Multiplayer-Hinweise betrafen die entpackten Abhängigkeiten.
 
 **Ergebnis:** Der Konvertierungsfehler ist behoben. Die Prüfsummen der ursprünglichen Karte (I3D, Placeables und Modbeschreibung) und der regulären Toolkit-Einstellungen blieben gleich. Die separate [Sichtkontrolle aus FS-01](#ergänzende-bedienprüfung-am-28122026) bestand am 28.12.2026.
+
+## T96 – Lesende Gruppendarstellung
+
+**Bestanden am 28.12.2026** mit GE 10.0.14 und FS25 1.26.0.0. Nur isolierte Kartenkopien, Toolkit-Einstellungen und Spielstände verwenden. Das [Markenformat](PlaceableGrouping.de.md#format) gilt für die Karten-XML.
+
+### Echte Scenegraph-Geschwister und extern geänderte XML
+
+- [x] In der Testkopie die Karten-XML auf die 49 echten Preplaced-Einträge beschränken und mit einem abgeschlossenen Abschnitt umgeben. XML-Gruppen einschalten. GE fand alle 49 Objekte sowie neun Stallzäune ohne Ladefehler. Fenstergrösse angefordert und initialisiert mit 1166 × 1059 bei 100 %.
+- [x] Das zweite von drei Geschwistern im Scenegraph auswählen. Nacheinander die folgenden XML-Varianten ausserhalb des Toolkits bereitstellen und jeweils über `reloadFromUI` neu laden. Für alle 49 Baumzeilen die Zuordnung zum tatsächlichen Scenegraph-Elternknoten prüfen. Die ausgewählte ID und `placeable:10` blieben bei jedem Wechsel erhalten.
+
+| Änderung | Beobachtung |
+|---|---|
+| Abschnitt von «Hof» in «Nord» umbenennen | Neuer Name, bisheriger Gruppenknoten entfernt |
+| Weitere Marke vor dem zweiten Geschwister einfügen | `groupConflict`, bisherige Elternstruktur ohne XML-Gruppen |
+| Trennmarke und Abschluss entfernen | `invalidGroups`, keine Teilgruppierung |
+| Alle Gruppenmarken entfernen | Bisherige Ansicht ohne Gruppenwarnung |
+| Ursprüngliche Testdatei wiederherstellen | «Hof» wieder aktiv, Prüfsumme der Testdatei unverändert |
+
+### Spielstand mit und ohne Gruppenmarken
+
+- [x] Zwei neue Karrieren auf der Lernkarte mit identischen Einstellungen speichern. Im ersten Lauf «Hof Süd» mit Zaun und Brunnen A, «West» mit Brunnen B, erneut «Hof Süd» mit Brunnen C und nach der Abschlussmarke Brunnen D verwenden. Im zweiten Lauf ausschliesslich die vier Gruppenkommentare entfernen.
+- [x] Die Karten-XML blieb in beiden Läufen jeweils bytegleich zum Start. Beide Spielstände enthielten die fünf IDs in gleicher Reihenfolge, übereinstimmende Objektpfade, Positionen und Rotationen sowie alle drei Zaunsegmente einschliesslich Tor. Die Spielstanddateien `placeables.xml` waren bytegleich (SHA-256 `20B0C4CF129E3FE3B0866ECF88B3A997D70C0182DB49AE2CA28A81193C80DE0E`). Die Kommentare blieben in der gruppierten Karten-XML. FS25 speicherte den Zaun in beiden Spielständen mit `farmId="0"` statt der vorgegebenen `1`.
+- [x] Beide Speichervorgänge im Spiel-Log bestätigt. Keine Fehler. Die Warnungen betrafen die entpackte Karte im Mehrspielerbetrieb und die Vegetationsdarstellung. Keine Korrektur am Gruppenleser oder Baum erforderlich.

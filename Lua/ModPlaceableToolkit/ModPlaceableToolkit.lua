@@ -94,6 +94,9 @@ end
 if not sourceToolkitFile("MPTModules/MPTPlaceableDetail.lua") then
     return
 end
+if not sourceToolkitFile("MPTModules/MPTPlaceableGroups.lua") then
+    return
+end
 if not sourceToolkitFile("MPTModules/MPTPlaceablesCache.lua") then
     return
 end
@@ -162,6 +165,7 @@ ModPlaceableToolkit.MAP_SETTING_NAMES = {
     "modDescFilename",
     "autoJump",
     "autoJumpFencePoints",
+    "showGroups",
     "toolbarTab",
     "detailView",
     "dialogOffsetX",
@@ -174,6 +178,7 @@ ModPlaceableToolkit.MAP_SETTING_NAMES = {
 ModPlaceableToolkit.MAP_SETTING_TYPES = {
     autoJump = "bool",
     autoJumpFencePoints = "bool",
+    showGroups = "bool",
     dialogOffsetX = "int",
     dialogOffsetY = "int",
     windowX = "int",
@@ -201,6 +206,7 @@ local function initializeToolkitState(self, isHeadless)
         modDescFilename = "",
         autoJump = false,
         autoJumpFencePoints = true,
+        showGroups = false,
         toolbarTab = "placeables",
         detailView = "automatic",
         dialogOffsetX = nil,
@@ -228,7 +234,7 @@ end
 
 local function getDefaultMapSetting(settingName)
     if settingName == "modExtractFolder" then return getAppDataPath() .. "GE_ModCache/" end
-    if settingName == "autoJump" then return false end
+    if settingName == "autoJump" or settingName == "showGroups" then return false end
     if settingName == "autoJumpFencePoints" then return true end
     if settingName == "toolbarTab" then return "placeables" end
     if settingName == "detailView" then return "automatic" end
@@ -696,7 +702,10 @@ end
 
 function ModPlaceableToolkit:generateUI(treeState)
     self.ui = MPTUI.new(self)
-    if treeState then self.ui.sourceFilter = treeState.sourceFilter end
+    if treeState then
+        self.ui.sourceFilter = treeState.sourceFilter
+        self.ui.groupFolds = treeState.groupFolds
+    end
     self.ui:buildWindow()
     if treeState then self.ui:restoreTreeState(treeState) end
 end
@@ -888,8 +897,10 @@ function ModPlaceableToolkit:loadPlaceablesCache(options)
     self.fenceGateCatalogCache = nil
     self.fenceCatalogCache = nil
     local result, ok = MPTPlaceablesCache.load(self.settings.placeablesConfigFilename, {
-        modExtractFolder = self.settings.modExtractFolder
+        modExtractFolder = self.settings.modExtractFolder,
+        readGroups = true
     })
+    self.placeableGroups, self.groupWarning = result.groups, result.groupWarning
 
     self.placeablesCache = result.placeablesCache
     self.placeablesByUniqueId = result.placeablesByUniqueId

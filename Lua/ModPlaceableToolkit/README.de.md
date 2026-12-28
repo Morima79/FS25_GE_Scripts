@@ -8,6 +8,7 @@ Das **ModPlaceableToolkit** erweitert das GIANTS Placeable Toolkit im **GIANTS E
 
 ## Funktionsumfang
 
+- [XML-Gruppen](docs/user/UserInterface.md#xml-gruppen) neben «Quellen» einschalten und markierte Abschnitte der `placeables.xml` im Baum auf- und zuklappen. Das Toolkit merkt sich die Einstellung pro Karte.
 - Basegame-, Map- und Mod-Placeables als temporäre Vorschauen laden und positionieren
 - Mod-Placeables sowie referenzierte oder importierte Preplaced-Placeables hinzufügen
 - konfigurierte Placeables aus einem Savegame übernehmen

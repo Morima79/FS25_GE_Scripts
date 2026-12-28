@@ -6,6 +6,16 @@ Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen 
 
 ## Priorität 2 – Bedienung und Dokumentation
 
+### T96 – Placeable-Gruppierung
+
+**Lesepfad und optionale Baumansicht am 28.12.2026 abgenommen.** [Versuche, Format und Umsetzungsschritte](PlaceableGrouping.de.md) · [GE-Probe](PlaceableGroupingProbe.lua)
+
+- [x] In GE 10.0.14 Kommentarzugriff, Einfügeposition, Speichern, Anhängen und Entfernen prüfen. Der bisherige XML-Vergleich erkennt reine Kommentaränderungen nicht.
+- [x] Lesepfad und Rückfall auf die bisherige Ansicht abgesichert. Laufzeit und Lua-Speicherdifferenz für 10 000 Einträge mit und ohne Gruppen gemessen.
+- [x] Gruppendarstellung, Quellenfilter, Scenegraph-Auswahl und Entwürfe in GE geprüft. Preplaced-Konflikt mit Testknoten abgedeckt. Je 86 Tests auf Deutsch und Englisch bestanden.
+- [x] [Abnahme in GE und FS25](ManualTestChecklist.md#t96--lesende-gruppendarstellung) mit echten Preplaced-Geschwistern, fünf externen XML-Wechseln und zwei Spielständen mit und ohne Gruppenmarken bestanden.
+- [ ] Erst nach nachgewiesenem Erhalt der Nutzdaten und fremden Kommentare, Konfliktprüfung und Wiederherstellung über die Bearbeitung von Gruppen entscheiden.
+
 ### T95 – Mehrsprachigkeit des ModPlaceableToolkits
 
 - [x] Am 28.12.2026 in GE 10.0.14 abgeschlossen. [Abnahme für Deutsch und Englisch bei 100, 150 und 200 %](ManualTestChecklist.md#t95--mehrsprachigkeit)
@@ -28,12 +38,6 @@ Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen 
 ### T94 – Zaunkoordinaten und Konvertierung
 
 - [x] Koordinaten beider Gate-Enden bei 200 % erreichbar. Die Konvertierungsprobe blieb ohne erneuten Heapfehler. [Abnahme und Grenzen](ManualTestChecklist.md#t94--zaunkoordinaten-und-konvertierung)
-
-### Optionale XML-Gruppierung untersuchen
-
-- [ ] Prüfen, ob spezielle Kommentare wie `<!-- g:Farm North -->` als Tree-Gruppen zuverlässig gelesen werden können.
-- [ ] Einfügeposition und Erhalt bei XML-Roundtrips mit der GE-API verifizieren.
-- [ ] Nur bei verlustfreiem Verhalten ein Bedienkonzept festlegen.
 
 ## Spätere Zaunerweiterungen
 

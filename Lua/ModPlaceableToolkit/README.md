@@ -12,6 +12,7 @@ At startup the toolkit uses the editor language for controls, dialogs, catalog l
 
 ## Features
 
+- Enable **XML groups** beside Sources to fold marked sections of `placeables.xml` in the tree. The toolkit remembers the setting per map.
 - Load and position base-game, map and mod placeables as temporary previews.
 - Add mod placeables and create referenced or imported preplaced objects.
 - Import eligible placeables from a savegame.

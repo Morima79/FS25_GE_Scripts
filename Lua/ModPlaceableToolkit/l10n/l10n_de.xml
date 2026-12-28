@@ -97,6 +97,10 @@
         <e k="preplacedMismatch" v="Vorplatziertes Objekt stimmt nicht überein"/>
         <e k="previewMismatch" v="Vorschau stimmt nicht überein"/>
         <e k="conflict" v="Konflikt: Ziel oder XML geändert"/>
+        <e k="groupsInactive" v="Gruppen inaktiv"/>
+        <e k="xmlGroups" v="XML-Gruppen"/>
+        <e k="invalidGroups" v="Ungültige XML-Gruppen. Die bisherige Ansicht bleibt aktiv."/>
+        <e k="groupConflict" v="Ein Scenegraph-Elternknoten umfasst mehrere XML-Abschnitte. Die bisherige Ansicht bleibt aktiv."/>
         <e k="sources" v="Quellen (%{count}d)" tag="format"/>
         <e k="objectCount" v="Objekte (%{visible}d / %{total}d)" tag="format"/>
         <e k="summary" v="Einträge: %{total}d | Vorschauen: %{previews}d | Fehler: %{errors}d | Warnungen: %{warnings}d" tag="format"/>

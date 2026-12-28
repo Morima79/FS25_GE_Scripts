@@ -219,6 +219,9 @@ function MPTPlaceablesCache.load(filename, options)
         end
     end
 
+    if options and options.readGroups then
+        result.groups, result.groupWarning = MPTPlaceableGroups.read(xmlFile.handle, #result.placeablesCache)
+    end
     xmlFile:delete()
 
     for uniqueId, entries in pairs(duplicateEntries) do
