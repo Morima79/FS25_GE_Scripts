@@ -6268,6 +6268,8 @@ function MPTTest:testPhase4UIModel(toolkit)
         backgroundColors = {}
     }
     function tree:getRootItem() return "root" end
+    function tree:isVisible() return self.visible ~= false end
+    function tree:setVisible(visible) self.visible = visible end
     function tree:getNumOfChildItems(parent) return #(self.children[tostring(parent)] or {}) end
     function tree:getChildItemAt(parent, index) return (self.children[tostring(parent)] or {})[index + 1] end
     function tree:removeItem(item)
@@ -6292,6 +6294,7 @@ function MPTTest:testPhase4UIModel(toolkit)
         return item
     end
     function tree:setItemText(item, label)
+        self.textWrites = (self.textWrites or 0) + 1
         item.label = label
     end
     function tree:setItemBackgroundColor(item, red, green, blue)
@@ -6335,10 +6338,28 @@ function MPTTest:testPhase4UIModel(toolkit)
         local first, second = {key = "A:1", name = "A"}, {key = "A:2", name = "A"}
         owner.placeableGroups = {[0] = first, [1] = first, [3] = second}
         owner.settings = {showGroups = false}
+        local append = tree.appendItem
+        tree.appendItem = function(self)
+            assertTrue(not self:isVisible(), "Tree visible during rebuild")
+            error("Simulated append failure")
+        end
+        local ok, err = pcall(ui.refreshWidgets, ui, false, true)
+        assertTrue(not ok and tostring(err):find("Simulated append failure"), "Tree error lost")
+        assertTrue(tree:isVisible() and not ui.rebuildingWidgets, "Tree not restored after failure")
+        tree.appendItem = append
+        tree:setVisible(false)
         ui:refreshWidgets(false, true)
+        assertTrue(not tree:isVisible(), "Refresh showed a hidden tree")
+        tree:setVisible(true)
+        assertEqual(tree.textWrites or 0, 0, "New rows had their text assigned twice")
         assertEqual(tree:getNumOfChildItems("root"), 5, "Grouping enabled without opt-in")
         owner.settings.showGroups = true
+        local countChildren, childAt = tree.getNumOfChildItems, tree.getChildItemAt
+        tree.getNumOfChildItems = function() error("Refresh counted children") end
+        tree.getChildItemAt = function() error("Refresh queried a child") end
         ui:refreshWidgets(false, true)
+        tree.getNumOfChildItems, tree.getChildItemAt = countChildren, childAt
+        assertEqual(tree:getNumOfChildItems("root"), 4, "Flat rows survived regrouping")
         local firstItem, secondItem = ui.groupItems[first.key], ui.groupItems[second.key]
         assertTrue(firstItem and secondItem and firstItem ~= secondItem, "Group identity lost")
         assertEqual(tree:getNumOfChildItems(firstItem), 2, "Group members missing")
@@ -6562,6 +6583,8 @@ function MPTTest:testPhase4UIModel(toolkit)
     ui.selectedFenceGateSegmentIndex = nil
     local fenceRootBeforeAppend = ui.entryRootItems["placeable:3"]
     assertTrue(ui:appendEntry(appendedFenceEntry), "Targeted fence entry insertion failed")
+    assertEqual(ui.rootItems[#ui.rootItems], ui.entryRootItems[appendedFenceEntry.runtimeKey],
+        "Appended root missing from next refresh")
     assertTrue(ui.entryRootItems[appendedFenceEntry.runtimeKey] ~= nil,
         "Targeted fence entry insertion created no tree root")
     assertEqual(tree.selectedItem, ui.entryRootItems[appendedFenceEntry.runtimeKey],

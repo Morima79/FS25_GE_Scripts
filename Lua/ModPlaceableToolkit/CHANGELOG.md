@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Large placeable trees rebuild faster when switching sources or toggling XML groups. The toolkit reuses stored row handles for removal and draws the tree after rebuilding it.
 - **Added:** Show XML comments in the tree per map. Use Groups… → Order to move placeables and comments within or between sections and save the previewed changes with one backup.
 - **Fixed:** The group preview keeps the selected row visible when moving to the start or end.
 - **Fixed:** Duplicate IDs no longer assign two preview nodes to the first object during index refresh.
@@ -46,6 +47,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Grosse Objektbäume werden beim Quellenwechsel und beim Umschalten der XML-Gruppen schneller aufgebaut. Das Toolkit entfernt Zeilen über gespeicherte Referenzen und zeigt den Baum nach dem Neuaufbau wieder an.
 - **Added:** XML-Kommentare pro Karte im Baum einblenden. Über Gruppen… → Reihenfolge Placeables und Kommentare innerhalb eines Abschnitts oder zwischen Gruppen verschieben und alle Vorschauänderungen mit einer Sicherung speichern.
 - **Fixed:** In der Gruppenvorschau bleibt die gewählte Zeile beim Verschieben an den Anfang oder ans Ende sichtbar.
 - **Fixed:** Bei doppelten IDs werden beim Aktualisieren der Vorschauen nicht mehr beide Knoten dem ersten Objekt zugeordnet.

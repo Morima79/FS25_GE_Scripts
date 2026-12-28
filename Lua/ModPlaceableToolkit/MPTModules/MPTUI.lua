@@ -92,6 +92,7 @@ function MPTUI.new(toolkit)
     self.sourceFilter = "all"
     self.sources = {}
     self.visibleEntries = {}
+    self.rootItems = {}
     self.selectedUniqueId = nil
     self.activeToolbarTab = MPTUI.normalizeToolbarTab(toolkit.settings ~= nil and toolkit.settings.toolbarTab or nil)
     self:rebuildModel()
@@ -229,8 +230,7 @@ function MPTUI:matchesRestoreTarget(entry, uniqueId, runtimeKey)
     return not isBlank(runtimeKey) and entry.runtimeKey == runtimeKey
 end
 
-local function updateEntryItemAppearance(self, item, entry)
-    self.placeableList:setItemText(item, self:formatEntry(entry))
+local function updateEntryItemColor(self, item, entry)
     local severity = self:getEntryStatus(entry)
     if entry.isFence and severity == "ready" then
         setFenceItemBackgroundColor(self.placeableList, item)
@@ -449,7 +449,8 @@ function MPTUI:refreshEntry(entry, rebuildFenceItems, modelIsCurrent, deferLabel
 
     self.rebuildingWidgets = true
     self.itemToEntry[tostring(itemId)] = entry
-    updateEntryItemAppearance(self, itemId, entry)
+    self.placeableList:setItemText(itemId, self:formatEntry(entry))
+    updateEntryItemColor(self, itemId, entry)
     if rebuildFenceItems and (collapseFenceRoot or not reuseFenceItems(self, entry)) then
         itemToRestore = restoreEntry and itemId or nil
         local pointParent = self.fencePointParents[entry.runtimeKey]
@@ -488,6 +489,14 @@ function MPTUI:refreshEntry(entry, rebuildFenceItems, modelIsCurrent, deferLabel
     return true
 end
 
+-- Keep only direct children. GE deletes their descendants with them, and
+-- querying the first child repeatedly is expensive on large, flat trees.
+local function appendTreeRow(ui, root, parent, label)
+    local item = ui.placeableList:appendItem(label, parent)
+    if parent == root then ui.rootItems[#ui.rootItems + 1] = item end
+    return item
+end
+
 function MPTUI:appendEntry(entry)
     if entry == nil or self.placeableList == nil or entry.isPreplaced then return false end
     if self.entryRootItems ~= nil and self.entryRootItems[entry.runtimeKey] ~= nil then
@@ -514,10 +523,10 @@ function MPTUI:appendEntry(entry)
     self.fencePointParents = self.fencePointParents or {}
 
     local root = self.placeableList:getRootItem()
-    local itemId = self.placeableList:appendItem(self:formatEntry(entry), root)
+    local itemId = appendTreeRow(self, root, root, self:formatEntry(entry))
     self.itemToEntry[tostring(itemId)] = entry
     self.entryRootItems[entry.runtimeKey] = itemId
-    updateEntryItemAppearance(self, itemId, entry)
+    updateEntryItemColor(self, itemId, entry)
     local pointParent, restoredFenceItem = appendFenceItems(self, entry, itemId, {
         entry = self.selectedRuntimeKey == entry.runtimeKey,
         pointRuntimeKey = self.selectedFencePointRuntimeKey,
@@ -575,15 +584,14 @@ local function appendGroup(ui, group, root)
     if not group then return root end
     local item = ui.groupItems[group.key]
     if not item then
-        item = ui.placeableList:appendItem(group.name, root)
+        item = appendTreeRow(ui, root, root, group.name)
         ui.groupItems[group.key] = item
         ui.itemToGroup[tostring(item)] = group.key
     end
     return item
 end
 
-function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
-    self.rebuildingWidgets = true
+local function rebuildTree(self, refreshSources)
     local sourceIndex = self:rebuildModel()
     refreshGroupControl(self)
     self.renderedGroups = self.groups
@@ -607,8 +615,9 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
     end
     if self.placeableList ~= nil then
         local root = self.placeableList:getRootItem()
-        while self.placeableList:getNumOfChildItems(root) > 0 do
-            self.placeableList:removeItem(self.placeableList:getChildItemAt(root, 0))
+        for i = #self.rootItems, 1, -1 do
+            self.placeableList:removeItem(self.rootItems[i])
+            self.rootItems[i] = nil
         end
         self.foldStates = {}
         self.itemToEntry = {}
@@ -634,7 +643,7 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
                 local node = self.comments[cursor]
                 local grouped = not self.groupWarning and self.toolkit.settings.showGroups
                 local parent = appendGroup(self, grouped and node.group, root)
-                local item = self.placeableList:appendItem(MPTPlaceableGroups.commentLabel(node.text), parent)
+                local item = appendTreeRow(self, root, parent, MPTPlaceableGroups.commentLabel(node.text))
                 self.itemToComment[tostring(item)], self.commentItems[node.key] = node, item
                 if parent ~= root then self.itemParents[tostring(item)] = parent end
                 cursor = cursor + 1
@@ -652,14 +661,14 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
                 if not itemParent then
                     local parentName = getName(parentNode)
                     if isBlank(parentName) then parentName = MPTLocalization.text("sceneParent", "id", parentKey) end
-                    itemParent = self.placeableList:appendItem(parentName, section)
+                    itemParent = appendTreeRow(self, root, section, parentName)
                     self.parentNodeItems[parentKey] = itemParent
                     self.itemToParentNode[tostring(itemParent)] = parentNode
                     if group then self.itemParents[tostring(itemParent)] = section end
                 end
             end
 
-            local itemId = self.placeableList:appendItem(self:formatEntry(entry), itemParent)
+            local itemId = appendTreeRow(self, root, itemParent, self:formatEntry(entry))
             if itemParent ~= root then self.itemParents[tostring(itemId)] = itemParent end
             self.itemToEntry[tostring(itemId)] = entry
             self.entryRootItems[entry.runtimeKey] = itemId
@@ -667,7 +676,7 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
             if restoreEntry then
                 itemToRestore = itemId
             end
-            updateEntryItemAppearance(self, itemId, entry)
+            updateEntryItemColor(self, itemId, entry)
             local pointParent, restoredFenceItem = appendFenceItems(self, entry, itemId, {
                 entry = restoreEntry,
                 pointRuntimeKey = fencePointRuntimeKeyToRestore,
@@ -689,13 +698,30 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
             if self.groupFolds[key] == false then self.placeableList:collapseItem(item) end
         end
         if restoreComment and self.commentItems[restoreComment] then
-            itemToRestore = self.commentItems[restoreComment]
-            selectTreeItem(self, itemToRestore)
-        elseif itemToRestore ~= nil then
-            self.placeableList:setSelectedItem(itemToRestore)
-        else
-            self.placeableList:scrollToTop()
+            return self.commentItems[restoreComment], true
         end
+    end
+    return itemToRestore
+end
+
+function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
+    local tree = self.placeableList
+    local visible = tree and tree:isVisible()
+    self.rebuildingWidgets = true
+    if visible then tree:setVisible(false) end
+    local ok, itemToRestore, restoreComment = pcall(rebuildTree, self, refreshSources)
+    if visible then tree:setVisible(true) end
+    if not ok then
+        self.rebuildingWidgets = false
+        error(itemToRestore, 0)
+    end
+    -- GE can scroll to the restored selection once the tree is visible again.
+    if restoreComment then
+        selectTreeItem(self, itemToRestore)
+    elseif itemToRestore ~= nil then
+        tree:setSelectedItem(itemToRestore)
+    elseif tree then
+        tree:scrollToTop()
     end
     refreshListLabels(self, true)
     self.rebuildingWidgets = false
@@ -1569,6 +1595,7 @@ function MPTUI:buildWindow()
         owner:setAutoJumpFencePoints(self.fencePointJumpCheckbox:getValue())
     end)
     self.placeableList = UITree.new(placeableColumn, MPTLocalization.text("objects"), -1, -1, -1, -1, BorderDirection.NONE, 1, 1)
+    self.rootItems = {}
     self.sourceChoice:setOnChangeCallback(function() self:onSourceChanged() end)
     self.foldStates = {}
     self.placeableList:setOnItemFoldStateChangedCallback(function(item, expanded)
