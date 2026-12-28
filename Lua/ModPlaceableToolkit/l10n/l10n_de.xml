@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<l10n>
+    <elements>
+        <e k="objects" v="Objekte"/>
+        <e k="fence" v="Zaun"/>
+        <e k="advanced" v="Erweitert"/>
+        <e k="all" v="Alle"/>
+        <e k="basegame" v="Grundspiel"/>
+        <e k="map" v="Karte"/>
+        <e k="fences" v="Zäune"/>
+        <e k="error" v="FEHLER"/>
+        <e k="missingId" v="ID FEHLT"/>
+        <e k="unloaded" v="UNGELADEN"/>
+        <e k="ready" v="BEREIT"/>
+        <e k="typeFence" v="ZAUN"/>
+        <e k="typeStall" v="STALL"/>
+        <e k="typeRice" v="REISFELD"/>
+        <e k="typePreplaced" v="VORPLATZIERT"/>
+        <e k="typeObject" v="OBJEKT"/>
+        <e k="data" v="Daten"/>
+        <e k="reload" v="XML neu laden"/>
+        <e k="validate" v="Daten prüfen"/>
+        <e k="clear" v="Vorschauen entfernen"/>
+        <e k="save" v="Speichern"/>
+        <e k="saveSelection" v="Auswahl speichern"/>
+        <e k="saveAll" v="Alles speichern"/>
+        <e k="add" v="Objekt hinzufügen"/>
+        <e k="addMod" v="Mod-Objekt hinzufügen"/>
+        <e k="reference" v="Objekt referenzieren"/>
+        <e k="import" v="Objekt importieren"/>
+        <e k="savegame" v="Spielstand importieren"/>
+        <e k="selected" v="Ausgewähltes Objekt"/>
+        <e k="retry" v="Vorschau erneut laden"/>
+        <e k="convert" v="Objekt konvertieren"/>
+        <e k="delete" v="Auswahl löschen"/>
+        <e k="editFence" v="Zaunbearbeitung"/>
+        <e k="insertFence" v="Neuen Zaun einfügen"/>
+        <e k="insertSection" v="Neuen Abschnitt einfügen"/>
+        <e k="insertSegment" v="Segment am Punkt einfügen"/>
+        <e k="insertGate" v="Tor am Punkt einfügen"/>
+        <e k="preview" v="Zaunvorschau aktualisieren"/>
+        <e k="reverse" v="Abschnitt umkehren"/>
+        <e k="openClose" v="Zaun am Punkt öffnen/schliessen"/>
+        <e k="deleteSegment" v="Segment am Punkt löschen"/>
+        <e k="modelPosition" v="Modellposition / Toranfang"/>
+        <e k="gateEnd" v="Torende"/>
+        <e k="editing" v="Bearbeiten"/>
+        <e k="coordinates" v="Koordinaten"/>
+        <e k="detailView" v="Detailansicht"/>
+        <e k="automatic" v="Automatisch"/>
+        <e k="integrated" v="Integriert"/>
+        <e k="separate" v="Separates Fenster"/>
+        <e k="tools" v="Werkzeuge"/>
+        <e k="dependencies" v="Abhängigkeiten aktualisieren"/>
+        <e k="addIds" v="Fehlende IDs ergänzen"/>
+        <e k="debugOff" v="Debug-Anzeige: Aus"/>
+        <e k="debugOn" v="Debug-Anzeige: Ein"/>
+        <e k="resetSize" v="Fenstergrösse zurücksetzen"/>
+        <e k="mapXml" v="Objekt-XML der Karte"/>
+        <e k="browseXml" v="XML wählen"/>
+        <e k="modFolder" v="Entpackter Mod-Ordner"/>
+        <e k="selectFolder" v="Mod-Ordner"/>
+        <e k="backup" v="Sicherungsordner"/>
+        <e k="chooseBackup" v="Ordner wählen"/>
+        <e k="jump" v="Springen"/>
+        <e k="jumpFence" v="Zu Zaunpunkten"/>
+        <e k="details" v="Objektdetails"/>
+        <e k="unset" v="Nicht gesetzt"/>
+        <e k="no" v="Nein (false)"/>
+        <e k="yes" v="Ja (true)"/>
+        <e k="pending" v="XML gespeichert, Abgleich ausstehend"/>
+        <e k="loading" v="Vorschauen werden geladen"/>
+        <e k="matching" v="Einen passenden Hauptknoten wählen"/>
+        <e k="noId" v="Eindeutige ID fehlt"/>
+        <e k="selectRoot" v="Hauptknoten eines Objekts wählen"/>
+        <e k="dirty" v="Ungespeicherte Metadaten"/>
+        <e k="clean" v="Keine offenen Änderungen"/>
+        <e k="mapHint" v="Schalter und Bild betreffen auch die Karte"/>
+        <e k="fieldsHint" v="Nur geänderte Felder werden gespeichert"/>
+        <e k="removeHint" v="Bild zum Entfernen vorgemerkt"/>
+        <e k="emptyImage" v="Leeres Bildelement"/>
+        <e k="imageDiffers" v="* GE weicht ab. Bild für FS in XML speichern."/>
+        <e k="differs" v="* GE weicht von XML ab. Knoten prüfen."/>
+        <e k="mapMissing" v="Kartenpaket nicht gefunden"/>
+        <e k="targetChanged" v="Ziel für das Bild hat sich geändert"/>
+        <e k="browseImage" v="Bild auswählen"/>
+        <e k="removeImage" v="Bild entfernen"/>
+        <e k="reset" v="Zurücksetzen"/>
+        <e k="saveMetadata" v="Metadaten speichern"/>
+        <e k="synced" v="Metadaten abgeglichen"/>
+        <e k="reuse" v="Vorhandene Vorschauen übernommen"/>
+        <e k="loadObjects" v="Objektvorschauen werden geladen"/>
+        <e k="rootId" v="Hauptknoten mit eindeutiger ID wählen"/>
+        <e k="ambiguous" v="Objekt nicht eindeutig"/>
+        <e k="renumbered" v="Konflikt: Hauptknoten neu nummeriert"/>
+        <e k="notLoaded" v="Objekt nicht geladen"/>
+        <e k="preplacedMismatch" v="Vorplatziertes Objekt stimmt nicht überein"/>
+        <e k="previewMismatch" v="Vorschau stimmt nicht überein"/>
+        <e k="conflict" v="Konflikt: Ziel oder XML geändert"/>
+        <e k="sources" v="Quellen (%{count}d)" tag="format"/>
+        <e k="objectCount" v="Objekte (%{visible}d / %{total}d)" tag="format"/>
+        <e k="summary" v="Einträge: %{total}d | Vorschauen: %{previews}d | Fehler: %{errors}d | Warnungen: %{warnings}d" tag="format"/>
+        <e k="previews" v="Geladen: %{count}d Objekte, %{fences}d Stallzäune, %{failed}d fehlgeschlagen" tag="format"/>
+        <e k="section" v="Zaunabs. %{id}s" tag="format"/>
+        <e k="closedSection" v="Zaunabs. %{id}s (geschlossen)" tag="format"/>
+        <e k="locked" v="%{name}s [GESPERRT]" tag="format"/>
+        <e k="sectionSelected" v="Zaunabschnitt ausgewählt: %{name}s" tag="format"/>
+        <e k="gateSelected" v="Tor ausgewählt: %{name}s" tag="format"/>
+        <e k="pointSelected" v="Zaunpunkt ausgewählt: %{name}s" tag="format"/>
+        <e k="lockedSelected" v="Gesperrter Zaunpunkt ausgewählt: %{name}s" tag="format"/>
+        <e k="confirmYes" v="Ja"/>
+        <e k="confirmNo" v="Nein"/>
+        <e k="cancel" v="Abbrechen"/>
+        <e k="discard" v="Verwerfen"/>
+        <e k="select" v="Auswählen"/>
+        <e k="insert" v="Einfügen"/>
+        <e k="draftTitle" v="Ungespeicherte Objektdetails"/>
+        <e k="discardOne" v="Entwurf verwerfen"/>
+        <e k="discardAll" v="Entwürfe verwerfen"/>
+        <e k="stale" v="Das Ziel wurde bei geöffnetem Dialog geändert."/>
+        <e k="retrySync" v="XML gespeichert. Vor dem Fortfahren erneut abgleichen."/>
+        <e k="beforeClosing" v="Was soll vor dem Schliessen mit den Änderungen geschehen?"/>
+        <e k="beforeChangingXml" v="Was soll vor dem XML-Wechsel mit den Änderungen geschehen?"/>
+        <e k="beforeConversion" v="Was soll vor der Konvertierung mit den Änderungen geschehen?"/>
+        <e k="beforeReload" v="Was soll vor dem Neuladen mit den Änderungen geschehen?"/>
+        <e k="beforeDeletion" v="Was soll vor dem Löschen mit den Änderungen geschehen?"/>
+        <e k="beforeClearingPreviews" v="Was soll vor dem Entfernen der Vorschauen mit den Änderungen geschehen?"/>
+        <e k="selectedObject" v="Objekt ausgewählt: %{id}s" tag="format"/>
+        <e k="selectedFence" v="Zaunvorschau ausgewählt: %{id}s" tag="format"/>
+        <e k="selectedRice" v="Reisfeld ausgewählt (Geometrie schreibgeschützt): %{id}s" tag="format"/>
+        <e k="unavailable" v="Objekt nicht geladen: %{id}s" tag="format"/>
+        <e k="none" v="Kein Objekt ausgewählt"/>
+        <e k="saved" v="Ausgewähltes Objekt gespeichert"/>
+        <e k="unchanged" v="Auswahl unverändert"/>
+        <e k="noChanges" v="Keine Änderungen an Position, Drehung, Metadaten oder Zaunpunkten gefunden"/>
+        <e k="noIcon" v="Für diesen Eintrag ist kein Shopbild verfügbar."/>
+    </elements>
+</l10n>

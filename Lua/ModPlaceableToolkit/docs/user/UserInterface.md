@@ -4,6 +4,10 @@ Das Hauptfenster des **ModPlaceableToolkits** fasst Konfiguration, Auswahl, Bear
 
 Dieses Kapitel beschreibt die Bedienelemente und ihre Bedeutung. Ausführliche Arbeitsabläufe und Sicherheitsprüfungen werden in [Workflows.md](Workflows.md) behandelt.
 
+## Sprache des Editors
+
+Beim Öffnen verwendet das Toolkit die GE-Sprache. Die englischen Bezeichnungen dieser Anleitung entsprechen auf Deutsch unter anderem «Objekte» (Placeables), «Zaun» (Fence), «Erweitert» (Advanced) und «Objektdetails» (Placeable details). «Nicht gesetzt» entfernt einen Schalter beim Speichern. «Nein (false)» setzt ihn ausdrücklich auf false. XML-Feldnamen, IDs und Pfade bleiben unverändert. Die Dateien `l10n/l10n_de.xml` und `l10n/l10n_en.xml` gehören neben den Modulordner ins Toolkit-Verzeichnis.
+
 ## Aufbau des Hauptfensters
 
 Das Fenster ist in drei Bereiche gegliedert:

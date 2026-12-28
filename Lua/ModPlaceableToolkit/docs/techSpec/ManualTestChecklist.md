@@ -409,6 +409,18 @@ GE 10.0.14 mit frischer Kopie der Testkarte, eigener Konfiguration, eigenen Back
 4. Nach der Suite zwei Leuchten und zwei Brunnen per GE-Lua aus der Vorschau ausgewählt und konvertiert. Im selben Ablauf je Objekt `canBeDeletedOverwrite=false` über die Detailansicht gespeichert, am Knoten und in der XML mit `isPreplaced=true` geprüft. Der frühere Heapfehler `0xc0000374` trat nicht erneut auf. Die Ursache bleibt ungeklärt. Der Test umfasst keine Speicherung der Test-I3D.
 5. Windows auf 100 % zurückgestellt und 2560 × 1440 kontrolliert. Nach Neustart mit 1166 × 1059 angefordert und initialisiert. Alle acht Zaunaktionen und beide Koordinatengruppen waren gleichzeitig sichtbar. Dieselben vier Konvertierungen und Attributprüfungen am Knoten bestanden. Bei 100 % nur die gezielte Gegenprobe durchgeführt.
 
+## T95 – Mehrsprachigkeit
+
+**Teilprüfung vom 28.12.2026** in GE 10.0.14 mit isolierter Testkarte, QHD, 100 % und einem Toolkit-Fenster von 1166 × 1059 Pixeln.
+
+- [x] Eigene GIANTS-Kataloge ohne globales `g_i18n` laden. `StartParams` wird vor `I18N` benötigt. Bei leeren und fehlenden Texten liefert `hasText` den Wert `false`. Umlaute, XML-Entitäten, umgestellte benannte Platzhalter und Prozentzeichen in Werten geprüft.
+- [x] Englischen Ersatz für unbekannte Sprache, fehlende deutsche Datei und einzelnen fehlenden deutschen Text prüfen. Bei zweimaligem Abruf eines auch auf Englisch fehlenden Schlüssels erschien der Schlüssel und genau eine Warnung.
+- [x] Entpacktes Prefab mit beiden Sprachdateien ausserhalb des Entwicklungsverzeichnisses starten. Deutsch kam aus GE, Englisch wurde für den Test über den Sprachcode vorgegeben. In beiden Läufen bestanden je 84 GE-Tests ohne Fehler oder Auslassungen. Hauptfenster und Zaunreiter in beiden Sprachen gesichtet.
+- [x] Im deutschen Hauptfenster einen Entwurf beim Neuladen mit «Abbrechen» erhalten und über «Metadaten speichern» als `false` in der Test-XML prüfen. Nach den Testläufen die abgeschnittene Beschriftung auf «Alles speichern» kürzen. Der erste Wiederaufruf im selben Lua-Zustand verwendete noch den alten Text. Nach explizitem Neuladen der Kataloge und erneutem Öffnen waren alle drei Schaltflächen lesbar. «Alles speichern» schrieb `true` und lud alle fünf Vorschauen fehlerfrei.
+- [x] Referenzprüfung mit 133 Schlüsseln pro Sprache sowie Gegenproben für fehlende, ungenutzte, doppelte und leere Einträge, falsche Platzhaltertypen und ungültige Platzhaltersyntax durchführen.
+- [ ] Nach Migration der übrigen Texte in beiden GE-Sprachen wiederholt öffnen und auf doppelte Registrierung prüfen. Spiel- und Modnamen mit dem Ausgangsstand vergleichen.
+- [ ] Bei 100, 150 und 200 % beide Detailansichten, kompakte Zaunwerkzeuge, Dialoge, Status- und Fehlermeldungen prüfen. Auswahl, Entwürfe, XML und Optionen vergleichen und die vollständige Regression wiederholen.
+
 ## Konvertierung von Basegame-Objekten
 
 **Nachtest vom 27.12.2026 zum separaten T92-Befund.** Bei der Konvertierung übernahm das Toolkit `data/…` direkt aus der Karten-XML in das I3D-Attribut `xmlFilename`. FS25 suchte die Leuchte im ZIP der Karte. Die Konvertierung verwendet jetzt für diese Basegame-Quellen `$data/…`. Die Änderung gilt für neue Konvertierungen. Vorhandene I3D-Knoten werden nicht migriert.

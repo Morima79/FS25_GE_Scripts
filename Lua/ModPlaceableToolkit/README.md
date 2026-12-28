@@ -6,6 +6,10 @@
 
 ModPlaceableToolkit extends the GIANTS Placeable Toolkit for Farming Simulator 25. It brings standard placeables, preplaced objects, fences and rice fields into one workspace and saves supported changes to your map's `placeables.xml`.
 
+## Language
+
+The main window and placeable details follow the editor language. German and English are available. Unsupported languages and missing translations fall back to English. Some dialogs and messages still use their original wording.
+
 ## Features
 
 - Load and position base-game, map and mod placeables as temporary previews.
@@ -21,7 +25,7 @@ ModPlaceableToolkit extends the GIANTS Placeable Toolkit for Farming Simulator 2
 ## Installation
 
 1. Install Farming Simulator 25 and GIANTS Editor 10. The toolkit was tested in GIANTS Editor 10.0.14.
-2. Extract the release ZIP into a `ModPlaceableToolkit` folder inside the editor's scripts directory. Keep `ModPlaceableToolkit.lua` alongside the `MPTModules` directory.
+2. Extract the release ZIP into a `ModPlaceableToolkit` folder inside the editor's scripts directory. Keep `ModPlaceableToolkit.lua` alongside the `MPTModules` and `l10n` directories.
 3. Restart GIANTS Editor, open your map and launch `ModPlaceableToolkit` from the Scripts menu.
 4. If your map uses external mods, select the folder containing the extracted mods. Keep your map under version control or make a backup before editing.
 

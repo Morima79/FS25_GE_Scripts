@@ -153,7 +153,7 @@ local function updateButton(toolkit)
     pcall(function()
         button:setBackgroundColor(color[1], color[2], color[3], color[4])
         if button.setText ~= nil then
-            button:setText(enabled and "Debug Draw: On" or "Debug Draw: Off")
+            button:setText(enabled and MPTLocalization.text("debugOn") or MPTLocalization.text("debugOff"))
         end
     end)
 end

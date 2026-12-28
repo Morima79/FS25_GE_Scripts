@@ -13,11 +13,11 @@ MPTUI.TOOLBAR_BUTTON_HEIGHT = 29
 MPTUI.PATH_FIELD_MINIMUM_WIDTH = 650
 MPTUI.WINDOW_PATH_FIELD_OFFSET = 174
 MPTUI.PATH_LABEL_WIDTH = 170
-MPTUI.MOD_EXTRACT_FOLDER_LABEL = "Extracted Mod Folder"
+MPTUI.MOD_EXTRACT_FOLDER_LABEL = MPTLocalization.text("modFolder")
 MPTUI.TOOLBAR_TABS = {
-    {key = "placeables", label = "Placeables", color = {0.86, 0.96, 0.86}},
-    {key = "fence", label = "Fence", color = {0.88, 0.78, 0.62}},
-    {key = "advanced", label = "Advanced", color = {1, 0.93, 0.82}}
+    {key = "placeables", label = MPTLocalization.text("objects"), color = {0.86, 0.96, 0.86}},
+    {key = "fence", label = MPTLocalization.text("fence"), color = {0.88, 0.78, 0.62}},
+    {key = "advanced", label = MPTLocalization.text("advanced"), color = {1, 0.93, 0.82}}
 }
 MPTUI.TOOLBAR_TAB_INACTIVE_COLOR = {0.88, 0.88, 0.88}
 MPTUI.STATUS_COLORS = {
@@ -102,15 +102,15 @@ function MPTUI:getEntryStatus(entry)
     local status = entry.status or {}
     if status.duplicateUniqueId or status.duplicateUniqueIdIdentity
         or status.missingMod or status.missingXml or status.invalidFenceSegments then
-        return "error", "ERROR"
+        return "error", MPTLocalization.text("error")
     end
     if status.missingUniqueId then
-        return "warning", "MISSING ID"
+        return "warning", MPTLocalization.text("missingId")
     end
     if not status.previewLoaded then
-        return "warning", "NOT LOADED"
+        return "warning", MPTLocalization.text("unloaded")
     end
-    return "ready", "READY"
+    return "ready", MPTLocalization.text("ready")
 end
 
 function MPTUI:matchesFilter(entry)
@@ -126,10 +126,10 @@ end
 
 function MPTUI:rebuildModel()
     self.sources = {
-        {key = "all", label = "All"},
-        {key = "basegame", label = "Basegame"},
-        {key = "map", label = "Map"},
-        {key = "fences", label = "Fences"}
+        {key = "all", label = MPTLocalization.text("all")},
+        {key = "basegame", label = MPTLocalization.text("basegame")},
+        {key = "map", label = MPTLocalization.text("map")},
+        {key = "fences", label = MPTLocalization.text("fences")}
     }
     for _, modName in ipairs(self.toolkit.modNames or {}) do
         table.insert(self.sources, {key = modName, label = modName})
@@ -158,15 +158,16 @@ function MPTUI:getSummary()
         if severity == "error" then errors = errors + 1 end
         if severity == "warning" then warnings = warnings + 1 end
     end
-    return string.format("Status: %d entries | %d previews | %d errors | %d warnings", #(self.toolkit.placeablesCache or {}), previews, errors, warnings)
+    return MPTLocalization.text("summary", "total", #(self.toolkit.placeablesCache or {}),
+        "previews", previews, "errors", errors, "warnings", warnings)
 end
 
 function MPTUI:getSourceListTitle()
-    return string.format("Sources (%d)", #self.sources)
+    return MPTLocalization.text("sources", "count", #self.sources)
 end
 
 function MPTUI:getPlaceableListTitle()
-    return string.format("Placeables (%d / %d)", #self.visibleEntries, #(self.toolkit.placeablesCache or {}))
+    return MPTLocalization.text("objectCount", "visible", #self.visibleEntries, "total", #(self.toolkit.placeablesCache or {}))
 end
 
 local function getDisplayFilename(entry)
@@ -182,10 +183,10 @@ function MPTUI:formatEntry(entry)
     local _, statusLabel = self:getEntryStatus(entry)
     local filename = getDisplayFilename(entry)
     local name = M79Utils.getPlaceableDisplayName(entry)
-    local entryType = entry.isFence and "FENCE"
-        or (entry.hasHusbandryFence and "STALL"
-        or (entry.isRiceField and "RICE FIELD"
-        or (entry.isPreplaced and "PREPLACED" or "PLACEABLE")))
+    local entryType = entry.isFence and MPTLocalization.text("typeFence")
+        or (entry.hasHusbandryFence and MPTLocalization.text("typeStall")
+        or (entry.isRiceField and MPTLocalization.text("typeRice")
+        or (entry.isPreplaced and MPTLocalization.text("typePreplaced") or MPTLocalization.text("typeObject"))))
     return string.format("[%03d] [%s] %-10s | %s | %s", tonumber(entry.index) or 0, entryType, statusLabel, name, tostring(filename))
 end
 
@@ -288,7 +289,7 @@ local function appendFenceItems(self, entry, itemId, restore)
     self.fenceItemParents = self.fenceItemParents or {}
     local pointParent = itemId
     if entry.hasHusbandryFence and entry.husbandryFenceControlPoints ~= nil then
-        pointParent = self.placeableList:appendItem("Fence", itemId)
+        pointParent = self.placeableList:appendItem(MPTLocalization.text("fence"), itemId)
         self.fenceItemParents[tostring(pointParent)] = itemId
         self.itemToEntry[tostring(pointParent)] = entry
         setFenceItemBackgroundColor(self.placeableList, pointParent)
@@ -300,11 +301,9 @@ local function appendFenceItems(self, entry, itemId, restore)
     local itemToRestore = nil
     local seriesParents = {}
     for _, seriesEntry in ipairs(points ~= nil and points.series or {}) do
-        local seriesLabel = string.format(
-            "Zaunabs. %03d%s",
-            seriesEntry.index,
-            seriesEntry.closed and " (geschlossen)" or ""
-        )
+        local id = string.format("%03d", seriesEntry.index)
+        local seriesLabel = seriesEntry.closed and MPTLocalization.text("closedSection", "id", id)
+            or MPTLocalization.text("section", "id", id)
         local seriesItem = self.placeableList:appendItem(seriesLabel, pointParent)
         local mappedSeries = {
             runtimeKey = entry.runtimeKey,
@@ -353,7 +352,7 @@ local function appendFenceItems(self, entry, itemId, restore)
                 end
             end
         else
-            local label = point.editable and point.name or (point.name .. " [LOCKED]")
+            local label = point.editable and point.name or MPTLocalization.text("locked", "name", point.name)
             local pointItem = self.placeableList:appendItem(label, itemParent)
             self.itemToEntry[tostring(pointItem)] = entry
             self.itemToFenceGate[tostring(pointItem)] = nil
@@ -765,7 +764,7 @@ function MPTUI:onPlaceableChanged()
         self.selectedFenceSeriesIndex = fenceSeries.index
         self.toolkit:selectScenegraphNodeFromUI(fenceSeries.node, true)
         selectedNode = fenceSeries.node
-        self.toolkit:setUIStatus("Zaunabschnitt ausgewählt: " .. string.format("fenceSeries_%03d", fenceSeries.index))
+        self.toolkit:setUIStatus(MPTLocalization.text("sectionSelected", "name", string.format("fenceSeries_%03d", fenceSeries.index)))
     elseif fenceGate ~= nil and fenceGate.node ~= nil and entityExists(fenceGate.node) then
         self.selectedFencePointRuntimeKey = nil
         self.selectedFencePointIndex = nil
@@ -775,7 +774,7 @@ function MPTUI:onPlaceableChanged()
         self.selectedFenceSeriesIndex = nil
         self.toolkit:selectScenegraphNodeFromUI(fenceGate.node, true)
         selectedNode = fenceGate.node
-        self.toolkit:setUIStatus("Fence gate selected: " .. string.format("gate_%03d", fenceGate.segmentIndex))
+        self.toolkit:setUIStatus(MPTLocalization.text("gateSelected", "name", string.format("gate_%03d", fenceGate.segmentIndex)))
     elseif fencePoint ~= nil and fencePoint.node ~= nil and entityExists(fencePoint.node) then
         self.selectedFencePointRuntimeKey = fencePoint.runtimeKey
         self.selectedFencePointIndex = fencePoint.index
@@ -785,7 +784,8 @@ function MPTUI:onPlaceableChanged()
         self.selectedFenceSeriesIndex = nil
         self.toolkit:selectScenegraphNodeFromUI(fencePoint.node, true)
         selectedNode = fencePoint.node
-        self.toolkit:setUIStatus(fencePoint.editable and ("Fence point selected: " .. fencePoint.name) or ("Locked fence point selected: " .. fencePoint.name))
+        self.toolkit:setUIStatus(fencePoint.editable and MPTLocalization.text("pointSelected", "name", fencePoint.name)
+            or MPTLocalization.text("lockedSelected", "name", fencePoint.name))
     elseif not isBlank(self.selectedRuntimeKey) then
         self.selectedFencePointRuntimeKey = nil
         self.selectedFencePointIndex = nil
@@ -894,7 +894,7 @@ function MPTUI:setToolbarTab(tabKey, persist)
     return normalizedTab
 end
 
-local choices = {"Not set", "No (false)", "Yes (true)"}
+local choices = {MPTLocalization.text("unset"), MPTLocalization.text("no"), MPTLocalization.text("yes")}
 -- GE 10.0.14 takes a zero-based default but returns a one-based selection.
 local indices = {unset = 0, ["false"] = 1, ["true"] = 2}
 
@@ -914,12 +914,12 @@ end
 
 local function editableRoot(ui, entry, draft)
     local t = ui.toolkit
-    if t.detailPending then return nil, "XML saved, editor sync pending" end
-    if t.previewLoadTask or t.rebuildingPreviews then return nil, "Loading previews" end
+    if t.detailPending then return nil, MPTLocalization.text("pending") end
+    if t.previewLoadTask or t.rebuildingPreviews then return nil, MPTLocalization.text("loading") end
     local node, reason = MPTPlaceableDetail.target(t, entry, draft)
     if not node then return nil, reason end
     if detailRoot(ui) ~= entry or getNumSelected() ~= 1 or getSelection(0) ~= node then
-        return nil, "Select one matching placeable root"
+        return nil, MPTLocalization.text("matching")
     end
     return node
 end
@@ -933,11 +933,11 @@ function MPTUI:refreshDetails()
     local data = draft or (entry and MPTPlaceableDetail.open(MPTPlaceableMetadata, entry))
     self.fillingDetails = true
     panel.entry, panel.node = entry, node
-    panel.title:setText(entry and (tostring(entry.sourceType) .. " / " .. M79Utils.getPlaceableDisplayName(entry)) or "Placeable details")
-    panel.id:setText(entry and tostring(entry.uniqueId or "Missing unique ID") or "Select a placeable root")
-    panel.status:setText(reason or (draft and "Unsaved metadata" or "No pending edits"))
+    panel.title:setText(entry and (tostring(entry.sourceType) .. " / " .. M79Utils.getPlaceableDisplayName(entry)) or MPTLocalization.text("details"))
+    panel.id:setText(entry and tostring(entry.uniqueId or MPTLocalization.text("noId")) or MPTLocalization.text("selectRoot"))
+    panel.status:setText(reason or (draft and MPTLocalization.text("dirty") or MPTLocalization.text("clean")))
     local differs, imageDiffers = false, false
-    panel.hint:setText(entry and entry.isPreplaced and "Booleans and image also affect the map" or "Only changed fields are saved")
+    panel.hint:setText(entry and entry.isPreplaced and MPTLocalization.text("mapHint") or MPTLocalization.text("fieldsHint"))
     for _, def in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
         local key = def.field
         local enabled = node ~= nil and MPTPlaceableMetadata.canEdit(entry, key)
@@ -964,10 +964,10 @@ function MPTUI:refreshDetails()
     panel.reset:setEnabled(draft ~= nil and not t.detailPending)
     panel.save:setEnabled(t.detailPending ~= nil or (node ~= nil and draft ~= nil))
     if entry and entry.xmlMetadata.customImageElementExists and panel.imagePath == "" then
-        panel.hint:setText(draft and draft.edits.customImageFilename and "Image marked for removal" or "Empty image element")
+        panel.hint:setText(draft and draft.edits.customImageFilename and MPTLocalization.text("removeHint") or MPTLocalization.text("emptyImage"))
     end
     if differs then
-        panel.hint:setText(imageDiffers and "* GE differs. Save image in XML for FS." or "* GE differs from XML. Check node.")
+        panel.hint:setText(imageDiffers and MPTLocalization.text("imageDiffers") or MPTLocalization.text("differs"))
     end
     self.fillingDetails = false
 end
@@ -988,7 +988,7 @@ local function editDetail(ui, key, input, remove)
     local dirty = next(draft.edits) ~= nil
     p.reset:setEnabled(dirty)
     p.save:setEnabled(dirty)
-    p.status:setText(dirty and "Unsaved metadata" or "No pending edits")
+    p.status:setText(dirty and MPTLocalization.text("dirty") or MPTLocalization.text("clean"))
 end
 
 local function browseImage(ui)
@@ -997,11 +997,11 @@ local function browseImage(ui)
     if not p.node or not MPTPlaceableMetadata.canEdit(entry, "customImageFilename") then return end
     local snapshot = MPTPlaceableDetail.begin(t, entry, p.node)
     local roots = MPTPlaceableDetail.imageRoots(t, entry)
-    if not roots[1] then return t:setUIError("Cannot resolve map package") end
+    if not roots[1] then return t:setUIError(MPTLocalization.text("mapMissing")) end
     local start = MPTPlaceableDetail.imageStart(t, p.imagePath, roots[1].directory)
     local selected = openFileDialog(start, "DDS image|*.dds|PNG image|*.png")
     if isBlank(selected) then return end
-    if editableRoot(ui, entry, snapshot) ~= snapshot.node then return t:setUIError("Image target changed") end
+    if editableRoot(ui, entry, snapshot) ~= snapshot.node then return t:setUIError(MPTLocalization.text("targetChanged")) end
     local relative, err = MPTPlaceableDetail.imageReference(selected, roots, fileExists)
     if not relative then return t:setUIError(err) end
     t.lastImageFolder = M79Utils.dirname(selected)
@@ -1018,7 +1018,7 @@ local function buildDetails(ui, parent, px)
     local function label(text)
         return UILabel.new(parent, text, false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, px(300), px(20), BorderDirection.BOTTOM, 1)
     end
-    p.title, p.id, p.status, p.hint = label("Placeable details"), label(""), label(""), label("")
+    p.title, p.id, p.status, p.hint = label(MPTLocalization.text("details")), label(""), label(""), label("")
     for _, def in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
         local key = def.field
         p.labels[key] = label(key)
@@ -1045,11 +1045,11 @@ local function buildDetails(ui, parent, px)
         return UIButton.new(row, left, first, t, -1, -1, -1, px(28), BorderDirection.RIGHT, 4, 1),
             UIButton.new(row, right, second, t, -1, -1, -1, px(28), BorderDirection.NONE, 0, 1)
     end
-    p.browse, p.remove = actions("Browse image", "Remove image", function() browseImage(ui) end, function()
+    p.browse, p.remove = actions(MPTLocalization.text("browseImage"), MPTLocalization.text("removeImage"), function() browseImage(ui) end, function()
         editDetail(ui, "customImageFilename", "", true)
         ui:refreshDetails()
     end)
-    p.reset, p.save = actions("Reset", "Save metadata", function()
+    p.reset, p.save = actions(MPTLocalization.text("reset"), MPTLocalization.text("saveMetadata"), function()
         if p.entry and p.entry == detailRoot(ui) and p.entry.uniqueId then
             t.detailDrafts[p.entry.uniqueId] = nil
             t.detailRevision = (t.detailRevision or 0) + 1
@@ -1061,7 +1061,7 @@ local function buildDetails(ui, parent, px)
         end
         local ok, reason = MPTPlaceableDetail.save(t, p.entry)
         ui:refreshDetails()
-        if ok then t:setUIStatus("Metadata synchronized")
+        if ok then t:setUIStatus(MPTLocalization.text("synced"))
         else t:setUIError(tostring(reason)) end
     end)
     ui:refreshDetails()
@@ -1088,10 +1088,10 @@ local function addDetailPanel(ui, lists, left, px)
     ui.detailColumn = UIPanel.new(lists, right, -1, -1, px(360), -1, BorderDirection.LEFT, 10, 0)
     buildDetails(ui, right, px)
     ui.inlineDetails = ui.detailPanel
-    ui.detailButton = UIButton.new(left, "Placeable details...", function()
+    ui.detailButton = UIButton.new(left, MPTLocalization.text("details") .. "...", function()
         if ui.detailWindow then return end
         local frame = UIRowLayoutSizer.new()
-        local window = UIWindow.new(frame, "Placeable details", true, false, -1, -1, px(400), px(560))
+        local window = UIWindow.new(frame, MPTLocalization.text("details"), true, false, -1, -1, px(400), px(560))
         ui.detailWindow = window
         local rows = UIRowLayoutSizer.new()
         UIPanel.new(frame, rows, -1, -1, px(360), px(530), BorderDirection.ALL, 10, 1)
@@ -1213,20 +1213,20 @@ function MPTUI:buildWindow()
         return panel, heading
     end
 
-    addButtonGroup(toolbar, "Data", MPTUI.BUTTON_GROUP_COLORS.data, {
-        {label = "Reload XML Data", callback = function() owner:reloadFromUI() end},
-        {label = "Validate Data", callback = function() owner:validateDataFromUI() end},
+    addButtonGroup(toolbar, MPTLocalization.text("data"), MPTUI.BUTTON_GROUP_COLORS.data, {
+        {label = MPTLocalization.text("reload"), callback = function() owner:reloadFromUI() end},
+        {label = MPTLocalization.text("validate"), callback = function() owner:validateDataFromUI() end},
         {
-            label = "Clear All Previews",
+            label = MPTLocalization.text("clear"),
             callback = function() owner:clearTemporaryPreviewNodes(true) end,
             color = MPTUI.BUTTON_GROUP_COLORS.all
         }
     }, BorderDirection.BOTTOM)
 
-    addButtonGroup(toolbar, "Save", MPTUI.BUTTON_GROUP_COLORS.selected, {
-        {label = "Save Selected Changes", callback = function() owner:saveSelectedChangesFromUI() end},
+    addButtonGroup(toolbar, MPTLocalization.text("save"), MPTUI.BUTTON_GROUP_COLORS.selected, {
+        {label = MPTLocalization.text("saveSelection"), callback = function() owner:saveSelectedChangesFromUI() end},
         {
-            label = "Save All Changes",
+            label = MPTLocalization.text("saveAll"),
             callback = function() owner:syncAllFromUI() end,
             color = MPTUI.BUTTON_GROUP_COLORS.all
         }
@@ -1271,17 +1271,17 @@ function MPTUI:buildWindow()
     end
 
     local placeablesTab = createToolbarTab("placeables")
-    addButtonGroup(placeablesTab, "Add Placeable", MPTUI.BUTTON_GROUP_COLORS.data, {
-        {label = "Add Mod Placeable", callback = function() owner:addModPlaceableFromUI() end},
-        {label = "Add Placeable (Reference)", callback = function() owner:addReferencedPlaceableFromUI() end},
-        {label = "Add Placeable (Import)", callback = function() owner:addImportedPlaceableFromUI() end},
-        {label = "Import Savegame", callback = function() owner:importSavegamePlaceablesFromUI() end}
+    addButtonGroup(placeablesTab, MPTLocalization.text("add"), MPTUI.BUTTON_GROUP_COLORS.data, {
+        {label = MPTLocalization.text("addMod"), callback = function() owner:addModPlaceableFromUI() end},
+        {label = MPTLocalization.text("reference"), callback = function() owner:addReferencedPlaceableFromUI() end},
+        {label = MPTLocalization.text("import"), callback = function() owner:addImportedPlaceableFromUI() end},
+        {label = MPTLocalization.text("savegame"), callback = function() owner:importSavegamePlaceablesFromUI() end}
     }, BorderDirection.BOTTOM)
-    addButtonGroup(placeablesTab, "Selected Placeable", MPTUI.BUTTON_GROUP_COLORS.selected, {
-        {label = "Retry Selected Preview", callback = function() owner:retrySelectedPreviewFromUI() end},
-        {label = "Convert Placeable", callback = function() owner:convertSelectedPlaceableFromUI() end},
+    addButtonGroup(placeablesTab, MPTLocalization.text("selected"), MPTUI.BUTTON_GROUP_COLORS.selected, {
+        {label = MPTLocalization.text("retry"), callback = function() owner:retrySelectedPreviewFromUI() end},
+        {label = MPTLocalization.text("convert"), callback = function() owner:convertSelectedPlaceableFromUI() end},
         {
-            label = "Delete Selected Object",
+            label = MPTLocalization.text("delete"),
             callback = function() owner:deleteSelectedPlaceableFromUI() end,
             color = MPTUI.BUTTON_GROUP_COLORS.delete,
             spacingBefore = MPTUI.DELETE_BUTTON_TOP_SPACING
@@ -1291,16 +1291,16 @@ function MPTUI:buildWindow()
     local fenceTab = createToolbarTab("fence")
     local switchRow = UIColumnLayoutSizer.new()
     local switchPanel = UIPanel.new(fenceTab, switchRow, -1, -1, -1, px(MPTUI.TOOLBAR_BUTTON_HEIGHT), BorderDirection.BOTTOM, 3)
-    local editing, heading = addButtonGroup(fenceTab, "Fence Editing", MPTUI.BUTTON_GROUP_COLORS.fence, {
-        {label = "Insert New Fence", callback = function() owner:addFenceFromCatalogFromUI() end},
-        {label = "Insert New Fence Section", callback = function() owner:insertNewFenceSeriesFromUI() end},
-        {label = "Insert Segment at Point", callback = function() owner:editSelectedFencePointFromUI("insert") end},
-        {label = "Insert Gate at Point", callback = function() owner:insertGateAtSelectedPointFromUI() end},
-        {label = "Update Fence Preview", callback = function() owner:updateSelectedFencePreviewFromUI() end},
-        {label = "Reverse Fence Section", callback = function() owner:reverseSelectedFenceSeriesFromUI() end},
-        {label = "Open/Close Fence at Point", callback = function() owner:openSelectedFenceSeriesAtPointFromUI() end},
+    local editing, heading = addButtonGroup(fenceTab, MPTLocalization.text("editFence"), MPTUI.BUTTON_GROUP_COLORS.fence, {
+        {label = MPTLocalization.text("insertFence"), callback = function() owner:addFenceFromCatalogFromUI() end},
+        {label = MPTLocalization.text("insertSection"), callback = function() owner:insertNewFenceSeriesFromUI() end},
+        {label = MPTLocalization.text("insertSegment"), callback = function() owner:editSelectedFencePointFromUI("insert") end},
+        {label = MPTLocalization.text("insertGate"), callback = function() owner:insertGateAtSelectedPointFromUI() end},
+        {label = MPTLocalization.text("preview"), callback = function() owner:updateSelectedFencePreviewFromUI() end},
+        {label = MPTLocalization.text("reverse"), callback = function() owner:reverseSelectedFenceSeriesFromUI() end},
+        {label = MPTLocalization.text("openClose"), callback = function() owner:openSelectedFenceSeriesAtPointFromUI() end},
         {
-            label = "Delete Segment at Point",
+            label = MPTLocalization.text("deleteSegment"),
             callback = function() owner:editSelectedFencePointFromUI("delete") end,
             color = MPTUI.BUTTON_GROUP_COLORS.delete,
             spacingBefore = MPTUI.DELETE_BUTTON_TOP_SPACING
@@ -1309,8 +1309,8 @@ function MPTUI:buildWindow()
 
     local positions = UIRowLayoutSizer.new()
     local coordinates = UIPanel.new(fenceTab, positions, -1, -1, -1, -1, BorderDirection.NONE, 0)
-    self.pointFields = createCoordinateFields(positions, "Model position / gate start", px)
-    self.gateEndFields = createCoordinateFields(positions, "Gate end", px)
+    self.pointFields = createCoordinateFields(positions, MPTLocalization.text("modelPosition"), px)
+    self.gateEndFields = createCoordinateFields(positions, MPTLocalization.text("gateEnd"), px)
 
     -- The toolbar needs about 900 logical pixels for all actions and both gate ends.
     local compact, showCoordinates = nil, false
@@ -1330,8 +1330,8 @@ function MPTUI:buildWindow()
             updateFenceLayout()
         end, owner, -1, -1, -1, px(MPTUI.TOOLBAR_BUTTON_HEIGHT), BorderDirection.NONE, 0, 1)
     end
-    editButton = addSwitch("Editing", false)
-    coordinateButton = addSwitch("Coordinates", true)
+    editButton = addSwitch(MPTLocalization.text("editing"), false)
+    coordinateButton = addSwitch(MPTLocalization.text("coordinates"), true)
     local function applyFenceHeight(h)
         local small = h < px(930)
         if compact == small then return end
@@ -1344,8 +1344,8 @@ function MPTUI:buildWindow()
     for index, mode in ipairs(detailViews) do
         if owner.settings.detailView == mode then viewIndex = index - 1 end
     end
-    UILabel.new(advancedTab, "Detail view", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, px(22))
-    local view = UIChoice.new(advancedTab, {"Automatic", "Integrated", "Separate window"},
+    UILabel.new(advancedTab, MPTLocalization.text("detailView"), false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, px(22))
+    local view = UIChoice.new(advancedTab, {MPTLocalization.text("automatic"), MPTLocalization.text("integrated"), MPTLocalization.text("separate")},
         viewIndex, -1, -1, -1, px(26), BorderDirection.BOTTOM, 8)
     view:setOnChangeCallback(function()
         owner.settings.detailView = detailViews[view:getValue()] or "automatic"
@@ -1353,16 +1353,16 @@ function MPTUI:buildWindow()
         owner.window:refresh()
         owner:saveSettings()
     end)
-    addButtonGroup(advancedTab, "Tools", MPTUI.BUTTON_GROUP_COLORS.all, {
-        {label = "Update Dependencies", callback = function() owner:CheckDependencies() end},
-        {label = "Add Missing Unique IDs", callback = function() owner:promptAddMissingUniqueIds() end},
+    addButtonGroup(advancedTab, MPTLocalization.text("tools"), MPTUI.BUTTON_GROUP_COLORS.all, {
+        {label = MPTLocalization.text("dependencies"), callback = function() owner:CheckDependencies() end},
+        {label = MPTLocalization.text("addIds"), callback = function() owner:promptAddMissingUniqueIds() end},
         {
-            label = "Debug Draw: Off",
+            label = MPTLocalization.text("debugOff"),
             callback = function() owner:toggleDebugDraw() end,
             color = {0.9, 0.5, 0.5},
             ownerField = "debugDrawButton"
         },
-        {label = "Reset Window Size", callback = function() owner:resetWindowGeometry() end}
+        {label = MPTLocalization.text("resetSize"), callback = function() owner:resetWindowGeometry() end}
     }, BorderDirection.NONE)
 
     self:setToolbarTab(self.activeToolbarTab, false)
@@ -1375,22 +1375,22 @@ function MPTUI:buildWindow()
     local pathFieldWidth = math.max(px(MPTUI.PATH_FIELD_MINIMUM_WIDTH) - px(MPTUI.PATH_LABEL_WIDTH), width - px(MPTUI.TOOLBAR_WIDTH) - px(MPTUI.WINDOW_PATH_FIELD_OFFSET) - px(MPTUI.PATH_LABEL_WIDTH))
     local xmlSettings = UIColumnLayoutSizer.new()
     UIPanel.new(settings, xmlSettings, -1, -1, -1, px(26), BorderDirection.BOTTOM, 3)
-    UILabel.new(xmlSettings, "Map placeables XML", false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, px(MPTUI.PATH_LABEL_WIDTH), -1, BorderDirection.RIGHT, 5)
+    UILabel.new(xmlSettings, MPTLocalization.text("mapXml"), false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, px(MPTUI.PATH_LABEL_WIDTH), -1, BorderDirection.RIGHT, 5)
     owner.placeablesConfigFilenameText = UITextArea.new(xmlSettings, owner.settings.placeablesConfigFilename, TextAlignment.LEFT, true, false, -1, -1, pathFieldWidth, -1, BorderDirection.RIGHT, 5, 1)
-    UIButton.new(xmlSettings, "Browse XML", function() owner:openPlaceablesXmlFromUI() end, owner, -1, -1, px(120), -1)
+    UIButton.new(xmlSettings, MPTLocalization.text("browseXml"), function() owner:openPlaceablesXmlFromUI() end, owner, -1, -1, px(120), -1)
     local extractSettings = UIColumnLayoutSizer.new()
     UIPanel.new(settings, extractSettings, -1, -1, -1, px(26), BorderDirection.NONE, 0)
     UILabel.new(extractSettings, MPTUI.MOD_EXTRACT_FOLDER_LABEL, false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, px(MPTUI.PATH_LABEL_WIDTH), -1, BorderDirection.RIGHT, 5)
     owner.modExtractFolderText = UITextArea.new(extractSettings, owner.settings.modExtractFolder, TextAlignment.LEFT, true, false, -1, -1, pathFieldWidth, -1, BorderDirection.RIGHT, 5, 1)
-    UIButton.new(extractSettings, "Select Mod Folder", function()
+    UIButton.new(extractSettings, MPTLocalization.text("selectFolder"), function()
         local folder = openDirDialog(owner.settings.modExtractFolder)
         if not isBlank(folder) then owner:setModExtractFolder(folder) end
     end, owner, -1, -1, px(120), -1)
     local backupSettings = UIColumnLayoutSizer.new()
     UIPanel.new(settings, backupSettings, -1, -1, -1, px(26), BorderDirection.NONE, 0)
-    UILabel.new(backupSettings, "Backup folder", false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, px(MPTUI.PATH_LABEL_WIDTH), -1, BorderDirection.RIGHT, 5)
+    UILabel.new(backupSettings, MPTLocalization.text("backup"), false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, px(MPTUI.PATH_LABEL_WIDTH), -1, BorderDirection.RIGHT, 5)
     owner.backupFolderText = UITextArea.new(backupSettings, owner:getBackupFolder(), TextAlignment.LEFT, true, false, -1, -1, pathFieldWidth, -1, BorderDirection.RIGHT, 5, 1)
-    UIButton.new(backupSettings, "Backup Folder", function()
+    UIButton.new(backupSettings, MPTLocalization.text("chooseBackup"), function()
         local folder = openDirDialog(owner:getBackupFolder())
         if not isBlank(folder) then owner:setBackupFolder(folder) end
     end, owner, -1, -1, px(120), -1)
@@ -1414,7 +1414,7 @@ function MPTUI:buildWindow()
     local jumpToSizer = UIRowLayoutSizer.new()
     local jumpToPanel = UIPanel.new(placeableHeader, jumpToSizer, -1, -1, px(115), -1, BorderDirection.ALL, 3)
     jumpToPanel:setBackgroundColor(0.82, 0.9, 1, 1)
-    self.jumpToCheckbox = UICheckBox.new(jumpToSizer, "Jump to", -1, -1, -1, -1)
+    self.jumpToCheckbox = UICheckBox.new(jumpToSizer, MPTLocalization.text("jump"), -1, -1, -1, -1)
     self.jumpToCheckbox:setValue(owner.settings.autoJump == true)
     self.jumpToCheckbox:setOnChangeCallback(function()
         owner:setAutoJump(self.jumpToCheckbox:getValue())
@@ -1422,12 +1422,12 @@ function MPTUI:buildWindow()
     local fencePointJumpSizer = UIRowLayoutSizer.new()
     local fencePointJumpPanel = UIPanel.new(placeableHeader, fencePointJumpSizer, -1, -1, px(155), -1, BorderDirection.ALL, 3)
     fencePointJumpPanel:setBackgroundColor(0.88, 0.78, 0.62, 1)
-    self.fencePointJumpCheckbox = UICheckBox.new(fencePointJumpSizer, "Jump Fence Points", -1, -1, -1, -1)
+    self.fencePointJumpCheckbox = UICheckBox.new(fencePointJumpSizer, MPTLocalization.text("jumpFence"), -1, -1, -1, -1)
     self.fencePointJumpCheckbox:setValue(owner.settings.autoJumpFencePoints ~= false)
     self.fencePointJumpCheckbox:setOnChangeCallback(function()
         owner:setAutoJumpFencePoints(self.fencePointJumpCheckbox:getValue())
     end)
-    self.placeableList = UITree.new(placeableColumn, "Placeables", -1, -1, -1, -1, BorderDirection.NONE, 1, 1)
+    self.placeableList = UITree.new(placeableColumn, MPTLocalization.text("objects"), -1, -1, -1, -1, BorderDirection.NONE, 1, 1)
     self.sourceList:setOnChangeCallback(function() self:onSourceChanged() end, self)
     self.foldStates = {}
     self.placeableList:setOnItemFoldStateChangedCallback(function(item, expanded)

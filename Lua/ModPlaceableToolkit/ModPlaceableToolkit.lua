@@ -70,7 +70,7 @@ local function sourceToolkitFile(filename)
     for _, candidate in ipairs(candidates) do
         if fileExists(candidate) then
             source(candidate)
-            return true
+            return true, candidate
         end
     end
 
@@ -81,6 +81,10 @@ end
 if not sourceToolkitFile("MPTModules/M79Utils.lua") then
     return
 end
+local loadedLocalization, localizationPath = sourceToolkitFile("MPTModules/MPTLocalization.lua")
+if not loadedLocalization then return end
+MPTLocalization.initialize(localizationPath:match("^(.*)MPTModules/") or "")
+
 if not sourceToolkitFile("MPTModules/MPTDialog.lua") then
     return
 end
@@ -407,12 +411,8 @@ local function finishPreviewLoad(toolkit, summary, refresh)
     toolkit:printUIIssues()
     if refresh then refreshViewport(true) end
     local husbandry = summary.husbandryFences
-    toolkit:setUIStatusSilent(string.format(
-        "Previews loaded: %d placeables, %d husbandry fences, %d failed",
-        summary.loaded,
-        husbandry.loaded,
-        summary.failed + husbandry.failed
-    ))
+    toolkit:setUIStatusSilent(MPTLocalization.text("previews", "count", summary.loaded,
+        "fences", husbandry.loaded, "failed", summary.failed + husbandry.failed))
 end
 
 function ModPlaceableToolkit.new()
@@ -442,11 +442,11 @@ function ModPlaceableToolkit.new()
     local backgroundStarted, backgroundError = false, nil
     if existingPreviewSession then
         print("[MPT] Reusing the complete preview set already present in the Scenegraph")
-        self:setUIStatusSilent("Existing previews reused")
+        self:setUIStatusSilent(MPTLocalization.text("reuse"))
     else
         backgroundStarted, backgroundError = self:startPlaceablePreviewLoad({
             skipInitialIndexRefresh = true,
-            title = "Loading Placeable Previews",
+            title = MPTLocalization.text("loadObjects"),
             onComplete = function()
                 _G["g_modPlaceableToolkitPreviewLoadSession"] = previewLoadSessionKey
             end
@@ -698,7 +698,7 @@ function ModPlaceableToolkit:onClose()
         self.detailClosing = true
         local treeState = self.ui and self.ui:captureTreeState()
         self.ui = nil
-        MPTPlaceableDetail.guard(self, "closing", nil, function() self:onClose() end, function()
+        MPTPlaceableDetail.guard(self, MPTLocalization.text("beforeClosing"), nil, function() self:onClose() end, function()
             self.detailClosing = nil
             self:generateUI(treeState)
             self.lastScenegraphSelectionCount = nil
@@ -854,7 +854,7 @@ function ModPlaceableToolkit:createPlaceablesXmlBackup(filename)
 end
 
 function ModPlaceableToolkit:setPlaceableConfigFile(filepath)
-    if MPTPlaceableDetail.guard(self, "changing XML", nil, function()
+    if MPTPlaceableDetail.guard(self, MPTLocalization.text("beforeChangingXml"), nil, function()
         self:setPlaceableConfigFile(filepath)
     end) then return false end
     MPTDebugRenderer.disable(self)
@@ -1034,8 +1034,8 @@ function ModPlaceableToolkit:addFenceFromCatalogFromUI()
                         tostring(result.backupFilename)
                     ))
                 end,
-                "Insert",
-                "Cancel"
+                MPTLocalization.text("insert"),
+                MPTLocalization.text("cancel")
             )
         end
     )
@@ -1051,7 +1051,7 @@ end
 
 function ModPlaceableToolkit:convertSelectedPlaceableFromUI()
     local entry = self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
-    if entry and MPTPlaceableDetail.guard(self, "conversion", entry, function()
+    if entry and MPTPlaceableDetail.guard(self, MPTLocalization.text("beforeConversion"), entry, function()
         self:convertSelectedPlaceableFromUI()
     end) then return end
     return MPTPlaceableCreator.promptConvertSelectedPlaceable(self)
@@ -1367,7 +1367,7 @@ end
 
 function ModPlaceableToolkit:reloadFromUI(options)
     options = options or {}
-    if not options.skipUnsavedCheck and MPTPlaceableDetail.guard(self, "reload", nil, function()
+    if not options.skipUnsavedCheck and MPTPlaceableDetail.guard(self, MPTLocalization.text("beforeReload"), nil, function()
         self:reloadFromUI()
     end) then return end
     if not options.skipUnsavedCheck then
@@ -1597,16 +1597,16 @@ function ModPlaceableToolkit:selectPlaceableFromUI(runtimeKey)
     if node ~= nil and entityExists(node) then
         local entry = self.placeablesByRuntimeKey[runtimeKey]
         self:selectScenegraphNodeFromUI(node, true)
-        local status = "Selected placeable " .. tostring(runtimeKey)
+        local status = MPTLocalization.text("selectedObject", "id", tostring(runtimeKey))
         if entry ~= nil and entry.isFence then
-            status = "Fence preview selected: " .. tostring(runtimeKey)
+            status = MPTLocalization.text("selectedFence", "id", tostring(runtimeKey))
         elseif entry ~= nil and entry.isRiceField then
-            status = "RiceField selected (geometry read-only): " .. tostring(runtimeKey)
+            status = MPTLocalization.text("selectedRice", "id", tostring(runtimeKey))
         end
         self:setUIStatus(status)
         return true
     end
-    self:setUIStatus("Placeable is not loaded: " .. tostring(runtimeKey))
+    self:setUIStatus(MPTLocalization.text("unavailable", "id", tostring(runtimeKey)))
     return false
 end
 
@@ -1751,7 +1751,7 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI(options)
     options = type(options) == "table" and options or {}
     local entry = options.entry or self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
     if entry == nil then
-        self:setUIStatus("No placeable selected")
+        self:setUIStatus(MPTLocalization.text("none"))
         return false
     end
     if entry.isPreplaced and (entry.sceneNode == nil or not entityExists(entry.sceneNode)) then
@@ -1759,7 +1759,7 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI(options)
         return false
     end
 
-    if MPTPlaceableDetail.guard(self, "deletion", entry, function()
+    if MPTPlaceableDetail.guard(self, MPTLocalization.text("beforeDeletion"), entry, function()
         self:deleteSelectedPlaceableFromUI(options)
     end) then return end
     local plan, planError = MPTPlaceableDeleter.analyze(
@@ -1864,7 +1864,7 @@ end
 function ModPlaceableToolkit:retrySelectedPreviewFromUI()
     local entry = self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
     if entry == nil then
-        self:setUIStatus("No placeable selected")
+        self:setUIStatus(MPTLocalization.text("none"))
         return false
     end
     local ok, result = self:recreateModPlaceableNodeFromConfig(entry)
@@ -2164,7 +2164,7 @@ function ModPlaceableToolkit:syncAllFromUI()
     if not needsPreviewSave(changes) then
         local closed = closeUnchangedFenceOpenings(self)
         if closed ~= nil then return closed end
-        self:setUIStatus("No changed placeable transforms, metadata or fence points found")
+        self:setUIStatus(MPTLocalization.text("noChanges"))
         return true
     end
     local saved, saveResult = self:saveUnsavedPreviewChanges(changes)
@@ -4382,7 +4382,7 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
             tostring(result.backupFilename),
             dependencyText
         ))
-        end, "Insert", "Cancel")
+        end, MPTLocalization.text("insert"), MPTLocalization.text("cancel"))
     end
     return self:loadCatalogWithProgress(
         "Loading Gate Catalog",
@@ -4716,7 +4716,7 @@ function ModPlaceableToolkit:saveSelectedChangesFromUI()
     end
     if selectedRoot then
         local ok, result = savePendingEntryChanges(self, entry, "Save selected changes failed: ")
-        if ok then self:setUIStatus(result and "Selected placeable saved" or "No selected changes") end
+        if ok then self:setUIStatus(result and MPTLocalization.text("saved") or MPTLocalization.text("unchanged")) end
         return ok
     end
     return self:syncSelectedFromUI()
@@ -5088,7 +5088,7 @@ function ModPlaceableToolkit:startPlaceablePreviewLoad(options)
     local state = self:createPlaceablePreviewLoadState(options)
     self.rebuildingPreviews = true
     local task, taskError = MPTDialog.runProgressTask({
-        title = options.title or "Loading Placeable Previews",
+        title = options.title or MPTLocalization.text("loadObjects"),
         total = state.totalUnits,
         text = "Preparing placeable previews...",
         delayUpdates = 2,
@@ -5516,7 +5516,7 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
 end
 
 function ModPlaceableToolkit:clearTemporaryPreviewNodes(requireConfirmation, onComplete)
-    if MPTPlaceableDetail.guard(self, "clearing previews", nil, function()
+    if MPTPlaceableDetail.guard(self, MPTLocalization.text("beforeClearingPreviews"), nil, function()
         self:clearTemporaryPreviewNodes(requireConfirmation, onComplete)
     end, function()
         if onComplete then onComplete(false, "Cancelled") end

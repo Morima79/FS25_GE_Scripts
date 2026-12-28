@@ -12,16 +12,20 @@ Das **ModPlaceableToolkit** erweitert das GIANTS Placeable Toolkit im **GIANTS E
 - Mod-Placeables sowie referenzierte oder importierte Preplaced-Placeables hinzufügen
 - konfigurierte Placeables aus einem Savegame übernehmen
 - Placeable-Metadaten und Bilder bearbeiten, Entwürfe beim Auswahlwechsel behalten und einzeln oder gemeinsam speichern
-- Die optionalen Schalter in der Detailansicht bearbeiten, auch an Zaun- und Reisfeldwurzeln. «Not set» entfernt das Attribut, «No (false)» speichert ausdrücklich false.
+- Die optionalen Schalter in der Detailansicht bearbeiten, auch an Zaun- und Reisfeldwurzeln. «Nicht gesetzt» entfernt das Attribut, «Nein (false)» speichert ausdrücklich false.
 - Zaunstrukturen bearbeiten
-- Modellkoordinaten eines Zaunpunkts oder beider Gate-Enden im Reiter Fence kopieren. In niedrigen Fenstern zwischen «Editing» und «Coordinates» wechseln.
+- Modellkoordinaten eines Zaunpunkts oder beider Gate-Enden im Reiter «Zaun» kopieren. In niedrigen Fenstern zwischen «Bearbeiten» und «Koordinaten» wechseln.
 - Daten, `uniqueId`-Zuordnungen und Mod-Dependencies prüfen
 - XML-Änderungen mit Backup, Konfliktprüfung und Nachverifikation speichern
+
+## Sprache
+
+Hauptfenster und Objektdetails folgen der Sprache des Editors. Deutsch und Englisch sind verfügbar. Bei anderen Sprachen und fehlenden Übersetzungen erscheint Englisch. Einzelne Dialoge und Meldungen verwenden noch ihre ursprünglichen Texte.
 
 ## Voraussetzungen und Installation
 
 - Farming Simulator 25 und GIANTS Editor 10. Das Toolkit wurde mit GE 10.0.14 geprüft.
-- Entpacke das Release-ZIP in einen Ordner `ModPlaceableToolkit` im Skriptordner des Editors. `ModPlaceableToolkit.lua` und `MPTModules` behalten ihre relative Struktur.
+- Entpacke das Release-ZIP in einen Ordner `ModPlaceableToolkit` im Skriptordner des Editors. `ModPlaceableToolkit.lua`, `MPTModules` und `l10n` behalten ihre relative Struktur.
 - Starte den Editor neu, öffne Deine Karte und starte `ModPlaceableToolkit` im Skriptmenü.
 - Empfohlen: Versionsverwaltung oder eine zusätzliche Sicherung der Map
 

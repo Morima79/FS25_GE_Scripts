@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<l10n>
+    <elements>
+        <e k="objects" v="Placeables"/>
+        <e k="fence" v="Fence"/>
+        <e k="advanced" v="Advanced"/>
+        <e k="all" v="All"/>
+        <e k="basegame" v="Basegame"/>
+        <e k="map" v="Map"/>
+        <e k="fences" v="Fences"/>
+        <e k="error" v="ERROR"/>
+        <e k="missingId" v="MISSING ID"/>
+        <e k="unloaded" v="NOT LOADED"/>
+        <e k="ready" v="READY"/>
+        <e k="typeFence" v="FENCE"/>
+        <e k="typeStall" v="STALL"/>
+        <e k="typeRice" v="RICE FIELD"/>
+        <e k="typePreplaced" v="PREPLACED"/>
+        <e k="typeObject" v="PLACEABLE"/>
+        <e k="data" v="Data"/>
+        <e k="reload" v="Reload XML Data"/>
+        <e k="validate" v="Validate Data"/>
+        <e k="clear" v="Clear All Previews"/>
+        <e k="save" v="Save"/>
+        <e k="saveSelection" v="Save Selected Changes"/>
+        <e k="saveAll" v="Save All Changes"/>
+        <e k="add" v="Add Placeable"/>
+        <e k="addMod" v="Add Mod Placeable"/>
+        <e k="reference" v="Add Placeable (Reference)"/>
+        <e k="import" v="Add Placeable (Import)"/>
+        <e k="savegame" v="Import Savegame"/>
+        <e k="selected" v="Selected Placeable"/>
+        <e k="retry" v="Retry Selected Preview"/>
+        <e k="convert" v="Convert Placeable"/>
+        <e k="delete" v="Delete Selected Object"/>
+        <e k="editFence" v="Fence Editing"/>
+        <e k="insertFence" v="Insert New Fence"/>
+        <e k="insertSection" v="Insert New Fence Section"/>
+        <e k="insertSegment" v="Insert Segment at Point"/>
+        <e k="insertGate" v="Insert Gate at Point"/>
+        <e k="preview" v="Update Fence Preview"/>
+        <e k="reverse" v="Reverse Fence Section"/>
+        <e k="openClose" v="Open/Close Fence at Point"/>
+        <e k="deleteSegment" v="Delete Segment at Point"/>
+        <e k="modelPosition" v="Model position / gate start"/>
+        <e k="gateEnd" v="Gate end"/>
+        <e k="editing" v="Editing"/>
+        <e k="coordinates" v="Coordinates"/>
+        <e k="detailView" v="Detail view"/>
+        <e k="automatic" v="Automatic"/>
+        <e k="integrated" v="Integrated"/>
+        <e k="separate" v="Separate window"/>
+        <e k="tools" v="Tools"/>
+        <e k="dependencies" v="Update Dependencies"/>
+        <e k="addIds" v="Add Missing Unique IDs"/>
+        <e k="debugOff" v="Debug Draw: Off"/>
+        <e k="debugOn" v="Debug Draw: On"/>
+        <e k="resetSize" v="Reset Window Size"/>
+        <e k="mapXml" v="Map placeables XML"/>
+        <e k="browseXml" v="Browse XML"/>
+        <e k="modFolder" v="Extracted Mod Folder"/>
+        <e k="selectFolder" v="Select Mod Folder"/>
+        <e k="backup" v="Backup folder"/>
+        <e k="chooseBackup" v="Backup Folder"/>
+        <e k="jump" v="Jump to"/>
+        <e k="jumpFence" v="Jump Fence Points"/>
+        <e k="details" v="Placeable details"/>
+        <e k="unset" v="Not set"/>
+        <e k="no" v="No (false)"/>
+        <e k="yes" v="Yes (true)"/>
+        <e k="pending" v="XML saved, editor sync pending"/>
+        <e k="loading" v="Loading previews"/>
+        <e k="matching" v="Select one matching placeable root"/>
+        <e k="noId" v="Missing unique ID"/>
+        <e k="selectRoot" v="Select a placeable root"/>
+        <e k="dirty" v="Unsaved metadata"/>
+        <e k="clean" v="No pending edits"/>
+        <e k="mapHint" v="Booleans and image also affect the map"/>
+        <e k="fieldsHint" v="Only changed fields are saved"/>
+        <e k="removeHint" v="Image marked for removal"/>
+        <e k="emptyImage" v="Empty image element"/>
+        <e k="imageDiffers" v="* GE differs. Save image in XML for FS."/>
+        <e k="differs" v="* GE differs from XML. Check node."/>
+        <e k="mapMissing" v="Cannot resolve map package"/>
+        <e k="targetChanged" v="Image target changed"/>
+        <e k="browseImage" v="Browse image"/>
+        <e k="removeImage" v="Remove image"/>
+        <e k="reset" v="Reset"/>
+        <e k="saveMetadata" v="Save metadata"/>
+        <e k="synced" v="Metadata synchronized"/>
+        <e k="reuse" v="Existing previews reused"/>
+        <e k="loadObjects" v="Loading Placeable Previews"/>
+        <e k="rootId" v="Select a root with a unique ID"/>
+        <e k="ambiguous" v="Ambiguous placeable"/>
+        <e k="renumbered" v="Draft conflict: geometry root was renumbered"/>
+        <e k="notLoaded" v="Placeable is not loaded"/>
+        <e k="preplacedMismatch" v="Preplaced identity mismatch"/>
+        <e k="previewMismatch" v="Preview identity mismatch"/>
+        <e k="conflict" v="Draft conflict: target or XML changed"/>
+        <e k="sources" v="Sources (%{count}d)" tag="format"/>
+        <e k="objectCount" v="Placeables (%{visible}d / %{total}d)" tag="format"/>
+        <e k="summary" v="Entries: %{total}d | Previews: %{previews}d | Errors: %{errors}d | Warnings: %{warnings}d" tag="format"/>
+        <e k="previews" v="Previews loaded: %{count}d placeables, %{fences}d husbandry fences, %{failed}d failed" tag="format"/>
+        <e k="section" v="Section %{id}s" tag="format"/>
+        <e k="closedSection" v="Section %{id}s (closed)" tag="format"/>
+        <e k="locked" v="%{name}s [LOCKED]" tag="format"/>
+        <e k="sectionSelected" v="Fence section selected: %{name}s" tag="format"/>
+        <e k="gateSelected" v="Fence gate selected: %{name}s" tag="format"/>
+        <e k="pointSelected" v="Fence point selected: %{name}s" tag="format"/>
+        <e k="lockedSelected" v="Locked fence point selected: %{name}s" tag="format"/>
+        <e k="confirmYes" v="Yes"/>
+        <e k="confirmNo" v="No"/>
+        <e k="cancel" v="Cancel"/>
+        <e k="discard" v="Discard"/>
+        <e k="select" v="Select"/>
+        <e k="insert" v="Insert"/>
+        <e k="draftTitle" v="Unsaved placeable details"/>
+        <e k="discardOne" v="Discard detail draft"/>
+        <e k="discardAll" v="Discard detail drafts"/>
+        <e k="stale" v="Target changed while the dialog was open"/>
+        <e k="retrySync" v="XML saved. Retry editor sync before continuing."/>
+        <e k="beforeClosing" v="How should unsaved changes be handled before closing?"/>
+        <e k="beforeChangingXml" v="How should unsaved changes be handled before switching XML files?"/>
+        <e k="beforeConversion" v="How should unsaved changes be handled before conversion?"/>
+        <e k="beforeReload" v="How should unsaved changes be handled before reloading?"/>
+        <e k="beforeDeletion" v="How should unsaved changes be handled before deletion?"/>
+        <e k="beforeClearingPreviews" v="How should unsaved changes be handled before clearing previews?"/>
+        <e k="selectedObject" v="Selected placeable %{id}s" tag="format"/>
+        <e k="selectedFence" v="Fence preview selected: %{id}s" tag="format"/>
+        <e k="selectedRice" v="Rice field selected (geometry read-only): %{id}s" tag="format"/>
+        <e k="unavailable" v="Placeable is not loaded: %{id}s" tag="format"/>
+        <e k="none" v="No placeable selected"/>
+        <e k="saved" v="Selected placeable saved"/>
+        <e k="unchanged" v="No selected changes"/>
+        <e k="noChanges" v="No changed placeable transforms, metadata or fence points found"/>
+        <e k="noIcon" v="No store icon is available for this entry."/>
+    </elements>
+</l10n>

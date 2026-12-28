@@ -110,7 +110,7 @@ Skript eine frühere Prüfsummendatei erst nach dem ZIP-Austausch.
 Skript: `PowerShell/Helpers/New-ModPlaceableToolkitPrefab.ps1`
 
 Der Prefab-Helfer validiert `prefabDesc.xml`, die vom Hauptskript geladenen
-Module und die vollständige Release-Allowlist. Anschliessend vergleicht er die
+Module, die beiden Sprachdateien unter `l10n/` und die vollständige Release-Allowlist. Anschliessend vergleicht er die
 Dateigrössen und SHA-256-Hashes im erneut geöffneten temporären ZIP mit
 den Quelldateien. Nach dieser Verifikation werden das ZIP und die optionale
 Prüfsummendatei nacheinander ausgetauscht.

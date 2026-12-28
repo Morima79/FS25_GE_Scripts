@@ -53,22 +53,12 @@ local function getRecursiveFilePath(file)
     return nil
 end
 
-local function getBasegameLanguageCode()
-    if type(getLanguage) ~= "function" or type(getLanguageCode) ~= "function" then
-        return "en"
-    end
-    local languageOk, language = pcall(getLanguage)
-    if not languageOk then return "en" end
-    local codeOk, languageCode = pcall(getLanguageCode, language)
-    return codeOk and not isBlank(languageCode) and languageCode or "en"
-end
-
 local function loadBasegameTexts()
     if EditorUtils == nil or type(EditorUtils.getGameBasePath) ~= "function"
         or type(loadXMLFile) ~= "function" then
         return {}
     end
-    local languageCode = getBasegameLanguageCode()
+    local languageCode = MPTLocalization.languageCode
     if basegameTextsLanguage == languageCode and basegameTexts ~= nil then return basegameTexts end
 
     local gameRoot = EditorUtils.getGameBasePath()

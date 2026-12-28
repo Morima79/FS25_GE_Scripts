@@ -157,26 +157,26 @@ local function sameTarget(t, entry, node, draft)
 end
 
 function MPTPlaceableDetail.target(t, entry, draft)
-    if not entry or string.isNilOrWhitespace(entry.uniqueId) then return nil, "Select a root with a unique ID" end
+    if not entry or string.isNilOrWhitespace(entry.uniqueId) then return nil, MPTLocalization.text("rootId") end
     local status = entry.status or {}
     if status.duplicateUniqueId or status.duplicateUniqueIdIdentity or entry.ambiguousDetailNode
-        or t.placeablesByUniqueId[entry.uniqueId] ~= entry then return nil, "Ambiguous placeable" end
+        or t.placeablesByUniqueId[entry.uniqueId] ~= entry then return nil, MPTLocalization.text("ambiguous") end
     if draft and (entry.isFence or entry.isRiceField) and draft.runtimeKey ~= entry.runtimeKey then
-        return nil, "Draft conflict: geometry root was renumbered"
+        return nil, MPTLocalization.text("renumbered")
     end
     local node = t.previewNodesByRuntimeKey[entry.runtimeKey]
     if not node or node == 0 or not entityExists(node) or status.missingXml or status.missingMod
-        or status.previewLoaded == false then return nil, "Placeable is not loaded" end
+        or status.previewLoaded == false then return nil, MPTLocalization.text("notLoaded") end
     if entry.isPreplaced then
         if entry.sceneNode ~= node or getUserAttribute(node, "onCreate") ~= "Placeable.onCreate"
-            or getUserAttribute(node, "uniqueId") ~= entry.uniqueId then return nil, "Preplaced identity mismatch" end
+            or getUserAttribute(node, "uniqueId") ~= entry.uniqueId then return nil, MPTLocalization.text("preplacedMismatch") end
     elseif M79Utils.toBool(getUserAttribute(node, "mptAuxiliaryPreview"))
         or MPTPreviewManager.getPreviewAttribute(node, "uniqueId") ~= entry.uniqueId
         or MPTPreviewManager.getPreviewAttribute(node, "runtimeKey") ~= entry.runtimeKey
         or not M79Utils.toBool(getUserAttribute(node, "mptPreviewOnly")) then
-        return nil, "Preview identity mismatch"
+        return nil, MPTLocalization.text("previewMismatch")
     end
-    if not sameTarget(t, entry, node, draft) then return nil, "Draft conflict: target or XML changed" end
+    if not sameTarget(t, entry, node, draft) then return nil, MPTLocalization.text("conflict") end
     return node
 end
 
@@ -363,10 +363,10 @@ function MPTPlaceableDetail.save(t, entry)
 end
 
 -- Selection can change while a GE dialog is open. Recheck before resuming.
-function MPTPlaceableDetail.guard(t, action, entry, resume, cancel)
+function MPTPlaceableDetail.guard(t, question, entry, resume, cancel)
     local drafts = t.detailDrafts or {}
     if t.detailPending then
-        t:setUIError("XML saved, retry editor sync before " .. action)
+        t:setUIError(MPTLocalization.text("retrySync"))
         if cancel then cancel() end
         return true
     end
@@ -376,12 +376,12 @@ function MPTPlaceableDetail.guard(t, action, entry, resume, cancel)
         if cancel then cancel() end
         if message then t:setUIError(message) end
     end
-    MPTDialog.showSaveDiscardCancel("Unsaved placeable details", "How would you like to handle unsaved changes before " .. action .. "?",
+    MPTDialog.showSaveDiscardCancel(MPTLocalization.text("draftTitle"), question,
         function(choice)
             if choice ~= "save" and choice ~= "discard" then return stop() end
             if path ~= t.settings.placeablesConfigFilename or revision ~= t.detailRevision or drafts ~= t.detailDrafts
                 or (entry and (t.placeablesByUniqueId[entry.uniqueId] ~= entry or t.selectedPlaceableRuntimeKey ~= entry.runtimeKey)) then
-                return stop("Target changed while the dialog was open")
+                return stop(MPTLocalization.text("stale"))
             end
             if choice == "save" then
                 local ok, reason
@@ -392,6 +392,6 @@ function MPTPlaceableDetail.guard(t, action, entry, resume, cancel)
             else t.detailDrafts = {} end
             if t.ui and t.ui.refreshDetails and not t.detailClosing then t.ui:refreshDetails() end
             resume()
-        end, entry and "Save metadata" or "Save all changes", entry and "Discard detail draft" or "Discard detail drafts")
+        end, entry and MPTLocalization.text("saveMetadata") or MPTLocalization.text("saveAll"), entry and MPTLocalization.text("discardOne") or MPTLocalization.text("discardAll"))
     return true
 end

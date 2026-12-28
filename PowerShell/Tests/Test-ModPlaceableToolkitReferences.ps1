@@ -109,12 +109,53 @@ if ($definitionFiles.Count -eq 0) {
   throw "No Lua files found below '$resolvedToolkitPath'."
 }
 
+# Match calls in the masked code so comments and quoted examples cannot keep keys alive.
+# Read the literal argument at the same offset in the UTF-8 source.
+function Test-ToolkitTranslations {
+  param([string]$Root, [string[]]$Keys)
+  $formats = [System.Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
+  foreach ($language in @('en', 'de')) {
+    $path = Join-Path $Root "l10n/l10n_$language.xml"
+    $document = [xml](Get-Content -LiteralPath $path -Encoding UTF8 -Raw)
+    $seen = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($element in $document.SelectNodes('/l10n/elements/e')) {
+      $key = $element.GetAttribute('k')
+      $value = $element.GetAttribute('v')
+      if ([string]::IsNullOrWhiteSpace($value) -or [string]::IsNullOrWhiteSpace($key)) { throw "Empty key or text '$key' in $path" }
+      if (-not $seen.Add($key)) { throw "Duplicate key '$key' in $path" }
+      if ($Keys -cnotcontains $key) { throw "Unused key '$key' in $path" }
+      $pattern = '%\{[A-Za-z_][A-Za-z0-9_]*\}[sd]'
+      $tokens = [regex]::Matches($value, $pattern)
+      if (($value -creplace $pattern, '').Contains('%{') -or
+          ($tokens.Count -gt 0 -and $element.GetAttribute('tag') -cne 'format')) {
+        throw "Invalid placeholder or format tag for '$key' in $path"
+      }
+      $signature = ($tokens | ForEach-Object { $_.Value } | Sort-Object -CaseSensitive) -join ','
+      if ($language -eq 'en') { $formats.Add($key, $signature) }
+      elseif ($formats[$key] -cne $signature) { throw "Placeholder mismatch for '$key' in $path" }
+    }
+    foreach ($key in $Keys) {
+      if (-not $seen.Contains($key)) { throw "Missing key '$key' in $path" }
+    }
+  }
+  Write-Host "Toolkit translations verified: $($formats.Count) keys in English and German."
+}
+
+$translationKeys = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+$lookupPattern = [regex]'(?<!function )\bMPTLocalization\.text\s*\('
+$literalPattern = [regex]'\G\s*["''](?<key>[A-Za-z_][A-Za-z0-9_]*)["'']\s*[,)]'
+
 $definitionPattern = [regex]'(?m)^[ \t]*function\s+(?<owner>[A-Za-z_][A-Za-z0-9_]*)(?<separator>[\.:])(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*\('
 $localDefinitionPattern = [regex]'(?m)^[ \t]*local\s+function\s+(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*\('
 $exportPattern = [regex]'(?m)^[ \t]*(?<owner>[A-Za-z_][A-Za-z0-9_]*)\.(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?<localName>[A-Za-z_][A-Za-z0-9_]*)\s*$'
 $definitions = foreach ($file in $definitionFiles) {
-  $content = Get-Content -Raw -LiteralPath $file.FullName
+  $content = Get-Content -Raw -Encoding UTF8 -LiteralPath $file.FullName
   $code = Remove-LuaNonCode -Content $content
+  foreach ($call in $lookupPattern.Matches($code)) {
+    $literal = $literalPattern.Match($content, $call.Index + $call.Length)
+    if (-not $literal.Success) { throw "Expected literal translation key in $($file.Name) at offset $($call.Index)" }
+    [void]$translationKeys.Add($literal.Groups['key'].Value)
+  }
   foreach ($match in $definitionPattern.Matches($code)) {
     $line = 1 + ([regex]::Matches($code.Substring(0, $match.Index), "`n")).Count
     [pscustomobject]@{
@@ -145,6 +186,8 @@ $definitions = foreach ($file in $definitionFiles) {
     }
   }
 }
+
+Test-ToolkitTranslations -Root $resolvedToolkitPath -Keys @($translationKeys)
 
 $duplicateDefinitions = @($definitions | Group-Object Symbol | Where-Object Count -GT 1)
 if ($duplicateDefinitions.Count -gt 0) {

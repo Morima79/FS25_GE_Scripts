@@ -477,15 +477,15 @@ function MPTDialog.showYesNo(title, text, callback, yesText, noText, windowX, wi
         "[MPT] Question [%s] %s (%s / %s)",
         tostring(title or "Mod-Placeable Toolkit"),
         tostring(text),
-        tostring(yesText or "Yes"),
-        tostring(noText or "No")
+        tostring(yesText or MPTLocalization.text("confirmYes")),
+        tostring(noText or MPTLocalization.text("confirmNo"))
     ))
     return createDialog(
         title or "Mod-Placeable Toolkit",
         text,
         {
-            {text = yesText or "Yes", value = true},
-            {text = noText or "No", value = false}
+            {text = yesText or MPTLocalization.text("confirmYes"), value = true},
+            {text = noText or MPTLocalization.text("confirmNo"), value = false}
         },
         nil,
         callback,
@@ -496,9 +496,9 @@ end
 
 function MPTDialog.showSaveDiscardCancel(title, text, callback, saveText, discardText)
     return createDialog(title, text, {
-        {text = saveText or "Save", value = "save", width = 140},
-        {text = discardText or "Discard", value = "discard", width = 160},
-        {text = "Cancel", value = "cancel"}
+        {text = saveText or MPTLocalization.text("save"), value = "save", width = 140},
+        {text = discardText or MPTLocalization.text("discard"), value = "discard", width = 160},
+        {text = MPTLocalization.text("cancel"), value = "cancel"}
     }, "cancel", callback, nil, nil, 480)
 end
 
@@ -562,7 +562,7 @@ function MPTDialog.showChoice(title, text, choices, callback, selectText, cancel
         imagePreview = createChoiceImagePreview(sourceFilename)
         imageHint:setText(imagePreview ~= nil
             and "Store icon is shown in the viewport."
-            or "No store icon is available for this entry.")
+            or MPTLocalization.text("noIcon"))
         if canOfferChoiceImage(sourceFilename) and imagePreview == nil then
             printWarning(string.format(
                 "[MPT] Store icon could not be shown in the viewport (%s)",
@@ -596,12 +596,12 @@ function MPTDialog.showChoice(title, text, choices, callback, selectText, cancel
             callback(value)
         end
     end
-    UIButton.new(buttons, selectText or "Select", function()
+    UIButton.new(buttons, selectText or MPTLocalization.text("select"), function()
         local index = list:getSelectedItem()
         complete(index ~= nil and choices[index + 1] or nil)
     end, nil, -1, -1, MPTDialog.BUTTON_WIDTH, MPTDialog.BUTTON_HEIGHT,
         BorderDirection.RIGHT, MPTDialog.BUTTON_GAP, 0)
-    UIButton.new(buttons, cancelText or "Cancel", function() complete(nil) end, nil,
+    UIButton.new(buttons, cancelText or MPTLocalization.text("cancel"), function() complete(nil) end, nil,
         -1, -1, MPTDialog.BUTTON_WIDTH, MPTDialog.BUTTON_HEIGHT)
     window:setOnCloseCallback(function() complete(nil, true) end)
     window:fit()
