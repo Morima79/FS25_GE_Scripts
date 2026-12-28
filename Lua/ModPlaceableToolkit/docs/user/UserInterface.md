@@ -36,7 +36,9 @@ Oben im rechten Arbeitsbereich stehen drei Pfadzeilen zur Verfügung.
 
 ## Placeable-Details
 
-Wähle im Baum oder Scenegraph ein geladenes Hauptobjekt mit eindeutiger ID. In der Detailansicht kannst du die beiden optionalen Schalter, `farmId`, `displayName`, `nameL10nKey` und das Bild bearbeiten. Über [Advanced → Detail view](#detail-view) wählst du, wo das Formular erscheint. Bei Gruppen, Mehrfachauswahl, Unterpunkten, Zaun- und RiceField-Wurzeln sowie unklarer Zuordnung bleibt das Formular gesperrt. Der bisherige Editor für optionale Attribute bleibt verfügbar.
+Wähle im Baum oder Scenegraph ein geladenes Hauptobjekt mit eindeutiger ID. In der Detailansicht kannst du die beiden optionalen Schalter, `farmId`, `displayName`, `nameL10nKey` und das Bild bearbeiten. Über [Advanced → Detail view](#detail-view) wählst du, wo das Formular erscheint. Bei Gruppen, Mehrfachauswahl, Unterpunkten und unklarer Zuordnung bleibt das Formular gesperrt.
+
+An der Wurzel eines Zauns oder Reisfelds kannst du nur `boughtWithFarmlandOverwrite` und `canBeDeletedOverwrite` bearbeiten. «Save metadata» lässt die Geometrie unverändert. Mit «Save Selected Changes» an der Zaunwurzel kannst du den Entwurf zusammen mit verschobenen Zaunpunkten speichern. Vor einer Zusammenführung zweier Zäune speicherst du die Metadaten separat. «Not set» entfernt das Attribut beim Speichern. «No (false)» setzt es ausdrücklich auf false, «Yes (true)» auf true.
 
 Die Detailspalte bleibt 360 Pixel breit. Wenn du das Hauptfenster verbreiterst, bekommt der Baum den zusätzlichen Platz.
 
@@ -242,22 +244,6 @@ Für ein eigenes Detailfenster bei voller Baumbreite wähle **Separate window** 
 | **Separate window** | Die Schaltfläche bleibt unabhängig von der Breite verfügbar. |
 
 Zum Verkleinern ziehst du den Fensterrand nach innen. **Reset Window Size** ist dafür nicht nötig.
-
-### Optional Attribute
-
-Der Editor **Optional Attribute** bearbeitet zwei optionale boolesche Attribute des ausgewählten Placeables:
-
-- `boughtWithFarmlandOverwrite`
-- `canBeDeletedOverwrite`
-
-Wähle zuerst das Attribut in der Auswahlliste. Die Checkbox **Value is true** bestimmt den zu schreibenden Wahrheitswert.
-
-| Aktion | Funktion |
-|---|---|
-| **Add / Update Attribute** | Legt das ausgewählte Attribut an oder aktualisiert seinen Wert auf `true` beziehungsweise `false`. |
-| **Delete Attribute** | Entfernt das ausgewählte optionale Attribut vollständig. |
-
-Ein nicht vorhandenes Attribut ist nicht dasselbe wie ein explizit auf `false` gesetztes Attribut. Verwende deshalb **Delete Attribute**, wenn der Standardwert des Spiels beziehungsweise der Placeable-Definition gelten soll.
 
 ### Tools
 

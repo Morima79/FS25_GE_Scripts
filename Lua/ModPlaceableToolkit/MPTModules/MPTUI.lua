@@ -20,11 +20,6 @@ MPTUI.TOOLBAR_TABS = {
     {key = "advanced", label = "Advanced", color = {1, 0.93, 0.82}}
 }
 MPTUI.TOOLBAR_TAB_INACTIVE_COLOR = {0.88, 0.88, 0.88}
-MPTUI.OPTIONAL_BOOLEAN_ATTRIBUTES = {
-    {field = "boughtWithFarmlandOverwrite"},
-    {field = "canBeDeletedOverwrite"}
-}
-
 MPTUI.STATUS_COLORS = {
     error = {1, 0.84, 0.84},
     warning = {1, 0.94, 0.76},
@@ -692,15 +687,6 @@ function MPTUI:selectFromScenegraph(runtimeKey, fencePointRuntimeKey, fencePoint
     self.selectedFenceSeriesIndex = fenceSeriesIndex
     self.toolkit.selectedPlaceableUniqueId = self.selectedUniqueId
     self.toolkit.selectedPlaceableRuntimeKey = self.selectedRuntimeKey
-    local selectedNode = nil
-    if entry ~= nil then
-        if entry.isPreplaced then
-            selectedNode = entry.sceneNode
-        elseif self.toolkit.previewNodesByRuntimeKey ~= nil then
-            selectedNode = self.toolkit.previewNodesByRuntimeKey[entry.runtimeKey]
-        end
-    end
-    self:updateOptionalBooleanControls(entry, selectedNode)
     self:refreshDetails()
     return true
 end
@@ -813,82 +799,8 @@ function MPTUI:onPlaceableChanged()
             or nil
     end
     self:updateFenceCoordinates(selectedNode)
-    local attributeNode = nil
-    if entry ~= nil then
-        if entry.isPreplaced then
-            attributeNode = entry.sceneNode
-        elseif self.toolkit.previewNodesByRuntimeKey ~= nil then
-            attributeNode = self.toolkit.previewNodesByRuntimeKey[entry.runtimeKey]
-        end
-    end
-    self:updateOptionalBooleanControls(entry, attributeNode)
     self:refreshDetails()
     self.toolkit:jumpCameraToNodeIfEnabled(selectedNode)
-end
-
-function MPTUI:updateOptionalBooleanControl(field, checkbox, entry, node)
-    if checkbox == nil then
-        return
-    end
-    local value = false
-    if entry ~= nil and node ~= nil and node ~= 0 and entityExists(node) then
-        local userAttributeName = MPTPlaceableMetadata.getScenegraphUserAttributeName(
-            field,
-            entry.isPreplaced
-        )
-        local userValue = getUserAttribute(node, userAttributeName)
-        if userValue ~= nil then
-            value = M79Utils.toBool(userValue)
-        end
-    end
-    checkbox:setValue(value)
-end
-
-function MPTUI:getSelectedOptionalBooleanAttribute()
-    local selectedIndex = self.optionalBooleanAttributeChoice ~= nil
-        and tonumber(self.optionalBooleanAttributeChoice:getValue())
-        or 1
-    return MPTUI.OPTIONAL_BOOLEAN_ATTRIBUTES[selectedIndex] or MPTUI.OPTIONAL_BOOLEAN_ATTRIBUTES[1]
-end
-
-function MPTUI:getSelectedEntryAndAttributeNode()
-    local entry = self.toolkit.placeablesByRuntimeKey ~= nil
-        and self.toolkit.placeablesByRuntimeKey[self.selectedRuntimeKey]
-        or nil
-    local node = nil
-    if entry ~= nil then
-        if entry.isPreplaced then
-            node = entry.sceneNode
-        elseif self.toolkit.previewNodesByRuntimeKey ~= nil then
-            node = self.toolkit.previewNodesByRuntimeKey[entry.runtimeKey]
-        end
-    end
-    return entry, node
-end
-
-function MPTUI:refreshOptionalBooleanEditor()
-    local entry, node = self:getSelectedEntryAndAttributeNode()
-    self:updateOptionalBooleanControls(entry, node)
-end
-
-function MPTUI:updateOptionalBooleanControls(entry, node)
-    if self.optionalBooleanValueCheckbox ~= nil then
-        local attribute = self:getSelectedOptionalBooleanAttribute()
-        self:updateOptionalBooleanControl(attribute.field, self.optionalBooleanValueCheckbox, entry, node)
-        return
-    end
-    self:updateOptionalBooleanControl(
-        "boughtWithFarmlandOverwrite",
-        self.boughtWithFarmlandOverwriteCheckbox,
-        entry,
-        node
-    )
-    self:updateOptionalBooleanControl(
-        "canBeDeletedOverwrite",
-        self.canBeDeletedOverwriteCheckbox,
-        entry,
-        node
-    )
 end
 
 local function setCoordinateValues(fields, position)
@@ -990,7 +902,13 @@ local function detailRoot(ui)
     local item = ui.placeableList:getSelectedItem()
     local entry = ui.itemToEntry and ui.itemToEntry[tostring(item)]
     if entry and ui.entryRootItems[entry.runtimeKey] == item and ui.selectedRuntimeKey == entry.runtimeKey then
-        return entry
+        -- A partial tree refresh can leave the row pointing at the previous cache.
+        -- Never follow a recycled runtime key to a different placeable.
+        local current = ui.toolkit.placeablesByRuntimeKey[entry.runtimeKey]
+        if current and current.uniqueId == entry.uniqueId and current.filename == entry.filename
+            and current.modName == entry.modName and current.isPreplaced == entry.isPreplaced then
+            return current
+        end
     end
 end
 
@@ -1022,7 +940,8 @@ function MPTUI:refreshDetails()
     panel.hint:setText(entry and entry.isPreplaced and "Booleans and image also affect the map" or "Only changed fields are saved")
     for _, def in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
         local key = def.field
-        local mismatch = node and MPTPlaceableMetadata.nodeDiffers(entry, def, node)
+        local enabled = node ~= nil and MPTPlaceableMetadata.canEdit(entry, key)
+        local mismatch = enabled and MPTPlaceableMetadata.nodeDiffers(entry, def, node)
         panel.labels[key]:setText(key .. (mismatch and " *" or ""))
         if mismatch then
             differs = true
@@ -1037,10 +956,11 @@ function MPTUI:refreshDetails()
             if key == "customImageFilename" then panel.imagePath = value end
             if control:getValue() ~= value then control:setValue(value) end
         end
-        control:setEnabled(node ~= nil or key == "customImageFilename")
+        control:setEnabled(enabled)
     end
-    panel.browse:setEnabled(node ~= nil)
-    panel.remove:setEnabled(node ~= nil and (entry.xmlMetadata.customImageElementExists or panel.imagePath ~= ""))
+    local imageEnabled = node ~= nil and MPTPlaceableMetadata.canEdit(entry, "customImageFilename")
+    panel.browse:setEnabled(imageEnabled)
+    panel.remove:setEnabled(imageEnabled and (entry.xmlMetadata.customImageElementExists or panel.imagePath ~= ""))
     panel.reset:setEnabled(draft ~= nil and not t.detailPending)
     panel.save:setEnabled(t.detailPending ~= nil or (node ~= nil and draft ~= nil))
     if entry and entry.xmlMetadata.customImageElementExists and panel.imagePath == "" then
@@ -1062,7 +982,7 @@ local function editDetail(ui, key, input, remove)
     if not node or node ~= p.node then return ui:refreshDetails() end
     draft = draft or MPTPlaceableDetail.begin(t, entry, node)
     if not remove and input == draft.controls[key] then draft.edits[key] = nil
-    else MPTPlaceableDetail.set(draft, key, input) end
+    elseif not MPTPlaceableDetail.set(draft, key, input) then return ui:refreshDetails() end
     t.detailRevision = (t.detailRevision or 0) + 1
     t.detailDrafts[entry.uniqueId] = next(draft.edits) and draft or nil
     local dirty = next(draft.edits) ~= nil
@@ -1074,7 +994,7 @@ end
 local function browseImage(ui)
     local t, p = ui.toolkit, ui.detailPanel
     local entry = p.entry
-    if not entry or not p.node then return end
+    if not p.node or not MPTPlaceableMetadata.canEdit(entry, "customImageFilename") then return end
     local snapshot = MPTPlaceableDetail.begin(t, entry, p.node)
     local roots = MPTPlaceableDetail.imageRoots(t, entry)
     if not roots[1] then return t:setUIError("Cannot resolve map package") end
@@ -1382,45 +1302,6 @@ function MPTUI:buildWindow()
         owner.window:refresh()
         owner:saveSettings()
     end)
-    local attributeGroup = UIRowLayoutSizer.new()
-    UIPanel.new(advancedTab, attributeGroup, -1, -1, -1, -1, BorderDirection.BOTTOM, 8)
-    UILabel.new(attributeGroup, "Optional Attribute", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 22, BorderDirection.BOTTOM, 3)
-    local attributeLabels = {}
-    for _, attribute in ipairs(MPTUI.OPTIONAL_BOOLEAN_ATTRIBUTES) do
-        table.insert(attributeLabels, attribute.field)
-    end
-    self.optionalBooleanAttributeChoice = UIChoice.new(
-        attributeGroup,
-        attributeLabels,
-        0,
-        -1,
-        -1,
-        -1,
-        26,
-        BorderDirection.BOTTOM,
-        3
-    )
-    self.optionalBooleanValueCheckbox = UICheckBox.new(attributeGroup, "Value is true", -1, -1, -1, 24)
-    self.boughtWithFarmlandOverwriteCheckbox = self.optionalBooleanValueCheckbox
-    self.canBeDeletedOverwriteCheckbox = self.optionalBooleanValueCheckbox
-    self.optionalBooleanAttributeChoice:setOnChangeCallback(function()
-        self:refreshOptionalBooleanEditor()
-    end)
-    local setAttributeButton = UIButton.new(attributeGroup, "Add / Update Attribute", function()
-        local attribute = self:getSelectedOptionalBooleanAttribute()
-        owner:updateSelectedOptionalBooleanAttribute(
-            attribute.field,
-            true,
-            M79Utils.toBool(self.optionalBooleanValueCheckbox:getValue())
-        )
-    end, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT, BorderDirection.BOTTOM, 3)
-    setAttributeButton:setBackgroundColor(MPTUI.BUTTON_GROUP_COLORS.selected[1], MPTUI.BUTTON_GROUP_COLORS.selected[2], MPTUI.BUTTON_GROUP_COLORS.selected[3], 1)
-    local deleteAttributeButton = UIButton.new(attributeGroup, "Delete Attribute", function()
-        local attribute = self:getSelectedOptionalBooleanAttribute()
-        owner:updateSelectedOptionalBooleanAttribute(attribute.field, false, false)
-    end, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT)
-    deleteAttributeButton:setBackgroundColor(MPTUI.BUTTON_GROUP_COLORS.selected[1], MPTUI.BUTTON_GROUP_COLORS.selected[2], MPTUI.BUTTON_GROUP_COLORS.selected[3], 1)
-
     addButtonGroup(advancedTab, "Tools", MPTUI.BUTTON_GROUP_COLORS.all, {
         {label = "Update Dependencies", callback = function() owner:CheckDependencies() end},
         {label = "Add Missing Unique IDs", callback = function() owner:promptAddMissingUniqueIds() end},

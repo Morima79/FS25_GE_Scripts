@@ -1393,7 +1393,7 @@ function MPTTest:testPreplacedTransformSyncIsBlocked(toolkit)
     if not ok then error(err, 0) end
 end
 
-function MPTTest:testOptionalBooleanAttributeActions(toolkitClass)
+function MPTTest:testDetailBooleanOverrides(toolkitClass)
     local testSuffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
     local filename = getAppDataPath() .. "mpt_can_be_deleted_test_" .. testSuffix .. ".xml"
     local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_can_be_deleted_backups_" .. testSuffix)
@@ -1434,105 +1434,175 @@ function MPTTest:testOptionalBooleanAttributeActions(toolkitClass)
         actionToolkit.settings.backupFolder = backupFolder
         assertTrue(actionToolkit:loadPlaceablesCache(), "Could not load canBeDeletedOverwrite fixture")
 
-        local function selectTarget(uniqueId, node, isPreplaced)
-            local entry = actionToolkit.placeablesByUniqueId[uniqueId]
-            assertTrue(entry ~= nil, "Missing canBeDeletedOverwrite test entry " .. tostring(uniqueId))
-            if isPreplaced then entry.sceneNode = node end
+        for id, node in pairs({mptCanBeDeletedNormal = normalNode, mptCanBeDeletedPreplaced = preplacedNode}) do
+            local entry = assert(actionToolkit.placeablesByUniqueId[id])
+            entry.status = {previewLoaded = true}
             actionToolkit.previewNodesByRuntimeKey[entry.runtimeKey] = node
-            actionToolkit.selectedPlaceableRuntimeKey = entry.runtimeKey
-            return entry
+            if entry.isPreplaced then entry.sceneNode = node
+            else MPTPreviewManager.applyPreviewAttributes(node, entry) end
+            for _, field in ipairs({"boughtWithFarmlandOverwrite", "canBeDeletedOverwrite"}) do
+                for _, input in ipairs({"false", "true", "unset"}) do
+                    local draft = MPTPlaceableDetail.begin(actionToolkit, entry, node)
+                    assertTrue(MPTPlaceableDetail.set(draft, field, input))
+                    actionToolkit.detailDrafts[id] = draft
+                    local saved, reason = MPTPlaceableDetail.save(actionToolkit, entry)
+                    assertTrue(saved, tostring(reason))
+                    local expected
+                    if input ~= "unset" then expected = input == "true" end
+                    local verify = XMLFile.load("mptVerifyDetail", filename)
+                    local matches = MPTPlaceableMetadata.matchesXmlValues(verify, entry.key, {[field] = expected})
+                    local present = verify:hasProperty(entry.key .. "#" .. field)
+                    local unchanged = not entry.isPreplaced or not (verify:hasProperty(entry.key .. "#position")
+                        or verify:hasProperty(entry.key .. "#rotation"))
+                    verify:delete()
+                    assertTrue(matches and unchanged and present == (expected ~= nil), "Wrong XML for " .. id .. " " .. field)
+                    local name = MPTPlaceableMetadata.getScenegraphUserAttributeName(field, entry.isPreplaced)
+                    assertEqual(getUserAttribute(node, name), expected, "Wrong node value for " .. id .. " " .. field)
+                    if entry.isPreplaced then
+                        assertEqual(getUserAttribute(node, "mpt01_" .. field), nil, "Unexpected toolkit prefix")
+                    end
+                end
+            end
         end
-
-        selectTarget("mptCanBeDeletedNormal", normalNode, false)
-        local updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("boughtWithFarmlandOverwrite", true, false)
-        assertTrue(updated and result.xmlChanged, "Normal false boughtWithFarmlandOverwrite was not added")
-        assertTrue(getUserAttribute(normalNode, "mpt01_boughtWithFarmlandOverwrite") ~= nil, "Normal boughtWithFarmlandOverwrite Scenegraph attribute was not added")
-        assertTrue(not M79Utils.toBool(getUserAttribute(normalNode, "mpt01_boughtWithFarmlandOverwrite")), "Normal false boughtWithFarmlandOverwrite changed")
-        local verify = XMLFile.load("mptBoughtWithFarmlandNormalFalse", filename)
-        assertTrue(verify:hasProperty("placeables.placeable(0)#boughtWithFarmlandOverwrite"), "Normal false boughtWithFarmlandOverwrite XML attribute is missing")
-        assertTrue(not verify:getBool("placeables.placeable(0)#boughtWithFarmlandOverwrite", true), "Normal false boughtWithFarmlandOverwrite XML attribute changed")
-        verify:delete()
-
-        selectTarget("mptCanBeDeletedNormal", normalNode, false)
-        updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("boughtWithFarmlandOverwrite", true, true)
-        assertTrue(updated and result.xmlChanged, "Normal true boughtWithFarmlandOverwrite was not updated")
-        assertTrue(M79Utils.toBool(getUserAttribute(normalNode, "mpt01_boughtWithFarmlandOverwrite")), "Normal true boughtWithFarmlandOverwrite changed")
-
-        selectTarget("mptCanBeDeletedNormal", normalNode, false)
-        updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("boughtWithFarmlandOverwrite", false, false)
-        assertTrue(updated and result.xmlChanged, "Normal boughtWithFarmlandOverwrite was not deleted")
-        assertTrue(getUserAttribute(normalNode, "mpt01_boughtWithFarmlandOverwrite") == nil, "Normal boughtWithFarmlandOverwrite Scenegraph attribute remained after delete")
-        verify = XMLFile.load("mptBoughtWithFarmlandNormalDeleted", filename)
-        assertTrue(not verify:hasProperty("placeables.placeable(0)#boughtWithFarmlandOverwrite"), "Normal boughtWithFarmlandOverwrite XML attribute remained after delete")
-        verify:delete()
-
-        selectTarget("mptCanBeDeletedPreplaced", preplacedNode, true)
-        updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("boughtWithFarmlandOverwrite", true, false)
-        assertTrue(updated and result.xmlChanged, "Preplaced false boughtWithFarmlandOverwrite was not added")
-        assertTrue(getUserAttribute(preplacedNode, "boughtWithFarmlandOverwrite") ~= nil, "Preplaced boughtWithFarmlandOverwrite Scenegraph attribute was not added")
-        assertTrue(not M79Utils.toBool(getUserAttribute(preplacedNode, "boughtWithFarmlandOverwrite")), "Preplaced false boughtWithFarmlandOverwrite changed")
-        assertTrue(getUserAttribute(preplacedNode, "mpt01_boughtWithFarmlandOverwrite") == nil, "Preplaced boughtWithFarmlandOverwrite received a toolkit prefix")
-
-        selectTarget("mptCanBeDeletedPreplaced", preplacedNode, true)
-        updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("boughtWithFarmlandOverwrite", false, false)
-        assertTrue(updated and result.xmlChanged, "Preplaced boughtWithFarmlandOverwrite was not deleted")
-        assertTrue(getUserAttribute(preplacedNode, "boughtWithFarmlandOverwrite") == nil, "Preplaced boughtWithFarmlandOverwrite Scenegraph attribute remained after delete")
-        verify = XMLFile.load("mptBoughtWithFarmlandPreplacedDeleted", filename)
-        assertTrue(not verify:hasProperty("placeables.placeable(1)#boughtWithFarmlandOverwrite"), "Preplaced boughtWithFarmlandOverwrite XML attribute remained after delete")
-        assertTrue(not verify:hasProperty("placeables.placeable(1)#position") and not verify:hasProperty("placeables.placeable(1)#rotation"), "boughtWithFarmlandOverwrite action created preplaced transforms")
-        verify:delete()
-
-        selectTarget("mptCanBeDeletedNormal", normalNode, false)
-        updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("canBeDeletedOverwrite", true, false)
-        assertTrue(updated and result.xmlChanged, "Normal false canBeDeletedOverwrite was not added")
-        assertTrue(getUserAttribute(normalNode, "mpt01_canBeDeletedOverwrite") ~= nil, "Normal Scenegraph attribute was not added")
-        assertTrue(not M79Utils.toBool(getUserAttribute(normalNode, "mpt01_canBeDeletedOverwrite")), "Normal Scenegraph false value changed")
-
-        verify = XMLFile.load("mptCanBeDeletedNormalFalse", filename)
-        assertTrue(verify:hasProperty("placeables.placeable(0)#canBeDeletedOverwrite"), "Normal false XML attribute is missing")
-        assertTrue(not verify:getBool("placeables.placeable(0)#canBeDeletedOverwrite", true), "Normal false XML attribute changed")
-        local falseValuesMatch, falseMetadataField = MPTPlaceableMetadata.matchesXmlValues(
-            verify,
-            "placeables.placeable(0)",
-            {canBeDeletedOverwrite = false}
-        )
-        assertTrue(falseValuesMatch, "Explicit false metadata failed full-save verification: " .. tostring(falseMetadataField))
-        verify:delete()
-
-        selectTarget("mptCanBeDeletedNormal", normalNode, false)
-        updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("canBeDeletedOverwrite", true, true)
-        assertTrue(updated and result.xmlChanged, "Normal true canBeDeletedOverwrite was not updated")
-        assertTrue(M79Utils.toBool(getUserAttribute(normalNode, "mpt01_canBeDeletedOverwrite")), "Normal Scenegraph true value changed")
-
-        selectTarget("mptCanBeDeletedNormal", normalNode, false)
-        updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("canBeDeletedOverwrite", false, false)
-        assertTrue(updated and result.xmlChanged, "Normal canBeDeletedOverwrite was not deleted")
-        assertTrue(getUserAttribute(normalNode, "mpt01_canBeDeletedOverwrite") == nil, "Normal Scenegraph attribute remained after delete")
-        verify = XMLFile.load("mptCanBeDeletedNormalDeleted", filename)
-        assertTrue(not verify:hasProperty("placeables.placeable(0)#canBeDeletedOverwrite"), "Normal XML attribute remained after delete")
-        verify:delete()
-
-        selectTarget("mptCanBeDeletedPreplaced", preplacedNode, true)
-        updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("canBeDeletedOverwrite", true, false)
-        assertTrue(updated and result.xmlChanged, "Preplaced false canBeDeletedOverwrite was not added")
-        assertTrue(getUserAttribute(preplacedNode, "canBeDeletedOverwrite") ~= nil, "Preplaced Scenegraph attribute was not added")
-        assertTrue(not M79Utils.toBool(getUserAttribute(preplacedNode, "canBeDeletedOverwrite")), "Preplaced Scenegraph false value changed")
-        assertTrue(getUserAttribute(preplacedNode, "mpt01_canBeDeletedOverwrite") == nil, "Preplaced attribute received a toolkit prefix")
-
-        selectTarget("mptCanBeDeletedPreplaced", preplacedNode, true)
-        updated, result = actionToolkit:updateSelectedOptionalBooleanAttribute("canBeDeletedOverwrite", false, false)
-        assertTrue(updated and result.xmlChanged, "Preplaced canBeDeletedOverwrite was not deleted")
-        assertTrue(getUserAttribute(preplacedNode, "canBeDeletedOverwrite") == nil, "Preplaced Scenegraph attribute remained after delete")
-        verify = XMLFile.load("mptCanBeDeletedPreplacedDeleted", filename)
-        assertTrue(not verify:hasProperty("placeables.placeable(1)#canBeDeletedOverwrite"), "Preplaced XML attribute remained after delete")
-        assertTrue(not verify:hasProperty("placeables.placeable(1)#position") and not verify:hasProperty("placeables.placeable(1)#rotation"), "canBeDeletedOverwrite action created preplaced transforms")
-        verify:delete()
     end)
 
     if entityExists(normalNode) then delete(normalNode) end
     if entityExists(preplacedNode) then delete(preplacedNode) end
     deleteTestFiles({filename})
     deleteTestFolder(backupFolder)
+    if not ok then error(err, 0) end
+end
+
+function MPTTest:testGeometryRootMetadata(toolkitClass)
+    local folder = getAppDataPath() .. "mpt_geometry_details_" .. getDate("%Y%m%d_%H%M%S") .. "_" .. math.random(1000, 9999) .. "/"
+    local filename, key = folder .. "placeables.xml", "placeables.placeable(0)"
+    createFolder(folder)
+    local root = createTransformGroup("MPT_GeometryDetails")
+    link(getRootNode(), root)
+    local ok, err = pcall(function()
+        local t = toolkitClass.newHeadless()
+        t.settings.placeablesConfigFilename, t.settings.backupFolder = filename, folder
+        local detail = MPTPlaceableDetail
+        for _, kind in ipairs({"isFence", "isRiceField"}) do
+            local xml = XMLFile.create("geometryDetails", filename, "placeables")
+            xml:setString(key .. "#uniqueId", "mptGeometryDetails")
+            xml:setString(key .. "#filename", "$mapdir$/geometry.xml")
+            xml:setString(key .. "#position", "4 5 6")
+            xml:setString(key .. "#rotation", "0 90 0")
+            xml:setString(key .. "#name", "Protected")
+            xml:setString(key .. "#external", "Keep")
+            local geometry
+            if kind == "isFence" then
+                geometry = key .. ".newFence.segment(0)#start"
+                xml:setString(geometry, "1 2 3")
+                xml:setString(key .. ".newFence.segment(0)#end", "4 5 6")
+                xml:setString(key .. ".newFence.segment(0)#id", "SEGMENT")
+            else
+                geometry = key .. ".riceField.fields.field(0).v(0)"
+                xml:setFloat(key .. ".riceField.fields.field(0)#worldHeight", 10)
+                xml:setString(geometry, "1 2")
+                xml:setString(key .. ".riceField.fields.field(0).v(1)", "3 4")
+                xml:setString(key .. ".riceField.fields.field(0).v(2)", "5 6")
+            end
+            xml:save()
+            xml:delete()
+            assertTrue(t:loadPlaceablesCache(), "Geometry cache load failed")
+            local entry = t.placeablesByUniqueId.mptGeometryDetails
+            assertTrue(entry[kind], "Missing " .. kind)
+            entry.status = {previewLoaded = true}
+            t.previewNodesByRuntimeKey[entry.runtimeKey] = root
+            MPTPreviewManager.applyPreviewAttributes(root, entry)
+            setUserAttribute(root, "mptFencePreview", UserAttributeType.BOOLEAN, entry.isFence)
+            setUserAttribute(root, "mptRiceFieldPreview", UserAttributeType.BOOLEAN, entry.isRiceField)
+            setUserAttribute(root, "mpt01_displayName", UserAttributeType.STRING, "Ignored")
+            local draft = detail.begin(t, entry, root)
+            for _, field in ipairs({"farmId", "displayName", "nameL10nKey", "customImageFilename"}) do
+                assertTrue(not detail.set(draft, field, "1"), "Allowed " .. field)
+            end
+            draft.runtimeKey = "placeable:stale"
+            assertTrue(not detail.target(t, entry, draft), "Renumbered root accepted")
+            draft.runtimeKey = entry.runtimeKey
+            setUserAttribute(root, "mptAuxiliaryPreview", UserAttributeType.BOOLEAN, true)
+            assertTrue(not detail.target(t, entry, draft), "Auxiliary preview accepted")
+            removeUserAttribute(root, "mptAuxiliaryPreview")
+            draft.edits.displayName = {value = "Bypass"}
+            t.detailDrafts[entry.uniqueId] = draft
+            assertTrue(not detail.save(t, entry) and t.detailDrafts[entry.uniqueId] == draft, "Forged edit accepted")
+            t.detailDrafts[entry.uniqueId] = nil
+            local function backups()
+                local names = {}
+                for _, file in ipairs(Files.getFilesRecursive(folder)) do
+                    if file.path:find("_bak_", 1, true) then table.insert(names, file.path) end
+                end
+                table.sort(names)
+                return table.concat(names, "|")
+            end
+            local conflict = detail.begin(t, entry, root)
+            assertTrue(detail.set(conflict, "canBeDeletedOverwrite", "false"))
+            t.detailDrafts[entry.uniqueId] = conflict
+            local function rename(value)
+                local external = XMLFile.load("geometryExternal", filename)
+                external:setString(key .. "#name", value)
+                external:save()
+                external:delete()
+            end
+            rename("External edit")
+            local beforeConflict = backups()
+            local saved, reason = detail.save(t, entry)
+            local external = XMLFile.load("geometryConflict", filename)
+            local intact = external:getString(key .. "#name") == "External edit"
+                and not external:hasProperty(key .. "#canBeDeletedOverwrite")
+            external:delete()
+            assertTrue(not saved and tostring(reason):find("changed externally", 1, true), tostring(reason))
+            assertTrue(intact and t.detailDrafts[entry.uniqueId] == conflict, "Conflict lost edit or draft")
+            assertEqual(backups(), beforeConflict, "Conflict created a backup")
+            rename("Protected")
+            t.detailDrafts[entry.uniqueId] = nil
+            for _, route in ipairs({"detail", "selected", "all"}) do
+                -- Starting unset, visit each directed pair exactly once, including all three no-ops.
+                for _, field in ipairs({"canBeDeletedOverwrite", "boughtWithFarmlandOverwrite"}) do
+                    for _, input in ipairs({"unset", "false", "false", "true", "true", "false", "unset", "true", "unset"}) do
+                        local current = detail.begin(t, entry, root)
+                        assertTrue(detail.set(current, field, input), field)
+                        t.detailDrafts[entry.uniqueId] = current
+                        local saved, result
+                        local unchanged = current.controls[field] == input and backups()
+                        if unchanged then
+                            local change = {entry = entry, node = root}
+                            assertTrue(detail.prepare(t, change, true), "Could not prepare unchanged edit")
+                            assertEqual(#change.metadataFields, 0, "Unchanged edit must not enter the transaction")
+                        end
+                        if route ~= "detail" then
+                            local changes = t:collectUnsavedPreviewChanges(route == "selected" and entry.runtimeKey or nil)
+                            saved, result = t:saveUnsavedPreviewChanges(changes, {suppressUIRefresh = true})
+                        else
+                            saved, result = detail.save(t, entry)
+                        end
+                        if unchanged then assertEqual(backups(), unchanged, "Unchanged edit altered backups") end
+                        assertTrue(saved, kind .. " " .. field .. " " .. input .. ": " .. tostring(result))
+                        local expected
+                        if input ~= "unset" then expected = input == "true" end
+                        local check = XMLFile.load("geometryDetailsRead", filename)
+                        local value = check:getBool(key .. "#" .. field)
+                        local preserved = check:getString(key .. "#name") == "Protected"
+                            and check:getString(key .. "#external") == "Keep"
+                            and check:getString(key .. "#position") == "4 5 6"
+                            and check:getString(key .. "#rotation") == "0 90 0"
+                            and check:getString(geometry) == (entry.isFence and "1 2 3" or "1 2")
+                        check:delete()
+                        assertTrue(preserved, kind .. " unrelated data changed")
+                        assertEqual(value, expected, "XML " .. field)
+                        assertEqual(entry.xmlMetadata[field], expected, "Cache " .. field)
+                        assertEqual(getUserAttribute(root, MPTPlaceableMetadata.getScenegraphUserAttributeName(field, false)), expected, "Node " .. field)
+                        assertTrue(not t.detailDrafts[entry.uniqueId], "Draft not cleared")
+                    end
+                end
+            end
+            assertTrue(backups() ~= "", "Missing geometry backups")
+        end
+    end)
+    if entityExists(root) then delete(root) end
+    deleteTestFolder(folder)
     if not ok then error(err, 0) end
 end
 
@@ -5453,8 +5523,6 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertEqual(MPTUI.TOOLBAR_TABS[1].key, "placeables", "Placeables is not the first toolbar tab")
     assertEqual(MPTUI.TOOLBAR_TABS[2].key, "fence", "Fence is not the second toolbar tab")
     assertEqual(MPTUI.TOOLBAR_TABS[3].key, "advanced", "Advanced is not the third toolbar tab")
-    assertEqual(MPTUI.OPTIONAL_BOOLEAN_ATTRIBUTES[1].field, "boughtWithFarmlandOverwrite", "First optional attribute differs")
-    assertEqual(MPTUI.OPTIONAL_BOOLEAN_ATTRIBUTES[2].field, "canBeDeletedOverwrite", "Second optional attribute differs")
     local tabOwner = {
         settings = {toolbarTab = "placeables"},
         modNames = {},
@@ -5852,22 +5920,10 @@ function MPTTest:testPhase4UIModel(toolkit)
     local parentItem = ui.parentNodeItems[tostring(preplacedParent)]
     assertTrue(parentItem ~= nil, "Preplaced Scenegraph parent was not added to the toolkit tree")
     assertEqual(#tree.children[tostring(parentItem)], 2, "Preplaced entries were not grouped below their Scenegraph parent")
-    ui.canBeDeletedOverwriteCheckbox = {
-        value = false,
-        setValue = function(self, value) self.value = value end,
-        getValue = function(self) return self.value end
-    }
-    ui.boughtWithFarmlandOverwriteCheckbox = {
-        value = true,
-        setValue = function(self, value) self.value = value end,
-        getValue = function(self) return self.value end
-    }
     setUserAttribute(preplacedB, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, false)
     setUserAttribute(preplacedB, "canBeDeletedOverwrite", UserAttributeType.BOOLEAN, true)
     assertTrue(ui:selectFromScenegraph("placeable:5"), "Scenegraph placeable could not be selected in the toolkit tree")
     assertEqual(tree.selectedItem, ui.entryRootItems["placeable:5"], "Scenegraph selection marked the wrong toolkit entry")
-    assertTrue(not ui.boughtWithFarmlandOverwriteCheckbox:getValue(), "boughtWithFarmlandOverwrite checkbox did not reflect the selected Scenegraph attribute")
-    assertTrue(ui.canBeDeletedOverwriteCheckbox:getValue(), "canBeDeletedOverwrite checkbox did not reflect the selected Scenegraph attribute")
     assertTrue(ui:selectFromScenegraph(nil, nil, nil, preplacedParent), "Scenegraph parent could not be selected in the toolkit tree")
     assertEqual(tree.selectedItem, parentItem, "Scenegraph parent selection marked the wrong toolkit group")
 
@@ -8992,8 +9048,11 @@ function MPTTest:start()
     self:run("Preplaced sync updates metadata but not transforms", function()
         return self:testPreplacedTransformSyncIsBlocked(toolkit)
     end)
-    self:run("Optional Boolean actions preserve false and delete both locations", function()
-        return self:testOptionalBooleanAttributeActions(toolkitClass)
+    self:run("Detail overrides on regular and preplaced objects preserve false and unset", function()
+        return self:testDetailBooleanOverrides(toolkitClass)
+    end)
+    self:run("T93 geometry roots share protected metadata saves", function()
+        return self:testGeometryRootMetadata(toolkitClass)
     end)
     self:run("Configured backup folder and retention", function()
         return self:testConfiguredBackupFolderAndRetention()

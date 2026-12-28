@@ -43,6 +43,7 @@ $testReferenceAllowlist = [ordered]@{
 }
 
 $publicReceiverAliases = @{
+  "MPTPlaceableMetadata" = @("MPTPlaceableMetadata", "Metadata", "metadata")
   "ModPlaceableToolkit" = @("ModPlaceableToolkit", "toolkitClass", "g_modPlaceableToolkitClass", "self", "owner", "toolkit")
   "MPTUI"               = @("MPTUI", "self", "ui")
 }

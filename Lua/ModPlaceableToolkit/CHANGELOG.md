@@ -6,6 +6,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** The Placeable details panel replaces Advanced → Optional Attribute. Both views and all three save actions share field permissions and XML checks.
+- **Added:** Edit both optional Boolean overrides on fence and rice field roots in Placeable details. Use Save metadata to save them independently of geometry.
 - **Added:** Choose Automatic, Integrated or Separate window under Advanced → Detail view for each map.
 - **Fixed:** Saved window dimensions no longer prevent shrinking the toolkit. Switching tabs keeps the current size.
 - **Changed:** Save, discard or cancel unsaved placeable details with one click. The narrower detail panel leaves more room for the tree.
@@ -32,6 +34,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Die Detailansicht ersetzt Advanced → Optional Attribute. Beide Ansichten und alle drei Speicheraktionen verwenden dieselben Feldfreigaben und XML-Prüfungen.
+- **Added:** Die Detailansicht unterstützt beide optionalen Schalter an Zaun- und Reisfeldwurzeln. «Save metadata» speichert sie unabhängig von der Geometrie.
 - **Added:** Unter Advanced → Detail view lässt sich für jede Map die automatische, integrierte oder separate Detailansicht wählen.
 - **Fixed:** Auch nach dem Speichern einer grossen Fenstergrösse lässt sich das Toolkit verkleinern. Beim Reiterwechsel bleibt die aktuelle Grösse erhalten.
 - **Changed:** Bei offenen Placeable-Entwürfen genügt ein Klick zum Speichern, Verwerfen oder Abbrechen. Der schmalere Detailbereich lässt mehr Platz für den Baum.

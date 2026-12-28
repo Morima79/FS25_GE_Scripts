@@ -9,6 +9,7 @@ MPTPlaceableMetadata.DEFINITIONS = {
         xmlPath = "#boughtWithFarmlandOverwrite",
         valueType = "boolean",
         optionalUserAttribute = true,
+        editableOnGeometryRoot = true,
         writeFalse = true,
         presenceField = "boughtWithFarmlandOverwriteExists",
         defaultValue = false
@@ -21,6 +22,7 @@ MPTPlaceableMetadata.DEFINITIONS = {
         xmlPath = "#canBeDeletedOverwrite",
         valueType = "boolean",
         optionalUserAttribute = true,
+        editableOnGeometryRoot = true,
         writeFalse = true,
         presenceField = "canBeDeletedOverwriteExists",
         defaultValue = false
@@ -71,16 +73,17 @@ local function getDefinition(field)
     return nil
 end
 
+function MPTPlaceableMetadata.canEdit(entry, field)
+    local definition = getDefinition(field)
+    return entry ~= nil and definition ~= nil
+        and (not (entry.isFence or entry.isRiceField) or definition.editableOnGeometryRoot == true)
+end
+
 function MPTPlaceableMetadata.getScenegraphUserAttributeName(field, isPreplaced)
-    for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
-        if definition.field == field then
-            if isPreplaced and definition.officialUserAttribute ~= nil then
-                return definition.officialUserAttribute
-            end
-            return definition.userAttribute
-        end
-    end
-    return nil
+    local definition = getDefinition(field)
+    if not definition then return nil end
+    if isPreplaced then return definition.officialUserAttribute end
+    return definition.userAttribute
 end
 
 local function getDefaultValue(definition, sourceType)
@@ -148,6 +151,18 @@ local function readXmlValue(xmlFile, key, definition)
     return xmlFile:getString(path)
 end
 
+function MPTPlaceableMetadata.readXml(xmlFile, key)
+    local values = {}
+    for _, def in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
+        values[def.field] = readXmlValue(xmlFile, key, def)
+        if def.presenceField then values[def.presenceField] = xmlFile:hasProperty(key .. def.xmlPath) end
+        if def.emptyElementPresentField then
+            values[def.emptyElementPresentField] = xmlFile:hasProperty(key .. def.emptyElementPath)
+        end
+    end
+    return values
+end
+
 local function writeXmlValue(xmlFile, key, definition, value)
     local path = key .. definition.xmlPath
     local canonical = canonicalXmlValue(definition, value)
@@ -201,15 +216,17 @@ function MPTPlaceableMetadata.applyUserAttributes(node, entry)
     end
     local sourceType = entry.sourceType or "mod"
     for _, definition in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
-        local rawValue = getEntryRawValue(entry, definition)
-        local isPresent = not definition.optionalUserAttribute
-            or rawValue ~= nil
-            or getEntryField(entry, definition.presenceField) == true
-        if isPresent then
-            local value = normalizeUserValue(definition, rawValue, sourceType)
-            setUserAttribute(node, definition.userAttribute, definition.userAttributeType, value)
-        elseif getUserAttribute(node, definition.userAttribute) ~= nil then
-            removeUserAttribute(node, definition.userAttribute)
+        if MPTPlaceableMetadata.canEdit(entry, definition.field) then
+            local rawValue = getEntryRawValue(entry, definition)
+            local isPresent = not definition.optionalUserAttribute
+                or rawValue ~= nil
+                or getEntryField(entry, definition.presenceField) == true
+            if isPresent then
+                local value = normalizeUserValue(definition, rawValue, sourceType)
+                setUserAttribute(node, definition.userAttribute, definition.userAttributeType, value)
+            elseif getUserAttribute(node, definition.userAttribute) ~= nil then
+                removeUserAttribute(node, definition.userAttribute)
+            end
         end
     end
     return true
@@ -378,8 +395,7 @@ end
 
 -- UI comparison only. Missing optional flags must not inherit the XML value.
 function MPTPlaceableMetadata.nodeDiffers(entry, definition, node)
-    local name = definition.userAttribute
-    if entry.isPreplaced then name = definition.officialUserAttribute end
+    local name = MPTPlaceableMetadata.getScenegraphUserAttributeName(definition.field, entry.isPreplaced)
     if not name or not node then return false end
     return canonicalXmlValue(definition, getUserAttribute(node, name))
         ~= canonicalXmlValue(definition, getEntryRawValue(entry, definition))

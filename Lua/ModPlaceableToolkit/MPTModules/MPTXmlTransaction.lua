@@ -749,13 +749,6 @@ function MPTXmlTransaction.applyPlaceableChanges(xmlFile, changes)
                         metadataChanged = true
                     end
                 end
-            elseif change.metadataField ~= nil then
-                metadataChanged = MPTPlaceableMetadata.writeXmlField(
-                    xmlFile,
-                    key,
-                    change.metadataField,
-                    attrs[change.metadataField]
-                )
             else
                 metadataChanged = MPTPlaceableMetadata.writeXml(xmlFile, key, attrs)
             end
@@ -1557,14 +1550,6 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                                 end
                             end
                         end
-                    elseif change.metadataField ~= nil then
-                        metadataField = change.metadataField
-                        metadataOk = MPTPlaceableMetadata.matchesXmlField(
-                            xmlFile,
-                            key,
-                            metadataField,
-                            change.attrs[metadataField]
-                        )
                     else
                         metadataOk, metadataField = MPTPlaceableMetadata.matchesXmlValues(xmlFile, key, change.attrs)
                     end

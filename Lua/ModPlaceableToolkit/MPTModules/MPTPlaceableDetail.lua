@@ -51,7 +51,7 @@ function MPTPlaceableDetail.open(metadata, entry)
 end
 
 function MPTPlaceableDetail.set(draft, field, input)
-    if draft.controls[field] == nil then return false end
+    if draft.controls[field] == nil or not Metadata.canEdit(draft.entry, field) then return false end
     draft.edits[field] = {value = input}
     return true
 end
@@ -139,10 +139,12 @@ function MPTPlaceableDetail.imageStart(t, path, map)
     return map
 end
 
+local identityFields = {"uniqueId", "filename", "modName", "isPreplaced", "position", "rotation", "isFence", "isRiceField"}
+
 local function sameTarget(t, entry, node, draft)
     if not draft then return true end
     if t.settings.placeablesConfigFilename ~= draft.path or node ~= draft.node then return false end
-    for _, key in ipairs({"uniqueId", "filename", "modName", "isPreplaced", "position", "rotation"}) do
+    for _, key in ipairs(identityFields) do
         if draft.identity[key] ~= entry[key] then return false end
     end
     for key, value in pairs(entry.xmlMetadata) do
@@ -159,7 +161,9 @@ function MPTPlaceableDetail.target(t, entry, draft)
     local status = entry.status or {}
     if status.duplicateUniqueId or status.duplicateUniqueIdIdentity or entry.ambiguousDetailNode
         or t.placeablesByUniqueId[entry.uniqueId] ~= entry then return nil, "Ambiguous placeable" end
-    if entry.isFence or entry.isRiceField then return nil, "Read only: fence or rice field" end
+    if draft and (entry.isFence or entry.isRiceField) and draft.runtimeKey ~= entry.runtimeKey then
+        return nil, "Draft conflict: geometry root was renumbered"
+    end
     local node = t.previewNodesByRuntimeKey[entry.runtimeKey]
     if not node or node == 0 or not entityExists(node) or status.missingXml or status.missingMod
         or status.previewLoaded == false then return nil, "Placeable is not loaded" end
@@ -180,13 +184,13 @@ function MPTPlaceableDetail.begin(t, entry, node)
     local draft = MPTPlaceableDetail.open(Metadata, entry)
     draft.path, draft.node = t.settings.placeablesConfigFilename, node
     draft.identity, draft.baseline, draft.scene = {}, {}, {}
-    for _, key in ipairs({"uniqueId", "filename", "modName", "isPreplaced", "position", "rotation"}) do
+    draft.runtimeKey = entry.runtimeKey
+    for _, key in ipairs(identityFields) do
         draft.identity[key] = entry[key]
     end
     for k, v in pairs(entry.xmlMetadata) do draft.baseline[k] = v end
     for _, def in ipairs(Metadata.DEFINITIONS) do
-        local name = def.userAttribute
-        if entry.isPreplaced then name = def.officialUserAttribute end
+        local name = Metadata.getScenegraphUserAttributeName(def.field, entry.isPreplaced)
         if name then draft.scene[def.field] = getUserAttribute(node, name) end
     end
     return draft
@@ -198,6 +202,8 @@ function MPTPlaceableDetail.fields(entry, draft, scene, detailOnly)
     for _, def in ipairs(Metadata.DEFINITIONS) do
         local key = def.field
         local edit = draft and draft.edits[key]
+        local allowed = Metadata.canEdit(entry, key)
+        if edit and not allowed then return nil, "Read-only field: " .. key end
         local current = scene[key]
         local sceneChanged = Metadata.fieldDiffersFromEntry(entry, key, current)
         local original = (entry.xmlMetadata or entry)[key]
@@ -219,7 +225,7 @@ function MPTPlaceableDetail.fields(entry, draft, scene, detailOnly)
                 return nil, "Conflicting Scenegraph change: " .. key
             end
         end
-        if (edit or (not detailOnly and sceneChanged)) and Metadata.fieldDiffersFromEntry(entry, key, value) then
+        if allowed and (edit or (not detailOnly and sceneChanged)) and Metadata.fieldDiffersFromEntry(entry, key, value) then
             fields[#fields + 1] = {field = key, value = value, definition = def, fromForm = edit ~= nil}
         end
     end
@@ -232,7 +238,7 @@ local function readScene(entry, node)
 end
 
 function MPTPlaceableDetail.sceneChanged(entry, node)
-    if not entry.isPreplaced and not (entry.xmlMetadata or entry).customImageElementExists then
+    if not entry.isPreplaced and not entry.isFence and not entry.isRiceField and not (entry.xmlMetadata or entry).customImageElementExists then
         return MPTPlaceableMetadata.differsFromEntry(entry, node)
     end
     local scene = readScene(entry, node)
@@ -261,6 +267,7 @@ function MPTPlaceableDetail.prepare(t, change, detailOnly)
         if not node or node ~= change.node then return false, err or "Placeable was replaced" end
         if draft and t.detailDrafts[entry.uniqueId] ~= draft then return false, "Draft changed" end
         for _, patch in ipairs(change.metadataFields or {}) do
+            if not Metadata.canEdit(entry, patch.field) then return false, "Read-only field: " .. patch.field end
             if patch.attribute and getUserAttribute(node, patch.attribute) ~= patch.before then
                 return false, "Scenegraph changed before write: " .. patch.field
             end
@@ -278,8 +285,7 @@ function MPTPlaceableDetail.prepare(t, change, detailOnly)
     local fields, err = MPTPlaceableDetail.fields(entry, draft, readScene(entry, change.node), detailOnly)
     if not fields then return false, err end
     for _, patch in ipairs(fields) do
-        local name = patch.definition.userAttribute
-        if entry.isPreplaced then name = patch.definition.officialUserAttribute end
+        local name = Metadata.getScenegraphUserAttributeName(patch.definition.field, entry.isPreplaced)
         patch.attribute = name
         if name then patch.before = getUserAttribute(change.node, name) end
     end
@@ -298,8 +304,7 @@ local function project(t, change)
         reason or "Node changed after commit")
     for _, patch in ipairs(change.metadataFields) do
         local def, value = patch.definition, patch.value
-        local name = def.userAttribute
-        if entry.isPreplaced then name = def.officialUserAttribute end
+        local name = patch.attribute
         if name and patch.fromForm then
             if value == nil and not def.optionalUserAttribute then value = def.defaultValue end
             local current = getUserAttribute(node, name)
@@ -331,6 +336,7 @@ function MPTPlaceableDetail.finish(t, changes)
         end
     end
     t.detailPending = nil
+    if t.ui and t.ui.refreshDetails and not t.detailClosing then t.ui:refreshDetails() end
     return true
 end
 

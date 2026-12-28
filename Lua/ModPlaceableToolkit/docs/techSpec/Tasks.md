@@ -25,6 +25,7 @@ Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen 
 - [x] Änderungen weiterhin über Backup, Konfliktprüfung und atomare XML-Transaktion speichern.
 - [x] T92-Befunde zu Node-Abweichungen, Reload, Baumzustand, Hausnamen, Konflikttext und DPI korrigiert und auf der Testkarte geprüft. [Ergebnisse und Grenzen](ManualTestChecklist.md#korrekturprüfung-t92-am-28122026).
 - [ ] T92 fachlich abnehmen. Die 4K-Sichtprüfung aus der Spezifikation steht noch aus. Den einmaligen GE-Heapfehler bei der Konvertierung beobachten. In drei Nachtests trat er nicht erneut auf. Den bisherigen Editor wegen der bestätigten Spielwirkung von `canBeDeletedOverwrite` bei Zaun und RiceField bis zum gleichwertigen Ersatz beibehalten.
+- [x] T93 am 28.12.2026 abgeschlossen. Der bisherige Editor ist entfernt. [Abnahme in GE und FS25](ManualTestChecklist.md#t93--metadaten-an-zaun--und-reisfeldwurzeln) · [Verbindliche Architekturvorgaben](PlaceableDetailSpezifikation.de.md#verbindliche-architekturvorgaben)
 
 ### Optionale XML-Gruppierung untersuchen
 

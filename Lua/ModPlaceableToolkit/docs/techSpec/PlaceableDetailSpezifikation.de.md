@@ -41,7 +41,7 @@ Ein vorhandenes leeres `<customImage/>` erscheint als «Leer definiert» und zä
 | Stall-Haupteintrag | Sechs Felder wie beim Placeable. Der Auxiliary-Zaun und seine Geometrie werden vom Detailformular nicht berührt. |
 | Eindeutig zugeordnetes echtes Preplaced-Objekt | Sechs Felder. Die Ansicht kennzeichnet die drei Scenegraph-Felder und weist nach deren Änderung auf **Map speichern** im GE hin. XML ohne `#filename` ist gültig. |
 | Fehlende Vorschau, verwaistes Preplaced-Objekt, fehlende oder kollidierende ID, mehrdeutiger Scenegraph-Knoten | XML-Werte sichtbar, sofern ein XML-Eintrag existiert. Schreibschutz mit konkretem Grund und Verweis auf Laden, Retry, **Validate Data** oder **Add Missing Unique IDs**. |
-| Fence-/RiceField-Haupteintrag | In der ersten Ausbaustufe schreibgeschützt. Die normale Vorschau-Metadatenerkennung überspringt diese Typen. Die bisherige optionale Aktion hat keinen expliziten Typ-Guard. Die Ablösung muss diesen Unterschied prüfen. |
+| Fence-/RiceField-Haupteintrag | Seit T93 nur die beiden optionalen Schalter an der eindeutigen Wurzel. Kindselektionen bleiben gesperrt. |
 | Zaunserie, Gate-/Punkt-Knoten, Stallzaun, Tree-Gruppe, keine oder mehrere Auswahlen | Kontext- oder Auswahlhinweis. Keine Änderung am Eltern-Placeable. |
 | Vorschau lädt, XML wird gewechselt oder Toolkit speichert | Aktionen kurzzeitig deaktivieren. Beim Abschluss das Ziel neu prüfen. |
 
@@ -86,11 +86,15 @@ Die FS25-LuaDoc zeigt für `.customImage#filename` die Dekodierung über `Networ
 
 ## Ablösung von «Optional Attribute»
 
-Der Advanced-Editor wählt eines der zwei Attribute und bietet Checkbox plus sofortige Aktionen **Add / Update Attribute** und **Delete Attribute**. Er kann `false` speichern, zeigt `false` und Abwesenheit aber gleich an. Die Detailansicht übernimmt alle sechs Felder und beide Boolean-Operationen mit sichtbaren Zuständen. Die neue explizite Speicheraktion ersetzt den impliziten Sofort-Commit aus den Knöpfen. Die unabhängige Scenegraph-Synchronisation des alten Editors bei bereits identischem XML ist ein eigener Fall und muss über den beschriebenen Abgleich weiter funktionieren.
+Seit [T93](ManualTestChecklist.md#t93--metadaten-an-zaun--und-reisfeldwurzeln) ersetzt die Detailansicht die [alte Bediengruppe][ui-old] und die [Sofortaktionen][docs-ui]. «Tools» bleibt unter «Advanced» verfügbar. «Save metadata» ändert keine Geometrie. Bei gleicher XML und abweichendem Scenegraph kann der Entwurf den Knoten ohne XML-Schreibvorgang abgleichen.
 
-Bei der Umsetzung zunächst `updateSelectedOptionalBooleanAttribute` und seine feldweise Transaktion als Referenz für Zielprüfung, XML-Commit und Scenegraph-Projektion verwenden. Vor Entfernung Aufrufer von `OPTIONAL_BOOLEAN_ATTRIBUTES`, `updateOptionalBooleanControls`, `getSelectedOptionalBooleanAttribute`, den Checkbox-Aliasen und dem Hauptskript-Handler per `rg` ermitteln. Auswahl-, Null- und Refresh-Aufrufe auf einen zentralen Detail-Refresh umstellen. **Tools** unter **Advanced** bleibt als Einstieg für seine bestehenden Funktionen verfügbar.
+### Verbindliche Architekturvorgaben
 
-Der Typ-Guard ist eine Freigabebedingung für die Ablösung. Der alte Editor lässt über einen lebenden Root mit ID möglicherweise Zaun-/RiceField-Einträge durch. In GE prüfen, ob dieser Pfad tatsächlich funktioniert und die Werte im Spiel ausgewertet werden. Bei belegter Nutzung die zwei Boolean-Felder auch für die betreffenden Haupteinträge im Detailformular gezielt freigeben oder den bisherigen Editor bis zur gleichwertigen Ersatzfunktion erhalten. Gates, Serien und Punkte bleiben Kindselektionen. Nach der Abnahme die vorhandene Benutzerdokumentation und die Testcheckliste zusammen aktualisieren. [Bisherige UI und Handler][ui-old] · [Bisheriger Arbeitsablauf][docs-ui]
+- Vor jeder neuen Hilfsfunktion bestehende Funktionen und Aufrufer prüfen. Gemeinsame Logik an einer Stelle pflegen. Objektspezifische Unterschiede wie die offiziellen Attribute echter Preplaced-Objekte innerhalb der gemeinsamen Funktionen berücksichtigen.
+- Feldnamen, Typen, XML-Pfade und Scenegraph-Attribute ausschliesslich in `MPTPlaceableMetadata.DEFINITIONS` definieren. Die bearbeitbaren Felder aus diesen Definitionen und einer zentralen Freigabe je Objekttyp und Feld ableiten.
+- Beide Ansichten und alle Speicheraktionen verwenden dieselbe Ziel- und Feldprüfung. `MPTUI.lua` übernimmt Darstellung und Eingaben. Fachliche Validierung, Freigaben und Speicherentscheidungen bleiben in den Fachmodulen.
+- «Save metadata», «Save Selected Changes» und «Save All Changes» ermitteln Metadatenänderungen gemeinsam über `MPTPlaceableDetail.prepare`. Der Speicherumfang darf sich unterscheiden. Auch einzelne Feldänderungen als `metadataFields` über `MPTXmlTransaction.saveChanges` schreiben und verifizieren. Keine separaten Schreib- oder Prüfpfade je Feld oder Objekttyp einführen.
+- Nach dem Speichern den Abgleich mit Scenegraph und Cache gemeinsam über `MPTPlaceableDetail.finish` koordinieren. Beide Ansichten über dieselbe Aktualisierungsfunktion versorgen.
 
 ## Prototyp und Regressionstests
 

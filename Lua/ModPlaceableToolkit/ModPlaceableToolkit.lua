@@ -1601,7 +1601,7 @@ function ModPlaceableToolkit:selectPlaceableFromUI(runtimeKey)
         if entry ~= nil and entry.isFence then
             status = "Fence preview selected: " .. tostring(runtimeKey)
         elseif entry ~= nil and entry.isRiceField then
-            status = "RiceField preview selected (read-only): " .. tostring(runtimeKey)
+            status = "RiceField selected (geometry read-only): " .. tostring(runtimeKey)
         end
         self:setUIStatus(status)
         return true
@@ -2091,7 +2091,6 @@ function ModPlaceableToolkit:clearSelectionFromScenegraph()
         self.ui.selectedFenceGateSegmentIndex = nil
         self.ui.selectedFenceSeriesRuntimeKey = nil
         self.ui.selectedFenceSeriesIndex = nil
-        self.ui:updateOptionalBooleanControls(nil, nil)
         if self.ui.refreshDetails then self.ui:refreshDetails() end
     end
 end
@@ -4680,14 +4679,17 @@ end
 
 function ModPlaceableToolkit:saveSelectedChangesFromUI()
     local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
-    if selectedNode ~= nil and selectedNode ~= 0
+    local entry = self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
+    local selectedRoot = entry and selectedNode and selectedNode == self.previewNodesByRuntimeKey[entry.runtimeKey]
+    local saveRootMetadata = selectedRoot and entry.isFence and
+        ((self.detailDrafts and self.detailDrafts[entry.uniqueId]) or MPTPlaceableDetail.sceneChanged(entry, selectedNode))
+    if selectedNode ~= nil and selectedNode ~= 0 and not saveRootMetadata
         and (M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint"))
             or M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePreview"))
             or M79Utils.toBool(getUserAttribute(selectedNode, "mptFenceGateControl"))
             or M79Utils.toBool(getUserAttribute(selectedNode, "mptFenceSeries"))) then
         return self:promptSaveSelectedFencePoints()
     end
-    local entry = self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
     if entry ~= nil and entry.hasHusbandryFence then
         local placeableSaveSelection = capturePlaceableRootSaveSelection(self, entry, selectedNode)
         local entryUniqueId = entry.uniqueId
@@ -4712,112 +4714,12 @@ function ModPlaceableToolkit:saveSelectedChangesFromUI()
             return true
         end
     end
-    if entry and selectedNode and selectedNode == self.previewNodesByRuntimeKey[entry.runtimeKey]
-        and not entry.isRiceField and not entry.isFence then
+    if selectedRoot then
         local ok, result = savePendingEntryChanges(self, entry, "Save selected changes failed: ")
         if ok then self:setUIStatus(result and "Selected placeable saved" or "No selected changes") end
         return ok
     end
     return self:syncSelectedFromUI()
-end
-
-function ModPlaceableToolkit:getSelectedPlaceableAttributeTarget()
-    local entry = self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
-    if entry == nil then
-        return nil, nil, "No placeable selected"
-    end
-    if string.isNilOrWhitespace(entry.uniqueId) then
-        return nil, nil, "Selected placeable has no uniqueId"
-    end
-    local node = entry.isPreplaced and entry.sceneNode or self.previewNodesByRuntimeKey[entry.runtimeKey]
-    if node == nil or node == 0 or not entityExists(node) then
-        return nil, nil, "Selected placeable is not loaded"
-    end
-    return entry, node, nil
-end
-
-function ModPlaceableToolkit:updateSelectedOptionalBooleanAttribute(field, present, value)
-    if field ~= "boughtWithFarmlandOverwrite" and field ~= "canBeDeletedOverwrite" then
-        return false, "Unsupported optional Boolean attribute: " .. tostring(field)
-    end
-    local entry, node, targetError = self:getSelectedPlaceableAttributeTarget()
-    if entry == nil then
-        self:setUIError(targetError)
-        return false, targetError
-    end
-
-    local values = MPTPlaceableMetadata.readEntryValues(entry)
-    if present then
-        values[field] = M79Utils.toBool(value)
-    else
-        values[field] = nil
-    end
-    values.uniqueId = entry.uniqueId
-
-    local xmlChanged = MPTPlaceableMetadata.fieldDiffersFromEntry(
-        entry,
-        field,
-        values[field]
-    )
-    local backupFilename = nil
-    if xmlChanged then
-        local saved, transaction = MPTXmlTransaction.saveChanges(self, self.settings.placeablesConfigFilename, {{
-            entry = entry,
-            node = node,
-            attrs = values,
-            existingOnly = true,
-            syncMetadata = true,
-            metadataOnly = true,
-            metadataField = field
-        }}, {}, {normalizeTransforms = false})
-        if not saved then
-            local message = field .. " update failed: " .. tostring(transaction)
-            self:setUIError(message)
-            return false, transaction
-        end
-        backupFilename = transaction.backupFilename
-    end
-
-    local userAttributeName = MPTPlaceableMetadata.getScenegraphUserAttributeName(
-        field,
-        entry.isPreplaced
-    )
-    if present then
-        setUserAttribute(node, userAttributeName, UserAttributeType.BOOLEAN, M79Utils.toBool(value))
-    elseif getUserAttribute(node, userAttributeName) ~= nil then
-        removeUserAttribute(node, userAttributeName)
-    end
-
-    if xmlChanged then
-        self:loadPlaceablesCache({suppressUIRefresh = true})
-        if self.ui ~= nil then
-            local refreshedEntry = self.placeablesByRuntimeKey[entry.runtimeKey]
-            self.ui:refreshEntry(refreshedEntry, refreshedEntry ~= nil and (refreshedEntry.isFence or refreshedEntry.hasHusbandryFence))
-            self.ui:updateOptionalBooleanControls(refreshedEntry, node)
-        end
-    elseif self.ui ~= nil then
-        self.ui:updateOptionalBooleanControls(entry, node)
-    end
-    if getNumSelected() == 1 and getSelection(0) == node and entityExists(node) then
-        self:queueScenegraphNodeSelection(node)
-    end
-
-    local action = present
-        and string.format("set to %s", tostring(M79Utils.toBool(value)))
-        or "removed"
-    local message = string.format(
-        "%s %s for %s%s",
-        field,
-        action,
-        tostring(entry.uniqueId),
-        xmlChanged and "; XML updated" or "; XML unchanged"
-    )
-    self:setUIStatus(message)
-    print("[MPT] " .. message)
-    if backupFilename ~= nil then
-        print("[MPT] XML backup created: " .. tostring(backupFilename))
-    end
-    return true, {xmlChanged = xmlChanged, backupFilename = backupFilename}
 end
 
 local function loadXmlAndImportI3dNode(toolkit, entry, placeableXmlAbs, modRoot)
@@ -5238,9 +5140,9 @@ function ModPlaceableToolkit:collectUnsavedPreviewChanges(runtimeKeyFilter)
         local runtimeKey = MPTPreviewManager.getPreviewAttribute(node, "runtimeKey")
         local auxiliary = M79Utils.toBool(getUserAttribute(node, "mptAuxiliaryPreview"))
         local entry = not auxiliary and not string.isNilOrWhitespace(runtimeKey) and self.placeablesByRuntimeKey[runtimeKey] or nil
-        if entry ~= nil and not entry.isFence and not entry.isRiceField then
-            local difference = MPTValidation.getTransformDifference(entry, node)
-            if difference ~= nil and difference.changed then
+        if entry ~= nil then
+            local difference = not entry.isFence and not entry.isRiceField and MPTValidation.getTransformDifference(entry, node)
+            if difference and difference.changed then
                 table.insert(changes.transforms, {entry = entry, node = node})
             end
             if MPTPlaceableDetail.sceneChanged(entry, node) then
@@ -5509,6 +5411,9 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
             if attrs == nil then return false, "Preplaced metadata could not be read" end
             attrs.uniqueId = placeableChange.entry.uniqueId
             placeableChange.metadataOnly = true
+        elseif placeableChange.entry.isFence or placeableChange.entry.isRiceField then
+            if placeableChange.transformChanged then return false, "Geometry roots cannot write placeable transforms" end
+            attrs = {uniqueId = placeableChange.entry.uniqueId}
         else
             local attrError
             attrs, attrError = buildTransformAttrsFromNode(placeableChange.node, placeableChange.entry)

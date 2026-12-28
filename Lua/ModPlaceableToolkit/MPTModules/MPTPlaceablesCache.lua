@@ -99,17 +99,7 @@ local function readEntry(xmlFile, key, index)
         })
     end
 
-    local metadata = {
-        boughtWithFarmlandOverwrite = xmlFile:getBool(key .. "#boughtWithFarmlandOverwrite"),
-        boughtWithFarmlandOverwriteExists = xmlFile:hasProperty(key .. "#boughtWithFarmlandOverwrite"),
-        canBeDeletedOverwrite = xmlFile:getBool(key .. "#canBeDeletedOverwrite"),
-        canBeDeletedOverwriteExists = xmlFile:hasProperty(key .. "#canBeDeletedOverwrite"),
-        farmId = xmlFile:getInt(key .. "#farmId"),
-        displayName = xmlFile:getString(key .. "#name"),
-        nameL10nKey = xmlFile:getString(key .. "#nameL10nKey"),
-        customImageFilename = xmlFile:getString(key .. ".customImage#filename"),
-        customImageElementExists = xmlFile:hasProperty(key .. ".customImage")
-    }
+    local metadata = MPTPlaceableMetadata.readXml(xmlFile, key)
     local entry = {
         index = index,
         key = key,

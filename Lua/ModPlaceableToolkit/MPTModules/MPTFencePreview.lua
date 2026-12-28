@@ -3449,6 +3449,7 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
         nameL10nKey = entry.nameL10nKey,
         customImageFilename = entry.customImageFilename
     })
+    if not options.auxiliary then MPTPlaceableMetadata.applyUserAttributes(wrapper, entry) end
     setUserAttribute(wrapper, "mptFencePreview", UserAttributeType.BOOLEAN, true)
     if options.auxiliary then setUserAttribute(wrapper, "mptAuxiliaryPreview", UserAttributeType.BOOLEAN, true) end
     if options.auxiliary and type(excludeFromSave) == "function" then excludeFromSave(wrapper, true) end
