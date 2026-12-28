@@ -473,3 +473,33 @@ GE 10.0.14 mit frischer Kopie der Testkarte, eigener Konfiguration, eigenen Back
 - [x] Zwei neue Karrieren auf der Lernkarte mit identischen Einstellungen speichern. Im ersten Lauf «Hof Süd» mit Zaun und Brunnen A, «West» mit Brunnen B, erneut «Hof Süd» mit Brunnen C und nach der Abschlussmarke Brunnen D verwenden. Im zweiten Lauf ausschliesslich die vier Gruppenkommentare entfernen.
 - [x] Die Karten-XML blieb in beiden Läufen jeweils bytegleich zum Start. Beide Spielstände enthielten die fünf IDs in gleicher Reihenfolge, übereinstimmende Objektpfade, Positionen und Rotationen sowie alle drei Zaunsegmente einschliesslich Tor. Die Spielstanddateien `placeables.xml` waren bytegleich (SHA-256 `20B0C4CF129E3FE3B0866ECF88B3A997D70C0182DB49AE2CA28A81193C80DE0E`). Die Kommentare blieben in der gruppierten Karten-XML. FS25 speicherte den Zaun in beiden Spielständen mit `farmId="0"` statt der vorgegebenen `1`.
 - [x] Beide Speichervorgänge im Spiel-Log bestätigt. Keine Fehler. Die Warnungen betrafen die entpackte Karte im Mehrspielerbetrieb und die Vegetationsdarstellung. Keine Korrektur am Gruppenleser oder Baum erforderlich.
+
+## T97 – Interner XML-Schreibweg für Gruppen
+
+**Teilabnahme am 28.12.2026 in GE 10.0.14 bestanden.** Die [Integrationsabnahme](#t97--integrationsabnahme) folgt unten.
+
+- [x] Nach einem GE-Neustart die [Kartenprobe](PlaceableGroupEditing.de.md#prüfung-mit-kartenkopien) auf isolierten Eingaben durchführen. Zwischenstände ausserhalb von GE byteweise vergleichen. Die Prüfsummen aller sechs Originaldateien stimmten nach dem Test mit den Ausgangskopien überein.
+- [x] Am selben Pfad den Inhalt ersetzen. GE lieferte bei gleichbleibendem zweiten Argument eine veraltete Prüfsumme. Mit einem frischen gemeinsamen Schlüssel je Vergleich wurden auch reine Einrückungsänderungen erkannt.
+- [x] Bei einer unter Windows schreibgeschützten Kopie der EU-Karten-XML meldete die Verifikation den fehlgeschlagenen Schreibversuch. Original und Backup blieben bytegleich. Der korrigierte Vergleich hinterliess keine zusätzlichen schreibgeschützten Prüfdateien.
+- [x] Die GE-Regression deckt unter anderem gleiche Gruppennamen, verschobene Grenzen, fehlende und doppelte IDs, ungültige Marken, Verlust von Leerraum, Fehler beim Backup und beim Kopieren sowie Änderungen nach dem Backup ab. Ein provozierter Verifikationsfehler stellte den geprüften Ausgangsstand wieder her. Ein fremder Stand blieb erhalten. Ein simulierter Fehler beim Wiederherstellen wurde gemeldet.
+- [x] Deutsch und Englisch jeweils 87 bestanden, 0 fehlgeschlagen, 0 übersprungen. Referenzprüfung und Übersetzungsvergleich mit 792 Schlüsseln bestanden.
+
+### T97 – Gruppeneditor mit Änderungsvorschau
+
+Teilabnahme am 28.12.2026 in GE 10.0.14 mit isolierter Kartenkopie, einem Zaun und vier Brunnen.
+
+- [x] Deutsch, zweite von zwei gleichnamigen Gruppen im Baum gewählt. «Umbenennen» war auf Abschnitt [003] voreingestellt. Nur dessen Mitglied war markiert. Nach dem Speichern waren die andere Marke und die Auswahl im Baum erhalten.
+- [x] Englisch, Datei ohne Marken. Mit gewähltem Objekt [002] bot der Dialog «Create» an. Für [002] bis [004] markierte die Vorschau drei von fünf Einträgen. «Cancel» liess SHA-256 und Backupanzahl unverändert. Ein offener Metadatenentwurf sperrte den Einstieg.
+- [x] Alle fünf Aktionen einschliesslich gleichnamiger und direkt benachbarter Gruppen mit fehlenden und doppelten IDs gegen die XML-Transaktion geprüft. Vorschau ohne Quelländerung, gespeicherte Zuordnung wie angezeigt und Ausgangsdatei nach Auflösung wiederhergestellt.
+- [x] Erster Lauf mit bestehenden Vorschauobjekten unvollständig, je 30 übersprungen und ein englischer Fehler beim Zaun-Metadatentest. Nach Neustart ohne bestehende Vorschau je Sprache 87 bestanden, 0 fehlgeschlagen, 0 übersprungen. Referenzprüfung mit 816 Übersetzungsschlüsseln bestanden.
+
+### T97 – Integrationsabnahme
+
+Am 28.12.2026 mit GE 10.0.14 und FS25 1.26.0.0 auf isolierten Kopien durchgeführt.
+
+- [x] Die GE-Tests für Import, Preplaced-Reparatur, ID-Ergänzung, Metadaten, Konvertierung, Löschen, Tor- und Segmentbearbeitung, Sammelspeicherung und Zaun-Merge verwenden markierte XML-Dateien. Neue Objekte aus der Preplaced-Reparatur und dem Zaunkatalog blieben hinter der Abschlussmarke. Erstes, letztes und einziges Mitglied gelöscht. Der leere Abschnitt blieb erhalten.
+- [x] Externe Umbenennung nach dem Backup sperrte das Schreiben. Eine absichtlich veränderte Marke im Schreibschritt löste die Rücksicherung aus. Zwei Preplaced-Knoten unter demselben Scenegraph-Elternknoten konnten nur gemeinsam in eine neue Gruppe aufgenommen werden.
+- [x] Zwei gleichnamige Zaunabschnitte. Ablehnen vor dem Backup geprüft. Der echte GE-Dialog zeigte Quelle [0] und Ziel [1]. Nach Zustimmung behielt der grössere Zaun den zweiten Abschnitt und die unbekannten Segmentdaten. Der erste Abschnitt blieb leer.
+- [x] Im geladenen GE einen Brunnen und einen Zaunpunkt einzeln bewegt. Beide Änderungen sperrten den Einstieg. Mit Filter «Zäune» zeigte der Baum nur ein Objekt, die Vorschau alle fünf. Beim Umbenennen waren Zaun und ausgefilterter Brunnen markiert. Eine externe Änderung sperrte das Speichern und der Entwurf blieb sichtbar. Nach bytegleicher Wiederherstellung und erneuter Prüfung blieben Filter, Auswahl und zugeklappte Gruppe erhalten.
+- [x] Die Lernkarte über alle fünf Gruppenaktionen im GE vorbereitet, einschliesslich zweier gleichnamiger Abschnitte. Im isolierten FS25-Profil drei neue Karrieren gespeichert. Beim ersten Gegenlauf entfernte das Hilfsskript zusätzlich die UTF-8-Kennung. Gegenlauf mit Kennung wiederholt und byteweise geprüft, dass nur die vier Kommentarzeilen fehlen. Die jeweilige Karten-XML blieb unverändert. Alle drei Spielstanddateien `placeables.xml` ergaben SHA-256 `20B0C4CF129E3FE3B0866ECF88B3A997D70C0182DB49AE2CA28A81193C80DE0E`. Fünf IDs, drei Zaunsegmente einschliesslich Tor, keine Fehler im Spiel-Log. Hinweis zur entpackten Karte im Mehrspielerbetrieb.
+- [x] Abschliessender GE-Neustart. Deutsch und Englisch jeweils 88 bestanden, 0 fehlgeschlagen, 0 übersprungen. Referenzprüfung mit 819 Übersetzungsschlüsseln bestanden.

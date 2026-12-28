@@ -58,6 +58,7 @@ function MPTPlaceableDeleter.execute(toolkit, plan)
 
     local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
         filename = plan.filename,
+        removedIndices = {plan.targetEntry.index},
         revalidate = function()
             return MPTXmlTransaction.openVerifiedXml(plan.filename, currentPlan.sourceSnapshot,
                 MPTLocalization.message("afterBackup"))

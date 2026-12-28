@@ -2,7 +2,7 @@
 -- Name: MPTUI
 -- Description: Main window and read-only list model for ModPlaceableToolkit
 -- Hide: yes
--- Version: 1.0.1
+-- Version: 1.0.2
 
 MPTUI = {}
 MPTUI.__index = MPTUI
@@ -124,28 +124,11 @@ function MPTUI:matchesFilter(entry)
     return entry.sourceType == "mod" and entry.modName == self.sourceFilter
 end
 
-local function sceneParent(entry)
-    if entry.isPreplaced and entry.sceneNode and entityExists(entry.sceneNode) then
-        local parent = getParent(entry.sceneNode)
-        if parent and parent ~= 0 then return parent end
-    end
-end
-
 local function resolveGroups(toolkit)
     local groups = toolkit.placeableGroups
     if not groups then return nil, toolkit.groupWarning end
-    -- Check all source rows, even when the current filter hides one sibling.
-    local parents = {}
-    for _, entry in ipairs(toolkit.placeablesCache) do
-        local parent = sceneParent(entry)
-        if parent then
-            local group = groups[entry.index] or false
-            if parents[parent] ~= nil and parents[parent] ~= group then
-                return nil, MPTLocalization.message("groupConflict")
-            end
-            parents[parent] = group
-        end
-    end
+    local ok, warning = MPTPlaceableGroups.checkParents(toolkit.placeablesCache, groups)
+    if not ok then return nil, warning end
     if toolkit.settings and toolkit.settings.showGroups then return groups end
 end
 
@@ -635,7 +618,7 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
             local group = self.groups and self.groups[entry.index]
             local section = appendGroup(self, group, root)
             local itemParent = section
-            local parentNode = sceneParent(entry)
+            local parentNode = MPTPlaceableGroups.sceneParent(entry)
             if parentNode then
                 local parentKey = tostring(parentNode)
                 itemParent = self.parentNodeItems[parentKey]
@@ -1438,6 +1421,7 @@ function MPTUI:buildWindow()
         owner:saveSettings()
     end)
     addButtonGroup(advancedTab, MPTLocalization.text("tools"), MPTUI.BUTTON_GROUP_COLORS.all, {
+        {label = MPTLocalization.text("editGroups"), callback = function() owner:editGroups() end},
         {label = MPTLocalization.text("dependencies"), callback = function() owner:CheckDependencies() end},
         {label = MPTLocalization.text("addIds"), callback = function() owner:promptAddMissingUniqueIds() end},
         {

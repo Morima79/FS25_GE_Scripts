@@ -2,7 +2,7 @@
 -- Name: MPTXmlTransaction
 -- Description: Shared snapshot, backup, rollback and verification workflow for placeables XML writes
 -- Hide: yes
--- Version: 1.0.1
+-- Version: 1.0.2
 
 MPTXmlTransaction = {}
 
@@ -567,39 +567,62 @@ function MPTXmlTransaction.execute(toolkit, spec)
         beforeState = preflightResult
     end
 
+    local boundaries
+    if not spec.editGroups then
+        local reason
+        boundaries, reason = MPTPlaceableGroups.boundaries(spec.filename)
+        if not boundaries then return false, reason end
+        if spec.confirmGroups and not spec.confirmGroups(boundaries.groups or {}) then
+            return false, MPTLocalization.message("groupMergeCancelled")
+        end
+    end
+
     local backupFilename, backupError = toolkit:createPlaceablesXmlBackup(spec.filename)
     if backupFilename == nil then
         return false, MPTLocalization.message("backupFailed", "reason", backupError)
     end
 
+    if boundaries and not MPTPlaceableGroups.matchesBoundaries(boundaries, spec.filename) then
+        return false, MPTLocalization.message("groupStale")
+    end
     local currentState = beforeState
     if spec.revalidate ~= nil then
-        local revalidateOk, revalidateResult = callStage(spec.revalidate, beforeState)
+        local revalidateOk, revalidateResult = callStage(spec.revalidate, beforeState, backupFilename)
         if not revalidateOk then
             return false, revalidateResult
         end
         currentState = revalidateResult
     end
 
-    local writeOk, writeResult = callStage(spec.write, currentState)
-    if not writeOk then
-        return MPTXmlTransaction.rollback(
-            backupFilename,
-            spec.filename,
-            MPTLocalization.message("writeFailed", "reason", writeResult)
-        )
+    -- A guarded writer may encounter an external replacement. Never
+    -- fall back to unconditional restore after guarded recovery fails.
+    local function recover(message)
+        if spec.recover then
+            local ok, reason = pcall(spec.recover, backupFilename, message)
+            if ok then return false, reason end
+            return false, MPTLocalization.message("rollbackFailed",
+                "message", message, "error", tostring(reason), "backup", backupFilename)
+        end
+        return MPTXmlTransaction.rollback(backupFilename, spec.filename, message)
     end
 
+    local writeOk, writeResult = callStage(spec.write, currentState)
+    if not writeOk then
+        return recover(MPTLocalization.message("writeFailed", "reason", writeResult))
+    end
+
+    if boundaries then
+        local removed = spec.removedIndices or {}
+        if not MPTPlaceableGroups.matchesBoundaries(boundaries, spec.filename, removed) then
+            return recover(MPTLocalization.message("groupMismatch"))
+        end
+    end
     local verificationResult = nil
     if spec.verify ~= nil then
         local verifyOk
         verifyOk, verificationResult = callStage(spec.verify, beforeState, currentState, writeResult)
         if not verifyOk then
-            return MPTXmlTransaction.rollback(
-                backupFilename,
-                spec.filename,
-                verificationResult
-            )
+            return recover(verificationResult)
         end
     end
 
@@ -1425,6 +1448,7 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
     fenceGroups = fenceGroups or {}
     options = options or {}
     local fencePlaceableMergePlan
+    local removedIndices = {}
     local function verifyChanges(xmlFile, afterBackup)
         local placeablesOk, placeablesError = MPTXmlTransaction.verifyPlaceableChanges(xmlFile, placeableChanges)
         if not placeablesOk then return false, placeablesError end
@@ -1453,6 +1477,7 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                 return false, MPTLocalization.message("mergeOtherChanges")
             end
         end
+        for _, merge in ipairs(plan.merges) do table.insert(removedIndices, merge.sourceIndex) end
         fencePlaceableMergePlan = plan
         return true
     end
@@ -1469,6 +1494,10 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
 
     return MPTXmlTransaction.execute(toolkit, {
         filename = filename,
+        removedIndices = removedIndices,
+        confirmGroups = function(groups)
+            return not fencePlaceableMergePlan or MPTGroupEditor.confirmMerges(groups, fencePlaceableMergePlan.merges)
+        end,
         preflight = function()
             return verifyCurrentXml("mptVerifyXmlTransactionBefore")
         end,

@@ -6,6 +6,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Added:** Edit XML groups under Advanced. Preview membership changes across all sources before creating, renaming, splitting, resizing or dissolving a section.
+- **Changed:** Map writes check group boundaries before and after saving. Merging fences across sections requires confirmation and shows which fence and group will remain. Group edits require a byte-for-byte XML round trip.
 - **Added:** Optional XML groups in the placeable tree. Repeated section names stay separate. Invalid boundaries or shared Scenegraph parents across sections keep the original tree and show a warning.
 - **Changed:** The Sources dropdown leaves more vertical space for the placeable tree. If the selected mod disappears on reload, the filter returns to All.
 - **Fixed:** Confirmation and selection dialogs use the same text scale as the main window. Save and discard buttons remain readable at 150% and 200%.
@@ -40,6 +42,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Added:** XML-Gruppen unter «Erweitert» erstellen, umbenennen, teilen, neu begrenzen oder auflösen. Die Änderungsvorschau zeigt die Zuordnungen aller Quellen.
+- **Changed:** Schreibvorgänge prüfen die Gruppengrenzen vor und nach dem Speichern. Beim Verbinden von Zäunen über Abschnittsgrenzen zeigt eine Rückfrage den verbleibenden Zaun und seine Gruppe. Gruppenänderungen erfordern eine bytegleich reproduzierbare XML-Datei.
 - **Added:** Optionale XML-Gruppen im Placeable-Baum. Gleichnamige Abschnitte bleiben getrennt. Bei ungültigen Grenzen oder gemeinsamen Scenegraph-Eltern über Abschnittsgrenzen hinweg bleibt die bisherige Ansicht mit Hinweis erhalten.
 - **Changed:** Das Dropdown für die Quellen lässt dem Objektbaum mehr Platz in der Höhe. Fehlt der ausgewählte Mod nach dem Neuladen, wechselt der Filter auf «Alle».
 - **Fixed:** Bestätigungs- und Auswahldialoge übernehmen die Textskalierung des Hauptfensters. Die Schaltflächen zum Speichern und Verwerfen bleiben bei 150 und 200 % lesbar.

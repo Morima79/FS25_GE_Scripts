@@ -6,6 +6,10 @@ Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen 
 
 ## Priorität 2 – Bedienung und Dokumentation
 
+### T97 – Placeable-Gruppen bearbeiten
+
+- [x] Am 28.12.2026 in GE 10.0.14 und FS25 1.26.0.0 abgeschlossen. [Gruppeneditor und Schreibwege](PlaceableGroupEditing.de.md) · [Abnahme](ManualTestChecklist.md#t97--integrationsabnahme) · [Isolierte GE-Probe](PlaceableGroupWriteProbe.lua)
+
 ### T96 – Placeable-Gruppierung
 
 **Lesepfad und optionale Baumansicht am 28.12.2026 abgenommen.** [Versuche, Format und Umsetzungsschritte](PlaceableGrouping.de.md) · [GE-Probe](PlaceableGroupingProbe.lua)
@@ -14,7 +18,7 @@ Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen 
 - [x] Lesepfad und Rückfall auf die bisherige Ansicht abgesichert. Laufzeit und Lua-Speicherdifferenz für 10 000 Einträge mit und ohne Gruppen gemessen.
 - [x] Gruppendarstellung, Quellenfilter, Scenegraph-Auswahl und Entwürfe in GE geprüft. Preplaced-Konflikt mit Testknoten abgedeckt. Je 86 Tests auf Deutsch und Englisch bestanden.
 - [x] [Abnahme in GE und FS25](ManualTestChecklist.md#t96--lesende-gruppendarstellung) mit echten Preplaced-Geschwistern, fünf externen XML-Wechseln und zwei Spielständen mit und ohne Gruppenmarken bestanden.
-- [ ] Erst nach nachgewiesenem Erhalt der Nutzdaten und fremden Kommentare, Konfliktprüfung und Wiederherstellung über die Bearbeitung von Gruppen entscheiden.
+Die [Bearbeitung aus T97](#t97--placeable-gruppen-bearbeiten) ist separat abgenommen.
 
 ### T95 – Mehrsprachigkeit des ModPlaceableToolkits
 

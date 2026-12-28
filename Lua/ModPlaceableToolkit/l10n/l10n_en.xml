@@ -99,8 +99,41 @@
         <e k="conflict" v="Draft conflict: target or XML changed"/>
         <e k="groupsInactive" v="Groups inactive"/>
         <e k="xmlGroups" v="XML groups"/>
+        <e k="editGroups" v="Edit groups"/>
+        <e k="groupPending" v="Wait for loading to finish and save or discard pending object, fence or metadata changes first."/>
+        <e k="groupEmpty" v="The XML file contains no placeables."/>
+        <e k="groupNameHint" v="Enter a group name."/>
+        <e k="groupNoChange" v="The section is unchanged."/>
+        <e k="groupSplitHint" v="To split, choose the second or a later member of the section."/>
+        <e k="groupRange" v="The first entry must be at or before the last."/>
+        <e k="groupOverlap" v="The range crosses a section boundary. Adjust adjacent groups first."/>
+        <e k="groupMergeTitle" v="Merge fences across groups"/>
+        <e k="groupMergeQuestion" v="Entry [%{source}d] (%{from}s) will be removed. Its segments move to [%{target}d] (%{to}s). This fence keeps its group assignment. Merge and save?" tag="format"/>
+        <e k="groupMergeCancelled" v="Merge cancelled. No changes saved."/>
+        <e k="groupFree" v="Ungrouped"/>
+        <e k="groupCreate" v="Create"/>
+        <e k="groupRename" v="Rename"/>
+        <e k="groupSplit" v="Split starting at entry"/>
+        <e k="groupResize" v="Adjust boundaries"/>
+        <e k="groupDissolve" v="Dissolve"/>
+        <e k="groupAction" v="Action"/>
+        <e k="groupSection" v="Section"/>
+        <e k="groupName" v="New name"/>
+        <e k="groupFirst" v="First entry"/>
+        <e k="groupLast" v="Last entry"/>
+        <e k="groupColumns" v="XML order (all sources)     ·     Object and ID     ·     Section before → after"/>
+        <e k="groupPreviewHint" v="Choose an action and enter the details, then preview the changes."/>
+        <e k="groupPreview" v="Preview changes"/>
+        <e k="groupChanges" v="Affected entries (%{count}d / %{total}d). Check rows marked with *. Avoid concurrent XML edits." tag="format"/>
+        <e k="groupSaved" v="Groups saved and verified."/>
+        <e k="groupReadOnly" v="GE cannot reproduce or check this XML file byte for byte. Groups remain read-only."/>
+        <e k="groupStale" v="The map or XML has changed. Reload before editing groups."/>
+        <e k="groupBadEdit" v="Invalid group marker, position or edit."/>
+        <e k="groupMismatch" v="XML verification of the group edit failed."/>
+        <e k="groupUnknown" v="Unknown file state. Check the file and backup before restoring."/>
+        <e k="groupParentMissing" v="Unknown Scenegraph parent for XML entry [%{index}d]." tag="format"/>
         <e k="invalidGroups" v="Invalid XML groups. Keeping the original tree."/>
-        <e k="groupConflict" v="A Scenegraph parent spans multiple XML sections. Keeping the original tree."/>
+        <e k="groupConflict" v="XML entries [%{first}d] and [%{second}d] share a Scenegraph parent and must stay together." tag="format"/>
         <e k="sources" v="Sources (%{count}d)" tag="format"/>
         <e k="objectCount" v="Placeables (%{visible}d / %{total}d)" tag="format"/>
         <e k="summary" v="Entries: %{total}d | Previews: %{previews}d | Errors: %{errors}d | Warnings: %{warnings}d" tag="format"/>

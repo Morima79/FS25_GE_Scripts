@@ -89,7 +89,18 @@ Enthält die Karten-XML markierte Abschnitte, erscheint neben **Quellen** die Op
 
 Ein einzeiliger Kommentar wie `<!-- g:Hof Süd -->` direkt unter `<placeables>` beginnt einen Abschnitt. Die nächste Marke beginnt einen neuen Abschnitt, auch bei gleichem Namen. Schliesse den letzten Abschnitt mit `<!-- g: -->` ab. Nachfolgende Objekte bleiben ausserhalb der Gruppen. [XML-Beispiel](../techSpec/PlaceableGrouping.de.md#format)
 
-Bei fehlendem Abschluss oder wenn ein gemeinsamer Scenegraph-Elternknoten auf mehrere Abschnitte verteilt wäre, erscheint **Gruppen inaktiv**. Die GE-Konsole nennt den Grund. Die bisherige Baumansicht bleibt verfügbar. Die Gruppen gehören zur Karten-XML. FS25 übernimmt die Gruppenkommentare beim Speichern nicht in die `placeables.xml` des Spielstands. Das Toolkit zeigt die Gruppen nur an. Es bietet keine Bearbeitung der Marken an.
+Bei fehlendem Abschluss oder wenn ein gemeinsamer Scenegraph-Elternknoten auf mehrere Abschnitte verteilt wäre, erscheint **Gruppen inaktiv**. Die GE-Konsole nennt den Grund. Die bisherige Baumansicht bleibt verfügbar. Die Gruppen gehören zur Karten-XML. FS25 übernimmt die Gruppenkommentare beim Speichern nicht in die `placeables.xml` des Spielstands.
+
+### Gruppen bearbeiten
+
+1. Speichere oder verwirf offene Objekt-, Zaun- und Metadatenänderungen. Wähle bei Bedarf eine Gruppe oder ein Objekt im Baum und öffne **Erweitert → Gruppen bearbeiten**. Das geht auch ohne vorhandene Gruppen und bei ausgeschalteter Gruppenansicht.
+2. Wähle eine Aktion. Zum **Erstellen** gib einen Namen und den ersten und letzten freien Eintrag an. Zum **Umbenennen** oder **Auflösen** wähle den Abschnitt anhand der XML-Indizes. Beim **Teilen** wird der gewählte Eintrag das erste Mitglied der neuen Gruppe. Beim **Verschieben der Grenzen** darfst Du keine andere Gruppe überdecken. Passe zuerst die Nachbargruppe an.
+3. Klicke auf **Änderungen prüfen**. Die Liste enthält alle Quellen in XML-Reihenfolge, auch ausgefilterte Objekte. Die Nummer vor einem Gruppennamen kennzeichnet deren Anfang. Ein Stern markiert Änderungen. Beim Auflösen bleiben die Objekte erhalten.
+4. Kontrolliere die Zuordnungen und wähle **Speichern** oder **Abbrechen**. Jede weitere Eingabe erfordert eine neue Prüfung. Nach dem Speichern aktualisiert sich der Baum. Schalte für die gruppierte Darstellung bei Bedarf **XML-Gruppen** ein.
+
+Neue Objekte werden hinter der Abschlussmarke angefügt. Löschst Du das letzte Mitglied einer Gruppe, bleiben die Marken als leerer Abschnitt erhalten. Verbindest Du Zäune aus verschiedenen Abschnitten, zeigt eine Rückfrage vor dem Speichern, welcher XML-Eintrag entfällt und welcher Zaun die Segmente übernimmt. Die Gruppenzuordnung des verbleibenden Zauns gilt weiter. «Nein» bricht den gesamten Speichervorgang ab.
+
+Vermeide gleichzeitige Bearbeitungen der Datei. Bei ungültigen Abschnittsgrenzen sind Schreibvorgänge auf der Karten-XML gesperrt. Prüfe die Marken und lade die korrigierte Datei neu. Kann GE sie nicht bytegleich wiedergeben, bleiben die Gruppen schreibgeschützt. Bei einem veralteten Entwurf die Vorschau mit dem aktuellen Stand vergleichen, abbrechen und die XML neu laden.
 
 ## Placeable-Baum
 
@@ -261,6 +272,7 @@ Zum Verkleinern ziehst du den Fensterrand nach innen. **Reset Window Size** ist 
 
 | Aktion | Funktion |
 |---|---|
+| **Edit groups** | [XML-Gruppen bearbeiten](#gruppen-bearbeiten) und Zuordnungen vor dem Speichern prüfen. |
 | **Update Dependencies** | Gleicht die benötigten Mod-Abhängigkeiten aus `placeables.xml` und der benachbarten `vehicles.xml` mit der `modDesc.xml` ab. |
 | **Add Missing Unique IDs** | Ergänzt nach Bestätigung fehlende `uniqueId`-Attribute und erstellt zuvor ein Backup. |
 | **Debug Draw: Off/On** | Schaltet die grafische Diagnose für geladene Placeables und Zäune in der 3D-Ansicht um. |

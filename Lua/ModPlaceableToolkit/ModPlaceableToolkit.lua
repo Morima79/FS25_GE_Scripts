@@ -97,6 +97,9 @@ end
 if not sourceToolkitFile("MPTModules/MPTPlaceableGroups.lua") then
     return
 end
+if not sourceToolkitFile("MPTModules/MPTGroupEditor.lua") then
+    return
+end
 if not sourceToolkitFile("MPTModules/MPTPlaceablesCache.lua") then
     return
 end
@@ -1149,6 +1152,15 @@ end
 local function needsPreviewSave(changes)
     return hasPreviewChanges(changes)
         or (changes.fenceTransformErrors ~= nil and #changes.fenceTransformErrors > 0)
+end
+
+function ModPlaceableToolkit:editGroups()
+    if self.previewLoadTask or self.detailPending or next(self.detailDrafts or {})
+        or needsPreviewSave(self:collectUnsavedPreviewChanges()) then
+        self:setUIError(MPTLocalization.text("groupPending"))
+        return
+    end
+    MPTGroupEditor.open(self)
 end
 
 function ModPlaceableToolkit:validateDataFromUI()

@@ -87,6 +87,25 @@ function MPTTest:run(name, callback)
     end
 end
 
+-- Mark disposable fixtures independently of the production group writer.
+local function markTestSections(path)
+    local id = loadXMLFile("mptMarkSections", path)
+    local xml = saveXMLFileToMemory(id)
+    delete(id)
+    local index = 0
+    xml = xml:gsub("    <placeable ", function()
+        index = index + 1
+        if index > 2 then return "    <placeable " end
+        return "    <!-- g:Yard -->\n    <placeable "
+    end)
+    assertTrue(index > 0, "No fixture entries to group")
+    local out = assert(io.open(path, "w"))
+    out:write((xml:gsub("</placeables>", "    <!-- g: -->\n</placeables>")))
+    out:close()
+    local layout = MPTPlaceableGroups.boundaries(path)
+    assertTrue(layout and #layout.markers == math.min(index, 2) + 1, "Missing fixture markers")
+end
+
 function MPTTest:testAppendPreplacedWithoutEntries(toolkit)
     local originalLoad = XMLFile.load
     local loadCalls = 0
@@ -1257,6 +1276,7 @@ function MPTTest:testPreplacedSynchronizationRepair(toolkit)
         xmlFile:setString("placeables.placeable(0)#filename", "$mapdir$/untouched.xml")
         xmlFile:save()
         xmlFile:delete()
+        markTestSections(filename)
 
         link(getRootNode(), node)
         setUserAttribute(node, "onCreate", UserAttributeType.CALLBACK, "Placeable.onCreate")
@@ -1442,6 +1462,7 @@ function MPTTest:testDetailBooleanOverrides(toolkitClass)
         xmlFile:setBool("placeables.placeable(1)#isPreplaced", true)
         xmlFile:save()
         xmlFile:delete()
+        markTestSections(filename)
 
         local dialogState = {
             offsetX = MPTDialog.offsetX,
@@ -1782,6 +1803,7 @@ function MPTTest:testAddMissingUniqueIds(toolkit)
         xmlFile:setString("placeables.placeable(1)#rotation", "10 11 12")
         xmlFile:save()
         xmlFile:delete()
+        markTestSections(filename)
 
         local cache, loaded = MPTPlaceablesCache.load(filename, {modExtractFolder = ""})
         assertTrue(loaded, "Could not load missing-ID test cache")
@@ -2303,6 +2325,7 @@ function MPTTest:testFencePlaceableMerging(toolkit)
         xmlFile:setString("placeables.placeable(2).customData#value", "unchanged")
         xmlFile:save()
         xmlFile:delete()
+        markTestSections(filename)
 
         toolkit.settings.placeablesConfigFilename = filename
         toolkit.settings.backupFolder = backupFolder
@@ -2311,7 +2334,20 @@ function MPTTest:testFencePlaceableMerging(toolkit)
                 {entry = targetEntry, auxiliary = false, points = {targetEntry.fenceControlPoints[2]}}
             }, {fencePlaceableMerges = mergePlans})
         end
-        local conflictSaved, conflictError = saveMerge({
+        local function tryMerge(owner, approve)
+            local original, asked = MPTDialog.showYesNo, false
+            MPTDialog.showYesNo = function(_, question, callback)
+                asked = question:find("Yard", 1, true) ~= nil
+                callback(approve)
+            end
+            local called, saved, result = pcall(saveMerge, owner)
+            MPTDialog.showYesNo = original
+            assertTrue(called and asked, "Missing cross-section confirmation: " .. tostring(saved))
+            return saved, result
+        end
+        local cancelled, reason = tryMerge({createPlaceablesXmlBackup = function() error("Unexpected backup") end}, false)
+        assertTrue(not cancelled and hasMessage(reason, "groupMergeCancelled"), "Cancelled merge wrote XML")
+        local conflictSaved, conflictError = tryMerge({
             createPlaceablesXmlBackup = function(_, path)
                 local backup, err = toolkit:createPlaceablesXmlBackup(path)
                 if backup == nil then return nil, err end
@@ -2322,10 +2358,10 @@ function MPTTest:testFencePlaceableMerging(toolkit)
                 MPTXmlTransaction.closeXml(external)
                 return backup
             end
-        })
+        }, true)
         assertTrue(not conflictSaved and hasMessage(conflictError, "beforeMergeChanged"),
             "Merge did not detect an external change to an unrelated entry")
-        local saved, transaction = saveMerge(toolkit)
+        local saved, transaction = tryMerge(toolkit, true)
         assertTrue(saved, "Fence-placeable XML merge failed: " .. tostring(transaction))
         assertTrue(transaction.writeResult ~= nil and #transaction.writeResult.fencePlaceableMerges == 1,
             "Fence-placeable XML merge result is missing")
@@ -2347,6 +2383,9 @@ function MPTTest:testFencePlaceableMerging(toolkit)
         assertEqual(verify:getString("placeables.placeable(1)#uniqueId"), "fenceMergeUnchanged", "Unrelated placeable changed identity")
         assertEqual(verify:getString("placeables.placeable(1).customData#value"), "external", "Unrelated placeable data changed")
         verify:delete()
+        local layout = MPTPlaceableGroups.boundaries(filename)
+        assertEqual(layout.groups[0].key, "Yard:2", "Merged fence lost target section")
+        assertEqual(layout.markers[1].before, 0, "Empty original section removed")
     end)
 
     toolkit.settings.placeablesConfigFilename = originalFilename
@@ -2466,6 +2505,7 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         xmlFile:setString(middleGateSegmentKey .. ".newFence.segment(4)#end", "30.000 0.000 0.000")
         xmlFile:save()
         xmlFile:delete()
+        markTestSections(filename)
 
         toolkit.settings.placeablesConfigFilename = filename
         toolkit.settings.backupFolder = backupFolder
@@ -3365,6 +3405,7 @@ function MPTTest:testFenceGateInsertion(toolkit)
     fixture:setString("placeables.placeable(1).customData#value", "unchanged")
     fixture:save()
     fixture:delete()
+    markTestSections(filename)
 
     toolkit.settings.placeablesConfigFilename = filename
     toolkit.settings.backupFolder = backupFolder
@@ -4364,6 +4405,7 @@ function MPTTest:testAtomicXmlTransaction(toolkit)
         xmlFile:setString(preplacedKey .. ".customImage#filename", "$mapdir$/textures/old.dds")
         xmlFile:save()
         xmlFile:delete()
+        markTestSections(filename)
 
         toolkit.settings.placeablesConfigFilename = filename
         toolkit.settings.backupFolder = backupFolder
@@ -4507,6 +4549,7 @@ function MPTTest:testPlaceableConversionTransaction(toolkit)
         fixture:setString("placeables.placeable(1).configuration(0)#id", "color")
         fixture:save()
         fixture:delete()
+        markTestSections(filename)
         toolkit.settings.backupFolder = backupFolder
         local beforeState, beforeError = MPTXmlTransaction.readPlaceablesState(filename, "mptConversionBefore")
         assertTrue(beforeState ~= nil, beforeError)
@@ -5533,6 +5576,253 @@ function MPTTest:testDynamicallyLoadedPartPreview()
     end
 end
 
+local function testPlaceableGroupWrites()
+    local dir = getAppDataPath() .. "mpt_group_write_" .. getDate("%Y%m%d_%H%M%S") .. "_" .. math.random(1000, 9999)
+    assertTrue(not folderExists(dir), "Group fixture folder in use")
+    createFolder(dir)
+    local file = dir .. "/placeables.xml"
+    local owner = {
+        settings = {placeablesConfigFilename = file, backupFolder = dir},
+        getBackupFolder = ModPlaceableToolkit.getBackupFolder,
+        createPlaceablesXmlBackup = ModPlaceableToolkit.createPlaceablesXmlBackup
+    }
+    local function write(text)
+        local out = assert(io.open(file, "w"))
+        out:write(text)
+        out:close()
+    end
+    local function read()
+        local id = assert(loadXMLFile("mptGroupResult", file))
+        local xml = saveXMLFileToMemory(id)
+        delete(id)
+        return xml
+    end
+    local function begin()
+        local draft, err = MPTPlaceableGroups.beginEdit(owner)
+        assertTrue(draft ~= nil, tostring(err))
+        return draft
+    end
+    local function save(draft, edits)
+        local saved, result = draft:save(edits)
+        assertTrue(saved, tostring(result))
+        return result
+    end
+    local nativeCopy = copyFile
+    local ok, err = pcall(function()
+        local id = loadXMLFileFromMemory("mptGroupSource", [[<placeables extra="1">
+            <placeable uniqueId="same"><vendor x="3">A &amp; B</vendor><!-- g:nested --></placeable>
+            <!-- foreign --><placeable uniqueId="same"/><placeable/>
+        </placeables>]])
+        local original = saveXMLFileToMemory(id)
+        delete(id)
+        write(original)
+        owner.placeablesCache = MPTXmlTransaction.readPlaceablesState(file, "mptBefore").entries
+        local draft = begin()
+        local create = {{before = 0, name = "Hof Süd"}, {before = 3, name = ""}}
+        local function reject(edits, code)
+            local saved, reason = draft:save(edits)
+            assertTrue(not saved and hasMessage(reason, code), tostring(reason))
+        end
+        reject({{before = 0, name = "A--B"}}, "groupBadEdit")
+        reject({{before = 0, name = "A"}}, "invalidGroups")
+        reject({{before = 4, name = "B"}}, "groupBadEdit")
+        save(draft, create)
+        reject(create, "groupStale")
+        assertTrue(save(begin(), {{marker = 1, name = "Hof Süd"}}).unchanged, "No-op wrote a backup")
+        save(begin(), {{before = 1, name = "Hof Süd"}})
+        assertTrue(owner.placeableGroups[0] ~= owner.placeableGroups[1], "Equal names merged")
+        save(begin(), {{marker = 2, before = 2, name = "West"}})
+        assertEqual(owner.placeableGroups[2].name, "West")
+        assertEqual(owner.placeableGroups[1].name, "Hof Süd")
+        save(begin(), {{marker = 1, remove = true}, {marker = 2, remove = true}, {marker = 3, remove = true}})
+        assertEqual(read(), original, "Foreign data changed after removing markers")
+
+        -- Exercise the dialog planner against the same snapshot and XML patch as Save.
+        local function apply(action, ordinal, first, last, name)
+            local before = read()
+            local snapshot = begin()
+            local result, reason = MPTGroupEditor.preview(snapshot, action, ordinal, first, last, name)
+            assertTrue(result ~= nil, tostring(reason))
+            assertEqual(read(), before, "Preview modified the source")
+            save(snapshot, result.edits)
+            for index = 0, snapshot.count - 1 do
+                local expected = result.groups[index]
+                local actual = owner.placeableGroups and owner.placeableGroups[index]
+                assertEqual(actual and actual.key, expected and expected.key, "Saved membership differs from preview")
+            end
+        end
+        local function blocked(action, ordinal, first, last, name)
+            local result, reason = MPTGroupEditor.preview(begin(), action, ordinal, first, last, name)
+            assertTrue(not result and reason ~= nil, "Unsafe preview accepted")
+        end
+        blocked("create", 0, 0, 1, "   ")
+        blocked("create", 0, 0, 1, "A--B")
+        blocked("create", 0, 2, 1, "A")
+        apply("create", 0, 0, 2, "  A  ")
+        assertEqual(owner.placeableGroups[0].name, "A")
+        blocked("split", 1, 0, 2, "B")
+        apply("split", 1, 1, 2, "A")
+        blocked("rename", 2, 1, 2, "A")
+        blocked("resize", 2, 0, 2)
+        blocked("create", 0, 0, 1, "C")
+        apply("rename", 2, 1, 2, "B")
+        assertEqual(owner.placeableGroups[0].name, "A")
+        apply("resize", 2, 2, 2)
+        assertTrue(not owner.placeableGroups[1], "Previous group absorbed a removed member")
+        apply("resize", 1, 0, 1)
+        apply("dissolve", 2)
+        assertTrue(not owner.placeableGroups[2], "Dissolved member moved to previous group")
+        apply("resize", 1, 1, 1)
+        apply("create", 0, 0, 0, "West")
+        assertEqual(owner.placeableGroups[1].name, "A")
+        apply("dissolve", 1)
+        apply("dissolve", 1)
+        assertEqual(read(), original, "Group editor changed unrelated XML")
+
+        -- A pure indentation change disappears during GE parsing. It must
+        -- still invalidate the draft, even with a cached hash for this path.
+        getFileMD5(file, "")
+        write((original:gsub("    <placeable", "        <placeable", 1)))
+        reject(create, "groupStale")
+        write(original)
+        local outside = original:gsub("foreign", "outside")
+        local backup = ModPlaceableToolkit.createPlaceablesXmlBackup
+        owner.createPlaceablesXmlBackup = function() return nil, "test" end
+        reject(create, "backupFailed")
+        owner.createPlaceablesXmlBackup = function(self, path)
+            local result = backup(self, path)
+            write(outside)
+            return result
+        end
+        reject(create, "groupStale")
+        assertEqual(read(), outside, "Revalidation overwrote an external comment")
+        owner.createPlaceablesXmlBackup = backup
+        write(original)
+
+        -- Intercept only the final copy to the disposable target.
+        local function fail(mode, code)
+            local attempts = 0
+            copyFile = function(src, dst, overwrite)
+                if dst ~= file then return nativeCopy(src, dst, overwrite) end
+                attempts = attempts + 1
+                if attempts == 1 then
+                    if mode == "blocked" then return false end
+                    if mode == "external" then write(outside) return true end
+                    nativeCopy(src, dst, overwrite)
+                    if mode == "verify" then
+                        owner.placeablesCache[1].index = 99
+                        return true
+                    end
+                    return false
+                end
+                if mode == "restoreFailed" then return false end
+                return nativeCopy(src, dst, overwrite)
+            end
+            reject(create, code)
+            owner.placeablesCache[1].index = 0
+            copyFile = nativeCopy
+            return attempts
+        end
+        assertEqual(fail("blocked", "writeFailed"), 1)
+        assertEqual(read(), original)
+        assertEqual(fail("external", "rollbackFailed"), 1)
+        assertEqual(read(), outside, "Rollback overwrote a third-party file")
+        write(original)
+        assertEqual(fail("verify", "originalRestored"), 2)
+        assertEqual(read(), original)
+        assertEqual(fail("rollback", "originalRestored"), 2)
+        assertEqual(read(), original)
+        assertEqual(fail("restoreFailed", "rollbackFailed"), 2)
+        write('<placeables><placeable><vendor xml:space="preserve">   </vendor></placeable></placeables>')
+        local unsafe, why = MPTPlaceableGroups.beginEdit(owner)
+        assertTrue(not unsafe and hasMessage(why, "groupReadOnly"), "Lossy serialization permitted")
+    end)
+    copyFile = nativeCopy
+    local removed, cleanupError = deleteTestFolder(dir)
+    assertTrue(removed, cleanupError)
+    if not ok then error(err, 0) end
+end
+
+local function testGroupedWriters()
+    if MPTPreviewManager.getTemporaryRoot() ~= nil then return skip("Preserving existing previews") end
+    local design = "data/placeables/brandless/fences/EU/fence02/fence02.xml"
+    if not fileExists(gamePath .. design) then return skip("Base-game fence fixture is unavailable") end
+    local dir = getAppDataPath() .. "mpt_group_paths_" .. getDate("%Y%m%d_%H%M%S") .. "_" .. math.random(1000, 9999)
+    assertTrue(not folderExists(dir), "Group fixture folder in use")
+    createFolder(dir)
+    local path = dir .. "/placeables.xml"
+    local parent = createTransformGroup("MPT_GroupSiblings")
+    link(getRootNode(), parent)
+    local ok, err = pcall(function()
+        local owner = ModPlaceableToolkit.newHeadless()
+        owner.settings.placeablesConfigFilename, owner.settings.backupFolder = path, dir
+        owner.CheckDependencies = function() return {} end
+        local xml = XMLFile.create("mptGroupSiblings", path, "placeables")
+        for i = 0, 1 do
+            xml:setBool(string.format("placeables.placeable(%d)#isPreplaced", i), true)
+        end
+        xml:save()
+        xml:delete()
+        owner.placeablesCache = MPTXmlTransaction.readPlaceablesState(path, "mptGroupPair").entries
+        for _, entry in ipairs(owner.placeablesCache) do
+            entry.sceneNode = createTransformGroup("MPT_Sibling")
+            link(parent, entry.sceneNode)
+        end
+        local draft, problem = MPTPlaceableGroups.beginEdit(owner)
+        assertTrue(draft ~= nil, tostring(problem))
+        local partial, conflict = MPTGroupEditor.preview(draft, "create", 0, 0, 0, "Pair")
+        assertTrue(not partial and hasMessage(conflict, "groupConflict"), "Split sibling preview allowed")
+        local both = MPTGroupEditor.preview(draft, "create", 0, 0, 1, "Pair")
+        assertTrue(both ~= nil, "Whole sibling group rejected")
+
+        local function write(name)
+            local out = assert(io.open(path, "w"))
+            out:write('<placeables><!-- g:' .. name .. ' --><placeable uniqueId="first"/><placeable uniqueId="middle"/>'
+                .. '<placeable uniqueId="last"/><!-- g: --></placeables>')
+            out:close()
+        end
+        write("A")
+        local backup = owner.createPlaceablesXmlBackup
+        owner.createPlaceablesXmlBackup = function(self, filename)
+            local result = backup(self, filename)
+            write("B")
+            return result
+        end
+        local stale, reason = MPTXmlTransaction.appendPreplacedEntries(owner, path, {"blocked"})
+        assertTrue(not stale and hasMessage(reason, "groupStale"), "External marker edit ignored")
+        owner.createPlaceablesXmlBackup = backup
+        local saved, failure = MPTXmlTransaction.execute(owner, {
+            filename = path,
+            write = function() write("C") return true end
+        })
+        assertTrue(not saved and hasMessage(failure, "originalRestored"), "Unexpected marker change was accepted")
+        for _, uid in ipairs({"first", "last", "middle"}) do
+            local plan = MPTPlaceableDeleter.analyze(path, uid)
+            local deleted, result = MPTPlaceableDeleter.execute(owner, plan)
+            assertTrue(deleted, tostring(result))
+            local layout = MPTPlaceableGroups.boundaries(path)
+            assertEqual(layout.markers[1].name, "B", "Group name lost")
+            assertEqual(layout.markers[2].before, plan.sourceCount - 1, "Stop did not follow deletion")
+        end
+        local added, detail = MPTXmlTransaction.appendPreplacedEntries(owner, path, {"preplacedTest"})
+        assertTrue(added, tostring(detail))
+        assertTrue(owner:loadPlaceablesCache(), "Creator cache unavailable")
+        local created, result = MPTPlaceableCreator.addFenceFromCatalog(owner, {
+            resolvedFilename = gamePath .. design, placeableFilename = "$" .. design, sourceType = "basegame"
+        })
+        assertTrue(created, tostring(result))
+        local layout = MPTPlaceableGroups.boundaries(path)
+        assertTrue(#owner.placeablesCache == 2 and #layout.markers == 2 and not layout.groups,
+            "Appended objects entered the empty group")
+    end)
+    clearSelection()
+    MPTPreviewManager.clearTemporaryRoot()
+    delete(parent)
+    local removed, cleanupError = deleteTestFolder(dir)
+    assertTrue(removed, cleanupError)
+    if not ok then error(err, 0) end
+end
+
 local function testPlaceableGroups()
     local function read(body, count)
         local id = loadXMLFileFromMemory("mptGroupTest", "<placeables>" .. body .. "</placeables>")
@@ -6500,6 +6790,7 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
         target:setString("placeables.placeable(1)#filename", "$mapdir$/mapOnly.xml")
         target:save()
         target:delete()
+        markTestSections(targetFilename)
 
         local source = XMLFile.create("mptSavegameImportSourceTest", sourceFilename, "placeables")
         assertTrue(source ~= nil, "Could not create savegame source XML")
@@ -6632,6 +6923,7 @@ function MPTTest:testSelectedPlaceableDeletion(toolkit)
         xmlFile:setString("placeables.placeable(2).newFence.segment(0)#id", "KEEP_SEGMENT")
         xmlFile:save()
         xmlFile:delete()
+        markTestSections(filename)
 
         local plan, planError = MPTPlaceableDeleter.analyze(filename, "mptDeleteTarget")
         assertTrue(plan ~= nil, "Placeable deletion analysis failed: " .. tostring(planError))
@@ -9090,6 +9382,8 @@ function MPTTest:start()
         return self:testAuxiliarySceneNodesAreHidden()
     end)
     self:run("XML group boundaries and malformed markers", testPlaceableGroups)
+    self:run("Group boundaries survive deletion, repair, creation and rollback", testGroupedWriters)
+    self:run("Lossless XML group edits, stale files and rollback", testPlaceableGroupWrites)
     self:run("Phase 4 UI model, filters and status", function()
         return self:testPhase4UIModel(toolkit)
     end)

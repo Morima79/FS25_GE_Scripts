@@ -13,6 +13,7 @@ At startup the toolkit uses the editor language for controls, dialogs, catalog l
 ## Features
 
 - Enable **XML groups** beside Sources to fold marked sections of `placeables.xml` in the tree. The toolkit remembers the setting per map.
+- Use **Advanced → Edit groups** to create, rename, split, resize or dissolve sections. Preview assignments across all sources in XML order before saving.
 - Load and position base-game, map and mod placeables as temporary previews.
 - Add mod placeables and create referenced or imported preplaced objects.
 - Import eligible placeables from a savegame.

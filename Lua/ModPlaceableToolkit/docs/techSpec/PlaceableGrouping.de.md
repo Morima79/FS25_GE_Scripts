@@ -1,6 +1,6 @@
 # T96 – Placeables im Objektbaum gruppieren
 
-**Stand 28.12.2026 · Lesepfad und Baum in GE 10.0.14 umgesetzt und geprüft.** Die Anzeige ist pro Karte optional. Die lesende Darstellung ist in GE und FS25 abgenommen. Die Entscheidung über einen Gruppeneditor steht aus.
+**Stand 28.12.2026 · Lesepfad und Baum in GE 10.0.14 umgesetzt und geprüft.** Die Anzeige ist pro Karte optional. Die lesende Darstellung ist in GE und FS25 abgenommen. Der [Gruppeneditor aus T97](PlaceableGroupEditing.de.md) ist separat abgenommen.
 
 ## Ziel und Grenzen
 
@@ -21,7 +21,7 @@ Der Versuch lief auf isolierten Dateien. Die Ausgangsdatei enthielt vier Placeab
 | Neues Element `e` anhängen | Ohne Abschluss folgte es auf die noch aktive Gruppe von `d`. Eine vor dem Anhängen gesetzte Abschlussmarke trennte es ab. | Offene Gruppen am Dateiende sind für das Anhängen unsicher. |
 | Erstes oder einziges Mitglied löschen | Nach Entfernen von `b` blieb `c` in der Gruppe. Nach Entfernen von `d` blieb deren Marke stehen. | Leere Abschnitte müssen ohne automatische Bereinigung lesbar sein. |
 | Nur den Namen «Hof Süd» in «Hof West» ändern | `MPTXmlTransaction.readPlaceablesState` lieferte denselben Snapshot. `openVerifiedXml` akzeptierte die umbenannte Datei. | Vor Gruppenänderungen den Kommentarzustand separat mitprüfen. |
-| Marke vor `c` in einer Kopie der GE-Ausgabe einfügen | Die Teilung gelang. Der bisherige Element-Snapshot blieb gleich. Teilung, leere Gruppe und Anhängen nach Abschluss überstanden jeweils das Schreiben in eine neue Testdatei, Laden, Speichern und Wiederladen. | Ein gesondert geprüfter Schreibweg ist denkbar. Eine produktive Transaktion für Gruppen und deren Prüfung in FS25 stehen aus. |
+| Marke vor `c` in einer Kopie der GE-Ausgabe einfügen | Die Teilung gelang. Der bisherige Element-Snapshot blieb gleich. Teilung, leere Gruppe und Anhängen nach Abschluss überstanden jeweils das Schreiben in eine neue Testdatei, Laden, Speichern und Wiederladen. | Ein gesondert geprüfter Schreibweg ist denkbar. T97 dokumentiert den anschliessend implementierten Schreibweg und die FS25-Gegenprobe. |
 
 ### Reproduzierbare Probe
 
@@ -67,7 +67,9 @@ Bei 10 000 synthetischen Einträgen kostete der Leser einschliesslich Serialisie
 
 ### 3. Schreibfreigabe separat entscheiden
 
-Vor Erstellen, Umbenennen, Löschen oder Verschieben einer Gruppe müssen folgende Nachweise vorliegen.
+Die [Machbarkeitsprüfung für T97](PlaceableGroupEditing.de.md) dokumentiert die Schreibversuche und die Grenzen der GE-Serialisierung.
+
+Die folgenden Anforderungen aus T96 wurden in der [Integrationsprüfung von T97](PlaceableGroupEditing.de.md#integrationsprüfung) überprüft.
 
 - Nur die beabsichtigten Markierungen ändern. Reihenfolge, fremde Kommentare, unbekannte Attribute, Unterelemente und Nutzdaten erhalten. XML-Indizes und technische Identitäten bleiben stabil. Die Zuordnung räumlich getrennter Einträge zu einer gemeinsamen Gruppe ist mit dem Abschnittsmodell nicht vorgesehen.
 - In `MPTXmlTransaction.execute` die vorhandenen Schritte für Backup, erneute Prüfung, Schreiben, Verifikation und Wiederherstellung weiterverwenden. Den bisherigen Elementvergleich um einen unabhängigen Vergleich von Kommentarinhalt und Position ergänzen. Bei externer Umbenennung oder Verschiebung vor dem Schreiben abbrechen. Einen Verifikationsfehler mit Wiederherstellung nachstellen.
