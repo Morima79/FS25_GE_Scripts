@@ -109,6 +109,7 @@ function MPTTest:testLegacyPendingSaveHookRemoved(toolkit)
 end
 
 function MPTTest:testUIErrorReporting(toolkit)
+    local suffix = toolkit.detailMapChanged and " | Save map in GE" or ""
     local originalUI = toolkit.ui
     local originalStatus = toolkit.lastUIStatus
     local originalErrorPrinter = toolkit.uiErrorPrinter
@@ -128,14 +129,14 @@ function MPTTest:testUIErrorReporting(toolkit)
 
     local ok, err = pcall(function()
         toolkit:setUIError("Synthetic action failure")
-        assertEqual(toolkit.lastUIStatus, "Synthetic action failure", "UI error did not update lastUIStatus")
-        assertEqual(displayedMessage, "Synthetic action failure", "UI error did not update the status label")
+        assertEqual(toolkit.lastUIStatus, "Synthetic action failure" .. suffix, "UI error did not update lastUIStatus")
+        assertEqual(displayedMessage, "Synthetic action failure" .. suffix, "UI error did not update the status label")
         assertEqual(printedMessage, "[MPT] Synthetic action failure", "UI error did not use printError")
 
         printedMessage = nil
         displayedMessage = nil
         assertTrue(not toolkit:selectScenegraphNodeFromUI(nil), "Invalid Scenegraph selection was accepted")
-        assertEqual(displayedMessage, "Scenegraph selection failed: node is not available", "Scenegraph selection error did not update the status label")
+        assertEqual(displayedMessage, "Scenegraph selection failed: node is not available" .. suffix, "Scenegraph selection error did not update the status label")
         assertEqual(printedMessage, "[MPT] Scenegraph selection failed: node is not available", "Scenegraph selection error did not use printError")
     end)
 
