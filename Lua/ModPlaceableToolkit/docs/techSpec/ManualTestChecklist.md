@@ -528,3 +528,10 @@ Am 28.12.2026 mit GE 10.0.14 und FS25 1.26.0.0 auf isolierten Kopien durchgefüh
 - Eine abweichende Cache-ID sperrte den Dialog. Ungültige Marken und nicht reproduzierbare XML blieben schreibgeschützt. Nach der gemischten Verschiebung den ersten Brunnen am neuen Index 0 von X = 15 auf 17 versetzt. Nur dieser Eintrag änderte seine Lage.
 - Nach Neustart je Sprache 90 GE-Tests bestanden, keine Fehler oder übersprungenen Tests. Ergänzt wurden ein fehlender Elternbezug und ein Kommentar zwischen Preplaced-Geschwistern. Referenzprüfung mit 837 Schlüsseln bestanden.
 - FS25 1.26.0.0 im isolierten Profil mit zwei neuen Karrieren. Jeweils gespeichert, neu geladen und erneut gespeichert. [Objektvergleich und Torprüfung](PlaceableReordering.de.md#abschlussprüfung) bestanden.
+
+## T99 – Benutzerkommentare bearbeiten
+
+- [ ] [Entwurf](PlaceableCommentEditing.de.md) auf isolierter Karte in Deutsch und Englisch prüfen. Vor und nach einer Zeile sowie in leeren Abschnitten einfügen. Den zweiten von zwei identischen Kommentaren bearbeiten, verschieben, löschen und wiederherstellen.
+- [ ] Mehrzeilige Eingaben, Umlaute, Leerraum und Sonderzeichen erneut einlesen. Leere Eingaben, reservierte Marken, doppelte Bindestriche, abschliessenden Bindestrich und ungültige XML-Zeichen ohne Schreibzugriff zurückweisen.
+- [ ] Löschen ablehnen, abbrechen, zurücksetzen und Änderungen umkehren. Kein Backup bei unverändertem Ergebnis. Bei kombiniertem Entwurf genau ein Backup prüfen. Fremdänderung und Schreibfehler simulieren.
+- [ ] Nach GE-Neustart den vollständigen Text und alle unberührten XML-Bereiche vergleichen. Im isolierten FS25-Profil Karte laden, speichern und erneut laden. Objektbestand, Karten-XML und Log prüfen.

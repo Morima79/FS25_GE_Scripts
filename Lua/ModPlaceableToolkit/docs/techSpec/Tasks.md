@@ -10,6 +10,13 @@ Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen 
 
 - [x] Am 28.12.2026 in GE 10.0.14 und FS25 1.26.0.0 abgeschlossen. [Sortiermodell und Schreibweg](PlaceableReordering.de.md) · [Gruppendialog](../user/UserInterface.md#placeables-und-kommentare-umsortieren) · [Abnahme](ManualTestChecklist.md#t98--reihenfolge-und-gruppenwechsel)
 
+### T99 – Benutzerkommentare bearbeiten
+
+- [x] [Bearbeitung im Gruppendialog planen](PlaceableCommentEditing.de.md). T98 liefert die gemeinsame Grundlage.
+- [ ] Eingaben validieren und verlustfreie Speicherung in GE prüfen.
+- [ ] Erstellen, Bearbeiten und Löschen in den Entwurf und die gesicherte Transaktion von T98 integrieren.
+- [ ] [Abnahme für Kommentaränderungen](ManualTestChecklist.md#t99--benutzerkommentare-bearbeiten) durchführen.
+
 ### T97 – Placeable-Gruppen bearbeiten
 
 - [x] Am 28.12.2026 in GE 10.0.14 und FS25 1.26.0.0 abgeschlossen. [Gruppeneditor und Schreibwege](PlaceableGroupEditing.de.md) · [Abnahme](ManualTestChecklist.md#t97--integrationsabnahme) · [Isolierte GE-Probe](PlaceableGroupWriteProbe.lua)
