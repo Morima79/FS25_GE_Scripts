@@ -58,7 +58,7 @@
         <e k="resetSize" v="Reset Window Size"/>
         <e k="mapXml" v="Map placeables XML"/>
         <e k="browseXml" v="Browse XML"/>
-        <e k="modFolder" v="Extracted Mod Folder"/>
+        <e k="modFolder" v="Mods Folder"/>
         <e k="selectFolder" v="Select Mod Folder"/>
         <e k="backup" v="Backup folder"/>
         <e k="chooseBackup" v="Backup Folder"/>
@@ -208,14 +208,14 @@
         <e k="confirmSaveXml" v="Save %{objects}d changed placeable transform(s), %{metadata}d changed metadata set(s) and %{points}d changed fence point(s) to placeables.xml?" tag="format"/>
         <e k="saveBeforeClose" v="Save changes before closing?"/>
         <e k="sizeReset" v="Window size reset; reopen the toolkit to apply the default size"/>
-        <e k="folderExample" v="Mod folder example: %{path}s" tag="format"/>
+        <e k="folderExample" v="Expected mod: %{path}s/ or %{path}s.zip" tag="format"/>
         <e k="saveMapHint" v="%{status}s | Save map in GE" tag="format"/>
         <e k="catalogLoaded" v="Catalog loaded"/>
         <e k="taskFailed" v="%{title}s failed: %{reason}s" tag="format"/>
         <e k="loadingFences" v="Loading Fence Catalog"/>
-        <e k="scanFences" v="Scanning Basegame, map and extracted-mod fences..."/>
-        <e k="noFences" v="No Basegame, map or extracted-mod fences were found; verify the map sources or configure the Extracted Mods Folder"/>
-        <e k="chooseFence" v="Select a fence. The list includes Basegame, map and extracted-mod fences."/>
+        <e k="scanFences" v="Scanning Basegame, map and mod fences..."/>
+        <e k="noFences" v="No Basegame, map or mod fences were found; verify the map sources or configure the Mods Folder"/>
+        <e k="chooseFence" v="Select a fence. The list includes Basegame, map and mod fences."/>
         <e k="insertFenceCancelled" v="Fence insertion cancelled"/>
         <e k="insertFenceFailed" v="Fence insertion failed: %{reason}s" tag="format"/>
         <e k="fenceInserted" v="Inserted fence %{name}s from %{source}s with initial %{length}s m panel; backup: %{backup}s; dependencies added: %{count}d" tag="format"/>
@@ -251,6 +251,20 @@
         <e k="reloadFailed" v="Reload failed; see console"/>
         <e k="rebuildFailed" v="Reload failed while rebuilding previews; see console"/>
         <e k="reloadResult" v="XML and previews reloaded: %{loaded}d loaded, %{existing}d existing, %{failed}d failed" tag="format"/>
+        <e k="modFilter" v="Mod ZIP or placeable XML|*.zip;*.xml|Mod ZIP|*.zip|Placeable XML|*.xml"/>
+        <e k="zipFolder" v="Select an existing mods folder. Current path: %{path}s" tag="format"/>
+        <e k="zipName" v="Use a valid mod name with letters, numbers and underscores, starting with a letter or underscore: %{path}s" tag="format"/>
+        <e k="zipShadow" v="An unpacked folder shadows the ZIP. Select its XML in the mods folder or resolve the name conflict: %{path}s" tag="format"/>
+        <e k="zipRead" v="Cannot read file: %{path}s" tag="format"/>
+        <e k="zipEmpty" v="No readable placeables found in the modDesc.xml store items: %{path}s" tag="format"/>
+        <e k="zipChanged" v="Mods folder or file changed. Select again: %{path}s" tag="format"/>
+        <e k="zipBackup" v="Cannot back up the existing ZIP. Check this path: %{path}s" tag="format"/>
+        <e k="zipRestore" v="Restore failed. The original ZIP is saved here: %{path}s" tag="format"/>
+        <e k="zipMounted" v="GE could not load the replacement. The original ZIP was restored. Restart GE and try again before opening this mod: %{path}s" tag="format"/>
+        <e k="zipCopy" v="Cannot copy the ZIP or read it at the destination: %{path}s" tag="format"/>
+        <e k="zipReplaceTitle" v="Replace mod ZIP?"/>
+        <e k="zipReplace" v="The existing ZIP differs. Replace it for all maps using this mods folder? %{path}s" tag="format"/>
+        <e k="zipChoose" v="Choose a placeable from %{path}s." tag="format"/>
         <e k="xmlFilter" v="Placeable XML File|*.xml"/>
         <e k="importFailed" v="Import Savegame failed"/>
         <e k="selectMapXml" v="Map placeables XML is missing; select it with Browse XML first"/>
@@ -372,9 +386,9 @@
         <e k="gateReselect" v="Fence was saved, but the selected control point changed; select it again before inserting a gate"/>
         <e k="catalogResolve" v="Fence gate catalog could not resolve the selected fence: %{reason}s" tag="format"/>
         <e k="noStallGates" v="The current husbandry-fence design defines no compatible gates; husbandry fences only use gates from their own fence XML"/>
-        <e k="noGates" v="No compatible fence gates were found; verify the fence sources and configure the Extracted Mods Folder for mod gates"/>
+        <e k="noGates" v="No compatible fence gates were found; verify the fence sources and configure the Mods Folder for mod gates"/>
         <e k="pickStallGate" v="Select a gate from the current husbandry-fence design."/>
-        <e k="pickGate" v="Select a gate. The list includes the current fence, Basegame, map and extracted-mod fences."/>
+        <e k="pickGate" v="Select a gate. The list includes the current fence, Basegame, map and mod fences."/>
         <e k="gateCancelled" v="Gate insertion cancelled"/>
         <e k="gateStale" v="Fence selection changed while the gate dialog was open; insert cancelled"/>
         <e k="gateFailed" v="Fence gate insertion failed: %{reason}s" tag="format"/>
@@ -388,7 +402,7 @@
         <e k="gateAdded" v="Inserted gate %{gate}s from %{source}s; backup: %{backup}s%{details}s" tag="format"/>
         <e k="loadGates" v="Loading Gate Catalog"/>
         <e k="scanStall" v="Scanning the current husbandry-fence design..."/>
-        <e k="scanGates" v="Scanning the current fence, Basegame, map and extracted-mod gates..."/>
+        <e k="scanGates" v="Scanning the current fence, Basegame, map and mod gates..."/>
         <e k="configuredMissing" v="Configured placeables.xml does not exist"/>
         <e k="savePointsFailed" v="Could not save fence points: %{reason}s" tag="format"/>
         <e k="pointKey" v="Selected fence point has no runtime key"/>
@@ -593,9 +607,9 @@
         <e k="filenameMissing" v="placeable.base.filename not found in %{path}s" tag="format"/>
         <e k="deletedPath" v="deletedNodes path not found: %{path}s" tag="format"/>
         <e k="deletedBone" v="deletedNodes cannot remove bone '%{bone}s' from skinned mesh '%{mesh}s'" tag="format"/>
-        <e k="modsNotSet" v="Extracted mods folder is not configured; configure it in the Toolkit paths before selecting a mod XML"/>
-        <e k="outsideMods" v="Selected XML is outside the extracted mods folder; select an XML below &lt;Extracted Mods Folder&gt;/&lt;ModName&gt;/"/>
-        <e k="modSubfolder" v="Selected XML must be inside a mod subfolder; select an XML below &lt;Extracted Mods Folder&gt;/&lt;ModName&gt;/"/>
+        <e k="modsNotSet" v="Mods folder is not configured; configure it in the Toolkit paths before selecting a mod XML"/>
+        <e k="outsideMods" v="Selected XML is outside the mods folder; select an XML below &lt;Mods Folder&gt;/&lt;ModName&gt;/"/>
+        <e k="modSubfolder" v="Selected XML must be inside a mod subfolder; select an XML below &lt;Mods Folder&gt;/&lt;ModName&gt;/"/>
         <e k="notXml" v="Selected file is not an XML file; select the placeable's XML file"/>
         <e k="pickXml" v="Select a placeable XML from the current map or the base game"/>
         <e k="pickTemporary" v="No placeable is selected; select one temporary Basegame or map placeable in the Toolkit Tree"/>
@@ -698,7 +712,7 @@
         <e k="idAt" v="Missing uniqueId at %{path}s" tag="format"/>
         <e k="duplicateId" v="Duplicate uniqueId '%{id}s' is used by %{count}d entries" tag="format"/>
         <e k="duplicateHash" v="Generated uniqueId identity '%{id}s' is used by %{count}d differently prefixed entries" tag="format"/>
-        <e k="modMissing" v="Extracted mod folder not found: %{path}s" tag="format"/>
+        <e k="modMissing" v="Mod folder or ZIP not found: %{path}s" tag="format"/>
         <e k="effectI3d" v="effect I3D"/>
         <e k="resolveFailed" v="Could not resolve %{path}s" tag="format"/>
         <e k="missingNode" v="node not found: %{name}s" tag="format"/>
@@ -732,7 +746,7 @@
         <e k="entryMissingId" v="Entry has no uniqueId"/>
         <e k="entryDuplicate" v="Entry uses a duplicate uniqueId"/>
         <e k="entryHash" v="Entry uses a duplicate generated uniqueId identity"/>
-        <e k="modDirectory" v="Extracted mod directory is missing"/>
+        <e k="modDirectory" v="Mod folder or ZIP is missing"/>
         <e k="notInScene" v="Placeable is not loaded in the Scenegraph"/>
         <e k="transformDifference" v="Scenegraph transform differs from placeables.xml | trigger=%{trigger}s | position XML='%{xmlPosition}s' Scenegraph='%{nodePosition}s' delta=%{distance}s | rotation XML='%{xmlRotation}s' Scenegraph='%{nodeRotation}s' angleDelta=%{angle}s deg" tag="format"/>
         <e k="orphanXml" v="Preplaced XML entry has no matching Scenegraph object: %{id}s" tag="format"/>

@@ -47,7 +47,7 @@ function MPTPlaceableCreator.getDialogDirectory(path)
         return path
     end
     local normalizedPath = M79Utils.normalizeSlashes(path)
-    if string.lower(string.sub(normalizedPath, -4)) == ".xml" then
+    if normalizedPath:lower():match("%.xml$") or normalizedPath:lower():match("%.zip$") then
         return M79Utils.dirname(normalizedPath)
     end
     return normalizedPath
@@ -979,32 +979,25 @@ local function addSelectedModPlaceable(toolkit, selected, husbandryFenceChoice)
     return true
 end
 
-function MPTPlaceableCreator.addModPlaceableFromUI(toolkit)
-    local settingKey = "lastModPlaceableConfig"
-    local startPath = MPTPlaceableCreator.getDialogStartPath(
-        toolkit,
-        settingKey,
-        MPTPlaceableCreator.getDisplayedPath(toolkit, "modExtractFolderText", "modExtractFolder"),
-        MPTPlaceableCreator.getMapModRoot(toolkit)
-    )
-    local filename = openFileDialog(startPath, MPTLocalization.text("xmlFilter"))
-    if isBlank(filename) then
-        return false
-    end
-
-    local selected, classifyError = MPTPlaceableCreator.classifyModXmlPath(filename, toolkit.settings.modExtractFolder)
-    if selected == nil then
-        reportCreatorError(toolkit, MPTLocalization.text("addModFailed"), classifyError)
-        return false
-    end
-    rememberPlaceableDirectory(toolkit, settingKey, filename)
-
-    local definition, definitionError = MPTPathResolver.resolvePlaceableDefinition(selected.absoluteFilename, {
+local function resolveModDefinition(toolkit, selected)
+    return MPTPathResolver.resolvePlaceableDefinition(selected.absoluteFilename, {
         sourceType = "mod",
         modName = selected.modName,
         modRoot = selected.modRoot,
         modExtractFolder = toolkit.settings.modExtractFolder
     })
+end
+
+local function addModXml(toolkit, filename, pickedArchive, definition)
+    local selected, classifyError = MPTPlaceableCreator.classifyModXmlPath(filename, toolkit.settings.modExtractFolder)
+    if selected == nil then
+        reportCreatorError(toolkit, MPTLocalization.text("addModFailed"), classifyError)
+        return false
+    end
+    rememberPlaceableDirectory(toolkit, "lastModPlaceableConfig", pickedArchive or filename)
+
+    local definitionError
+    if not definition then definition, definitionError = resolveModDefinition(toolkit, selected) end
     if definition == nil then
         reportCreatorError(toolkit, MPTLocalization.text("addModFailed"), definitionError)
         return false
@@ -1027,6 +1020,180 @@ function MPTPlaceableCreator.addModPlaceableFromUI(toolkit)
         return true
     end
     return addSelectedModPlaceable(toolkit, selected, nil)
+end
+
+-- GE caches getFileMD5 by filename and suffix, even across an overwrite.
+-- Use a fresh shared suffix for each comparison, including rollback checks.
+local comparisonNumber = 0
+local function comparisonSuffix()
+    comparisonNumber = comparisonNumber + 1
+    return string.format("MPT_%s_%d_%d", getDate("%Y%m%d_%H%M%S"), comparisonNumber, math.random(1, 999999))
+end
+
+local function archiveHash(path, suffix)
+    if not fileExists(path) then return nil end
+    local ok, hash = pcall(getFileMD5, path, suffix)
+    if ok and type(hash) == "string" and #hash == 32 then return hash end
+end
+
+local function sameArchive(first, second)
+    local suffix = comparisonSuffix()
+    local hash = archiveHash(first, suffix)
+    return hash ~= nil and hash == archiveHash(second, suffix)
+end
+
+local function copyArchive(source, target, replace)
+    local ok, result = pcall(copyFile, source, target, replace)
+    return ok and result ~= false and sameArchive(source, target)
+end
+
+function MPTPlaceableCreator.isArchiveItemPath(relative)
+    local path = M79Utils.normalizeSlashes(relative)
+    return path:lower():match("%.xml$") ~= nil and not path:match("^[/ $]")
+        and not path:find(":", 1, true) and not ("/" .. path):find("/../", 1, true)
+end
+
+-- Read only store metadata for the picker. Resolve the actual definition and
+-- its resources through the installed mod root after the copy is verified.
+local function archiveChoices(root)
+    local choices, seen = {}, {}
+    local desc = XMLFile.loadIfExists("mptArchiveDesc", M79Utils.joinPath(root, "modDesc.xml"))
+    if not desc then return choices end
+    for _, key in desc:iterator("modDesc.storeItems.storeItem") do
+        local relative = M79Utils.normalizeSlashes(desc:getString(key .. "#xmlFilename", "")):gsub("^%./", "")
+        local lower = relative:lower()
+        if MPTPlaceableCreator.isArchiveItemPath(relative) and not seen[lower] then
+            seen[lower] = true
+            local path = M79Utils.joinPath(root, relative)
+            local xml = fileExists(path) and loadXMLFile("mptArchiveItem", path)
+            if xml and xml ~= 0 then
+                if hasXMLProperty(xml, "placeable") then
+                    local name = getXMLString(xml, "placeable.storeData.name." .. MPTLocalization.languageCode)
+                        or getXMLString(xml, "placeable.storeData.name.en")
+                        or getXMLString(xml, "placeable.storeData.name")
+                    local label = not isBlank(name) and name:sub(1, 1) ~= "$" and (name .. "  (" .. relative .. ")") or relative
+                    table.insert(choices, {label = label, relative = relative})
+                end
+                delete(xml)
+            end
+        end
+    end
+    desc:delete()
+    return choices
+end
+
+local function importModArchive(toolkit, filename)
+    local function fail(message)
+        reportCreatorError(toolkit, MPTLocalization.text("addModFailed"), message)
+        return false
+    end
+    local folder = M79Utils.ensureTrailingSlash(toolkit.settings.modExtractFolder)
+    if folder == "" or not folderExists(folder) then return fail(MPTLocalization.message("zipFolder", "path", folder)) end
+    local source = M79Utils.normalizeSlashes(filename)
+    local name = source:match("([^/]+)%.[zZ][iI][pP]$")
+    if not name or not name:match("^[%a_][%w_]*$") then return fail(MPTLocalization.message("zipName", "path", source)) end
+    local sourceRoot = source:sub(1, -5)
+    local root = folder .. name
+    local target = root .. ".zip"
+    if folderExists(root) then return fail(MPTLocalization.message("zipShadow", "path", root)) end
+    if folderExists(sourceRoot) then return fail(MPTLocalization.message("zipShadow", "path", sourceRoot)) end
+    if not fileExists(source) then return fail(MPTLocalization.message("zipRead", "path", source)) end
+    local samePath = source:lower() == target:lower()
+    local choices = archiveChoices(sourceRoot)
+    if #choices == 0 then return fail(MPTLocalization.message("zipEmpty", "path", source)) end
+
+    local function validPaths()
+        return folder == M79Utils.ensureTrailingSlash(toolkit.settings.modExtractFolder)
+            and not folderExists(root) and not folderExists(sourceRoot) and fileExists(source)
+    end
+
+    local function install(choice, previous, suffix, sourceHash, sourceSuffix)
+        if not validPaths() or fileExists(target) ~= (previous ~= nil) then
+            return fail(MPTLocalization.message("zipChanged", "path", target))
+        end
+        local backup
+        if previous then
+            backup = getAppDataPath() .. "mpt_restore_" .. suffix .. ".tmp"
+            if fileExists(backup) or not copyArchive(target, backup, false) then
+                return fail(MPTLocalization.message("zipBackup", "path", backup))
+            end
+            -- Check the fresh snapshot against the file the user approved.
+            if archiveHash(backup, suffix) ~= previous then
+                deleteFile(backup)
+                return fail(MPTLocalization.message("zipChanged", "path", target))
+            end
+        end
+        local installed = M79Utils.joinPath(root, choice.relative)
+        local copied = copyArchive(source, target, previous ~= nil)
+        local verified = copied and (not sourceHash or archiveHash(target, sourceSuffix) == sourceHash)
+        -- An already mounted archive can keep its old directory in GE even
+        -- after the physical copy succeeds. Keep the rollback until resolution.
+        local definition
+        if verified and fileExists(installed) then
+            local selected = MPTPlaceableCreator.classifyModXmlPath(installed, folder)
+            if selected then definition = resolveModDefinition(toolkit, selected) end
+        end
+        if not definition then
+            if backup then
+                if not sameArchive(target, backup) and not copyArchive(backup, target, true) then
+                    return fail(MPTLocalization.message("zipRestore", "path", backup))
+                end
+                deleteFile(backup)
+            elseif copied then
+                deleteFile(target)
+            end
+            if verified and previous then return fail(MPTLocalization.message("zipMounted", "path", target)) end
+            return fail(MPTLocalization.message("zipCopy", "path", target))
+        end
+        if backup then deleteFile(backup) end
+        toolkit.fenceCatalogCache, toolkit.fenceGateCatalogCache = nil, nil
+        print("[MPT] Installed mod ZIP: " .. target)
+        return addModXml(toolkit, installed, source, definition)
+    end
+
+    local function choose(choice)
+        if not choice then return false end
+        if not validPaths() then return fail(MPTLocalization.message("zipChanged", "path", target)) end
+        local installed = M79Utils.joinPath(root, choice.relative)
+        if samePath then return addModXml(toolkit, installed, source) end
+        if not fileExists(target) then return install(choice) end
+        local suffix = comparisonSuffix()
+        local previous = archiveHash(target, suffix)
+        if not previous then return fail(MPTLocalization.message("zipRead", "path", target)) end
+        local hash = archiveHash(source, suffix)
+        if not hash then return fail(MPTLocalization.message("zipRead", "path", source)) end
+        if previous == hash then return addModXml(toolkit, installed, source) end
+
+        -- Reserve a suffix not yet used on the target for post-copy validation.
+        local sourceSuffix = comparisonSuffix()
+        local sourceHash = archiveHash(source, sourceSuffix)
+        if not sourceHash then return fail(MPTLocalization.message("zipRead", "path", source)) end
+        MPTDialog.showYesNo(MPTLocalization.text("zipReplaceTitle"),
+            MPTLocalization.text("zipReplace", "path", target), function(confirmed)
+                if confirmed then install(choice, previous, suffix, sourceHash, sourceSuffix) end
+            end)
+        return true
+    end
+    if #choices == 1 then return choose(choices[1]) end
+    MPTDialog.showChoice(MPTLocalization.text("addMod"), MPTLocalization.text("zipChoose", "path", name), choices, choose)
+    return true
+end
+
+function MPTPlaceableCreator.addModPlaceableFromUI(toolkit)
+    local settingKey = "lastModPlaceableConfig"
+    local startPath = MPTPlaceableCreator.getDialogStartPath(
+        toolkit,
+        settingKey,
+        MPTPlaceableCreator.getDisplayedPath(toolkit, "modExtractFolderText", "modExtractFolder"),
+        MPTPlaceableCreator.getMapModRoot(toolkit)
+    )
+    local filename = openFileDialog(startPath, MPTLocalization.text("modFilter"))
+    if isBlank(filename) then
+        return false
+    end
+
+    if filename:lower():match("%.zip$") then return importModArchive(toolkit, filename) end
+    return addModXml(toolkit, filename)
 end
 
 local finalizePreplacedPlaceable

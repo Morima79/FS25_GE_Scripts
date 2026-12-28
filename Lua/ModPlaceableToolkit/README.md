@@ -30,7 +30,7 @@ At startup the toolkit uses the editor language for controls, dialogs, catalog l
 1. Install Farming Simulator 25 and GIANTS Editor 10. The toolkit was tested in GIANTS Editor 10.0.14.
 2. Extract the release ZIP into a `ModPlaceableToolkit` folder inside the editor's scripts directory. Keep `ModPlaceableToolkit.lua` alongside the `MPTModules` and `l10n` directories.
 3. Restart GIANTS Editor, open your map and launch `ModPlaceableToolkit` from the Scripts menu.
-4. If your map uses external mods, select the folder containing the extracted mods. Keep your map under version control or make a backup before editing.
+4. Choose the parent folder of your mod ZIPs or unpacked mods. The detected FS25 mods folder is the default. Use **Add Mod Placeable** to select a ZIP anywhere or an XML inside an unpacked mod. The toolkit copies external ZIPs into the selected folder before loading the preview. Keep your map under version control or make a backup before editing.
 
 Before saving a map for distribution, use **Clear All Previews** and then **Validate Data**.
 

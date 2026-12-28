@@ -20,7 +20,7 @@ Du benötigst Farming Simulator 25, den GIANTS Editor 10 und eine bearbeitbare F
 | Anzeige im Toolkit | Was Du prüfst |
 |---|---|
 | **Map placeables XML** | Das Toolkit ermittelt die Datei über die `modDesc.xml` der offenen Map. Verwende **Browse XML** bei Bedarf für die Placeable-Konfiguration dieser Map. Für die XML eines Spielstands ist der [Savegame-Import](Workflows/ImportSavegamePlaceables.md) vorgesehen. |
-| **Extracted Mod Folder** | Wähle mit **Select Mod Folder** den gemeinsamen übergeordneten Ordner der entpackten Mods, zum Beispiel `D:/FS25/ExtractedMods/` mit `FS25_MachineBarn/` als Unterordner. |
+| **Mods Folder** | Wähle mit **Select Mod Folder** den gemeinsamen übergeordneten Ordner der Mod-ZIPs und entpackten Mods, zum Beispiel `D:/FS25/Mods/` mit `FS25_MachineBarn.zip` oder `FS25_MachineBarn/`. Dein eigener Pfad hat Vorrang. Ohne Einstellung sucht das Toolkit nach `Documents/My Games/FarmingSimulator2025/mods/`. Wähle bei nicht erkannter Umleitung den Ordner manuell. |
 | **Backup folder** | Mit **Backup Folder** legst Du den Sicherungsordner fest. Ohne eigene Einstellung liegen die Sicherungen neben der aktiven `placeables.xml`. |
 
 Das Toolkit speichert die Einstellungen pro Map. Die temporären Vorschauen findest Du im Scenegraph unter `ModPlaceableToolkit_Temporary`.

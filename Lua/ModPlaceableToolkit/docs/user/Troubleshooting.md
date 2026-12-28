@@ -10,7 +10,7 @@ Gehe bei einem unbekannten Problem in dieser Reihenfolge vor:
 
 1. Notiere die zuletzt ausgeführte Aktion und den vollständigen Text in der Statuszeile.
 2. Prüfe die GE-Konsole auf Meldungen mit dem Präfix `[MPT]`.
-3. Kontrolliere die drei Pfade **Map placeables XML**, **Extracted Mod Folder** und **Backup folder**.
+3. Kontrolliere die drei Pfade **Map placeables XML**, **Mods Folder** und **Backup folder**.
 4. Führe **Validate Data** aus. Der Scan ist zunächst schreibgeschützt; angebotene Reparaturen benötigen eine separate Bestätigung.
 5. Verwende **Reload XML Data** nur, wenn ungespeicherte Änderungen zuvor gespeichert oder bewusst verworfen wurden.
 6. Prüfe die betroffenen XML-Dateien und die Map-I3D mit Git.
@@ -79,25 +79,25 @@ Wird eine andere XML nur in das Textfeld geschrieben, lädt das Toolkit sie nich
 
 ## Mod oder Placeable-Datei wird nicht gefunden
 
-### `MISSING_MOD` oder „Extracted mod directory is missing“
+### `MISSING_MOD` oder „Mod folder or ZIP is missing“
 
-Der **Extracted Mod Folder** muss auf den gemeinsamen Root-Ordner zeigen, nicht direkt auf einen einzelnen Mod.
+Der **Mods Folder** muss auf den gemeinsamen Root-Ordner zeigen, nicht direkt auf einen einzelnen Mod.
 
 Richtig:
 
 ```text
-D:/FS25/ExtractedMods/
+D:/FS25/Mods/
 ├─ FS25_ModA/
-└─ FS25_ModB/
+└─ FS25_ModB.zip
 ```
 
 Falsch:
 
 ```text
-D:/FS25/ExtractedMods/FS25_ModA/
+D:/FS25/Mods/FS25_ModA/
 ```
 
-Der Ordnername des entpackten Mods muss zum in der XML verwendeten Modnamen passen.
+Der Ordnername oder der ZIP-Name ohne `.zip` muss zum in der XML verwendeten Modnamen passen.
 
 ### XML oder I3D fehlt trotz vorhandenem Mod
 

@@ -207,8 +207,12 @@ ModPlaceableToolkit.SETTINGS_PATH = getAppDataPath() .. "modPlaceableToolkit.xml
 ModPlaceableToolkit.TEMP_ROOT_NAME = MPTPreviewManager.TEMP_ROOT_NAME
 ModPlaceableToolkit.PREVIEW_PREFIX = MPTPreviewManager.PREVIEW_PREFIX
 
+local defaultModsFolder
 local function getDefaultMapSetting(settingName)
-    if settingName == "modExtractFolder" then return getAppDataPath() .. "GE_ModCache/" end
+    if settingName == "modExtractFolder" then
+        defaultModsFolder = defaultModsFolder or MPTPathResolver.defaultModsFolder()
+        return defaultModsFolder
+    end
     if settingName == "autoJump" or settingName == "showGroups" or settingName == "showComments" then return false end
     if settingName == "autoJumpFencePoints" then return true end
     if settingName == "toolbarTab" then return "placeables" end
@@ -275,7 +279,14 @@ local function readMapSetting(xmlFile, key, settingName)
     elseif valueType == "int" then
         return xmlFile:getInt(settingPath, defaultValue)
     end
-    return xmlFile:getString(settingPath, defaultValue)
+    local value = xmlFile:getString(settingPath, defaultValue)
+    if settingName == "modExtractFolder" then
+        local legacy = getAppDataPath() .. "GE_ModCache/"
+        if M79Utils.isBlank(value) or (value == legacy and not folderExists(legacy)) then
+            return defaultValue
+        end
+    end
+    return value
 end
 
 local function readMapSettingsProfiles(xmlFile)
@@ -844,7 +855,7 @@ function ModPlaceableToolkit:setModExtractFolder(folder)
     if string.isNilOrWhitespace(exampleModName) then
         exampleModName = "<ModName>"
     end
-    local expectedModFolder = self.settings.modExtractFolder .. exampleModName .. "/"
+    local expectedModFolder = self.settings.modExtractFolder .. exampleModName
     local message = MPTLocalization.text("folderExample", "path", expectedModFolder)
     self:setUIStatusSilent(message)
     print("[MPT] " .. message)

@@ -8,7 +8,7 @@ Die Bedeutung der einzelnen Bedienelemente ist in der [Benutzeroberfläche](User
 
 | Ziel | Workflow |
 |---|---|
-| Ein Placeable aus einem entpackten Mod neu auf der Map verwenden | [Mod-Placeable hinzufügen](Workflows/AddModPlaceable.md) |
+| Ein Placeable aus einer ZIP oder einem entpackten Mod neu auf der Map verwenden | [Mod-Placeable hinzufügen](Workflows/AddModPlaceable.md) |
 | Ein Basegame- oder Map-Placeable direkt als echtes Scenegraph-Objekt anlegen | [Preplaced-Placeable hinzufügen](Workflows/AddPreplacedPlaceable.md) |
 | Vorhandene Placeables oder Zäune verschieben und Änderungen sichern | [Placeables positionieren und speichern](Workflows/PositionAndSavePlaceables.md) |
 | Im Spiel platzierte und konfigurierte Placeables übernehmen | [Placeables aus einem Savegame importieren](Workflows/ImportSavegamePlaceables.md) |

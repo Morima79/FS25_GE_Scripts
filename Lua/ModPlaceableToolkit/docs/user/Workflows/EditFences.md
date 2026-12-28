@@ -8,7 +8,7 @@ Dieser Workflow beschreibt das Erstellen, Positionieren und strukturelle Bearbei
 
 1. Richte die GE-Ansicht auf die Stelle, an der der neue Zaun beginnen soll. Das Toolkit bestimmt den Startpunkt aus Kamera und Terrain.
 2. Öffne den Reiter **Fence** und wähle **Insert New Fence**.
-3. Warte auf den Katalog und wähle ein Design aus Basegame, Map oder entpackten Mods.
+3. Warte auf den Katalog und wähle ein Design aus Basegame, Map oder Mods. Bei ZIPs liest der Katalog die Store-Einträge der `modDesc.xml`.
 4. Bestätige die Auswahl. Das erste Segment hat die Panel-Länge des gewählten Designs. Das Toolkit schreibt den neuen Eintrag mit Backup und wählt dessen Endpunkt aus.
 5. Verschiebe den Endpunkt mit dem Transform-Gizmo auf die gewünschte Position und speichere diese Änderung mit **Save Selected Changes**.
 

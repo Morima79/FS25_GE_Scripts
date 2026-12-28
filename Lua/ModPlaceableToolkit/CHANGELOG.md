@@ -6,6 +6,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Added:** Load ZIP mods from the configured mods folder and select placeables from external ZIPs. The toolkit copies the archive before loading, reuses identical files and asks before replacing a different version.
+
 - **Changed:** The tree reuses unchanged rows. When rebuilding the tree, the toolkit loads entries in collapsed XML groups on first expansion or Scenegraph selection.
 - **Changed:** Preplaced objects follow XML order and can belong to different XML groups even when they share a Scenegraph parent.
 - **Changed:** Large placeable trees rebuild faster when switching sources or toggling XML groups. The toolkit reuses stored row handles for removal and draws the tree after rebuilding it.
@@ -48,6 +50,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 - **Changed:** New fence previews store section keys only on section roots, expected scale only on gates and local transform references only on embedded husbandry fences. Existing previews remain usable until rebuilt.
 
 ### Deutsch
+
+- **Neu:** ZIP-Mods aus dem eingestellten Mod-Ordner laden und Objekte aus externen ZIPs auswählen. Das Toolkit kopiert die ZIP vor dem Laden, verwendet identische Dateien erneut und fragt vor dem Ersetzen einer anderen Version nach.
 
 - **Changed:** Der Baum verwendet unveränderte Zeilen weiter. Nach einem Neuaufbau lädt das Toolkit die Einträge geschlossener XML-Gruppen beim ersten Aufklappen oder bei der Auswahl im Scenegraph.
 - **Changed:** Preplaced-Objekte folgen der XML-Reihenfolge und dürfen auch bei gleichem Scenegraph-Elternknoten zu verschiedenen XML-Gruppen gehören.

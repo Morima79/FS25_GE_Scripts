@@ -1,5 +1,5 @@
 -- Name: MPTFenceGateCatalog
--- Description: Discover available fence designs and gates from Basegame, map and extracted mods
+-- Description: Discover available fence designs and gates from Basegame, map and mods
 -- Hide: yes
 -- Version: 1.0.1
 
@@ -300,6 +300,37 @@ local function addFenceFile(result, seen, candidate, currentXml, catalogKind)
     MPTXmlTransaction.closeXml(xmlId)
 end
 
+local function addStoreItems(result, seen, filename, baseDirectory, sourceType, currentXml, catalogKind, openedXml, modName)
+    local xmlFile = openedXml or XMLFile.loadIfExists("mptFenceGateStoreItems", filename)
+    if xmlFile == nil then return end
+    local root = xmlFile:getRootName()
+    local keyRoot = root == "storeItems" and "storeItems.storeItem" or (root .. ".storeItems.storeItem")
+    for _, key in xmlFile:iterator(keyRoot) do
+        local raw = xmlFile:getString(key .. "#xmlFilename")
+        if not isBlank(raw) then
+            local resolved = MPTFenceGateCatalog.resolveStoreItemFilename(raw, baseDirectory)
+            local lowerRaw = string.lower(M79Utils.normalizeSlashes(raw))
+            local candidateSourceType = sourceType
+            local placeableFilename = raw
+            if string.startsWith(lowerRaw, "$data") then
+                candidateSourceType = "basegame"
+            elseif sourceType == "mod" then
+                placeableFilename = makeModFilename(resolved, baseDirectory, modName)
+            elseif sourceType == "map" then
+                placeableFilename = makeMapFilename(resolved, baseDirectory)
+            end
+            addFenceFile(result, seen, {
+                resolvedFilename = resolved,
+                placeableFilename = placeableFilename,
+                sourceType = candidateSourceType,
+                modName = modName,
+                assetRoot = baseDirectory
+            }, currentXml, catalogKind)
+        end
+    end
+    if openedXml == nil then xmlFile:delete() end
+end
+
 local function addRecursive(result, seen, root, sourceType, currentXml, catalogKind)
     if isBlank(root) or not folderExists(root) or Files == nil or type(Files.getFilesRecursive) ~= "function" then return end
     local ok, files = pcall(Files.getFilesRecursive, root)
@@ -307,12 +338,20 @@ local function addRecursive(result, seen, root, sourceType, currentXml, catalogK
     local prefix = M79Utils.ensureTrailingSlash(root)
     for _, file in ipairs(files) do
         local filename = getRecursiveFilePath(file)
-        if filename ~= nil and string.endsWith(string.lower(filename), ".xml") then
+        -- Recursive filesystem enumeration sees the archive, not its members.
+        local relativePath = filename and M79Utils.normalizeSlashes(filename):sub(#prefix + 1)
+        local archive = sourceType == "mod" and relativePath and relativePath:match("^([^/]+)%.[zZ][iI][pP]$")
+        if archive then
+            local modRoot = M79Utils.joinPath(root, archive)
+            if not folderExists(modRoot) then
+                addStoreItems(result, seen, M79Utils.joinPath(modRoot, "modDesc.xml"),
+                    modRoot, "mod", currentXml, catalogKind, nil, archive)
+            end
+        elseif filename ~= nil and string.endsWith(string.lower(filename), ".xml") then
             local assetRoot, modName = root, nil
             local placeableFilename
             if sourceType == "mod" then
-                local relative = M79Utils.normalizeSlashes(filename):sub(#prefix + 1)
-                modName = relative:match("^([^/]+)")
+                modName = relativePath:match("^([^/]+)")
                 if not isBlank(modName) then assetRoot = M79Utils.joinPath(root, modName) end
                 placeableFilename = makeModFilename(filename, assetRoot, modName)
             else
@@ -327,34 +366,6 @@ local function addRecursive(result, seen, root, sourceType, currentXml, catalogK
             }, currentXml, catalogKind)
         end
     end
-end
-
-local function addStoreItems(result, seen, filename, baseDirectory, sourceType, currentXml, catalogKind, openedXml)
-    local xmlFile = openedXml or XMLFile.loadIfExists("mptFenceGateStoreItems", filename)
-    if xmlFile == nil then return end
-    local root = xmlFile:getRootName()
-    local keyRoot = root == "storeItems" and "storeItems.storeItem" or (root .. ".storeItems.storeItem")
-    for _, key in xmlFile:iterator(keyRoot) do
-        local raw = xmlFile:getString(key .. "#xmlFilename")
-        if not isBlank(raw) then
-            local resolved = MPTFenceGateCatalog.resolveStoreItemFilename(raw, baseDirectory)
-            local lowerRaw = string.lower(M79Utils.normalizeSlashes(raw))
-            local candidateSourceType = sourceType
-            local placeableFilename = raw
-            if string.startsWith(lowerRaw, "$data") then
-                candidateSourceType = "basegame"
-            elseif sourceType == "map" then
-                placeableFilename = makeMapFilename(resolved, baseDirectory)
-            end
-            addFenceFile(result, seen, {
-                resolvedFilename = resolved,
-                placeableFilename = placeableFilename,
-                sourceType = candidateSourceType,
-                assetRoot = baseDirectory
-            }, currentXml, catalogKind)
-        end
-    end
-    if openedXml == nil then xmlFile:delete() end
 end
 
 local function addMapStoreItems(result, seen, toolkit, mapRoot, currentXml, catalogKind)

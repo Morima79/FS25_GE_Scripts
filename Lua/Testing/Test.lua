@@ -437,6 +437,19 @@ function MPTTest:testSyntheticCacheClassification()
         assertEqual(folderCheckCount, 1, "The same mod directory was checked more than once")
         assertTrue(missingModResult.placeablesCache[3].status.missingMod, "First missing mod entry was not marked")
         assertTrue(missingModResult.placeablesCache[5].status.missingMod, "Second missing mod entry was not marked")
+
+        local archiveChecks = 0
+        local zipped, loadedZip = MPTPlaceablesCache.load(filename, {
+            modExtractFolder = "C:/mpt_mods",
+            folderExists = function() return false end,
+            fileExists = function(path)
+                archiveChecks = archiveChecks + 1
+                return path == "C:/mpt_mods/" .. missingModResult.placeablesCache[3].modName .. "/modDesc.xml"
+            end
+        })
+        assertTrue(loadedZip and not zipped.placeablesCache[3].status.missingMod
+            and not zipped.placeablesCache[5].status.missingMod, "Virtual mod root marked as missing")
+        assertEqual(archiveChecks, 1, "Repeated ZIP descriptor lookup")
     end)
 
     if fileExists(filename) then
@@ -745,7 +758,7 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
                 code = "MISSING_MOD",
                 runtimeKey = missingModEntry.runtimeKey,
                 uniqueId = missingModEntry.uniqueId,
-                message = "Extracted mod folder not found"
+                message = "Mod folder or ZIP not found"
             }
         },
         placeablesCache = {fakeEntry, firstDuplicateEntry, secondDuplicateEntry, missingModEntry},
@@ -4647,7 +4660,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
     local movedMapAFilename = "E:/Moved_MPT_Test/MapA/maps/map/map.i3d"
     local mapBFilename = "D:/MPT_Test/MapB/maps/map/map.i3d"
     local mapWithoutIdFilename = "D:/MPT_Test/MapWithoutId/maps/map/map.i3d"
-    local defaultModFolder = getAppDataPath() .. "GE_ModCache/"
+    local defaultModFolder = MPTPathResolver.defaultModsFolder()
 
     local function createSettingsContext(mapId, sceneFilename)
         return setmetatable({
@@ -6114,7 +6127,7 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertTrue(MPTDialog.CHOICE_LIST_HEIGHT >= 560, "Choice dialogs are still too low")
     assertTrue(MPTDialog.CHOICE_IMAGE_SIZE >= 512, "Choice store images are rendered below their native FS25 size")
     local de = MPTLocalization.languageCode == "de"
-    assertEqual(MPTUI.MOD_EXTRACT_FOLDER_LABEL, de and "Entpackter Mod-Ordner" or "Extracted Mod Folder", "Extracted mod folder is not communicated in the UI")
+    assertEqual(MPTUI.MOD_EXTRACT_FOLDER_LABEL, de and "Mod-Ordner" or "Mods Folder", "Unexpected mods folder label")
     assertTrue(MPTUI.BUTTON_GROUP_COLORS.delete ~= nil, "Delete button has no dedicated warning color")
     assertTrue(MPTUI.BUTTON_GROUP_COLORS.fence ~= nil, "Fence editing buttons have no dedicated group color")
     assertTrue(
@@ -6750,6 +6763,13 @@ function MPTTest:testPhase4UIModel(toolkit)
 end
 
 function MPTTest:testPlaceableCreatorPaths()
+    assertEqual(MPTPlaceableCreator.getDialogDirectory("D:/External/FS25_Sheds.ZIP"), "D:/External",
+        "ZIP picker must remember the real source directory")
+    assertTrue(MPTPlaceableCreator.isArchiveItemPath("sheds/small.XML"), "Nested ZIP placeable rejected")
+    for _, path in ipairs({"../outside.xml", "nested/../../outside.xml", "D:/outside.xml",
+        "/outside.xml", "$data/placeable.xml", "nested/file.i3d"}) do
+        assertTrue(not MPTPlaceableCreator.isArchiveItemPath(path), "Invalid ZIP item accepted: " .. path)
+    end
     assertTrue(MPTPlaceableCreator ~= nil, "MPTPlaceableCreator is not loaded")
 
     local dialogToolkit = {

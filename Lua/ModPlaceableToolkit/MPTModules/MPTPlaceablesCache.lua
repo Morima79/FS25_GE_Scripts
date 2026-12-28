@@ -251,7 +251,7 @@ function MPTPlaceablesCache.load(filename, options)
                 local modDirectory = extractRoot .. entry.modName
                 local available = availableModDirectories[entry.modName]
                 if available == nil then
-                    available = folderExistsFunction(modDirectory)
+                    available = MPTPathResolver.hasModRoot(modDirectory, folderExistsFunction, options.fileExists)
                     availableModDirectories[entry.modName] = available and true or false
                 end
                 if not available then

@@ -1,35 +1,36 @@
 # Mod-Placeable hinzufügen
 
-Dieser Workflow fügt ein Placeable aus einem entpackten Mod in die Map-`placeables.xml` ein und erstellt eine temporäre Vorschau zur Positionierung im GIANTS Editor.
+Dieser Workflow fügt ein Placeable aus einer ZIP oder einem entpackten Mod in die Map-`placeables.xml` ein und erstellt eine temporäre Vorschau zur Positionierung im GIANTS Editor.
 
 [Zur Workflow-Übersicht](../Workflows.md)
 
 ## Voraussetzungen
 
 - Das Toolkit hat den automatischen Ladevorgang abgeschlossen.
-- Der gemeinsame **Extracted Mod Folder** ist korrekt eingestellt.
-- Der gewünschte Mod liegt entpackt direkt unterhalb dieses Ordners.
-- Die Placeable-XML des Mods ist bekannt oder über den Dateidialog auffindbar.
-
-Beispiel:
-
-```text
-ExtractedMods/
-└─ FS25_MachineBarn/
-   └─ placeables/
-      └─ machineBarn.xml
-```
+- Der gemeinsame **Mods Folder** ist korrekt eingestellt.
+- Für den ZIP-Import muss der Mod-Ordner vorhanden und beschreibbar sein. Der ZIP-Dateiname ohne Endung entspricht dem Modnamen.
+- Einzelne XML-Dateien kannst Du weiterhin direkt unter `<Mods Folder>/<Modname>/` und in dessen Unterordnern auswählen.
 
 ## Placeable hinzufügen
 
 1. Öffne den Reiter **Placeables**.
 2. Wähle **Add Mod Placeable**.
-3. Wähle die Placeable-XML innerhalb des entpackten Mods.
+3. Wähle eine Mod-ZIP aus einem beliebigen Ordner oder die XML eines entpackten Mods. Enthält die ZIP mehrere Placeables, wähle das gewünschte Objekt aus der Liste. Sie zeigt die lesbaren Placeables aus den Store-Einträgen der `modDesc.xml`. Bei einem einzigen Objekt entfällt die Liste.
 4. Besitzt das Placeable eine auflösbare `husbandry.fence`-Konfiguration, wähle **Standard fence**, **Start/end pieces** oder **Without fence**.
 5. Warte, bis der neue Eintrag und seine Vorschau erstellt wurden.
 6. Kontrolliere, ob das neue Placeable im Toolkit-Baum ausgewählt ist und im Scenegraph unter `ModPlaceableToolkit_Temporary` mit dem XML-Dateinamen als Mindestbezeichnung erscheint.
 
-Das Toolkit führt dabei folgende Änderungen aus:
+## ZIP-Import
+
+Nach der Objektauswahl kopiert das Toolkit die externe ZIP in den eingestellten Mod-Ordner. Die Quelldatei bleibt erhalten. Erst danach lädt es die Definition und die Vorschau aus dem Zielordner. Ein Abbruch in der Objektliste kopiert nichts.
+
+- Eine bereits vorhandene identische ZIP wird wiederverwendet.
+- Bei abweichendem Inhalt fragt das Toolkit vor dem Ersetzen nach. Die Änderung betrifft alle Karten, die diesen Mod-Ordner nutzen. Bei **Nein** endet der Import.
+- Ein gleichnamiger entpackter Ordner kann die ZIP im GE verdecken. Wähle die XML im Mod-Ordner oder löse den Namenskonflikt.
+- Der GE kann bereits geöffnete ZIP-Inhalte zwischenspeichern. Kann er die neue Definition nach dem Ersetzen nicht lesen, versucht das Toolkit die bisherige ZIP wiederherzustellen. Beachte die Meldung, starte den GE neu und wiederhole den Import vor dem Öffnen der Mod.
+
+## Änderungen an der Karte
+
 
 - Es erstellt vor dem Schreiben ein Backup der Map-`placeables.xml`.
 - Es ergänzt einen neuen XML-Eintrag mit eindeutiger `uniqueId`.

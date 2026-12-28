@@ -31,7 +31,7 @@ Oben im rechten Arbeitsbereich stehen drei Pfadzeilen zur Verfügung.
 | Feld | Schaltfläche | Bedeutung |
 |---|---|---|
 | **Map placeables XML** | **Browse XML** | Zeigt die aktuell verwendete `placeables.xml`. Die Datei wird normalerweise automatisch über die `modDesc.xml` der Map ermittelt. Die manuelle Auswahl dient nur als Fallback. |
-| **Extracted Mod Folder** | **Select Mod Folder** | Gemeinsamer Root-Ordner der entpackten Mods, aus denen Mod-Placeables und Mod-Zäune geladen werden können. |
+| **Mods Folder** | **Select Mod Folder** | Gemeinsamer Root-Ordner der Mod-ZIPs und entpackten Mods, aus denen Mod-Placeables und Mod-Zäune geladen werden können. |
 | **Backup folder** | **Backup Folder** | Zielordner für automatische XML-Backups. Ist kein eigener Ordner festgelegt, verwendet das Toolkit das Verzeichnis der aktiven `placeables.xml`. |
 
 Änderst Du die angezeigte Placeables-XML manuell, werden die Daten nicht allein durch das Bearbeiten des Textfelds neu geladen. Verwende anschliessend **Reload XML Data**.
@@ -243,7 +243,7 @@ Der Reiter **Placeables** enthält Aktionen zum Hinzufügen, Importieren, Konver
 
 | Aktion | Funktion |
 |---|---|
-| **Add Mod Placeable** | Fügt ein Placeable aus einem Mod unterhalb des **Extracted Mod Folder** hinzu. |
+| **Add Mod Placeable** | Wählt eine Mod-ZIP oder eine XML im **Mods Folder**. Externe ZIPs werden vor dem Laden automatisch dorthin kopiert. |
 | **Add Placeable (Reference)** | Fügt einen referenzierten Preplaced-Eintrag hinzu, dessen Quelldateien ausserhalb der Map verbleiben. |
 | **Add Placeable (Import)** | Importiert ein Placeable in die Map und legt den zugehörigen Preplaced-Eintrag an. |
 | **Import Savegame** | Übernimmt noch nicht vorhandene Placeables aus der `placeables.xml` eines Savegames. Dies ist der richtige Weg für im Spiel gewählte Placeable-Konfigurationen. |

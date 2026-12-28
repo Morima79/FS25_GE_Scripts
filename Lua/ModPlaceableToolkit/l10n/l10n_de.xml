@@ -58,7 +58,7 @@
         <e k="resetSize" v="Fenstergrösse zurücksetzen"/>
         <e k="mapXml" v="Objekt-XML der Karte"/>
         <e k="browseXml" v="XML wählen"/>
-        <e k="modFolder" v="Entpackter Mod-Ordner"/>
+        <e k="modFolder" v="Mod-Ordner"/>
         <e k="selectFolder" v="Mod-Ordner"/>
         <e k="backup" v="Sicherungsordner"/>
         <e k="chooseBackup" v="Ordner wählen"/>
@@ -208,14 +208,14 @@
         <e k="confirmSaveXml" v="Änderungen in placeables.xml speichern?&#10;Objekttransformationen: %{objects}d, Metadatensätze: %{metadata}d, Zaunpunkte: %{points}d" tag="format"/>
         <e k="saveBeforeClose" v="Vor dem Schliessen speichern?"/>
         <e k="sizeReset" v="Fenstergrösse zurückgesetzt. Öffne das Toolkit erneut, um die Standardgrösse anzuwenden."/>
-        <e k="folderExample" v="Beispiel für einen Mod-Ordner: %{path}s" tag="format"/>
+        <e k="folderExample" v="Erwartete Mod: %{path}s/ oder %{path}s.zip" tag="format"/>
         <e k="saveMapHint" v="%{status}s | Karte in GE speichern" tag="format"/>
         <e k="catalogLoaded" v="Katalog geladen"/>
         <e k="taskFailed" v="%{title}s fehlgeschlagen: %{reason}s" tag="format"/>
         <e k="loadingFences" v="Zaunkatalog laden"/>
-        <e k="scanFences" v="Suche Zäune im Grundspiel, auf der Karte und in entpackten Mods …"/>
-        <e k="noFences" v="Keine Zäune gefunden. Prüfe die Kartenquellen oder wähle den Ordner für entpackte Mods."/>
-        <e k="chooseFence" v="Wähle einen Zaun aus dem Grundspiel, der Karte oder den entpackten Mods."/>
+        <e k="scanFences" v="Suche Zäune im Grundspiel, auf der Karte und in Mods …"/>
+        <e k="noFences" v="Keine Zäune gefunden. Prüfe die Kartenquellen oder wähle den Mod-Ordner."/>
+        <e k="chooseFence" v="Wähle einen Zaun aus dem Grundspiel, der Karte oder den Mods."/>
         <e k="insertFenceCancelled" v="Einfügen des Zauns abgebrochen"/>
         <e k="insertFenceFailed" v="Zaun konnte nicht eingefügt werden: %{reason}s" tag="format"/>
         <e k="fenceInserted" v="Zaun %{name}s aus %{source}s mit einem %{length}s m langen Anfangselement eingefügt. Sicherung: %{backup}s. Hinzugefügte Abhängigkeiten: %{count}d" tag="format"/>
@@ -251,6 +251,20 @@
         <e k="reloadFailed" v="Neuladen fehlgeschlagen. Siehe Konsole."/>
         <e k="rebuildFailed" v="Neuaufbau der Vorschauen beim Neuladen fehlgeschlagen. Siehe Konsole."/>
         <e k="reloadResult" v="XML und Vorschauen neu geladen. Geladen: %{loaded}d, vorhanden: %{existing}d, fehlgeschlagen: %{failed}d" tag="format"/>
+        <e k="modFilter" v="Mod-ZIP oder Objekt-XML|*.zip;*.xml|Mod-ZIP|*.zip|Objekt-XML|*.xml"/>
+        <e k="zipFolder" v="Wähle einen vorhandenen Mod-Ordner. Aktueller Pfad: %{path}s" tag="format"/>
+        <e k="zipName" v="Ungültiger Modname. Verwende Buchstaben, Zahlen und Unterstriche, ohne führende Zahl: %{path}s" tag="format"/>
+        <e k="zipShadow" v="Ein entpackter Ordner verdeckt die ZIP. Wähle die XML im Mod-Ordner oder löse den Namenskonflikt: %{path}s" tag="format"/>
+        <e k="zipRead" v="Datei nicht lesbar: %{path}s" tag="format"/>
+        <e k="zipEmpty" v="Keine lesbaren Placeables in den Store-Einträgen der modDesc.xml gefunden: %{path}s" tag="format"/>
+        <e k="zipChanged" v="Mod-Ordner oder Datei geändert. Bitte erneut auswählen: %{path}s" tag="format"/>
+        <e k="zipBackup" v="Sicherung der vorhandenen ZIP fehlgeschlagen. Prüfe den Pfad: %{path}s" tag="format"/>
+        <e k="zipRestore" v="Wiederherstellung fehlgeschlagen. Die ursprüngliche ZIP liegt hier: %{path}s" tag="format"/>
+        <e k="zipMounted" v="GE konnte die neue Version nicht laden. Die bisherige ZIP wurde wiederhergestellt. Starte GE neu und versuche es vor dem Öffnen dieser Mod erneut: %{path}s" tag="format"/>
+        <e k="zipCopy" v="ZIP konnte nicht kopiert oder am Ziel gelesen werden: %{path}s" tag="format"/>
+        <e k="zipReplaceTitle" v="Mod-ZIP ersetzen?"/>
+        <e k="zipReplace" v="Der Inhalt der vorhandenen ZIP weicht ab. Ersetzen für alle Karten, die diesen Mod-Ordner verwenden? %{path}s" tag="format"/>
+        <e k="zipChoose" v="Wähle ein Objekt aus %{path}s." tag="format"/>
         <e k="xmlFilter" v="Objekt-XML|*.xml"/>
         <e k="importFailed" v="Spielstandimport fehlgeschlagen"/>
         <e k="selectMapXml" v="Objekt-XML der Karte fehlt. Wähle sie zuerst über «XML wählen»."/>
@@ -372,9 +386,9 @@
         <e k="gateReselect" v="Zaun gespeichert. Wähle den geänderten Kontrollpunkt vor dem Einfügen des Tors erneut aus."/>
         <e k="catalogResolve" v="Torkatalog konnte den ausgewählten Zaun nicht auflösen: %{reason}s" tag="format"/>
         <e k="noStallGates" v="Die aktuelle Stallzaundefinition enthält keine passenden Tore. Stallzäune unterstützen nur Tore aus ihrer eigenen Zaun-XML."/>
-        <e k="noGates" v="Keine passenden Tore gefunden. Prüfe die Zaunquellen und wähle für Mod-Tore den Ordner für entpackte Mods."/>
+        <e k="noGates" v="Keine passenden Tore gefunden. Prüfe die Zaunquellen und wähle für Mod-Tore den Mod-Ordner."/>
         <e k="pickStallGate" v="Wähle ein Tor der aktuellen Stallzaundefinition."/>
-        <e k="pickGate" v="Wähle ein Tor des aktuellen Zauns, des Grundspiels, der Karte oder der entpackten Mods."/>
+        <e k="pickGate" v="Wähle ein Tor des aktuellen Zauns, des Grundspiels, der Karte oder der Mods."/>
         <e k="gateCancelled" v="Einfügen des Tors abgebrochen"/>
         <e k="gateStale" v="Die Zaunauswahl hat sich bei geöffnetem Tordialog geändert. Einfügen abgebrochen."/>
         <e k="gateFailed" v="Einfügen des Tors fehlgeschlagen: %{reason}s" tag="format"/>
@@ -388,7 +402,7 @@
         <e k="gateAdded" v="Tor %{gate}s aus %{source}s eingefügt. Sicherung: %{backup}s%{details}s" tag="format"/>
         <e k="loadGates" v="Torkatalog laden"/>
         <e k="scanStall" v="Prüfe die aktuelle Stallzaundefinition …"/>
-        <e k="scanGates" v="Suche Tore im aktuellen Zaun, im Grundspiel, auf der Karte und in entpackten Mods …"/>
+        <e k="scanGates" v="Suche Tore im aktuellen Zaun, im Grundspiel, auf der Karte und in Mods …"/>
         <e k="configuredMissing" v="Konfigurierte placeables.xml fehlt"/>
         <e k="savePointsFailed" v="Zaunpunkte konnten nicht gespeichert werden: %{reason}s" tag="format"/>
         <e k="pointKey" v="Dem ausgewählten Zaunpunkt fehlt der Laufzeitschlüssel."/>
@@ -593,9 +607,9 @@
         <e k="filenameMissing" v="placeable.base.filename fehlt in %{path}s" tag="format"/>
         <e k="deletedPath" v="Pfad in deletedNodes nicht gefunden: %{path}s" tag="format"/>
         <e k="deletedBone" v="deletedNodes kann Knochen '%{bone}s' nicht aus dem verformbaren Mesh '%{mesh}s' entfernen" tag="format"/>
-        <e k="modsNotSet" v="Lege vor der Auswahl einer Mod-XML den Ordner für entpackte Mods in den Toolkit-Pfaden fest."/>
-        <e k="outsideMods" v="XML ausserhalb des Mod-Ordners. Wähle eine XML unter &lt;Ordner für entpackte Mods&gt;/&lt;Modname&gt;/."/>
-        <e k="modSubfolder" v="XML muss im Unterordner einer Mod liegen. Wähle eine XML unter &lt;Ordner für entpackte Mods&gt;/&lt;Modname&gt;/."/>
+        <e k="modsNotSet" v="Lege vor der Auswahl einer Mod-XML den Mod-Ordner in den Toolkit-Pfaden fest."/>
+        <e k="outsideMods" v="XML ausserhalb des Mod-Ordners. Wähle eine XML unter &lt;Mod-Ordner&gt;/&lt;Modname&gt;/."/>
+        <e k="modSubfolder" v="XML muss im Unterordner einer Mod liegen. Wähle eine XML unter &lt;Mod-Ordner&gt;/&lt;Modname&gt;/."/>
         <e k="notXml" v="Keine XML-Datei ausgewählt. Wähle die XML des Objekts."/>
         <e k="pickXml" v="Wähle eine Objekt-XML der aktuellen Karte oder des Grundspiels."/>
         <e k="pickTemporary" v="Kein Objekt ausgewählt. Wähle im Toolkit-Baum ein temporäres Objekt des Grundspiels oder der Karte."/>
@@ -698,7 +712,7 @@
         <e k="idAt" v="Fehlende uniqueId bei %{path}s" tag="format"/>
         <e k="duplicateId" v="Die uniqueId '%{id}s' wird von %{count}d Einträgen verwendet." tag="format"/>
         <e k="duplicateHash" v="Die generierte ID '%{id}s' wird von %{count}d Einträgen mit verschiedenen Präfixen verwendet." tag="format"/>
-        <e k="modMissing" v="Ordner für entpackte Mod nicht gefunden: %{path}s" tag="format"/>
+        <e k="modMissing" v="Mod-Ordner oder ZIP nicht gefunden: %{path}s" tag="format"/>
         <e k="effectI3d" v="Effekt-I3D"/>
         <e k="resolveFailed" v="Nicht gefunden: %{path}s" tag="format"/>
         <e k="missingNode" v="Knoten nicht gefunden: %{name}s" tag="format"/>
@@ -732,7 +746,7 @@
         <e k="entryMissingId" v="Eintrag ohne uniqueId"/>
         <e k="entryDuplicate" v="Eintrag mit doppelter uniqueId"/>
         <e k="entryHash" v="Eintrag mit doppeltem generiertem ID-Hash"/>
-        <e k="modDirectory" v="Ordner für entpackte Mod fehlt"/>
+        <e k="modDirectory" v="Mod-Ordner oder ZIP fehlt"/>
         <e k="notInScene" v="Objekt nicht im Scenegraph geladen"/>
         <e k="transformDifference" v="Scenegraph-Transformation weicht von placeables.xml ab | Auslöser=%{trigger}s | Position XML='%{xmlPosition}s' Scenegraph='%{nodePosition}s' Abstand=%{distance}s | Drehung XML='%{xmlRotation}s' Scenegraph='%{nodeRotation}s' Winkelabweichung=%{angle}s Grad" tag="format"/>
         <e k="orphanXml" v="Vorplatzierter XML-Eintrag ohne passendes Scenegraph-Objekt: %{id}s" tag="format"/>

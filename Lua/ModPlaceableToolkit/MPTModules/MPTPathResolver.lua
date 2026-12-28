@@ -41,18 +41,50 @@ function MPTPathResolver.resolveMapRoot(context)
     return ""
 end
 
-function MPTPathResolver.resolveModRoot(modName, context)
-    if context ~= nil and not isBlank(context.modRoot) and (type(folderExists) ~= "function" or folderExists(context.modRoot)) then
-        return M79Utils.ensureTrailingSlash(context.modRoot)
-    end
+-- GE exposes ZIP members under the archive stem, but folderExists returns false.
+function MPTPathResolver.hasModRoot(root, checkFolder, checkFile)
+    if isBlank(root) then return false end
+    checkFolder = checkFolder or folderExists
+    checkFile = checkFile or fileExists
+    return (checkFolder and checkFolder(root))
+        or checkFile(M79Utils.joinPath(root, "modDesc.xml"))
+end
 
-    if not isBlank(modName) and g_modNameToDirectory ~= nil and not isBlank(g_modNameToDirectory[modName]) then
-        return M79Utils.ensureTrailingSlash(g_modNameToDirectory[modName])
+-- getModInstallPath() points to the editor profile. Look for the game profile
+-- under Windows Documents, including redirected roots used by GE scripts.
+function MPTPathResolver.defaultModsFolder()
+    local appData = M79Utils.normalizeSlashes(getAppDataPath())
+    local home = appData:match("^(.-)/[Aa]pp[Dd]ata/")
+    local suffix = "/My Games/FarmingSimulator2025/mods/"
+    local standard = home and (home .. "/Documents" .. suffix) or ""
+    if standard ~= "" and folderExists(standard) then return standard end
+    local config = XMLFile.loadIfExists("mptEditorPaths", appData .. "editor.xml")
+    if config then
+        local paths = config:getString("editor.script_dirs#paths", "")
+        config:delete()
+        for path in M79Utils.normalizeSlashes(paths):gmatch("[^;]+") do
+            local parent = path:gsub("/+$", "")
+            while parent:find("/", 1, true) do
+                if folderExists(parent .. suffix) then return parent .. suffix end
+                parent = parent:match("^(.*)/[^/]*$")
+            end
+        end
+    end
+    return standard
+end
+
+function MPTPathResolver.resolveModRoot(modName, context)
+    if context ~= nil and MPTPathResolver.hasModRoot(context.modRoot) then
+        return M79Utils.ensureTrailingSlash(context.modRoot)
     end
 
     if context ~= nil and not isBlank(context.modExtractFolder) and not isBlank(modName) then
         return M79Utils.ensureTrailingSlash(M79Utils.joinPath(context.modExtractFolder, modName))
     end
+    if not isBlank(modName) and g_modNameToDirectory ~= nil and not isBlank(g_modNameToDirectory[modName]) then
+        return M79Utils.ensureTrailingSlash(g_modNameToDirectory[modName])
+    end
+
     return ""
 end
 
