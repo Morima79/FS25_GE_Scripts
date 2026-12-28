@@ -5,6 +5,8 @@
 -- Version: 1.0.1
 
 MPTDialog = {}
+-- Until the main window measures the GE font, dimensions use the default scale.
+MPTDialog.px = function(value) return value end
 
 MPTDialog.CONTENT_WIDTH = 720
 MPTDialog.CONTENT_PADDING = 15
@@ -238,8 +240,8 @@ function MPTDialog.resolvePosition(wrappedText, windowX, windowY, contentWidth)
 
     local _, lineCount = string.gsub(wrappedText, "\n", "\n")
     lineCount = lineCount + 1
-    local estimatedHeight = lineCount * MPTDialog.LINE_HEIGHT + MPTDialog.WINDOW_VERTICAL_OVERHEAD
-    contentWidth = contentWidth or MPTDialog.CONTENT_WIDTH
+    local estimatedHeight = MPTDialog.px(lineCount * MPTDialog.LINE_HEIGHT + MPTDialog.WINDOW_VERTICAL_OVERHEAD)
+    contentWidth = contentWidth or MPTDialog.px(MPTDialog.CONTENT_WIDTH)
     local centeredX = anchorX + math.max(20, ((anchorWidth or contentWidth) - contentWidth) * 0.5)
     local centeredY = anchorY + math.max(20, ((anchorHeight or estimatedHeight) - estimatedHeight) * 0.5)
     return centeredX, centeredY
@@ -300,7 +302,7 @@ function MPTDialog.runProgressTask(options)
         pendingCompletionResult = nil,
         startedUpdateLoop = not getIsUpdateLoopPlaying()
     }
-    dialog:setProgress(0, options.text or "Preparing...")
+    dialog:setProgress(0, options.text or options.title or "Mod-Placeable Toolkit")
     if dialog.window ~= nil then
         dialog.window:setOnCloseCallback(function()
             if not task.closingDialog then
@@ -375,9 +377,11 @@ local function rememberPosition(window)
 end
 
 local function createDialog(title, text, buttons, closeValue, callback, windowX, windowY, contentWidth)
+    local px = MPTDialog.px
     contentWidth = contentWidth or MPTDialog.CONTENT_WIDTH
     local textWidth = contentWidth - 2 * MPTDialog.CONTENT_PADDING
     local wrappedText = MPTDialog.wrapText(text, math.floor(MPTDialog.WRAP_COLUMNS * textWidth / MPTDialog.TEXT_WIDTH))
+    contentWidth, textWidth = px(contentWidth), px(textWidth)
     local initialX, initialY = MPTDialog.resolvePosition(wrappedText, windowX, windowY, contentWidth)
     local frame = UIRowLayoutSizer.new()
     local window = UIWindow.new(
@@ -397,7 +401,7 @@ local function createDialog(title, text, buttons, closeValue, callback, windowX,
     backgroundPanel:setBackgroundColor(1, 1, 1, 1)
 
     local textSizer = UIRowLayoutSizer.new()
-    UIPanel.new(border, textSizer, -1, -1, -1, -1, BorderDirection.ALL, MPTDialog.CONTENT_PADDING, 1)
+    UIPanel.new(border, textSizer, -1, -1, -1, -1, BorderDirection.ALL, px(MPTDialog.CONTENT_PADDING), 1)
     UILabel.new(
         textSizer,
         wrappedText,
@@ -416,7 +420,7 @@ local function createDialog(title, text, buttons, closeValue, callback, windowX,
     UIHorizontalLine.new(background, -1, -1, -1, -1, BorderDirection.BOTTOM, 0, 0)
 
     local buttonSizer = UIColumnLayoutSizer.new()
-    UIPanel.new(background, buttonSizer, -1, -1, contentWidth, -1, BorderDirection.ALL, 10, 0)
+    UIPanel.new(background, buttonSizer, -1, -1, contentWidth, -1, BorderDirection.ALL, px(10), 0)
     UILabel.new(buttonSizer, "", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
 
     local completed = false
@@ -437,10 +441,10 @@ local function createDialog(title, text, buttons, closeValue, callback, windowX,
             nil,
             -1,
             -1,
-            button.width or MPTDialog.BUTTON_WIDTH,
-            MPTDialog.BUTTON_HEIGHT,
+            px(button.width or MPTDialog.BUTTON_WIDTH),
+            px(MPTDialog.BUTTON_HEIGHT),
             index < #buttons and BorderDirection.RIGHT or BorderDirection.NONE,
-            index < #buttons and MPTDialog.BUTTON_GAP or 0,
+            index < #buttons and px(MPTDialog.BUTTON_GAP) or 0,
             0
         )
     end
@@ -519,6 +523,7 @@ function MPTDialog.showChoice(title, text, choices, callback, selectText, cancel
         tostring(text),
         table.concat(choiceLabels, "; ")
     ))
+    local px = MPTDialog.px
     local wrappedText = MPTDialog.wrapText(text)
     local initialX, initialY = MPTDialog.resolvePosition(wrappedText, windowX, windowY)
     local frame = UIRowLayoutSizer.new()
@@ -526,10 +531,10 @@ function MPTDialog.showChoice(title, text, choices, callback, selectText, cancel
     -- PNG and DDS store icons use the same engine viewport renderer.
     local window = UIWindow.new(frame, title or "Mod-Placeable Toolkit", false, false, initialX, initialY)
     local rows = UIRowLayoutSizer.new()
-    local panel = UIPanel.new(frame, rows, -1, -1, MPTDialog.CONTENT_WIDTH, -1, BorderDirection.NONE, 0, 1)
+    local panel = UIPanel.new(frame, rows, -1, -1, px(MPTDialog.CONTENT_WIDTH), -1, BorderDirection.NONE, 0, 1)
     panel:setBackgroundColor(1, 1, 1, 1)
     UILabel.new(rows, wrappedText, true, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1,
-        MPTDialog.TEXT_WIDTH, -1, BorderDirection.ALL, MPTDialog.CONTENT_PADDING, 0)
+        px(MPTDialog.TEXT_WIDTH), -1, BorderDirection.ALL, px(MPTDialog.CONTENT_PADDING), 0)
     local hasChoiceImages = false
     for _, choice in ipairs(choices) do
         if type(choice) == "table" and canOfferChoiceImage(choice.imageFilename) then
@@ -538,16 +543,16 @@ function MPTDialog.showChoice(title, text, choices, callback, selectText, cancel
         end
     end
     local choiceSizer = UIRowLayoutSizer.new()
-    UIPanel.new(rows, choiceSizer, -1, -1, MPTDialog.TEXT_WIDTH, -1,
-        BorderDirection.ALL, MPTDialog.CONTENT_PADDING, 1)
+    UIPanel.new(rows, choiceSizer, -1, -1, px(MPTDialog.TEXT_WIDTH), -1,
+        BorderDirection.ALL, px(MPTDialog.CONTENT_PADDING), 1)
     local imageHint = nil
     if hasChoiceImages then
         imageHint = UILabel.new(choiceSizer, MPTLocalization.text("iconViewport"), true,
             TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1,
-            MPTDialog.TEXT_WIDTH, MPTDialog.LINE_HEIGHT,
-            BorderDirection.BOTTOM, MPTDialog.CHOICE_IMAGE_GAP)
+            px(MPTDialog.TEXT_WIDTH), px(MPTDialog.LINE_HEIGHT),
+            BorderDirection.BOTTOM, px(MPTDialog.CHOICE_IMAGE_GAP))
     end
-    local list = UIList.new(choiceSizer, -1, -1, MPTDialog.TEXT_WIDTH, MPTDialog.CHOICE_LIST_HEIGHT)
+    local list = UIList.new(choiceSizer, -1, -1, px(MPTDialog.TEXT_WIDTH), MPTDialog.CHOICE_LIST_HEIGHT)
     for _, choice in ipairs(choices) do
         list:appendItem(tostring(choice.label or choice))
     end
@@ -578,7 +583,7 @@ function MPTDialog.showChoice(title, text, choices, callback, selectText, cancel
     end
 
     local buttons = UIColumnLayoutSizer.new()
-    UIPanel.new(rows, buttons, -1, -1, MPTDialog.CONTENT_WIDTH, -1, BorderDirection.ALL, 10, 0)
+    UIPanel.new(rows, buttons, -1, -1, px(MPTDialog.CONTENT_WIDTH), -1, BorderDirection.ALL, px(10), 0)
     UILabel.new(buttons, "", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1,
         BorderDirection.NONE, 0, 1)
     local completed = false
@@ -599,10 +604,10 @@ function MPTDialog.showChoice(title, text, choices, callback, selectText, cancel
     UIButton.new(buttons, selectText or MPTLocalization.text("select"), function()
         local index = list:getSelectedItem()
         complete(index ~= nil and choices[index + 1] or nil)
-    end, nil, -1, -1, MPTDialog.BUTTON_WIDTH, MPTDialog.BUTTON_HEIGHT,
-        BorderDirection.RIGHT, MPTDialog.BUTTON_GAP, 0)
+    end, nil, -1, -1, px(MPTDialog.BUTTON_WIDTH), px(MPTDialog.BUTTON_HEIGHT),
+        BorderDirection.RIGHT, px(MPTDialog.BUTTON_GAP), 0)
     UIButton.new(buttons, cancelText or MPTLocalization.text("cancel"), function() complete(nil) end, nil,
-        -1, -1, MPTDialog.BUTTON_WIDTH, MPTDialog.BUTTON_HEIGHT)
+        -1, -1, px(MPTDialog.BUTTON_WIDTH), px(MPTDialog.BUTTON_HEIGHT))
     window:setOnCloseCallback(function() complete(nil, true) end)
     window:fit()
     window:refresh()

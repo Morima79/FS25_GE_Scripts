@@ -174,7 +174,9 @@ function MPTTest:testDialogTextWrapping()
 
     local positionCallback = function() end
     local anchorProvider = function() return 10, 20, 1000, 800 end
+    local originalPx = MPTDialog.px
     local positionOk, positionError = pcall(function()
+        MPTDialog.px = function(value) return value end
         MPTDialog.configurePosition(123, 456, anchorProvider, positionCallback)
         assertEqual(MPTDialog.offsetX, 123, "Dialog X offset was not configured")
         assertEqual(MPTDialog.offsetY, 456, "Dialog Y offset was not configured")
@@ -188,7 +190,12 @@ function MPTTest:testDialogTextWrapping()
         local centeredX, centeredY = MPTDialog.resolvePosition("Test", nil, nil)
         assertEqual(centeredX, 150, "Dialog was not horizontally centered over the toolkit")
         assertEqual(centeredY, 366, "Dialog was not vertically centered over the toolkit")
+        MPTDialog.px = function(value) return 2 * value end
+        local scaledX, scaledY = MPTDialog.resolvePosition("Test", nil, nil, 960)
+        assertEqual(scaledX, 30, "Dialog width was scaled twice")
+        assertEqual(scaledY, 312, "Dialog height ignored the text scale")
     end)
+    MPTDialog.px = originalPx
     MPTDialog.configurePosition(originalOffsetX, originalOffsetY, originalAnchorProvider, originalSavePositionCallback)
     if not positionOk then error(positionError, 0) end
 end

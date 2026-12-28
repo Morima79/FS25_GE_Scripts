@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** Confirmation and selection dialogs use the same text scale as the main window. Save and discard buttons remain readable at 150% and 200%.
 - **Changed:** Toolkit errors retain their codes and named parameters until display. The reference check now verifies Lua argument names against the language files.
 - **Added:** Controls, dialogs, catalog labels, progress, validation results and error messages now follow the editor language at startup. German and English are included, with English as the fallback.
 - **Fixed:** At high display scaling, the main window adapts to the editor font. In short windows, Fence offers Editing and Coordinates so both gate ends remain accessible.
@@ -37,6 +38,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Fixed:** Bestätigungs- und Auswahldialoge übernehmen die Textskalierung des Hauptfensters. Die Schaltflächen zum Speichern und Verwerfen bleiben bei 150 und 200 % lesbar.
 - **Changed:** Fehlermeldungen behalten ihre Codes und benannten Parameter bis zur Anzeige. Die Referenzprüfung gleicht die Lua-Parameternamen mit den Sprachdateien ab.
 - **Added:** Bedienelemente, Dialoge, Katalogbeschriftungen, Fortschritt, Prüfergebnisse und Fehlermeldungen folgen der Editorsprache beim Start. Deutsch und Englisch sind enthalten. Bei fehlenden Übersetzungen greift Englisch.
 - **Fixed:** Bei hoher Skalierung passt sich das Hauptfenster der Schriftgrösse des Editors an. Bei geringer Höhe bietet Fence die Umschaltung zwischen Editing und Coordinates. Beide Gate-Enden bleiben erreichbar.

@@ -429,8 +429,16 @@ GE 10.0.14 mit frischer Kopie der Testkarte, eigener Konfiguration, eigenen Back
 - [x] Je 782 Meldungen mit Beispielparametern formatiert. In Deutsch und Englisch bestanden je 85 Tests ohne Fehler oder Auslassungen. Der Testaufruf gab den Sprachcode vor dem Laden der Module vor. Nach jedem Lauf öffnete und schloss sich das Hauptfenster mit angeforderten und initialisierten 1166 × 1059 Pixeln.
 - [x] Verschachtelte Meldungen einschliesslich Sonderzeichen, Weitergabe durch `pcall`, fehlende XML-Einträge und externe Änderungen an der Auswahl geprüft. Die XML-Konfliktmeldung war im ersten Lauf bereits vor der Rückgabe formatiert. Nach der Korrektur blieb der Fehlercode bis zur Anzeige erhalten.
 - [x] PowerShell-Referenzprüfung mit vier absichtlichen Fehlern gegengeprüft. Ein falscher Parametername, ein fehlender Wert, ein doppelter Parameter und ein dynamischer Schlüssel wurden jeweils abgewiesen.
-- [ ] In beiden GE-Sprachen wiederholt öffnen und auf doppelte Registrierung prüfen. Spiel- und Modnamen mit dem Ausgangsstand vergleichen.
-- [ ] Bei 100, 150 und 200 % beide Detailansichten, kompakte Zaunwerkzeuge, Dialoge, Status- und Fehlermeldungen prüfen. Auswahl, Entwürfe, XML und Optionen vergleichen und die vollständige Regression wiederholen.
+
+**Abschlussprüfung vom 28.12.2026** mit GE 10.0.14 auf einer isolierten Testkarte bei 2560 × 1440. Für Englisch lieferte die Sprachabfrage vor dem Laden des Toolkits `en`. Der Editor selbst blieb deutsch.
+
+- [x] Bei 100, 150 und 200 % je Sprache die integrierten und separaten Details, den Entwurf für `boughtWithFarmlandOverwrite`, Status und einen langen Zaunfehler geprüft. Bei 100 % zeigt der Zaunreiter beide Bereiche gleichzeitig. Bei 150 und 200 % auf die kompakte Koordinatenansicht gewechselt und am Tor `110 60 -400` und `114 60 -400` kontrolliert.
+- [x] Bei 150 % waren Beschriftungen im Schliessdialog abgeschnitten. Nach Übernahme der Textskalierung aus dem Hauptfenster waren Speichern, Verwerfen und Abbrechen in beiden Sprachen bei 150 und 200 % vollständig sichtbar. Windows anschliessend auf 100 % zurückgestellt.
+- [x] Bei 200 % vier Öffnungen mit jeweils genau einer Registrierung und Abmeldung der Scenegraph-Auswahl protokolliert. Die Auswahl von Brunnen und Tor, der Entwurfswert `true` sowie die gespeicherten Optionen `fence`, `integrated` und `separate` blieben sprachunabhängig. Die SHA-256-Prüfsumme der Karten-XML blieb nach dem Verwerfen unverändert.
+- [x] Für `fence02.xml` ergab der Vergleich mit `6d2b035` in beiden Ständen «Brauner Metallzaun» bzw. «Brown Metal Fence». Ein simulierter Modkontext in `g_i18n` hatte in beiden Ständen Vorrang vor dem allgemeinen Text.
+- [x] Nach der Dialogkorrektur bei 100 % mit nativem Deutsch und vorgegebenem Englisch je 85 GE-Tests bestanden, 0 fehlgeschlagen, 0 übersprungen. Den englischen Schliessdialog nochmals gesichtet. PowerShell-Referenzprüfung für beide Kataloge mit je 782 Schlüsseln bestanden.
+
+**Testumgebung.** Bei einem zusätzlichen Durchlauf mit vorhandenen Vorschauen übersprang die Testsuite 30 Fälle. Anschliessend meldete das Toolkit vier geänderte Zaunpunkte. Ohne Speichern geschlossen. Beim wiederholten Öffnen ohne dazwischenliegenden Testlauf trat die Meldung nicht erneut auf. Für die vollständige Regression die Testreihe vor dem Öffnen der Vorschauen starten.
 
 ## Konvertierung von Basegame-Objekten
 

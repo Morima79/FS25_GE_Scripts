@@ -1174,6 +1174,7 @@ function MPTUI:buildWindow()
     local owner = self.toolkit
     local frame = UIRowLayoutSizer.new()
     local x, y, width, height, px = windowBounds(owner.settings)
+    MPTDialog.px = px
     print(string.format("[MPT] layout target %d x %d at %d%% text scale", width, height, px(100)))
     owner.window = UIWindow.new(frame, "Mod-Placeable Toolkit", true, false, x, y, width, height)
     -- The saved startup size must not become the minimum size on the next open.
