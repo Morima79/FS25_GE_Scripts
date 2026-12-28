@@ -166,9 +166,7 @@
         <e k="groupBadEdit" v="Invalid group marker, position or edit."/>
         <e k="groupMismatch" v="XML verification of the group edit failed."/>
         <e k="groupUnknown" v="Unknown file state. Check the file and backup before restoring."/>
-        <e k="groupParentMissing" v="Unknown Scenegraph parent for XML entry [%{index}d]." tag="format"/>
         <e k="invalidGroups" v="Invalid XML groups. Keeping the original tree."/>
-        <e k="groupConflict" v="XML entries [%{first}d] and [%{second}d] share a Scenegraph parent and must stay together." tag="format"/>
         <e k="sources" v="Sources (%{count}d)" tag="format"/>
         <e k="objectCount" v="Placeables (%{visible}d / %{total}d)" tag="format"/>
         <e k="summary" v="Entries: %{total}d | Previews: %{previews}d | Errors: %{errors}d | Warnings: %{warnings}d" tag="format"/>
@@ -727,7 +725,6 @@
         <e k="importCount" v="Imported map XML has an unexpected placeable count"/>
         <e k="importOther" v="Existing map placeable %{index}d changed during import" tag="format"/>
         <e k="verifyImport" v="Imported savegame placeable '%{id}s' could not be verified" tag="format"/>
-        <e k="sceneParent" v="Scenegraph Parent %{id}s" tag="format"/>
         <e k="imageFilter" v="DDS image|*.dds|PNG image|*.png"/>
         <e k="syncSummary" v="Preplaced Scenegraph and map XML are not synchronized: XML without Scenegraph=%{xml}d, Scenegraph without XML=%{scene}d, Scenegraph without uniqueId=%{missing}d, duplicate Scenegraph uniqueIds=%{duplicates}d" tag="format"/>
         <e k="dependencyMissing" v="Missing dependency: %{name}s" tag="format"/>

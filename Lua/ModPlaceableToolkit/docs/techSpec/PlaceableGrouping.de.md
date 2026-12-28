@@ -59,7 +59,7 @@ Bei 10 000 synthetischen Einträgen kostete der Leser einschliesslich Serialisie
 
 ### 2. Baum und GE-Prüfung
 
-`MPTUI` prüft gemeinsame Scenegraph-Eltern vor dem Filtern. Liegen Geschwister in verschiedenen Abschnitten oder teils ausserhalb, bleibt der bisherige Baum für die ganze Datei erhalten. Der Hinweis verweist über die GE-Konsole auf den Grund. Andernfalls erscheint jeder Elternknoten einmal unter seinem Abschnitt. Name und laufendes Vorkommen identifizieren die Aufklappzustände innerhalb der Sitzung. Bei Umbenennung oder neu eingefügten gleichnamigen Abschnitten kann die Zuordnung wechseln.
+Preplaced-Objekte stehen wie alle anderen Objekte direkt in ihrem XML-Abschnitt oder auf der obersten Ebene. Name und laufendes Vorkommen identifizieren die Aufklappzustände innerhalb der Sitzung. Bei Umbenennung oder neu eingefügten gleichnamigen Abschnitten kann die Zuordnung wechseln.
 
 - GE 10.0.14, Deutsch und Englisch, jeweils 86 Tests bestanden. Dazu gehören ungültige Markierungen, doppelte und fehlende IDs, gemeinsame und aufgeteilte Scenegraph-Eltern mit Testknoten sowie die Auswahl von Zaununterelementen. Die separate XML-Probe bestand ebenfalls.
 - Isolierte Karte bei 100 % mit fünf Objekten und drei Abschnitten. Zwei Abschnitte «Hof Süd» blieben getrennt. «Zäune» zeigte ein Objekt in einem Abschnitt. Der Schalter blieb nach Neustart gesetzt. Externe Auswahl eines ausgefilterten Brunnens wechselte auf «Alle». Der Entwurf am ersten Brunnen blieb erhalten. Die Prüfsumme der Karten-XML blieb gleich.

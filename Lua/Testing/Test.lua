@@ -5983,7 +5983,7 @@ local function testGroupedWriters()
         local draft, problem = MPTPlaceableGroups.beginEdit(owner)
         assertTrue(draft ~= nil, tostring(problem))
         local partial, conflict = MPTGroupEditor.preview(draft, "create", 0, 0, 0, "Pair")
-        assertTrue(not partial and hasMessage(conflict, "groupConflict"), "Split sibling preview allowed")
+        assertTrue(partial, tostring(conflict))
         local both = MPTGroupEditor.preview(draft, "create", 0, 0, 1, "Pair")
         assertTrue(both ~= nil, "Whole sibling group rejected")
         local grouped = draft:save(both.edits)
@@ -5991,14 +5991,8 @@ local function testGroupedWriters()
         local order, why = MPTPlaceableGroups.beginEdit(owner, "order")
         assertTrue(order, tostring(why))
         local split, rejected = order:move("placeable:0", "section", 2)
-        assertTrue(not split and hasMessage(rejected, "groupConflict"), "Moved one sibling across boundary")
-        local sibling = owner.placeablesCache[2]
-        local sceneNode = sibling.sceneNode
-        sibling.sceneNode = nil
-        local unsafe, missing = order:move("placeable:0", "section", 2)
-        sibling.sceneNode = sceneNode
-        assertTrue(not unsafe and hasMessage(missing, "groupParentMissing"), "Unresolved sibling allowed a split")
-        assertTrue(not order:preview().changed, "Rejected move changed the order")
+        assertTrue(split and split.changed, tostring(rejected))
+        order = assert(MPTPlaceableGroups.beginEdit(owner, "order"))
         assertTrue(not order:move("placeable:0", "down").changed, "Identical blocks caused a write")
 
         local function write(name)
@@ -6298,6 +6292,7 @@ function MPTTest:testPhase4UIModel(toolkit)
         item.label = label
     end
     function tree:setItemBackgroundColor(item, red, green, blue)
+        self.colorWrites = (self.colorWrites or 0) + 1
         self.backgroundColors[tostring(item)] = {red, green, blue}
     end
     function tree:collapseItem(item)
@@ -6353,6 +6348,16 @@ function MPTTest:testPhase4UIModel(toolkit)
         tree:setVisible(true)
         assertEqual(tree.textWrites or 0, 0, "New rows had their text assigned twice")
         assertEqual(tree:getNumOfChildItems("root"), 5, "Grouping enabled without opt-in")
+        local writes, nextId = tree.colorWrites, tree.nextId
+        ui:refreshWidgets(false, true)
+        assertEqual(tree.nextId, nextId, "Unchanged tree rebuilt")
+        assertEqual(tree.colorWrites, writes, "Unchanged colors written")
+        assertEqual(tree.textWrites or 0, 0, "Unchanged text written")
+        owner.placeablesCache[1].status.previewLoaded = false
+        ui:refreshWidgets(false, true)
+        assertEqual(tree.colorWrites, writes + 1, "Only one status color changed")
+        assertEqual(tree.textWrites, 1, "Only one label changed")
+        owner.placeablesCache[1].status.previewLoaded = true
         owner.settings.showGroups = true
         local countChildren, childAt = tree.getNumOfChildItems, tree.getChildItemAt
         tree.getNumOfChildItems = function() error("Refresh counted children") end
@@ -6379,11 +6384,19 @@ function MPTTest:testPhase4UIModel(toolkit)
             {kind = "comment", key = "comment:4", before = 5, text = " last "}
         }
         owner.settings.showComments = true
+        ui.groupFolds["C:1"] = false
+        ui.groupFolds[first.key] = false
         owner.ui = ui
         owner.clearSelectionFromScenegraph = ModPlaceableToolkit.clearSelectionFromScenegraph
         owner.setUIStatusSilent = ModPlaceableToolkit.setUIStatusSilent
         ui:refreshWidgets(false, true)
+        assertEqual(tree:getNumOfChildItems(ui.groupItems[first.key]), 1, "Expected just a placeholder")
+        assertTrue(not ui.entryRootItems["placeable:0"] and not ui.commentItems["comment:1"])
+        assertTrue(ui:refreshAllEntries(true))
+        assertTrue(ui:selectFromScenegraph("placeable:0"), "Deferred entry not selectable")
+        assertEqual(tree:getNumOfChildItems(ui.groupItems[first.key]), 4, "Deferred group has missing or duplicate rows")
         assertEqual(tree:getChildItemAt(ui.groupItems[first.key], 2), ui.commentItems["comment:2"])
+        assertTrue(not ui.commentItems["comment:3"], "Opening one group populated another")
         assertTrue(ui.commentItems["comment:1"] ~= ui.commentItems["comment:2"])
         assertTrue(ui:selectOrderedRow("comment:3"))
         assertTrue(not ui.selectedRuntimeKey and not ui.selectedUniqueId)
@@ -6598,7 +6611,7 @@ function MPTTest:testPhase4UIModel(toolkit)
     link(preplacedParent, preplacedA)
     link(preplacedParent, preplacedB)
     local preplacedEntryA = {
-        index = 4,
+        index = 7,
         runtimeKey = "placeable:4",
         uniqueId = "preplacedA",
         filename = "$mapdir$/preplacedA.xml",
@@ -6609,7 +6622,7 @@ function MPTTest:testPhase4UIModel(toolkit)
         status = {previewLoaded = true}
     }
     local preplacedEntryB = {
-        index = 5,
+        index = 8,
         runtimeKey = "placeable:5",
         uniqueId = "preplacedB",
         filename = "$mapdir$/preplacedB.xml",
@@ -6630,28 +6643,27 @@ function MPTTest:testPhase4UIModel(toolkit)
 
     local section = {name = "Farm", key = "Farm:1"}
     owner.settings = {showGroups = true}
-    owner.placeableGroups = {[4] = section}
+    owner.placeableGroups = {[7] = section}
     ui:refreshWidgets(false, true)
-    assertTrue(not ui.groups and ui.groupWarning.code == "groupConflict", "Split Scenegraph parent accepted")
-    owner.placeableGroups = {[4] = section, [5] = section}
+    assertTrue(ui.groups and not ui.groupWarning, "Scenegraph siblings must allow separate XML groups")
+    assertEqual(ui.itemParents[tostring(ui.entryRootItems["placeable:4"])], ui.groupItems[section.key])
+    assertEqual(ui.itemParents[tostring(ui.entryRootItems["placeable:5"])], nil)
+    owner.placeableGroups = {[7] = section, [8] = section}
     ui:refreshWidgets(false, true)
     owner.settings.showComments = true
-    owner.placeableNodes = {{kind = "comment", key = "comment:1", before = 5, text = " between siblings ", group = section}}
+    owner.placeableNodes = {{kind = "comment", key = "comment:1", before = 8, text = " between siblings ", group = section}}
     ui:refreshWidgets(false, true)
     assertEqual(ui.itemParents[tostring(ui.commentItems["comment:1"])], ui.groupItems[section.key],
         "Comment between siblings became a Scenegraph child")
     owner.settings.showComments, owner.placeableNodes = false, nil
-    local parentItem = ui.parentNodeItems[tostring(preplacedParent)]
-    assertEqual(ui.itemParents[tostring(parentItem)], ui.groupItems[section.key], "Scenegraph parent outside its group")
-    assertTrue(parentItem ~= nil, "Preplaced Scenegraph parent was not added to the toolkit tree")
-    assertEqual(#tree.children[tostring(parentItem)], 2, "Preplaced entries were not grouped below their Scenegraph parent")
+    local rows = tree.children[tostring(ui.groupItems[section.key])]
+    assertEqual(rows[1], ui.entryRootItems["placeable:4"])
+    assertEqual(rows[2], ui.commentItems["comment:1"])
+    assertEqual(rows[3], ui.entryRootItems["placeable:5"])
     setUserAttribute(preplacedB, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, false)
     setUserAttribute(preplacedB, "canBeDeletedOverwrite", UserAttributeType.BOOLEAN, true)
     assertTrue(ui:selectFromScenegraph("placeable:5"), "Scenegraph placeable could not be selected in the toolkit tree")
     assertEqual(tree.selectedItem, ui.entryRootItems["placeable:5"], "Scenegraph selection marked the wrong toolkit entry")
-    assertTrue(ui:selectFromScenegraph(nil, nil, nil, preplacedParent), "Scenegraph parent could not be selected in the toolkit tree")
-    assertEqual(tree.selectedItem, parentItem, "Scenegraph parent selection marked the wrong toolkit group")
-
     setUserAttribute(preplacedA, "uniqueId", UserAttributeType.STRING, "preplacedA")
     local preplacedGeometry = createTransformGroup("MPT_UI_PreplacedGeometry")
     link(preplacedA, preplacedGeometry)

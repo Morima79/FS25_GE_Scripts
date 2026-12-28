@@ -8,7 +8,7 @@
 
 Die Vorschau zeigt alle Einträge in XML-Reihenfolge mit Index, Objektname und bisherigem Abschnitt. Die Liste und die beiden Bereichsfelder verzichten auf die technische ID. Das Kartenprofil speichert Position und Grösse in `groupWindow` unabhängig vom Hauptfenster. GE passt modale Fenster beim Öffnen dem Inhalt an. Deshalb zieht das Toolkit den gemessenen Fensterrahmen und die Innenabstände von der gespeicherten Aussengrösse ab.
 
-Bei einer Karte ohne Marken ist nur «Erstellen» verfügbar. Ein Gruppen- oder Objektknoten bestimmt die Vorauswahl. Sichtbare Baumzeilen eignen sich wegen Quellenfilter, Scenegraph-Eltern und Zaununterelementen nicht als Bereichsgrenzen.
+Bei einer Karte ohne Marken ist nur «Erstellen» verfügbar. Ein Gruppen- oder Objektknoten bestimmt die Vorauswahl. Sichtbare Baumzeilen eignen sich wegen Quellenfilter und Zaununterelementen nicht als Bereichsgrenzen.
 
 | Aktion | Gewünschte Wirkung |
 |---|---|
@@ -22,7 +22,7 @@ Beispiel mit vier Objekten. Die Schreibweise `[A]` steht für `<!-- g:A -->`, `[
 
 - Die erste Version verschiebt ausschliesslich Abschnittsgrenzen. Freies Umsortieren von Placeables, Verschachtelung, Sammeln verstreuter Objekte und Änderungen am Scenegraph liegen ausserhalb des Vorschlags.
 - Namen aussen trimmen. Leere Eingaben, Zeilenumbrüche, unzulässige XML-Zeichen, `--` und einen Bindestrich am Namensende ablehnen. Keine Übersetzung von Namen. Leere bestehende Abschnitte ausserhalb des Eingriffs erhalten.
-- Bei ungültigen Markierungen, unsicherer Dateidarstellung oder geteilten Preplaced-Geschwistern das Speichern sperren und die betroffenen Indizes nennen. Auch verdeckte Geschwister berücksichtigen. Keine stillschweigende Reparatur.
+- Bei ungültigen Markierungen oder unsicherer Dateidarstellung das Speichern sperren und die betroffenen Indizes nennen. Keine stillschweigende Reparatur.
 - Änderungen zunächst nur im Entwurf anzeigen. «Änderungen prüfen» zeigt betroffene Abschnitte und Mitglieder mit vorheriger und neuer Zuordnung. «Abbrechen» verwirft den Gruppenentwurf ohne Dateizugriff zum Schreiben. Offene Objekt-, Zaun- und Metadatenänderungen vor Beginn über die bestehenden Prüfungen klären. Bei offenen Änderungen bleibt der Einstieg gesperrt. Beim erneuten Öffnen wird die Datei frisch gelesen.
 - Nach Erfolg nur den Gruppenstand aus der geprüften Datei aktualisieren, Auswahl und Filter erhalten, betroffene Aufklappzustände zuordnen. Im Fehlerfall den Entwurf für den Vergleich behalten, veraltete Änderungen nicht automatisch erneut anwenden. Texte zentral auf Deutsch und Englisch pflegen.
 
@@ -67,9 +67,9 @@ GE 10.0.14 lieferte nach dem Überschreiben einer Datei bei erneutem Aufruf von 
 
 ## Interner Schreibweg
 
-1. **Abschnitte.** Der T96-Leser erfasst bei Bedarf zusätzlich die Position jeder direkten Marke, die Starts der Objekte und das Wurzelende. `MPTPlaceableGroups.checkParents` prüft für Ansicht und Entwurf alle Geschwister. Sind Scenegraph-Eltern unbekannt und liegen Preplaced-Objekte in unterschiedlichen Abschnitten, bleibt die Bearbeitung gesperrt.
+1. **Abschnitte.** Der T96-Leser erfasst bei Bedarf zusätzlich die Position jeder direkten Marke, die Starts der Objekte und das Wurzelende. Die Zuordnung zu Abschnitten ist unabhängig vom Scenegraph.
 2. **Entwurf.** `MPTPlaceableGroups.beginEdit(toolkit)` bindet den Entwurf an Datei und Ausgangsstand. `draft:save(edits)` verarbeitet Änderungen an konkreten Marken. `marker` ist die einsbasierte Nummer im ursprünglichen Dokument. `before` ist der nullbasierte XML-Index oder die Anzahl für das Ende. Ohne `marker` wird eine neue Marke eingefügt. Ein leerer Name erzeugt einen Abschluss. `remove = true` entfernt die angegebene Markenlinie. Beim Verschieben gehört die eingerückte Zeile einschliesslich Zeilenende zur Marke. Andere Zeichenfolgen werden direkt aus der geprüften Ausgabe übernommen. Ein identisches Ergebnis benötigt kein Backup.
-3. **Vorprüfung.** Die temporäre Kandidatendatei muss nach dem erneuten Laden exakt den geplanten Text liefern. Zusätzlich müssen Element-Snapshot, Zuordnung zum Cache und Elternprüfung stimmen. Fehlende oder doppelte IDs ändern die Position der Bearbeitung nicht. `MPTGroupEditor.preview` plant die Markenoperationen. `draft:preview` wendet denselben Patch im Speicher an und prüft die Zuordnung einschliesslich gemeinsamer Eltern. «Speichern» übernimmt genau diese Operationen, sofern alle Eingaben noch übereinstimmen.
+3. **Vorprüfung.** Die temporäre Kandidatendatei muss nach dem erneuten Laden exakt den geplanten Text liefern. Zusätzlich müssen Element-Snapshot und Zuordnung zum Cache stimmen. Fehlende oder doppelte IDs ändern die Position der Bearbeitung nicht. `MPTGroupEditor.preview` plant die Markenoperationen. `draft:preview` wendet denselben Patch im Speicher an und prüft die Zuordnung zum Cache. «Speichern» übernimmt genau diese Operationen, sofern alle Eingaben noch übereinstimmen.
 4. **Transaktion.** `MPTXmlTransaction.execute` erstellt das reguläre Backup. Die erneute Prüfung vergleicht Backup und Quelle mit dem Ausgangsstand sowie die temporäre Datei mit dem geprüften Kandidaten. Bei Konflikt erfolgt kein Schreiben. Nach der Kopie werden Datei, Elemente und Cache erneut geprüft. Erst bei Erfolg wird der Gruppenstand veröffentlicht.
 5. **Fehlerbehandlung.** Der optionale Rücksicherungsweg greift nur bei Gruppenänderungen. Ist die Quelle unverändert, entfällt die Rücksicherung. Bei nachweislichem Kandidatenstand und intaktem Backup wird die Datei wiederhergestellt und erneut geprüft. Bei fremden oder unklaren Bytes, etwa nach einer Teilkopie, bleibt das Backup erhalten und der Fehler nennt den Pfad. GE bietet hier keinen nachgewiesenen atomaren Dateiaustausch. Eine gleichzeitige Änderung im Zeitfenster zwischen der letzten Prüfung und der Kopie lässt sich nicht ausschliessen.
 

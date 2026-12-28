@@ -87,9 +87,11 @@ Placeables (sichtbar / gesamt)
 
 Enthält die Karten-XML markierte Abschnitte, erscheint neben **Quellen** die Option **XML-Gruppen**. Sie ist anfangs ausgeschaltet. Das Toolkit merkt sich die Einstellung pro Karte. Klappe die Gruppen über das Plus oder Minus im Baum auf und zu. Der Quellenfilter blendet leere Gruppen aus. Der Zähler berücksichtigt nur Objekte.
 
+Nach einem Neuaufbau des Baums lädt das Toolkit die Einträge geschlossener Gruppen erst beim ersten Aufklappen. Wählst du ein enthaltenes Objekt im Scenegraph aus, öffnet sich seine Gruppe automatisch. Der Quellenfilter bleibt aktiv.
+
 Ein einzeiliger Kommentar wie `<!-- g:Hof Süd -->` direkt unter `<placeables>` beginnt einen Abschnitt. Die nächste Marke beginnt einen neuen Abschnitt, auch bei gleichem Namen. Schliesse den letzten Abschnitt mit `<!-- g: -->` ab. Nachfolgende Objekte bleiben ausserhalb der Gruppen. [XML-Beispiel](../techSpec/PlaceableGrouping.de.md#format)
 
-Bei fehlendem Abschluss oder wenn ein gemeinsamer Scenegraph-Elternknoten auf mehrere Abschnitte verteilt wäre, erscheint **Gruppen inaktiv**. Die GE-Konsole nennt den Grund. Die bisherige Baumansicht bleibt verfügbar. Die Gruppen gehören zur Karten-XML. FS25 übernimmt die Gruppenkommentare beim Speichern nicht in die `placeables.xml` des Spielstands.
+Preplaced-Objekte folgen der XML-Reihenfolge. Auch Objekte mit demselben Scenegraph-Elternknoten können in unterschiedlichen XML-Gruppen stehen. Die Hierarchie im GE bleibt unverändert. Bei fehlendem Abschluss erscheint **Gruppen inaktiv**. Die GE-Konsole nennt den Grund. Die bisherige Baumansicht bleibt verfügbar. Die Gruppen gehören zur Karten-XML. FS25 übernimmt die Gruppenkommentare beim Speichern nicht in die `placeables.xml` des Spielstands.
 
 ### Gruppen bearbeiten
 

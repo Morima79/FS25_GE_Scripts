@@ -451,6 +451,20 @@ GE 10.0.14 mit frischer Kopie der Testkarte, eigener Konfiguration, eigenen Back
 
 **Ergebnis:** Der Konvertierungsfehler ist behoben. Die Prüfsummen der ursprünglichen Karte (I3D, Placeables und Modbeschreibung) und der regulären Toolkit-Einstellungen blieben gleich. Die separate [Sichtkontrolle aus FS-01](#ergänzende-bedienprüfung-am-28122026) bestand am 28.12.2026.
 
+## Baumaktualisierung mit 10 000 Objekten
+
+GE 10.0.14, je Etappe eigene Testkartenkopien für Performance und LongFence. Einzelmessungen der Aktualisierung in Lua bei geladenen Vorschauen, ohne anschliessendes Zeichnen des Fensters. Die frühere Einschränkung für gemeinsame Scenegraph-Eltern in den folgenden historischen Abnahmen entfällt ab Etappe 1.
+
+| Etappe | Gruppiert, unverändert | Flach, unverändert | Gruppiert → flach | Flach → gruppiert |
+| --- | ---: | ---: | ---: | ---: |
+| 1. XML-Reihenfolge ohne zusätzliche Elternknoten | 6,614 s | 12,923 s | 7,178 s | 13,127 s |
+| 2. Bestehende Zeilen weiterverwenden | 69 ms | 81 ms | 8,745 s | 10,717 s |
+| 3. Geschlossene Gruppen bei Bedarf laden | 27 ms | 74 ms | 6,688 s | 4,429 s |
+
+- In Etappe 3 waren zuerst zwei Gruppen mit 200 Zeilen geladen, nach dem Zurückschalten nur die Gruppe der Auswahl. Das erstmalige Öffnen der übrigen 99 Gruppen nacheinander dauerte zusammen 32,14 s. Alle 10 000 Beschriftungen stimmten. Mit allen Gruppen offen dauerte die erneute Aktualisierung 80 ms. Die oberste sichtbare Zeile blieb dabei 9763.
+- Nach jeder Etappe blieb Objekt 9976 beim Umschalten ausgewählt. In LongFence blieben Zaunpunkt 510, der Ausschnitt 472 bis 510 und unterschiedliche Zustände zweier gleichnamiger Gruppen erhalten.
+- In Etappe 3 zusätzlich das Nachladen per Mausklick und per Scenegraph-Auswahl sowie die getrennte XML-Zuordnung von Preplaced-Geschwistern prüfen.
+
 ## T96 – Lesende Gruppendarstellung
 
 **Bestanden am 28.12.2026** mit GE 10.0.14 und FS25 1.26.0.0. Nur isolierte Kartenkopien, Toolkit-Einstellungen und Spielstände verwenden. Das [Markenformat](PlaceableGrouping.de.md#format) gilt für die Karten-XML.

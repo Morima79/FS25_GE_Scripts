@@ -2089,19 +2089,11 @@ function ModPlaceableToolkit:updateSelectionFromScenegraph()
         return
     end
 
-    if self.ui.parentNodeItems ~= nil and self.ui.parentNodeItems[tostring(node)] ~= nil then
-        self.ui:selectFromScenegraph(nil, nil, nil, node)
-        return
-    end
-
     local runtimeKey, fencePointRuntimeKey, fencePointIndex, fenceGateSegmentIndex, fenceSeriesIndex = self:getToolkitSelectionTarget(node)
     if not string.isNilOrWhitespace(runtimeKey) then
         self.ui:selectFromScenegraph(runtimeKey, fencePointRuntimeKey, fencePointIndex, nil, fenceGateSegmentIndex, fenceSeriesIndex)
     else
-        local synchronized = self.ui:selectFromScenegraph(nil, nil, nil, node)
-        if not synchronized then
-            self:clearSelectionFromScenegraph()
-        end
+        self:clearSelectionFromScenegraph()
     end
 end
 

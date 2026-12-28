@@ -93,6 +93,8 @@ function MPTUI.new(toolkit)
     self.sources = {}
     self.visibleEntries = {}
     self.rootItems = {}
+    self.rowState = {}
+    self.deferredRows = {}
     self.selectedUniqueId = nil
     self.activeToolbarTab = MPTUI.normalizeToolbarTab(toolkit.settings ~= nil and toolkit.settings.toolbarTab or nil)
     self:rebuildModel()
@@ -128,8 +130,6 @@ end
 local function resolveGroups(toolkit)
     local groups = toolkit.placeableGroups
     if not groups then return nil, toolkit.groupWarning end
-    local ok, warning = MPTPlaceableGroups.checkParents(toolkit.placeablesCache, groups)
-    if not ok then return nil, warning end
     if toolkit.settings and toolkit.settings.showGroups then return groups end
 end
 
@@ -210,14 +210,14 @@ local function getDisplayFilename(entry)
 end
 
 function MPTUI:formatEntry(entry)
-    local _, statusLabel = self:getEntryStatus(entry)
+    local severity, statusLabel = self:getEntryStatus(entry)
     local filename = getDisplayFilename(entry)
     local name = M79Utils.getPlaceableDisplayName(entry)
     local entryType = entry.isFence and MPTLocalization.text("typeFence")
         or (entry.hasHusbandryFence and MPTLocalization.text("typeStall")
         or (entry.isRiceField and MPTLocalization.text("typeRice")
         or (entry.isPreplaced and MPTLocalization.text("typePreplaced") or MPTLocalization.text("typeObject"))))
-    return string.format("[%03d] [%s] %-10s | %s | %s", tonumber(entry.index) or 0, entryType, statusLabel, name, tostring(filename))
+    return string.format("[%03d] [%s] %-10s | %s | %s", tonumber(entry.index) or 0, entryType, statusLabel, name, tostring(filename)), severity
 end
 
 function MPTUI:matchesRestoreTarget(entry, uniqueId, runtimeKey)
@@ -230,13 +230,29 @@ function MPTUI:matchesRestoreTarget(entry, uniqueId, runtimeKey)
     return not isBlank(runtimeKey) and entry.runtimeKey == runtimeKey
 end
 
-local function updateEntryItemColor(self, item, entry)
-    local severity = self:getEntryStatus(entry)
-    if entry.isFence and severity == "ready" then
-        setFenceItemBackgroundColor(self.placeableList, item)
-    else
-        setStatusItemBackgroundColor(self.placeableList, item, severity)
+local function syncEntryRow(self, entry, item, parent, root)
+    local key = entry.runtimeKey
+    local label, severity = self:formatEntry(entry)
+    local color = entry.isFence and severity == "ready" and "fence" or severity
+    local row = self.rowState[key]
+    if not item then
+        item = self.placeableList:appendItem(label, parent)
+        if parent == root then self.rootItems[#self.rootItems + 1] = item
+        else self.itemParents[tostring(item)] = parent end
+        self.entryRootItems[key] = item
+        local group = self.groups and self.groups[entry.index]
+        row = {groupKey = group and group.key, index = entry.index, fence = entry.isFence, stall = entry.hasHusbandryFence}
+        self.rowState[key] = row
+    elseif row.label ~= label then
+        self.placeableList:setItemText(item, label)
     end
+    if row.color ~= color then
+        if color == "fence" then setFenceItemBackgroundColor(self.placeableList, item)
+        else setStatusItemBackgroundColor(self.placeableList, item, severity) end
+    end
+    row.label, row.color = label, color
+    self.itemToEntry[tostring(item)] = entry
+    return item
 end
 
 local clearFenceChildMappings
@@ -433,6 +449,7 @@ function MPTUI:refreshEntry(entry, rebuildFenceItems, modelIsCurrent, deferLabel
         return self.entryRootItems[entry.runtimeKey] ~= nil
     end
     local itemId = self.entryRootItems ~= nil and self.entryRootItems[entry.runtimeKey] or nil
+    if self.deferredRows[entry.runtimeKey] then return true end
     if itemId == nil or not self:matchesFilter(entry) then return false end
 
     local restoreEntry = self.selectedRuntimeKey == entry.runtimeKey
@@ -448,9 +465,7 @@ function MPTUI:refreshEntry(entry, rebuildFenceItems, modelIsCurrent, deferLabel
     local itemToRestore = nil
 
     self.rebuildingWidgets = true
-    self.itemToEntry[tostring(itemId)] = entry
-    self.placeableList:setItemText(itemId, self:formatEntry(entry))
-    updateEntryItemColor(self, itemId, entry)
+    syncEntryRow(self, entry, itemId)
     if rebuildFenceItems and (collapseFenceRoot or not reuseFenceItems(self, entry)) then
         itemToRestore = restoreEntry and itemId or nil
         local pointParent = self.fencePointParents[entry.runtimeKey]
@@ -499,7 +514,7 @@ end
 
 function MPTUI:appendEntry(entry)
     if entry == nil or self.placeableList == nil or entry.isPreplaced then return false end
-    if self.entryRootItems ~= nil and self.entryRootItems[entry.runtimeKey] ~= nil then
+    if self.deferredRows[entry.runtimeKey] or (self.entryRootItems and self.entryRootItems[entry.runtimeKey]) then
         return self:refreshEntry(entry, entry.isFence or entry.hasHusbandryFence)
     end
 
@@ -523,10 +538,8 @@ function MPTUI:appendEntry(entry)
     self.fencePointParents = self.fencePointParents or {}
 
     local root = self.placeableList:getRootItem()
-    local itemId = appendTreeRow(self, root, root, self:formatEntry(entry))
-    self.itemToEntry[tostring(itemId)] = entry
-    self.entryRootItems[entry.runtimeKey] = itemId
-    updateEntryItemColor(self, itemId, entry)
+    local itemId = syncEntryRow(self, entry, nil, root, root)
+    self.renderedKeys = nil
     local pointParent, restoredFenceItem = appendFenceItems(self, entry, itemId, {
         entry = self.selectedRuntimeKey == entry.runtimeKey,
         pointRuntimeKey = self.selectedFencePointRuntimeKey,
@@ -587,26 +600,122 @@ local function appendGroup(ui, group, root)
         item = appendTreeRow(ui, root, root, group.name)
         ui.groupItems[group.key] = item
         ui.itemToGroup[tostring(item)] = group.key
+        if ui.groupFolds[group.key] == false then
+            ui.pendingGroups[group.key] = {placeholder = ui.placeableList:appendItem("…", item)}
+        end
     end
     return item
 end
 
-local function rebuildTree(self, refreshSources)
+-- Deferred groups keep the XML order of comments and objects, but resolve
+-- object keys against the current cache when the group is first opened.
+local function appendMember(ui, root, parent, entry, comment, restore)
+    if comment then
+        local item = appendTreeRow(ui, root, parent, MPTPlaceableGroups.commentLabel(comment.text))
+        ui.itemToComment[tostring(item)], ui.commentItems[comment.key] = comment, item
+        if parent ~= root then ui.itemParents[tostring(item)] = parent end
+        return item
+    end
+    local item = syncEntryRow(ui, entry, nil, parent, root)
+    local pointParent, selected = appendFenceItems(ui, entry, item, restore)
+    if entry.isFence or entry.hasHusbandryFence then
+        local fenceRoot = entry.hasHusbandryFence and item or pointParent
+        ui.fenceRootItems[entry.runtimeKey] = fenceRoot
+        ui.placeableList:collapseItem(fenceRoot)
+    end
+    return selected or item
+end
+
+local function addMember(ui, root, group, entry, comment, restore)
+    local parent = appendGroup(ui, group, root)
+    local pending = group and ui.pendingGroups[group.key]
+    if not pending then return appendMember(ui, root, parent, entry, comment, restore) end
+    local key = comment and comment.key or entry.runtimeKey
+    pending[#pending + 1] = comment or key
+    ui.deferredRows[key] = group.key
+    if entry then
+        ui.rowState[key] = {groupKey = group.key, index = entry.index, fence = entry.isFence, stall = entry.hasHusbandryFence}
+    end
+end
+
+local function populateGroup(ui, key, target, restore)
+    local pending = ui.pendingGroups[key]
+    if not pending then return end
+    local parent = ui.groupItems[key]
+    local root = ui.placeableList:getRootItem()
+    local selected
+    for _, member in ipairs(pending) do
+        local comment = type(member) == "table" and member or nil
+        local id = comment and comment.key or member
+        local entry = not comment and ui.toolkit.placeablesByRuntimeKey[id]
+        local item = appendMember(ui, root, parent, entry, comment, id == target and restore or nil)
+        if id == target then selected = item end
+        ui.deferredRows[id] = nil
+    end
+    ui.placeableList:removeItem(pending.placeholder)
+    ui.pendingGroups[key] = nil
+    ui.groupFolds[key] = true
+    return selected
+end
+
+local function revealGroup(ui, key)
+    if not key or not ui.pendingGroups[key] or ui.rebuildingWidgets then return end
+    ui.rebuildingWidgets = true
+    local ok, err = pcall(populateGroup, ui, key)
+    ui.rebuildingWidgets = false
+    if not ok then
+        ui.renderedKeys = nil
+        error(err, 0)
+    end
+end
+
+-- Compare the rendered order, including group boundaries. A reload may
+-- replace entry tables without changing their rows or native selection.
+local function reuseTree(self)
+    local keys = self.renderedKeys
+    if not keys or #keys ~= #self.visibleEntries or not isBlank(self.placeableUniqueIdToRestore)
+        or self.renderedGrouped ~= (self.groups ~= nil)
+        or self.renderedComments ~= #self.comments
+        or (#self.comments > 0 and (self.toolkit.placeableNodes ~= self.renderedNodes
+            or self.renderedCommentGroups ~= self.toolkit.settings.showGroups)) then return false end
+    for i, entry in ipairs(self.visibleEntries) do
+        if keys[i] ~= entry.runtimeKey then return false end
+        local group = self.groups and self.groups[entry.index]
+        local row = self.rowState[entry.runtimeKey]
+        if not row or row.groupKey ~= (group and group.key) or row.index ~= entry.index
+            or row.fence ~= entry.isFence or row.stall ~= entry.hasHusbandryFence then return false end
+        if not self.deferredRows[entry.runtimeKey] and (self.fenceLayouts[entry.runtimeKey] or entry.fenceControlPoints or entry.husbandryFenceControlPoints)
+            and not reuseFenceItems(self, entry) then return false end
+    end
+    local selected = self.placeableList:getSelectedItem()
+    local current = self.itemToEntry[tostring(selected)]
+    if (current and current.runtimeKey) ~= self.selectedRuntimeKey then return false end
+    for _, entry in ipairs(self.visibleEntries) do
+        local item = self.entryRootItems[entry.runtimeKey]
+        if item then syncEntryRow(self, entry, item) end
+    end
+    return true
+end
+
+local function rebuildTree(self, refreshSources, visible)
     local sourceIndex = self:rebuildModel()
     refreshGroupControl(self)
     self.renderedGroups = self.groups
     local selectedComment = self.itemToComment and self.itemToComment[tostring(self.placeableList:getSelectedItem())]
     local restoreComment = selectedComment and self.renderedNodes == self.toolkit.placeableNodes and selectedComment.key
-    self.renderedNodes = self.toolkit.placeableNodes
     local itemToRestore = nil
     local placeableUniqueIdToRestore = self.placeableUniqueIdToRestore
     local placeableRuntimeKeyToRestore = isBlank(placeableUniqueIdToRestore) and self.selectedRuntimeKey or nil
-    local fencePointRuntimeKeyToRestore = isBlank(placeableUniqueIdToRestore) and self.selectedFencePointRuntimeKey or nil
-    local fencePointIndexToRestore = isBlank(placeableUniqueIdToRestore) and self.selectedFencePointIndex or nil
-    local fenceGateRuntimeKeyToRestore = isBlank(placeableUniqueIdToRestore) and self.selectedFenceGateRuntimeKey or nil
-    local fenceGateSegmentIndexToRestore = isBlank(placeableUniqueIdToRestore) and self.selectedFenceGateSegmentIndex or nil
-    local fenceSeriesRuntimeKeyToRestore = isBlank(placeableUniqueIdToRestore) and self.selectedFenceSeriesRuntimeKey or nil
-    local fenceSeriesIndexToRestore = isBlank(placeableUniqueIdToRestore) and self.selectedFenceSeriesIndex or nil
+    local target
+    local restore = {
+        entry = true,
+        pointRuntimeKey = placeableRuntimeKeyToRestore and self.selectedFencePointRuntimeKey,
+        pointIndex = self.selectedFencePointIndex,
+        gateRuntimeKey = placeableRuntimeKeyToRestore and self.selectedFenceGateRuntimeKey,
+        gateSegmentIndex = self.selectedFenceGateSegmentIndex,
+        seriesRuntimeKey = placeableRuntimeKeyToRestore and self.selectedFenceSeriesRuntimeKey,
+        seriesIndex = self.selectedFenceSeriesIndex
+    }
     if refreshSources ~= false and self.sourceChoice then
         local labels = {}
         for index, source in ipairs(self.sources) do labels[index] = source.label end
@@ -614,11 +723,16 @@ local function rebuildTree(self, refreshSources)
         self.sourceChoice:setChoices(labels, sourceIndex - 1)
     end
     if self.placeableList ~= nil then
+        if reuseTree(self) then return nil, false, true end
+        self.renderedKeys = nil
+        if visible then self.placeableList:setVisible(false) end
         local root = self.placeableList:getRootItem()
-        for i = #self.rootItems, 1, -1 do
-            self.placeableList:removeItem(self.rootItems[i])
-            self.rootItems[i] = nil
+        for i, item in ipairs(self.rootItems) do
+            if item then self.placeableList:removeItem(item) end
+            self.rootItems[i] = false
         end
+        self.rootItems, self.rowState = {}, {}
+        local keys = {}
         self.foldStates = {}
         self.itemToEntry = {}
         self.itemToFencePoint = {}
@@ -628,13 +742,12 @@ local function rebuildTree(self, refreshSources)
         self.itemToFenceSeries = {}
         self.fenceSeriesItems = {}
         self.itemParents = {}
-        self.itemToParentNode = {}
         self.entryRootItems = {}
         self.fenceRootItems = {}
         self.fencePointParents = {}
         self.fenceLayouts = {}
-        self.parentNodeItems = {}
         self.groupItems, self.itemToGroup = {}, {}
+        self.pendingGroups, self.deferredRows = {}, {}
         self.groupFolds = self.groupFolds or {}
         self.itemToComment, self.commentItems = {}, {}
         local cursor = 1
@@ -642,61 +755,33 @@ local function rebuildTree(self, refreshSources)
             while self.comments[cursor] and self.comments[cursor].before <= before do
                 local node = self.comments[cursor]
                 local grouped = not self.groupWarning and self.toolkit.settings.showGroups
-                local parent = appendGroup(self, grouped and node.group, root)
-                local item = appendTreeRow(self, root, parent, MPTPlaceableGroups.commentLabel(node.text))
-                self.itemToComment[tostring(item)], self.commentItems[node.key] = node, item
-                if parent ~= root then self.itemParents[tostring(item)] = parent end
+                addMember(self, root, grouped and node.group, nil, node)
                 cursor = cursor + 1
             end
         end
         for _, entry in ipairs(self.visibleEntries) do
+            keys[#keys + 1] = entry.runtimeKey
             appendComments(entry.index)
             local group = self.groups and self.groups[entry.index]
-            local section = appendGroup(self, group, root)
-            local itemParent = section
-            local parentNode = MPTPlaceableGroups.sceneParent(entry)
-            if parentNode then
-                local parentKey = tostring(parentNode)
-                itemParent = self.parentNodeItems[parentKey]
-                if not itemParent then
-                    local parentName = getName(parentNode)
-                    if isBlank(parentName) then parentName = MPTLocalization.text("sceneParent", "id", parentKey) end
-                    itemParent = appendTreeRow(self, root, section, parentName)
-                    self.parentNodeItems[parentKey] = itemParent
-                    self.itemToParentNode[tostring(itemParent)] = parentNode
-                    if group then self.itemParents[tostring(itemParent)] = section end
-                end
-            end
-
-            local itemId = appendTreeRow(self, root, itemParent, self:formatEntry(entry))
-            if itemParent ~= root then self.itemParents[tostring(itemId)] = itemParent end
-            self.itemToEntry[tostring(itemId)] = entry
-            self.entryRootItems[entry.runtimeKey] = itemId
             local restoreEntry = self:matchesRestoreTarget(entry, placeableUniqueIdToRestore, placeableRuntimeKeyToRestore)
+            local item = addMember(self, root, group, entry, nil, restoreEntry and restore or nil)
             if restoreEntry then
-                itemToRestore = itemId
-            end
-            updateEntryItemColor(self, itemId, entry)
-            local pointParent, restoredFenceItem = appendFenceItems(self, entry, itemId, {
-                entry = restoreEntry,
-                pointRuntimeKey = fencePointRuntimeKeyToRestore,
-                pointIndex = fencePointIndexToRestore,
-                gateRuntimeKey = fenceGateRuntimeKeyToRestore,
-                gateSegmentIndex = fenceGateSegmentIndexToRestore,
-                seriesRuntimeKey = fenceSeriesRuntimeKeyToRestore,
-                seriesIndex = fenceSeriesIndexToRestore
-            })
-            if restoredFenceItem ~= nil then itemToRestore = restoredFenceItem end
-            if entry.isFence or entry.hasHusbandryFence then
-                local collapseItem = entry.hasHusbandryFence and itemId or pointParent
-                self.fenceRootItems[entry.runtimeKey] = collapseItem
-                self.placeableList:collapseItem(collapseItem)
+                itemToRestore = item
+                target = entry.runtimeKey
             end
         end
         appendComments(math.huge)
+        target = restoreComment or target
+        local deferred = self.deferredRows[target]
+        if deferred then itemToRestore = populateGroup(self, deferred, target, restore) end
         for key, item in pairs(self.groupItems) do
             if self.groupFolds[key] == false then self.placeableList:collapseItem(item) end
         end
+        self.renderedKeys = keys
+        self.renderedNodes = self.toolkit.placeableNodes
+        self.renderedGrouped = self.groups ~= nil
+        self.renderedComments = #self.comments
+        self.renderedCommentGroups = self.toolkit.settings and self.toolkit.settings.showGroups
         if restoreComment and self.commentItems[restoreComment] then
             return self.commentItems[restoreComment], true
         end
@@ -708,9 +793,8 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
     local tree = self.placeableList
     local visible = tree and tree:isVisible()
     self.rebuildingWidgets = true
-    if visible then tree:setVisible(false) end
-    local ok, itemToRestore, restoreComment = pcall(rebuildTree, self, refreshSources)
-    if visible then tree:setVisible(true) end
+    local ok, itemToRestore, restoreComment, reused = pcall(rebuildTree, self, refreshSources, visible)
+    if visible and not reused then tree:setVisible(true) end
     if not ok then
         self.rebuildingWidgets = false
         error(itemToRestore, 0)
@@ -720,38 +804,23 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
         selectTreeItem(self, itemToRestore)
     elseif itemToRestore ~= nil then
         tree:setSelectedItem(itemToRestore)
-    elseif tree then
+    elseif tree and not reused then
         tree:scrollToTop()
     end
     refreshListLabels(self, true)
     self.rebuildingWidgets = false
     self.placeableUniqueIdToRestore = nil
     self:refreshDetails()
-    if itemToRestore ~= nil and not suppressSelectionChange then
+    if (itemToRestore ~= nil or (reused and self.selectedRuntimeKey)) and not suppressSelectionChange then
         self:onPlaceableChanged()
     end
 end
 
-function MPTUI:selectFromScenegraph(runtimeKey, fencePointRuntimeKey, fencePointIndex, parentNode, fenceGateSegmentIndex, fenceSeriesIndex)
+function MPTUI:selectFromScenegraph(runtimeKey, fencePointRuntimeKey, fencePointIndex, _, fenceGateSegmentIndex, fenceSeriesIndex)
     local itemToSelect = nil
     local entry = not isBlank(runtimeKey) and self.toolkit.placeablesByRuntimeKey[runtimeKey] or nil
 
-    if parentNode ~= nil then
-        itemToSelect = self.parentNodeItems ~= nil and self.parentNodeItems[tostring(parentNode)] or nil
-        if itemToSelect == nil then
-            for _, candidate in ipairs(self.toolkit.placeablesCache or {}) do
-                if candidate.isPreplaced
-                    and candidate.sceneNode ~= nil
-                    and entityExists(candidate.sceneNode)
-                    and getParent(candidate.sceneNode) == parentNode then
-                    self.sourceFilter = "all"
-                    self:refreshWidgets(true, true)
-                    itemToSelect = self.parentNodeItems ~= nil and self.parentNodeItems[tostring(parentNode)] or nil
-                    break
-                end
-            end
-        end
-    elseif entry ~= nil then
+    if entry ~= nil then
         if not self:matchesFilter(entry) then
             self.sourceFilter = "all"
             self.selectedRuntimeKey = runtimeKey
@@ -764,6 +833,7 @@ function MPTUI:selectFromScenegraph(runtimeKey, fencePointRuntimeKey, fencePoint
             self:refreshWidgets(true, true)
         end
 
+        revealGroup(self, self.deferredRows[runtimeKey])
         if fenceSeriesIndex ~= nil then
             itemToSelect = self.fenceSeriesItems ~= nil
                 and self.fenceSeriesItems[getFenceSeriesItemKey(runtimeKey, fenceSeriesIndex)]
@@ -830,6 +900,7 @@ end
 
 -- Respect the source filter and the map's comment visibility setting.
 function MPTUI:selectOrderedRow(key)
+    revealGroup(self, self.deferredRows[key])
     local item = self.commentItems[key] or self.entryRootItems[key]
     if key == nil then item = self.placeableList:getRootItem() end
     if not item then return false end
@@ -877,22 +948,12 @@ function MPTUI:onPlaceableChanged()
     local fencePoint = itemId ~= nil and self.itemToFencePoint[tostring(itemId)] or nil
     local fenceGate = itemId ~= nil and self.itemToFenceGate[tostring(itemId)] or nil
     local fenceSeries = itemId ~= nil and self.itemToFenceSeries ~= nil and self.itemToFenceSeries[tostring(itemId)] or nil
-    local parentNode = itemId ~= nil and self.itemToParentNode[tostring(itemId)] or nil
     self.selectedUniqueId = entry ~= nil and entry.uniqueId or nil
     self.selectedRuntimeKey = entry ~= nil and entry.runtimeKey or nil
     self.toolkit.selectedPlaceableUniqueId = self.selectedUniqueId
     self.toolkit.selectedPlaceableRuntimeKey = self.selectedRuntimeKey
     local selectedNode = nil
-    if parentNode ~= nil and entityExists(parentNode) then
-        self.selectedFencePointRuntimeKey = nil
-        self.selectedFencePointIndex = nil
-        self.selectedFenceGateRuntimeKey = nil
-        self.selectedFenceGateSegmentIndex = nil
-        self.selectedFenceSeriesRuntimeKey = nil
-        self.selectedFenceSeriesIndex = nil
-        self.toolkit:selectScenegraphNodeFromUI(parentNode)
-        selectedNode = parentNode
-    elseif fenceSeries ~= nil and fenceSeries.node ~= nil and entityExists(fenceSeries.node) then
+    if fenceSeries ~= nil and fenceSeries.node ~= nil and entityExists(fenceSeries.node) then
         self.selectedFencePointRuntimeKey = nil
         self.selectedFencePointIndex = nil
         self.selectedFenceGateRuntimeKey = nil
@@ -1246,7 +1307,7 @@ local function addDetailPanel(ui, lists, left, px)
 end
 
 -- GE exposes fold events, but no getter. Native item handles expire on close.
-local treeGroups = {"parentNodeItems", "entryRootItems", "fencePointParents", "fenceSeriesItems"}
+local treeGroups = {"entryRootItems", "fencePointParents", "fenceSeriesItems"}
 
 function MPTUI:captureTreeState()
     local state = {sourceFilter = self.sourceFilter, groupFolds = self.groupFolds}
@@ -1595,13 +1656,16 @@ function MPTUI:buildWindow()
         owner:setAutoJumpFencePoints(self.fencePointJumpCheckbox:getValue())
     end)
     self.placeableList = UITree.new(placeableColumn, MPTLocalization.text("objects"), -1, -1, -1, -1, BorderDirection.NONE, 1, 1)
-    self.rootItems = {}
+    self.rootItems, self.renderedKeys = {}, nil
     self.sourceChoice:setOnChangeCallback(function() self:onSourceChanged() end)
     self.foldStates = {}
     self.placeableList:setOnItemFoldStateChangedCallback(function(item, expanded)
         self.foldStates[tostring(item)] = expanded
         local key = self.itemToGroup and self.itemToGroup[tostring(item)]
-        if key and not self.rebuildingWidgets then self.groupFolds[key] = expanded end
+        if key and not self.rebuildingWidgets then
+            self.groupFolds[key] = expanded
+            if expanded then revealGroup(self, key) end
+        end
     end)
     self.placeableList:setOnItemSelectCallback(function() self:onPlaceableChanged() end)
 

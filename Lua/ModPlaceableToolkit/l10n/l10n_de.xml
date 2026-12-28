@@ -166,9 +166,7 @@
         <e k="groupBadEdit" v="Ungültige Gruppenmarke, Position oder Änderung."/>
         <e k="groupMismatch" v="Die XML-Prüfung für die Gruppenänderung ist fehlgeschlagen."/>
         <e k="groupUnknown" v="Unbekannter Dateistand. Vor einer Wiederherstellung die Datei und das Backup prüfen."/>
-        <e k="groupParentMissing" v="Scenegraph-Elternknoten für XML-Eintrag [%{index}d] unbekannt." tag="format"/>
         <e k="invalidGroups" v="Ungültige XML-Gruppen. Die bisherige Ansicht bleibt aktiv."/>
-        <e k="groupConflict" v="XML-Einträge [%{first}d] und [%{second}d] mit demselben Scenegraph-Elternknoten müssen zusammenbleiben." tag="format"/>
         <e k="sources" v="Quellen (%{count}d)" tag="format"/>
         <e k="objectCount" v="Objekte (%{visible}d / %{total}d)" tag="format"/>
         <e k="summary" v="Einträge: %{total}d | Vorschauen: %{previews}d | Fehler: %{errors}d | Warnungen: %{warnings}d" tag="format"/>
@@ -727,7 +725,6 @@
         <e k="importCount" v="Unerwartete Objektanzahl in der importierten Karten-XML"/>
         <e k="importOther" v="Bestehendes Kartenobjekt %{index}d beim Import geändert" tag="format"/>
         <e k="verifyImport" v="Importiertes Spielstandobjekt '%{id}s' konnte nicht geprüft werden" tag="format"/>
-        <e k="sceneParent" v="Übergeordneter Scenegraph-Knoten %{id}s" tag="format"/>
         <e k="imageFilter" v="DDS-Bild|*.dds|PNG-Bild|*.png"/>
         <e k="syncSummary" v="Vorplatzierte Objekte im Scenegraph und in der Karten-XML weichen ab. XML ohne Scenegraph=%{xml}d, Scenegraph ohne XML=%{scene}d, Scenegraph ohne uniqueId=%{missing}d, doppelte Scenegraph-IDs=%{duplicates}d" tag="format"/>
         <e k="dependencyMissing" v="Fehlende Abhängigkeit: %{name}s" tag="format"/>

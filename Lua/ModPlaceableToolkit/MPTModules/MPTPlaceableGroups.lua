@@ -6,37 +6,6 @@
 
 MPTPlaceableGroups = {}
 
-function MPTPlaceableGroups.sceneParent(entry)
-    if entry.isPreplaced and entry.sceneNode and entityExists(entry.sceneNode) then
-        local parent = getParent(entry.sceneNode)
-        if parent and parent ~= 0 then return parent end
-    end
-end
-
--- Include hidden siblings. An unresolved parent is unsafe when multiple
--- preplaced objects would land in different sections.
-function MPTPlaceableGroups.checkParents(entries, groups, strict, indices)
-    if not groups then return true end
-    local parents, first, unresolved, different = {}, nil, false, false
-    for _, entry in ipairs(entries) do
-        if entry.isPreplaced then
-            local parent = MPTPlaceableGroups.sceneParent(entry)
-            local group = groups[indices and indices[entry.index] or entry.index] or false
-            if first == nil then first = group end
-            different = different or first ~= group
-            if not parent then
-                unresolved = unresolved or entry.index
-            elseif parents[parent] ~= nil and parents[parent].group ~= group then
-                return false, MPTLocalization.message("groupConflict", "first", parents[parent].index, "second", entry.index)
-            else
-                parents[parent] = {group = group, index = entry.index}
-            end
-        end
-    end
-    if strict and unresolved and different then return false, MPTLocalization.message("groupParentMissing", "index", unresolved) end
-    return true
-end
-
 -- Keep the original comment in the model and shorten only its display text.
 function MPTPlaceableGroups.commentLabel(text)
     local line = text:gsub("%s+", " "):match("^%s*(.-)%s*$")
@@ -346,7 +315,7 @@ local function patch(doc, edits)
     return table.concat(parts)
 end
 
-local function checkCache(toolkit, state, groups, indices)
+local function checkCache(toolkit, state)
     local cached = toolkit.placeablesCache
     local stale = MPTLocalization.message("groupStale")
     requireEdit(cached and #cached == #state.entries, stale)
@@ -355,8 +324,6 @@ local function checkCache(toolkit, state, groups, indices)
         requireEdit(row.index == entry.index and row.uniqueId == entry.uniqueId
             and row.isPreplaced == entry.isPreplaced, stale)
     end
-    local valid, reason = MPTPlaceableGroups.checkParents(cached, groups, true, indices)
-    if not valid then error(reason, 0) end
 end
 
 -- Compare the exact sequence as well as the parsed payload. T97 keeps its
@@ -406,7 +373,7 @@ local function commit(toolkit, file, base, candidate, plan)
             else
                 requireEdit(after.state.snapshot == base.state.snapshot, MPTLocalization.message("groupMismatch"))
             end
-            checkCache(toolkit, base.state, after.groups, plan and plan.indices)
+            checkCache(toolkit, base.state)
             return true, {groups = after.groups, nodes = after.nodes, xml = after.xml}
         end
         verify(stage)
@@ -452,7 +419,7 @@ local function beginOrder(toolkit, file, base)
     local function validate(plan)
         local layout = scan(plan.xml, #base.state.entries)
         checkOrder(base, plan, layout)
-        checkCache(toolkit, base.state, layout.groups, plan.indices)
+        checkCache(toolkit, base.state)
     end
     local function persist(plan)
         local saved, result = commit(toolkit, file, base, plan.xml, plan)
@@ -485,7 +452,7 @@ function MPTPlaceableGroups.beginEdit(toolkit, mode)
         requireEdit(not toolkit.orderReloadRequired, MPTLocalization.message("groupStale"))
         local base = inspect(file)
         requireEdit(matches(file, base.xml), MPTLocalization.message("groupReadOnly"))
-        checkCache(toolkit, base.state, base.groups)
+        checkCache(toolkit, base.state)
         if mode == "order" then return beginOrder(toolkit, file, base) end
         requireEdit(mode == nil, MPTLocalization.message("groupBadEdit"))
         local markers = {}
@@ -497,7 +464,7 @@ function MPTPlaceableGroups.beginEdit(toolkit, mode)
                 local candidate = patch(base, edits)
                 local parsed, layout = pcall(scan, candidate, #base.state.entries)
                 requireEdit(parsed, MPTLocalization.message("invalidGroups"))
-                checkCache(toolkit, base.state, layout.groups)
+                checkCache(toolkit, base.state)
                 return layout.groups or {}
             end)
             if not ok then return nil, result end

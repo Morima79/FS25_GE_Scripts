@@ -6,6 +6,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** The tree reuses unchanged rows. When rebuilding the tree, the toolkit loads entries in collapsed XML groups on first expansion or Scenegraph selection.
+- **Changed:** Preplaced objects follow XML order and can belong to different XML groups even when they share a Scenegraph parent.
 - **Changed:** Large placeable trees rebuild faster when switching sources or toggling XML groups. The toolkit reuses stored row handles for removal and draws the tree after rebuilding it.
 - **Added:** Show XML comments in the tree per map. Use Groups… → Order to move placeables and comments within or between sections and save the previewed changes with one backup.
 - **Fixed:** The group preview keeps the selected row visible when moving to the start or end.
@@ -13,7 +15,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 - **Added:** Create, edit, delete and restore XML comments in the order preview. Save text and position changes together with one backup.
 - **Added:** Edit XML groups beside the source filter or under Advanced. Set range boundaries from the resizable preview. The dialog remembers its size and position per map and shows the XML index and object name without the technical ID. Preview membership changes across all sources before creating, renaming, splitting, resizing or dissolving a section.
 - **Changed:** Map writes check group boundaries before and after saving. Merging fences across sections requires confirmation and shows which fence and group will remain. Group edits require a byte-for-byte XML round trip.
-- **Added:** Optional XML groups in the placeable tree. Repeated section names stay separate. Invalid boundaries or shared Scenegraph parents across sections keep the original tree and show a warning.
+- **Added:** Optional XML groups in the placeable tree. Repeated section names stay separate. Invalid boundaries keep the original tree and show a warning.
 - **Changed:** The Sources dropdown leaves more vertical space for the placeable tree. If the selected mod disappears on reload, the filter returns to All.
 - **Fixed:** Confirmation and selection dialogs use the same text scale as the main window. Save and discard buttons remain readable at 150% and 200%.
 - **Changed:** Toolkit errors retain their codes and named parameters until display. The reference check now verifies Lua argument names against the language files.
@@ -47,6 +49,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Changed:** Der Baum verwendet unveränderte Zeilen weiter. Nach einem Neuaufbau lädt das Toolkit die Einträge geschlossener XML-Gruppen beim ersten Aufklappen oder bei der Auswahl im Scenegraph.
+- **Changed:** Preplaced-Objekte folgen der XML-Reihenfolge und dürfen auch bei gleichem Scenegraph-Elternknoten zu verschiedenen XML-Gruppen gehören.
 - **Changed:** Grosse Objektbäume werden beim Quellenwechsel und beim Umschalten der XML-Gruppen schneller aufgebaut. Das Toolkit entfernt Zeilen über gespeicherte Referenzen und zeigt den Baum nach dem Neuaufbau wieder an.
 - **Added:** XML-Kommentare pro Karte im Baum einblenden. Über Gruppen… → Reihenfolge Placeables und Kommentare innerhalb eines Abschnitts oder zwischen Gruppen verschieben und alle Vorschauänderungen mit einer Sicherung speichern.
 - **Fixed:** In der Gruppenvorschau bleibt die gewählte Zeile beim Verschieben an den Anfang oder ans Ende sichtbar.
@@ -54,7 +58,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 - **Added:** XML-Kommentare in der Reihenfolgevorschau erstellen, bearbeiten, löschen und wiederherstellen. Text und Position gemeinsam mit einer Sicherung speichern.
 - **Added:** XML-Gruppen neben dem Quellenfilter oder unter «Erweitert» erstellen, umbenennen, teilen, neu begrenzen oder auflösen. Die vergrösserbare Änderungsvorschau zeigt alle Quellen und übernimmt Bereichsgrenzen aus der Liste. Der Dialog merkt sich Grösse und Position pro Karte und zeigt XML-Index und Objektname ohne technische ID.
 - **Changed:** Schreibvorgänge prüfen die Gruppengrenzen vor und nach dem Speichern. Beim Verbinden von Zäunen über Abschnittsgrenzen zeigt eine Rückfrage den verbleibenden Zaun und seine Gruppe. Gruppenänderungen erfordern eine bytegleich reproduzierbare XML-Datei.
-- **Added:** Optionale XML-Gruppen im Placeable-Baum. Gleichnamige Abschnitte bleiben getrennt. Bei ungültigen Grenzen oder gemeinsamen Scenegraph-Eltern über Abschnittsgrenzen hinweg bleibt die bisherige Ansicht mit Hinweis erhalten.
+- **Added:** Optionale XML-Gruppen im Placeable-Baum. Gleichnamige Abschnitte bleiben getrennt. Bei ungültigen Grenzen bleibt die bisherige Ansicht mit Hinweis erhalten.
 - **Changed:** Das Dropdown für die Quellen lässt dem Objektbaum mehr Platz in der Höhe. Fehlt der ausgewählte Mod nach dem Neuladen, wechselt der Filter auf «Alle».
 - **Fixed:** Bestätigungs- und Auswahldialoge übernehmen die Textskalierung des Hauptfensters. Die Schaltflächen zum Speichern und Verwerfen bleiben bei 150 und 200 % lesbar.
 - **Changed:** Fehlermeldungen behalten ihre Codes und benannten Parameter bis zur Anzeige. Die Referenzprüfung gleicht die Lua-Parameternamen mit den Sprachdateien ab.
