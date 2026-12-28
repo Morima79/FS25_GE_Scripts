@@ -14,16 +14,16 @@ end
 
 function MPTPlaceableDeleter.analyze(filename, uniqueId)
     if isBlank(uniqueId) then
-        return nil, "Selected placeable has no uniqueId; add missing unique IDs and reload XML data before deleting"
+        return nil, MPTLocalization.text("deleteMissingId")
     end
     local state, stateError = readState(filename, "mptAnalyzePlaceableDelete")
     if state == nil then return nil, stateError end
     local matches = state.entriesByUniqueId[uniqueId] or {}
     if #matches == 0 then
-        return nil, "Selected uniqueId does not exist in the map XML; reload XML data and select the current entry"
+        return nil, MPTLocalization.text("idNotFound")
     end
     if #matches > 1 then
-        return nil, string.format("Selected uniqueId occurs %d times in the map XML; resolve the duplicates with Validate Data and reload XML data", #matches)
+        return nil, MPTLocalization.text("idRepeated", "count", #matches)
     end
     return {
         filename = filename,
@@ -48,20 +48,20 @@ end
 
 function MPTPlaceableDeleter.execute(toolkit, plan)
     if toolkit == nil or plan == nil then
-        return false, "Placeable deletion plan is missing"
+        return false, MPTLocalization.text("deletePlan")
     end
     local currentPlan, analyzeError = MPTPlaceableDeleter.analyze(plan.filename, plan.uniqueId)
     if currentPlan == nil then return false, analyzeError end
     if not planMatches(plan, currentPlan) then
-        return false, "Map placeables XML changed after the deletion preview"
+        return false, MPTLocalization.text("deletePreviewChanged")
     end
 
     local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
         filename = plan.filename,
-        backupErrorPrefix = "Could not create map placeables XML backup: ",
+        backupErrorPrefix = MPTLocalization.text("backupMap"),
         revalidate = function()
             return MPTXmlTransaction.openVerifiedXml(plan.filename, currentPlan.sourceSnapshot,
-                "Map placeables XML changed after backup")
+                MPTLocalization.text("afterBackup"))
         end,
         write = function(xmlFile)
             return MPTXmlTransaction.writeVerifiedXml(xmlFile, function()
@@ -69,25 +69,25 @@ function MPTPlaceableDeleter.execute(toolkit, plan)
                 return plan.targetEntry.index
             end)
         end,
-        writeErrorPrefix = "Could not delete selected placeable: ",
+        writeErrorPrefix = MPTLocalization.text("deleteSelected"),
         verify = function()
             local finalState, finalError = readState(plan.filename, "mptVerifyPlaceableDelete")
             if finalState == nil then return false, finalError end
             if #finalState.entries ~= plan.sourceCount - 1 then
-                return false, "Deleted map XML has an unexpected placeable count"
+                return false, MPTLocalization.text("deleteCount")
             end
             local finalIndex = 1
             for _, entry in ipairs(plan.entries) do
                 if entry.index ~= plan.targetEntry.index then
                     local finalEntry = finalState.entries[finalIndex]
                     if finalEntry == nil or finalEntry.snapshot ~= entry.snapshot then
-                        return false, string.format("Map placeable %d changed during deletion", entry.index)
+                        return false, MPTLocalization.text("deleteOther", "index", entry.index)
                     end
                     finalIndex = finalIndex + 1
                 end
             end
             if finalState.entriesByUniqueId[plan.uniqueId] ~= nil then
-                return false, "Selected uniqueId still exists after deletion"
+                return false, MPTLocalization.text("idRemains")
             end
             return true, finalState
         end
@@ -116,6 +116,6 @@ function MPTPlaceableDeleter.deletePreplacedSceneNode(entry)
     end
     local ok, deleteError = pcall(delete, node)
     if not ok then return false, tostring(deleteError) end
-    if entityExists(node) then return false, "Selected preplaced Scenegraph node still exists" end
+    if entityExists(node) then return false, MPTLocalization.text("nodeRemains") end
     return true, nil
 end

@@ -313,7 +313,7 @@ local function addRecursive(result, seen, root, sourceType, currentXml, catalogK
                 local relative = M79Utils.normalizeSlashes(filename):sub(#prefix + 1)
                 modName = relative:match("^([^/]+)")
                 if not isBlank(modName) then assetRoot = M79Utils.joinPath(root, modName) end
-                origin = MPTLocalization.text("modOrigin") .. tostring(modName or "unknown")
+                origin = MPTLocalization.text("modOrigin") .. tostring(modName or MPTLocalization.text("unknown"))
                 placeableFilename = makeModFilename(filename, assetRoot, modName)
             else
                 placeableFilename = makeMapFilename(filename, root)
@@ -446,7 +446,7 @@ local function collectCatalog(toolkit, entry, auxiliary, currentXml, catalogKind
                 placeableFilename = otherEntry.filename,
                 sourceType = otherEntry.sourceType,
                 origin = otherEntry.sourceType == "basegame" and MPTLocalization.text("basegame")
-                    or (otherEntry.sourceType == "mod" and (MPTLocalization.text("modOrigin") .. tostring(otherModName or "unknown")) or MPTLocalization.text("map")),
+                    or (otherEntry.sourceType == "mod" and (MPTLocalization.text("modOrigin") .. tostring(otherModName or MPTLocalization.text("unknown"))) or MPTLocalization.text("map")),
                 modName = otherModName,
                 assetRoot = otherEntry.sourceType == "basegame" and toolkit.gamePath
                     or (otherEntry.sourceType == "mod" and not isBlank(otherModName)

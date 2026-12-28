@@ -182,11 +182,9 @@
         <e k="rebuildFailed" v="Reload failed while rebuilding previews; see console"/>
         <e k="reloadResult" v="XML and previews reloaded: %{loaded}d loaded, %{existing}d existing, %{failed}d failed" tag="format"/>
         <e k="xmlFilter" v="Placeable XML File|*.xml"/>
-        <e k="importMissing" v="Import Savegame failed: Map placeables XML is missing; select it with Browse XML first"/>
         <e k="importFailed" v="Import Savegame failed"/>
         <e k="selectMapXml" v="Map placeables XML is missing; select it with Browse XML first"/>
         <e k="savegameFilter" v="Savegame Placeables XML|*.xml"/>
-        <e k="importReloadFailed" v="Import Savegame failed: Map placeables XML could not be reloaded"/>
         <e k="mapReloadFailed" v="Map placeables XML could not be reloaded"/>
         <e k="importError" v="Import Savegame failed: "/>
         <e k="alreadyImported" v="Savegame import: all %{count}d placeables already exist" tag="format"/>
@@ -453,7 +451,6 @@
         <e k="noPoints" v="Fence has no control points"/>
         <e k="unknownSegment" v="Fence segment definition '%{id}s' not found" tag="format"/>
         <e k="segmentParent" v="Fence segment %{index}d could not create a valid preview parent" tag="format"/>
-        <e k="emptyFenceEntry" v="Fence entry has no segments"/>
         <e k="missingTopology" v="Fence-series topology is missing; rebuild the control points"/>
         <e k="geometryFailed" v="Fence geometry could not be rebuilt"/>
         <e k="localCoordinates" v="Fence segment %{index}d could not be converted to preview-local coordinates" tag="format"/>
@@ -493,10 +490,8 @@
         <e k="pointContext" v="Fence control-point context is incomplete; reload XML data and select one current fence point"/>
         <e k="unknownOperation" v="Unknown fence segment operation"/>
         <e k="unsafePoint" v="Selected point '%{id}s' is not an editable start, joint or end with a safe adjacent fence segment (editable=%{editable}s, before=%{before}s, after=%{after}s, gate=%{gate}s, insert=%{insert}s)" tag="format"/>
-        <e k="segmentGone" v="The selected fence point references a missing segment; reload XML data and select the current point"/>
         <e k="pointConflict" v="Fence point coordinates changed externally; reload before editing segments"/>
         <e k="neighbourGate" v="The adjacent gate has invalid coordinates; correct the fence XML and reload XML data"/>
-        <e k="neighbourSegment" v="The adjacent fence segment has invalid coordinates; correct the fence XML and reload XML data"/>
         <e k="shortSegment" v="The adjacent fence segment is too short to split safely; lengthen the segment before inserting another one"/>
         <e k="lastSegment" v="The last remaining fence segment cannot be deleted here; delete the complete fence placeable instead"/>
         <e k="startAmbiguous" v="The selected start point has no unique connected following segment; select a complete section or correct the fence topology"/>
@@ -516,5 +511,283 @@
         <e k="verifyEditedSegment" v="Edited fence segment(%{index}d) could not be verified" tag="format"/>
         <e k="missingEditPlan" v="Fence segment edit plan is missing"/>
         <e k="beforeEditChanged" v="Map placeables XML changed before the fence edit"/>
+        <e k="pathNotFound" v="Could not resolve '%{path}s'. Checked:" tag="format"/>
+        <e k="emptyFilename" v="Filename is empty"/>
+        <e k="entryNil" v="Placeable entry is nil"/>
+        <e k="xmlFilename" v="Placeable XML filename is empty"/>
+        <e k="stallNotConfigured" v="Husbandry fence XML is not configured in "/>
+        <e k="parentDepth" v="Parent-placeable depth exceeds %{depth}d at '%{path}s'" tag="format"/>
+        <e k="parentCycle" v="Parent-placeable cycle detected at '%{path}s'" tag="format"/>
+        <e k="invalidObjectXml" v="Invalid placeable XML: "/>
+        <e k="filenameMissing" v="placeable.base.filename not found in "/>
+        <e k="deletedPath" v="deletedNodes path not found: %{path}s" tag="format"/>
+        <e k="deletedBone" v="deletedNodes cannot remove bone '%{bone}s' from skinned mesh '%{mesh}s'" tag="format"/>
+        <e k="modsNotSet" v="Extracted mods folder is not configured; configure it in the Toolkit paths before selecting a mod XML"/>
+        <e k="outsideMods" v="Selected XML is outside the extracted mods folder; select an XML below &lt;Extracted Mods Folder&gt;/&lt;ModName&gt;/"/>
+        <e k="modSubfolder" v="Selected XML must be inside a mod subfolder; select an XML below &lt;Extracted Mods Folder&gt;/&lt;ModName&gt;/"/>
+        <e k="notXml" v="Selected file is not an XML file; select the placeable's XML file"/>
+        <e k="pickXml" v="Select a placeable XML from the current map or the base game"/>
+        <e k="pickTemporary" v="No placeable is selected; select one temporary Basegame or map placeable in the Toolkit Tree"/>
+        <e k="alreadyPlaced" v="Selected placeable is already preplaced; use the existing Scenegraph object or select a temporary placeable"/>
+        <e k="duplicateSelected" v="Selected placeable has a duplicate uniqueId; resolve the duplicate with Validate Data and reload XML data"/>
+        <e k="hashSelected" v="Selected placeable has a duplicate generated uniqueId identity; resolve the colliding hash identities with Validate Data and reload XML data"/>
+        <e k="conversionSource" v="Only Basegame and map placeables can be converted; select a Basegame or map entry instead"/>
+        <e k="conversionGeometry" v="Fence and rice field placeables cannot be converted safely; use the fence workflow or keep the RiceField XML-managed"/>
+        <e k="conversionFilename" v="Selected placeable has no source XML filename; correct the map XML entry and reload XML data"/>
+        <e k="invalidParent" v="The selected Scenegraph node is invalid; select one existing permanent map node as the parent."/>
+        <e k="temporaryParent" v="The selected Scenegraph node is inside the temporary ModPlaceableToolkit tree; select a permanent map node outside that tree."/>
+        <e k="placedParent" v="The selected Scenegraph node is a preplaced placeable or is inside one; select its permanent parent outside the preplaced object."/>
+        <e k="invalidTransform" v="Selected placeable has no valid transform"/>
+        <e k="objectI3d" v="Placeable I3D could not be loaded: "/>
+        <e k="convertedId" v="Converted uniqueId identity already exists in the Scenegraph: "/>
+        <e k="conversionRestored" v="Converted placeable was not found after cache refresh; map XML was restored"/>
+        <e k="conversionRollback" v="Converted placeable cache refresh failed and XML rollback failed: "/>
+        <e k="conversionFailed" v="Convert Placeable failed"/>
+        <e k="convertTitle" v="Convert selected placeable?"/>
+        <e k="convertPrompt" v="Convert the selected placeable into a real preplaced Scenegraph object?&#10;&#10;Name: %{name}s&#10;Source: %{source}s&#10;UniqueId: %{id}s&#10;&#10;The required XML attributes are changed atomically and a backup is created. Save the map afterwards to persist the new Scenegraph object." tag="format"/>
+        <e k="generated" v="will be generated"/>
+        <e k="converted" v="Converted placeable '%{id}s'" tag="format"/>
+        <e k="changedDuringBackup" v="Map placeables XML changed while the backup was created"/>
+        <e k="appendCount" v="XML append changed the placeable count unexpectedly"/>
+        <e k="appendExisting" v="XML append changed existing entries"/>
+        <e k="missingMapXml" v="Map placeables XML is missing"/>
+        <e k="generatedExists" v="The generated unique ID already exists in placeables.xml"/>
+        <e k="reopenMap" v="Could not reopen map placeables XML"/>
+        <e k="saveFalse" v="XMLFile.save returned false"/>
+        <e k="appendPreplaced" v="Could not append the preplaced placeable: "/>
+        <e k="fileRestored" v="; the original file was restored from backup"/>
+        <e k="verifyNewMap" v="Could not verify the new map placeables XML entry"/>
+        <e k="verifyNewPreplaced" v="New preplaced placeable entry could not be verified"/>
+        <e k="appendObject" v="Could not append the placeable: "/>
+        <e k="verifyNew" v="New placeable entry could not be verified"/>
+        <e k="newCache" v="New placeable was saved but not found in the refreshed cache"/>
+        <e k="newPreview" v="New placeable was saved but its preview failed: "/>
+        <e k="missingCatalogChoice" v="Fence catalog selection is missing"/>
+        <e k="selectedXmlMissing" v="Selected fence XML is missing"/>
+        <e k="incompatibleFilename" v="Selected fence has no map-compatible XML filename"/>
+        <e k="xmlNoNormal" v="Selected XML has no normal fence segment"/>
+        <e k="catalogStale" v="Fence catalog changed while the selection dialog was open"/>
+        <e k="notFence" v="Selected catalog entry did not create a fence"/>
+        <e k="resolveHusbandry" v="Husbandry fence could not be resolved: "/>
+        <e k="createHusbandry" v="Husbandry fence could not be created: "/>
+        <e k="standardFence" v="Standard fence"/>
+        <e k="stubFence" v="Start/end pieces (%{length}s m)" tag="format"/>
+        <e k="withoutFence" v="Without fence"/>
+        <e k="addStallTitle" v="Add husbandry fence?"/>
+        <e k="addStallPrompt" v="The husbandry was placed. Add its configured standard fence, only the minimum supported start/end pieces, or no fence?"/>
+        <e k="addChoice" v="Add"/>
+        <e k="stallPreview" v="Temporary husbandry preview could not be created"/>
+        <e k="addModFailed" v="Add Mod Placeable failed"/>
+        <e k="newFence" v="Added fence with initial %{length}s m panel (%{id}s)" tag="format"/>
+        <e k="noTerrain" v="No terrain is loaded; open a map with a valid terrain before adding a preplaced placeable"/>
+        <e k="placedRollback" v="The saved preplaced placeable was not found in the refreshed cache and rollback failed: "/>
+        <e k="placedRestored" v="The saved preplaced placeable was not found in the refreshed cache; the original XML was restored"/>
+        <e k="placedWith" v="Added preplaced %{mode}s with %{design}s (%{id}s)" tag="format"/>
+        <e k="placed" v="Added preplaced %{mode}s (%{id}s)" tag="format"/>
+        <e k="addFailed" v="Add Placeable failed"/>
+        <e k="selectParent" v="Select exactly one Scenegraph node as the parent first."/>
+        <e k="referenceMode" v="Reference"/>
+        <e k="importMode" v="Import"/>
+        <e k="parentAuto" v="The selected node belongs to a preplaced placeable. Its parent was selected automatically.&#10;&#10;"/>
+        <e k="parentTitle" v="Confirm Scenegraph parent"/>
+        <e k="parentPrompt" v="%{hint}sCreate the new %{mode}s placeable below this Scenegraph node?&#10;&#10;Name: %{name}s&#10;Index path: %{path}s" tag="format"/>
+        <e k="stallStandard" v="standard husbandry fence"/>
+        <e k="stallStubs" v="husbandry fence start/end pieces"/>
+        <e k="deleteMissingId" v="Selected placeable has no uniqueId; add missing unique IDs and reload XML data before deleting"/>
+        <e k="idNotFound" v="Selected uniqueId does not exist in the map XML; reload XML data and select the current entry"/>
+        <e k="idRepeated" v="Selected uniqueId occurs %{count}d times in the map XML; resolve the duplicates with Validate Data and reload XML data" tag="format"/>
+        <e k="deletePlan" v="Placeable deletion plan is missing"/>
+        <e k="deletePreviewChanged" v="Map placeables XML changed after the deletion preview"/>
+        <e k="backupMap" v="Could not create map placeables XML backup: "/>
+        <e k="afterBackup" v="Map placeables XML changed after backup"/>
+        <e k="deleteSelected" v="Could not delete selected placeable: "/>
+        <e k="deleteCount" v="Deleted map XML has an unexpected placeable count"/>
+        <e k="deleteOther" v="Map placeable %{index}d changed during deletion" tag="format"/>
+        <e k="idRemains" v="Selected uniqueId still exists after deletion"/>
+        <e k="nodeRemains" v="Selected preplaced Scenegraph node still exists"/>
+        <e k="invalidChoice" v="Select unset, false or true"/>
+        <e k="singleLine" v="Enter a single line of text"/>
+        <e k="integer" v="Enter an integer"/>
+        <e k="integerRange" v="Integer is outside the 32-bit range"/>
+        <e k="imageType" v="Select an existing DDS or PNG file"/>
+        <e k="imageMissing" v="Image file does not exist"/>
+        <e k="imageLocation" v="Choose an image inside an approved asset root"/>
+        <e k="readOnly" v="Read-only field: "/>
+        <e k="imageBrowse" v="Choose an image using Browse image"/>
+        <e k="nodeConflict" v="Conflicting Scenegraph change: "/>
+        <e k="draftTarget" v="Missing target for draft: "/>
+        <e k="replaced" v="Placeable was replaced"/>
+        <e k="draftChanged" v="Draft changed"/>
+        <e k="nodeBefore" v="Scenegraph changed before write: "/>
+        <e k="imageChanged" v="Image package changed"/>
+        <e k="missingCommit" v="Missing committed entry"/>
+        <e k="nodeAfter" v="Node changed after commit"/>
+        <e k="sceneAfter" v="Scenegraph changed after commit: "/>
+        <e k="updateFailed" v="Could not update "/>
+        <e k="syncPending" v="XML saved, editor sync pending: "/>
+        <e k="checkAttribute" v="XML unchanged. Check GE attribute: "/>
+        <e k="invalidCoordinates" v="%{id}s segment(%{index}d) has invalid coordinates: start '%{start}s', end '%{finish}s'" tag="format"/>
+        <e k="noXml" v="No placeables.xml configured"/>
+        <e k="loadXml" v="Could not load placeables.xml: "/>
+        <e k="idAt" v="Missing uniqueId at %{path}s" tag="format"/>
+        <e k="duplicateId" v="Duplicate uniqueId '%{id}s' is used by %{count}d entries" tag="format"/>
+        <e k="duplicateHash" v="Generated uniqueId identity '%{id}s' is used by %{count}d differently prefixed entries" tag="format"/>
+        <e k="modMissing" v="Extracted mod folder not found: %{path}s" tag="format"/>
+        <e k="effectI3d" v="effect I3D"/>
+        <e k="resolveFailed" v="Could not resolve "/>
+        <e k="missingNode" v="node not found: "/>
+        <e k="missingLink" v="linkNode not found: "/>
+        <e k="runtimeKey" v="Missing preview runtime key"/>
+        <e k="previewRemains" v="Preview node still exists after deletion"/>
+        <e k="pumpFilename" v="RiceField pump filename is missing"/>
+        <e k="riceProps" v="RiceField preview has no props group"/>
+        <e k="riceEdge" v="RiceField field %{index}d has no valid first edge" tag="format"/>
+        <e k="pumpI3d" v="RiceField pump I3D could not be loaded: "/>
+        <e k="riceInvalid" v="RiceField entry or preview wrapper is invalid"/>
+        <e k="riceFirst" v="RiceField has no valid first field edge"/>
+        <e k="savegameMissing" v="Savegame XML contains %{count}d placeable(s) without uniqueId; select a complete savegame or repair its IDs before importing" tag="format"/>
+        <e k="savegameDuplicate" v="Savegame XML contains %{count}d duplicate uniqueId value(s); resolve the duplicates in the savegame source before importing" tag="format"/>
+        <e k="mapIdsMissing" v="Map XML contains %{count}d placeable(s) without uniqueId; use Add Missing Unique IDs, save the map and create a new savegame before importing" tag="format"/>
+        <e k="mapDuplicate" v="Map XML contains %{count}d duplicate uniqueId value(s); resolve them with Validate Data and reload XML data" tag="format"/>
+        <e k="savegameHash" v="Savegame XML contains %{count}d duplicate generated uniqueId identity value(s); resolve the colliding hash identities in the savegame source before importing" tag="format"/>
+        <e k="mapHash" v="Map XML contains %{count}d duplicate generated uniqueId identity value(s); resolve them with Validate Data and reload XML data" tag="format"/>
+        <e k="sameSource" v="Savegame source and map target must be different XML files; select the savegame's placeables.xml as the source"/>
+        <e k="importBackup" v="Savegame or map placeables XML changed after backup"/>
+        <e k="importPlan" v="Savegame import plan is missing"/>
+        <e k="importChanged" v="Savegame or map placeables XML changed after the import preview"/>
+        <e k="saveMapXml" v="Could not save map placeables XML"/>
+        <e k="importCount" v="Imported map XML has an unexpected placeable count"/>
+        <e k="importOther" v="Existing map placeable %{index}d changed during import" tag="format"/>
+        <e k="verifyImport" v="Imported savegame placeable '%{id}s' could not be verified" tag="format"/>
+        <e k="sceneParent" v="Scenegraph Parent "/>
+        <e k="imageFilter" v="DDS image|*.dds|PNG image|*.png"/>
+        <e k="syncSummary" v="Preplaced Scenegraph and map XML are not synchronized: XML without Scenegraph=%{xml}d, Scenegraph without XML=%{scene}d, Scenegraph without uniqueId=%{missing}d, duplicate Scenegraph uniqueIds=%{duplicates}d" tag="format"/>
+        <e k="dependencyMissing" v="Missing dependency: "/>
+        <e k="validationIssue" v="Validation issue"/>
+        <e k="entryMissingId" v="Entry has no uniqueId"/>
+        <e k="entryDuplicate" v="Entry uses a duplicate uniqueId"/>
+        <e k="entryHash" v="Entry uses a duplicate generated uniqueId identity"/>
+        <e k="modDirectory" v="Extracted mod directory is missing"/>
+        <e k="notInScene" v="Placeable is not loaded in the Scenegraph"/>
+        <e k="transformDifference" v="Scenegraph transform differs from placeables.xml | trigger=%{trigger}s | position XML='%{xmlPosition}s' Scenegraph='%{nodePosition}s' delta=%{distance}s | rotation XML='%{xmlRotation}s' Scenegraph='%{nodeRotation}s' angleDelta=%{angle}s deg" tag="format"/>
+        <e k="orphanXml" v="Preplaced XML entry has no matching Scenegraph object: "/>
+        <e k="orphanNode" v="Preplaced Scenegraph object has no matching isPreplaced XML entry: "/>
+        <e k="nodeMissingId" v="Preplaced Scenegraph object has no uniqueId: "/>
+        <e k="duplicateNode" v="Preplaced Scenegraph uniqueId is used by multiple objects: "/>
+        <e k="orphanPreview" v="Preview has no matching XML entry"/>
+        <e k="beforeRelease" v="%{count}d temporary previews must be cleared before release" tag="format"/>
+        <e k="noFilesApi" v="GIANTS Files.getFilesRecursive API is not available"/>
+        <e k="noDeleteApi" v="GIANTS deleteFile API is not available"/>
+        <e k="listBackups" v="Could not enumerate backup folder: "/>
+        <e k="removeBackups" v="Could not delete %{count}d old backup(s)" tag="format"/>
+        <e k="missingXml" v="placeables.xml is missing"/>
+        <e k="noCopyApi" v="GIANTS copyFile API is not available"/>
+        <e k="copySource" v="Could not copy source XML: "/>
+        <e k="noDependencyUpdate" v="Dependency update is not available"/>
+        <e k="noDependencyResult" v="Dependency update returned no result"/>
+        <e k="stageXml" v="Could not create the in-memory fence segment staging XML"/>
+        <e k="savedCount" v="Saved fence segment count changed at "/>
+        <e k="savedSegment" v="Saved fence segment could not be verified at "/>
+        <e k="loadObjectsXml" v="Could not load placeables XML: "/>
+        <e k="stageSegments" v="Could not stage fence segments"/>
+        <e k="mapRestored" v="; the original map XML was restored from backup"/>
+        <e k="noSnapshot" v="Missing placeable snapshot"/>
+        <e k="inspectXml" v="Could not inspect placeables XML '%{path}s': %{error}s" tag="format"/>
+        <e k="objectsMissing" v="Placeables XML does not exist: "/>
+        <e k="reopenBackup" v="Could not reopen map placeables XML after backup"/>
+        <e k="conversionData" v="Placeable conversion data is incomplete"/>
+        <e k="selectionGone" v="Selected placeable XML entry no longer exists; reload XML data"/>
+        <e k="selectionPlaced" v="Selected placeable is already preplaced"/>
+        <e k="selectionChanged" v="Selected placeable XML entry changed externally; reload XML data"/>
+        <e k="convertedExists" v="Converted uniqueId identity already exists in placeables.xml: "/>
+        <e k="objectsBackup" v="Placeables XML changed while the backup was created"/>
+        <e k="convertError" v="Could not convert the selected placeable: "/>
+        <e k="originalRestored" v="; the original map XML was restored"/>
+        <e k="convertedCount" v="Placeable conversion changed the XML entry count unexpectedly"/>
+        <e k="convertedOther" v="Placeable conversion changed an unrelated XML entry"/>
+        <e k="verifyConversion" v="Converted preplaced XML entry could not be verified"/>
+        <e k="backupMissing" v="XML backup does not exist: "/>
+        <e k="copyFalse" v="copyFile returned false"/>
+        <e k="rollbackFailed" v="%{message}s; rollback failed: %{error}s; backup: %{backup}s" tag="format"/>
+        <e k="stageResult" v="transaction stage returned no result"/>
+        <e k="transactionConfig" v="XML transaction configuration is incomplete"/>
+        <e k="backupFailed" v="Could not create XML backup: "/>
+        <e k="writeFailed" v="XML write failed: "/>
+        <e k="idAmbiguous" v="uniqueId is not unique in placeables.xml: "/>
+        <e k="idEntryMissing" v="No XML entry found for uniqueId "/>
+        <e k="identityChanged" v="Placeable identity or transform changed"/>
+        <e k="unsafeImage" v="Cannot safely remove customImage: unknown content or changed filename"/>
+        <e k="identityAmbiguous" v="Ambiguous placeable identity"/>
+        <e k="externalPosition" v=": position changed externally; reload before saving"/>
+        <e k="externalRotation" v=": rotation changed externally; reload before saving"/>
+        <e k="externalMetadata" v="%{id}s: metadata '%{field}s' changed externally; reload before saving" tag="format"/>
+        <e k="invalidVector" v="Position or rotation is not a valid three-component vector"/>
+        <e k="verifyPlaced" v="Could not verify saved preplaced entries"/>
+        <e k="notPlaced" v="Selected XML entry is not marked as preplaced"/>
+        <e k="placedBackup" v="Preplaced XML state changed while the backup was created"/>
+        <e k="savePlaced" v="Could not save preplaced metadata: "/>
+        <e k="placedTransform" v="Preplaced position or rotation changed unexpectedly"/>
+        <e k="verifyField" v=" could not be verified"/>
+        <e k="placedCount" v="Preplaced metadata update changed the placeable count"/>
+        <e k="placedOther" v="Preplaced metadata update changed placeable %{index}d" tag="format"/>
+        <e k="xmlGone" v="XML entry no longer exists: "/>
+        <e k="xmlHasId" v="XML entry already has a uniqueId: "/>
+        <e k="xmlChanged" v="XML entry changed at %{path}s#%{attribute}s" tag="format"/>
+        <e k="loadMap" v="Could not load map placeables XML"/>
+        <e k="verifyGenerated" v="Generated uniqueId could not be verified at "/>
+        <e k="appendId" v="Preplaced append entry has no uniqueId"/>
+        <e k="requestedTwice" v="Preplaced uniqueId was requested more than once: "/>
+        <e k="placedExists" v="Preplaced uniqueId already exists in placeables.xml: "/>
+        <e k="appendPlacedCount" v="Preplaced append changed the placeable count unexpectedly"/>
+        <e k="appendPlacedOther" v="Preplaced append changed placeable %{index}d" tag="format"/>
+        <e k="verifyAppend" v="Preplaced append entry could not be verified: "/>
+        <e k="verifyAppendMeta" v="Preplaced append metadata could not be verified for %{id}s: %{error}s" tag="format"/>
+        <e k="mergeIds" v="Both fence placeables need a uniqueId before they can be merged"/>
+        <e k="mergeSelf" v="A fence placeable cannot be merged into itself"/>
+        <e k="mergePlacement" v="Fence-placeable merge segment placement is invalid"/>
+        <e k="mergeMultiple" v="One fence placeable participates in more than one automatic merge"/>
+        <e k="mergeIdentity" v="Fence-placeable merge identities are missing or ambiguous"/>
+        <e k="mergeSource" v="Fence-placeable source data changed; reload before saving"/>
+        <e k="mergeNormal" v="Both fence placeables need at least one normal fence segment"/>
+        <e k="mergeSegments" v="Fence segment counts changed; reload before saving"/>
+        <e k="mergeCount" v="Merged placeables XML has an unexpected entry count"/>
+        <e k="mergeOtherCount" v="Fence-placeable merging changed the unrelated placeable count"/>
+        <e k="mergeOther" v="Unrelated map placeable %{index}d changed during fence-placeable merging" tag="format"/>
+        <e k="mergeSourceRemains" v="Merged source fence placeable still exists"/>
+        <e k="mergeTarget" v="Merged target fence placeable is missing or ambiguous"/>
+        <e k="mergeIndex" v="Merged target fence moved to an unexpected XML index"/>
+        <e k="cacheGone" v="The cached placeable XML entry no longer exists"/>
+        <e k="cacheId" v="The placeable uniqueId no longer matches the cached XML entry"/>
+        <e k="fillIncomplete" v=": Adjacent-gate fill plan is incomplete"/>
+        <e k="verifyFill" v=": Saved adjacent-gate fill segment verification failed"/>
+        <e k="fillDisconnected" v=": Saved adjacent-gate fill is not connected to both gates"/>
+        <e k="externalCount" v=": Fence segment count changed externally; reload before saving"/>
+        <e k="externalGate" v=": Adjacent gate connection changed externally; reload before saving"/>
+        <e k="verifyFillCount" v=": Adjacent-gate fence segment count verification failed"/>
+        <e k="removeIncomplete" v=": Adjacent-gate removal plan is incomplete"/>
+        <e k="removeDisconnected" v=": Removed adjacent-gate segment did not leave a direct gate connection"/>
+        <e k="externalFill" v=": Fence segment between the gates changed externally; reload before saving"/>
+        <e k="changedDetached" v=": A changed fence point no longer has an adjacent segment"/>
+        <e k="previousGone" v=": The previous fence segment no longer exists in the cache"/>
+        <e k="nextGone" v=": The next fence segment no longer exists in the cache"/>
+        <e k="previousChanged" v=": The previous fence segment changed"/>
+        <e k="verifyPoint" v=": Saved fence point verification failed"/>
+        <e k="externalPoint" v=": Fence point coordinates changed externally; reload before saving"/>
+        <e k="nextChanged" v=": The next fence segment changed"/>
+        <e k="beforeMergeChanged" v="Fence placeables XML changed before the merge"/>
+        <e k="mergeMetadata" v="Save metadata and transforms before merging fences."/>
+        <e k="mergeGateConflict" v="Adjacent-gate segment insertion or removal cannot be combined with a fence-placeable merge; save the gate change first"/>
+        <e k="mergeOtherChanges" v="Save other fence changes before merging fences."/>
+        <e k="loadVerification" v="Could not load placeables.xml for transaction verification"/>
+        <e k="verifyXml" v="Could not verify saved placeables.xml"/>
+        <e k="verifyTransform" v=": Saved transform verification failed"/>
+        <e k="verifyMetadata" v="%{id}s: Saved metadata '%{field}s' verification failed" tag="format"/>
+        <e k="verifyNormalization" v="Saved transform normalization verification failed at "/>
+        <e k="cacheMismatch" v="The placeable %{field}s no longer matches the cached XML entry" tag="format"/>
+        <e k="unknown" v="unknown"/>
+        <e k="unnamed" v="(unnamed)"/>
+        <e k="newMod" v="Added mod placeable %{id}s" tag="format"/>
+        <e k="modStandard" v="Added mod placeable with standard husbandry fence %{id}s" tag="format"/>
+        <e k="modStubs" v="Added mod placeable with husbandry fence start/end pieces %{id}s" tag="format"/>
     </elements>
 </l10n>

@@ -2951,7 +2951,7 @@ function MPTFencePreview.rebuildFromModel(entry, wrapper, resolvedXmlFilename, d
         return false, MPTLocalization.text("fenceUnloaded")
     end
     if definition == nil or #segments == 0 then
-        return false, MPTLocalization.text("emptyFenceEntry")
+        return false, MPTLocalization.text("emptyFence")
     end
     local fenceData, fenceDataError = getFenceData(resolvedXmlFilename, definition.i3dMappings)
     if fenceData == nil then
@@ -3408,7 +3408,7 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
     options = options or {}
     local segments = options.segments or (entry ~= nil and entry.fenceSegments) or {}
     if entry == nil or definition == nil or #segments == 0 then
-        return nil, {MPTLocalization.text("emptyFenceEntry")}
+        return nil, {MPTLocalization.text("emptyFence")}
     end
 
     local fenceData, fenceDataError = getFenceData(resolvedXmlFilename, definition.i3dMappings)
@@ -3422,7 +3422,7 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
     end
     local runtimeKey = options.runtimeKey or entry.runtimeKey
     local controlPoints = buildPreviewControlPoints(segments, fenceData, runtimeKey)
-    local wrapperName = MPTPreviewManager.PREVIEW_PREFIX .. M79Utils.getPlaceableDisplayName(entry) .. (options.auxiliary and " Fence" or "")
+    local wrapperName = MPTPreviewManager.PREVIEW_PREFIX .. M79Utils.getPlaceableDisplayName(entry, "(unnamed)") .. (options.auxiliary and " Fence" or "")
     local wrapper = createTransformGroup(wrapperName)
     link(sourceGroup, wrapper)
     local wrapperAnchor = getFenceAnchor(segments, getTerrainNode(), options.auxiliary, nil, controlPoints)

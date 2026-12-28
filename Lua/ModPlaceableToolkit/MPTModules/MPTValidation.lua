@@ -176,13 +176,11 @@ function MPTValidation.scanPreplacedSynchronization(toolkit, options)
 end
 
 function MPTValidation.formatPreplacedSynchronizationSummary(result)
-    return string.format(
-        "Preplaced Scenegraph and map XML are not synchronized: XML without Scenegraph=%d, Scenegraph without XML=%d, Scenegraph without uniqueId=%d, duplicate Scenegraph uniqueIds=%d",
-        #(result.xmlWithoutScene or {}),
-        #(result.sceneWithoutXml or {}),
-        #(result.sceneMissingUniqueId or {}),
-        #(result.duplicateSceneUniqueIds or {})
-    )
+    return MPTLocalization.text("syncSummary",
+        "xml", #(result.xmlWithoutScene or {}),
+        "scene", #(result.sceneWithoutXml or {}),
+        "missing", #(result.sceneMissingUniqueId or {}),
+        "duplicates", #(result.duplicateSceneUniqueIds or {}))
 end
 
 local function scanDependencies(toolkit, result)
@@ -219,7 +217,7 @@ local function scanDependencies(toolkit, result)
     xmlFile:delete()
 
     for modName, _ in pairs(required) do
-        if not existing[modName] then addIssue(result, "error", "MISSING_DEPENDENCY", "Missing dependency: " .. modName) end
+        if not existing[modName] then addIssue(result, "error", "MISSING_DEPENDENCY", MPTLocalization.text("dependencyMissing") .. modName) end
     end
 end
 
@@ -249,7 +247,7 @@ function MPTValidation.scan(toolkit)
         addIssueOnce(
             issue.severity or "error",
             issue.code or "UNKNOWN",
-            issue.message or "Validation issue",
+            issue.message or MPTLocalization.text("validationIssue"),
             entry,
             nil,
             issue
@@ -258,28 +256,26 @@ function MPTValidation.scan(toolkit)
 
     for _, entry in ipairs(toolkit.placeablesCache or {}) do
         local status = entry.status or {}
-        if status.missingUniqueId then addIssueOnce("warning", "MISSING_UNIQUE_ID", "Entry has no uniqueId", entry) end
-        if status.duplicateUniqueId then addIssueOnce("error", "DUPLICATE_UNIQUE_ID", "Entry uses a duplicate uniqueId", entry) end
-        if status.duplicateUniqueIdIdentity then addIssueOnce("error", "DUPLICATE_UNIQUE_ID_IDENTITY", "Entry uses a duplicate generated uniqueId identity", entry) end
-        if status.missingMod then addIssueOnce("error", "MISSING_MOD", "Extracted mod directory is missing", entry) end
+        if status.missingUniqueId then addIssueOnce("warning", "MISSING_UNIQUE_ID", MPTLocalization.text("entryMissingId"), entry) end
+        if status.duplicateUniqueId then addIssueOnce("error", "DUPLICATE_UNIQUE_ID", MPTLocalization.text("entryDuplicate"), entry) end
+        if status.duplicateUniqueIdIdentity then addIssueOnce("error", "DUPLICATE_UNIQUE_ID_IDENTITY", MPTLocalization.text("entryHash"), entry) end
+        if status.missingMod then addIssueOnce("error", "MISSING_MOD", MPTLocalization.text("modDirectory"), entry) end
         if not entry.isPreplaced and not status.previewLoaded and MPTValidation.shouldWarnMissingPreview(entry, temporaryRootPresent) then
-            addIssue(result, "warning", "MISSING_PREVIEW", "Placeable is not loaded in the Scenegraph", entry)
+            addIssue(result, "warning", "MISSING_PREVIEW", MPTLocalization.text("notInScene"), entry)
         end
         if not entry.isFence and not entry.isRiceField and status.previewLoaded and entry.sceneNode ~= nil and entityExists(entry.sceneNode) then
             local difference = getTransformDifference(entry, entry.sceneNode)
             if difference ~= nil and difference.changed then
                 local trigger = difference.positionChanged and difference.rotationChanged and "position+rotation"
                     or (difference.positionChanged and "position" or "rotation")
-                local message = string.format(
-                    "Scenegraph transform differs from placeables.xml | trigger=%s | position XML='%s' Scenegraph='%s' delta=%.6f | rotation XML='%s' Scenegraph='%s' angleDelta=%.4f deg",
-                    trigger,
-                    difference.xmlPosition,
-                    difference.scenePosition,
-                    difference.positionDifference,
-                    difference.xmlRotation,
-                    difference.sceneRotation,
-                    difference.rotationDifference
-                )
+                local message = MPTLocalization.text("transformDifference",
+                    "trigger", trigger,
+                    "xmlPosition", difference.xmlPosition,
+                    "nodePosition", difference.scenePosition,
+                    "distance", string.format("%.6f", difference.positionDifference),
+                    "xmlRotation", difference.xmlRotation,
+                    "nodeRotation", difference.sceneRotation,
+                    "angle", string.format("%.4f", difference.rotationDifference))
                 addIssue(result, "warning", "TRANSFORM_CHANGED", message, entry, entry.sceneNode)
             end
         end
@@ -291,7 +287,7 @@ function MPTValidation.scan(toolkit)
         addIssueOnce(
             "error",
             "PREPLACED_XML_WITHOUT_SCENE",
-            "Preplaced XML entry has no matching Scenegraph object: " .. tostring(entry.uniqueId),
+            MPTLocalization.text("orphanXml") .. tostring(entry.uniqueId),
             entry
         )
     end
@@ -299,7 +295,7 @@ function MPTValidation.scan(toolkit)
         addIssueOnce(
             "error",
             "PREPLACED_SCENE_WITHOUT_XML",
-            "Preplaced Scenegraph object has no matching isPreplaced XML entry: " .. tostring(sceneEntry.uniqueId),
+            MPTLocalization.text("orphanNode") .. tostring(sceneEntry.uniqueId),
             nil,
             sceneEntry.node,
             sceneEntry
@@ -309,7 +305,7 @@ function MPTValidation.scan(toolkit)
         addIssueOnce(
             "error",
             "PREPLACED_SCENE_MISSING_UNIQUE_ID",
-            "Preplaced Scenegraph object has no uniqueId: " .. tostring(sceneEntry.name or sceneEntry.node),
+            MPTLocalization.text("nodeMissingId") .. tostring(sceneEntry.name or sceneEntry.node),
             nil,
             sceneEntry.node,
             sceneEntry
@@ -320,7 +316,7 @@ function MPTValidation.scan(toolkit)
             addIssueOnce(
                 "error",
                 "DUPLICATE_PREPLACED_SCENE_UNIQUE_ID",
-                "Preplaced Scenegraph uniqueId is used by multiple objects: " .. tostring(duplicate.uniqueId),
+                MPTLocalization.text("duplicateNode") .. tostring(duplicate.uniqueId),
                 duplicate.entry,
                 sceneEntry.node,
                 {uniqueId = duplicate.uniqueId, node = sceneEntry.node}
@@ -334,12 +330,12 @@ function MPTValidation.scan(toolkit)
         local uniqueId = MPTPreviewManager.getPreviewAttribute(preview.node, "uniqueId")
         local isAuxiliary = M79Utils.toBool(getUserAttribute(preview.node, "mptAuxiliaryPreview"))
         if not isAuxiliary and (isBlank(runtimeKey) or toolkit.placeablesByRuntimeKey[runtimeKey] == nil) and (isBlank(uniqueId) or toolkit.placeablesByUniqueId[uniqueId] == nil) then
-            addIssue(result, "warning", "ORPHAN_PREVIEW", "Preview has no matching XML entry", nil, preview.node)
+            addIssue(result, "warning", "ORPHAN_PREVIEW", MPTLocalization.text("orphanPreview"), nil, preview.node)
         end
     end
 
     local temporaryCount = #previewNodes
-    if temporaryCount > 0 then addIssue(result, "error", "TEMP_PREVIEWS_PRESENT", string.format("%d temporary previews must be cleared before release", temporaryCount)) end
+    if temporaryCount > 0 then addIssue(result, "error", "TEMP_PREVIEWS_PRESENT", MPTLocalization.text("beforeRelease", "count", temporaryCount)) end
     scanDependencies(toolkit, result)
     return result
 end
@@ -363,16 +359,16 @@ local function pruneXmlBackups(directory, keepCount, protectedFilename)
         return 0, nil
     end
     if Files == nil or type(Files.getFilesRecursive) ~= "function" then
-        return 0, "GIANTS Files.getFilesRecursive API is not available"
+        return 0, MPTLocalization.text("noFilesApi")
     end
     if type(deleteFile) ~= "function" then
-        return 0, "GIANTS deleteFile API is not available"
+        return 0, MPTLocalization.text("noDeleteApi")
     end
 
     local normalizedDirectory = string.lower(M79Utils.normalizeSlashes(directory)):gsub("/+$", "")
     local ok, files = pcall(Files.getFilesRecursive, directory)
     if not ok or type(files) ~= "table" then
-        return 0, "Could not enumerate backup folder: " .. tostring(files)
+        return 0, MPTLocalization.text("listBackups") .. tostring(files)
     end
 
     local backupsByPath = {}
@@ -431,14 +427,14 @@ local function pruneXmlBackups(directory, keepCount, protectedFilename)
     end
 
     if #failures > 0 then
-        return deleted, string.format("Could not delete %d old backup(s)", #failures)
+        return deleted, MPTLocalization.text("removeBackups", "count", #failures)
     end
     return deleted, nil
 end
 
 function MPTValidation.createXmlBackup(filename, options)
     options = options or {}
-    if isBlank(filename) or not fileExists(filename) then return nil, "placeables.xml is missing" end
+    if isBlank(filename) or not fileExists(filename) then return nil, MPTLocalization.text("missingXml") end
     local directory = not isBlank(options.backupFolder) and options.backupFolder or M79Utils.dirname(filename)
     local backupBase = M79Utils.joinPath(directory, "placeables_bak_" .. getDate("%Y%m%d_%H%M%S"))
     local backupFilename = backupBase .. ".xml"
@@ -451,7 +447,7 @@ function MPTValidation.createXmlBackup(filename, options)
     -- The GE deliberately restricts io.open to write mode. copyFile is the
     -- engine-provided binary-safe way to preserve the complete XML document.
     if type(copyFile) ~= "function" then
-        return nil, "GIANTS copyFile API is not available"
+        return nil, MPTLocalization.text("noCopyApi")
     end
 
     local ok, result = pcall(copyFile, filename, backupFilename, false)
@@ -460,7 +456,7 @@ function MPTValidation.createXmlBackup(filename, options)
     end
     if not ok or result == false or not fileExists(backupFilename) then
         if fileExists(backupFilename) then deleteFile(backupFilename) end
-        return nil, "Could not copy source XML: " .. tostring(result)
+        return nil, MPTLocalization.text("copySource") .. tostring(result)
     end
 
     local deleted, cleanupError = pruneXmlBackups(directory, options.maxBackups, backupFilename)

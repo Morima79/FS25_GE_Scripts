@@ -47,13 +47,11 @@ local function validateFenceSegments(result, entry, segments, label, code)
                 "error",
                 code,
                 entry,
-                string.format(
-                    "%s segment(%d) has invalid coordinates: start '%s', end '%s'",
-                    label,
-                    segmentIndex - 1,
-                    tostring(segment.start),
-                    tostring(segment["end"])
-                )
+                MPTLocalization.text("invalidCoordinates",
+                    "id", label,
+                    "index", segmentIndex - 1,
+                    "start", tostring(segment.start),
+                    "finish", tostring(segment["end"]))
             )
         end
     end
@@ -150,13 +148,13 @@ function MPTPlaceablesCache.load(filename, options)
     }
 
     if isBlank(filename) then
-        addIssue(result, "error", "MISSING_CONFIG_FILENAME", nil, "No placeables.xml configured")
+        addIssue(result, "error", "MISSING_CONFIG_FILENAME", nil, MPTLocalization.text("noXml"))
         return result, false
     end
 
     local xmlFile = XMLFile.load("mptPlaceablesCache", filename)
     if xmlFile == nil then
-        addIssue(result, "error", "CONFIG_LOAD_FAILED", nil, "Could not load placeables.xml: " .. tostring(filename))
+        addIssue(result, "error", "CONFIG_LOAD_FAILED", nil, MPTLocalization.text("loadXml") .. tostring(filename))
         return result, false
     end
 
@@ -189,7 +187,7 @@ function MPTPlaceablesCache.load(filename, options)
 
         if isBlank(entry.uniqueId) then
             entry.status.missingUniqueId = true
-            addIssue(result, "warning", "MISSING_UNIQUE_ID", entry, string.format("Missing uniqueId at %s", key))
+            addIssue(result, "warning", "MISSING_UNIQUE_ID", entry, MPTLocalization.text("idAt", "path", key))
         elseif result.placeablesByUniqueId[entry.uniqueId] == nil then
             result.placeablesByUniqueId[entry.uniqueId] = entry
         else
@@ -225,16 +223,12 @@ function MPTPlaceablesCache.load(filename, options)
 
     for uniqueId, entries in pairs(duplicateEntries) do
         local firstEntry = result.placeablesByUniqueId[uniqueId]
-        addIssue(result, "error", "DUPLICATE_UNIQUE_ID", firstEntry, string.format("Duplicate uniqueId '%s' is used by %d entries", uniqueId, #entries + 1))
+        addIssue(result, "error", "DUPLICATE_UNIQUE_ID", firstEntry, MPTLocalization.text("duplicateId", "id", uniqueId, "count", #entries + 1))
     end
 
     for _, entries in pairs(duplicateIdentityEntries) do
         local identity = M79Utils.getGeneratedPlaceableUniqueIdIdentity(entries[1].uniqueId)
-        addIssue(result, "error", "DUPLICATE_UNIQUE_ID_IDENTITY", entries[1], string.format(
-            "Generated uniqueId identity '%s' is used by %d differently prefixed entries",
-            tostring(identity),
-            #entries
-        ))
+        addIssue(result, "error", "DUPLICATE_UNIQUE_ID_IDENTITY", entries[1], MPTLocalization.text("duplicateHash", "id", tostring(identity), "count", #entries))
     end
 
     for modName, _ in pairs(modNameSet) do
@@ -256,7 +250,7 @@ function MPTPlaceablesCache.load(filename, options)
                 end
                 if not available then
                     entry.status.missingMod = true
-                    addIssue(result, "error", "MISSING_MOD", entry, string.format("Extracted mod folder not found: %s", modDirectory))
+                    addIssue(result, "error", "MISSING_MOD", entry, MPTLocalization.text("modMissing", "path", modDirectory))
                 end
             end
         end

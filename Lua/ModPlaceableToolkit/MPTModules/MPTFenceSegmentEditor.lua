@@ -90,7 +90,7 @@ local function readPlan(filename, entry, auxiliary, point, operation, insertSegm
         local segments, segmentCount = plan.segments, plan.segmentCount
         if beforeIndex ~= nil and (beforeIndex < 1 or beforeIndex > segmentCount)
             or afterIndex ~= nil and (afterIndex < 1 or afterIndex > segmentCount) then
-            error(MPTLocalization.text("segmentGone"))
+            error(MPTLocalization.text("pointMissingSegment"))
         end
 
         local beforeSegment = beforeIndex ~= nil and segments[beforeIndex] or nil
@@ -172,7 +172,7 @@ local function readPlan(filename, entry, auxiliary, point, operation, insertSegm
             local sx, sy, sz = M79Utils.parseVec3(splitSegment.start)
             local ex, ey, ez = M79Utils.parseVec3(splitSegment["end"])
             if sx == nil or ex == nil then
-                error(MPTLocalization.text("neighbourSegment"))
+                error(MPTLocalization.text("invalidNeighbour"))
             end
             local length = math.sqrt((ex - sx)^2 + (ey - sy)^2 + (ez - sz)^2)
             if length < 0.004 then

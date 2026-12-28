@@ -89,38 +89,29 @@ local function analyzeOpen(sourceFilename, targetFilename, sourceId, targetId, p
     if target == nil then return nil, targetError end
 
     if #source.missingUniqueIds > 0 then
-        return nil, string.format("Savegame XML contains %d placeable(s) without uniqueId; select a complete savegame or repair its IDs before importing", #source.missingUniqueIds)
+        return nil, MPTLocalization.text("savegameMissing", "count", #source.missingUniqueIds)
     end
     local sourceDuplicates = countKeys(source.duplicateUniqueIds)
     if sourceDuplicates > 0 then
-        return nil, string.format("Savegame XML contains %d duplicate uniqueId value(s); resolve the duplicates in the savegame source before importing", sourceDuplicates)
+        return nil, MPTLocalization.text("savegameDuplicate", "count", sourceDuplicates)
     end
     if #target.missingUniqueIds > 0 then
-        return nil, string.format(
-            "Map XML contains %d placeable(s) without uniqueId; use Add Missing Unique IDs, save the map and create a new savegame before importing",
-            #target.missingUniqueIds
-        )
+        return nil, MPTLocalization.text("mapIdsMissing", "count", #target.missingUniqueIds)
     end
     local targetDuplicates = countKeys(target.duplicateUniqueIds)
     if targetDuplicates > 0 then
-        return nil, string.format("Map XML contains %d duplicate uniqueId value(s); resolve them with Validate Data and reload XML data", targetDuplicates)
+        return nil, MPTLocalization.text("mapDuplicate", "count", targetDuplicates)
     end
 
     local _, sourceDuplicateIdentities = indexEntriesByUniqueIdIdentity(source.entries)
     local sourceIdentityDuplicateCount = countKeys(sourceDuplicateIdentities)
     if sourceIdentityDuplicateCount > 0 then
-        return nil, string.format(
-            "Savegame XML contains %d duplicate generated uniqueId identity value(s); resolve the colliding hash identities in the savegame source before importing",
-            sourceIdentityDuplicateCount
-        )
+        return nil, MPTLocalization.text("savegameHash", "count", sourceIdentityDuplicateCount)
     end
     local targetEntriesByIdentity, targetDuplicateIdentities = indexEntriesByUniqueIdIdentity(target.entries)
     local targetIdentityDuplicateCount = countKeys(targetDuplicateIdentities)
     if targetIdentityDuplicateCount > 0 then
-        return nil, string.format(
-            "Map XML contains %d duplicate generated uniqueId identity value(s); resolve them with Validate Data and reload XML data",
-            targetIdentityDuplicateCount
-        )
+        return nil, MPTLocalization.text("mapHash", "count", targetIdentityDuplicateCount)
     end
 
     local missingEntries = {}
@@ -180,7 +171,7 @@ end
 
 local function inspectImport(sourceFilename, targetFilename, expected, preview)
     if normalizedFilename(sourceFilename) == normalizedFilename(targetFilename) then
-        return nil, "Savegame source and map target must be different XML files; select the savegame's placeables.xml as the source"
+        return nil, MPTLocalization.text("sameSource")
     end
 
     local sourceId, sourceError = MPTXmlTransaction.openPlaceablesXml(sourceFilename, "mptAnalyzeSavegamePlaceables")
@@ -198,7 +189,7 @@ local function inspectImport(sourceFilename, targetFilename, expected, preview)
     MPTXmlTransaction.closeXml(sourceId)
     MPTXmlTransaction.closeXml(targetId)
     if not ok then return nil, tostring(plan) end
-    if expected ~= nil then return nil, err or "Savegame or map placeables XML changed after backup" end
+    if expected ~= nil then return nil, err or MPTLocalization.text("importBackup") end
     return plan, err
 end
 
@@ -208,13 +199,13 @@ end
 
 function MPTSavegameImporter.execute(toolkit, plan)
     if toolkit == nil or plan == nil then
-        return false, "Savegame import plan is missing"
+        return false, MPTLocalization.text("importPlan")
     end
 
     local currentPlan, analyzeError = inspectImport(plan.sourceFilename, plan.targetFilename)
     if currentPlan == nil then return false, analyzeError end
     if not plansMatch(plan, currentPlan) then
-        return false, "Savegame or map placeables XML changed after the import preview"
+        return false, MPTLocalization.text("importChanged")
     end
     if plan.missingCount == 0 then
         return true, {imported = 0, existing = plan.existingCount, backupFilename = nil}
@@ -222,7 +213,7 @@ function MPTSavegameImporter.execute(toolkit, plan)
 
     local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
         filename = plan.targetFilename,
-        backupErrorPrefix = "Could not create map placeables XML backup: ",
+        backupErrorPrefix = MPTLocalization.text("backupMap"),
         revalidate = function()
             local files, err = inspectImport(plan.sourceFilename, plan.targetFilename, plan)
             if files == nil then return false, err end
@@ -242,29 +233,29 @@ function MPTSavegameImporter.execute(toolkit, plan)
                     )
                 end
                 local saveResult = saveXMLFile(targetId)
-                if saveResult == false then error("Could not save map placeables XML") end
+                if saveResult == false then error(MPTLocalization.text("saveMapXml")) end
             end)
             MPTXmlTransaction.closeXml(sourceId)
             MPTXmlTransaction.closeXml(targetId)
             if not ok then return false, writeError end
             return true, plan.missingCount
         end,
-        writeErrorPrefix = "Savegame import failed: ",
+        writeErrorPrefix = MPTLocalization.text("importError"),
         verify = function()
             local finalState, finalError = MPTXmlTransaction.readPlaceablesState(plan.targetFilename, "mptVerifySavegameImport")
             if finalState == nil then return false, finalError end
             if #finalState.entries ~= plan.targetCount + plan.missingCount then
-                return false, "Imported map XML has an unexpected placeable count"
+                return false, MPTLocalization.text("importCount")
             end
             for index, entry in ipairs(plan.targetEntries) do
                 if finalState.entries[index] == nil or finalState.entries[index].snapshot ~= entry.snapshot then
-                    return false, string.format("Existing map placeable %d changed during import", index - 1)
+                    return false, MPTLocalization.text("importOther", "index", index - 1)
                 end
             end
             for offset, entry in ipairs(plan.missingEntries) do
                 local finalEntry = finalState.entries[plan.targetCount + offset]
                 if finalEntry == nil or finalEntry.snapshot ~= entry.importedSnapshot then
-                    return false, string.format("Imported savegame placeable '%s' could not be verified", tostring(entry.uniqueId))
+                    return false, MPTLocalization.text("verifyImport", "id", tostring(entry.uniqueId))
                 end
             end
             return true, finalState

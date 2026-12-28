@@ -1483,7 +1483,7 @@ end
 function ModPlaceableToolkit:importSavegamePlaceablesFromUI()
     local targetFilename = MPTPlaceableCreator.getDisplayedPath(self, "placeablesConfigFilenameText", "placeablesConfigFilename")
     if string.isNilOrWhitespace(targetFilename) or not fileExists(targetFilename) then
-        self:setUIError(MPTLocalization.text("importMissing"))
+        self:setUIError(MPTLocalization.text("importError") .. MPTLocalization.text("selectMapXml"))
         MPTDialog.showMessage(MPTLocalization.text("importFailed"), MPTLocalization.text("selectMapXml"))
         return false
     end
@@ -1503,7 +1503,7 @@ function ModPlaceableToolkit:importSavegamePlaceablesFromUI()
     self:saveSettings()
 
     if not self:loadPlaceablesCache() then
-        self:setUIError(MPTLocalization.text("importReloadFailed"))
+        self:setUIError(MPTLocalization.text("importError") .. MPTLocalization.text("mapReloadFailed"))
         MPTDialog.showMessage(MPTLocalization.text("importFailed"), MPTLocalization.text("mapReloadFailed"))
         return false
     end

@@ -165,7 +165,7 @@ function M79Utils.selectAndRefresh(node)
     refreshViewport(true)
 end
 
-function M79Utils.getPlaceableDisplayName(entry)
+function M79Utils.getPlaceableDisplayName(entry, fallback)
     entry = entry or {}
     local name = entry.displayName or entry.nameL10nKey or entry.fallbackDisplayName
     if name ~= nil and not string.isNilOrWhitespace(tostring(name)) then
@@ -180,5 +180,5 @@ function M79Utils.getPlaceableDisplayName(entry)
         local shortFilename = M79Utils.normalizeSlashes(filename):match("([^/]+)$") or filename
         return shortFilename:gsub("%.[Xx][Mm][Ll]$", "")
     end
-    return "(unnamed)"
+    return fallback or MPTLocalization.text("unnamed")
 end

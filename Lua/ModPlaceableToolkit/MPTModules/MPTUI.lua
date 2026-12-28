@@ -565,7 +565,7 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
                     itemParent = self.parentNodeItems[parentKey]
                     if itemParent == nil then
                         local parentName = getName(parentNode)
-                        if isBlank(parentName) then parentName = "Scenegraph Parent " .. parentKey end
+                        if isBlank(parentName) then parentName = MPTLocalization.text("sceneParent") .. parentKey end
                         itemParent = self.placeableList:appendItem(parentName, root)
                         self.parentNodeItems[parentKey] = itemParent
                         self.itemToParentNode[tostring(itemParent)] = parentNode
@@ -933,7 +933,10 @@ function MPTUI:refreshDetails()
     local data = draft or (entry and MPTPlaceableDetail.open(MPTPlaceableMetadata, entry))
     self.fillingDetails = true
     panel.entry, panel.node = entry, node
-    panel.title:setText(entry and (tostring(entry.sourceType) .. " / " .. M79Utils.getPlaceableDisplayName(entry)) or MPTLocalization.text("details"))
+    local source = entry and entry.sourceType
+    local sourceLabel = source == "basegame" and MPTLocalization.text("basegame")
+        or source == "map" and MPTLocalization.text("map") or source == "mod" and "Mod" or MPTLocalization.text("unknown")
+    panel.title:setText(entry and (sourceLabel .. " / " .. M79Utils.getPlaceableDisplayName(entry)) or MPTLocalization.text("details"))
     panel.id:setText(entry and tostring(entry.uniqueId or MPTLocalization.text("noId")) or MPTLocalization.text("selectRoot"))
     panel.status:setText(reason or (draft and MPTLocalization.text("dirty") or MPTLocalization.text("clean")))
     local differs, imageDiffers = false, false
@@ -999,7 +1002,7 @@ local function browseImage(ui)
     local roots = MPTPlaceableDetail.imageRoots(t, entry)
     if not roots[1] then return t:setUIError(MPTLocalization.text("mapMissing")) end
     local start = MPTPlaceableDetail.imageStart(t, p.imagePath, roots[1].directory)
-    local selected = openFileDialog(start, "DDS image|*.dds|PNG image|*.png")
+    local selected = openFileDialog(start, MPTLocalization.text("imageFilter"))
     if isBlank(selected) then return end
     if editableRoot(ui, entry, snapshot) ~= snapshot.node then return t:setUIError(MPTLocalization.text("targetChanged")) end
     local relative, err = MPTPlaceableDetail.imageReference(selected, roots, fileExists)

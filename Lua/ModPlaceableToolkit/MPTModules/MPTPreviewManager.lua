@@ -213,7 +213,7 @@ function MPTPreviewManager.createPreviewNode(entry, i3dRef)
         return nil
     end
 
-    local wrapper = createTransformGroup(MPTPreviewManager.PREVIEW_PREFIX .. M79Utils.getPlaceableDisplayName(entry))
+    local wrapper = createTransformGroup(MPTPreviewManager.PREVIEW_PREFIX .. M79Utils.getPlaceableDisplayName(entry, "(unnamed)"))
     link(sourceGroup, wrapper)
 
     local placeableNode = createTransformGroup("placeable")
@@ -295,7 +295,7 @@ local function shouldLoadDynamicallyLoadedPart(part)
     if filename:find("/effects/", 1, true) ~= nil
         or string.startsWith(filename, "$data/effects/")
         or string.startsWith(filename, "data/effects/") then
-        return false, "effect I3D"
+        return false, MPTLocalization.text("effectI3d")
     end
     return true, nil
 end
@@ -341,7 +341,7 @@ function MPTPreviewManager.loadDynamicallyLoadedParts(placeableRoot, definition,
         if findDynamicPartHolder(group, part.index) ~= nil then
             summary.alreadyLoaded = summary.alreadyLoaded + 1
         elseif string.isNilOrWhitespace(part.filename) then
-            warn(part, part.resolveError or ("Could not resolve " .. tostring(part.rawFilename)))
+            warn(part, part.resolveError or (MPTLocalization.text("resolveFailed") .. tostring(part.rawFilename)))
         else
             local loadedRoot, _, failedReason = loadSharedI3DFile(part.filename, false, false)
             if not isValidNode(loadedRoot) or failedReason ~= LoadI3DFailedReason.NONE then
@@ -354,10 +354,10 @@ function MPTPreviewManager.loadDynamicallyLoadedParts(placeableRoot, definition,
                 local linkNode = MPTPathResolver.resolveI3DNode(baseI3DRoot, part.linkNode or "0>", definition.i3dMappings)
                 if not isValidNode(partNode) then
                     delete(loadedRoot)
-                    warn(part, "node not found: " .. tostring(part.node))
+                    warn(part, MPTLocalization.text("missingNode") .. tostring(part.node))
                 elseif not isValidNode(linkNode) then
                     delete(loadedRoot)
-                    warn(part, "linkNode not found: " .. tostring(part.linkNode))
+                    warn(part, MPTLocalization.text("missingLink") .. tostring(part.linkNode))
                 else
                     local rotationNode = MPTPathResolver.resolveI3DNode(loadedRoot, part.rotationNode or part.node or "0") or partNode
                     local px, py, pz = M79Utils.parseVec3(part.position)
@@ -401,7 +401,7 @@ function MPTPreviewManager.updatePreviewName(node, entry, suffix)
     if not isValidNode(node) or entry == nil or not M79Utils.toBool(getUserAttribute(node, "mptPreviewOnly")) then
         return false
     end
-    setName(node, MPTPreviewManager.PREVIEW_PREFIX .. M79Utils.getPlaceableDisplayName(entry) .. (suffix or ""))
+    setName(node, MPTPreviewManager.PREVIEW_PREFIX .. M79Utils.getPlaceableDisplayName(entry, "(unnamed)") .. (suffix or ""))
     return true
 end
 
@@ -441,7 +441,7 @@ end
 
 function MPTPreviewManager.deletePreviewNodesByRuntimeKey(runtimeKey)
     if string.isNilOrWhitespace(runtimeKey) then
-        return false, "Missing preview runtime key"
+        return false, MPTLocalization.text("runtimeKey")
     end
 
     return MPTPreviewManager.deletePreviewNodesByRuntimeKeys({runtimeKey})
@@ -450,7 +450,7 @@ end
 function MPTPreviewManager.deletePreviewNodesByRuntimeKeys(runtimeKeys)
     local wanted = {}
     for _, key in ipairs(runtimeKeys) do
-        if string.isNilOrWhitespace(key) then return false, "Missing preview runtime key" end
+        if string.isNilOrWhitespace(key) then return false, MPTLocalization.text("runtimeKey") end
         wanted[key] = true
     end
     if next(wanted) == nil then return true, 0 end
@@ -473,7 +473,7 @@ function MPTPreviewManager.deletePreviewNodesByRuntimeKeys(runtimeKeys)
             delete(node)
         end
         if isValidNode(node) then
-            return false, "Preview node still exists after deletion"
+            return false, MPTLocalization.text("previewRemains")
         end
     end
     return true, #nodes
