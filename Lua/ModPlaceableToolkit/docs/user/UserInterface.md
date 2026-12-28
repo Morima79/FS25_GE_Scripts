@@ -14,7 +14,7 @@ Das Fenster ist in drei Bereiche gegliedert:
 
 Der Name der aktuell geöffneten Map wird oben links fett angezeigt. Dies hilft insbesondere, wenn mehrere GIANTS-Editor-Instanzen oder Toolkit-Fenster gleichzeitig geöffnet sind.
 
-Die Fensterposition, Fenstergrösse und der aktive Aktionsreiter werden mapbezogen gespeichert. Beim nächsten Start für dieselbe Map stellt das Toolkit diese Einstellungen wieder her.
+Das Toolkit speichert Fensterposition, Fenstergrösse, aktiven Aktionsreiter und Detailansicht je Map. Beim nächsten Start für dieselbe Map stellt das Toolkit diese Einstellungen wieder her.
 
 ![Hauptfenster des ModPlaceableToolkits mit aktivem Reiter Placeables.](images/01ToolkitOverview.jpg)
 
@@ -36,7 +36,7 @@ Oben im rechten Arbeitsbereich stehen drei Pfadzeilen zur Verfügung.
 
 ## Placeable-Details
 
-Wähle im Baum oder Scenegraph ein geladenes Hauptobjekt mit eindeutiger ID. Rechts neben dem Baum kannst du die beiden optionalen Schalter, `farmId`, `displayName`, `nameL10nKey` und das Bild bearbeiten. Bei einer eingestellten Startbreite unter 1080 Pixeln öffnet **Placeable details...** ein eigenes Fenster. Bei Gruppen, Mehrfachauswahl, Unterpunkten, Zaun- und RiceField-Wurzeln sowie unklarer Zuordnung bleibt das Formular gesperrt. Der bisherige Editor für optionale Attribute bleibt verfügbar.
+Wähle im Baum oder Scenegraph ein geladenes Hauptobjekt mit eindeutiger ID. In der Detailansicht kannst du die beiden optionalen Schalter, `farmId`, `displayName`, `nameL10nKey` und das Bild bearbeiten. Über [Advanced → Detail view](#detail-view) wählst du, wo das Formular erscheint. Bei Gruppen, Mehrfachauswahl, Unterpunkten, Zaun- und RiceField-Wurzeln sowie unklarer Zuordnung bleibt das Formular gesperrt. Der bisherige Editor für optionale Attribute bleibt verfügbar.
 
 Die Detailspalte bleibt 360 Pixel breit. Wenn du das Hauptfenster verbreiterst, bekommt der Baum den zusätzlichen Platz.
 
@@ -230,6 +230,18 @@ Der Reiter **Fence** enthält alle strukturellen Zaunaktionen. Die meisten Aktio
 *Aktionen für die strukturelle Bearbeitung eines ausgewählten Zauns.*
 
 ## Reiter Advanced
+
+### Detail view
+
+Für ein eigenes Detailfenster bei voller Baumbreite wähle **Separate window** und klicke unter dem Baum auf **Placeable details...**. Du kannst das Fenster auf einen zweiten Monitor ziehen. Die Einstellung gilt sofort und bleibt für diese Map gespeichert. Offene Entwürfe bleiben beim Umschalten erhalten.
+
+| Einstellung | Verhalten |
+| --- | --- |
+| **Automatic** (Standard) | Ab 1080 Pixeln Fensterbreite steht das Formular rechts. Darunter erscheint die Schaltfläche für das separate Fenster. Das gilt auch beim Verändern der Breite. |
+| **Integrated** | Das Formular bleibt rechts neben dem Baum. |
+| **Separate window** | Die Schaltfläche bleibt unabhängig von der Breite verfügbar. |
+
+Zum Verkleinern ziehst du den Fensterrand nach innen. **Reset Window Size** ist dafür nicht nötig.
 
 ### Optional Attribute
 

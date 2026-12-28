@@ -84,6 +84,21 @@ Vor einer eigenen Hilfsimplementierung prüfen, ob dort bereits eine passende Re
 - Secrets, Tokens, persönliche Pfade, lokale Einstellungen, Logs, Cache-Dateien und generierte temporäre Artefakte nicht committen.
 - Vor einem vorgeschlagenen Commit prüfen, ob `.gitignore` und Repository-Status plausibel sind.
 
+## Kartennamen in öffentlichen Texten
+
+- Namentlich genannt werden dürfen nur eigene Karten des Nutzers und offizielle
+  Karten des jeweiligen Spiels. Karten Dritter auch bei Tests neutral bezeichnen,
+  etwa als «isolierte Testkarte» oder «isolated test map». Bei unklarer Herkunft
+  ebenfalls eine neutrale Bezeichnung verwenden.
+- Das gilt insbesondere für Commit-Betreff und -Beschreibung, Branch- und Tag-Namen,
+  Pull Requests, Issues, Changelogs, Release Notes, Dokumentation und Testberichte.
+  Auch Dateinamen, Pfade, Mod-IDs, Links, Logauszüge und Screenshots dürfen den
+  Namen einer fremden Karte nicht preisgeben.
+- Vor jedem Commit den vollständigen vorgemerkten Diff und den geplanten Commit-Text
+  auf Kartennamen prüfen und unzulässige Namen anonymisieren. Vor einem Push oder
+  einer Veröffentlichung auch alle ausgehenden Commit-Texte und Inhalte prüfen.
+  Bei Treffern in bestehenden Commits vor dem Push Rücksprache halten.
+
 ## Changelog und Release-Beschreibung
 
 - Wenn bereits eine Changelog-Datei vorhanden ist, fachlich relevante Änderungen fortlaufend ergänzen.

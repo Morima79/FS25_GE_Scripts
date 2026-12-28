@@ -6,6 +6,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Added:** Choose Automatic, Integrated or Separate window under Advanced → Detail view for each map.
+- **Fixed:** Saved window dimensions no longer prevent shrinking the toolkit. Switching tabs keeps the current size.
 - **Changed:** Save, discard or cancel unsaved placeable details with one click. The narrower detail panel leaves more room for the tree.
 - **Fixed:** The toolkit adjusts saved offsets to the available primary work area and keeps both detail actions accessible at 200% scaling.
 - **Fixed:** Reload unlocks placeable details immediately. Cancelling close restores the tree branches and filter. Store name templates fall back to the mod title and fence merge errors fit the status line.
@@ -30,6 +32,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Added:** Unter Advanced → Detail view lässt sich für jede Map die automatische, integrierte oder separate Detailansicht wählen.
+- **Fixed:** Auch nach dem Speichern einer grossen Fenstergrösse lässt sich das Toolkit verkleinern. Beim Reiterwechsel bleibt die aktuelle Grösse erhalten.
 - **Changed:** Bei offenen Placeable-Entwürfen genügt ein Klick zum Speichern, Verwerfen oder Abbrechen. Der schmalere Detailbereich lässt mehr Platz für den Baum.
 - **Fixed:** Das Toolkit begrenzt die gespeicherte Fensterposition auf die verfügbare Hauptanzeige. Beide Detailaktionen bleiben bei 200 % Skalierung erreichbar.
 - **Fixed:** Nach dem Neuladen sind die Details sofort bedienbar. Beim Abbruch des Schliessens bleiben Baumzweige und Filter erhalten. Statt Platzhaltern erscheint der Modtitel. Der Konflikthinweis beim Zusammenführen von Zäunen passt in die Statuszeile.

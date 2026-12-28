@@ -976,10 +976,7 @@ function MPTUI:setToolbarTab(tabKey, persist)
     end
     local window = self.toolkit.window
     if window ~= nil and window:isVisible(true) then
-        -- Panels hidden during the initial window layout do not receive usable
-        -- child geometry in GE. Re-fit after every visible tab change so the
-        -- newly shown panel is laid out inside the toolbar instead of at 0,0.
-        window:fit()
+        -- Refresh newly visible controls without fitting back to the startup size.
         window:refresh()
     end
     return normalizedTab
@@ -1150,24 +1147,38 @@ local function buildDetails(ui, parent)
     ui:refreshDetails()
 end
 
+local detailViews = {"automatic", "integrated", "separate"}
+
+local function applyDetailView(ui, width)
+    local settings = ui.toolkit.settings
+    local integrated = settings.detailView == "integrated"
+        or (settings.detailView ~= "separate" and width >= 1080)
+    if ui.detailsIntegrated == integrated then return end
+    ui.detailsIntegrated = integrated
+    if integrated and ui.detailWindow then ui.detailWindow:close() end
+    ui.detailColumn:setVisible(integrated)
+    ui.detailButton:setVisible(not integrated)
+    if not ui.detailWindow then ui.detailPanel = integrated and ui.inlineDetails or nil end
+    ui:refreshDetails()
+end
+
 local function addDetailPanel(ui, lists, left)
-    if ui.toolkit.settings.windowWidth >= 1080 then
-        local right = UIRowLayoutSizer.new()
-        UIPanel.new(lists, right, -1, -1, 360, -1, BorderDirection.LEFT, 10, 0)
-        buildDetails(ui, right)
-    else
-        UIButton.new(left, "Placeable details...", function()
-            if ui.detailWindow then return end
-            local frame = UIRowLayoutSizer.new()
-            local window = UIWindow.new(frame, "Placeable details", true, false, -1, -1, 400, 560)
-            ui.detailWindow = window
-            local rows = UIRowLayoutSizer.new()
-            UIPanel.new(frame, rows, -1, -1, 360, 530, BorderDirection.ALL, 10, 1)
-            buildDetails(ui, rows)
-            window:setOnCloseCallback(function() ui.detailPanel, ui.detailWindow = nil, nil end)
-            window:showWindow()
-        end, ui.toolkit, -1, -1, -1, 28)
-    end
+    local right = UIRowLayoutSizer.new()
+    ui.detailColumn = UIPanel.new(lists, right, -1, -1, 360, -1, BorderDirection.LEFT, 10, 0)
+    buildDetails(ui, right)
+    ui.inlineDetails = ui.detailPanel
+    ui.detailButton = UIButton.new(left, "Placeable details...", function()
+        if ui.detailWindow then return end
+        local frame = UIRowLayoutSizer.new()
+        local window = UIWindow.new(frame, "Placeable details", true, false, -1, -1, 400, 560)
+        ui.detailWindow = window
+        local rows = UIRowLayoutSizer.new()
+        UIPanel.new(frame, rows, -1, -1, 360, 530, BorderDirection.ALL, 10, 1)
+        buildDetails(ui, rows)
+        window:setOnCloseCallback(function() ui.detailPanel, ui.detailWindow = nil, nil end)
+        window:showWindow()
+    end, ui.toolkit, -1, -1, -1, 28)
+    applyDetailView(ui, ui.toolkit.settings.windowWidth)
 end
 
 -- GE exposes fold events, but no getter. Native item handles expire on close.
@@ -1218,6 +1229,8 @@ function MPTUI:buildWindow()
     local frame = UIRowLayoutSizer.new()
     local x, y = windowOrigin(owner.settings)
     owner.window = UIWindow.new(frame, "Mod-Placeable Toolkit", true, false, x, y, owner.settings.windowWidth, owner.settings.windowHeight)
+    -- The saved startup size must not become the minimum size on the next open.
+    owner.window:enableAutoMinSize(false)
     local border = UIRowLayoutSizer.new()
     UIPanel.new(frame, border, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
     local layout = UIColumnLayoutSizer.new()
@@ -1356,6 +1369,19 @@ function MPTUI:buildWindow()
     self.gateEndFields = createCoordinateFields(fenceTab, "Gate end")
 
     local advancedTab = createToolbarTab("advanced")
+    local viewIndex = 0
+    for index, mode in ipairs(detailViews) do
+        if owner.settings.detailView == mode then viewIndex = index - 1 end
+    end
+    UILabel.new(advancedTab, "Detail view", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 22)
+    local view = UIChoice.new(advancedTab, {"Automatic", "Integrated", "Separate window"},
+        viewIndex, -1, -1, -1, 26, BorderDirection.BOTTOM, 8)
+    view:setOnChangeCallback(function()
+        owner.settings.detailView = detailViews[view:getValue()] or "automatic"
+        applyDetailView(self, owner.window:getSize())
+        owner.window:refresh()
+        owner:saveSettings()
+    end)
     local attributeGroup = UIRowLayoutSizer.new()
     UIPanel.new(advancedTab, attributeGroup, -1, -1, -1, -1, BorderDirection.BOTTOM, 8)
     UILabel.new(attributeGroup, "Optional Attribute", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 22, BorderDirection.BOTTOM, 3)
@@ -1485,5 +1511,9 @@ function MPTUI:buildWindow()
     owner.window:setOnCloseCallback(function() owner:onClose() end)
     owner.window:showWindow()
     local actualWidth, actualHeight = owner.window:getSize()
+    applyDetailView(self, actualWidth)
+    owner.window:setOnResizeCallback(function(width)
+        if width > 0 then applyDetailView(self, width) end
+    end)
     print(string.format("[MPT] requested window size %d x %d; initialized to %d x %d", owner.settings.windowWidth, owner.settings.windowHeight, actualWidth, actualHeight))
 end

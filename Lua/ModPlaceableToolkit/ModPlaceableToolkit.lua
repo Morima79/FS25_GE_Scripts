@@ -159,6 +159,7 @@ ModPlaceableToolkit.MAP_SETTING_NAMES = {
     "autoJump",
     "autoJumpFencePoints",
     "toolbarTab",
+    "detailView",
     "dialogOffsetX",
     "dialogOffsetY",
     "windowX",
@@ -197,6 +198,7 @@ local function initializeToolkitState(self, isHeadless)
         autoJump = false,
         autoJumpFencePoints = true,
         toolbarTab = "placeables",
+        detailView = "automatic",
         dialogOffsetX = nil,
         dialogOffsetY = nil,
         windowX = ModPlaceableToolkit.DEFAULT_WINDOW_X,
@@ -225,6 +227,7 @@ local function getDefaultMapSetting(settingName)
     if settingName == "autoJump" then return false end
     if settingName == "autoJumpFencePoints" then return true end
     if settingName == "toolbarTab" then return "placeables" end
+    if settingName == "detailView" then return "automatic" end
     if settingName == "windowX" then return ModPlaceableToolkit.DEFAULT_WINDOW_X end
     if settingName == "windowY" then return ModPlaceableToolkit.DEFAULT_WINDOW_Y end
     if settingName == "windowWidth" then return ModPlaceableToolkit.DEFAULT_WINDOW_WIDTH end

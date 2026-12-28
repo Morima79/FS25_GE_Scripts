@@ -358,6 +358,19 @@ GE 10.0.14 bei 100 % Skalierung, neue isolierte Testkarte mit eigenen Einstellun
 
 **Regression und Isolation.** 83 GE-Tests bestanden, 0 fehlgeschlagen, 0 übersprungen. Der neue Test prüft Abbruch, zwischenzeitlich geänderte Entwürfe und getrenntes Verwerfen für ein Objekt oder alle Objekte. Referenzprüfung und `git diff --check` bestanden. SHA-256 der ursprünglichen I3D, Placeables, Modbeschreibung und regulären Toolkit-Einstellungen unverändert. Andere DPI-Stufen wurden für diese Änderung nicht erneut geprüft.
 
+### Detail view und Fenstergrösse am 28.12.2026
+
+GE 10.0.14 mit frischer Kopie der Testkarte, eigener Konfiguration, eigenen Backups und den ersten drei Einträgen der Karten-XML. 100 % Windows-Skalierung. Die Höhenangabe war jeweils 980. Auswahl und Fensterbreite per Maus und Tastatur geprüft. GE-Lua bereitete einen Namensentwurf vor und öffnete das Toolkit für die Speicherproben erneut.
+
+| Probe | Beobachtung |
+| --- | --- |
+| Wechsel mit offenem Entwurf | Bei 1413 Breite von «Automatic» auf «Separate window» gewechselt. Baum über die verfügbare Breite, «Placeable details...» öffnete das Formular mit `TestButton`. «Integrated» schloss das Detailfenster und zeigte denselben Entwurf rechts. Speichern gelang. |
+| Verkleinern und Reiterwechsel | Mit «Integrated» von 1413 auf 1055 gezogen. Beim Wechsel von Advanced zu Fence und zurück blieb die Breite 1055. Die Steuerelemente einschliesslich der Koordinatenfelder waren sichtbar. |
+| Automatik | Bei 1055 auf «Automatic» gewechselt. Nach dem erneuten Öffnen mit 1413 erschien die Detailspalte. Beim Ziehen auf 1055 wechselte die Anzeige direkt zur Schaltfläche unter dem Baum. |
+| Profil | «Separate window» gewählt und regulär geschlossen. GE speicherte 1055 × 980 und öffnete in derselben Grösse. Nach Änderung nur der Breite auf 1413 blieb die separate Ansicht beim erneuten Öffnen erhalten. |
+
+**Regression.** 83 GE-Tests bestanden, 0 fehlgeschlagen, 0 übersprungen. Die Profilprüfung deckt getrennte Werte pro Map und den Standard für alte Profile ab. Beim Wechsel der Werkzeugreiter prüft der Test die Aktualisierung ohne Rücksprung zur Startgrösse. Referenzprüfung und `git diff --check` bestanden.
+
 ## Konvertierung von Basegame-Objekten
 
 **Nachtest vom 27.12.2026 zum separaten T92-Befund.** Bei der Konvertierung übernahm das Toolkit `data/…` direkt aus der Karten-XML in das I3D-Attribut `xmlFilename`. FS25 suchte die Leuchte im ZIP der Karte. Die Konvertierung verwendet jetzt für diese Basegame-Quellen `$data/…`. Die Änderung gilt für neue Konvertierungen. Vorhandene I3D-Knoten werden nicht migriert.

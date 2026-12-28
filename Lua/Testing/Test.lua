@@ -4523,6 +4523,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         settings.autoJump = false
         settings.autoJumpFencePoints = true
         settings.toolbarTab = "placeables"
+        settings.detailView = "automatic"
         settings.dialogOffsetX = nil
         settings.dialogOffsetY = nil
         settings.windowX = toolkitClass.DEFAULT_WINDOW_X
@@ -4548,6 +4549,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         context.settings.modDescFilename = prefix .. "/modDesc.xml"
         context.settings.autoJump = seed % 2 == 0
         context.settings.autoJumpFencePoints = seed % 3 == 0
+        context.settings.detailView = seed % 2 == 0 and "integrated" or "separate"
         context.settings.toolbarTab = seed % 2 == 0 and "fence" or "advanced"
         context.settings.dialogOffsetX = seed + 1
         context.settings.dialogOffsetY = seed + 2
@@ -4568,6 +4570,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         assertEqual(context.settings.modDescFilename, prefix .. "/modDesc.xml", messagePrefix .. " modDesc filename differs")
         assertEqual(context.settings.autoJump, seed % 2 == 0, messagePrefix .. " Jump to differs")
         assertEqual(context.settings.autoJumpFencePoints, seed % 3 == 0, messagePrefix .. " fence-point Jump to differs")
+        assertEqual(context.settings.detailView, seed % 2 == 0 and "integrated" or "separate", messagePrefix .. " detail view differs")
         assertEqual(context.settings.toolbarTab, seed % 2 == 0 and "fence" or "advanced", messagePrefix .. " toolbar tab differs")
         assertEqual(context.settings.dialogOffsetX, seed + 1, messagePrefix .. " dialog X offset differs")
         assertEqual(context.settings.dialogOffsetY, seed + 2, messagePrefix .. " dialog Y offset differs")
@@ -4604,6 +4607,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         assertEqual(mapAContext.settings.lastPlaceableConfig, "", "Legacy global dialog path was migrated unexpectedly")
         assertTrue(not mapAContext.settings.autoJump, "Legacy global Jump to setting was migrated unexpectedly")
         assertTrue(mapAContext.settings.autoJumpFencePoints, "Legacy settings disabled fence-point Jump to unexpectedly")
+        assertEqual(mapAContext.settings.detailView, "automatic", "Legacy profile did not default to automatic details")
         assertEqual(mapAContext.settings.toolbarTab, "placeables", "Legacy settings did not use the default toolbar tab")
         assertTrue(mapAContext.settings.dialogOffsetX == nil and mapAContext.settings.dialogOffsetY == nil, "Legacy global dialog position was migrated unexpectedly")
         assertEqual(mapAContext.settings.windowX, toolkitClass.DEFAULT_WINDOW_X, "Legacy global window X was migrated unexpectedly")
@@ -4628,6 +4632,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         assertEqual(mapBContext.settings.backupFolder, "", "New map inherited another map's backup folder")
         assertTrue(not mapBContext.settings.autoJump, "New map inherited another map's Jump to setting")
         assertTrue(mapBContext.settings.autoJumpFencePoints, "New map did not use the default fence-point Jump to setting")
+        assertEqual(mapBContext.settings.detailView, "automatic", "New map inherited the previous detail view")
         assertEqual(mapBContext.settings.toolbarTab, "placeables", "New map inherited another map's toolbar tab")
         assertTrue(mapBContext.settings.dialogOffsetX == nil and mapBContext.settings.dialogOffsetY == nil, "New map inherited another map's dialog position")
         assertEqual(mapBContext.settings.windowWidth, toolkitClass.DEFAULT_WINDOW_WIDTH, "New map inherited another map's window width")
@@ -5485,13 +5490,13 @@ function MPTTest:testPhase4UIModel(toolkit)
     assertTrue(not tabVisibility.placeables and not tabVisibility.advanced, "Inactive toolbar panel stayed visible")
     assertEqual(tabOwner.settings.toolbarTab, "fence", "Active toolbar tab was not retained in settings")
     assertEqual(tabOwner.savedSettings, 1, "Toolbar tab change was not persisted exactly once")
-    assertEqual(tabOwner.window.fitCalls, 1, "Visible toolbar tab change did not re-fit the window layout")
+    assertEqual(tabOwner.window.fitCalls, 0, "Tab change reset the resized window")
     assertEqual(tabOwner.window.refreshCalls, 1, "Visible toolbar tab change did not refresh the window")
     assertEqual(tabColors.fence[1], MPTUI.TOOLBAR_TABS[2].color[1], "Active toolbar tab uses the wrong color")
     assertEqual(tabUi:setToolbarTab("invalid", false), "placeables", "Invalid toolbar tab did not use the default")
     assertTrue(tabVisibility.placeables, "Default toolbar panel stayed hidden")
     assertEqual(tabOwner.savedSettings, 1, "Non-persistent toolbar initialization wrote settings")
-    assertEqual(tabOwner.window.fitCalls, 2, "Default toolbar fallback did not re-fit the visible window layout")
+    assertEqual(tabOwner.window.fitCalls, 0, "Tab fallback reset the resized window")
     assertEqual(tabOwner.window.refreshCalls, 2, "Default toolbar fallback did not refresh the visible window")
     local owner = {
         modNames = {"FS25_ModA", "FS25_ModB"},
