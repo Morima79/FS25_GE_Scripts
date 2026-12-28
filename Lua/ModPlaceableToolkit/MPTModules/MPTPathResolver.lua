@@ -24,11 +24,11 @@ local function addCandidate(candidates, seen, path, strategy)
 end
 
 local function buildDiagnostic(rawFilename, candidates)
-    local lines = {MPTLocalization.text("pathNotFound", "path", tostring(rawFilename))}
+    local lines = {}
     for _, candidate in ipairs(candidates) do
         table.insert(lines, string.format("- [%s] %s", candidate.strategy, candidate.filename))
     end
-    return table.concat(lines, "\n")
+    return MPTLocalization.message("pathNotFound", "path", rawFilename, "paths", table.concat(lines, "\n"))
 end
 
 function MPTPathResolver.resolveMapRoot(context)
@@ -105,7 +105,7 @@ function MPTPathResolver.resolveFile(rawFilename, context)
     local candidates = {}
     local seen = {}
     if isBlank(rawFilename) then
-        return nil, candidates, MPTLocalization.text("emptyFilename")
+        return nil, candidates, MPTLocalization.message("emptyFilename")
     end
 
     context = context or {}
@@ -211,7 +211,7 @@ end
 
 function MPTPathResolver.resolvePlaceableXml(entry, context)
     if entry == nil then
-        return nil, {}, MPTLocalization.text("entryNil")
+        return nil, {}, MPTLocalization.message("entryNil")
     end
 
     context = context or {}
@@ -237,7 +237,7 @@ end
 
 function MPTPathResolver.resolveHusbandryFence(placeableXmlFilename, context)
     if isBlank(placeableXmlFilename) then
-        return nil, nil, MPTLocalization.text("xmlFilename")
+        return nil, nil, MPTLocalization.message("xmlFilename")
     end
 
     local placeableDefinition, placeableError = MPTPathResolver.resolvePlaceableDefinition(placeableXmlFilename, context)
@@ -246,7 +246,7 @@ function MPTPathResolver.resolveHusbandryFence(placeableXmlFilename, context)
     end
     local husbandryFence = placeableDefinition.husbandryFence
     if husbandryFence == nil or isBlank(husbandryFence.rawFilename) then
-        return nil, nil, MPTLocalization.text("stallNotConfigured") .. tostring(placeableXmlFilename)
+        return nil, nil, MPTLocalization.message("stallNotConfigured", "path", placeableXmlFilename)
     end
 
     local fenceContext = {}
@@ -437,10 +437,10 @@ function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
     local visitKey = string.lower(normalizedXml)
 
     if state.depth > MPTPathResolver.MAX_PARENT_DEPTH then
-        return nil, MPTLocalization.text("parentDepth", "depth", MPTPathResolver.MAX_PARENT_DEPTH, "path", normalizedXml)
+        return nil, MPTLocalization.message("parentDepth", "depth", MPTPathResolver.MAX_PARENT_DEPTH, "path", normalizedXml)
     end
     if state.visited[visitKey] then
-        return nil, MPTLocalization.text("parentCycle", "path", normalizedXml)
+        return nil, MPTLocalization.message("parentCycle", "path", normalizedXml)
     end
     state.visited[visitKey] = true
     table.insert(state.chain, normalizedXml)
@@ -453,7 +453,7 @@ function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
         if xmlId ~= nil and xmlId ~= 0 then
             delete(xmlId)
         end
-        return nil, MPTLocalization.text("invalidObjectXml") .. normalizedXml
+        return nil, MPTLocalization.message("invalidObjectXml", "path", normalizedXml)
     end
 
     local displayName = getXMLString(xmlId, "placeable.storeData.name.de")
@@ -509,7 +509,7 @@ function MPTPathResolver.resolvePlaceableDefinition(xmlFilename, context, state)
     end
 
     if isBlank(rawI3DFilename) then
-        return nil, MPTLocalization.text("filenameMissing") .. normalizedXml
+        return nil, MPTLocalization.message("filenameMissing", "path", normalizedXml)
     end
 
     local i3dContext = {}
@@ -593,9 +593,9 @@ function MPTPathResolver.applyDeletedNodes(i3dRoot, deletedNodePaths, i3dMapping
         local resolvedPath = i3dMappings ~= nil and i3dMappings[nodePath] or nil
         local node = resolveNodePath(i3dRoot, resolvedPath or nodePath)
         if node == nil or node == 0 then
-            table.insert(warnings, MPTLocalization.text("deletedPath", "path", tostring(nodePath)))
+            table.insert(warnings, MPTLocalization.message("deletedPath", "path", tostring(nodePath)))
         elseif bones[node] ~= nil and bones[node] ~= node then
-            table.insert(warnings, MPTLocalization.text("deletedBone", "bone", getName(node), "mesh", getName(bones[node])))
+            table.insert(warnings, MPTLocalization.message("deletedBone", "bone", getName(node), "mesh", getName(bones[node])))
         else
             table.insert(nodesToDelete, node)
         end

@@ -245,13 +245,14 @@ local function addFenceFile(result, seen, candidate, currentXml, catalogKind)
     local imageFilename = getImageFilename(storeData, candidate)
     local isCurrent = not isBlank(currentXml)
         and fileKey == normalizedKey(currentXml)
+    local origin = isCurrent and MPTLocalization.text("currentFence")
+        or MPTLocalization.sourceLabel(candidate.sourceType, candidate.modName)
     local gateIds = {}
     for _, segment in ipairs(gates or {}) do
         local id, length = segment.id, segment.length
         local dedupeKey = string.lower(id)
         if not gateIds[dedupeKey] then
             gateIds[dedupeKey] = true
-            local origin = isCurrent and MPTLocalization.text("currentFence") or candidate.origin
             table.insert(result, {
                 id = id,
                 length = length,
@@ -281,7 +282,7 @@ local function addFenceFile(result, seen, candidate, currentXml, catalogKind)
             defaultSegmentId = defaultSegmentId,
             fenceName = fenceName,
             fenceFilename = fenceFilename,
-            origin = candidate.origin,
+            origin = origin,
             resolvedFilename = candidate.resolvedFilename,
             placeableFilename = candidate.placeableFilename,
             sourceType = candidate.sourceType,
@@ -290,7 +291,7 @@ local function addFenceFile(result, seen, candidate, currentXml, catalogKind)
             imageFilename = imageFilename,
             label = string.format(
                 "[%s] %s [%s]",
-                tostring(candidate.origin),
+                origin,
                 fenceName,
                 fenceFilename
             )
@@ -307,13 +308,12 @@ local function addRecursive(result, seen, root, sourceType, currentXml, catalogK
     for _, file in ipairs(files) do
         local filename = getRecursiveFilePath(file)
         if filename ~= nil and string.endsWith(string.lower(filename), ".xml") then
-            local assetRoot, origin, modName = root, MPTLocalization.text("map"), nil
+            local assetRoot, modName = root, nil
             local placeableFilename
             if sourceType == "mod" then
                 local relative = M79Utils.normalizeSlashes(filename):sub(#prefix + 1)
                 modName = relative:match("^([^/]+)")
                 if not isBlank(modName) then assetRoot = M79Utils.joinPath(root, modName) end
-                origin = MPTLocalization.text("modOrigin") .. tostring(modName or MPTLocalization.text("unknown"))
                 placeableFilename = makeModFilename(filename, assetRoot, modName)
             else
                 placeableFilename = makeMapFilename(filename, root)
@@ -322,7 +322,6 @@ local function addRecursive(result, seen, root, sourceType, currentXml, catalogK
                 resolvedFilename = filename,
                 placeableFilename = placeableFilename,
                 sourceType = sourceType,
-                origin = origin,
                 modName = modName,
                 assetRoot = assetRoot
             }, currentXml, catalogKind)
@@ -330,7 +329,7 @@ local function addRecursive(result, seen, root, sourceType, currentXml, catalogK
     end
 end
 
-local function addStoreItems(result, seen, filename, baseDirectory, origin, sourceType, currentXml, catalogKind, openedXml)
+local function addStoreItems(result, seen, filename, baseDirectory, sourceType, currentXml, catalogKind, openedXml)
     local xmlFile = openedXml or XMLFile.loadIfExists("mptFenceGateStoreItems", filename)
     if xmlFile == nil then return end
     local root = xmlFile:getRootName()
@@ -341,11 +340,9 @@ local function addStoreItems(result, seen, filename, baseDirectory, origin, sour
             local resolved = MPTFenceGateCatalog.resolveStoreItemFilename(raw, baseDirectory)
             local lowerRaw = string.lower(M79Utils.normalizeSlashes(raw))
             local candidateSourceType = sourceType
-            local candidateOrigin = origin
             local placeableFilename = raw
             if string.startsWith(lowerRaw, "$data") then
                 candidateSourceType = "basegame"
-                candidateOrigin = MPTLocalization.text("basegame")
             elseif sourceType == "map" then
                 placeableFilename = makeMapFilename(resolved, baseDirectory)
             end
@@ -353,7 +350,6 @@ local function addStoreItems(result, seen, filename, baseDirectory, origin, sour
                 resolvedFilename = resolved,
                 placeableFilename = placeableFilename,
                 sourceType = candidateSourceType,
-                origin = candidateOrigin,
                 assetRoot = baseDirectory
             }, currentXml, catalogKind)
         end
@@ -365,7 +361,7 @@ local function addMapStoreItems(result, seen, toolkit, mapRoot, currentXml, cata
     local modDescFilename = toolkit.settings.modDescFilename
     local modDesc = not isBlank(modDescFilename) and XMLFile.loadIfExists("mptFenceGateMapModDesc", modDescFilename) or nil
     if modDesc == nil then return end
-    addStoreItems(result, seen, modDescFilename, mapRoot, MPTLocalization.text("map"), "map", currentXml, catalogKind, modDesc)
+    addStoreItems(result, seen, modDescFilename, mapRoot, "map", currentXml, catalogKind, modDesc)
     for _, mapKey in modDesc:iterator("modDesc.maps.map") do
         local configFilename = MPTFenceGateCatalog.resolveStoreItemFilename(
             modDesc:getString(mapKey .. "#configFilename"),
@@ -380,7 +376,6 @@ local function addMapStoreItems(result, seen, toolkit, mapRoot, currentXml, cata
                     seen,
                     MPTFenceGateCatalog.resolveStoreItemFilename(storeItems, mapRoot),
                     mapRoot,
-                    MPTLocalization.text("map"),
                     "map",
                     currentXml,
                     catalogKind
@@ -420,7 +415,6 @@ local function collectCatalog(toolkit, entry, auxiliary, currentXml, catalogKind
             resolvedFilename = currentXml,
             placeableFilename = entry.filename,
             sourceType = entry.sourceType,
-            origin = MPTLocalization.text("currentFence"),
             modName = currentModName,
             assetRoot = currentAssetRoot
         }, currentXml, catalogKind)
@@ -445,8 +439,6 @@ local function collectCatalog(toolkit, entry, auxiliary, currentXml, catalogKind
                 resolvedFilename = resolved,
                 placeableFilename = otherEntry.filename,
                 sourceType = otherEntry.sourceType,
-                origin = otherEntry.sourceType == "basegame" and MPTLocalization.text("basegame")
-                    or (otherEntry.sourceType == "mod" and (MPTLocalization.text("modOrigin") .. tostring(otherModName or MPTLocalization.text("unknown"))) or MPTLocalization.text("map")),
                 modName = otherModName,
                 assetRoot = otherEntry.sourceType == "basegame" and toolkit.gamePath
                     or (otherEntry.sourceType == "mod" and not isBlank(otherModName)
@@ -458,7 +450,7 @@ local function collectCatalog(toolkit, entry, auxiliary, currentXml, catalogKind
     local gameRoot = toolkit.gamePath
     local basegameStoreItems = MPTFenceGateCatalog.resolveStoreItemFilename("$dataS/storeItems.xml", gameRoot)
     if not isBlank(basegameStoreItems) then
-        addStoreItems(result, seen, basegameStoreItems, gameRoot, MPTLocalization.text("basegame"), "basegame", currentXml, catalogKind)
+        addStoreItems(result, seen, basegameStoreItems, gameRoot, "basegame", currentXml, catalogKind)
     end
     mapRoot = context.mapRoot
     if not isBlank(mapRoot) then

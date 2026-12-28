@@ -14,16 +14,16 @@ end
 
 function MPTPlaceableDeleter.analyze(filename, uniqueId)
     if isBlank(uniqueId) then
-        return nil, MPTLocalization.text("deleteMissingId")
+        return nil, MPTLocalization.message("deleteMissingId")
     end
     local state, stateError = readState(filename, "mptAnalyzePlaceableDelete")
     if state == nil then return nil, stateError end
     local matches = state.entriesByUniqueId[uniqueId] or {}
     if #matches == 0 then
-        return nil, MPTLocalization.text("idNotFound")
+        return nil, MPTLocalization.message("idNotFound")
     end
     if #matches > 1 then
-        return nil, MPTLocalization.text("idRepeated", "count", #matches)
+        return nil, MPTLocalization.message("idRepeated", "count", #matches)
     end
     return {
         filename = filename,
@@ -48,20 +48,19 @@ end
 
 function MPTPlaceableDeleter.execute(toolkit, plan)
     if toolkit == nil or plan == nil then
-        return false, MPTLocalization.text("deletePlan")
+        return false, MPTLocalization.message("deletePlan")
     end
     local currentPlan, analyzeError = MPTPlaceableDeleter.analyze(plan.filename, plan.uniqueId)
     if currentPlan == nil then return false, analyzeError end
     if not planMatches(plan, currentPlan) then
-        return false, MPTLocalization.text("deletePreviewChanged")
+        return false, MPTLocalization.message("deletePreviewChanged")
     end
 
     local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
         filename = plan.filename,
-        backupErrorPrefix = MPTLocalization.text("backupMap"),
         revalidate = function()
             return MPTXmlTransaction.openVerifiedXml(plan.filename, currentPlan.sourceSnapshot,
-                MPTLocalization.text("afterBackup"))
+                MPTLocalization.message("afterBackup"))
         end,
         write = function(xmlFile)
             return MPTXmlTransaction.writeVerifiedXml(xmlFile, function()
@@ -69,25 +68,24 @@ function MPTPlaceableDeleter.execute(toolkit, plan)
                 return plan.targetEntry.index
             end)
         end,
-        writeErrorPrefix = MPTLocalization.text("deleteSelected"),
         verify = function()
             local finalState, finalError = readState(plan.filename, "mptVerifyPlaceableDelete")
             if finalState == nil then return false, finalError end
             if #finalState.entries ~= plan.sourceCount - 1 then
-                return false, MPTLocalization.text("deleteCount")
+                return false, MPTLocalization.message("deleteCount")
             end
             local finalIndex = 1
             for _, entry in ipairs(plan.entries) do
                 if entry.index ~= plan.targetEntry.index then
                     local finalEntry = finalState.entries[finalIndex]
                     if finalEntry == nil or finalEntry.snapshot ~= entry.snapshot then
-                        return false, MPTLocalization.text("deleteOther", "index", entry.index)
+                        return false, MPTLocalization.message("deleteOther", "index", entry.index)
                     end
                     finalIndex = finalIndex + 1
                 end
             end
             if finalState.entriesByUniqueId[plan.uniqueId] ~= nil then
-                return false, MPTLocalization.text("idRemains")
+                return false, MPTLocalization.message("idRemains")
             end
             return true, finalState
         end
@@ -112,10 +110,10 @@ function MPTPlaceableDeleter.deletePreplacedSceneNode(entry)
     if entry == nil or not entry.isPreplaced then return true, nil end
     local node = entry.sceneNode
     if node == nil or node == 0 or not entityExists(node) then
-        return false, MPTLocalization.text("selectionMissingNode")
+        return false, MPTLocalization.message("selectionMissingNode")
     end
     local ok, deleteError = pcall(delete, node)
     if not ok then return false, tostring(deleteError) end
-    if entityExists(node) then return false, MPTLocalization.text("nodeRemains") end
+    if entityExists(node) then return false, MPTLocalization.message("nodeRemains") end
     return true, nil
 end

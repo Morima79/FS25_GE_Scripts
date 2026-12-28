@@ -10,7 +10,7 @@ local isBlank = M79Utils.isBlank
 
 -- Called after a successful XML edit. Dependency errors must not undo that edit.
 function MPTXmlTransaction.updateDependencies(toolkit, removableModNames, errorPrefix)
-    if toolkit.CheckDependencies == nil then return nil, MPTLocalization.text("noDependencyUpdate") end
+    if toolkit.CheckDependencies == nil then return nil, MPTLocalization.message("noDependencyUpdate") end
     local ok, result = pcall(toolkit.CheckDependencies, toolkit, {
         suppressMessage = true,
         removableModNames = removableModNames
@@ -20,7 +20,7 @@ function MPTXmlTransaction.updateDependencies(toolkit, removableModNames, errorP
         if errorPrefix ~= nil then printError(errorPrefix .. message) end
         return nil, message
     end
-    if result == nil then return nil, MPTLocalization.text("noDependencyResult") end
+    if result == nil then return nil, MPTLocalization.message("noDependencyResult") end
     return result, nil
 end
 
@@ -177,7 +177,7 @@ function MPTXmlTransaction.orderFenceSegments(xmlId, root, fenceXml)
     if not (needsWrite or result.positionChanged) then return result end
 
     local stagingId = createXMLFile("mptFenceOrderStaging", "", "segments")
-    if stagingId == nil or stagingId == 0 then error(MPTLocalization.text("stageXml")) end
+    if stagingId == nil or stagingId == 0 then error(MPTLocalization.message("stageXml")) end
     local ok, err = pcall(function()
         for oldIndex = 1, segmentCount do
             local newIndex = result.newIndexByOld[oldIndex]
@@ -204,13 +204,13 @@ end
 
 function MPTXmlTransaction.verifyFenceOrder(xmlId, root, order)
     if (getXMLNumOfElements(xmlId, root) or 0) ~= #order.snapshots then
-        return false, MPTLocalization.text("savedCount") .. root
+        return false, MPTLocalization.message("savedCount", "path", root)
     end
     for index, expected in ipairs(order.snapshots) do
         local key = string.format("%s(%d)", root, index - 1)
         if MPTXmlTransaction.readElementSnapshot(xmlId, key) ~= expected
             or not fenceAttributesAreOrdered(xmlId, key) then
-            return false, MPTLocalization.text("savedSegment") .. key
+            return false, MPTLocalization.message("savedSegment", "path", key)
         end
     end
     return true
@@ -218,14 +218,14 @@ end
 
 local function checkSnapshot(xmlId, expected, changedMessage)
     local ok, snapshot = pcall(MPTXmlTransaction.readElementSnapshot, xmlId, "placeables")
-    if not ok then return false, tostring(snapshot) end
+    if not ok then return false, snapshot end
     if snapshot ~= expected then return false, changedMessage end
     return true
 end
 
 local function openFenceEdit(plan, changedMessage)
     local xmlId = loadXMLFile("mptFenceEdit", plan.filename)
-    if xmlId == nil or xmlId == 0 then return false, MPTLocalization.text("loadObjectsXml") .. tostring(plan.filename) end
+    if xmlId == nil or xmlId == 0 then return false, MPTLocalization.message("loadObjectsXml", "path", plan.filename) end
     local valid, err = checkSnapshot(xmlId, plan.sourceSnapshot, changedMessage)
     if not valid then
         MPTXmlTransaction.closeXml(xmlId)
@@ -244,7 +244,7 @@ end
 -- Stage complete subtrees outside the map XML before removing indexed siblings.
 local function rebuildFenceSegments(xmlId, root, count, rebuild)
     local staged = createXMLFile("mptFenceEditSource", "", "segments")
-    if staged == nil or staged == 0 then error(MPTLocalization.text("stageSegments")) end
+    if staged == nil or staged == 0 then error(MPTLocalization.message("stageSegments")) end
     local ok, result, extra = pcall(function()
         copyFenceSegments(xmlId, root, staged, "segments.segment", count, 0)
         for index = count - 1, 0, -1 do
@@ -257,10 +257,9 @@ local function rebuildFenceSegments(xmlId, root, count, rebuild)
     return result, extra
 end
 
-function MPTXmlTransaction.executeFenceEdit(toolkit, plan, root, edit, verify, changedMessage, writeErrorPrefix)
+function MPTXmlTransaction.executeFenceEdit(toolkit, plan, root, edit, verify, changedMessage)
     return MPTXmlTransaction.execute(toolkit, {
         filename = plan.filename,
-        backupErrorPrefix = MPTLocalization.text("backupMap"),
         preflight = function()
             local ok, result = openFenceEdit(plan, changedMessage)
             if not ok then return false, result end
@@ -284,15 +283,13 @@ function MPTXmlTransaction.executeFenceEdit(toolkit, plan, root, edit, verify, c
                 elseif gateIndex ~= nil then
                     gateIndex = order.newIndexByOld[gateIndex]
                 end
-                if saveXMLFile(targetId) == false then error(MPTLocalization.text("saveMapXml")) end
+                if saveXMLFile(targetId) == false then error(MPTLocalization.message("saveMapXml")) end
                 return {order = order, foreignOrder = foreignOrder, gateSegmentIndex = gateIndex}
             end)
             MPTXmlTransaction.closeXml(targetId)
             return ok, result
         end,
-        writeErrorPrefix = writeErrorPrefix,
         verify = function(_, _, result) return verify(plan, result) end,
-        restoredSuffix = MPTLocalization.text("mapRestored")
     })
 end
 
@@ -316,7 +313,7 @@ function MPTXmlTransaction.readOpenPlaceablesState(xmlId, filename, options)
     options = options or {}
     local ok, state = pcall(function()
         if not hasXMLProperty(xmlId, "placeables") then
-            error(MPTLocalization.text("missingXmlRoot"))
+            error(MPTLocalization.message("missingXmlRoot"))
         end
         local snapshots = {}
         local result = {
@@ -349,7 +346,7 @@ function MPTXmlTransaction.readOpenPlaceablesState(xmlId, filename, options)
                 nameL10nKey = getXMLString(xmlId, key .. "#nameL10nKey"),
                 customImageFilename = getXMLString(xmlId, key .. ".customImage#filename"),
                 customImageElementExists = hasXMLProperty(xmlId, key .. ".customImage"),
-                snapshot = assert(snapshots[index + 1], MPTLocalization.text("noSnapshot"))
+                snapshot = assert(snapshots[index + 1], MPTLocalization.message("noSnapshot"))
             }
             if options.entrySnapshotOptions ~= nil then
                 entry.alternateSnapshot = MPTXmlTransaction.readElementSnapshot(
@@ -373,19 +370,19 @@ function MPTXmlTransaction.readOpenPlaceablesState(xmlId, filename, options)
         return result
     end)
     if not ok then
-        return nil, MPTLocalization.text("inspectXml", "path", tostring(filename), "error", tostring(state))
+        return nil, MPTLocalization.message("inspectXml", "path", tostring(filename), "error", tostring(state))
     end
     return state, nil
 end
 
 function MPTXmlTransaction.openPlaceablesXml(filename, handleName)
     if isBlank(filename) or not fileExists(filename) then
-        return nil, MPTLocalization.text("objectsMissing") .. tostring(filename)
+        return nil, MPTLocalization.message("objectsMissing", "path", filename)
     end
 
     local xmlId = loadXMLFile(handleName, filename)
     if xmlId == nil or xmlId == 0 then
-        return nil, MPTLocalization.text("loadObjectsXml") .. tostring(filename)
+        return nil, MPTLocalization.message("loadObjectsXml", "path", filename)
     end
 
     return xmlId
@@ -402,7 +399,7 @@ end
 -- The writer owns the file only after a successful post-backup comparison.
 function MPTXmlTransaction.openVerifiedXml(filename, expected, changedMessage)
     local xmlFile = XMLFile.load("mptVerifiedPlaceables", filename)
-    if xmlFile == nil then return false, MPTLocalization.text("reopenBackup") end
+    if xmlFile == nil then return false, MPTLocalization.message("reopenBackup") end
     local valid, err = checkSnapshot(xmlFile.handle, expected, changedMessage)
     if not valid then
         xmlFile:delete()
@@ -414,7 +411,7 @@ end
 function MPTXmlTransaction.writeVerifiedXml(xmlFile, edit)
     local ok, result = pcall(function()
         local value = edit()
-        if xmlFile:save() == false then error(MPTLocalization.text("saveFalse")) end
+        if xmlFile:save() == false then error(MPTLocalization.message("saveFalse")) end
         return value
     end)
     xmlFile:delete()
@@ -423,7 +420,7 @@ end
 
 function MPTXmlTransaction.convertToPreplaced(toolkit, filename, entry, uniqueId)
     if entry == nil or isBlank(entry.key) or isBlank(uniqueId) then
-        return false, MPTLocalization.text("conversionData")
+        return false, MPTLocalization.message("conversionData")
     end
 
     local targetKey = entry.key
@@ -432,19 +429,19 @@ function MPTXmlTransaction.convertToPreplaced(toolkit, filename, entry, uniqueId
         if state == nil then return nil, stateError end
         local target = state.entries[(tonumber(entry.index) or -1) + 1]
         if target == nil or target.key ~= entry.key then
-            return nil, MPTLocalization.text("selectionGone")
+            return nil, MPTLocalization.message("selectionGone")
         end
         if target.isPreplaced then
-            return nil, MPTLocalization.text("selectionPlaced")
+            return nil, MPTLocalization.message("selectionPlaced")
         end
         if target.filename ~= entry.filename or target.uniqueId ~= entry.uniqueId then
-            return nil, MPTLocalization.text("selectionChanged")
+            return nil, MPTLocalization.message("selectionChanged")
         end
         local comparisonKey = M79Utils.getPlaceableUniqueIdComparisonKey(uniqueId)
         for _, candidate in ipairs(state.entries) do
             if candidate.key ~= target.key and not isBlank(candidate.uniqueId)
                 and M79Utils.getPlaceableUniqueIdComparisonKey(candidate.uniqueId) == comparisonKey then
-                return nil, MPTLocalization.text("convertedExists") .. tostring(candidate.uniqueId)
+                return nil, MPTLocalization.message("convertedExists", "id", candidate.uniqueId)
             end
         end
         state.target = target
@@ -460,7 +457,7 @@ function MPTXmlTransaction.convertToPreplaced(toolkit, filename, entry, uniqueId
         end,
         revalidate = function(beforeState)
             return MPTXmlTransaction.openVerifiedXml(filename, beforeState.snapshot,
-                MPTLocalization.text("objectsBackup"))
+                MPTLocalization.message("objectsBackup"))
         end,
         write = function(xmlFile)
             return MPTXmlTransaction.writeVerifiedXml(xmlFile, function()
@@ -474,19 +471,17 @@ function MPTXmlTransaction.convertToPreplaced(toolkit, filename, entry, uniqueId
                 return {key = targetKey}
             end)
         end,
-        writeErrorPrefix = MPTLocalization.text("convertError"),
-        restoredSuffix = MPTLocalization.text("originalRestored"),
         verify = function(beforeState, _, writeResult)
             local state, stateError = MPTXmlTransaction.readPlaceablesState(filename, "mptVerifyConvertedPlaceable")
             if state == nil then return false, stateError end
             if #state.entries ~= #beforeState.entries then
-                return false, MPTLocalization.text("convertedCount")
+                return false, MPTLocalization.message("convertedCount")
             end
             local targetIndex = beforeState.target.index + 1
             for index, beforeEntry in ipairs(beforeState.entries) do
                 local afterEntry = state.entries[index]
                 if index ~= targetIndex and afterEntry.snapshot ~= beforeEntry.snapshot then
-                    return false, MPTLocalization.text("convertedOther")
+                    return false, MPTLocalization.message("convertedOther")
                 end
             end
             local converted = state.entries[targetIndex]
@@ -498,7 +493,7 @@ function MPTXmlTransaction.convertToPreplaced(toolkit, filename, entry, uniqueId
                 or converted.position ~= nil
                 or converted.rotation ~= nil
                 or converted.modName ~= nil then
-                return false, MPTLocalization.text("verifyConversion")
+                return false, MPTLocalization.message("verifyConversion")
             end
             return true, converted
         end
@@ -521,46 +516,46 @@ end
 
 function MPTXmlTransaction.restoreBackup(backupFilename, targetFilename)
     if isBlank(backupFilename) or not fileExists(backupFilename) then
-        return false, MPTLocalization.text("backupMissing") .. tostring(backupFilename)
+        return false, MPTLocalization.message("backupMissing", "path", backupFilename)
     end
     if type(copyFile) ~= "function" then
-        return false, MPTLocalization.text("noCopyApi")
+        return false, MPTLocalization.message("noCopyApi")
     end
     local ok, result = pcall(copyFile, backupFilename, targetFilename, true)
     if not ok then
         return false, tostring(result)
     end
     if result == false or not fileExists(targetFilename) then
-        return false, MPTLocalization.text("copyFalse")
+        return false, MPTLocalization.message("copyFalse")
     end
     return true, nil
 end
 
-function MPTXmlTransaction.rollback(backupFilename, targetFilename, message, restoredSuffix)
+function MPTXmlTransaction.rollback(backupFilename, targetFilename, message)
     local restored, restoreError = MPTXmlTransaction.restoreBackup(backupFilename, targetFilename)
     if not restored then
-        return false, MPTLocalization.text("rollbackFailed",
-            "message", tostring(message),
-            "error", tostring(restoreError),
+        return false, MPTLocalization.message("rollbackFailed",
+            "message", message,
+            "error", restoreError,
             "backup", tostring(backupFilename))
     end
-    return false, tostring(message) .. (restoredSuffix or MPTLocalization.text("originalRestored"))
+    return false, MPTLocalization.message("originalRestored", "reason", message)
 end
 
 local function callStage(callback, ...)
     local callOk, stageOk, result = pcall(callback, ...)
     if not callOk then
-        return false, tostring(stageOk)
+        return false, stageOk
     end
     if stageOk == false or stageOk == nil then
-        return false, tostring(result or MPTLocalization.text("stageResult"))
+        return false, result or MPTLocalization.message("stageResult")
     end
     return true, result
 end
 
 function MPTXmlTransaction.execute(toolkit, spec)
     if toolkit == nil or spec == nil or isBlank(spec.filename) then
-        return false, MPTLocalization.text("transactionConfig")
+        return false, MPTLocalization.message("transactionConfig")
     end
 
     local beforeState = nil
@@ -574,7 +569,7 @@ function MPTXmlTransaction.execute(toolkit, spec)
 
     local backupFilename, backupError = toolkit:createPlaceablesXmlBackup(spec.filename)
     if backupFilename == nil then
-        return false, (spec.backupErrorPrefix or MPTLocalization.text("backupFailed")) .. tostring(backupError)
+        return false, MPTLocalization.message("backupFailed", "reason", backupError)
     end
 
     local currentState = beforeState
@@ -591,8 +586,7 @@ function MPTXmlTransaction.execute(toolkit, spec)
         return MPTXmlTransaction.rollback(
             backupFilename,
             spec.filename,
-            (spec.writeErrorPrefix or MPTLocalization.text("writeFailed")) .. tostring(writeResult),
-            spec.restoredSuffix
+            MPTLocalization.message("writeFailed", "reason", writeResult)
         )
     end
 
@@ -604,8 +598,7 @@ function MPTXmlTransaction.execute(toolkit, spec)
             return MPTXmlTransaction.rollback(
                 backupFilename,
                 spec.filename,
-                tostring(verificationResult),
-                spec.restoredSuffix
+                verificationResult
             )
         end
     end
@@ -636,10 +629,10 @@ local function findPlaceableKey(xmlFile, entry, existingOnly, requireUniqueId)
         end
     end
     if matches > 1 then
-        return nil, false, MPTLocalization.text("idAmbiguous") .. tostring(entry.uniqueId)
+        return nil, false, MPTLocalization.message("idAmbiguous", "id", entry.uniqueId)
     end
     if foundKey == nil and existingOnly then
-        return nil, false, MPTLocalization.text("idEntryMissing") .. tostring(entry ~= nil and entry.uniqueId or nil)
+        return nil, false, MPTLocalization.message("idEntryMissing", "id", entry and entry.uniqueId)
     end
     return foundKey, foundKey == nil, nil
 end
@@ -652,7 +645,7 @@ local function verifyPatch(xml, key, change, afterWrite)
         or (xml:getBool(key .. "#isPreplaced") == true) ~= (entry.isPreplaced == true)
         or ((not afterWrite or change.metadataOnly) and
             (xml:getString(key .. "#position") ~= entry.position or xml:getString(key .. "#rotation") ~= entry.rotation)) then
-        return false, MPTLocalization.text("identityChanged")
+        return false, MPTLocalization.message("identityChanged")
     end
     if not afterWrite and change.validateTarget then
         local valid, reason = change.validateTarget()
@@ -668,7 +661,7 @@ local function verifyPatch(xml, key, change, afterWrite)
                 or (value ~= nil and value ~= "")
                 or (count ~= 0 and (count ~= 1 or getXMLAttributeName(id, path, 0) ~= "filename"))
                 or xml:getString(path .. "#filename") ~= entry.xmlMetadata.customImageFilename then
-                return false, MPTLocalization.text("unsafeImage")
+                return false, MPTLocalization.message("unsafeImage")
             end
         end
     end
@@ -690,20 +683,20 @@ function MPTXmlTransaction.verifyPlaceableChanges(xmlFile, changes)
                 end
             end
             if identities[M79Utils.getPlaceableUniqueIdComparisonKey(entry.uniqueId)] ~= 1 then
-                return false, MPTLocalization.text("identityAmbiguous")
+                return false, MPTLocalization.message("identityAmbiguous")
             end
             local valid, reason = verifyPatch(xmlFile, key, change, false)
             if not valid then return false, reason end
         end
         if entry.position ~= nil and xmlFile:getString(key .. "#position") ~= entry.position then
-            return false, tostring(entry.runtimeKey) .. MPTLocalization.text("externalPosition")
+            return false, MPTLocalization.message("externalPosition", "id", entry.runtimeKey)
         end
         if entry.rotation ~= nil and xmlFile:getString(key .. "#rotation") ~= entry.rotation then
-            return false, tostring(entry.runtimeKey) .. MPTLocalization.text("externalRotation")
+            return false, MPTLocalization.message("externalRotation", "id", entry.runtimeKey)
         end
         local metadataMatches, metadataField = MPTPlaceableMetadata.matchesXmlEntry(xmlFile, key, entry)
         if not metadataMatches then
-            return false, MPTLocalization.text("externalMetadata", "id", tostring(entry.runtimeKey), "field", tostring(metadataField))
+            return false, MPTLocalization.message("externalMetadata", "id", tostring(entry.runtimeKey), "field", tostring(metadataField))
         end
     end
     return true, nil
@@ -733,7 +726,7 @@ function MPTXmlTransaction.applyPlaceableChanges(xmlFile, changes)
             normalizedPosition = M79Utils.normalizePosition(attrs.position)
             normalizedRotation = M79Utils.normalizeRotation(attrs.rotation)
             if normalizedPosition == nil or normalizedRotation == nil then
-                return false, MPTLocalization.text("invalidVector")
+                return false, MPTLocalization.message("invalidVector")
             end
             local currentPosition = M79Utils.normalizePosition(xmlFile:getString(key .. "#position"))
             local currentRotation = M79Utils.normalizeRotation(xmlFile:getString(key .. "#rotation"))
@@ -786,17 +779,17 @@ end
 local function getUniqueStateEntry(state, uniqueId)
     local matches = state ~= nil and state.entriesByUniqueId[uniqueId] or nil
     if matches == nil or #matches == 0 then
-        return nil, MPTLocalization.text("idEntryMissing") .. tostring(uniqueId)
+        return nil, MPTLocalization.message("idEntryMissing", "id", uniqueId)
     end
     if #matches ~= 1 then
-        return nil, MPTLocalization.text("idAmbiguous") .. tostring(uniqueId)
+        return nil, MPTLocalization.message("idAmbiguous", "id", uniqueId)
     end
     return matches[1], nil
 end
 
 local function verifyPreplacedState(filename, handleName, verify)
     local xmlFile = XMLFile.load(handleName, filename)
-    if xmlFile == nil then return false, MPTLocalization.text("verifyPlaced") end
+    if xmlFile == nil then return false, MPTLocalization.message("verifyPlaced") end
     local state, err = MPTXmlTransaction.readOpenPlaceablesState(xmlFile.handle, filename)
     if state == nil then
         xmlFile:delete()
@@ -804,7 +797,7 @@ local function verifyPreplacedState(filename, handleName, verify)
     end
     local ok, valid, result = pcall(verify, state, xmlFile)
     xmlFile:delete()
-    if not ok then return false, tostring(valid) end
+    if not ok then return false, valid end
     return valid, result
 end
 
@@ -812,7 +805,7 @@ function MPTXmlTransaction.savePreplacedMetadata(toolkit, filename, entry, value
     local function validate(state)
         local current, currentError = getUniqueStateEntry(state, entry.uniqueId)
         if current == nil then return false, currentError end
-        if not current.isPreplaced then return false, MPTLocalization.text("notPlaced") end
+        if not current.isPreplaced then return false, MPTLocalization.message("notPlaced") end
         return true, {state = state, entry = current}
     end
 
@@ -831,7 +824,7 @@ function MPTXmlTransaction.savePreplacedMetadata(toolkit, filename, entry, value
         end,
         revalidate = function(beforeState)
             return MPTXmlTransaction.openVerifiedXml(filename, beforeState.state.snapshot,
-                MPTLocalization.text("placedBackup"))
+                MPTLocalization.message("placedBackup"))
         end,
         write = function(xmlFile)
             return MPTXmlTransaction.writeVerifiedXml(xmlFile, function()
@@ -839,24 +832,23 @@ function MPTXmlTransaction.savePreplacedMetadata(toolkit, filename, entry, value
                 return current.entry.key
             end)
         end,
-        writeErrorPrefix = MPTLocalization.text("savePlaced"),
         verify = function(beforeState)
             return verifyPreplacedState(filename, "mptPreplacedMetadataAfter", function(state, verifyFile)
                 local valid, final = validate(state)
                 if not valid then return false, final end
                 if final.entry.position ~= beforeState.entry.position or final.entry.rotation ~= beforeState.entry.rotation then
-                    return false, MPTLocalization.text("placedTransform")
+                    return false, MPTLocalization.message("placedTransform")
                 end
                 local metadataOk, metadataField = MPTPlaceableMetadata.matchesXmlValues(verifyFile, final.entry.key, values)
                 if not metadataOk then
-                    return false, tostring(metadataField) .. MPTLocalization.text("verifyField")
+                    return false, MPTLocalization.message("verifyField", "field", metadataField)
                 end
                 if #final.state.entries ~= #beforeState.state.entries then
-                    return false, MPTLocalization.text("placedCount")
+                    return false, MPTLocalization.message("placedCount")
                 end
                 for index, beforeEntry in ipairs(beforeState.state.entries) do
                     if beforeEntry.uniqueId ~= entry.uniqueId and final.state.entries[index].snapshot ~= beforeEntry.snapshot then
-                        return false, MPTLocalization.text("placedOther", "index", index - 1)
+                        return false, MPTLocalization.message("placedOther", "index", index - 1)
                     end
                 end
                 return true, final
@@ -869,14 +861,14 @@ end
 
 local function cachedEntryStillMatches(xmlFile, entry)
     if entry == nil or isBlank(entry.key) or not xmlFile:hasProperty(entry.key) then
-        return false, MPTLocalization.text("xmlGone") .. tostring(entry ~= nil and entry.key or nil)
+        return false, MPTLocalization.message("xmlGone", "path", entry and entry.key)
     end
     if not isBlank(xmlFile:getString(entry.key .. "#uniqueId")) then
-        return false, MPTLocalization.text("xmlHasId") .. tostring(entry.key)
+        return false, MPTLocalization.message("xmlHasId", "path", entry.key)
     end
     for _, attribute in ipairs({"filename", "position", "rotation"}) do
         if xmlFile:getString(entry.key .. "#" .. attribute) ~= entry[attribute] then
-            return false, MPTLocalization.text("xmlChanged", "path", entry.key, "attribute", attribute)
+            return false, MPTLocalization.message("xmlChanged", "path", entry.key, "attribute", attribute)
         end
     end
     return true, nil
@@ -888,12 +880,12 @@ function MPTXmlTransaction.addMissingUniqueIds(toolkit, filename, entries)
     local assignedIds = {}
     local function verifyEntries(handleName, expectAssigned, keepOpen)
         local xmlFile = XMLFile.load(handleName, filename)
-        if xmlFile == nil then return false, MPTLocalization.text("loadMap") end
+        if xmlFile == nil then return false, MPTLocalization.message("loadMap") end
         for index, entry in ipairs(entries) do
             local matches, matchError
             if expectAssigned then
                 matches = xmlFile:getString(entry.key .. "#uniqueId") == assignedIds[index]
-                matchError = MPTLocalization.text("verifyGenerated") .. tostring(entry.key)
+                matchError = MPTLocalization.message("verifyGenerated", "path", entry.key)
             else
                 matches, matchError = cachedEntryStillMatches(xmlFile, entry)
             end
@@ -960,14 +952,14 @@ function MPTXmlTransaction.appendPreplacedEntries(toolkit, filename, entries)
         local requestedUniqueIds = {}
         for _, request in ipairs(requests) do
             if isBlank(request.uniqueId) then
-                return false, MPTLocalization.text("appendId")
+                return false, MPTLocalization.message("appendId")
             end
             if requestedUniqueIds[request.uniqueId] then
-                return false, MPTLocalization.text("requestedTwice") .. tostring(request.uniqueId)
+                return false, MPTLocalization.message("requestedTwice", "id", request.uniqueId)
             end
             requestedUniqueIds[request.uniqueId] = true
             if state.entriesByUniqueId[request.uniqueId] ~= nil then
-                return false, MPTLocalization.text("placedExists") .. tostring(request.uniqueId)
+                return false, MPTLocalization.message("placedExists", "id", request.uniqueId)
             end
         end
         return true, state
@@ -981,7 +973,7 @@ function MPTXmlTransaction.appendPreplacedEntries(toolkit, filename, entries)
         end,
         revalidate = function(beforeState)
             return MPTXmlTransaction.openVerifiedXml(filename, beforeState.snapshot,
-                MPTLocalization.text("changedDuringBackup"))
+                MPTLocalization.message("changedDuringBackup"))
         end,
         write = function(xmlFile)
             return MPTXmlTransaction.writeVerifiedXml(xmlFile, function()
@@ -998,10 +990,10 @@ function MPTXmlTransaction.appendPreplacedEntries(toolkit, filename, entries)
         end,
         verify = function(beforeState)
             return verifyPreplacedState(filename, "mptAppendPreplacedResult", function(state, verifyFile)
-                if #state.entries ~= beforeCount + #requests then return false, MPTLocalization.text("appendPlacedCount") end
+                if #state.entries ~= beforeCount + #requests then return false, MPTLocalization.message("appendPlacedCount") end
                 for index, beforeEntry in ipairs(beforeState.entries) do
                     if state.entries[index] == nil or state.entries[index].snapshot ~= beforeEntry.snapshot then
-                        return false, MPTLocalization.text("appendPlacedOther", "index", index - 1)
+                        return false, MPTLocalization.message("appendPlacedOther", "index", index - 1)
                     end
                 end
                 for _, request in ipairs(requests) do
@@ -1014,7 +1006,7 @@ function MPTXmlTransaction.appendPreplacedEntries(toolkit, filename, entries)
                         or entryValue.filename ~= nil
                         or entryValue.position ~= nil
                         or entryValue.rotation ~= nil then
-                        return false, MPTLocalization.text("verifyAppend") .. tostring(request.uniqueId)
+                        return false, MPTLocalization.message("verifyAppend", "id", request.uniqueId)
                     end
                     if request.values ~= nil then
                         local metadataOk, metadataField = MPTPlaceableMetadata.matchesXmlValues(
@@ -1023,7 +1015,7 @@ function MPTXmlTransaction.appendPreplacedEntries(toolkit, filename, entries)
                             request.values
                         )
                         if not metadataOk then
-                            return false, MPTLocalization.text("verifyAppendMeta", "id", tostring(request.uniqueId), "error", tostring(metadataField))
+                            return false, MPTLocalization.message("verifyAppendMeta", "id", tostring(request.uniqueId), "error", tostring(metadataField))
                         end
                     end
                 end
@@ -1048,29 +1040,29 @@ local function inspectFencePlaceableMerges(xmlId, filename, requests)
             local targetUniqueId = targetEntry ~= nil and targetEntry.uniqueId or nil
             local sourceUniqueId = sourceEntry ~= nil and sourceEntry.uniqueId or nil
             if isBlank(targetUniqueId) or isBlank(sourceUniqueId) then
-                error(MPTLocalization.text("mergeIds"))
+                error(MPTLocalization.message("mergeIds"))
             end
             if targetUniqueId == sourceUniqueId then
-                error(MPTLocalization.text("mergeSelf"))
+                error(MPTLocalization.message("mergeSelf"))
             end
             local sourcePlacement = request.sourcePlacement or "append"
             if sourcePlacement ~= "append" and sourcePlacement ~= "prepend" then
-                error(MPTLocalization.text("mergePlacement"))
+                error(MPTLocalization.message("mergePlacement"))
             end
             if usedUniqueIds[targetUniqueId] or usedUniqueIds[sourceUniqueId] then
-                error(MPTLocalization.text("mergeMultiple"))
+                error(MPTLocalization.message("mergeMultiple"))
             end
 
             local targetMatches = state.entriesByUniqueId[targetUniqueId] or {}
             local sourceMatches = state.entriesByUniqueId[sourceUniqueId] or {}
             if #targetMatches ~= 1 or #sourceMatches ~= 1 then
-                error(MPTLocalization.text("mergeIdentity"))
+                error(MPTLocalization.message("mergeIdentity"))
             end
             local target = targetMatches[1]
             local source = sourceMatches[1]
             if target.filename ~= targetEntry.filename or target.modName ~= targetEntry.modName
                 or source.filename ~= sourceEntry.filename or source.modName ~= sourceEntry.modName then
-                error(MPTLocalization.text("mergeSource"))
+                error(MPTLocalization.message("mergeSource"))
             end
 
             local targetRoot = M79Utils.getFenceSegmentRoot(target.key, false)
@@ -1078,11 +1070,11 @@ local function inspectFencePlaceableMerges(xmlId, filename, requests)
             local targetSegmentCount = getXMLNumOfElements(xmlId, targetRoot) or 0
             local sourceSegmentCount = getXMLNumOfElements(xmlId, sourceRoot) or 0
             if targetSegmentCount < 1 or sourceSegmentCount < 1 then
-                error(MPTLocalization.text("mergeNormal"))
+                error(MPTLocalization.message("mergeNormal"))
             end
             if targetSegmentCount ~= #(targetEntry.fenceSegments or {})
                 or sourceSegmentCount ~= #(sourceEntry.fenceSegments or {}) then
-                error(MPTLocalization.text("mergeSegments"))
+                error(MPTLocalization.message("mergeSegments"))
             end
 
             usedUniqueIds[targetUniqueId] = true
@@ -1103,7 +1095,7 @@ local function inspectFencePlaceableMerges(xmlId, filename, requests)
             })
         end
     end)
-    if not ok then return nil, tostring(inspectError) end
+    if not ok then return nil, inspectError end
 
     local removed, retained, removals = {}, {}, {}
     for _, merge in ipairs(merges) do
@@ -1178,7 +1170,7 @@ local function verifyMergedFencePlaceables(xmlId, merges)
         local unrelatedSnapshots = {}
         local entryCount = getXMLNumOfElements(xmlId, "placeables.placeable") or 0
         if entryCount ~= merges.expectedEntryCount then
-            error(MPTLocalization.text("mergeCount"))
+            error(MPTLocalization.message("mergeCount"))
         end
         for index = 0, entryCount - 1 do
             local key = string.format("placeables.placeable(%d)", index)
@@ -1192,47 +1184,47 @@ local function verifyMergedFencePlaceables(xmlId, merges)
             end
         end
         if #unrelatedSnapshots ~= #(merges.unrelatedSnapshots or {}) then
-            error(MPTLocalization.text("mergeOtherCount"))
+            error(MPTLocalization.message("mergeOtherCount"))
         end
         for index, expectedSnapshot in ipairs(merges.unrelatedSnapshots or {}) do
             if unrelatedSnapshots[index] ~= expectedSnapshot then
-                error(MPTLocalization.text("mergeOther", "index", index - 1))
+                error(MPTLocalization.message("mergeOther", "index", index - 1))
             end
         end
 
         for _, merge in ipairs(merges or {}) do
             if #(entriesByUniqueId[merge.sourceUniqueId] or {}) ~= 0 then
-                error(MPTLocalization.text("mergeSourceRemains"))
+                error(MPTLocalization.message("mergeSourceRemains"))
             end
             local targetKeys = entriesByUniqueId[merge.targetUniqueId] or {}
             if #targetKeys ~= 1 then
-                error(MPTLocalization.text("mergeTarget"))
+                error(MPTLocalization.message("mergeTarget"))
             end
             if merge.segmentRoot ~= M79Utils.getFenceSegmentRoot(targetKeys[1], false) then
-                error(MPTLocalization.text("mergeIndex"))
+                error(MPTLocalization.message("mergeIndex"))
             end
             local verified, verifyError = MPTXmlTransaction.verifyFenceOrder(xmlId, merge.segmentRoot, merge.order)
             if not verified then error(verifyError) end
         end
     end)
-    if not ok then return false, tostring(verifyError) end
+    if not ok then return false, verifyError end
     return true, nil
 end
 
 local function verifyFenceEntryIdentity(xmlFile, entry)
     if entry == nil or isBlank(entry.key) or not xmlFile:hasProperty(entry.key) then
-        return false, MPTLocalization.text("cacheGone")
+        return false, MPTLocalization.message("cacheGone")
     end
     if not isBlank(entry.uniqueId) then
         if xmlFile:getString(entry.key .. "#uniqueId") ~= entry.uniqueId then
-            return false, MPTLocalization.text("cacheId")
+            return false, MPTLocalization.message("cacheId")
         end
         return true, nil
     end
     for _, attribute in ipairs({"filename", "position", "rotation"}) do
         local expected = entry[attribute]
         if not isBlank(expected) and xmlFile:getString(entry.key .. "#" .. attribute) ~= expected then
-            return false, MPTLocalization.text("cacheMismatch", "field", attribute)
+            return false, MPTLocalization.message("cacheMismatch", "field", attribute)
         end
     end
     return true, nil
@@ -1244,7 +1236,7 @@ local function verifyFenceSegmentInsertions(xmlFile, group, persisted)
         local beforeGateIndex = tonumber(insertion.beforeGateSegmentIndex)
         local afterGateIndex = tonumber(insertion.afterGateSegmentIndex)
         if segmentIndex == nil or beforeGateIndex == nil or afterGateIndex == nil then
-            return false, tostring(group.entry.runtimeKey) .. MPTLocalization.text("fillIncomplete")
+            return false, MPTLocalization.message("fillIncomplete", "id", group.entry.runtimeKey)
         end
         local segmentRoot = M79Utils.getFenceSegmentRoot(group.entry.key, false)
         local insertionKey = string.format("%s(%d)", segmentRoot, segmentIndex - 1)
@@ -1255,21 +1247,21 @@ local function verifyFenceSegmentInsertions(xmlFile, group, persisted)
                 or xmlFile:getString(insertionKey .. "#id") ~= insertion.segmentId
                 or xmlFile:getString(insertionKey .. "#start") ~= insertion.start
                 or xmlFile:getString(insertionKey .. "#end") ~= insertion["end"] then
-                return false, tostring(group.entry.runtimeKey) .. MPTLocalization.text("verifyFill")
+                return false, MPTLocalization.message("verifyFill", "id", group.entry.runtimeKey)
             end
             if xmlFile:getString(beforeGateKey .. "#end") ~= insertion.start
                 or xmlFile:getString(afterGateKey .. "#start") ~= insertion["end"] then
-                return false, tostring(group.entry.runtimeKey) .. MPTLocalization.text("fillDisconnected")
+                return false, MPTLocalization.message("fillDisconnected", "id", group.entry.runtimeKey)
             end
         else
             if xmlFile:hasProperty(insertionKey) then
-                return false, tostring(group.entry.runtimeKey) .. MPTLocalization.text("externalCount")
+                return false, MPTLocalization.message("externalCount", "id", group.entry.runtimeKey)
             end
             if xmlFile:getString(beforeGateKey .. "#id") ~= insertion.beforeGateId
                 or xmlFile:getString(beforeGateKey .. "#end") ~= insertion.beforeXmlPosition
                 or xmlFile:getString(afterGateKey .. "#id") ~= insertion.afterGateId
                 or xmlFile:getString(afterGateKey .. "#start") ~= insertion.afterXmlPosition then
-                return false, tostring(group.entry.runtimeKey) .. MPTLocalization.text("externalGate")
+                return false, MPTLocalization.message("externalGate", "id", group.entry.runtimeKey)
             end
         end
     end
@@ -1300,14 +1292,14 @@ local function verifyFenceSegmentRemovals(xmlFile, group, persisted)
         and (#(group.entry.fenceSegments or {}) - #(group.segmentRemovals or {}))
         or (#(group.entry.fenceSegments or {}) - #(group.segmentInsertions or {}))
     if xmlFile:getNumOfElements(segmentRoot) ~= expectedCount then
-        return false, tostring(group.entry.runtimeKey) .. MPTLocalization.text("verifyFillCount")
+        return false, MPTLocalization.message("verifyFillCount", "id", group.entry.runtimeKey)
     end
     for _, removal in ipairs(group.segmentRemovals or {}) do
         local segmentIndex = tonumber(removal.segmentIndex)
         local beforeGateIndex = tonumber(removal.beforeGateSegmentIndex)
         local afterGateIndex = tonumber(removal.afterGateSegmentIndex)
         if segmentIndex == nil or beforeGateIndex == nil or afterGateIndex == nil then
-            return false, tostring(group.entry.runtimeKey) .. MPTLocalization.text("removeIncomplete")
+            return false, MPTLocalization.message("removeIncomplete", "id", group.entry.runtimeKey)
         end
         if persisted then
             local mappedBeforeGateIndex = mapFenceSegmentIndexAfterRemovals(group, beforeGateIndex)
@@ -1318,7 +1310,7 @@ local function verifyFenceSegmentRemovals(xmlFile, group, persisted)
                 or xmlFile:getString(afterGateKey .. "#id") ~= removal.afterGateId
                 or xmlFile:getString(beforeGateKey .. "#end") ~= removal.joinedPosition
                 or xmlFile:getString(afterGateKey .. "#start") ~= removal.joinedPosition then
-                return false, tostring(group.entry.runtimeKey) .. MPTLocalization.text("removeDisconnected")
+                return false, MPTLocalization.message("removeDisconnected", "id", group.entry.runtimeKey)
             end
         else
             local removalKey = string.format("%s(%d)", segmentRoot, segmentIndex - 1)
@@ -1326,7 +1318,7 @@ local function verifyFenceSegmentRemovals(xmlFile, group, persisted)
                 or xmlFile:getString(removalKey .. "#id") ~= removal.segmentId
                 or xmlFile:getString(removalKey .. "#start") ~= removal.startXmlPosition
                 or xmlFile:getString(removalKey .. "#end") ~= removal.endXmlPosition then
-                return false, tostring(group.entry.runtimeKey) .. MPTLocalization.text("externalFill")
+                return false, MPTLocalization.message("externalFill", "id", group.entry.runtimeKey)
             end
         end
     end
@@ -1336,7 +1328,7 @@ end
 function MPTXmlTransaction.verifyFenceGroups(xmlFile, groups, persisted)
     for _, group in ipairs(groups or {}) do
         local identityOk, identityError = verifyFenceEntryIdentity(xmlFile, group.entry)
-        if not identityOk then return false, tostring(group.entry.runtimeKey) .. ": " .. tostring(identityError) end
+        if not identityOk then return false, MPTLocalization.message("identityError", "id", group.entry.runtimeKey, "reason", identityError) end
         local segments = group.auxiliary and group.entry.husbandryFenceSegments or group.entry.fenceSegments
         local segmentRoot = M79Utils.getFenceSegmentRoot(group.entry.key, group.auxiliary)
         local removalIndices = getFenceRemovalIndices(group)
@@ -1344,13 +1336,13 @@ function MPTXmlTransaction.verifyFenceGroups(xmlFile, groups, persisted)
             local beforeSegment = point.beforeSegmentIndex ~= nil and segments[point.beforeSegmentIndex] or nil
             local afterSegment = point.afterSegmentIndex ~= nil and segments[point.afterSegmentIndex] or nil
             if beforeSegment == nil and afterSegment == nil then
-                return false, tostring(group.entry.runtimeKey) .. MPTLocalization.text("changedDetached")
+                return false, MPTLocalization.message("changedDetached", "id", group.entry.runtimeKey)
             end
             if point.beforeSegmentIndex ~= nil and beforeSegment == nil then
-                return false, tostring(group.entry.runtimeKey) .. MPTLocalization.text("previousGone")
+                return false, MPTLocalization.message("previousGone", "id", group.entry.runtimeKey)
             end
             if point.afterSegmentIndex ~= nil and afterSegment == nil then
-                return false, tostring(group.entry.runtimeKey) .. MPTLocalization.text("nextGone")
+                return false, MPTLocalization.message("nextGone", "id", group.entry.runtimeKey)
             end
             if beforeSegment ~= nil then
                 if not persisted or not removalIndices[point.beforeSegmentIndex] then
@@ -1359,11 +1351,12 @@ function MPTXmlTransaction.verifyFenceGroups(xmlFile, groups, persisted)
                         or point.beforeSegmentIndex
                     local key = string.format("%s(%d)", segmentRoot, mappedIndex - 1)
                     if not xmlFile:hasProperty(key) or xmlFile:getString(key .. "#id") ~= beforeSegment.id then
-                        return false, tostring(group.entry.runtimeKey) .. MPTLocalization.text("previousChanged")
+                        return false, MPTLocalization.message("previousChanged", "id", group.entry.runtimeKey)
                     end
                     local expected = persisted and point.position or point.beforeXmlPosition or point.xmlPosition
                     if xmlFile:getString(key .. "#end") ~= expected then
-                        return false, tostring(group.entry.runtimeKey) .. (persisted and MPTLocalization.text("verifyPoint") or MPTLocalization.text("externalPoint"))
+                        return false, persisted and MPTLocalization.message("verifyPoint", "id", group.entry.runtimeKey)
+                            or MPTLocalization.message("externalPoint", "id", group.entry.runtimeKey)
                     end
                 end
             end
@@ -1374,11 +1367,12 @@ function MPTXmlTransaction.verifyFenceGroups(xmlFile, groups, persisted)
                         or point.afterSegmentIndex
                     local key = string.format("%s(%d)", segmentRoot, mappedIndex - 1)
                     if not xmlFile:hasProperty(key) or xmlFile:getString(key .. "#id") ~= afterSegment.id then
-                        return false, tostring(group.entry.runtimeKey) .. MPTLocalization.text("nextChanged")
+                        return false, MPTLocalization.message("nextChanged", "id", group.entry.runtimeKey)
                     end
                     local expected = persisted and point.position or point.afterXmlPosition or point.xmlPosition
                     if xmlFile:getString(key .. "#start") ~= expected then
-                        return false, tostring(group.entry.runtimeKey) .. (persisted and MPTLocalization.text("verifyPoint") or MPTLocalization.text("externalPoint"))
+                        return false, persisted and MPTLocalization.message("verifyPoint", "id", group.entry.runtimeKey)
+                            or MPTLocalization.message("externalPoint", "id", group.entry.runtimeKey)
                     end
                 end
             end
@@ -1441,7 +1435,7 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
             -- the same handle that will be edited, without rebuilding the plan.
             if fencePlaceableMergePlan ~= nil and MPTXmlTransaction.readElementSnapshot(xmlFile.handle, "placeables")
                 ~= fencePlaceableMergePlan.sourceSnapshot then
-                return false, MPTLocalization.text("beforeMergeChanged")
+                return false, MPTLocalization.message("beforeMergeChanged")
             end
             return true
         end
@@ -1449,14 +1443,14 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
         local plan, err = inspectFencePlaceableMerges(xmlFile.handle, filename, options.fencePlaceableMerges)
         if plan == nil then return false, err end
         if #placeableChanges > 0 then
-            return false, MPTLocalization.text("mergeMetadata")
+            return false, MPTLocalization.message("mergeMetadata")
         end
         for _, group in ipairs(fenceGroups) do
             if #(group.segmentInsertions or {}) > 0 or #(group.segmentRemovals or {}) > 0 then
-                return false, MPTLocalization.text("mergeGateConflict")
+                return false, MPTLocalization.message("mergeGateConflict")
             end
             if group.entry == nil or not plan.participatingUniqueIds[group.entry.uniqueId] then
-                return false, MPTLocalization.text("mergeOtherChanges")
+                return false, MPTLocalization.message("mergeOtherChanges")
             end
         end
         fencePlaceableMergePlan = plan
@@ -1465,11 +1459,11 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
 
     local function verifyCurrentXml(handleName, afterBackup)
         local xmlFile = XMLFile.load(handleName, filename)
-        if xmlFile == nil then return false, MPTLocalization.text("loadVerification") end
+        if xmlFile == nil then return false, MPTLocalization.message("loadVerification") end
         local ok, verified, err = pcall(verifyChanges, xmlFile, afterBackup)
         if ok and verified and afterBackup then return true, xmlFile end
         xmlFile:delete()
-        if not ok then return false, tostring(verified) end
+        if not ok then return false, verified end
         return verified, err
     end
 
@@ -1510,7 +1504,7 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                     or normalizedEntryCount > 0 or #merges > 0
                 if hasChanges or not options.skipUnchangedWrite then
                     local saveResult = xmlFile:save()
-                    if saveResult == false then error(MPTLocalization.text("saveFalse")) end
+                    if saveResult == false then error(MPTLocalization.message("saveFalse")) end
                 end
                 return {
                     transforms = placeableResult.transforms,
@@ -1529,13 +1523,13 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
         end,
         verify = function(beforeState, currentState, writeResult)
             local xmlFile = XMLFile.load("mptVerifyXmlTransactionResult", filename)
-            if xmlFile == nil then return false, MPTLocalization.text("verifyXml") end
+            if xmlFile == nil then return false, MPTLocalization.message("verifyXml") end
             for _, change in ipairs(placeableChanges) do
                 local key = change.xmlKey
                 if not change.metadataOnly and (xmlFile:getString(key .. "#position") ~= change.persistedPosition
                     or xmlFile:getString(key .. "#rotation") ~= change.persistedRotation) then
                     xmlFile:delete()
-                    return false, tostring(change.entry.runtimeKey) .. MPTLocalization.text("verifyTransform")
+                    return false, MPTLocalization.message("verifyTransform", "id", change.entry.runtimeKey)
                 end
                 if change.syncMetadata then
                     local metadataOk, metadataField
@@ -1554,7 +1548,7 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                     end
                     if not metadataOk then
                         xmlFile:delete()
-                        return false, MPTLocalization.text("verifyMetadata", "id", tostring(change.entry.runtimeKey), "field", tostring(metadataField))
+                        return false, MPTLocalization.message("verifyMetadata", "id", tostring(change.entry.runtimeKey), "field", tostring(metadataField))
                     end
                 end
             end
@@ -1562,7 +1556,7 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                 local identityOk, identityError = verifyFenceEntryIdentity(xmlFile, order.entry)
                 if not identityOk then
                     xmlFile:delete()
-                    return false, tostring(order.entry.runtimeKey) .. ": " .. tostring(identityError)
+                    return false, MPTLocalization.message("identityError", "id", order.entry.runtimeKey, "reason", identityError)
                 end
                 local verified, verifyError = MPTXmlTransaction.verifyFenceOrder(xmlFile.handle, root, order)
                 if not verified then
@@ -1584,7 +1578,7 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                     if normalizedPosition ~= nil and normalizedRotation ~= nil
                         and (position ~= normalizedPosition or rotation ~= normalizedRotation) then
                         xmlFile:delete()
-                        return false, MPTLocalization.text("verifyNormalization") .. tostring(key)
+                        return false, MPTLocalization.message("verifyNormalization", "path", key)
                     end
                 end
             end

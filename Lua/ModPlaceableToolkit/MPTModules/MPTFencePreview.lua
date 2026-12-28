@@ -90,10 +90,10 @@ function MPTFencePreview.getCatalogSegments(filename, xmlId)
     if catalogSegments[key] ~= nil then return catalogSegments[key] end
     if xmlId == nil then
         local handle = loadXMLFile("mptFenceCatalogSelection", filename)
-        if handle == nil or handle == 0 then return nil, MPTLocalization.text("inspectFence") end
+        if handle == nil or handle == 0 then return nil, MPTLocalization.message("inspectFence") end
         local ok, result = pcall(MPTFencePreview.getCatalogSegments, filename, handle)
         MPTXmlTransaction.closeXml(handle)
-        if not ok then return nil, tostring(result) end
+        if not ok then return nil, result end
         return result
     end
     if not hasXMLProperty(xmlId, "placeable.fence.segment(0)") then return {} end
@@ -112,13 +112,13 @@ local function getFenceDefinition(xmlFilename)
     local key = M79Utils.normalizeSlashes(xmlFilename)
     if fenceDefinitions[key] ~= nil then return fenceDefinitions[key] end
     local xmlFile = XMLFile.load("mptFenceDefinition", xmlFilename)
-    if xmlFile == nil then return nil, MPTLocalization.text("loadFenceXml") .. tostring(xmlFilename) end
+    if xmlFile == nil then return nil, MPTLocalization.message("loadFenceXml", "path", xmlFilename) end
     local ok, definition = pcall(readDefinition, xmlFile.handle)
     if ok and not xmlFile:hasProperty("placeable.parentFile") and catalogSegments[key] == nil then
         catalogSegments[key] = definition.segments
     end
     xmlFile:delete()
-    if not ok then return nil, tostring(definition) end
+    if not ok then return nil, definition end
     fenceDefinitions[key] = definition
     return definition
 end
@@ -172,7 +172,7 @@ function MPTFencePreview.getCatalogSegmentId(filename, xmlId)
     local segments, err = MPTFencePreview.getCatalogSegments(filename, xmlId)
     if segments == nil then return nil, err end
     local segment = firstNormalSegment(segments)
-    if segment == nil then return nil, MPTLocalization.text("noNormalSegment") end
+    if segment == nil then return nil, MPTLocalization.message("noNormalSegment") end
     return segment.id
 end
 
@@ -192,8 +192,8 @@ function MPTFencePreview.getSegmentInfo(xmlFilename, requestedSegmentId)
         }
     end
     return nil, isBlank(requestedSegmentId)
-        and MPTLocalization.text("noNormalSegment")
-        or MPTLocalization.text("noSegmentId") .. tostring(requestedSegmentId) .. "'"
+        and MPTLocalization.message("noNormalSegment")
+        or MPTLocalization.message("noSegmentId", "id", requestedSegmentId)
 end
 
 function MPTFencePreview.getDefaultSegmentInfo(xmlFilename)
@@ -321,35 +321,35 @@ MPTFencePreview.topologyPositionsMatch = topologyPositionsMatch
 local function resolveHusbandryFenceSections(placeableRoot, placeableDefinition)
     local husbandryFence = placeableDefinition ~= nil and placeableDefinition.husbandryFence or nil
     if husbandryFence == nil or #(husbandryFence.sections or {}) == 0 then
-        return nil, MPTLocalization.text("noStallSections")
+        return nil, MPTLocalization.message("noStallSections")
     end
     local i3dRoot = MPTPreviewManager.getPlaceableI3DRoot(placeableRoot)
     if i3dRoot == nil or i3dRoot == 0 or not entityExists(i3dRoot) then
-        return nil, MPTLocalization.text("missingRoot")
+        return nil, MPTLocalization.message("missingRoot")
     end
 
     local resolvedSections = {}
     for _, section in ipairs(husbandryFence.sections) do
         if isBlank(section.segmentId) then
-            return nil, MPTLocalization.text("stallSegmentId", "index", section.index or (#resolvedSections + 1))
+            return nil, MPTLocalization.message("stallSegmentId", "index", section.index or (#resolvedSections + 1))
         end
         local points = {}
         for _, nodeName in ipairs(section.nodes or {}) do
             local node = MPTPathResolver.resolveI3DNode(i3dRoot, nodeName, placeableDefinition.i3dMappings)
             if node == nil or node == 0 or not entityExists(node) then
-                return nil, MPTLocalization.text("stallNode", "name", tostring(nodeName))
+                return nil, MPTLocalization.message("stallNode", "name", tostring(nodeName))
             end
             local x, y, z = getWorldTranslation(node)
             table.insert(points, {x = x, y = y, z = z, position = M79Utils.fmtPos(x, y, z)})
         end
         if #points < 2 then
-            return nil, MPTLocalization.text("stallNodeCount", "index", section.index or (#resolvedSections + 1))
+            return nil, MPTLocalization.message("stallNodeCount", "index", section.index or (#resolvedSections + 1))
         end
         for pointIndex = 1, #points - 1 do
             local dx = points[pointIndex + 1].x - points[pointIndex].x
             local dz = points[pointIndex + 1].z - points[pointIndex].z
             if dx * dx + dz * dz <= 0.00000001 then
-                return nil, MPTLocalization.text("stallZero", "index", section.index or (#resolvedSections + 1))
+                return nil, MPTLocalization.message("stallZero", "index", section.index or (#resolvedSections + 1))
             end
         end
         table.insert(resolvedSections, {
@@ -392,7 +392,7 @@ end
 function MPTFencePreview.buildHusbandryFenceSegments(placeableRoot, placeableDefinition, fenceXmlFilename, mode)
     mode = mode or "standard"
     if mode ~= "standard" and mode ~= "stubs" then
-        return nil, MPTLocalization.text("stallMode") .. tostring(mode)
+        return nil, MPTLocalization.message("stallMode", "mode", mode)
     end
     local sections, sectionError = resolveHusbandryFenceSections(placeableRoot, placeableDefinition)
     if sections == nil then return nil, sectionError end
@@ -401,11 +401,11 @@ function MPTFencePreview.buildHusbandryFenceSegments(placeableRoot, placeableDef
     for sectionIndex, section in ipairs(sections) do
         if section.customizable then customizableCount = customizableCount + 1 end
         if section.customizable and sectionIndex ~= #sections then
-            return nil, MPTLocalization.text("stallCustomLast")
+            return nil, MPTLocalization.message("stallCustomLast")
         end
     end
     if mode == "stubs" and customizableCount ~= 1 then
-        return nil, MPTLocalization.text("stallCustomCount", "count", customizableCount)
+        return nil, MPTLocalization.message("stallCustomCount", "count", customizableCount)
     end
 
     local segments = {}
@@ -423,7 +423,7 @@ function MPTFencePreview.buildHusbandryFenceSegments(placeableRoot, placeableDef
             local firstInner, firstLength = interpolatePoint(points[1], points[2], minimumLength)
             local lastInner, lastLength = interpolatePoint(points[#points], points[#points - 1], minimumLength)
             if firstInner == nil or lastInner == nil then
-                return nil, MPTLocalization.text("stallBoundary")
+                return nil, MPTLocalization.message("stallBoundary")
             end
             if #points == 2 and firstLength <= minimumLength * 2 + 0.000001 then
                 appendHusbandrySegment(segments, section, points[1], points[2])
@@ -434,7 +434,7 @@ function MPTFencePreview.buildHusbandryFenceSegments(placeableRoot, placeableDef
         end
     end
     if #segments == 0 then
-        return nil, MPTLocalization.text("stallEmpty")
+        return nil, MPTLocalization.message("stallEmpty")
     end
     return segments, nil, {minimumLength = minimumLength, sections = sections}
 end
@@ -730,9 +730,9 @@ function MPTFencePreview.sanitizeWrapperTransform(wrapper, auxiliary, restoreLoc
         end
         refreshViewport(true)
         if parentTiltReset then
-            return true, MPTLocalization.text("stallTilt")
+            return true, MPTLocalization.message("stallTilt")
         end
-        return true, MPTLocalization.text("stallMovement")
+        return true, MPTLocalization.message("stallMovement")
     end
 
     local normalReset = false
@@ -747,16 +747,15 @@ function MPTFencePreview.sanitizeWrapperTransform(wrapper, auxiliary, restoreLoc
     if normalReset then
         refreshViewport(true)
         if tiltChanged and scaleChanged then
-            return true, MPTLocalization.text("fenceTiltScale")
+            return true, MPTLocalization.message("fenceTiltScale")
         elseif scaleChanged then
-            return true, MPTLocalization.text("fenceScale")
+            return true, MPTLocalization.message("fenceScale")
         end
-        return true, MPTLocalization.text("fenceTilt")
+        return true, MPTLocalization.message("fenceTilt")
     end
     return false, nil
 end
 
-local INVALID_FENCE_MOVE = MPTLocalization.text("invalidChain")
 
 local function hasInvalidSegmentChain(entry, auxiliary)
     if auxiliary then
@@ -775,7 +774,7 @@ function MPTFencePreview.getWholeFenceMove(entry, wrapper, auxiliary)
     local originalRx, originalRy, originalRz = M79Utils.parseVec3(getUserAttribute(wrapper, "mptFenceOriginalRotation"))
     local originalSx, originalSy, originalSz = M79Utils.parseVec3(getUserAttribute(wrapper, "mptFenceOriginalScale"))
     if originalX == nil or originalRx == nil or originalSx == nil then
-        return nil, MPTLocalization.text("invalidWrapper")
+        return nil, MPTLocalization.message("invalidWrapper")
     end
     local x, y, z = getWorldTranslation(wrapper)
     local currentYaw = getNodeYaw(wrapper)
@@ -790,10 +789,10 @@ function MPTFencePreview.getWholeFenceMove(entry, wrapper, auxiliary)
         return nil, nil
     end
     if scaleChanged then
-        return nil, MPTLocalization.text("resetScale")
+        return nil, MPTLocalization.message("resetScale")
     end
     if math.abs(upX) >= 0.001 or math.abs(upY - 1) >= 0.001 or math.abs(upZ) >= 0.001 then
-        return nil, MPTLocalization.text("resetTilt")
+        return nil, MPTLocalization.message("resetTilt")
     end
     if hasInvalidSegmentChain(entry, auxiliary) then
         -- Moving an embedded wrapper here would offset it from the stall. Keep
@@ -804,7 +803,7 @@ function MPTFencePreview.getWholeFenceMove(entry, wrapper, auxiliary)
             setScale(wrapper, originalSx, originalSy, originalSz)
             refreshViewport(true)
         end
-        return nil, INVALID_FENCE_MOVE
+        return nil, MPTLocalization.message("invalidChain")
     end
     return {
         x = x - originalX,
@@ -1333,18 +1332,18 @@ MPTFencePreview.buildControlPoints = buildControlPoints
 function MPTFencePreview.getOpenedSeriesBreak(points, point)
     if point == nil or not point.editable or point.kind ~= "joint"
         or point.beforeSegmentIndex == nil or point.afterSegmentIndex == nil then
-        return nil, MPTLocalization.text("selectJoint")
+        return nil, MPTLocalization.message("selectJoint")
     end
     if point.gateSegmentIndex ~= nil or point.isGatePoint then
-        return nil, MPTLocalization.text("gateJoint")
+        return nil, MPTLocalization.message("gateJoint")
     end
     local seriesEntry = points ~= nil and points.series ~= nil and points.series[point.seriesIndex] or nil
     if seriesEntry == nil or not seriesEntry.closed then
-        return nil, MPTLocalization.text("openJoint")
+        return nil, MPTLocalization.message("openJoint")
     end
     local linkKey = getSeriesLinkKey(point.beforeSegmentIndex, point.afterSegmentIndex)
     if linkKey == nil then
-        return nil, MPTLocalization.text("incompleteJoint")
+        return nil, MPTLocalization.message("incompleteJoint")
     end
     return linkKey, nil
 end
@@ -1598,7 +1597,7 @@ function MPTFencePreview.joinWarning(ambiguousPoints)
     local count = 0
     for _ in pairs(ambiguousPoints) do count = count + 1 end
     if count == 0 then return nil end
-    return MPTLocalization.text("skipJoining", "count", count, "distance", string.format("%.3f", SERIES_JOIN_TOLERANCE))
+    return MPTLocalization.message("skipJoining", "count", count, "distance", string.format("%.3f", SERIES_JOIN_TOLERANCE))
 end
 
 function MPTFencePreview.preparePendingFencePlaceableJoins(toolkit, groups, ambiguousPoints)
@@ -1736,21 +1735,21 @@ end
 function MPTFencePreview.findSeriesJoinCandidate(points, point, tolerance)
     tolerance = tonumber(tolerance) or SERIES_JOIN_TOLERANCE
     if tolerance <= 0 or getSeriesBoundaryDirection(point, true) == nil then
-        return nil, MPTLocalization.text("selectEnd")
+        return nil, MPTLocalization.message("selectEnd")
     end
     local currentPositions = {}
     for _, candidate in ipairs(points or {}) do currentPositions[candidate] = candidate.position end
     local candidatesFor = buildSeriesJoinLookup(points, currentPositions, tolerance, nil)
     local candidates = candidatesFor(point)
     if #candidates == 0 then
-        return nil, MPTLocalization.text("noMatch", "distance", string.format("%.3f", tolerance))
+        return nil, MPTLocalization.message("noMatch", "distance", string.format("%.3f", tolerance))
     end
     if #candidates > 1 then
-        return nil, MPTLocalization.text("multipleMatches", "distance", string.format("%.3f", tolerance))
+        return nil, MPTLocalization.message("multipleMatches", "distance", string.format("%.3f", tolerance))
     end
     local candidate = candidates[1].point
     if #candidatesFor(candidate) ~= 1 then
-        return nil, MPTLocalization.text("notReciprocal", "distance", string.format("%.3f", tolerance))
+        return nil, MPTLocalization.message("notReciprocal", "distance", string.format("%.3f", tolerance))
     end
     return candidate, nil
 end
@@ -1993,7 +1992,7 @@ function MPTFencePreview.preparePendingAdjacentGateFills(entry, auxiliary, pendi
                         segmentId = MPTFencePreview.getDefaultSegmentId(resolvedXmlFilename)
                     end
                     if isBlank(segmentId) then
-                        return nil, MPTLocalization.text("noFiller"), nil
+                        return nil, MPTLocalization.message("noFiller"), nil
                     end
                     local segmentIndex = #segments + 1
                     local fillSegment = {
@@ -2050,7 +2049,7 @@ function MPTFencePreview.preparePendingAdjacentGateFills(entry, auxiliary, pendi
                     snapTarget = segment["end"]
                 end
                 if not snapGateEndpointForAdjacentRemoval(points, segments, pendingPoints, snapPoint, snapTarget) then
-                    return nil, MPTLocalization.text("collapseFailed"), nil
+                    return nil, MPTLocalization.message("collapseFailed"), nil
                 end
                 table.insert(removals, {
                     entry = entry,
@@ -2068,7 +2067,7 @@ function MPTFencePreview.preparePendingAdjacentGateFills(entry, auxiliary, pendi
         end
     end
     if #plans > 0 and #removals > 0 then
-        return nil, MPTLocalization.text("separateGateChanges"), nil
+        return nil, MPTLocalization.message("separateGateChanges"), nil
     end
     entry.fencePendingAdjacentGateFills = #plans > 0 and plans or nil
     entry.fencePendingAdjacentGateRemovals = #removals > 0 and removals or nil
@@ -2223,10 +2222,10 @@ end
 
 function MPTFencePreview.stageFenceFromScene(entry, wrapper, auxiliary, includeLocked, move)
     if entry == nil or wrapper == nil or wrapper == 0 or not entityExists(wrapper) then
-        return nil, MPTLocalization.text("missingFenceRoot")
+        return nil, MPTLocalization.message("missingFenceRoot")
     end
     if includeLocked and hasInvalidSegmentChain(entry, auxiliary) then
-        return nil, INVALID_FENCE_MOVE
+        return nil, MPTLocalization.message("invalidChain")
     end
 
     local sourceSegments = auxiliary and entry.husbandryFenceSegments or entry.fenceSegments
@@ -2240,7 +2239,7 @@ function MPTFencePreview.stageFenceFromScene(entry, wrapper, auxiliary, includeL
         }
     end
     if #stagedSegments == 0 then
-        return nil, MPTLocalization.text("emptyFence")
+        return nil, MPTLocalization.message("emptyFence")
     end
 
     local gatePositions = auxiliary and includeLocked and move ~= nil
@@ -2250,19 +2249,19 @@ function MPTFencePreview.stageFenceFromScene(entry, wrapper, auxiliary, includeL
         local shouldCapture = point.editable or includeLocked
         if shouldCapture then
             if point.node == nil or point.node == 0 or not entityExists(point.node) then
-                return nil, MPTLocalization.text("pointNode", "id", tostring(point.index))
+                return nil, MPTLocalization.message("pointNode", "id", tostring(point.index))
             end
             local position = gatePositions and gatePositions[point] or getObservedPointPosition(point)
             local beforeSegment = point.beforeSegmentIndex ~= nil and stagedSegments[point.beforeSegmentIndex] or nil
             local afterSegment = point.afterSegmentIndex ~= nil and stagedSegments[point.afterSegmentIndex] or nil
             if beforeSegment == nil and afterSegment == nil then
-                return nil, MPTLocalization.text("pointDetachedId", "id", tostring(point.index))
+                return nil, MPTLocalization.message("pointDetachedId", "id", tostring(point.index))
             end
             if point.beforeSegmentIndex ~= nil and beforeSegment == nil then
-                return nil, MPTLocalization.text("pointPrevious", "id", tostring(point.index))
+                return nil, MPTLocalization.message("pointPrevious", "id", tostring(point.index))
             end
             if point.afterSegmentIndex ~= nil and afterSegment == nil then
-                return nil, MPTLocalization.text("pointNext", "id", tostring(point.index))
+                return nil, MPTLocalization.message("pointNext", "id", tostring(point.index))
             end
             if beforeSegment ~= nil then
                 beforeSegment["end"] = position
@@ -2277,7 +2276,7 @@ function MPTFencePreview.stageFenceFromScene(entry, wrapper, auxiliary, includeL
         end
     end
     if #stagedPoints == 0 then
-        return nil, MPTLocalization.text("noPoints")
+        return nil, MPTLocalization.message("noPoints")
     end
     return {
         segments = stagedSegments,
@@ -2861,7 +2860,7 @@ local function rebuildGeometry(wrapper, segments, fenceData, definition, warning
     for segmentIndex, segment in ipairs(segments) do
         local data = fenceData[segment.id]
         if data == nil then
-            addWarning(warnings, MPTLocalization.text("unknownSegment", "id", tostring(segment.id)))
+            addWarning(warnings, MPTLocalization.message("unknownSegment", "id", tostring(segment.id)))
         else
             local isGate = data.class == "FenceGate"
             local segmentNode = createTransformGroup(isGate and string.format("gate_%03d", segmentIndex) or string.format("segment%02d", segmentIndex))
@@ -2876,7 +2875,7 @@ local function rebuildGeometry(wrapper, segments, fenceData, definition, warning
             if segmentParent == nil then segmentParent = wrapper end
             if segmentNode == nil or segmentNode == 0 or not entityExists(segmentNode)
                 or segmentParent == nil or segmentParent == 0 or not entityExists(segmentParent) then
-                addWarning(warnings, MPTLocalization.text("segmentParent", "index", segmentIndex))
+                addWarning(warnings, MPTLocalization.message("segmentParent", "index", segmentIndex))
                 delete(cache)
                 return false
             end
@@ -2948,10 +2947,10 @@ function MPTFencePreview.rebuildFromModel(entry, wrapper, resolvedXmlFilename, d
     options = options or {}
     local segments = options.segments or (options.auxiliary and entry.husbandryFenceSegments or entry.fenceSegments) or {}
     if wrapper == nil or wrapper == 0 or not entityExists(wrapper) then
-        return false, MPTLocalization.text("fenceUnloaded")
+        return false, MPTLocalization.message("fenceUnloaded")
     end
     if definition == nil or #segments == 0 then
-        return false, MPTLocalization.text("emptyFence")
+        return false, MPTLocalization.message("emptyFence")
     end
     local fenceData, fenceDataError = getFenceData(resolvedXmlFilename, definition.i3dMappings)
     if fenceData == nil then
@@ -2978,10 +2977,10 @@ function MPTFencePreview.rebuildFromModel(entry, wrapper, resolvedXmlFilename, d
         end
     end
     if controlPoints == nil or controlPoints.series == nil then
-        return false, MPTLocalization.text("missingTopology")
+        return false, MPTLocalization.message("missingTopology")
     end
     if not rebuildGeometry(wrapper, segments, fenceData, definition, warnings, nil, controlPoints) then
-        return false, MPTLocalization.text("geometryFailed")
+        return false, MPTLocalization.message("geometryFailed")
     end
     controlPoints.stagedGeometrySignature = nil
     if options.rebuildControlPoints then
@@ -3001,12 +3000,12 @@ end
 
 createSegmentGeometry = function(segment, nextSegment, data, nextData, segmentNode, cache, warnings, segmentIndex, terrainNode, anchor)
     if segment == nil then
-        addWarning(warnings, MPTLocalization.text("localCoordinates", "index", segmentIndex))
+        addWarning(warnings, MPTLocalization.message("localCoordinates", "index", segmentIndex))
         return
     end
     local endpoints = getSegmentEndpoints(segment)
     if endpoints == nil then
-        addWarning(warnings, MPTLocalization.text("segmentCoordinates", "index", segmentIndex))
+        addWarning(warnings, MPTLocalization.message("segmentCoordinates", "index", segmentIndex))
         return
     end
 
@@ -3015,7 +3014,7 @@ createSegmentGeometry = function(segment, nextSegment, data, nextData, segmentNo
     local dx, dy, dz = ex - sx, ey - sy, ez - sz
     local segmentLength = math.sqrt(dx * dx + dz * dz)
     if segmentLength <= 0.0001 then
-        addWarning(warnings, MPTLocalization.text("zeroSegment", "index", segmentIndex))
+        addWarning(warnings, MPTLocalization.message("zeroSegment", "index", segmentIndex))
         return
     end
     local rotationY = math.atan2(dx, dz)
@@ -3023,7 +3022,7 @@ createSegmentGeometry = function(segment, nextSegment, data, nextData, segmentNo
     if data.class == "FenceGate" then
         local gate = cloneMappedNode(cache, data.nodePath, segmentNode)
         if gate == nil then
-            addWarning(warnings, MPTLocalization.text("gateMapping", "id", tostring(segment.id)))
+            addWarning(warnings, MPTLocalization.message("gateMapping", "id", tostring(segment.id)))
             return
         end
         local gateY = resolveLocalTerrainHeight(terrainNode, sx, sz, sy, anchor)
@@ -3035,7 +3034,7 @@ createSegmentGeometry = function(segment, nextSegment, data, nextData, segmentNo
     end
 
     if data.panels == nil or #data.panels == 0 then
-        addWarning(warnings, MPTLocalization.text("noPanels", "id", tostring(segment.id)))
+        addWarning(warnings, MPTLocalization.message("noPanels", "id", tostring(segment.id)))
         return
     end
 
@@ -3408,7 +3407,7 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
     options = options or {}
     local segments = options.segments or (entry ~= nil and entry.fenceSegments) or {}
     if entry == nil or definition == nil or #segments == 0 then
-        return nil, {MPTLocalization.text("emptyFence")}
+        return nil, {MPTLocalization.message("emptyFence")}
     end
 
     local fenceData, fenceDataError = getFenceData(resolvedXmlFilename, definition.i3dMappings)
@@ -3418,7 +3417,7 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
 
     local sourceGroup = options.parentNode or MPTPreviewManager.getOrCreateFenceGroup()
     if sourceGroup == nil then
-        return nil, {MPTLocalization.text("sourceGroup")}
+        return nil, {MPTLocalization.message("sourceGroup")}
     end
     local runtimeKey = options.runtimeKey or entry.runtimeKey
     local controlPoints = buildPreviewControlPoints(segments, fenceData, runtimeKey)
@@ -3455,7 +3454,7 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
     local warnings = {}
     if not rebuildGeometry(wrapper, segments, fenceData, definition, warnings, nil, controlPoints) then
         delete(wrapper)
-        return nil, {MPTLocalization.text("fenceI3d") .. tostring(definition.i3dFilename)}
+        return nil, {MPTLocalization.message("fenceI3d", "path", definition.i3dFilename)}
     end
 
     createControlPointNodes(wrapper, controlPoints, segments, fenceData, definition, options.auxiliary)
@@ -3476,7 +3475,7 @@ function MPTFencePreview.adoptWholeFenceMove(toolkit, entry, wrapper, resolvedXm
         return false, stageError
     end
     if not MPTFencePreview.applyFenceSceneModel(entry, staged, options.auxiliary) then
-        return false, MPTLocalization.text("applyPositions")
+        return false, MPTLocalization.message("applyPositions")
     end
 
     local x, y, z = getWorldTranslation(wrapper)
@@ -3690,7 +3689,7 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
                 local x = M79Utils.parseVec3(gatePoint.observedPosition)
                 local originalX = M79Utils.parseVec3(gatePoint.point.position)
                 if x == nil or originalX == nil then
-                    return nil, MPTLocalization.text("invalidGatePoint")
+                    return nil, MPTLocalization.message("invalidGatePoint")
                 end
                 changed = true
             end
@@ -3700,26 +3699,26 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
 
     for _, gatePoints in pairs(gateGroups) do
         if #gatePoints ~= 2 then
-            return false, MPTLocalization.text("gatePairCount")
+            return false, MPTLocalization.message("gatePairCount")
         end
         if gatePoints[1].point.gatePartnerPointIndex ~= gatePoints[2].point.index
             or gatePoints[2].point.gatePartnerPointIndex ~= gatePoints[1].point.index then
-            return false, MPTLocalization.text("gatePair")
+            return false, MPTLocalization.message("gatePair")
         end
         local gateNode = getParent(gatePoints[1].point.node)
         if gateNode == nil or gateNode == 0 or not M79Utils.toBool(getUserAttribute(gateNode, "mptFenceGateControl")) then
-            return false, MPTLocalization.text("gateTransform")
+            return false, MPTLocalization.message("gateTransform")
         end
         local gateSx, gateSy, gateSz = getScale(gateNode)
         if not vectorMatches(gateSx, gateSy, gateSz, 1, 1, 1) then
             if not MPTFencePreview.resetGateTransform(gateNode, nil, true) then
-                return false, MPTLocalization.text("gateScaleFailed")
+                return false, MPTLocalization.message("gateScaleFailed")
             end
-            table.insert(warnings, MPTLocalization.text("gateScale"))
+            table.insert(warnings, MPTLocalization.message("gateScale"))
         end
         local gateUpX, gateUpY, gateUpZ = localDirectionToWorld(gateNode, 0, 1, 0)
         if math.abs(gateUpX) >= 0.001 or math.abs(gateUpY - 1) >= 0.001 or math.abs(gateUpZ) >= 0.001 then
-            return false, MPTLocalization.text("gateRotation")
+            return false, MPTLocalization.message("gateRotation")
         end
         local gateChanged, gatePositionError = refreshGatePointPositions(gatePoints)
         if gateChanged == nil then return false, gatePositionError end
@@ -3735,9 +3734,9 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
             local originalLength = math.sqrt((originalSecondX-originalFirstX)^2 + (originalSecondY-originalFirstY)^2 + (originalSecondZ-originalFirstZ)^2)
             if math.abs(currentLength - originalLength) >= 0.002 then
                 if not MPTFencePreview.resetGateTransform(gateNode, gatePoints, true) then
-                    return false, MPTLocalization.text("gateWidthFailed")
+                    return false, MPTLocalization.message("gateWidthFailed")
                 end
-                table.insert(warnings, MPTLocalization.text("gateWidth"))
+                table.insert(warnings, MPTLocalization.message("gateWidth"))
                 gateChanged, gatePositionError = refreshGatePointPositions(gatePoints)
                 if gateChanged == nil then return false, gatePositionError end
             end
@@ -3750,10 +3749,9 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
             )
             if gateChanged and crossingDirection ~= nil then
                 if not MPTFencePreview.resetGateTransform(gateNode, gatePoints, false) then
-                    return false, MPTLocalization.text("gateCrossFailed")
+                    return false, MPTLocalization.message("gateCrossFailed")
                 end
-                table.insert(warnings, MPTLocalization.text("gateCross", "index", crossedGateSegmentIndex))
-                warnings.crossingWarning = warnings[#warnings]
+                table.insert(warnings, MPTLocalization.message("gateCross", "index", crossedGateSegmentIndex))
                 gateChanged, gatePositionError = refreshGatePointPositions(gatePoints)
                 if gateChanged == nil then return false, gatePositionError end
             end
@@ -3780,13 +3778,13 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
         local beforeSegment = beforeIndex ~= nil and stagedSegments[beforeIndex] or nil
         local afterSegment = afterIndex ~= nil and stagedSegments[afterIndex] or nil
         if beforeSegment == nil and afterSegment == nil then
-            return false, MPTLocalization.text("movedDetached")
+            return false, MPTLocalization.message("movedDetached")
         end
         if beforeIndex ~= nil and beforeSegment == nil then
-            return false, MPTLocalization.text("movedPrevious")
+            return false, MPTLocalization.message("movedPrevious")
         end
         if afterIndex ~= nil and afterSegment == nil then
-            return false, MPTLocalization.text("movedNext")
+            return false, MPTLocalization.message("movedNext")
         end
         if beforeSegment ~= nil then
             beforeSegment["end"] = changed.position
@@ -3845,7 +3843,7 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
             ambiguousPoints
         )
         if #previewPlaceableMerges > 0 then
-            table.insert(warnings, MPTLocalization.text("mergePrepared", "count", #previewPlaceableMerges))
+            table.insert(warnings, MPTLocalization.message("mergePrepared", "count", #previewPlaceableMerges))
         end
         local warning = MPTFencePreview.joinWarning(ambiguousPoints)
         if warning then table.insert(warnings, warning) end
@@ -3860,23 +3858,23 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
     )
     if adjacentGateFills == nil then return false, adjacentGateFillError end
     if #adjacentGateFills > 0 then
-        table.insert(warnings, MPTLocalization.text("fillPrepared", "count", #adjacentGateFills))
+        table.insert(warnings, MPTLocalization.message("fillPrepared", "count", #adjacentGateFills))
     end
     if #(adjacentGateRemovals or {}) > 0 then
-        table.insert(warnings, MPTLocalization.text("removePrepared", "count", #adjacentGateRemovals))
+        table.insert(warnings, MPTLocalization.message("removePrepared", "count", #adjacentGateRemovals))
     end
     local totalPreviewJoinedCount = previewJoinedCount + placeableJoinCount
 
     local previewAnchor = getFenceAnchor(segments, getTerrainNode(), options.auxiliary, nil, points)
     if previewAnchor == nil then
-        return false, MPTLocalization.text("anchorFailed")
+        return false, MPTLocalization.message("anchorFailed")
     end
     positionFenceSeriesRoots(wrapper, points, segments, fenceData, options.auxiliary, previewAnchor)
     local geometryTopology = #adjacentGateFills > 0
         and buildStagedGeometryTopology(segments, fenceData, entry.runtimeKey, points)
         or points
     if not rebuildGeometry(wrapper, segments, fenceData, definition, warnings, previewAnchor, geometryTopology) then
-        return false, MPTLocalization.text("geometryFailed")
+        return false, MPTLocalization.message("geometryFailed")
     end
     points.stagedGeometrySignature = geometryTopology == points and getSegmentGeometrySignature(segments) or nil
     if geometryTopology ~= points then attachGateControlPoints(wrapper, points) end
@@ -3950,16 +3948,16 @@ function MPTFencePreview.updateSelectedPoint(toolkit, entry, wrapper, resolvedXm
     options = options or {}
     local selectedNode = getNumSelected() == 1 and getSelection(0) or nil
     if selectedNode == nil or selectedNode == 0 or not M79Utils.toBool(getUserAttribute(selectedNode, "mptFencePoint")) then
-        return false, MPTLocalization.text("selectTreePoint")
+        return false, MPTLocalization.message("selectTreePoint")
     end
     if MPTPreviewManager.getPreviewAttribute(selectedNode, "runtimeKey") ~= (options.runtimeKey or entry.runtimeKey) then
-        return false, MPTLocalization.text("otherFence")
+        return false, MPTLocalization.message("otherFence")
     end
     local points = options.auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
     local pointIndex = tonumber(getUserAttribute(selectedNode, "mptFencePointIndex"))
     local selectedPoint = pointIndex ~= nil and points ~= nil and points[pointIndex] or nil
     if selectedPoint == nil or selectedPoint.node ~= selectedNode then
-        return false, MPTLocalization.text("wrongPreview")
+        return false, MPTLocalization.message("wrongPreview")
     end
     options.selectionNode = selectedNode
     options.movedPoints = {
@@ -4184,14 +4182,14 @@ function MPTFencePreview.validatePendingGateTranslations(entry, auxiliary, pendi
             if partner == nil
                 or partner.gateSegmentIndex ~= point.gateSegmentIndex
                 or partner.gatePartnerPointIndex ~= point.index then
-                return false, MPTLocalization.text("missingPartner")
+                return false, MPTLocalization.message("missingPartner")
             end
             local x, y, z = M79Utils.parseVec3(point.position)
             local xmlX, xmlY, xmlZ = M79Utils.parseVec3(gateXmlPosition(point, auxiliary))
             local partnerX, partnerY, partnerZ = M79Utils.parseVec3(partner.position)
             local partnerXmlX, partnerXmlY, partnerXmlZ = M79Utils.parseVec3(gateXmlPosition(partner, auxiliary))
             if x == nil or xmlX == nil or partnerX == nil or partnerXmlX == nil then
-                return false, MPTLocalization.text("invalidGatePoint")
+                return false, MPTLocalization.message("invalidGatePoint")
             end
             local wholeFenceTransform = point.wholeFenceMovePending and partner.wholeFenceMovePending
             if wholeFenceTransform then
@@ -4200,13 +4198,13 @@ function MPTFencePreview.validatePendingGateTranslations(entry, auxiliary, pendi
                 local currentLength = math.sqrt(currentDx * currentDx + currentDy * currentDy + currentDz * currentDz)
                 local xmlLength = math.sqrt(xmlDx * xmlDx + xmlDy * xmlDy + xmlDz * xmlDz)
                 if math.abs(currentLength - xmlLength) >= 0.002 then
-                    return false, MPTLocalization.text("fullGateWidth")
+                    return false, MPTLocalization.message("fullGateWidth")
                 end
             else
                 local currentLength = math.sqrt((partnerX-x)^2 + (partnerY-y)^2 + (partnerZ-z)^2)
                 local xmlLength = math.sqrt((partnerXmlX-xmlX)^2 + (partnerXmlY-xmlY)^2 + (partnerXmlZ-xmlZ)^2)
                 if math.abs(currentLength - xmlLength) >= 0.002 then
-                    return false, MPTLocalization.text("keepGateWidth")
+                    return false, MPTLocalization.message("keepGateWidth")
                 end
             end
         end

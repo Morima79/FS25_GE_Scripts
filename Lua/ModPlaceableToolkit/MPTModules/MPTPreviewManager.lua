@@ -295,7 +295,7 @@ local function shouldLoadDynamicallyLoadedPart(part)
     if filename:find("/effects/", 1, true) ~= nil
         or string.startsWith(filename, "$data/effects/")
         or string.startsWith(filename, "data/effects/") then
-        return false, MPTLocalization.text("effectI3d")
+        return false, MPTLocalization.message("effectI3d")
     end
     return true, nil
 end
@@ -341,23 +341,23 @@ function MPTPreviewManager.loadDynamicallyLoadedParts(placeableRoot, definition,
         if findDynamicPartHolder(group, part.index) ~= nil then
             summary.alreadyLoaded = summary.alreadyLoaded + 1
         elseif string.isNilOrWhitespace(part.filename) then
-            warn(part, part.resolveError or (MPTLocalization.text("resolveFailed") .. tostring(part.rawFilename)))
+            warn(part, part.resolveError or (MPTLocalization.message("resolveFailed", "path", part.rawFilename)))
         else
             local loadedRoot, _, failedReason = loadSharedI3DFile(part.filename, false, false)
             if not isValidNode(loadedRoot) or failedReason ~= LoadI3DFailedReason.NONE then
                 if isValidNode(loadedRoot) then
                     delete(loadedRoot)
                 end
-                warn(part, MPTLocalization.text("i3dError") .. tostring(part.filename))
+                warn(part, MPTLocalization.message("i3dError", "path", part.filename))
             else
                 local partNode = MPTPathResolver.resolveI3DNode(loadedRoot, part.node or "0")
                 local linkNode = MPTPathResolver.resolveI3DNode(baseI3DRoot, part.linkNode or "0>", definition.i3dMappings)
                 if not isValidNode(partNode) then
                     delete(loadedRoot)
-                    warn(part, MPTLocalization.text("missingNode") .. tostring(part.node))
+                    warn(part, MPTLocalization.message("missingNode", "name", part.node))
                 elseif not isValidNode(linkNode) then
                     delete(loadedRoot)
-                    warn(part, MPTLocalization.text("missingLink") .. tostring(part.linkNode))
+                    warn(part, MPTLocalization.message("missingLink", "name", part.linkNode))
                 else
                     local rotationNode = MPTPathResolver.resolveI3DNode(loadedRoot, part.rotationNode or part.node or "0") or partNode
                     local px, py, pz = M79Utils.parseVec3(part.position)
@@ -441,7 +441,7 @@ end
 
 function MPTPreviewManager.deletePreviewNodesByRuntimeKey(runtimeKey)
     if string.isNilOrWhitespace(runtimeKey) then
-        return false, MPTLocalization.text("runtimeKey")
+        return false, MPTLocalization.message("runtimeKey")
     end
 
     return MPTPreviewManager.deletePreviewNodesByRuntimeKeys({runtimeKey})
@@ -450,7 +450,7 @@ end
 function MPTPreviewManager.deletePreviewNodesByRuntimeKeys(runtimeKeys)
     local wanted = {}
     for _, key in ipairs(runtimeKeys) do
-        if string.isNilOrWhitespace(key) then return false, MPTLocalization.text("runtimeKey") end
+        if string.isNilOrWhitespace(key) then return false, MPTLocalization.message("runtimeKey") end
         wanted[key] = true
     end
     if next(wanted) == nil then return true, 0 end
@@ -473,7 +473,7 @@ function MPTPreviewManager.deletePreviewNodesByRuntimeKeys(runtimeKeys)
             delete(node)
         end
         if isValidNode(node) then
-            return false, MPTLocalization.text("previewRemains")
+            return false, MPTLocalization.message("previewRemains")
         end
     end
     return true, #nodes

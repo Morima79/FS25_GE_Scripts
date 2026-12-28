@@ -7,10 +7,10 @@ MPTFenceCatalog = {}
 
 function MPTFenceCatalog.getDefaultSegmentId(filename)
     if M79Utils.isBlank(filename) or not fileExists(filename) then
-        return nil, MPTLocalization.text("missingFenceXml")
+        return nil, MPTLocalization.message("missingFenceXml")
     end
     local ok, id, err = pcall(MPTFencePreview.getCatalogSegmentId, filename)
-    if not ok then return nil, MPTLocalization.text("inspectFence") end
+    if not ok then return nil, MPTLocalization.message("inspectFence") end
     return id, err
 end
 

@@ -43,7 +43,9 @@ local function lookup(catalog, key)
     end
 end
 
-function MPTLocalization.text(key, ...)
+local unpackArgs = table.unpack or unpack
+
+local function formatText(key, ...)
     local value = lookup(translated, key) or lookup(english, key)
     if not value then
         if not warned[key] then
@@ -53,5 +55,35 @@ function MPTLocalization.text(key, ...)
         return key
     end
     if select("#", ...) == 0 then return value end
-    return string.namedFormat(value, ...)
+    -- Nested failures can be toolkit messages or native GE errors.
+    local args = {...}
+    for i = 2, select("#", ...), 2 do
+        if type(args[i]) ~= "number" then args[i] = tostring(args[i]) end
+    end
+    return string.namedFormat(value, unpackArgs(args))
+end
+
+-- Only the view or log renders diagnostics. Nested causes keep their own codes.
+local messageMeta = {
+    __tostring = function(self)
+        return formatText(self.code, unpackArgs(self.params, 1, self.count))
+    end
+}
+
+function MPTLocalization.message(code, ...)
+    return setmetatable({code = code, params = {...}, count = select("#", ...)}, messageMeta)
+end
+
+function MPTLocalization.text(key, ...)
+    return formatText(key, ...)
+end
+
+function MPTLocalization.sourceLabel(sourceType, modName)
+    if sourceType == "basegame" then return MPTLocalization.text("basegame") end
+    if sourceType == "map" then return MPTLocalization.text("map") end
+    if sourceType == "mod" then
+        if not string.isNilOrWhitespace(modName) then return MPTLocalization.text("modOrigin", "name", modName) end
+        return MPTLocalization.text("modSource")
+    end
+    return MPTLocalization.text("unknown")
 end

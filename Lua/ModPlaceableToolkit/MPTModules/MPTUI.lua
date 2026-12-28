@@ -127,8 +127,8 @@ end
 function MPTUI:rebuildModel()
     self.sources = {
         {key = "all", label = MPTLocalization.text("all")},
-        {key = "basegame", label = MPTLocalization.text("basegame")},
-        {key = "map", label = MPTLocalization.text("map")},
+        {key = "basegame", label = MPTLocalization.sourceLabel("basegame")},
+        {key = "map", label = MPTLocalization.sourceLabel("map")},
         {key = "fences", label = MPTLocalization.text("fences")}
     }
     for _, modName in ipairs(self.toolkit.modNames or {}) do
@@ -376,6 +376,12 @@ local function appendFenceItems(self, entry, itemId, restore)
     return pointParent, itemToRestore
 end
 
+local function refreshListLabels(ui, includeSources)
+    if ui.statusLabel then ui.statusLabel:setText(ui:getSummary()) end
+    if includeSources and ui.sourceListLabel then ui.sourceListLabel:setText(ui:getSourceListTitle()) end
+    if ui.placeableListLabel then ui.placeableListLabel:setText(ui:getPlaceableListTitle()) end
+end
+
 function MPTUI:refreshEntry(entry, rebuildFenceItems, modelIsCurrent, deferLabels, collapseFenceRoot)
     if entry == nil or self.placeableList == nil then return false end
     self.fencePointParents = self.fencePointParents or {}
@@ -435,8 +441,7 @@ function MPTUI:refreshEntry(entry, rebuildFenceItems, modelIsCurrent, deferLabel
         self.placeableList:setSelectedItem(itemToRestore)
     end
     if not deferLabels then
-        if self.statusLabel ~= nil then self.statusLabel:setText(self:getSummary()) end
-        if self.placeableListLabel ~= nil then self.placeableListLabel:setText(self:getPlaceableListTitle()) end
+        refreshListLabels(self)
     end
     self.rebuildingWidgets = false
     if restoreEntry then self:refreshDetails() end
@@ -493,8 +498,7 @@ function MPTUI:appendEntry(entry)
     elseif self.selectedRuntimeKey == entry.runtimeKey then
         self.placeableList:setSelectedItem(itemId)
     end
-    if self.statusLabel ~= nil then self.statusLabel:setText(self:getSummary()) end
-    if self.placeableListLabel ~= nil then self.placeableListLabel:setText(self:getPlaceableListTitle()) end
+    refreshListLabels(self)
     self.rebuildingWidgets = false
     return true
 end
@@ -512,8 +516,7 @@ function MPTUI:refreshAllEntries(rebuildFenceItems, collapseFenceRoots)
             return false
         end
     end
-    if self.statusLabel ~= nil then self.statusLabel:setText(self:getSummary()) end
-    if self.placeableListLabel ~= nil then self.placeableListLabel:setText(self:getPlaceableListTitle()) end
+    refreshListLabels(self)
     return true
 end
 
@@ -565,7 +568,7 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
                     itemParent = self.parentNodeItems[parentKey]
                     if itemParent == nil then
                         local parentName = getName(parentNode)
-                        if isBlank(parentName) then parentName = MPTLocalization.text("sceneParent") .. parentKey end
+                        if isBlank(parentName) then parentName = MPTLocalization.text("sceneParent", "id", parentKey) end
                         itemParent = self.placeableList:appendItem(parentName, root)
                         self.parentNodeItems[parentKey] = itemParent
                         self.itemToParentNode[tostring(itemParent)] = parentNode
@@ -603,9 +606,7 @@ function MPTUI:refreshWidgets(refreshSources, suppressSelectionChange)
             self.placeableList:scrollToTop()
         end
     end
-    if self.statusLabel ~= nil then self.statusLabel:setText(self:getSummary()) end
-    if self.sourceListLabel ~= nil then self.sourceListLabel:setText(self:getSourceListTitle()) end
-    if self.placeableListLabel ~= nil then self.placeableListLabel:setText(self:getPlaceableListTitle()) end
+    refreshListLabels(self, true)
     self.rebuildingWidgets = false
     self.placeableUniqueIdToRestore = nil
     self:refreshDetails()
@@ -924,6 +925,11 @@ local function editableRoot(ui, entry, draft)
     return node
 end
 
+local function detailStatus(reason, dirty)
+    if reason then return tostring(reason) end
+    return dirty and MPTLocalization.text("dirty") or MPTLocalization.text("clean")
+end
+
 function MPTUI:refreshDetails()
     local panel = self.detailPanel
     if not panel or self.fillingDetails then return end
@@ -933,12 +939,10 @@ function MPTUI:refreshDetails()
     local data = draft or (entry and MPTPlaceableDetail.open(MPTPlaceableMetadata, entry))
     self.fillingDetails = true
     panel.entry, panel.node = entry, node
-    local source = entry and entry.sourceType
-    local sourceLabel = source == "basegame" and MPTLocalization.text("basegame")
-        or source == "map" and MPTLocalization.text("map") or source == "mod" and "Mod" or MPTLocalization.text("unknown")
+    local sourceLabel = entry and MPTLocalization.sourceLabel(entry.sourceType)
     panel.title:setText(entry and (sourceLabel .. " / " .. M79Utils.getPlaceableDisplayName(entry)) or MPTLocalization.text("details"))
     panel.id:setText(entry and tostring(entry.uniqueId or MPTLocalization.text("noId")) or MPTLocalization.text("selectRoot"))
-    panel.status:setText(reason or (draft and MPTLocalization.text("dirty") or MPTLocalization.text("clean")))
+    panel.status:setText(detailStatus(reason, draft))
     local differs, imageDiffers = false, false
     panel.hint:setText(entry and entry.isPreplaced and MPTLocalization.text("mapHint") or MPTLocalization.text("fieldsHint"))
     for _, def in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
@@ -991,7 +995,7 @@ local function editDetail(ui, key, input, remove)
     local dirty = next(draft.edits) ~= nil
     p.reset:setEnabled(dirty)
     p.save:setEnabled(dirty)
-    p.status:setText(dirty and MPTLocalization.text("dirty") or MPTLocalization.text("clean"))
+    p.status:setText(detailStatus(nil, dirty))
 end
 
 local function browseImage(ui)

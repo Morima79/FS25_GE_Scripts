@@ -8,19 +8,19 @@ local function decode(definition, input)
         if input == "unset" then return true, nil end
         if input == "false" then return true, false end
         if input == "true" then return true, true end
-        return false, MPTLocalization.text("invalidChoice")
+        return false, MPTLocalization.message("invalidChoice")
     end
     if type(input) ~= "string" or input:find("[%z\1-\31]") then
-        return false, MPTLocalization.text("singleLine")
+        return false, MPTLocalization.message("singleLine")
     end
     if input:match("^%s*$") then return true, nil end
     if definition.valueType == "integer" then
         if not input:match("^%s*[+-]?%d+%s*$") then
-            return false, MPTLocalization.text("integer")
+            return false, MPTLocalization.message("integer")
         end
         local value = tonumber(input)
         if value == nil or value < -2147483648 or value > 2147483647 then
-            return false, MPTLocalization.text("integerRange")
+            return false, MPTLocalization.message("integerRange")
         end
         if value == definition.defaultValue then return true, nil end
         return true, value
@@ -76,9 +76,9 @@ function MPTPlaceableDetail.imageReference(selected, roots, exists)
     local path = absolutePickerPath(selected)
     local extension = path and path:match("%.([%a]+)$")
     if extension == nil or (extension:lower() ~= "dds" and extension:lower() ~= "png") then
-        return nil, MPTLocalization.text("imageType")
+        return nil, MPTLocalization.message("imageType")
     end
-    if not exists(path) then return nil, MPTLocalization.text("imageMissing") end
+    if not exists(path) then return nil, MPTLocalization.message("imageMissing") end
     for _, root in ipairs(roots) do
         local directory = absolutePickerPath(root.directory)
         if directory ~= nil then
@@ -91,7 +91,7 @@ function MPTPlaceableDetail.imageReference(selected, roots, exists)
             end
         end
     end
-    return nil, MPTLocalization.text("imageLocation")
+    return nil, MPTLocalization.message("imageLocation")
 end
 
 function MPTPlaceableDetail.imageRoots(t, entry)
@@ -157,26 +157,26 @@ local function sameTarget(t, entry, node, draft)
 end
 
 function MPTPlaceableDetail.target(t, entry, draft)
-    if not entry or string.isNilOrWhitespace(entry.uniqueId) then return nil, MPTLocalization.text("rootId") end
+    if not entry or string.isNilOrWhitespace(entry.uniqueId) then return nil, MPTLocalization.message("rootId") end
     local status = entry.status or {}
     if status.duplicateUniqueId or status.duplicateUniqueIdIdentity or entry.ambiguousDetailNode
-        or t.placeablesByUniqueId[entry.uniqueId] ~= entry then return nil, MPTLocalization.text("ambiguous") end
+        or t.placeablesByUniqueId[entry.uniqueId] ~= entry then return nil, MPTLocalization.message("ambiguous") end
     if draft and (entry.isFence or entry.isRiceField) and draft.runtimeKey ~= entry.runtimeKey then
-        return nil, MPTLocalization.text("renumbered")
+        return nil, MPTLocalization.message("renumbered")
     end
     local node = t.previewNodesByRuntimeKey[entry.runtimeKey]
     if not node or node == 0 or not entityExists(node) or status.missingXml or status.missingMod
-        or status.previewLoaded == false then return nil, MPTLocalization.text("notLoaded") end
+        or status.previewLoaded == false then return nil, MPTLocalization.message("notLoaded") end
     if entry.isPreplaced then
         if entry.sceneNode ~= node or getUserAttribute(node, "onCreate") ~= "Placeable.onCreate"
-            or getUserAttribute(node, "uniqueId") ~= entry.uniqueId then return nil, MPTLocalization.text("preplacedMismatch") end
+            or getUserAttribute(node, "uniqueId") ~= entry.uniqueId then return nil, MPTLocalization.message("preplacedMismatch") end
     elseif M79Utils.toBool(getUserAttribute(node, "mptAuxiliaryPreview"))
         or MPTPreviewManager.getPreviewAttribute(node, "uniqueId") ~= entry.uniqueId
         or MPTPreviewManager.getPreviewAttribute(node, "runtimeKey") ~= entry.runtimeKey
         or not M79Utils.toBool(getUserAttribute(node, "mptPreviewOnly")) then
-        return nil, MPTLocalization.text("previewMismatch")
+        return nil, MPTLocalization.message("previewMismatch")
     end
-    if not sameTarget(t, entry, node, draft) then return nil, MPTLocalization.text("conflict") end
+    if not sameTarget(t, entry, node, draft) then return nil, MPTLocalization.message("conflict") end
     return node
 end
 
@@ -203,7 +203,7 @@ function MPTPlaceableDetail.fields(entry, draft, scene, detailOnly)
         local key = def.field
         local edit = draft and draft.edits[key]
         local allowed = Metadata.canEdit(entry, key)
-        if edit and not allowed then return nil, MPTLocalization.text("readOnly") .. key end
+        if edit and not allowed then return nil, MPTLocalization.message("readOnly", "field", key) end
         local current = scene[key]
         local sceneChanged = Metadata.fieldDiffersFromEntry(entry, key, current)
         local original = (entry.xmlMetadata or entry)[key]
@@ -215,14 +215,14 @@ function MPTPlaceableDetail.fields(entry, draft, scene, detailOnly)
             ok, value = decode(def, edit.value)
             if not ok then return nil, key .. ": " .. value end
             if key == "customImageFilename" and value ~= nil and not draft.imageFile then
-                return nil, MPTLocalization.text("imageBrowse")
+                return nil, MPTLocalization.message("imageBrowse")
             end
             local before = draft.scene and draft.scene[key]
             local changedSinceOpen = draft.scene and (not entry.isPreplaced or def.officialUserAttribute) and before ~= current
                 and not (before == nil and current == def.defaultValue)
                 and not (before == nil and def.optionalUserAttribute and current == original)
             if (sceneChanged or changedSinceOpen) and current ~= value and not (current == def.defaultValue and value == nil and not def.optionalUserAttribute) then
-                return nil, MPTLocalization.text("nodeConflict") .. key
+                return nil, MPTLocalization.message("nodeConflict", "field", key)
             end
         end
         if allowed and (edit or (not detailOnly and sceneChanged)) and Metadata.fieldDiffersFromEntry(entry, key, value) then
@@ -251,7 +251,7 @@ function MPTPlaceableDetail.includeDrafts(t, changes, filter)
     for id, draft in pairs(t.detailDrafts or {}) do
         local entry = t.placeablesByUniqueId[id]
         if not filter or (entry and entry.runtimeKey == filter) then
-            if not entry then changes.detailError = MPTLocalization.text("draftTarget") .. id end
+            if not entry then changes.detailError = MPTLocalization.message("draftTarget", "id", id) end
             if not entry or not seen[entry] then
                 table.insert(changes.metadata, {entry = entry or draft.entry, node = draft.node})
             end
@@ -264,19 +264,19 @@ function MPTPlaceableDetail.prepare(t, change, detailOnly)
     local draft = t.detailDrafts and t.detailDrafts[entry.uniqueId]
     local function validate()
         local node, err = MPTPlaceableDetail.target(t, entry, draft)
-        if not node or node ~= change.node then return false, err or MPTLocalization.text("replaced") end
-        if draft and t.detailDrafts[entry.uniqueId] ~= draft then return false, MPTLocalization.text("draftChanged") end
+        if not node or node ~= change.node then return false, err or MPTLocalization.message("replaced") end
+        if draft and t.detailDrafts[entry.uniqueId] ~= draft then return false, MPTLocalization.message("draftChanged") end
         for _, patch in ipairs(change.metadataFields or {}) do
-            if not Metadata.canEdit(entry, patch.field) then return false, MPTLocalization.text("readOnly") .. patch.field end
+            if not Metadata.canEdit(entry, patch.field) then return false, MPTLocalization.message("readOnly", "field", patch.field) end
             if patch.attribute and getUserAttribute(node, patch.attribute) ~= patch.before then
-                return false, MPTLocalization.text("nodeBefore") .. patch.field
+                return false, MPTLocalization.message("nodeBefore", "field", patch.field)
             end
         end
         local image = draft and draft.edits.customImageFilename
         if image and image.value ~= "" then
             local roots = MPTPlaceableDetail.imageRoots(t, entry)
             local ref, err = MPTPlaceableDetail.imageReference(draft.imageFile, roots, fileExists)
-            if not ref or ref ~= image.value then return false, err or MPTLocalization.text("imageChanged") end
+            if not ref or ref ~= image.value then return false, err or MPTLocalization.message("imageChanged") end
         end
         return true
     end
@@ -297,11 +297,11 @@ function MPTPlaceableDetail.prepare(t, change, detailOnly)
 end
 
 local function project(t, change)
-    local entry = assert(t.placeablesByUniqueId[change.entry.uniqueId], MPTLocalization.text("missingCommit"))
+    local entry = assert(t.placeablesByUniqueId[change.entry.uniqueId], MPTLocalization.message("missingCommit"))
     local node, reason = MPTPlaceableDetail.target(t, entry)
     assert(node and node == change.node and entry.filename == change.entry.filename
         and entry.isPreplaced == change.entry.isPreplaced and entry.modName == change.entry.modName,
-        reason or MPTLocalization.text("nodeAfter"))
+        reason or MPTLocalization.message("nodeAfter"))
     for _, patch in ipairs(change.metadataFields) do
         local def, value = patch.definition, patch.value
         local name = patch.attribute
@@ -309,10 +309,10 @@ local function project(t, change)
             if value == nil and not def.optionalUserAttribute then value = def.defaultValue end
             local current = getUserAttribute(node, name)
             if current ~= value then
-                assert(current == patch.before, MPTLocalization.text("sceneAfter") .. patch.field)
+                assert(current == patch.before, MPTLocalization.message("sceneAfter", "field", patch.field))
                 if value == nil then removeUserAttribute(node, name)
                 else setUserAttribute(node, name, def.userAttributeType, value) end
-                assert(getUserAttribute(node, name) == value, MPTLocalization.text("updateFailed") .. name)
+                assert(getUserAttribute(node, name) == value, MPTLocalization.message("updateFailed", "field", name))
                 if entry.isPreplaced then t.detailMapChanged = true end
             end
         end
@@ -331,7 +331,7 @@ function MPTPlaceableDetail.finish(t, changes)
     for _, change in ipairs(changes) do
         if change.metadataFields then
             local ok, err = pcall(project, t, change)
-            if not ok then return false, MPTLocalization.text("syncPending") .. tostring(err) end
+            if not ok then return false, MPTLocalization.message("syncPending", "reason", err) end
             if change.draft then t.detailDrafts[change.entry.uniqueId] = nil end
         end
     end
@@ -350,7 +350,7 @@ function MPTPlaceableDetail.save(t, entry)
     if #change.metadataFields == 0 then
         for _, def in ipairs(Metadata.DEFINITIONS) do
             if draft.edits[def.field] and Metadata.nodeDiffers(entry, def, draft.node) then
-                return false, MPTLocalization.text("checkAttribute") .. def.field
+                return false, MPTLocalization.message("checkAttribute", "field", def.field)
             end
         end
         t.detailDrafts[entry.uniqueId] = nil

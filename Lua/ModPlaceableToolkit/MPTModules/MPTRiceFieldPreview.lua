@@ -42,12 +42,12 @@ end
 function MPTRiceFieldPreview.ensurePumpPreview(wrapper, definition, entry)
     local pump = definition ~= nil and definition.riceFieldPump or nil
     if pump == nil or string.isNilOrWhitespace(pump.filename) then
-        return false, pump ~= nil and pump.resolveError or MPTLocalization.text("pumpFilename")
+        return false, pump ~= nil and pump.resolveError or MPTLocalization.message("pumpFilename")
     end
 
     local propsNode = getChild(wrapper, "props")
     if not isValidNode(propsNode) then
-        return false, MPTLocalization.text("riceProps")
+        return false, MPTLocalization.message("riceProps")
     end
 
     local fieldCount = entry ~= nil and #(entry.riceFields or {}) or 1
@@ -55,7 +55,7 @@ function MPTRiceFieldPreview.ensurePumpPreview(wrapper, definition, entry)
     for fieldIndex = 1, fieldCount do
         local anchor = entry ~= nil and MPTRiceFieldPreview.getAnchor(entry, fieldIndex) or nil
         if entry ~= nil and anchor == nil then
-            return false, MPTLocalization.text("riceEdge", "index", fieldIndex)
+            return false, MPTLocalization.message("riceEdge", "index", fieldIndex)
         end
 
         local pumpNode = MPTRiceFieldPreview.getPumpPreview(wrapper, fieldIndex)
@@ -65,7 +65,7 @@ function MPTRiceFieldPreview.ensurePumpPreview(wrapper, definition, entry)
                 if isValidNode(loadedRoot) then
                     delete(loadedRoot)
                 end
-                return false, MPTLocalization.text("pumpI3d") .. tostring(pump.filename)
+                return false, MPTLocalization.message("pumpI3d", "path", pump.filename)
             end
 
             pumpNode = createTransformGroup(getPumpNodeName(fieldIndex))
@@ -111,11 +111,11 @@ end
 
 function MPTRiceFieldPreview.apply(toolkit, entry, wrapper)
     if entry == nil or not entry.isRiceField or not isValidNode(wrapper) then
-        return false, MPTLocalization.text("riceInvalid")
+        return false, MPTLocalization.message("riceInvalid")
     end
     local anchor = MPTRiceFieldPreview.getAnchor(entry, 1)
     if anchor == nil then
-        return false, MPTLocalization.text("riceFirst")
+        return false, MPTLocalization.message("riceFirst")
     end
 
     setWorldTranslation(wrapper, anchor.x, anchor.y, anchor.z)

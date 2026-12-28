@@ -111,8 +111,39 @@ if ($definitionFiles.Count -eq 0) {
 
 # Match calls in the masked code so comments and quoted examples cannot keep keys alive.
 # Read the literal argument at the same offset in the UTF-8 source.
+function Get-TranslationArguments {
+  param([string]$Code, [string]$Content, [int]$Start, [string]$Location)
+
+  # Strings and comments are masked in Code. Only top-level commas separate
+  # arguments, including when a value is another translation or a format call.
+  $depth = 0
+  $index = 0
+  $names = [System.Collections.Generic.List[string]]::new()
+  for ($i = $Start; $i -lt $Code.Length; $i++) {
+    $char = $Code[$i]
+    if ('([{'.Contains($char)) { $depth++; continue }
+    if (')]}'.Contains($char) -and $depth -gt 0) { $depth--; continue }
+    if ($depth -ne 0 -or ($char -ne ',' -and $char -ne ')')) { continue }
+    $argument = $Content.Substring($Start, $i - $Start).Trim()
+    if (!$argument) { throw "Empty translation argument at $Location" }
+    if ($index % 2 -eq 1) {
+      if ($argument -cnotmatch '^[\"'']([a-zA-Z_][a-zA-Z_0-9]*)[\"'']$') {
+        throw "Expected a literal parameter name at $Location"
+      }
+      $names.Add($Matches[1])
+    }
+    if ($char -eq ')') {
+      if ($index % 2 -ne 0) { throw "Missing translation argument value at $Location" }
+      return ($names | Sort-Object -CaseSensitive) -join ','
+    }
+    $index++
+    $Start = $i + 1
+  }
+  throw "Incomplete translation call at $Location"
+}
+
 function Test-ToolkitTranslations {
-  param([string]$Root, [string[]]$Keys)
+  param([string]$Root, $Calls)
   $formats = [System.Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
   foreach ($language in @('en', 'de')) {
     $path = Join-Path $Root "l10n/l10n_$language.xml"
@@ -123,26 +154,32 @@ function Test-ToolkitTranslations {
       $value = $element.GetAttribute('v')
       if ([string]::IsNullOrWhiteSpace($value) -or [string]::IsNullOrWhiteSpace($key)) { throw "Empty key or text '$key' in $path" }
       if (-not $seen.Add($key)) { throw "Duplicate key '$key' in $path" }
-      if ($Keys -cnotcontains $key) { throw "Unused key '$key' in $path" }
-      $pattern = '%\{[A-Za-z_][A-Za-z0-9_]*\}[sd]'
+      if (-not $Calls.ContainsKey($key)) { throw "Unused key '$key' in $path" }
+      $pattern = '%\{([A-Za-z_][A-Za-z0-9_]*)\}[sd]'
       $tokens = [regex]::Matches($value, $pattern)
       if (($value -creplace $pattern, '').Contains('%{') -or
           ($tokens.Count -gt 0 -and $element.GetAttribute('tag') -cne 'format')) {
         throw "Invalid placeholder or format tag for '$key' in $path"
       }
       $signature = ($tokens | ForEach-Object { $_.Value } | Sort-Object -CaseSensitive) -join ','
-      if ($language -eq 'en') { $formats.Add($key, $signature) }
+      if ($language -eq 'en') {
+        $formats.Add($key, $signature)
+        $names = ($tokens | ForEach-Object { $_.Groups[1].Value } | Sort-Object -CaseSensitive -Unique) -join ','
+        if ($Calls[$key] -cne $names) {
+          throw "Expected parameters '$names' for '$key', found '$($Calls[$key])' in Lua"
+        }
+      }
       elseif ($formats[$key] -cne $signature) { throw "Placeholder mismatch for '$key' in $path" }
     }
-    foreach ($key in $Keys) {
+    foreach ($key in $Calls.Keys) {
       if (-not $seen.Contains($key)) { throw "Missing key '$key' in $path" }
     }
   }
   Write-Host "Toolkit translations verified: $($formats.Count) keys in English and German."
 }
 
-$translationKeys = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-$lookupPattern = [regex]'(?<!function )\bMPTLocalization\.text\s*\('
+$translationCalls = [System.Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
+$lookupPattern = [regex]'(?<!function )\bMPTLocalization\.(?:text|message)\s*\('
 $literalPattern = [regex]'\G\s*["''](?<key>[A-Za-z_][A-Za-z0-9_]*)["'']\s*[,)]'
 
 $definitionPattern = [regex]'(?m)^[ \t]*function\s+(?<owner>[A-Za-z_][A-Za-z0-9_]*)(?<separator>[\.:])(?<name>[A-Za-z_][A-Za-z0-9_]*)\s*\('
@@ -154,7 +191,13 @@ $definitions = foreach ($file in $definitionFiles) {
   foreach ($call in $lookupPattern.Matches($code)) {
     $literal = $literalPattern.Match($content, $call.Index + $call.Length)
     if (-not $literal.Success) { throw "Expected literal translation key in $($file.Name) at offset $($call.Index)" }
-    [void]$translationKeys.Add($literal.Groups['key'].Value)
+    $key = $literal.Groups['key'].Value
+    $location = "$($file.Name) at offset $($call.Index)"
+    $arguments = Get-TranslationArguments -Code $code -Content $content -Start ($call.Index + $call.Length) -Location $location
+    if ($translationCalls.ContainsKey($key) -and $translationCalls[$key] -cne $arguments) {
+      throw "Inconsistent parameters for '$key' at $location"
+    }
+    $translationCalls[$key] = $arguments
   }
   foreach ($match in $definitionPattern.Matches($code)) {
     $line = 1 + ([regex]::Matches($code.Substring(0, $match.Index), "`n")).Count
@@ -187,7 +230,7 @@ $definitions = foreach ($file in $definitionFiles) {
   }
 }
 
-Test-ToolkitTranslations -Root $resolvedToolkitPath -Keys @($translationKeys)
+Test-ToolkitTranslations -Root $resolvedToolkitPath -Calls $translationCalls
 
 $duplicateDefinitions = @($definitions | Group-Object Symbol | Where-Object Count -GT 1)
 if ($duplicateDefinitions.Count -gt 0) {

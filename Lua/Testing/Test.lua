@@ -45,6 +45,15 @@ local function assertEqual(actual, expected, message)
     end
 end
 
+local function hasMessage(value, code)
+    if type(value) ~= "table" or value.params == nil then return false end
+    if value.code == code then return true end
+    for i = 2, value.count, 2 do
+        if hasMessage(value.params[i], code) then return true end
+    end
+    return false
+end
+
 local function skip(message)
     return "skip", message
 end
@@ -109,7 +118,7 @@ function MPTTest:testLegacyPendingSaveHookRemoved(toolkit)
 end
 
 function MPTTest:testUIErrorReporting(toolkit)
-    local suffix = toolkit.detailMapChanged and MPTLocalization.text("saveMapHint") or ""
+    local suffix = toolkit.detailMapChanged and MPTLocalization.text("saveMapHint", "status", "") or ""
     local originalUI = toolkit.ui
     local originalStatus = toolkit.lastUIStatus
     local originalErrorPrinter = toolkit.uiErrorPrinter
@@ -374,7 +383,7 @@ function MPTTest:testSyntheticCacheClassification()
         local identityConvertible, identityConversionError = MPTPlaceableCreator.canConvertEntry(result.placeablesCache[12])
         assertTrue(not identityConvertible, "Generated identity collision remained convertible after cache reload")
         assertTrue(
-            tostring(identityConversionError):find(MPTLocalization.languageCode == "de" and "Hash" or "identity", 1, true) ~= nil,
+            hasMessage(identityConversionError, "hashSelected"),
             "Generated identity collision did not report its conversion blocker"
         )
         local riceFieldEntry = result.placeablesCache[8]
@@ -1064,12 +1073,21 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         assertTrue(repeatOk and repeated and not repeatChanged, "Unchanged selected sync failed: " .. tostring(repeatError or repeated))
         assertEqual(writes, 0, "Unchanged selected sync rewrote XML")
 
+        local absent = {key = "placeables.placeable(999)", uniqueId = "missing-fixture-id"}
+        local added, missingKey = MPTXmlTransaction.addMissingUniqueIds(context, filename, {absent})
+        assertTrue(not added and hasMessage(missingKey, "xmlGone"), "Missing XML key lost its diagnostic")
+        local updated, missingId = MPTXmlTransaction.saveChanges(context, filename, {{
+            entry = absent, requireUniqueId = true
+        }})
+        assertTrue(not updated and hasMessage(missingId, "idEntryMissing"), "Missing uniqueId lost its diagnostic")
+        assertTrue(tostring(missingId):find(absent.uniqueId, 1, true) ~= nil, "Missing ID omitted from message")
+
         local externalXml = XMLFile.load("mptPhase5ExternalEdit", filename)
         externalXml:setString(currentEntry.key .. "#position", "30 40 50")
         externalXml:save()
         externalXml:delete()
         local conflictSaved, conflictError = context:updateSelectedModPlaceableInXml({suppressUIRefresh = true})
-        assertTrue(not conflictSaved and tostring(conflictError):find(MPTLocalization.languageCode == "de" and "Position extern geändert" or "position changed externally", 1, true) ~= nil,
+        assertTrue(not conflictSaved and hasMessage(conflictError, "externalPosition"),
             "Selected sync did not detect an external XML edit")
         local conflictXml = XMLFile.load("mptPhase5ConflictResult", filename)
         assertEqual(conflictXml:getString(currentEntry.key .. "#position"), "30 40 50", "Selected sync overwrote an external XML edit")
@@ -1077,7 +1095,7 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         conflictXml:save()
         conflictXml:delete()
         local duplicateSaved, duplicateError = context:updateSelectedModPlaceableInXml({suppressUIRefresh = true})
-        assertTrue(not duplicateSaved and tostring(duplicateError):find(MPTLocalization.text("idAmbiguous"), 1, true) ~= nil,
+        assertTrue(not duplicateSaved and hasMessage(duplicateError, "idAmbiguous"),
             "Selected sync accepted a second occurrence of the cached unique ID")
     end)
     clearSelection()
@@ -1553,7 +1571,7 @@ function MPTTest:testGeometryRootMetadata(toolkitClass)
             local intact = external:getString(key .. "#name") == "External edit"
                 and not external:hasProperty(key .. "#canBeDeletedOverwrite")
             external:delete()
-            assertTrue(not saved and tostring(reason):find(MPTLocalization.languageCode == "de" and "extern geändert" or "changed externally", 1, true), tostring(reason))
+            assertTrue(not saved and hasMessage(reason, "externalMetadata"), tostring(reason))
             assertTrue(intact and t.detailDrafts[entry.uniqueId] == conflict, "Conflict lost edit or draft")
             assertEqual(backups(), beforeConflict, "Conflict created a backup")
             rename("Protected")
@@ -1895,7 +1913,7 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         entry.fenceControlPoints[3].position = "5.250 0.000 0.000"
         local gateWidthSaved, gateWidthError = toolkit:saveFencePointsToXml(entry, false)
         assertTrue(not gateWidthSaved, "Fence-point save accepted a changed gate width")
-        assertTrue(tostring(gateWidthError):find(MPTLocalization.languageCode == "de" and "breite" or "width", 1, true) ~= nil, "Gate-width diagnostic is missing")
+        assertTrue(hasMessage(gateWidthError, "keepGateWidth"), "Gate-width diagnostic is missing")
         entry.fenceControlPoints[3].position = "5.000 0.000 0.000"
 
         entry.fenceOpenedSeriesBreaks = {["temporary-opening"] = true}
@@ -2007,7 +2025,7 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         entry.fenceControlPoints[2].position = "2.900 0.000 0.000"
         local conflictSaved, conflictError = toolkit:saveFencePointsToXml(entry, false)
         assertTrue(not conflictSaved, "Fence-point save ignored externally changed coordinates")
-        assertTrue(tostring(conflictError):find(MPTLocalization.languageCode == "de" and "extern geändert" or "changed externally", 1, true) ~= nil, "Fence-point conflict diagnostic is missing")
+        assertTrue(hasMessage(conflictError, "externalPoint"), "Fence-point conflict diagnostic is missing")
     end)
 
     toolkit.settings.placeablesConfigFilename = originalFilename
@@ -2298,7 +2316,7 @@ function MPTTest:testFencePlaceableMerging(toolkit)
                 return backup
             end
         })
-        assertTrue(not conflictSaved and tostring(conflictError):find(MPTLocalization.text("beforeMergeChanged"), 1, true) ~= nil,
+        assertTrue(not conflictSaved and hasMessage(conflictError, "beforeMergeChanged"),
             "Merge did not detect an external change to an unrelated entry")
         local saved, transaction = saveMerge(toolkit)
         assertTrue(saved, "Fence-placeable XML merge failed: " .. tostring(transaction))
@@ -2908,7 +2926,7 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
         removeXMLProperty(conflictXml, "placeables#externalEdit")
         saveXMLFile(conflictXml)
         MPTXmlTransaction.closeXml(conflictXml)
-        assertTrue(not conflictOk and tostring(conflictError):find(MPTLocalization.text("beforeEditChanged"), 1, true) ~= nil,
+        assertTrue(not conflictOk and hasMessage(conflictError, "beforeEditChanged"),
             "Fence edit did not detect the external XML change")
         assertEqual(marker, "keep", "Fence edit rolled back over the external change")
         local inserted, insertResult = MPTFenceSegmentEditor.execute(toolkit, insertPlan)
@@ -3259,7 +3277,7 @@ function MPTTest:testFenceSegmentJointEditing(toolkit)
             filename, elementEntry, false, {1}, "section"
         )
         assertTrue(lastSeriesPlan == nil, "The last fence section was not protected")
-        assertTrue(string.find(tostring(lastSeriesError), MPTLocalization.text("lastSection"), 1, true) ~= nil,
+        assertTrue(hasMessage(lastSeriesError, "lastSection"),
             "Last fence-section protection returned the wrong error")
         local addSeriesPlan, addSeriesError = MPTFenceSegmentEditor.analyzeAddSeries(
             filename, elementEntry, "panel", "30.000 0.000 10.000", "32.000 0.000 10.000"
@@ -4437,7 +4455,7 @@ function MPTTest:testAtomicXmlTransaction(toolkit)
             end
         })
         assertTrue(not rollbackOk, "Failed transaction did not report its verification error")
-        assertTrue(tostring(rollbackError):find(MPTLocalization.languageCode == "de" and "wiederhergestellt" or "restored", 1, true) ~= nil, "Failed transaction did not report rollback")
+        assertTrue(hasMessage(rollbackError, "originalRestored"), "Failed transaction did not report rollback")
         verify = XMLFile.load("mptAtomicRollbackResult", filename)
         assertEqual(verify:getString("placeables.placeable(0)#position"), "1.000 2.000 3.000", "Rollback did not restore the atomic transaction result")
         verify:delete()
@@ -4543,7 +4561,7 @@ function MPTTest:testPlaceableConversionTransaction(toolkit)
         )
         assertTrue(not collisionConverted, "Conversion accepted a duplicate generated uniqueId identity")
         assertTrue(
-            tostring(collisionError):find(MPTLocalization.text("convertedExists"), 1, true) ~= nil,
+            hasMessage(collisionError, "convertedExists"),
             "Conversion identity collision did not report its cause"
         )
     end)
@@ -5204,7 +5222,7 @@ function MPTTest:testPathResolutionStrategies()
         local missing, candidates, diagnostic = MPTPathResolver.resolveFile("missing.xml", context)
         assertTrue(missing == nil, "Missing file unexpectedly resolved")
         assertTrue(#candidates > 0, "Missing file returned no candidates")
-        assertTrue(not string.isNilOrWhitespace(diagnostic) and diagnostic:find(MPTLocalization.languageCode == "de" and "Geprüft:" or "Checked:", 1, true) ~= nil, "Missing file diagnostic is incomplete")
+        assertTrue(hasMessage(diagnostic, "pathNotFound"), "Missing file diagnostic is incomplete")
     end)
 
     if originalModDirectory == nil then
@@ -5303,7 +5321,7 @@ function MPTTest:testParentPlaceableResolution()
 
         local cycleDefinition, cycleError = MPTPathResolver.resolvePlaceableDefinition(cycleAFilename, context)
         assertTrue(cycleDefinition == nil, "Parent cycle unexpectedly resolved")
-        assertTrue(not string.isNilOrWhitespace(cycleError) and cycleError:find(MPTLocalization.languageCode == "de" and "Zyklischer Objektverweis" or "cycle detected", 1, true) ~= nil, "Parent cycle diagnostic is missing")
+        assertTrue(hasMessage(cycleError, "parentCycle"), "Parent cycle diagnostic is missing")
 
         deleteRoot = createTransformGroup("MPT_DeletedNodesRoot")
         local childNode = createTransformGroup("MPT_NodeToDelete")
@@ -6211,7 +6229,7 @@ function MPTTest:testRestrictionRecoveryGuidance()
         ""
     )
     assertTrue(
-        tostring(missingFolderError):find(MPTLocalization.text("modsNotSet"), 1, true) ~= nil,
+        hasMessage(missingFolderError, "modsNotSet"),
         "Missing extracted-mod folder restriction did not name its recovery path"
     )
 
@@ -6220,7 +6238,7 @@ function MPTTest:testRestrictionRecoveryGuidance()
         "D:/MPTMods"
     )
     assertTrue(
-        tostring(outsideFolderError):find(MPTLocalization.languageCode == "de" and "Wähle eine XML unter" or "select an XML below", 1, true) ~= nil,
+        hasMessage(outsideFolderError, "outsideMods"),
         "Outside-folder restriction did not name the valid source location"
     )
 
@@ -6231,14 +6249,14 @@ function MPTTest:testRestrictionRecoveryGuidance()
     })
     assertTrue(not duplicateConvertible, "Duplicate uniqueId remained convertible")
     assertTrue(
-        tostring(duplicateError):find(MPTLocalization.languageCode == "de" and "Daten prüfen" or "Validate Data", 1, true) ~= nil
-            and tostring(duplicateError):find(MPTLocalization.languageCode == "de" and "Lade die XML neu" or "reload XML data", 1, true) ~= nil,
+        hasMessage(duplicateError, "duplicateSelected"),
+
         "Duplicate uniqueId restriction did not name validation and reload"
     )
 
     local _, gateContextError = MPTFenceGateEditor.analyze(nil, nil, false, nil, nil)
     assertTrue(
-        tostring(gateContextError):find(MPTLocalization.languageCode == "de" and "Lade die XML neu" or "reload XML data", 1, true) ~= nil,
+        hasMessage(gateContextError, "gateContext"),
         "Gate insertion context restriction did not name reload"
     )
 
@@ -6250,7 +6268,7 @@ function MPTTest:testRestrictionRecoveryGuidance()
         gateSegmentIndex = 1
     })
     assertTrue(
-        tostring(gateOpenError):find(MPTLocalization.text("gateJoint"), 1, true) ~= nil,
+        hasMessage(gateOpenError, "gateJoint"),
         "Gate-joint opening restriction did not name the supported selection"
     )
 
@@ -6263,7 +6281,7 @@ function MPTTest:testRestrictionRecoveryGuidance()
     }
     local _, boundaryError = MPTFencePreview.findSeriesJoinCandidate({boundary}, boundary)
     assertTrue(
-        tostring(boundaryError):find(MPTLocalization.languageCode == "de" and "Verschiebe den gewählten Randpunkt" or "move the selected boundary", 1, true) ~= nil,
+        hasMessage(boundaryError, "noMatch"),
         "Fence-boundary restriction did not name the corrective movement"
     )
 
@@ -6272,7 +6290,7 @@ function MPTTest:testRestrictionRecoveryGuidance()
         "D:/MPT/map/placeables.xml"
     )
     assertTrue(
-        tostring(sameFileError):find(MPTLocalization.languageCode == "de" and "placeables.xml des Spielstands" or "savegame's placeables.xml", 1, true) ~= nil,
+        hasMessage(sameFileError, "sameSource"),
         "Savegame source restriction did not name the correct source file"
     )
 end
@@ -6360,8 +6378,8 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
         local _, unavailable = MPTXmlTransaction.updateDependencies({})
         local _, empty = MPTXmlTransaction.updateDependencies({CheckDependencies = function() end})
         local _, failure = MPTXmlTransaction.updateDependencies({CheckDependencies = function() error("test failure") end})
-        assertEqual(unavailable, MPTLocalization.text("noDependencyUpdate"), "Missing dependency callback was not reported")
-        assertEqual(empty, MPTLocalization.text("noDependencyResult"), "Empty dependency result was not reported")
+        assertTrue(hasMessage(unavailable, "noDependencyUpdate"), "Missing dependency callback was not reported")
+        assertTrue(hasMessage(empty, "noDependencyResult"), "Empty dependency result was not reported")
         assertTrue(failure:find("test failure", 1, true) ~= nil, "Dependency error was lost after XML commit")
     end
     local originalCheckDependencies = toolkit.CheckDependencies
@@ -6489,7 +6507,7 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
         local duplicatePlan, duplicateError = MPTSavegameImporter.analyze(sourceFilename, targetFilename)
         assertTrue(duplicatePlan == nil, "Savegame import accepted a duplicate generated uniqueId identity")
         assertTrue(
-            tostring(duplicateError):find(MPTLocalization.languageCode == "de" and "Hash" or "identity", 1, true) ~= nil,
+            hasMessage(duplicateError, "savegameHash"),
             "Duplicate savegame identity did not report its cause"
         )
     end)
@@ -6613,16 +6631,16 @@ function MPTTest:testPreplacedParentValidation()
         assertTrue(valid, "A normal Scenegraph parent was rejected: " .. tostring(validationError))
 
         valid, validationError = MPTPlaceableCreator.validatePreplacedParent(temporaryRoot)
-        assertTrue(not valid and validationError:find(MPTLocalization.languageCode == "de" and "temporären" or "temporary", 1, true) ~= nil, "The temporary root was accepted as a preplaced parent")
+        assertTrue(not valid and hasMessage(validationError, "temporaryParent"), "The temporary root was accepted as a preplaced parent")
 
         valid, validationError = MPTPlaceableCreator.validatePreplacedParent(temporaryChild)
-        assertTrue(not valid and validationError:find(MPTLocalization.languageCode == "de" and "temporären" or "temporary", 1, true) ~= nil, "A child inside the temporary tree was accepted as a preplaced parent")
+        assertTrue(not valid and hasMessage(validationError, "temporaryParent"), "A child inside the temporary tree was accepted as a preplaced parent")
 
         valid, validationError = MPTPlaceableCreator.validatePreplacedParent(preplacedRoot)
-        assertTrue(not valid and validationError:find(MPTLocalization.languageCode == "de" and "vorplatzierten" or "preplaced", 1, true) ~= nil, "A preplaced node was accepted as a preplaced parent")
+        assertTrue(not valid and hasMessage(validationError, "placedParent"), "A preplaced node was accepted as a preplaced parent")
 
         valid, validationError = MPTPlaceableCreator.validatePreplacedParent(preplacedChild)
-        assertTrue(not valid and validationError:find(MPTLocalization.languageCode == "de" and "vorplatzierten" or "preplaced", 1, true) ~= nil, "A child inside a preplaced node was accepted as a preplaced parent")
+        assertTrue(not valid and hasMessage(validationError, "placedParent"), "A child inside a preplaced node was accepted as a preplaced parent")
 
         local resolvedParent, wasResolved = MPTPlaceableCreator.resolveSelectedPreplacedParent(safeParent)
         assertTrue(not wasResolved and resolvedParent == safeParent, "A normal parent selection was changed")
@@ -7391,13 +7409,13 @@ function MPTTest:testFenceControlPointModelContinuation(toolkitClass)
     local scaleReset, scaleWarning = MPTFencePreview.sanitizeWrapperTransform(wrapper, false)
     local resetFenceSx, resetFenceSy, resetFenceSz = getScale(wrapper)
     local scaledFenceX, scaledFenceY, scaledFenceZ = getTranslation(wrapper)
-    assertTrue(scaleReset and tostring(scaleWarning):find(MPTLocalization.languageCode == "de" and "Skalierung" or "scale", 1, true) ~= nil, "Unsupported fence scale was not reset")
+    assertTrue(scaleReset and hasMessage(scaleWarning, "fenceScale"), "Unsupported fence scale was not reset")
     assertEqual(M79Utils.fmtPos(resetFenceSx, resetFenceSy, resetFenceSz), "1.000 1.000 1.000", "Fence scale reset restored the wrong scale")
     assertEqual(M79Utils.fmtPos(scaledFenceX, scaledFenceY, scaledFenceZ), "30.000 2.000 27.000", "Fence scale reset removed a valid translation")
     setTranslation(wrapper, 25, 1, 28)
     local invalidChainMove, invalidChainError = prepareAndReadFenceMove(wrapper, false, false)
     local invalidResetX, invalidResetY, invalidResetZ = getTranslation(wrapper)
-    assertTrue(invalidChainMove == nil and tostring(invalidChainError):find(MPTLocalization.text("invalidChain"), 1, true) ~= nil, "Invalid fence chain accepted a complete movement")
+    assertTrue(invalidChainMove == nil and hasMessage(invalidChainError, "invalidChain"), "Invalid fence chain accepted a complete movement")
     assertEqual(M79Utils.fmtPos(invalidResetX, invalidResetY, invalidResetZ), "20.000 0.000 30.000", "Blocked complete fence movement was not restored")
     local stallWrapper = createTransformGroup("MPT_StallFenceMoveTest")
     setTranslation(stallWrapper, 20, 0, 30)
@@ -7469,7 +7487,7 @@ function MPTTest:testFenceControlPointModelContinuation(toolkitClass)
     assertTrue(math.abs(rotatedMove.rotationY - 0.1) < 0.001, "Whole-fence rotation offset differs")
     setRotation(wrapper, 0.1, anchor.rotationY, 0)
     local tiltReset, tiltWarning = MPTFencePreview.sanitizeWrapperTransform(wrapper, false)
-    assertTrue(tiltReset and tostring(tiltWarning):find(MPTLocalization.languageCode == "de" and "X/Z-Drehung" or "X/Z rotation", 1, true) ~= nil, "Unsupported whole-fence tilt was not reset")
+    assertTrue(tiltReset and hasMessage(tiltWarning, "fenceTilt"), "Unsupported whole-fence tilt was not reset")
     local tiltedMove, tiltedMoveError = prepareAndReadFenceMove(wrapper, false, true)
     local resetTiltX, _, resetTiltZ = getRotation(wrapper)
     assertTrue(tiltedMove == nil and tiltedMoveError == nil and math.abs(resetTiltX) < 0.001 and math.abs(resetTiltZ) < 0.001, "Reset whole-fence tilt still reported a movement")
@@ -7521,7 +7539,7 @@ function MPTTest:testFenceControlPointModelContinuation(toolkitClass)
     end
     wholeFenceEntry.fenceSegmentChainValid = false
     local rejectedStage, rejectedStageError = MPTFencePreview.stageFenceFromScene(wholeFenceEntry, sceneWrapper, false, true)
-    assertTrue(rejectedStage == nil and tostring(rejectedStageError):find(MPTLocalization.text("invalidChain"), 1, true) ~= nil, "Invalid normal-fence coordinates were translated")
+    assertTrue(rejectedStage == nil and hasMessage(rejectedStageError, "invalidChain"), "Invalid normal-fence coordinates were translated")
 
     local stallRoot = createTransformGroup("MPT scoped stall root")
     link(sceneWrapper, stallRoot)
@@ -8461,7 +8479,7 @@ function MPTTest:testFenceVariantValidation(toolkitClass)
 
             local error = changes.fenceTransformErrors[1]
             assertEqual(error.auxiliary, auxiliary, "Invalid movement was reported on the wrong fence variant")
-            assertTrue(error.message:find(MPTLocalization.text("invalidChain"), 1, true) ~= nil,
+            assertTrue(hasMessage(error.message, "invalidChain"),
                 "Invalid fence movement did not explain the coordinate error")
             assertEqual(getTranslation(root), 0, "A rejected movement displaced the fence root locally")
             if auxiliary then
@@ -8843,6 +8861,15 @@ function MPTTest:start()
     self.failed = 0
     self.skipped = 0
 
+    self:run("Localized diagnostics preserve codes, nested causes and literal values", function()
+        local cause = MPTLocalization.message("idAmbiguous", "id", "A%20&B")
+        local failure = MPTLocalization.message("writeFailed", "reason", cause)
+        assertTrue(hasMessage(failure, "idAmbiguous"), "Lost nested failure")
+        assertEqual(failure.params[2], cause, "A cause was formatted before display")
+        assertTrue(tostring(failure):find("A%20&B", 1, true) ~= nil, "Literal ID changed")
+        local ok, caught = pcall(function() error(failure) end)
+        assertTrue(not ok and caught == failure, "Protected call lost the original diagnostic")
+    end)
     self:run("T01 empty preplaced append performs no XML I/O", function()
         self:testAppendPreplacedWithoutEntries(toolkit)
     end)

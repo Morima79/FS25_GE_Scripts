@@ -89,29 +89,29 @@ local function analyzeOpen(sourceFilename, targetFilename, sourceId, targetId, p
     if target == nil then return nil, targetError end
 
     if #source.missingUniqueIds > 0 then
-        return nil, MPTLocalization.text("savegameMissing", "count", #source.missingUniqueIds)
+        return nil, MPTLocalization.message("savegameMissing", "count", #source.missingUniqueIds)
     end
     local sourceDuplicates = countKeys(source.duplicateUniqueIds)
     if sourceDuplicates > 0 then
-        return nil, MPTLocalization.text("savegameDuplicate", "count", sourceDuplicates)
+        return nil, MPTLocalization.message("savegameDuplicate", "count", sourceDuplicates)
     end
     if #target.missingUniqueIds > 0 then
-        return nil, MPTLocalization.text("mapIdsMissing", "count", #target.missingUniqueIds)
+        return nil, MPTLocalization.message("mapIdsMissing", "count", #target.missingUniqueIds)
     end
     local targetDuplicates = countKeys(target.duplicateUniqueIds)
     if targetDuplicates > 0 then
-        return nil, MPTLocalization.text("mapDuplicate", "count", targetDuplicates)
+        return nil, MPTLocalization.message("mapDuplicate", "count", targetDuplicates)
     end
 
     local _, sourceDuplicateIdentities = indexEntriesByUniqueIdIdentity(source.entries)
     local sourceIdentityDuplicateCount = countKeys(sourceDuplicateIdentities)
     if sourceIdentityDuplicateCount > 0 then
-        return nil, MPTLocalization.text("savegameHash", "count", sourceIdentityDuplicateCount)
+        return nil, MPTLocalization.message("savegameHash", "count", sourceIdentityDuplicateCount)
     end
     local targetEntriesByIdentity, targetDuplicateIdentities = indexEntriesByUniqueIdIdentity(target.entries)
     local targetIdentityDuplicateCount = countKeys(targetDuplicateIdentities)
     if targetIdentityDuplicateCount > 0 then
-        return nil, MPTLocalization.text("mapHash", "count", targetIdentityDuplicateCount)
+        return nil, MPTLocalization.message("mapHash", "count", targetIdentityDuplicateCount)
     end
 
     local missingEntries = {}
@@ -171,7 +171,7 @@ end
 
 local function inspectImport(sourceFilename, targetFilename, expected, preview)
     if normalizedFilename(sourceFilename) == normalizedFilename(targetFilename) then
-        return nil, MPTLocalization.text("sameSource")
+        return nil, MPTLocalization.message("sameSource")
     end
 
     local sourceId, sourceError = MPTXmlTransaction.openPlaceablesXml(sourceFilename, "mptAnalyzeSavegamePlaceables")
@@ -188,8 +188,8 @@ local function inspectImport(sourceFilename, targetFilename, expected, preview)
     end
     MPTXmlTransaction.closeXml(sourceId)
     MPTXmlTransaction.closeXml(targetId)
-    if not ok then return nil, tostring(plan) end
-    if expected ~= nil then return nil, err or MPTLocalization.text("importBackup") end
+    if not ok then return nil, plan end
+    if expected ~= nil then return nil, err or MPTLocalization.message("importBackup") end
     return plan, err
 end
 
@@ -199,13 +199,13 @@ end
 
 function MPTSavegameImporter.execute(toolkit, plan)
     if toolkit == nil or plan == nil then
-        return false, MPTLocalization.text("importPlan")
+        return false, MPTLocalization.message("importPlan")
     end
 
     local currentPlan, analyzeError = inspectImport(plan.sourceFilename, plan.targetFilename)
     if currentPlan == nil then return false, analyzeError end
     if not plansMatch(plan, currentPlan) then
-        return false, MPTLocalization.text("importChanged")
+        return false, MPTLocalization.message("importChanged")
     end
     if plan.missingCount == 0 then
         return true, {imported = 0, existing = plan.existingCount, backupFilename = nil}
@@ -213,7 +213,6 @@ function MPTSavegameImporter.execute(toolkit, plan)
 
     local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
         filename = plan.targetFilename,
-        backupErrorPrefix = MPTLocalization.text("backupMap"),
         revalidate = function()
             local files, err = inspectImport(plan.sourceFilename, plan.targetFilename, plan)
             if files == nil then return false, err end
@@ -233,29 +232,28 @@ function MPTSavegameImporter.execute(toolkit, plan)
                     )
                 end
                 local saveResult = saveXMLFile(targetId)
-                if saveResult == false then error(MPTLocalization.text("saveMapXml")) end
+                if saveResult == false then error(MPTLocalization.message("saveMapXml")) end
             end)
             MPTXmlTransaction.closeXml(sourceId)
             MPTXmlTransaction.closeXml(targetId)
             if not ok then return false, writeError end
             return true, plan.missingCount
         end,
-        writeErrorPrefix = MPTLocalization.text("importError"),
         verify = function()
             local finalState, finalError = MPTXmlTransaction.readPlaceablesState(plan.targetFilename, "mptVerifySavegameImport")
             if finalState == nil then return false, finalError end
             if #finalState.entries ~= plan.targetCount + plan.missingCount then
-                return false, MPTLocalization.text("importCount")
+                return false, MPTLocalization.message("importCount")
             end
             for index, entry in ipairs(plan.targetEntries) do
                 if finalState.entries[index] == nil or finalState.entries[index].snapshot ~= entry.snapshot then
-                    return false, MPTLocalization.text("importOther", "index", index - 1)
+                    return false, MPTLocalization.message("importOther", "index", index - 1)
                 end
             end
             for offset, entry in ipairs(plan.missingEntries) do
                 local finalEntry = finalState.entries[plan.targetCount + offset]
                 if finalEntry == nil or finalEntry.snapshot ~= entry.importedSnapshot then
-                    return false, MPTLocalization.text("verifyImport", "id", tostring(entry.uniqueId))
+                    return false, MPTLocalization.message("verifyImport", "id", tostring(entry.uniqueId))
                 end
             end
             return true, finalState

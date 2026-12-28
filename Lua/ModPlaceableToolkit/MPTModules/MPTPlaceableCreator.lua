@@ -77,22 +77,22 @@ end
 
 function MPTPlaceableCreator.classifyModXmlPath(filename, modExtractFolder)
     if isBlank(filename) or isBlank(modExtractFolder) then
-        return nil, MPTLocalization.text("modsNotSet")
+        return nil, MPTLocalization.message("modsNotSet")
     end
 
     local normalizedFilename = M79Utils.normalizeSlashes(filename)
     local normalizedRoot = M79Utils.ensureTrailingSlash(modExtractFolder)
     if not startsWithPath(normalizedFilename, normalizedRoot) then
-        return nil, MPTLocalization.text("outsideMods")
+        return nil, MPTLocalization.message("outsideMods")
     end
 
     local relativeFilename = string.sub(normalizedFilename, #normalizedRoot + 1)
     local modName, modRelativeFilename = relativeFilename:match("^([^/]+)/(.+)$")
     if isBlank(modName) or isBlank(modRelativeFilename) then
-        return nil, MPTLocalization.text("modSubfolder")
+        return nil, MPTLocalization.message("modSubfolder")
     end
     if string.lower(string.sub(modRelativeFilename, -4)) ~= ".xml" then
-        return nil, MPTLocalization.text("notXml")
+        return nil, MPTLocalization.message("notXml")
     end
 
     return {
@@ -116,47 +116,47 @@ function MPTPlaceableCreator.convertPreplacedPath(toolkit, filename)
         return "$" .. string.sub(normalizedFilename, #gameBasePath + 1), "basegame"
     end
 
-    return nil, nil, MPTLocalization.text("pickXml")
+    return nil, nil, MPTLocalization.message("pickXml")
 end
 
 function MPTPlaceableCreator.canConvertEntry(entry)
     if entry == nil then
-        return false, MPTLocalization.text("pickTemporary")
+        return false, MPTLocalization.message("pickTemporary")
     end
     if entry.isPreplaced then
-        return false, MPTLocalization.text("alreadyPlaced")
+        return false, MPTLocalization.message("alreadyPlaced")
     end
     if entry.status ~= nil and entry.status.duplicateUniqueId then
-        return false, MPTLocalization.text("duplicateSelected")
+        return false, MPTLocalization.message("duplicateSelected")
     end
     if entry.status ~= nil and entry.status.duplicateUniqueIdIdentity then
-        return false, MPTLocalization.text("hashSelected")
+        return false, MPTLocalization.message("hashSelected")
     end
     if entry.sourceType ~= "basegame" and entry.sourceType ~= "map" then
-        return false, MPTLocalization.text("conversionSource")
+        return false, MPTLocalization.message("conversionSource")
     end
     if entry.isFence or entry.isRiceField then
-        return false, MPTLocalization.text("conversionGeometry")
+        return false, MPTLocalization.message("conversionGeometry")
     end
     if isBlank(entry.filename) then
-        return false, MPTLocalization.text("conversionFilename")
+        return false, MPTLocalization.message("conversionFilename")
     end
     return true, nil
 end
 
 function MPTPlaceableCreator.validatePreplacedParent(parentNode)
     if parentNode == nil or parentNode == 0 or not entityExists(parentNode) then
-        return false, MPTLocalization.text("invalidParent")
+        return false, MPTLocalization.message("invalidParent")
     end
 
     local currentNode = parentNode
     local rootNode = getRootNode()
     while currentNode ~= nil and currentNode ~= 0 and entityExists(currentNode) do
         if M79Utils.toBool(getUserAttribute(currentNode, "mptTemporary")) then
-            return false, MPTLocalization.text("temporaryParent")
+            return false, MPTLocalization.message("temporaryParent")
         end
         if getUserAttribute(currentNode, "onCreate") == "Placeable.onCreate" then
-            return false, MPTLocalization.text("placedParent")
+            return false, MPTLocalization.message("placedParent")
         end
         if currentNode == rootNode then
             break
@@ -236,7 +236,7 @@ local function getConversionTransform(toolkit, entry)
     local x, y, z = M79Utils.parseVec3(entry.position)
     local rx, ry, rz = M79Utils.parseVec3(entry.rotation)
     if x == nil or rx == nil then
-        return nil, nil, MPTLocalization.text("invalidTransform")
+        return nil, nil, MPTLocalization.message("invalidTransform")
     end
     return {x, y, z}, {math.rad(rx), math.rad(ry), math.rad(rz)}, nil
 end
@@ -320,10 +320,10 @@ local function createConvertedPreplacedNode(toolkit, entry, uniqueId, position, 
 
     local i3d, failedReason = createI3DReference(definition.i3dFilename, true)
     if i3d == nil or failedReason ~= LoadI3DFailedReason.NONE then
-        return nil, nil, false, MPTLocalization.text("objectI3d") .. tostring(definition.i3dFilename)
+        return nil, nil, false, MPTLocalization.message("objectI3d", "path", definition.i3dFilename)
     end
     for _, warning in ipairs(MPTPathResolver.applyDeletedNodes(i3d, definition.deletedNodes, definition.i3dMappings)) do
-        printWarning("[MPT] " .. warning)
+        printWarning("[MPT] " .. tostring(warning))
     end
 
     local parentNode, parentWasCreated, parentError = getOrCreateConvertedParent()
@@ -401,7 +401,7 @@ function MPTPlaceableCreator.convertSelectedPlaceable(toolkit, entry)
     if hasPreplacedIdentityCollision(getRootNode(), rootNode, comparisonKey) then
         delete(rootNode)
         deleteEmptyConvertedParent(parentNode, parentWasCreated)
-        return false, MPTLocalization.text("convertedId") .. tostring(uniqueId)
+        return false, MPTLocalization.message("convertedId", "id", uniqueId)
     end
 
     local converted, transaction = MPTXmlTransaction.convertToPreplaced(
@@ -430,8 +430,8 @@ function MPTPlaceableCreator.convertSelectedPlaceable(toolkit, entry)
             entry
         )
         return false, restored
-            and (MPTLocalization.text("deletePreviewRestored") .. tostring(previewDeleteResult))
-            or MPTLocalization.text("deletePreviewRollback", "error", tostring(previewDeleteResult), "rollback", tostring(restoreError))
+            and (MPTLocalization.message("deletePreviewRestored", "reason", previewDeleteResult))
+            or MPTLocalization.message("deletePreviewRollback", "error", previewDeleteResult, "rollback", restoreError)
     end
 
     local cacheOk = toolkit:loadPlaceablesCache({suppressUIRefresh = true})
@@ -446,8 +446,8 @@ function MPTPlaceableCreator.convertSelectedPlaceable(toolkit, entry)
             entry
         )
         return false, restored
-            and MPTLocalization.text("conversionRestored")
-            or MPTLocalization.text("conversionRollback") .. tostring(restoreError)
+            and MPTLocalization.message("conversionRestored")
+            or MPTLocalization.message("conversionRollback", "reason", restoreError)
     end
     local husbandryFenceSummary = nil
     if convertedEntry.hasHusbandryFence then
@@ -527,7 +527,7 @@ local function revalidateAppendState(filename, beforeState)
     local ok, currentState = readAppendState(filename)
     if not ok then return false, currentState end
     if not MPTXmlTransaction.snapshotsMatch(beforeState.snapshot, currentState.snapshot) then
-        return false, MPTLocalization.text("changedDuringBackup")
+        return false, MPTLocalization.message("changedDuringBackup")
     end
     return true, currentState
 end
@@ -536,11 +536,11 @@ local function verifyAppendedPlaceable(filename, beforeState)
     local finalSnapshot, _, snapshotError = snapshotPlaceablesXml(filename)
     if finalSnapshot == nil then return false, snapshotError end
     if #finalSnapshot ~= #beforeState.snapshot + 1 then
-        return false, MPTLocalization.text("appendCount")
+        return false, MPTLocalization.message("appendCount")
     end
     for index, value in ipairs(beforeState.snapshot) do
         if finalSnapshot[index] ~= value then
-            return false, MPTLocalization.text("appendExisting")
+            return false, MPTLocalization.message("appendExisting")
         end
     end
     return true, finalSnapshot
@@ -573,7 +573,7 @@ end
 local function appendPreplacedPlaceable(toolkit, uniqueId, boughtWithFarmlandOverwrite, husbandryFenceSegments)
     local mapFilename = toolkit.settings.placeablesConfigFilename
     if isBlank(mapFilename) or not fileExists(mapFilename) then
-        return false, MPTLocalization.text("missingMapXml")
+        return false, MPTLocalization.message("missingMapXml")
     end
 
     local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
@@ -585,13 +585,13 @@ local function appendPreplacedPlaceable(toolkit, uniqueId, boughtWithFarmlandOve
             local ok, currentState = revalidateAppendState(mapFilename, beforeState)
             if not ok then return false, currentState end
             if currentState.existingUniqueIds[uniqueId] then
-                return false, MPTLocalization.text("generatedExists")
+                return false, MPTLocalization.message("generatedExists")
             end
             return true, currentState
         end,
         write = function(currentState)
             local xmlFile = XMLFile.load("mptAddPreplacedPlaceable", mapFilename)
-            if xmlFile == nil then return false, MPTLocalization.text("reopenMap") end
+            if xmlFile == nil then return false, MPTLocalization.message("reopenMap") end
             local key
             local ok, writeError = pcall(function()
                 key = string.format("placeables.placeable(%d)", #currentState.snapshot)
@@ -602,24 +602,22 @@ local function appendPreplacedPlaceable(toolkit, uniqueId, boughtWithFarmlandOve
                 end
                 writeHusbandryFenceSegments(xmlFile, key, husbandryFenceSegments)
                 local saveResult = xmlFile:save()
-                if saveResult == false then error(MPTLocalization.text("saveFalse")) end
+                if saveResult == false then error(MPTLocalization.message("saveFalse")) end
             end)
             xmlFile:delete()
             if not ok then return false, writeError end
             return true, {key = key}
         end,
-        writeErrorPrefix = MPTLocalization.text("appendPreplaced"),
-        restoredSuffix = MPTLocalization.text("fileRestored"),
         verify = function(beforeState, currentState, writeResult)
             local verifyFile = XMLFile.load("mptVerifyAddedPreplacedPlaceable", mapFilename)
-            if verifyFile == nil then return false, MPTLocalization.text("verifyNewMap") end
+            if verifyFile == nil then return false, MPTLocalization.message("verifyNewMap") end
             local key = writeResult.key
             local verified = verifyFile:getBool(key .. "#isPreplaced", false)
                 and verifyFile:getString(key .. "#uniqueId") == uniqueId
                 and (not boughtWithFarmlandOverwrite or verifyFile:getBool(key .. "#boughtWithFarmlandOverwrite", false))
             verified = verified and verifyHusbandryFenceSegments(verifyFile, key, husbandryFenceSegments)
             verifyFile:delete()
-            if not verified then return false, MPTLocalization.text("verifyNewPreplaced") end
+            if not verified then return false, MPTLocalization.message("verifyNewPreplaced") end
             return verifyAppendedPlaceable(mapFilename, beforeState)
         end
     })
@@ -630,7 +628,7 @@ end
 local function appendModPlaceable(toolkit, selected)
     local mapFilename = toolkit.settings.placeablesConfigFilename
     if isBlank(mapFilename) or not fileExists(mapFilename) then
-        return false, MPTLocalization.text("missingMapXml")
+        return false, MPTLocalization.message("missingMapXml")
     end
 
     local definition, definitionError = selected.definition, nil
@@ -684,7 +682,7 @@ local function appendModPlaceable(toolkit, selected)
             local uniqueId = Utils.getUniqueId(identity, currentState.existingUniqueIds, "placeable")
             local key = string.format("placeables.placeable(%d)", #currentState.snapshot)
             local xmlFile = XMLFile.load("mptAddRuntimePlaceable", mapFilename)
-            if xmlFile == nil then return false, MPTLocalization.text("reopenMap") end
+            if xmlFile == nil then return false, MPTLocalization.message("reopenMap") end
             local ok, writeError = pcall(function()
                 if not isBlank(selected.modName) then
                     xmlFile:setString(key .. "#modName", selected.modName)
@@ -704,16 +702,15 @@ local function appendModPlaceable(toolkit, selected)
                 end
                 writeHusbandryFenceSegments(xmlFile, key, selected.husbandryFenceSegments)
                 local saveResult = xmlFile:save()
-                if saveResult == false then error(MPTLocalization.text("saveFalse")) end
+                if saveResult == false then error(MPTLocalization.message("saveFalse")) end
             end)
             xmlFile:delete()
             if not ok then return false, writeError end
             return true, {key = key, uniqueId = uniqueId}
         end,
-        writeErrorPrefix = MPTLocalization.text("appendObject"),
         verify = function(beforeState, currentState, writeResult)
             local verifyFile = XMLFile.load("mptVerifyAddedRuntimePlaceable", mapFilename)
-            if verifyFile == nil then return false, MPTLocalization.text("verifyNewMap") end
+            if verifyFile == nil then return false, MPTLocalization.message("verifyNewMap") end
             local key = writeResult.key
             local segmentKey = M79Utils.getFenceSegmentRoot(key, false) .. "(0)"
             local verified = (isBlank(selected.modName)
@@ -729,7 +726,7 @@ local function appendModPlaceable(toolkit, selected)
                     and verifyFile:getString(segmentKey .. "#end") == fenceEnd)
                 and verifyHusbandryFenceSegments(verifyFile, key, selected.husbandryFenceSegments)
             verifyFile:delete()
-            if not verified then return false, MPTLocalization.text("verifyNew") end
+            if not verified then return false, MPTLocalization.message("verifyNew") end
             return verifyAppendedPlaceable(mapFilename, beforeState)
         end
     })
@@ -759,7 +756,7 @@ function MPTPlaceableCreator.finalizeAddedModPlaceable(toolkit, uniqueId)
     local entry = toolkit.placeablesByUniqueId[uniqueId]
     if not cacheOk or entry == nil then
         if toolkit.ui ~= nil then toolkit.ui:refreshWidgets(true, true) end
-        return false, MPTLocalization.text("newCache")
+        return false, MPTLocalization.message("newCache")
     end
 
     local loaded, previewOrError = toolkit:recreateModPlaceableNodeFromConfig(entry)
@@ -767,7 +764,7 @@ function MPTPlaceableCreator.finalizeAddedModPlaceable(toolkit, uniqueId)
         -- Keep the newly written, but unloaded entry visible without causing a
         -- second rebuild on the successful creator path.
         if toolkit.ui ~= nil then toolkit.ui:refreshWidgets(true, true) end
-        return false, MPTLocalization.text("newPreview") .. tostring(previewOrError)
+        return false, MPTLocalization.message("newPreview", "reason", previewOrError)
     end
 
     local husbandryFenceSummary = nil
@@ -798,20 +795,20 @@ end
 
 function MPTPlaceableCreator.buildFenceCatalogSelection(toolkit, fence)
     if toolkit == nil or fence == nil then
-        return nil, MPTLocalization.text("missingCatalogChoice")
+        return nil, MPTLocalization.message("missingCatalogChoice")
     end
     if isBlank(fence.resolvedFilename) or not fileExists(fence.resolvedFilename) then
-        return nil, MPTLocalization.text("selectedXmlMissing")
+        return nil, MPTLocalization.message("selectedXmlMissing")
     end
     if isBlank(fence.placeableFilename) then
-        return nil, MPTLocalization.text("incompatibleFilename")
+        return nil, MPTLocalization.message("incompatibleFilename")
     end
     local segmentId, segmentError = MPTFenceCatalog.getDefaultSegmentId(fence.resolvedFilename)
     if segmentId == nil then
-        return nil, segmentError or MPTLocalization.text("xmlNoNormal")
+        return nil, segmentError or MPTLocalization.message("xmlNoNormal")
     end
     if not isBlank(fence.defaultSegmentId) and fence.defaultSegmentId ~= segmentId then
-        return nil, MPTLocalization.text("catalogStale")
+        return nil, MPTLocalization.message("catalogStale")
     end
 
     local mapRoot = MPTPlaceableCreator.getMapModRoot(toolkit)
@@ -838,7 +835,7 @@ function MPTPlaceableCreator.addFenceFromCatalog(toolkit, fence)
     local ok, result = appendModPlaceable(toolkit, selected)
     if not ok then return false, result end
     if result.isFence ~= true then
-        return false, MPTLocalization.text("notFence")
+        return false, MPTLocalization.message("notFence")
     end
     return true, result
 end
@@ -849,7 +846,7 @@ local function buildHusbandryFenceCreationDetails(rootNode, definition, placeabl
         resolverContext
     )
     if fenceDefinition == nil then
-        return nil, MPTLocalization.text("resolveHusbandry") .. tostring(fenceError)
+        return nil, MPTLocalization.message("resolveHusbandry", "reason", fenceError)
     end
     local standardSegments, standardError = MPTFencePreview.buildHusbandryFenceSegments(
         rootNode,
@@ -858,7 +855,7 @@ local function buildHusbandryFenceCreationDetails(rootNode, definition, placeabl
         "standard"
     )
     if standardSegments == nil then
-        return nil, MPTLocalization.text("createHusbandry") .. tostring(standardError)
+        return nil, MPTLocalization.message("createHusbandry", "reason", standardError)
     end
     local stubSegments, stubError, stubDetails = MPTFencePreview.buildHusbandryFenceSegments(
         rootNode,
@@ -885,7 +882,7 @@ local function getHusbandryFenceChoices(creationDetails)
             mode = "stubs",
             segments = creationDetails.stubSegments
         })
-    elseif not isBlank(creationDetails.stubError) then
+    elseif creationDetails.stubError ~= nil then
         printWarning("[MPT] Husbandry fence start/end pieces are unavailable: " .. tostring(creationDetails.stubError))
     end
     table.insert(choices, {label = MPTLocalization.text("withoutFence"), mode = "none", segments = {}})
@@ -910,10 +907,10 @@ local function prepareModHusbandryFenceCreation(toolkit, selected, definition)
     local i3d, failedReason = createI3DReference(definition.i3dFilename, true)
     if i3d == nil or failedReason ~= LoadI3DFailedReason.NONE then
         if i3d ~= nil and i3d ~= 0 and entityExists(i3d) then delete(i3d) end
-        return nil, MPTLocalization.text("objectI3d") .. tostring(definition.i3dFilename)
+        return nil, MPTLocalization.message("objectI3d", "path", definition.i3dFilename)
     end
     for _, warning in ipairs(MPTPathResolver.applyDeletedNodes(i3d, definition.deletedNodes, definition.i3dMappings)) do
-        printWarning("[MPT] " .. warning)
+        printWarning("[MPT] " .. tostring(warning))
     end
 
     local displayName = not isBlank(definition.displayName)
@@ -930,7 +927,7 @@ local function prepareModHusbandryFenceCreation(toolkit, selected, definition)
     }, i3d)
     if rootNode == nil then
         if entityExists(i3d) then delete(i3d) end
-        return nil, MPTLocalization.text("stallPreview")
+        return nil, MPTLocalization.message("stallPreview")
     end
     local x, y, z = getTerrainSpawnPosition()
     selected.spawnPosition = {x = x, y = y, z = z}
@@ -1040,7 +1037,7 @@ local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
         return false, parentError
     end
     if g_terrainNode == nil or g_terrainNode == 0 then
-        return false, MPTLocalization.text("noTerrain")
+        return false, MPTLocalization.message("noTerrain")
     end
 
     local settingKey = "lastPreplacedPlaceableConfig"
@@ -1098,11 +1095,11 @@ local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
         end
     end
     if i3d == nil or failedReason ~= LoadI3DFailedReason.NONE then
-        return false, MPTLocalization.text("objectI3d") .. tostring(definition.i3dFilename)
+        return false, MPTLocalization.message("objectI3d", "path", definition.i3dFilename)
     end
 
     for _, warning in ipairs(MPTPathResolver.applyDeletedNodes(i3d, definition.deletedNodes, definition.i3dMappings)) do
-        printWarning("[MPT] " .. warning)
+        printWarning("[MPT] " .. tostring(warning))
     end
 
     local rootNode, aiSplinesNode = buildPreplacedHierarchy(parentNode, i3d, definition, gameXmlFilename)
@@ -1155,9 +1152,9 @@ finalizePreplacedPlaceable = function(toolkit, rootNode, uniqueId, husbandryFenc
         if rootNode ~= nil and rootNode ~= 0 and entityExists(rootNode) then delete(rootNode) end
         toolkit:loadPlaceablesCache()
         if not restored then
-            return false, MPTLocalization.text("placedRollback") .. tostring(restoreError)
+            return false, MPTLocalization.message("placedRollback", "reason", restoreError)
         end
-        return false, MPTLocalization.text("placedRestored")
+        return false, MPTLocalization.message("placedRestored")
     end
     if entry.hasHusbandryFence then
         toolkit:loadHusbandryFencePreviews({entry})
