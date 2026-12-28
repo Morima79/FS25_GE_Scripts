@@ -27,10 +27,9 @@ Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen 
 - [x] T92 am 28.12.2026 fachlich abgeschlossen. [Abnahmeergebnis und Grenzen](ManualTestChecklist.md#t92--ergebnis-der-abnahme-auf-qhd).
 - [x] T93 am 28.12.2026 abgeschlossen. Der bisherige Editor ist entfernt. [Abnahme in GE und FS25](ManualTestChecklist.md#t93--metadaten-an-zaun--und-reisfeldwurzeln) · [Verbindliche Architekturvorgaben](PlaceableDetailSpezifikation.de.md#verbindliche-architekturvorgaben)
 
-### Weitere GE-Prüfungen
+### T94 – Zaunkoordinaten und Konvertierung
 
-- [ ] Die Erreichbarkeit der Fence-Koordinatenfelder bei 200 % erneut prüfen.
-- [ ] Den einmaligen Heapfehler bei der Konvertierung bei weiteren Tests beobachten.
+- [x] Koordinaten beider Gate-Enden bei 200 % erreichbar. Die Konvertierungsprobe blieb ohne erneuten Heapfehler. [Abnahme und Grenzen](ManualTestChecklist.md#t94--zaunkoordinaten-und-konvertierung)
 
 ### Optionale XML-Gruppierung untersuchen
 

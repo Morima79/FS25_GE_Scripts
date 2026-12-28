@@ -14,7 +14,7 @@ ModPlaceableToolkit extends the GIANTS Placeable Toolkit for Farming Simulator 2
 - Edit placeable metadata and custom images, keep drafts across selections and save them separately or with other changes.
 - Edit both overrides in Placeable details, including on fence and rice field roots. “Not set” removes the attribute. “No (false)” saves an explicit false value.
 - Edit fence sections and gates.
-- Copy model coordinates for a fence point or both gate ends from the Fence tab.
+- Copy model coordinates for a fence point or both gate ends from the Fence tab. In short windows, switch between Editing and Coordinates.
 - Validate map data, unique IDs and mod dependencies.
 - Save XML changes with backups, conflict checks and verification.
 

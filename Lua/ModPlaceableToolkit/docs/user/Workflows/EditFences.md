@@ -16,7 +16,7 @@ Abbrechen oder Schliessen des Auswahldialogs verändert weder XML noch Vorschaue
 
 ## Modellkoordinaten kopieren
 
-1. Öffne **Fence** und wähle im Baum oder Scenegraph einen Zaunpunkt oder ein Gate.
+1. Öffne **Fence** und wähle im Baum oder Scenegraph einen Zaunpunkt oder ein Gate. Bei geringer Fensterhöhe öffnest Du die Felder über **Coordinates**. **Editing** führt zu den Werkzeugen zurück. Bei ausreichender Höhe sind beide Bereiche gleichzeitig sichtbar.
 2. Warte nach dem Verschieben auf die automatische Vorschau. **Model position / gate start** zeigt den gewählten Punkt oder den Anfang des Gates. Bei einem Gate steht das zweite Ende unter **Gate end**.
 3. Klicke in **XYZ** für den gesamten Vektor oder in **X**, **Y** oder **Z** für einen Einzelwert. Kopiere mit **Strg+A** und **Strg+C**. Das funktioniert auch bei längeren Werten, die nur teilweise ins Feld passen.
 

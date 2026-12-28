@@ -844,17 +844,17 @@ function MPTUI:updateFenceCoordinates(node)
     setCoordinateValues(self.gateEndFields, gate and gate["end"])
 end
 
-local function createCoordinateFields(parent, title)
-    UILabel.new(parent, title, false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 24, BorderDirection.TOP, 6)
+local function createCoordinateFields(parent, title, px)
+    UILabel.new(parent, title, false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, px(24), BorderDirection.TOP, 6)
     local fields = {}
     for _, key in ipairs({"vector", "x", "y", "z"}) do
         local row = UIColumnLayoutSizer.new()
-        UIPanel.new(parent, row, -1, -1, -1, 25, BorderDirection.BOTTOM, 2)
+        UIPanel.new(parent, row, -1, -1, -1, px(25), BorderDirection.BOTTOM, 2)
         local label = key == "vector" and "XYZ" or key:upper()
-        UILabel.new(row, label, false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, 32, -1, BorderDirection.RIGHT, 3)
+        UILabel.new(row, label, false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, px(32), -1, BorderDirection.RIGHT, 3)
         -- GE disables selection in native read-only fields. Keep the text selectable
         -- and restore any edit immediately without ever writing to the point model.
-        local field = UITextArea.new(row, "", TextAlignment.LEFT, false, false, -1, -1, 150, -1, BorderDirection.NONE, 0, 1)
+        local field = UITextArea.new(row, "", TextAlignment.LEFT, false, false, -1, -1, px(150), -1, BorderDirection.NONE, 0, 1)
         fields[key] = field
         field:setOnChangeCallback(function()
             local value = fields.values and fields.values[key] or ""
@@ -1011,25 +1011,25 @@ local function browseImage(ui)
     ui:refreshDetails()
 end
 
-local function buildDetails(ui, parent)
+local function buildDetails(ui, parent, px)
     -- Leave room for both action rows in a 672-unit high GE work area.
     local p, t = {labels = {}}, ui.toolkit
     ui.detailPanel = p
     local function label(text)
-        return UILabel.new(parent, text, false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, 300, 20, BorderDirection.BOTTOM, 1)
+        return UILabel.new(parent, text, false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, px(300), px(20), BorderDirection.BOTTOM, 1)
     end
     p.title, p.id, p.status, p.hint = label("Placeable details"), label(""), label(""), label("")
     for _, def in ipairs(MPTPlaceableMetadata.DEFINITIONS) do
         local key = def.field
         p.labels[key] = label(key)
         if def.optionalUserAttribute then
-            local choice = UIChoice.new(parent, choices, 0, -1, -1, -1, 27, BorderDirection.BOTTOM, 2)
+            local choice = UIChoice.new(parent, choices, 0, -1, -1, -1, px(27), BorderDirection.BOTTOM, 2)
             p[key] = choice
             choice:setOnChangeCallback(function()
                 editDetail(ui, key, MPTPlaceableDetail.booleanOptions[choice:getValue()])
             end)
         else
-            local field = UITextArea.new(parent, "", TextAlignment.LEFT, false, false, -1, -1, -1, 27, BorderDirection.BOTTOM, 2)
+            local field = UITextArea.new(parent, "", TextAlignment.LEFT, false, false, -1, -1, -1, px(27), BorderDirection.BOTTOM, 2)
             p[key] = field
             field:setOnChangeCallback(function()
                 if ui.fillingDetails then return end
@@ -1041,9 +1041,9 @@ local function buildDetails(ui, parent)
     end
     local function actions(left, right, first, second)
         local row = UIColumnLayoutSizer.new()
-        UIPanel.new(parent, row, -1, -1, -1, 30, BorderDirection.BOTTOM, 2)
-        return UIButton.new(row, left, first, t, -1, -1, -1, 28, BorderDirection.RIGHT, 4, 1),
-            UIButton.new(row, right, second, t, -1, -1, -1, 28, BorderDirection.NONE, 0, 1)
+        UIPanel.new(parent, row, -1, -1, -1, px(30), BorderDirection.BOTTOM, 2)
+        return UIButton.new(row, left, first, t, -1, -1, -1, px(28), BorderDirection.RIGHT, 4, 1),
+            UIButton.new(row, right, second, t, -1, -1, -1, px(28), BorderDirection.NONE, 0, 1)
     end
     p.browse, p.remove = actions("Browse image", "Remove image", function() browseImage(ui) end, function()
         editDetail(ui, "customImageFilename", "", true)
@@ -1072,7 +1072,7 @@ local detailViews = {"automatic", "integrated", "separate"}
 local function applyDetailView(ui, width)
     local settings = ui.toolkit.settings
     local integrated = settings.detailView == "integrated"
-        or (settings.detailView ~= "separate" and width >= 1080)
+        or (settings.detailView ~= "separate" and width >= ui.integratedDetailWidth)
     if ui.detailsIntegrated == integrated then return end
     ui.detailsIntegrated = integrated
     if integrated and ui.detailWindow then ui.detailWindow:close() end
@@ -1082,22 +1082,23 @@ local function applyDetailView(ui, width)
     ui:refreshDetails()
 end
 
-local function addDetailPanel(ui, lists, left)
+local function addDetailPanel(ui, lists, left, px)
+    ui.integratedDetailWidth = px(1080)
     local right = UIRowLayoutSizer.new()
-    ui.detailColumn = UIPanel.new(lists, right, -1, -1, 360, -1, BorderDirection.LEFT, 10, 0)
-    buildDetails(ui, right)
+    ui.detailColumn = UIPanel.new(lists, right, -1, -1, px(360), -1, BorderDirection.LEFT, 10, 0)
+    buildDetails(ui, right, px)
     ui.inlineDetails = ui.detailPanel
     ui.detailButton = UIButton.new(left, "Placeable details...", function()
         if ui.detailWindow then return end
         local frame = UIRowLayoutSizer.new()
-        local window = UIWindow.new(frame, "Placeable details", true, false, -1, -1, 400, 560)
+        local window = UIWindow.new(frame, "Placeable details", true, false, -1, -1, px(400), px(560))
         ui.detailWindow = window
         local rows = UIRowLayoutSizer.new()
-        UIPanel.new(frame, rows, -1, -1, 360, 530, BorderDirection.ALL, 10, 1)
-        buildDetails(ui, rows)
+        UIPanel.new(frame, rows, -1, -1, px(360), px(530), BorderDirection.ALL, 10, 1)
+        buildDetails(ui, rows, px)
         window:setOnCloseCallback(function() ui.detailPanel, ui.detailWindow = nil, nil end)
         window:showWindow()
-    end, ui.toolkit, -1, -1, -1, 28)
+    end, ui.toolkit, -1, -1, -1, px(28))
     applyDetailView(ui, ui.toolkit.settings.windowWidth)
 end
 
@@ -1129,26 +1130,45 @@ end
 
 -- GE clamps fitted sizes to the work area but leaves saved offsets untouched.
 -- Fit an invisible sizer since UIWindow has no screen query or position setter.
-local function windowOrigin(settings)
-    local x, y = settings.windowX, settings.windowY
-    -- Negative desktop coordinates can refer to a secondary display.
-    if x < 0 or y < 0 then return x, y end
+local function windowBounds(settings)
+    -- GE sizes text at process startup. A later Windows scale change can instead
+    -- scale the whole window. Measure a native label, not the desktop resolution.
     local rows = UIRowLayoutSizer.new()
-    local probe = UIWindow.new(rows, "Layout", true, false, 0, 0, 10000, 10000)
+    local probe = UIWindow.new(rows, "Layout", true, false, 0, 0, 1, 1)
+    UIPanel.new(rows, UIRowLayoutSizer.new(), -1, -1, 500, 300, BorderDirection.NONE, 0)
+    probe:fit()
+    local _, base = probe:getSize()
+    UILabel.new(rows, "XYZ", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.NONE, 0)
+    probe:fit()
+    local _, measured = probe:getSize()
     UIPanel.new(rows, UIRowLayoutSizer.new(), -1, -1, 10000, 10000, BorderDirection.NONE, 0, 1)
     probe:fit()
     local width, height = probe:getSize()
     probe:close()
-    local minHeight = MPTUI.LIST_MINIMUM_HEIGHT + MPTUI.WINDOW_FIXED_HEIGHT
-    return math.max(0, math.min(x, width - math.max(settings.windowWidth, MPTUI.PATH_FIELD_MINIMUM_WIDTH + MPTUI.TOOLBAR_WIDTH + MPTUI.WINDOW_PATH_FIELD_OFFSET))),
-        math.max(0, math.min(y, height - math.max(settings.windowHeight, minHeight)))
+    -- A normal line is 18-19 units. Round to the nearest quarter step.
+    local scale = math.max(1, math.floor((measured - base) * 4 / 18.5 + 0.5) / 4)
+    local function px(value) return math.floor(value * scale + 0.5) end
+    local x, y = settings.windowX, settings.windowY
+    local w = math.max(settings.windowWidth, px(MPTUI.PATH_FIELD_MINIMUM_WIDTH + MPTUI.TOOLBAR_WIDTH + MPTUI.WINDOW_PATH_FIELD_OFFSET))
+    local h = math.max(settings.windowHeight, px(MPTUI.LIST_MINIMUM_HEIGHT + MPTUI.WINDOW_FIXED_HEIGHT))
+    -- Keep GE's default placement and explicit secondary-monitor offsets.
+    if x == -1 and y == -1 then
+        if w > width or h > height then x, y = 0, 0 end
+    elseif x < 0 or y < 0 then
+        return x, y, w, h, px
+    end
+    if x >= 0 and y >= 0 then
+        x, y = math.max(0, math.min(x, width - w)), math.max(0, math.min(y, height - h))
+    end
+    return x, y, math.min(width, w), math.min(height, h), px
 end
 
 function MPTUI:buildWindow()
     local owner = self.toolkit
     local frame = UIRowLayoutSizer.new()
-    local x, y = windowOrigin(owner.settings)
-    owner.window = UIWindow.new(frame, "Mod-Placeable Toolkit", true, false, x, y, owner.settings.windowWidth, owner.settings.windowHeight)
+    local x, y, width, height, px = windowBounds(owner.settings)
+    print(string.format("[MPT] layout target %d x %d at %d%% text scale", width, height, px(100)))
+    owner.window = UIWindow.new(frame, "Mod-Placeable Toolkit", true, false, x, y, width, height)
     -- The saved startup size must not become the minimum size on the next open.
     owner.window:enableAutoMinSize(false)
     local border = UIRowLayoutSizer.new()
@@ -1157,7 +1177,7 @@ function MPTUI:buildWindow()
     UIPanel.new(border, layout, -1, -1, -1, -1, BorderDirection.ALL, 10, 1)
 
     local toolbar = UIRowLayoutSizer.new()
-    UIPanel.new(layout, toolbar, -1, -1, MPTUI.TOOLBAR_WIDTH, -1, BorderDirection.RIGHT, 8)
+    UIPanel.new(layout, toolbar, -1, -1, px(MPTUI.TOOLBAR_WIDTH), -1, BorderDirection.RIGHT, 8)
     local rows = UIRowLayoutSizer.new()
     UIPanel.new(layout, rows, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
 
@@ -1170,7 +1190,7 @@ function MPTUI:buildWindow()
         -1,
         -1,
         -1,
-        26,
+        px(26),
         BorderDirection.BOTTOM,
         5
     )
@@ -1178,19 +1198,19 @@ function MPTUI:buildWindow()
 
     local function addButtonGroup(parent, title, color, actions, borderDirection)
         local group = UIRowLayoutSizer.new()
-        UIPanel.new(parent, group, -1, -1, -1, -1, borderDirection, 8)
-        UILabel.new(group, title, false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 22, BorderDirection.BOTTOM, 3)
+        local panel = UIPanel.new(parent, group, -1, -1, -1, -1, borderDirection, 8)
+        local heading = UILabel.new(group, title, false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, px(22), BorderDirection.BOTTOM, 3)
         for _, action in ipairs(actions) do
             if action.spacingBefore ~= nil and action.spacingBefore > 0 then
                 local spacer = UIRowLayoutSizer.new()
                 UIPanel.new(group, spacer, -1, -1, -1, action.spacingBefore, BorderDirection.NONE, 0)
             end
-            local button = UIButton.new(group, action.label, action.callback, owner, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT, BorderDirection.BOTTOM, 3)
+            local button = UIButton.new(group, action.label, action.callback, owner, -1, -1, -1, px(MPTUI.TOOLBAR_BUTTON_HEIGHT), BorderDirection.BOTTOM, 3)
             local buttonColor = action.color or color
             button:setBackgroundColor(buttonColor[1], buttonColor[2], buttonColor[3], 1)
             if action.ownerField ~= nil then owner[action.ownerField] = button end
         end
-        return group
+        return panel, heading
     end
 
     addButtonGroup(toolbar, "Data", MPTUI.BUTTON_GROUP_COLORS.data, {
@@ -1213,7 +1233,7 @@ function MPTUI:buildWindow()
     }, BorderDirection.BOTTOM)
 
     local tabBar = UIColumnLayoutSizer.new()
-    UIPanel.new(toolbar, tabBar, -1, -1, -1, MPTUI.TOOLBAR_BUTTON_HEIGHT, BorderDirection.BOTTOM, 8)
+    UIPanel.new(toolbar, tabBar, -1, -1, -1, px(MPTUI.TOOLBAR_BUTTON_HEIGHT), BorderDirection.BOTTOM, 8)
     self.toolbarTabButtons = {}
     self.toolbarTabPanels = {}
     for tabIndex, tab in ipairs(MPTUI.TOOLBAR_TABS) do
@@ -1228,7 +1248,7 @@ function MPTUI:buildWindow()
             -1,
             -1,
             -1,
-            MPTUI.TOOLBAR_BUTTON_HEIGHT,
+            px(MPTUI.TOOLBAR_BUTTON_HEIGHT),
             borderDirection,
             borderSize,
             1
@@ -1269,7 +1289,9 @@ function MPTUI:buildWindow()
     }, BorderDirection.NONE)
 
     local fenceTab = createToolbarTab("fence")
-    addButtonGroup(fenceTab, "Fence Editing", MPTUI.BUTTON_GROUP_COLORS.fence, {
+    local switchRow = UIColumnLayoutSizer.new()
+    local switchPanel = UIPanel.new(fenceTab, switchRow, -1, -1, -1, px(MPTUI.TOOLBAR_BUTTON_HEIGHT), BorderDirection.BOTTOM, 3)
+    local editing, heading = addButtonGroup(fenceTab, "Fence Editing", MPTUI.BUTTON_GROUP_COLORS.fence, {
         {label = "Insert New Fence", callback = function() owner:addFenceFromCatalogFromUI() end},
         {label = "Insert New Fence Section", callback = function() owner:insertNewFenceSeriesFromUI() end},
         {label = "Insert Segment at Point", callback = function() owner:editSelectedFencePointFromUI("insert") end},
@@ -1285,17 +1307,46 @@ function MPTUI:buildWindow()
         }
     }, BorderDirection.NONE)
 
-    self.pointFields = createCoordinateFields(fenceTab, "Model position / gate start")
-    self.gateEndFields = createCoordinateFields(fenceTab, "Gate end")
+    local positions = UIRowLayoutSizer.new()
+    local coordinates = UIPanel.new(fenceTab, positions, -1, -1, -1, -1, BorderDirection.NONE, 0)
+    self.pointFields = createCoordinateFields(positions, "Model position / gate start", px)
+    self.gateEndFields = createCoordinateFields(positions, "Gate end", px)
+
+    -- The toolbar needs about 900 logical pixels for all actions and both gate ends.
+    local compact, showCoordinates = nil, false
+    local editButton, coordinateButton
+    local function updateFenceLayout()
+        switchPanel:setVisible(compact)
+        heading:setVisible(not compact)
+        editing:setVisible(not compact or not showCoordinates)
+        coordinates:setVisible(not compact or showCoordinates)
+        editButton:setEnabled(showCoordinates)
+        coordinateButton:setEnabled(not showCoordinates)
+        if owner.window:isVisible(true) then owner.window:refresh() end
+    end
+    local function addSwitch(label, show)
+        return UIButton.new(switchRow, label, function()
+            showCoordinates = show
+            updateFenceLayout()
+        end, owner, -1, -1, -1, px(MPTUI.TOOLBAR_BUTTON_HEIGHT), BorderDirection.NONE, 0, 1)
+    end
+    editButton = addSwitch("Editing", false)
+    coordinateButton = addSwitch("Coordinates", true)
+    local function applyFenceHeight(h)
+        local small = h < px(930)
+        if compact == small then return end
+        compact = small
+        updateFenceLayout()
+    end
 
     local advancedTab = createToolbarTab("advanced")
     local viewIndex = 0
     for index, mode in ipairs(detailViews) do
         if owner.settings.detailView == mode then viewIndex = index - 1 end
     end
-    UILabel.new(advancedTab, "Detail view", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 22)
+    UILabel.new(advancedTab, "Detail view", false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, px(22))
     local view = UIChoice.new(advancedTab, {"Automatic", "Integrated", "Separate window"},
-        viewIndex, -1, -1, -1, 26, BorderDirection.BOTTOM, 8)
+        viewIndex, -1, -1, -1, px(26), BorderDirection.BOTTOM, 8)
     view:setOnChangeCallback(function()
         owner.settings.detailView = detailViews[view:getValue()] or "automatic"
         applyDetailView(self, owner.window:getSize())
@@ -1320,48 +1371,48 @@ function MPTUI:buildWindow()
     UIPanel.new(toolbar, toolbarSpacer, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
 
     local settings = UIRowLayoutSizer.new()
-    UIPanel.new(rows, settings, -1, -1, -1, 91, BorderDirection.BOTTOM, 8)
-    local pathFieldWidth = math.max(MPTUI.PATH_FIELD_MINIMUM_WIDTH - MPTUI.PATH_LABEL_WIDTH, (owner.settings.windowWidth or 1050) - MPTUI.TOOLBAR_WIDTH - MPTUI.WINDOW_PATH_FIELD_OFFSET - MPTUI.PATH_LABEL_WIDTH)
+    UIPanel.new(rows, settings, -1, -1, -1, px(91), BorderDirection.BOTTOM, 8)
+    local pathFieldWidth = math.max(px(MPTUI.PATH_FIELD_MINIMUM_WIDTH) - px(MPTUI.PATH_LABEL_WIDTH), width - px(MPTUI.TOOLBAR_WIDTH) - px(MPTUI.WINDOW_PATH_FIELD_OFFSET) - px(MPTUI.PATH_LABEL_WIDTH))
     local xmlSettings = UIColumnLayoutSizer.new()
-    UIPanel.new(settings, xmlSettings, -1, -1, -1, 26, BorderDirection.BOTTOM, 3)
-    UILabel.new(xmlSettings, "Map placeables XML", false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, MPTUI.PATH_LABEL_WIDTH, -1, BorderDirection.RIGHT, 5)
+    UIPanel.new(settings, xmlSettings, -1, -1, -1, px(26), BorderDirection.BOTTOM, 3)
+    UILabel.new(xmlSettings, "Map placeables XML", false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, px(MPTUI.PATH_LABEL_WIDTH), -1, BorderDirection.RIGHT, 5)
     owner.placeablesConfigFilenameText = UITextArea.new(xmlSettings, owner.settings.placeablesConfigFilename, TextAlignment.LEFT, true, false, -1, -1, pathFieldWidth, -1, BorderDirection.RIGHT, 5, 1)
-    UIButton.new(xmlSettings, "Browse XML", function() owner:openPlaceablesXmlFromUI() end, owner, -1, -1, 120, -1)
+    UIButton.new(xmlSettings, "Browse XML", function() owner:openPlaceablesXmlFromUI() end, owner, -1, -1, px(120), -1)
     local extractSettings = UIColumnLayoutSizer.new()
-    UIPanel.new(settings, extractSettings, -1, -1, -1, 26, BorderDirection.NONE, 0)
-    UILabel.new(extractSettings, MPTUI.MOD_EXTRACT_FOLDER_LABEL, false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, MPTUI.PATH_LABEL_WIDTH, -1, BorderDirection.RIGHT, 5)
+    UIPanel.new(settings, extractSettings, -1, -1, -1, px(26), BorderDirection.NONE, 0)
+    UILabel.new(extractSettings, MPTUI.MOD_EXTRACT_FOLDER_LABEL, false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, px(MPTUI.PATH_LABEL_WIDTH), -1, BorderDirection.RIGHT, 5)
     owner.modExtractFolderText = UITextArea.new(extractSettings, owner.settings.modExtractFolder, TextAlignment.LEFT, true, false, -1, -1, pathFieldWidth, -1, BorderDirection.RIGHT, 5, 1)
     UIButton.new(extractSettings, "Select Mod Folder", function()
         local folder = openDirDialog(owner.settings.modExtractFolder)
         if not isBlank(folder) then owner:setModExtractFolder(folder) end
-    end, owner, -1, -1, 120, -1)
+    end, owner, -1, -1, px(120), -1)
     local backupSettings = UIColumnLayoutSizer.new()
-    UIPanel.new(settings, backupSettings, -1, -1, -1, 26, BorderDirection.NONE, 0)
-    UILabel.new(backupSettings, "Backup folder", false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, MPTUI.PATH_LABEL_WIDTH, -1, BorderDirection.RIGHT, 5)
+    UIPanel.new(settings, backupSettings, -1, -1, -1, px(26), BorderDirection.NONE, 0)
+    UILabel.new(backupSettings, "Backup folder", false, TextAlignment.LEFT, VerticalAlignment.CENTER, -1, -1, px(MPTUI.PATH_LABEL_WIDTH), -1, BorderDirection.RIGHT, 5)
     owner.backupFolderText = UITextArea.new(backupSettings, owner:getBackupFolder(), TextAlignment.LEFT, true, false, -1, -1, pathFieldWidth, -1, BorderDirection.RIGHT, 5, 1)
     UIButton.new(backupSettings, "Backup Folder", function()
         local folder = openDirDialog(owner:getBackupFolder())
         if not isBlank(folder) then owner:setBackupFolder(folder) end
-    end, owner, -1, -1, 120, -1)
+    end, owner, -1, -1, px(120), -1)
 
     local lists = UIColumnLayoutSizer.new()
     -- UIWindow is fitted to its child layout. Account for the fixed controls,
     -- borders and title bar so the resulting outer size matches the saved size.
-    local listHeight = math.max(MPTUI.LIST_MINIMUM_HEIGHT, (owner.settings.windowHeight or 1000) - MPTUI.WINDOW_FIXED_HEIGHT)
+    local listHeight = math.max(1, height - px(MPTUI.WINDOW_FIXED_HEIGHT))
     UIPanel.new(rows, lists, -1, -1, -1, listHeight, BorderDirection.BOTTOM, 8, 1)
     local sourceColumn = UIRowLayoutSizer.new()
     local left = UIRowLayoutSizer.new()
-    UIPanel.new(lists, left, -1, -1, 390, -1, BorderDirection.NONE, 0, 1)
-    UIPanel.new(left, sourceColumn, -1, -1, -1, 126, BorderDirection.BOTTOM, 5, 0)
-    self.sourceListLabel = UILabel.new(sourceColumn, self:getSourceListTitle(), false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, 24, BorderDirection.BOTTOM, 3)
+    UIPanel.new(lists, left, -1, -1, px(390), -1, BorderDirection.NONE, 0, 1)
+    UIPanel.new(left, sourceColumn, -1, -1, -1, px(126), BorderDirection.BOTTOM, 5, 0)
+    self.sourceListLabel = UILabel.new(sourceColumn, self:getSourceListTitle(), false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, px(24), BorderDirection.BOTTOM, 3)
     self.sourceList = UIList.new(sourceColumn, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
     local placeableColumn = UIRowLayoutSizer.new()
     UIPanel.new(left, placeableColumn, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
     local placeableHeader = UIColumnLayoutSizer.new()
-    UIPanel.new(placeableColumn, placeableHeader, -1, -1, -1, 24, BorderDirection.BOTTOM, 3)
+    UIPanel.new(placeableColumn, placeableHeader, -1, -1, -1, px(24), BorderDirection.BOTTOM, 3)
     self.placeableListLabel = UILabel.new(placeableHeader, self:getPlaceableListTitle(), false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.RIGHT, 5, 1)
     local jumpToSizer = UIRowLayoutSizer.new()
-    local jumpToPanel = UIPanel.new(placeableHeader, jumpToSizer, -1, -1, 115, -1, BorderDirection.ALL, 3)
+    local jumpToPanel = UIPanel.new(placeableHeader, jumpToSizer, -1, -1, px(115), -1, BorderDirection.ALL, 3)
     jumpToPanel:setBackgroundColor(0.82, 0.9, 1, 1)
     self.jumpToCheckbox = UICheckBox.new(jumpToSizer, "Jump to", -1, -1, -1, -1)
     self.jumpToCheckbox:setValue(owner.settings.autoJump == true)
@@ -1369,7 +1420,7 @@ function MPTUI:buildWindow()
         owner:setAutoJump(self.jumpToCheckbox:getValue())
     end)
     local fencePointJumpSizer = UIRowLayoutSizer.new()
-    local fencePointJumpPanel = UIPanel.new(placeableHeader, fencePointJumpSizer, -1, -1, 155, -1, BorderDirection.ALL, 3)
+    local fencePointJumpPanel = UIPanel.new(placeableHeader, fencePointJumpSizer, -1, -1, px(155), -1, BorderDirection.ALL, 3)
     fencePointJumpPanel:setBackgroundColor(0.88, 0.78, 0.62, 1)
     self.fencePointJumpCheckbox = UICheckBox.new(fencePointJumpSizer, "Jump Fence Points", -1, -1, -1, -1)
     self.fencePointJumpCheckbox:setValue(owner.settings.autoJumpFencePoints ~= false)
@@ -1384,17 +1435,24 @@ function MPTUI:buildWindow()
     end)
     self.placeableList:setOnItemSelectCallback(function() self:onPlaceableChanged() end)
 
-    addDetailPanel(self, lists, left)
+    addDetailPanel(self, lists, left, px)
     local statusRow = UIColumnLayoutSizer.new()
-    UIPanel.new(rows, statusRow, -1, -1, -1, 24, BorderDirection.NONE, 0)
+    UIPanel.new(rows, statusRow, -1, -1, -1, px(24), BorderDirection.NONE, 0)
     self.statusLabel = UILabel.new(statusRow, self:getSummary(), false, TextAlignment.LEFT, VerticalAlignment.TOP, -1, -1, -1, -1, BorderDirection.NONE, 0, 1)
     self:refreshWidgets()
     owner.window:setOnCloseCallback(function() owner:onClose() end)
+    applyFenceHeight(height)
     owner.window:showWindow()
+    -- GE may include hidden controls in the initial frame. Fit once to the work
+    -- area before choosing the final layout, never on user resize or tab change.
+    local _, initialHeight = owner.window:getSize()
+    if initialHeight > height then owner.window:fit() end
     local actualWidth, actualHeight = owner.window:getSize()
     applyDetailView(self, actualWidth)
-    owner.window:setOnResizeCallback(function(width)
+    applyFenceHeight(actualHeight)
+    owner.window:setOnResizeCallback(function(width, height)
         if width > 0 then applyDetailView(self, width) end
+        if height and height > 0 then applyFenceHeight(height) end
     end)
     print(string.format("[MPT] requested window size %d x %d; initialized to %d x %d", owner.settings.windowWidth, owner.settings.windowHeight, actualWidth, actualHeight))
 end

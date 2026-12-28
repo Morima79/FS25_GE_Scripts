@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** At high display scaling, the main window adapts to the editor font. In short windows, Fence offers Editing and Coordinates so both gate ends remain accessible.
 - **Changed:** The Placeable details panel replaces Advanced → Optional Attribute. Both views and all three save actions share field permissions and XML checks.
 - **Added:** Edit both optional Boolean overrides on fence and rice field roots in Placeable details. Use Save metadata to save them independently of geometry.
 - **Added:** Choose Automatic, Integrated or Separate window under Advanced → Detail view for each map.
@@ -34,6 +35,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Fixed:** Bei hoher Skalierung passt sich das Hauptfenster der Schriftgrösse des Editors an. Bei geringer Höhe bietet Fence die Umschaltung zwischen Editing und Coordinates. Beide Gate-Enden bleiben erreichbar.
 - **Changed:** Die Detailansicht ersetzt Advanced → Optional Attribute. Beide Ansichten und alle drei Speicheraktionen verwenden dieselben Feldfreigaben und XML-Prüfungen.
 - **Added:** Die Detailansicht unterstützt beide optionalen Schalter an Zaun- und Reisfeldwurzeln. «Save metadata» speichert sie unabhängig von der Geometrie.
 - **Added:** Unter Advanced → Detail view lässt sich für jede Map die automatische, integrierte oder separate Detailansicht wählen.
