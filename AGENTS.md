@@ -51,6 +51,17 @@ Vor einer eigenen Hilfsimplementierung prüfen, ob dort bereits eine passende Re
 - Die neuesten Logeinträge stehen am Dateiende.
 - Logmeldungen nicht isoliert interpretieren, sondern zusammen mit Mod-Pfad, XML-Datei, i3d-Datei und vorausgehenden Fehlern beurteilen.
 
+## Testsitzungen beenden
+
+- Nach jedem Test die dafür gestarteten Instanzen von GIANTS Editor und Farming Simulator 25 regulär schliessen und prüfen, dass sie beendet sind. Vor einem anschliessenden Spieltest den GE schliessen. Bereits laufende Sitzungen des Benutzers unberührt lassen.
+
+## Verbindliche Testkarte für das ModPlaceableToolkit
+
+- Für jeden Testlauf des ModPlaceableToolkits mit Karte immer eine frische Kopie der lokalen Vorlage `../MPT_TestMap/FS25_MPTTestMap` verwenden. Die Pfade gelten ab Repository-Stamm. Die Vorlage selbst nie zum Testen öffnen oder verändern. Keine andere Karte als Testbasis vorbereiten.
+- Mit `../MPT_TestMap/New-MPTTestMap.ps1` die isolierte Kopie erstellen. Das Skript gibt den Szenenpfad zurück. Mit `-OpenEditor` oder per Doppelklick auf `../MPT_TestMap/Start.cmd` direkt im GIANTS Editor öffnen. Für Tests ohne vorgegebene Placeables `-Empty` verwenden.
+- Zusätzliche Testfälle nur in der Kopie einrichten. Vor Schreibtests prüfen, dass die aktive `placeables.xml` zur Kopie gehört. Für zusammenhängende Speicher- und Neuladetests dieselbe Kopie behalten.
+- Für FS25-Spieltests die Kartenkopie in den Modordner des unten vorgeschriebenen isolierten Testprofils übernehmen. Fehlt die Vorlage oder der Helfer, die fehlende Voraussetzung melden.
+
 ## Verbindliche Vorgabe für alle FS25-Spieltests
 
 - Für jeden FS25-Spieltest mit [New-FS25TestProfile.ps1](PowerShell/Helpers/New-FS25TestProfile.ps1) eine neue, isolierte Kopie der [stummen Profilvorlage](Resources/FS25TestProfile) in einem eigenen temporären Ordner ausserhalb des Repositorys und von OneDrive erstellen.
