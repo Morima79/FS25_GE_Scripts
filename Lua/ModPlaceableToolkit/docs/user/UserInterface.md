@@ -110,11 +110,22 @@ Vermeide gleichzeitige Bearbeitungen der Datei. Bei ungültigen Abschnittsgrenze
 
 ### Placeables und Kommentare umsortieren
 
-1. Schalte bei Bedarf **Kommentare** neben der Objektanzahl ein. Das Toolkit merkt sich diese Einstellung pro Karte. Freie XML-Kommentare bleiben auch bei einem Quellenfilter sichtbar. Änderungen am Text sind hier nicht möglich.
-2. Wähle ein Objekt oder einen Kommentar und öffne **Gruppen… → Aktion → Reihenfolge**. Bei einem Kommentar ist die Aktion bereits ausgewählt. Die Liste enthält alle Quellen und freien Kommentare, auch wenn sie im Baum ausgeblendet sind. Das Kommentarfeld zeigt den vollständigen Text der ausgewählten Kommentarzeile.
+1. Schalte bei Bedarf **Kommentare** neben der Objektanzahl ein. Das Toolkit merkt sich diese Einstellung pro Karte. Freie XML-Kommentare bleiben auch bei einem Quellenfilter sichtbar.
+2. Wähle ein Objekt oder einen Kommentar und öffne **Gruppen… → Aktion → Reihenfolge**. Bei einem Kommentar ist die Aktion bereits ausgewählt. Die Liste enthält alle Quellen und freien Kommentare, auch wenn sie im Baum ausgeblendet sind. Die Felder **Vorher → Nachher** zeigen den vollständigen Text der gewählten Kommentarzeile.
 3. Mit **Nach oben**, **Nach unten**, **An den Anfang** und **Ans Ende** verschiebst Du eine Zeile innerhalb ihres Abschnitts. Für einen Wechsel wählst Du den **Zielabschnitt** und klickst auf **Verschieben**. Die Zeile landet am Ende des Abschnitts. Die Zahl in eckigen Klammern unterscheidet gleichnamige Gruppen und freie Bereiche. Auch leere Abschnitte sind erreichbar.
 4. Prüfe die markierten Zeilen. Die Positionsnummern zählen Kommentare mit und unterscheiden sich deshalb von den XML-Indizes der Placeables. Freie Kommentare lassen sich einzeln bewegen. Kommentare innerhalb eines Objekts und alle Zaunsegmente bleiben Teil des Objekts.
 5. Führe weitere Schritte aus oder klicke auf **Zurücksetzen**. **Abbrechen** verwirft den Entwurf. **Speichern** übernimmt die Änderungen gemeinsam mit einer Sicherung. Ändern sich Objektindizes, baut das Toolkit die Vorschauen neu auf. Bei einer Fehlermeldung zum Neuaufbau lade die XML erneut, bevor Du weiterarbeitest.
+
+### Kommentare bearbeiten
+
+Öffne **Gruppen… → Aktion → Reihenfolge**. Du kannst frei stehende Kommentare direkt unter `<placeables>` bearbeiten. Kommentare innerhalb eines Objekts gehören zum Objekt. Für Gruppenmarken verwende die [Gruppenbearbeitung](#gruppen-bearbeiten).
+
+- **Davor einfügen** und **Danach einfügen** setzen einen neuen Kommentar in denselben Abschnitt wie die markierte Zeile.
+- **Ans Zielende** fügt den Kommentar am Ende des gewählten **Zielabschnitts** ein. Das funktioniert auch ohne markierte Zeile, in leeren Abschnitten und bei leerer Liste.
+- **Bearbeiten** öffnet den vollständigen Text. Gib ihn ohne `<!--` und `-->` ein. Leerzeichen und Zeilenumbrüche gehören zum Text. Leere Texte, reiner Leerraum, das Präfix `g:`, doppelte Bindestriche, ein Bindestrich am Ende und ungültige XML-Zeichen sind gesperrt.
+- **Löschen** zeigt Abschnitt und Text zur Bestätigung. Die Zeile bleibt als **Gelöscht** sichtbar. Mit **Wiederherstellen** nimmst Du die Löschung zurück.
+
+**In Vorschau übernehmen** ändert nur den Entwurf. Du kannst neue Kommentare sofort verschieben. **Speichern** schreibt alle Änderungen mit einer gemeinsamen Sicherung. Wenn GE die XML nicht unverändert wiedergeben kann, bleibt die Datei geschützt. Prüfe bei mehrzeiligem Text die Zeilenumbrüche. **Zurücksetzen** verwirft alle Schritte im Dialog.
 
 ## Placeable-Baum
 

@@ -531,7 +531,15 @@ Am 28.12.2026 mit GE 10.0.14 und FS25 1.26.0.0 auf isolierten Kopien durchgefüh
 
 ## T99 – Benutzerkommentare bearbeiten
 
-- [ ] [Entwurf](PlaceableCommentEditing.de.md) auf isolierter Karte in Deutsch und Englisch prüfen. Vor und nach einer Zeile sowie in leeren Abschnitten einfügen. Den zweiten von zwei identischen Kommentaren bearbeiten, verschieben, löschen und wiederherstellen.
-- [ ] Mehrzeilige Eingaben, Umlaute, Leerraum und Sonderzeichen erneut einlesen. Leere Eingaben, reservierte Marken, doppelte Bindestriche, abschliessenden Bindestrich und ungültige XML-Zeichen ohne Schreibzugriff zurückweisen.
-- [ ] Löschen ablehnen, abbrechen, zurücksetzen und Änderungen umkehren. Kein Backup bei unverändertem Ergebnis. Bei kombiniertem Entwurf genau ein Backup prüfen. Fremdänderung und Schreibfehler simulieren.
-- [ ] Nach GE-Neustart den vollständigen Text und alle unberührten XML-Bereiche vergleichen. Im isolierten FS25-Profil Karte laden, speichern und erneut laden. Objektbestand, Karten-XML und Log prüfen.
+- [x] [Entwurf](PlaceableCommentEditing.de.md) auf isolierter Karte in Deutsch und Englisch prüfen. Vor und nach einer Zeile sowie in leeren Abschnitten einfügen. Den zweiten von zwei identischen Kommentaren bearbeiten, verschieben, löschen und wiederherstellen.
+- [x] Mehrzeilige Eingaben, Umlaute, Leerraum und Sonderzeichen erneut einlesen. Leere Eingaben, reservierte Marken, doppelte Bindestriche, abschliessenden Bindestrich und ungültige XML-Zeichen ohne Schreibzugriff zurückweisen.
+- [x] Löschen ablehnen, abbrechen, zurücksetzen und Änderungen umkehren. Kein Backup bei unverändertem Ergebnis. Bei kombiniertem Entwurf genau ein Backup prüfen. Fremdänderung und Schreibfehler simulieren.
+- [x] Nach GE-Neustart den vollständigen Text und alle unberührten XML-Bereiche vergleichen. Im isolierten FS25-Profil Karte laden, speichern und erneut laden. Objektbestand, Karten-XML und Log prüfen.
+
+### Ergebnisse vom 28.12.2026
+
+- GE 10.0.14 nach Neustart auf Deutsch und Englisch je 90 Tests bestanden, keine Fehler oder übersprungenen Tests. Referenzprüfung mit 854 Übersetzungsschlüsseln bestanden.
+- Deutscher Dialog auf der isolierten Lernkarte. Den zweiten von zwei gleichen Kommentaren geöffnet. Ein vorangestelltes Leerzeichen gab das reservierte Präfix `g:` nicht frei. Mehrzeiligen Text mit Umlaut, Leerzeichen, `&` und `<` eingetragen, Löschung abgelehnt, Zeile verschoben und gespeichert. Die Datei entsprach dem erwarteten Ergebnis einschliesslich des Zeilenumbruchs. Das Backup entsprach dem Original.
+- Nach GE-Neustart vollständigen Text erneut geprüft. Im englischen Dialog einen Kommentar am Ende eines leeren Abschnitts hinzugefügt. Baum und Auswahl stimmten. Datei und zweite Sicherung unabhängig byteweise geprüft. In einer leeren Liste den ersten Kommentar angelegt, zurückgesetzt und abgebrochen. Datei und Backupanzahl blieben gleich.
+- Im GE-Test `testPlaceableOrder` Einfügen vor und nach einer Zeile, Verschieben, Löschvormerkung, Wiederherstellung und Speichern bis hin zur leeren Liste geprüft. Gemischte Entwürfe durchliefen die Prüfung auf Fremdänderung, simulierten Schreibfehler, Rücksicherung und erneutes Speichern mit genau einer Sicherung für die erfolgreiche Übernahme.
+- FS25 1.26.0.0 mit isoliertem Profil. Neue Karriere gespeichert, neu geladen und wieder gespeichert. Die Spielstanddatei `placeables.xml` war beide Male bytegleich (SHA-256 `F4C3C2B3EC29063287410206CC24EDE1D58E57ED4345206F244595EDE1DCDF39`). Beide Brunnen behielten IDs, Positionen, Rotationen und Hofzuordnung. Die Karten-XML mit Kommentaren blieb bytegleich. Das Spielprotokoll enthielt nur die Multiplayer-Hinweise zur entpackten Testkarte und keine Fehler.

@@ -14,7 +14,7 @@ Mit dem [ModPlaceableToolkit](Lua/ModPlaceableToolkit/README.de.md) bearbeitest 
 - **Aus einem Spielstand importieren** – Importiere unterstützte Placeables mit ihrer im Spiel gewählten Konfiguration.
 - **Objekte fest einbauen** – Lege Placeables aus dem Grundspiel oder der Karte als Preplaced-Objekte in der Karten-I3D an.
 - **Zäune und Tore bearbeiten** – Erstelle Zaunabschnitte, verschiebe Zaunpunkte und füge Tore ein. Auch Stallzäune lassen sich anpassen.
-- **XML-Gruppen bearbeiten** – Verschiebe Placeables und XML-Kommentare innerhalb eines Abschnitts oder zwischen Gruppen und prüfe die Änderungen für alle Quellen.
+- **XML-Gruppen bearbeiten** – Verschiebe Placeables und XML-Kommentare innerhalb eines Abschnitts oder zwischen Gruppen. Erstelle, bearbeite und lösche Kommentare in derselben Vorschau.
 - **Daten prüfen und speichern** – Prüfe eindeutige IDs und Mod-Abhängigkeiten. Beim Speichern der `placeables.xml` prüft das Toolkit auf Konflikte, erstellt eine Sicherung und kontrolliert das Ergebnis.
 
 [Installation](Lua/ModPlaceableToolkit/README.de.md#voraussetzungen-und-installation) · [Erste Schritte](Lua/ModPlaceableToolkit/docs/user/GettingStarted.md) · [Arbeitsabläufe](Lua/ModPlaceableToolkit/docs/user/Workflows.md)

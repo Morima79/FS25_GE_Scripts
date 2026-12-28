@@ -35,7 +35,7 @@ Als eigenständige Zeile zählt jeder normale XML-Kommentar direkt unter `<place
 
 Kommentare haben keine Quelle. Bei eingeschalteter Anzeige bleiben sie auch unter einem Quellenfilter sichtbar, einschliesslich Abschnitten mit ausschliesslich Kommentaren. Bei ausgeblendeten Gruppen stehen sie auf der obersten Ebene. Die Zusammenfassung nach Scenegraph-Eltern kann die Reihenfolge im Baum verdecken. Kommentare bleiben auf Abschnittsebene und werden keinem Elternobjekt zugeschrieben. Für das Verschieben gilt die vollständige XML-Folge im Dialog.
 
-**Gruppendialog.** Im Modus «Reihenfolge» alle Kommentarzeilen unabhängig von der Baumoption darstellen. Eine im Baum gewählte Kommentarzeile im Dialog vorauswählen. Pfeile, Anfang, Ende und Zielgruppe bewegen genau eine Zeile. Ein Kommentar ist keinem benachbarten Placeable fest zugeordnet. Die Bereichsauswahl aus T97 zählt weiterhin nur Placeables. Das Ändern des Textes ist in [T99](PlaceableCommentEditing.de.md) geplant.
+**Gruppendialog.** Im Modus «Reihenfolge» alle Kommentarzeilen unabhängig von der Baumoption darstellen. Eine im Baum gewählte Kommentarzeile im Dialog vorauswählen. Pfeile, Anfang, Ende und Zielgruppe bewegen genau eine Zeile. Ein Kommentar ist keinem benachbarten Placeable fest zugeordnet. Die Bereichsauswahl aus T97 zählt weiterhin nur Placeables. [T99](PlaceableCommentEditing.de.md) ergänzt die Bearbeitung von Kommentartexten.
 
 | Schritt | Hof | West | Placeable-Indizes |
 |---|---|---|---|

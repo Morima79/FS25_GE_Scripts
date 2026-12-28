@@ -14,7 +14,7 @@ Use [ModPlaceableToolkit](Lua/ModPlaceableToolkit/README.md) to edit placeables 
 - **Import from a savegame** – Bring supported placeables into your map with the configurations you chose in the game.
 - **Embed objects in the map** – Add base-game or map placeables to the map I3D as preplaced objects.
 - **Edit fences and gates** – Create fence sections, move fence points and insert gates. You can also adjust animal pen fences.
-- **Edit XML groups** – Reorder placeables and XML comments within or between sections and preview changes across all sources.
+- **Edit XML groups** – Reorder placeables and XML comments within or between sections. Create, edit and delete comments in the same preview.
 - **Check and save map data** – Validate unique IDs and mod dependencies. When saving `placeables.xml`, the toolkit checks for conflicts, creates a backup and verifies the result.
 
 [Installation](Lua/ModPlaceableToolkit/README.md#installation) · [Getting started (German)](Lua/ModPlaceableToolkit/docs/user/GettingStarted.md) · [Workflows (German)](Lua/ModPlaceableToolkit/docs/user/Workflows.md)

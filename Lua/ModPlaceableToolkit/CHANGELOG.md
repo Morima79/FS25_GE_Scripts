@@ -9,7 +9,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 - **Added:** Show XML comments in the tree per map. Use Groups… → Order to move placeables and comments within or between sections and save the previewed changes with one backup.
 - **Fixed:** The group preview keeps the selected row visible when moving to the start or end.
 - **Fixed:** Duplicate IDs no longer assign two preview nodes to the first object during index refresh.
-- **Docs:** Planned comment creation, editing and deletion (T99).
+- **Added:** Create, edit, delete and restore XML comments in the order preview. Save text and position changes together with one backup.
 - **Added:** Edit XML groups beside the source filter or under Advanced. Set range boundaries from the resizable preview. The dialog remembers its size and position per map and shows the XML index and object name without the technical ID. Preview membership changes across all sources before creating, renaming, splitting, resizing or dissolving a section.
 - **Changed:** Map writes check group boundaries before and after saving. Merging fences across sections requires confirmation and shows which fence and group will remain. Group edits require a byte-for-byte XML round trip.
 - **Added:** Optional XML groups in the placeable tree. Repeated section names stay separate. Invalid boundaries or shared Scenegraph parents across sections keep the original tree and show a warning.
@@ -49,7 +49,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 - **Added:** XML-Kommentare pro Karte im Baum einblenden. Über Gruppen… → Reihenfolge Placeables und Kommentare innerhalb eines Abschnitts oder zwischen Gruppen verschieben und alle Vorschauänderungen mit einer Sicherung speichern.
 - **Fixed:** In der Gruppenvorschau bleibt die gewählte Zeile beim Verschieben an den Anfang oder ans Ende sichtbar.
 - **Fixed:** Bei doppelten IDs werden beim Aktualisieren der Vorschauen nicht mehr beide Knoten dem ersten Objekt zugeordnet.
-- **Docs:** Erstellen, Bearbeiten und Löschen von Kommentaren (T99) geplant.
+- **Added:** XML-Kommentare in der Reihenfolgevorschau erstellen, bearbeiten, löschen und wiederherstellen. Text und Position gemeinsam mit einer Sicherung speichern.
 - **Added:** XML-Gruppen neben dem Quellenfilter oder unter «Erweitert» erstellen, umbenennen, teilen, neu begrenzen oder auflösen. Die vergrösserbare Änderungsvorschau zeigt alle Quellen und übernimmt Bereichsgrenzen aus der Liste. Der Dialog merkt sich Grösse und Position pro Karte und zeigt XML-Index und Objektname ohne technische ID.
 - **Changed:** Schreibvorgänge prüfen die Gruppengrenzen vor und nach dem Speichern. Beim Verbinden von Zäunen über Abschnittsgrenzen zeigt eine Rückfrage den verbleibenden Zaun und seine Gruppe. Gruppenänderungen erfordern eine bytegleich reproduzierbare XML-Datei.
 - **Added:** Optionale XML-Gruppen im Placeable-Baum. Gleichnamige Abschnitte bleiben getrennt. Bei ungültigen Grenzen oder gemeinsamen Scenegraph-Eltern über Abschnittsgrenzen hinweg bleibt die bisherige Ansicht mit Hinweis erhalten.

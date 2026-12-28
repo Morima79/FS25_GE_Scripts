@@ -12,10 +12,7 @@ Die [aktive Testcheckliste](ManualTestChecklist.md) führt offene GE-Prüfungen 
 
 ### T99 – Benutzerkommentare bearbeiten
 
-- [x] [Bearbeitung im Gruppendialog planen](PlaceableCommentEditing.de.md). T98 liefert die gemeinsame Grundlage.
-- [ ] Eingaben validieren und verlustfreie Speicherung in GE prüfen.
-- [ ] Erstellen, Bearbeiten und Löschen in den Entwurf und die gesicherte Transaktion von T98 integrieren.
-- [ ] [Abnahme für Kommentaränderungen](ManualTestChecklist.md#t99--benutzerkommentare-bearbeiten) durchführen.
+- [x] Am 28.12.2026 in GE 10.0.14 und FS25 1.26.0.0 abgeschlossen. [Kommentarbearbeitung](PlaceableCommentEditing.de.md) · [Abnahme](ManualTestChecklist.md#t99--benutzerkommentare-bearbeiten)
 
 ### T97 – Placeable-Gruppen bearbeiten
 
