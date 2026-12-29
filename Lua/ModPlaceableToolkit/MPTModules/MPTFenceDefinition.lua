@@ -45,6 +45,28 @@ local function readParts(xmlId, root, panel)
     return parts
 end
 
+local function swingRadius(xmlId, gate, length)
+    local leaves = 0
+    local part = gate .. ".animatedObject.animation.part"
+    local i = 0
+    while hasXMLProperty(xmlId, part .. "(" .. i .. ")") do
+        local key = part .. "(" .. i .. ").keyFrame"
+        local j, initial = 0, nil
+        while hasXMLProperty(xmlId, key .. "(" .. j .. ")") do
+            local _, yaw = M79Utils.parseVec3(getXMLString(xmlId, key .. "(" .. j .. ")#rotation") or "")
+            if yaw and initial and math.abs(yaw-initial) > 1 then
+                leaves = leaves + 1
+                break
+            end
+            initial = initial or yaw
+            j = j + 1
+        end
+        i = i + 1
+    end
+    if leaves == 0 then return 0 end
+    return length / (leaves == 2 and 2 or 1)
+end
+
 local function readDefinition(xmlId)
     local definition = {segments = {}, classes = {}, geometry = setmetatable({}, {__mode = "k"})}
     local index = 0
@@ -54,9 +76,12 @@ local function readDefinition(xmlId)
         local id = getXMLString(xmlId, key .. "#id")
         if not isBlank(id) then
             local segment = {id = id, class = getXMLString(xmlId, key .. "#class") or "FenceSegment"}
+            segment.maxSlopeAngle = getXMLFloat(xmlId, key .. "#maxSlopeAngle") or 45
+            segment.maxVerticalAngle = getXMLFloat(xmlId, key .. "#maxVerticalAngle")
             if segment.class == "FenceGate" then
                 segment.nodeName = getXMLString(xmlId, key .. ".gate#node")
                 segment.length = getXMLFloat(xmlId, key .. ".gate#length")
+                segment.swingRadius = swingRadius(xmlId, key .. ".gate", segment.length or 2)
             else
                 segment.maxScale = getXMLFloat(xmlId, key .. ".panels#maxScale") or 1
                 segment.poles = readParts(xmlId, key .. ".poles.pole", false)
@@ -140,11 +165,13 @@ function MPTFenceDefinition.readFenceData(xmlFilename, i3dMappings, classesOnly)
         if segment.class == "FenceGate" then
             data[segment.id] = {
                 class = segment.class, nodeName = segment.nodeName, length = segment.length or 2,
+                swingRadius = segment.swingRadius, maxVerticalAngle = segment.maxVerticalAngle,
+                maxSlopeAngle = segment.maxSlopeAngle,
                 nodePath = resolveFenceNodePath(segment.nodeName, mappings)
             }
         else
             data[segment.id] = {
-                class = "FenceSegment", maxScale = segment.maxScale,
+                class = "FenceSegment", maxScale = segment.maxScale, maxSlopeAngle = segment.maxSlopeAngle,
                 poles = resolveParts(segment.poles, mappings), panels = resolveParts(segment.panels, mappings)
             }
         end

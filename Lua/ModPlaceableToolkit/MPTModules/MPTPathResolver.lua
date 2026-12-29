@@ -525,6 +525,13 @@ local function readPlaceableDefinition(xmlFilename, context, state)
     local dynamicallyLoadedParts = readDynamicallyLoadedParts(xmlId, normalizedXml, context)
     local riceFieldPump = readRiceFieldPump(xmlId, normalizedXml, context)
     local husbandryFence = readHusbandryFence(xmlId, normalizedXml)
+    local levelAreas = {}
+    while true do
+        local area = string.format("placeable.leveling.levelAreas.levelArea(%d)", #levelAreas)
+        if not hasXMLProperty(xmlId, area) then break end
+        table.insert(levelAreas, {startNode=getXMLString(xmlId, area .. "#startNode"),
+            widthNode=getXMLString(xmlId, area .. "#widthNode"), heightNode=getXMLString(xmlId, area .. "#heightNode")})
+    end
     local rawI3DFilename = getXMLString(xmlId, "placeable.base.filename")
     delete(xmlId)
 
@@ -562,6 +569,7 @@ local function readPlaceableDefinition(xmlFilename, context, state)
         if husbandryFence ~= nil then
             definition.husbandryFence = husbandryFence
         end
+        if #levelAreas > 0 then definition.levelAreas = levelAreas end
         definition.childXmlFilename = normalizedXml
         if not isBlank(displayName) then
             definition.displayName = displayName
@@ -593,6 +601,7 @@ local function readPlaceableDefinition(xmlFilename, context, state)
         dynamicallyLoadedParts = dynamicallyLoadedParts,
         riceFieldPump = riceFieldPump,
         husbandryFence = husbandryFence,
+        levelAreas = levelAreas,
         inheritanceChain = state.chain
     }
     return definition, nil

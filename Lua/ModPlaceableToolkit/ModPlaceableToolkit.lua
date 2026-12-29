@@ -120,6 +120,7 @@ if not sourceToolkitFile("MPTModules/MPTPreviewLoad.lua") then return end
 if not sourceToolkitFile("MPTModules/MPTFenceDrawing.lua") then return end
 if not sourceToolkitFile("MPTModules/MPTFenceTopology.lua") then return end
 if not sourceToolkitFile("MPTModules/MPTFencePanels.lua") then return end
+if not sourceToolkitFile("MPTModules/MPTTerrain.lua") then return end
 if not sourceToolkitFile("MPTModules/MPTFencePreview.lua") then
     return
 end
@@ -2402,6 +2403,7 @@ function ModPlaceableToolkit:scanFencePanels(result)
             result.warnings = result.warnings + 1
             return
         end
+        MPTTerrain.scan(terrain, entry, segments, data, result, fenceEntryLabel(entry))
         count = count + MPTFencePanels.scan(entry, auxiliary, segments, data, result, groups, terrain)
     end
     for _, entry in ipairs(self.placeablesCache or {}) do
@@ -3055,6 +3057,70 @@ local function resolveSelectedFenceEntry(toolkit, selectedNode)
 
     local points = auxiliary and entry.husbandryFenceControlPoints or entry.fenceControlPoints
     return entry, entryRuntimeKey, auxiliary, points
+end
+
+function ModPlaceableToolkit:terrainSelection(node, terrain)
+    if M79Utils.toBool(getUserAttribute(node, "mptFenceGateControl")) then
+        local entry, _, auxiliary, points = resolveSelectedFenceEntry(self, node)
+        if not entry then return end
+        local index = tonumber(getUserAttribute(node, "mptFenceGateSegment"))
+        local _, gate = MPTFencePreview.resolveGateSelection(points, index)
+        if gate ~= node then return end
+        local _, xml, definition, options = resolveFencePreviewEditContext(self, entry, auxiliary)
+        if not definition then return end
+        local segment = options.segments[index]
+        local data = MPTFenceDefinition.readFenceData(xml, definition.i3dMappings)
+        local info = data and segment and data[segment.id]
+        if not info or info.class ~= "FenceGate" then return end
+        local areas, x, z = MPTTerrain.gateArea(node, info)
+        if areas then
+            return areas, getTerrainHeightAtWorldPos(terrain,x,0,z), fenceEntryLabel(entry).." / "..segment.id
+        end
+        return
+    end
+    for _, entry in ipairs(self.placeablesCache or {}) do
+        if node == entry.sceneNode or node == getIndexedPreview(self, entry.runtimeKey) then
+            local source = getUserAttribute(node, "xmlFilename")
+            local lookup = not M79Utils.isBlank(source) and MPTPathResolver.createEntryForSourceFilename(entry,source) or entry
+            local definition = entry.resolvedDefinition or resolveEntryDefinition(self,lookup,nil,nil)
+            if not definition then return end
+            local areas, target = MPTTerrain.objectAreas(node, definition)
+            return areas, target, fenceEntryLabel(entry)
+        end
+    end
+end
+
+function ModPlaceableToolkit:levelTerrainFromUI(undo)
+    local node, plan, prompt, title
+    if undo then
+        plan = self.terrainUndo
+        if not plan then return self:setUIError(MPTLocalization.text("terrainNoUndo")) end
+        title = MPTLocalization.text("terrainUndo")
+        prompt = MPTLocalization.text("terrainRevert", "name", plan.name)
+    else
+        local terrain = getChild(getRootNode(),"terrain")
+        if not terrain or terrain == 0 then return self:setUIError(MPTLocalization.text("terrainInvalid")) end
+        node = getNumSelected() == 1 and getSelection(0) or nil
+        if not node or node == 0 then return self:setUIError(MPTLocalization.text("terrainSelect")) end
+        local areas, target, name = self:terrainSelection(node, terrain)
+        if not areas or #areas == 0 then return self:setUIError(MPTLocalization.text("terrainSelect")) end
+        plan = MPTTerrain.plan(terrain, areas, target)
+        if not plan then return self:setUIError(MPTLocalization.text("terrainInvalid")) end
+        if #plan.cells == 0 then return self:setUIStatus(MPTLocalization.text("terrainNone")) end
+        plan.name = name
+        title = MPTLocalization.text("terrainLevel")
+        prompt = MPTLocalization.text("terrainConfirm", "name", name, "height", string.format("%.3f",target),
+            "count", #plan.cells, "delta", string.format("%.3f",plan.delta))
+    end
+    MPTDialog.showYesNo(title, prompt, function(yes)
+        if not yes then return end
+        if (undo and self.terrainUndo ~= plan) or (node and (not entityExists(node)
+            or getNumSelected() ~= 1 or getSelection(0) ~= node)) or not MPTTerrain.apply(plan, undo) then
+            return self:setUIError(MPTLocalization.text("terrainConflict"))
+        end
+        if undo then self.terrainUndo = nil else self.terrainUndo = plan end
+        self:setUIStatus(MPTLocalization.text("terrainDone"))
+    end)
 end
 
 function ModPlaceableToolkit:editSelectedFencePointFromUI(operation)

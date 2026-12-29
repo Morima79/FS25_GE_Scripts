@@ -338,6 +338,20 @@
         <e k="autoPanelLength" v="Auto-adjust panel length"/>
         <e k="panelAdjusted" v="Segment length adjusted. %{delta}s. XML unchanged." tag="format"/>
         <e k="panelBlocked" v="No matching panel length. Check the adjacent segments."/>
+        <e k="terrainSlope" v="Slope %{angle}s° exceeds limit %{limit}s°." tag="format"/>
+        <e k="terrainDelta" v="Gate end height difference %{cm}s cm." tag="format"/>
+        <e k="terrainIntrusion" v="Ground rises up to %{cm}s cm above the gate base." tag="format"/>
+        <e k="terrainSwing" v="Possible ground contact in the swing area (%{cm}s cm)." tag="format"/>
+        <e k="terrainLevel" v="Level ground under object"/>
+        <e k="terrainUndo" v="Undo terrain leveling"/>
+        <e k="terrainSelect" v="Select a gate or an object root with a defined leveling area."/>
+        <e k="terrainNone" v="No terrain changes needed."/>
+        <e k="terrainInvalid" v="Terrain or area unavailable, too large or outside the map."/>
+        <e k="terrainConfirm" v="%{name}s · Target height %{height}s m · %{count}d samples · maximum change %{delta}s m. Includes edge blending and possible gate swing. Nearby objects may be affected. Only the latest edit can be undone in the toolkit. Apply now?" tag="format"/>
+        <e k="terrainDone" v="Terrain changed. Reload previews and save the map in GE."/>
+        <e k="terrainConflict" v="Terrain or selection changed or heights could not be written. Please check."/>
+        <e k="terrainNoUndo" v="No terrain edit to undo."/>
+        <e k="terrainRevert" v="Undo the last terrain edit under %{name}s?" tag="format"/>
         <e k="openStubs" v="%{name}s · The customizable fence contains only start and end pieces. Connect them before starting the game or animal navigation may fail." tag="format"/>
         <e k="panelGap" v="%{name}s · Segment %{index}d · %{plan}s · %{delta}s" tag="format"/>
         <e k="panelManual" v="check manually"/>

@@ -10032,6 +10032,28 @@ function MPTTest:start()
     self:run("Fence control-point model and locks", function()
         return self:testFenceControlPointModel(toolkitClass)
     end)
+    self:run("Terrain validation separates slope, gate height, ground and swing", function()
+        local info = {class="FenceGate", length=4, swingRadius=2}
+        local function scan(fn)
+            local result = {issues={}, warnings=0, errors=0}
+            MPTTerrain.scan(1, {}, {{id="A",start="0 0 0",["end"]="4 0 0"}}, {A=info}, result, "T", fn)
+            local codes = {}
+            for _,v in ipairs(result.issues) do codes[v.code] = v.severity end
+            return codes
+        end
+        assertTrue(next(scan(function() return 0 end)) == nil)
+        assertTrue(next(scan(function(_,x) return -x*0.0125 end)) == nil)
+        assertEqual(scan(function(_,x) return -x*0.05 end).GATE_HEIGHT, "warning")
+        assertEqual(scan(function(_,x) return -x*0.06 end).GATE_HEIGHT, "error")
+        assertEqual(scan(function(_,x) return x==2 and 0.3 or 0 end).GATE_TERRAIN, "error")
+        assertEqual(scan(function(_,x,z) return z*0.1 end).GATE_SWING, "warning")
+        info.swingRadius = 0
+        assertTrue(next(scan(function(_,x,z) return z*0.1 end)) == nil)
+        info = {class="FenceSegment",maxSlopeAngle=45}
+        assertEqual(scan(function(_,x) return x==2 and 1.2 or 0 end).FENCE_SLOPE, "warning")
+        info.maxSlopeAngle = 85
+        assertTrue(next(scan(function(_,x) return x==2 and 1.2 or 0 end)) == nil)
+    end)
     self:run("Fixed panels and connected stall corners respect FS25 lengths", function()
         local _, _, low, high = MPTFencePanels.layout({panels={{length=4.2}}}, 5.46)
         assertEqual(low, 4.2)

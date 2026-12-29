@@ -1568,6 +1568,8 @@ function MPTUI:buildWindow()
         owner:saveSettings()
     end)
     addButtonGroup(advancedTab, MPTLocalization.text("tools"), MPTUI.BUTTON_GROUP_COLORS.all, {
+        {label = MPTLocalization.text("terrainLevel"), callback = function() owner:levelTerrainFromUI(false) end},
+        {label = MPTLocalization.text("terrainUndo"), callback = function() owner:levelTerrainFromUI(true) end},
         {label = MPTLocalization.text("editGroups"), callback = function() owner:editGroups() end},
         {label = MPTLocalization.text("dependencies"), callback = function() owner:CheckDependencies() end},
         {label = MPTLocalization.text("addIds"), callback = function() owner:promptAddMissingUniqueIds() end},

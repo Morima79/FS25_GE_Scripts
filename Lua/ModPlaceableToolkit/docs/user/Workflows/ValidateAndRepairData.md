@@ -14,6 +14,25 @@ Dieser Workflow prüft die `placeables.xml`, die geladenen Vorschauen und die Zu
 
 Vorhandene Preview-Nodes werden für den Scan nicht gelöscht oder neu aufgebaut. Externe XML-Änderungen werden deshalb auch ohne vorheriges **Reload XML Data** berücksichtigt.
 
+## Gelände prüfen und unter einem Objekt einebnen
+
+**Daten prüfen** vergleicht gespeicherte Segmente mit dem aktuellen GE-Gelände. Die Konsole nennt Objekt, Segmentnummer und Messwert.
+
+| Meldung | Bedeutung |
+|---|---|
+| `FENCE_SLOPE` | Warnung bei Überschreitung von `maxSlopeAngle` (Standard 45°). Bei Toren gilt zusätzlich die kleinere Grenze aus `maxVerticalAngle`. |
+| `GATE_HEIGHT` | Höhenunterschied vom ersten zum zweiten Pfosten. Über 5 cm erscheint eine Warnung, über 20 cm ein Fehler. |
+| `GATE_TERRAIN` | Fehler bei mehr als 5 cm Bodenüberstand zwischen den Pfosten gegenüber der Höhe am Toranfang. |
+| `GATE_SWING` | Warnung bei mehr als 5 cm Bodenüberstand im geschätzten Schwenkbereich. |
+
+Die Schwellen sind Prüfhilfen des Toolkits. Ein Tor kann auch bei gleichen Pfostenhöhen am Hang anstossen. Bei Drehflügeln prüft das Toolkit vorsorglich beide Seiten. Öffnungsrichtung, Bodenfreiheit und Kollisionen mit anderen Objekten bitte im Spiel kontrollieren.
+
+1. Sichere die Karte. Wähle im Scenegraph genau einen Torknoten oder den Hauptknoten eines Placeables mit definierten `levelAreas`.
+2. Wähle **Erweitert → Gelände unter Objekt einebnen**. Prüfe Zielhöhe, Anzahl der Höhenpunkte und grösste Änderung. Der Übergang kann benachbarte Flächen verändern.
+3. Bestätige die Änderung. Beim Tor gilt die Bodenhöhe am ersten Pfosten. Bei anderen Objekten gilt die Höhe des Hauptknotens. Ohne auflösbare Flächen bleibt das Gelände unverändert.
+4. Kontrolliere das Ergebnis. **Einebnung zurücknehmen** gilt nur für die letzte Änderung in dieser Toolkit-Sitzung. Nach zwischenzeitlichen Änderungen an den betroffenen Höhenpunkten bricht die Rücknahme ab.
+5. Lade die Vorschauen neu und prüfe die Daten nochmals. Entferne die Vorschauen vor dem Speichern der Karte im GE. Das Speichern der Objekt-XML allein sichert keine Geländehöhen.
+
 ## Preplaced-Inkonsistenzen
 
 | Situation | Mögliche Aktion |

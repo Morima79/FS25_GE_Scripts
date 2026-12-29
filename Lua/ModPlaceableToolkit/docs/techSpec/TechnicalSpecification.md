@@ -66,6 +66,7 @@ Dialog- und Fenstergeometrie werden kompakt als Attribute der jeweiligen Profile
 | `MPTPreviewLoad` | Gemeinsamer Ablauf für sofortiges und schrittweises Laden |
 | `MPTFenceDrawing` | Zaunlinien, überlappende Abschnitte und Zeichenereignisse |
 | `MPTPreviewManager` | temporäre Root-Struktur, Preview-Indizes und Lifecycle |
+| `MPTTerrain` | Geländeprüfung, gewichtete Höhenänderung und Rücknahme im GE |
 | `MPTFencePreview`, `MPTFencePanels`, `MPTFenceSegmentEditor` | Zaunmodell, Geometrie und Segmentaktionen |
 | `MPTFenceCatalog`, `MPTFenceGateEditor` | Gemeinsamer Suchlauf für Zäune und Tore, Gate-Einfügen |
 | `MPTRiceFieldPreview` | RiceField-Konturen und Pumpenvorschau |

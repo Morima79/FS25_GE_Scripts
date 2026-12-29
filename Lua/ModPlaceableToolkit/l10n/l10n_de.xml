@@ -338,6 +338,20 @@
         <e k="autoPanelLength" v="Panellänge automatisch anpassen"/>
         <e k="panelAdjusted" v="Segmentlänge automatisch angepasst. %{delta}s. XML unverändert." tag="format"/>
         <e k="panelBlocked" v="Keine passende Panellänge gefunden. Prüfe die angrenzenden Segmente."/>
+        <e k="terrainSlope" v="Steigung %{angle}s° über Grenzwert %{limit}s°." tag="format"/>
+        <e k="terrainDelta" v="Höhenunterschied am Torende %{cm}s cm." tag="format"/>
+        <e k="terrainIntrusion" v="Gelände ragt bis zu %{cm}s cm über die Torbasis." tag="format"/>
+        <e k="terrainSwing" v="Mögliche Bodenberührung im Schwenkbereich (%{cm}s cm)." tag="format"/>
+        <e k="terrainLevel" v="Gelände unter Objekt einebnen"/>
+        <e k="terrainUndo" v="Einebnung zurücknehmen"/>
+        <e k="terrainSelect" v="Tor oder Objekthauptknoten mit definierter Einebnungsfläche wählen."/>
+        <e k="terrainNone" v="Keine Geländeanpassung nötig."/>
+        <e k="terrainInvalid" v="Gelände oder Fläche nicht verfügbar, zu gross oder ausserhalb der Karte."/>
+        <e k="terrainConfirm" v="%{name}s · Zielhöhe %{height}s m · %{count}d Höhenpunkte · maximale Änderung %{delta}s m. Einschliesslich Randübergang und bei Toren möglichem Schwenkbereich. Benachbarte Objekte können betroffen sein. Nur die letzte Einebnung kann im Toolkit zurückgenommen werden. Jetzt anwenden?" tag="format"/>
+        <e k="terrainDone" v="Gelände geändert. Vorschauen neu laden und Karte im GE speichern."/>
+        <e k="terrainConflict" v="Terrain oder Auswahl geändert oder Höhen nicht schreibbar. Bitte prüfen."/>
+        <e k="terrainNoUndo" v="Keine Einebnung zum Zurücknehmen vorhanden."/>
+        <e k="terrainRevert" v="Letzte Einebnung unter %{name}s zurücknehmen?" tag="format"/>
         <e k="openStubs" v="%{name}s · Der anpassbare Stallzaun besteht nur aus Start- und Endstück. Verbinde beide Stücke vor dem Spielstart. Sonst kann die Tiernavigation fehlschlagen." tag="format"/>
         <e k="panelGap" v="%{name}s · Segment %{index}d · %{plan}s · %{delta}s" tag="format"/>
         <e k="panelManual" v="manuell prüfen"/>

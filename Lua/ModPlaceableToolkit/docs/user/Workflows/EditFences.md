@@ -41,6 +41,8 @@ Die Vorschaugeometrie aktualisiert sich nach einem stabilen Transform automatisc
 
 *Bearbeitung eines Fencepoints innerhalb eines Zaunabschnitts.*
 
+Bei schrägen Toren und Bodenberührung hilft [Gelände prüfen und unter einem Objekt einebnen](ValidateAndRepairData.md#gelände-prüfen-und-unter-einem-objekt-einebnen).
+
 ## Panellänge automatisch anpassen
 
 Im Reiter **Zaun** ist **Panellänge automatisch anpassen** für jede Karte zunächst eingeschaltet. Verschiebe einen einzelnen Zaunpunkt und lasse ihn kurz stehen. Ist die Länge zwischen zwei zulässigen Werten, rastet das freie Ende entlang des Segments auf den näheren Wert ein. Die Statuszeile zeigt Länge und Änderung. Die Höhe folgt dem Gelände. Erst das Speichern schreibt die neue Position in die XML.
