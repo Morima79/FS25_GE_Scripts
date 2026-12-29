@@ -56,7 +56,7 @@ Ein räumlicher Kontakt erzeugt nicht automatisch einen gemeinsamen Kontrollpunk
 
 ### Zaunabschnitt
 
-Ein Zaunabschnitt ist eine gerichtete, zusammenhängende Serie von Segmenten. Der frühere sichtbare Begriff `Zaunabschnitt` wird nicht mehr verwendet; die technische interne Identität bleibt `fenceSeries_###`. Jedes Segment gehört innerhalb einer Zaunvorschau genau einem Zaunabschnitt.
+Ein Zaunabschnitt ist eine gerichtete, zusammenhängende Serie von Segmenten. Intern trägt jeder Zaunabschnitt die Kennung `fenceSeries_###`. Jedes Segment gehört innerhalb einer Zaunvorschau genau einem Zaunabschnitt.
 
 Ein Zaunabschnitt besitzt:
 
@@ -80,34 +80,34 @@ Ein Joint darf beide zugehörigen XML-Seiten gemeinsam bewegen und atomar speich
 
 ### Berührung und Verzweigung
 
-Eine Berührung liegt vor, wenn unabhängige Zaunzüge dieselbe Position verwenden. Dazu gehören insbesondere:
+Eine Berührung liegt vor, wenn unabhängige Zaunabschnitte dieselbe Position verwenden. Dazu gehören insbesondere:
 
 - `start/start`,
 - `end/end`,
 - ein `start` oder `end` auf einem fremden Segment,
 - drei oder mehr Segmentseiten an derselben Position.
 
-Jede beteiligte Zaunabschnittseite behält ihren eigenen Kontrollpunkt. Die Punkte dürfen dieselben Koordinaten besitzen, bleiben aber unabhängig auswählbar und bewegbar.
+Jede beteiligte Seite eines Zaunabschnitts behält ihren eigenen Kontrollpunkt. Die Punkte dürfen dieselben Koordinaten besitzen, bleiben aber unabhängig auswählbar und bewegbar.
 
 ### Überlagerung
 
-Eine Überlagerung liegt vor, wenn sich Teile von mindestens zwei Zaunzügen dieselbe Strecke teilen. Eine Überlagerung ändert weder die Zaunabschnittzugehörigkeit noch die XML-Struktur. Sie beeinflusst nur Diagnose, Darstellung und Auswahlhilfe.
+Eine Überlagerung liegt vor, wenn sich Teile von mindestens zwei Zaunabschnitten dieselbe Strecke teilen. Eine Überlagerung ändert weder die Zuordnung zu den Zaunabschnitten noch die XML-Struktur. Sie beeinflusst nur Diagnose, Darstellung und Auswahlhilfe.
 
 ## Grundregeln
 
 1. Räumliche Koordinaten allein dürfen Segmentseiten nicht verschmelzen.
 2. Nur eine eindeutige gerichtete `end → start`-Beziehung darf Segmente automatisch demselben Zaunabschnitt zuordnen.
-3. `start/start` und `end/end` bilden immer Zaunabschnittgrenzen.
+3. `start/start` und `end/end` markieren immer die Grenzen zwischen Zaunabschnitten.
 4. Bei einer mehrdeutigen Verzweigung endet jeder beteiligte Zaunabschnitt an seinem eigenen Kontrollpunkt.
 5. Ein Kontrollpunkt gehört genau einem Zaunabschnitt.
 6. Ein Kontrollpunkt verändert ausschliesslich die XML-Seite oder die beiden Joint-Seiten seines eigenen Zaunabschnitts.
 7. Zwei deckungsgleiche Kontrollpunkte dürfen unabhängig voneinander verschoben werden.
-8. Ein Zaunabschnitt kann als Ganzes verschoben werden, ohne andere Zaunzüge desselben Placeables zu verändern.
-9. Ein Gate bleibt eine starre Einheit. Seine Zaunabschnittzugehörigkeit darf seine Breiten-, Neigungs- und Skalierungsschutzregeln nicht abschwächen.
+8. Ein Zaunabschnitt kann als Ganzes verschoben werden, ohne andere Zaunabschnitte desselben Placeables zu verändern.
+9. Ein Gate bleibt eine starre Einheit. Die Zuordnung zu einem Zaunabschnitt darf seine Breiten-, Neigungs- und Skalierungsschutzregeln nicht abschwächen.
 10. Eine Zusammenführung ist nur als begrenzte Speicherfolge eines aktuell verschobenen Randpunkts zulässig; ein globaler Scan räumlich naher Lücken ist ausgeschlossen.
 11. Ein geschlossener Zaunabschnitt bleibt geschlossen, bis der Benutzer einen konkreten Joint ausdrücklich zum Öffnen auswählt und eine der getrennten Segmentseiten tatsächlich verschiebt.
 
-## Ermittlung der Zaunzüge
+## Ermittlung der Zaunabschnitte
 
 ### 1. Segmente und Originalseiten erfassen
 
@@ -146,8 +146,8 @@ In allen anderen Fällen bleiben die Segmentseiten getrennt. Dies gilt auch dann
 
 Beispiele:
 
-- zwei `start`-Seiten: zwei Zaunzüge und zwei Startpunkte,
-- zwei `end`-Seiten: zwei Zaunzüge und zwei Endpunkte,
+- zwei `start`-Seiten: zwei Zaunabschnitte und zwei Startpunkte,
+- zwei `end`-Seiten: zwei Zaunabschnitte und zwei Endpunkte,
 - eine `end`-Seite mit zwei möglichen `start`-Seiten: drei getrennte Grenzpunkte,
 - ein Gate-Endpunkt auf einem fremden Zaunabschnitt: unabhängige Punkte,
 - ungültige Koordinaten: sichtbarer gesperrter Diagnosepunkt, aber keine erfundene Verbindung.
@@ -160,7 +160,7 @@ Die resultierende Reihenfolge ist eine reine Cache- und Darstellungsreihenfolge.
 
 ## Kontrollpunkte
 
-Jeder Zaunabschnitt erzeugt seine Kontrollpunkte unabhängig von allen anderen Zaunzügen:
+Jeder Zaunabschnitt erzeugt seine Kontrollpunkte unabhängig von allen anderen Zaunabschnitten:
 
 - `start`: eine XML-`start`-Seite am Beginn des Zaunabschnitts,
 - `joint`: eine eindeutige `end → start`-Verbindung innerhalb des Zaunabschnitts,
@@ -213,7 +213,7 @@ Erlaubt sind:
 
 Skalierung bleibt unzulässig. Gate-Regeln bleiben erhalten.
 
-Eine weiterhin angebotene Ganzzaunbewegung des übergeordneten Fence-Roots darf alle Zaunzüge gemeinsam bewegen. Sie ist von der neuen Ganzzugbewegung klar zu unterscheiden.
+Eine weiterhin angebotene Ganzzaunbewegung des übergeordneten Fence-Roots darf alle Zaunabschnitte gemeinsam bewegen. Sie ist von der neuen Ganzzugbewegung klar zu unterscheiden.
 
 ## Terrainprojektion und Geometrie
 
@@ -241,7 +241,7 @@ Diese Attribute sind Implementierungszustand und kein dauerhaftes Map-Datenmodel
 
 ## Toolkit-Tree und Scenegraph
 
-Die Zaunzüge werden als eigene Gruppen dargestellt. Ein mögliches Schema ist:
+Die Zaunabschnitte werden als eigene Gruppen dargestellt. Ein mögliches Schema ist:
 
 ```text
 placeable_052
@@ -276,9 +276,9 @@ Darstellungsregeln:
 
 Die Farbe kennzeichnet die Zaunabschnittszugehörigkeit. Auswahl und Topologie bleiben erhalten.
 
-`MPTFencePreview` berechnet die transformierten Segmentendpunkte einmal pro Zeichenvorgang. Segmentdarstellung und Überlappungsprüfung verwenden dieselben Weltkoordinaten vor der Terrainprojektion. Für Segmente verschiedener Zaunzüge grenzt die Vorschau Kandidaten anhand erweiterter X-, Y- und Z-Segmentgrenzen ein. Die genaue Prüfung verwendet weiterhin 0,01 m Abstandstoleranz. Treffer werden in der ursprünglichen Segmentreihenfolge gezeichnet.
+`MPTFencePreview` berechnet die transformierten Segmentendpunkte einmal pro Zeichenvorgang. Segmentdarstellung und Überlappungsprüfung verwenden dieselben Weltkoordinaten vor der Terrainprojektion. Für Segmente verschiedener Zaunabschnitte grenzt die Vorschau Kandidaten anhand erweiterter X-, Y- und Z-Segmentgrenzen ein. Die genaue Prüfung verwendet weiterhin 0,01 m Abstandstoleranz. Treffer werden in der ursprünglichen Segmentreihenfolge gezeichnet.
 
-## Automatisches Zusammenführen kompatibler Zaunzüge
+## Automatisches Zusammenführen kompatibler Zaunabschnitte
 
 Das sichere Grundmodell hält Zaunabschnitte getrennt, bis ein Randpunkt im aktuellen Bearbeitungsvorgang tatsächlich verschoben wird. Nur dieser bewegte Punkt darf die begrenzte Verbindungssuche auslösen. Die automatische Vorschau zeigt das Einschnappen unmittelbar; andere bereits vorhandene kleine Lücken werden weder gesucht noch verändert. Der XML-Schreibzugriff erfolgt weiterhin erst beim Speichern.
 
@@ -363,11 +363,11 @@ Erwartetes Modell:
 - Beide Startseiten gehören nicht automatisch zu demselben Kontrollpunkt.
 - Jede Seite bleibt Teil ihres eigenen Zaunabschnitts.
 - Eine Bewegung des Gates oder seines Zaunabschnitts zieht Segment 36 nicht mit.
-- Eine eindeutige `end → start`-Fortsetzung an der anderen Gate-Seite darf innerhalb des Gate-Zaunabschnitts bestehen bleiben.
+- Eine eindeutige `end → start`-Fortsetzung an der anderen Gate-Seite darf innerhalb des Zaunabschnitts mit dem Tor bestehen bleiben.
 
 ### Echte Verzweigung
 
-Treffen drei normale Zaunabschnittseiten an derselben Position zusammen und ist keine eindeutige gegenseitige `end → start`-Zuordnung möglich, bleiben alle beteiligten Grenzpunkte getrennt und bewegbar. Sie werden nicht als ein gemeinsamer gesperrter Punkt dargestellt.
+Treffen drei Seiten normaler Zaunabschnitte an derselben Position zusammen und ist keine eindeutige gegenseitige `end → start`-Zuordnung möglich, bleiben alle beteiligten Grenzpunkte getrennt und bewegbar. Sie werden nicht als ein gemeinsamer gesperrter Punkt dargestellt.
 
 ## Abnahmekriterien
 
@@ -379,8 +379,8 @@ Treffen drei normale Zaunabschnittseiten an derselben Position zusammen und ist 
 - Eine mehrdeutige Dreiweg-Verzweigung erzeugt getrennte bewegliche Grenzpunkte.
 - Ein enthaltenes Gate bildet einen eigenen Zaunabschnitt und verändert beim Verschieben sein Trägersegment nicht.
 - Die Ganzzugbewegung verändert ausschliesslich die XML-Seiten des ausgewählten Zaunabschnitts.
-- Eine Ganzzaunbewegung verändert weiterhin alle Zaunzüge gemeinsam.
-- Speichern, Reload und Konflikterkennung erhalten die Zaunabschnittgrenzen.
+- Eine Ganzzaunbewegung verändert weiterhin alle Zaunabschnitte gemeinsam.
+- Speichern, Reload und Konflikterkennung erhalten die Grenzen der Zaunabschnitte.
 - Ein aktuell verschobener Randpunkt rastet bereits in der Vorschau innerhalb von 0,5 m horizontal nur bei einem reziprok eindeutigen `end → start`-Treffer ein; Start und Ende derselben mehrsegmentigen Serie dürfen damit einen Ring schliessen.
 - Ein Gate am Start oder Ende einer mehrsegmentigen Serie darf als starrer Rand einrasten; seine vollständige Einheit und die innere Anschlussseite bleiben erhalten. Isolierte und überlagerte Gate-Serien bleiben getrennt.
 - `start/start`, `end/end`, mehrere Kandidaten und vorhandene kleine Lücken ohne aktuell verschobenen Randpunkt bleiben unverändert.
@@ -388,14 +388,14 @@ Treffen drei normale Zaunabschnittseiten an derselben Position zusammen und ist 
 
 ### Reale GE-Abnahme
 
-- Testkarte B `placeable:52` zeigt Gate 38 und den normalen Trägerzaun als getrennte Zaunzüge.
+- Testkarte B `placeable:52` zeigt Gate 38 und den normalen Trägerzaun als getrennte Zaunabschnitte.
 - Gate 34 und Segment 36 besitzen an der `start/start`-Position getrennte Punkte.
 - Jeder deckungsgleiche Punkt ist über den Toolkit-Tree gezielt auswählbar.
 - Auswahl im Toolkit-Tree und Scenegraph bleibt in beide Richtungen eindeutig.
 - Jeder Zaunabschnitt lässt sich unabhängig verschieben und um Y drehen.
 - Überlagerungen lassen sich durch Verschieben eines einzelnen Zaunabschnitts auflösen.
 - Die Farbdarstellung verwendet kein Gelb und zeigt deckungsgleiche Abschnitte unterscheidbar.
-- `Save Selected Changes`, `Save All Changes`, `Reload XML Data` und Map-Save verändern keine unbeteiligten Zaunzüge.
+- `Save Selected Changes`, `Save All Changes`, `Reload XML Data` und Map-Save verändern keine unbeteiligten Zaunabschnitte.
 - Der Test erfolgt nach einem vollständigen Toolkit- oder GE-Neustart; `Reload XML Data` allein gilt nicht als Lua-Neustart.
 - Die Fence-Placeable-Zusammenführung wird gemäss [T79](Archive/ManualTestChecklist_T77-T87.md#t79--zwei-passende-fence-placeables-zusammenführen) zusätzlich mit `Save Selected Changes`, `Save All Changes`, XML-Diff, Auswahlwiederherstellung und einem Negativfall mit anderem Fence-Design geprüft.
 

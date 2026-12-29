@@ -1599,12 +1599,12 @@ Ergebnis:
 
 ________________________________________________________________________________
 
-## T58 – Gates an getrennten normalen Zaunzügen
+## T58 – Gates an getrennten normalen Zaunabschnitten
 
 Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 - [x] Testkarte B laden und für `placeablec171c323edc4bbd30a201730f8a9d47a` die normale Zaunvorschau neu aufbauen.
-- [x] `gate_024` (`GATE_1_5m`) am Ende seines Zaunzugs und das räumlich isolierte `gate_025` (`GATE_2m`) jeweils als vollständige Einheit auswählen. `gate_013` und `gate_047` dienen als bereits beidseitig verbundene Vergleichsfälle.
+- [x] `gate_024` (`GATE_1_5m`) am Ende seines Zaunabschnitts und das räumlich isolierte `gate_025` (`GATE_2m`) jeweils als vollständige Einheit auswählen. `gate_013` und `gate_047` dienen als bereits beidseitig verbundene Vergleichsfälle.
 - [x] Im Toolkit-Tree prüfen, dass jedes editierbare Gate genau einmal als `gate_###` erscheint und seine beiden räumlich überlappenden `gatePoint_*` dort nicht zusätzlich angeboten werden.
 - [x] `gate_024` und `gate_025` abwechselnd im Toolkit-Tree und im Scenegraph auswählen; die Gegenstelle folgt jeweils demselben vollständigen Gate. Einen reinen Tree-Refresh ausführen und die Gate-Auswahl erneut kontrollieren.
 - [x] Beide Gates nacheinander verschieben und um Y drehen; `Update Fence Preview` ausführen und prüfen, dass Geometrie und beide Endpunkte starr zusammenbleiben.
@@ -1617,7 +1617,7 @@ Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 
 Ergebnis:
 
-- Am 2026-08-08 vollständig bestanden. Getrennte normale Zaunzüge, offene Endpunkte, isolierte und angebundene Gates, Tree-/Scenegraph-Synchronisierung, starre Gate-Transformationen, Schutzpfade, atomarer Save, Backup und Reload wurden auf Testkarte B bestätigt. Der abschliessende Smoke-Test bestand nach vollständigem Toolkit-Neustart mit `34 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im relevanten Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
+- Am 2026-08-08 vollständig bestanden. Getrennte normale Zaunabschnitte, offene Endpunkte, isolierte und angebundene Gates, Tree-/Scenegraph-Synchronisierung, starre Gate-Transformationen, Schutzpfade, atomarer Save, Backup und Reload wurden auf Testkarte B bestätigt. Der abschliessende Smoke-Test bestand nach vollständigem Toolkit-Neustart mit `34 bestanden, 0 fehlgeschlagen, 0 übersprungen`; im relevanten Logabschnitt traten keine neuen Lua-Laufzeitfehler auf.
 
 ________________________________________________________________________________
 
@@ -1656,7 +1656,7 @@ Status: [x] bestanden  [ ] fehlgeschlagen  [ ] nicht anwendbar
 - [x] Den neu erzeugten Joint verschieben, `Save Selected Changes` ausführen und nach `Reload XML Data` prüfen, dass beide angrenzenden Segmentseiten dieselbe gespeicherte Position verwenden.
 - [x] Den neuen Joint erneut auswählen und `Delete Segment at Point` ausführen. Die beiden Teilsegmente werden zu einem Segment zusammengeführt, der nächstgelegene verbleibende Steuerpunkt wird ausgewählt und der ursprüngliche Streckenverlauf ist hergestellt.
 - [x] Beim gezeigten Pferdestall `fencePoint_014_end` mit `Delete Segment at Point` entfernen. Das letzte Segment verschwindet vollständig; `fencePoint_013_joint` übernimmt Position und Höhe von `fencePoint_014_end` und wird nach dem Neuaufbau zu `fencePoint_013_end`. Das neue letzte Segment reicht dadurch bis zur bisherigen Aussenposition.
-- [x] Den symmetrischen Startfall prüfen: Der folgende Joint übernimmt die Position des gelöschten Startpunkts und wird zum neuen Startpunkt. Ein einzelnes verbleibendes Segment sowie ein isolierter Einzelsegment-Zaunzug werden verständlich und ohne XML-Änderung abgelehnt.
+- [x] Den symmetrischen Startfall prüfen: Der folgende Joint übernimmt die Position des gelöschten Startpunkts und wird zum neuen Startpunkt. Ein einzelnes verbleibendes Segment sowie ein isolierter Zaunabschnitt aus nur einem Segment werden verständlich und ohne XML-Änderung abgelehnt.
 - [x] Einen Joint zwischen unterschiedlichen Segment-IDs, einen Gate-Punkt, einen gesperrten Punkt und einen Joint mit ungespeicherten Änderungen prüfen. Jede unzulässige Aktion wird ohne XML-Änderung mit einer verständlichen Status-/Konsolenmeldung abgelehnt; editierbare offene Start- und Endpunkte bleiben für die Randsegmentbearbeitung zulässig.
 - [x] Bei `placeable:157` prüfen, dass die Unterbruchpaare `003/005`, `006/007` und `008/010` als editierbare `end`-/`start`-Punkte statt als `[LOCKED]` erscheinen; die verbundenen Joints `004` und `009` bleiben editierbar.
 - [x] Dieselbe Einfüge-/Löschsequenz an einem editierbaren inneren Stallzaun-Joint prüfen; Stall-Root und Gate-Schutz bleiben unverändert.
