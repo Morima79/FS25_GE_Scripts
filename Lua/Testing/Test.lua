@@ -10054,6 +10054,32 @@ function MPTTest:start()
         delete(node)
         if not ok then error(err) end
     end)
+    self:run("Fence validation tolerates small overruns but counts panels at the actual XML threshold", function()
+        local panel = {class="FenceSegment", panels={{length=2}}, maxScale=1.2999999523162842}
+        local function check(length, expected, gap)
+            local count, last, _, high = MPTFencePanels.layout(panel, length)
+            assertEqual(count, expected, tostring(length))
+            assertEqual(high ~= nil, gap, tostring(length))
+            assertTrue(last <= panel.maxScale)
+        end
+        check(math.sqrt(2.694^2 + 16.380^2), 8, false)
+        check(16.6005, 8, false)
+        check(16.600501, 8, true)
+        check(17.4, 8, true)
+        check(17.4000001, 9, false)
+        check(17.400061, 9, false)
+        check(3.4, 1, true)
+        local segments = {
+            {id="A", start="0 0 0", ["end"]="0 0 8.6"},
+            {id="A", start="0 0 8.6", ["end"]="-7.843 0 18.694"}
+        }
+        local point = {editable=true, beforeSegmentIndex=1, afterSegmentIndex=2}
+        local target = MPTFencePanels.adjust(point, segments[1]["end"], segments, {A=panel}, true)
+        assertTrue(target ~= nil)
+        local x, _, z = M79Utils.parseVec3(target)
+        check(math.sqrt(x*x + z*z), 4, false)
+        check(math.sqrt((x+7.843)^2 + (z-18.694)^2), 7, false)
+    end)
     self:run("Terrain validation separates slope, gate height, ground and swing", function()
         local info = {class="FenceGate", length=4, swingRadius=2}
         local function scan(fn)

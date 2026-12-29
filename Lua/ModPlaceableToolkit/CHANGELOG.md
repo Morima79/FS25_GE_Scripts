@@ -6,6 +6,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** Ignore panel length overruns up to 0.5 mm and use the unrounded XML scale to decide when another panel fits.
 - **Fixed:** Validate fence panels and terrain for preplaced animal husbandries whose XML path is stored only in the scene graph.
 - **Added:** Check fence slopes, gate height differences, ground intrusion and possible swing conflicts. Level terrain under selected gates or placeables with XML leveling areas and undo the latest edit.
 
@@ -77,6 +78,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
+- **Behoben:** Die Zaunprüfung toleriert Überschreitungen bis 0,5 mm. Ob ein weiteres Panel passt, entscheidet der ungerundete Skalierungswert aus der XML.
 - **Behoben:** Die Panel- und Geländeprüfung erfasst auch vorplatzierte Ställe, deren XML-Pfad nur im Scenegraph hinterlegt ist.
 - **Neu:** Steigungen, Torhöhen, Bodendurchdringungen und mögliche Schwenkbereichskonflikte prüfen. Gelände unter ausgewählten Toren und Objekten mit XML-Einebnungsflächen einebnen und die letzte Änderung zurücknehmen.
 

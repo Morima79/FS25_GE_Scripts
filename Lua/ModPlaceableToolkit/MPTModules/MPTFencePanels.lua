@@ -4,9 +4,11 @@
 
 MPTFencePanels = {}
 
--- Smaller than a millimetre: 3.599 m and 3.600 m produce different
--- results in FS25 with 2 m panels and maxScale 1.2.
 local EPS = 0.00001
+-- Ignore sub-millimetre excess only above an already complete panel run.
+-- Allow for the float32 representation of the XML scale (e.g. 1.3).
+local MAX_EXCESS = 0.0005
+local SCALE_ROUNDOFF = 0.0000001
 
 function MPTFencePanels.minimumScale(maximum)
     return math.max(0, 2 - maximum)
@@ -29,19 +31,20 @@ function MPTFencePanels.layout(data, length)
     local n = math.floor(length / base)
     local rest = length - n * base
     local high = (n + minimum) * base
-    -- XML scales are floats: 1.3 can yield a cutoff of 3.400000095 m.
-    -- LS25 drops the last panel at 3.400 m but retains it at 3.401 m.
-    -- Round upwards to a savegame millimetre only at a real inter-panel gap.
-    if n > 0 and maximum < 1.5 then
-        high = math.ceil(high * 1000 - 1e-7) / 1000
-    end
-    if rest > EPS and length >= high - EPS then
+    -- Test the unrounded XML threshold first. With maxScale read as
+    -- 1.299999952, LS25 uses eight panels at 17.400 m and nine at 17.400061 m.
+    if rest > 0 and length >= high then
         return n + 1, math.max(minimum, rest / base)
     end
     if n == 0 then return 1, minimum, nil, high end
     local low = (n - 1 + maximum) * base
-    if length <= low + EPS then return n, math.min(maximum, 1 + rest / base) end
-    return n, maximum, low, high
+    if length <= low + MAX_EXCESS + SCALE_ROUNDOFF then
+        return n, math.min(maximum, 1 + rest / base)
+    end
+    -- Only a new repair target needs a safe millimetre for XML round trips.
+    -- Rounding the threshold itself would reject valid existing segments.
+    local target = math.ceil(high * 1000 - 1e-7) / 1000
+    return n, maximum, low, target
 end
 
 local function distance(x, z, tx, tz)
