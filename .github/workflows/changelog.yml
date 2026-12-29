@@ -1,0 +1,25 @@
+name: Changelog
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check changelog and release validation
+        shell: pwsh
+        run: |
+          ./tools/ReleaseChecks/Test-Changelog.ps1 -Path Lua/ModPlaceableToolkit/CHANGELOG.md -Verbose
+          ./tools/ReleaseChecks/Test-ReleaseChecks.ps1
+      - name: Test with Windows PowerShell 5.1
+        shell: powershell
+        run: ./tools/ReleaseChecks/Test-ReleaseChecks.ps1

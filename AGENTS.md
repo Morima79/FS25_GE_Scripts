@@ -37,6 +37,12 @@
 - Sicherheits-, Versionskontroll- und Repository-Schutzregeln beachten. Bei fachlich unklaren oder nicht belegbaren Änderungen nicht spekulieren. Offene Punkte klar benennen oder in Markdown mit `<!-- TODO: ... -->` markieren.
 - Bei Dokumentationsarbeiten die Markdown-Regeln unter `docs/Markdown-Regeln.md` im Repository lesen und anwenden. Bestehende projektspezifische Vorgaben für Dateinamen, Screenshots, generierte Dateien und Veröffentlichung beachten. Für SKILL.md gilt das Codex-Frontmatter.
 
+## Skills
+
+- Passende Skills anhand ihrer Beschreibung auswählen. Bei fehlender automatischer Erkennung die jeweilige SKILL.md direkt lesen. Skripte und relative Befehle im angegebenen Quell-Repository prüfen. Skills erteilen keine Freigabe für Installation, Commit oder Veröffentlichung.
+- Wiederverwendbare Erkenntnisse anhand des aktuellen Stands verifizieren. Im beauftragten Umfang bestehende Skills und Dokumentation pflegen. Neue Skills bei wiederkehrenden oder fehleranfälligen Abläufen vorschlagen. Vermutungen und einmalige Messergebnisse nicht verallgemeinern.
+- Öffentliche Dokumentation und bestehende Übersetzungen gemeinsam aktualisieren. Für zweisprachige Projekte Englisch und Deutsch inhaltlich abgleichen.
+
 ## Abschlussbericht
 
 Nach abgeschlossenen Arbeitsaufträgen die folgende Struktur mit allen sieben Abschnitten in dieser Reihenfolge verwenden. Auch bei mehreren Repositorys einen gemeinsamen Bericht erstellen und die Ergebnisse je Repository zuordnen. Nicht zutreffende Punkte kurz als solche kennzeichnen. Bei reinen Fragen genügt die direkte Antwort.
@@ -80,6 +86,107 @@ Falls nötig, die manuellen Prüfschritte mit dem jeweils erwarteten Ergebnis nu
 
 <!-- END MANAGED: common -->
 
+<!-- BEGIN MANAGED: privacy -->
+
+## Datenschutz und sichere Arbeitsbereiche
+
+- Temporäre Daten und Testausgaben in einem eigenen geprüften lokalen Ordner ausserhalb von Repository und OneDrive halten. Persönliche Profile, Spielstände und Vorlagen schützen. Nur eigene Testdaten aufräumen.
+- Lizenz und Urheberhinweise erhalten. Herkunft und Nutzungsrechte fremder Inhalte prüfen. Lizenzänderungen nur auf ausdrücklichen Auftrag. Keine privaten Testdaten oder fremden Assets in öffentliche Skills oder Pakete übernehmen.
+- Öffentliche Texte, Dateinamen, Commit-Texte, Screenshots, Logs und Release-Artefakte vor Weitergabe auf Benutzernamen, lokale Pfade, Zugangsdaten und fremde Inhalte prüfen. Nur freigegebene Daten weitergeben. Anonymisierte oder synthetische Beispiele bevorzugen.
+- Vor Änderungen an Bestandsdaten die tatsächlichen Ziele, Umleitungen und einen Wiederherstellungsweg prüfen. Nur ausdrücklich beauftragte Installationen durchführen. Vorherigen funktionierenden Stand bis zur erfolgreichen Verifikation wiederherstellbar halten.
+- Für Tests frische, abgegrenzte Eingaben verwenden. TEMP und TMP nur für den Prozess setzen. Persönliche Sitzungen und produktive Einstellungen unangetastet lassen.
+
+<!-- END MANAGED: privacy -->
+
+<!-- BEGIN MANAGED: verification -->
+
+## Verifikation
+
+Nach Änderungen die jeweils verfügbaren Prüfungen verwenden:
+
+- `git diff --check`
+- `git diff`
+- `git status --short`
+- vorhandene Repository-Skripte oder Prüfwerkzeuge
+
+Keine erfolgreiche Prüfung behaupten, wenn sie nicht ausgeführt wurde. Fehlende Werkzeuge oder nicht ausführbare Tests klar nennen.
+
+- Auch neue Dateien und den vollständigen Diff prüfen. Windows-Pfade auf beiden Seiten auflösen und unabhängig von Gross-/Kleinschreibung vergleichen.
+- Statische Befunde, tatsächlich bediente Tests und offene Realtests getrennt ausweisen. Widersprechende Nutzerbefunde offen halten.
+- Erst den betroffenen Stand und die Eingaben ermitteln. Bei Fehlern eine reproduzierbare Ausgangslage, die Korrektur und eine Gegenprobe dokumentieren.
+- Statische Prüfungen ersetzen keine erforderlichen Laufzeit-, Bedienungs- oder Integrationstests. Frühere Testergebnisse gelten nur für den damaligen Stand.
+- Bei fehlenden Pflichtprüfungen, unsicherer Datenlage oder ungeklärten Risiken den betroffenen Schritt stoppen und den Befund dokumentieren. Keine Freigabe ohne die erforderlichen Nachweise.
+
+## Stop-Bedingungen
+
+Den betroffenen Schritt stoppen und den aktuellen Stand dokumentieren, wenn eine der folgenden Bedingungen zutrifft. Unabhängige Arbeiten im beauftragten Umfang fortsetzen.
+
+- Die fachliche Entscheidungsgrundlage fehlt und das Verhalten müsste erraten werden.
+- Benötigte Dateien, Werkzeuge oder verlässliche Pflichtprüfungen sind nicht verfügbar.
+- Es droht unbeabsichtigter Datenverlust.
+- Es besteht ein Sicherheitsrisiko oder der Verdacht auf Secrets.
+- Unerwartete Repository-Änderungen lassen sich dem Auftrag nicht eindeutig zuordnen.
+- Der Auftrag ist vollständig umgesetzt.
+
+<!-- END MANAGED: verification -->
+
+<!-- BEGIN MANAGED: changelog -->
+
+## Changelog und Release-Beschreibung
+
+- Wenn bereits eine Changelog-Datei vorhanden ist, fachlich relevante Änderungen fortlaufend ergänzen.
+- Kein neues Changelog erstellen, wenn keines vorhanden ist.
+- Neue Änderungen zunächst im obersten Abschnitt `## [Unreleased]` sammeln.
+- Vor dem Tag für öffentliche Releases und zweisprachige Projekte im `CHANGELOG.md` des jeweiligen Projekts einen eindeutigen, nicht
+  leeren Versionsabschnitt `## [vX.Y.Z] - YYYY-MM-DD` mit `### English` und
+  `### Deutsch` erstellen und committen. Beide Fassungen decken dieselben
+  Änderungen ab.
+- Die GitHub-Release-Beschreibung aus dem vollständigen zweisprachigen
+  Versionsabschnitt des getaggten Commits erzeugen. Den Abschnitt vor der
+  Veröffentlichung im Release-Entwurf prüfen. Bei automatischer Freigabe den erzeugten Text vorab und den Entwurf vor der Freigabe kontrollieren.
+- Innerhalb eines Abschnitts die neuesten Einträge zuerst einfügen.
+- Im Changelog und in der GitHub-Release-Beschreibung aufeinanderfolgende
+  Listeneinträge ohne Leerzeilen schreiben. Leerzeilen zwischen Überschriften,
+  Absätzen und Listen beibehalten. Beides vor der Veröffentlichung prüfen.
+- In Changelog und GitHub-Release-Beschreibung bleiben die Kategorien in beiden
+  Sprachfassungen Englisch. Nur der Beschreibungstext wird übersetzt.
+- Für neue Einträge die Kategorien `Added`, `Changed`, `Fixed`, `Removed`, `Docs`,
+  `Tested` oder `Known issue` verwenden. Den Doppelpunkt mit fett setzen.
+- Vor der Veröffentlichung prüfen, dass sich die Kategorien beider Sprachfassungen
+  in Bezeichnung, Reihenfolge und Format entsprechen.
+
+```markdown
+- **Added:** Neue Funktion oder Datei ergänzt.
+- **Changed:** Bestehendes Verhalten oder Struktur angepasst.
+- **Fixed:** Fehler korrigiert.
+- **Removed:** Nicht mehr benötigte Inhalte entfernt.
+- **Docs:** Dokumentation angepasst.
+```
+
+- Reine interne Arbeitsnotizen oder Prompt-Zusammenfassungen nicht in das Changelog übernehmen.
+
+- Für jedes öffentliche Release sind beide Sprachfassungen verbindlich. Versionsabschnitte nach absteigender Versionsnummer ordnen und reale Kalenderdaten verwenden.
+- Neue Einträge aus Anwendersicht schreiben und zusammengehörende Änderungen bündeln. Interne Auftragsnummern und private Informationen weglassen.
+- Bereits veröffentlichte Abschnitte unverändert lassen. Für öffentliche Releases neue Einträge bereits unter `[Unreleased]` mit English und Deutsch führen. Bei rein internen Changelogs genügt Deutsch mit englischen Kategorien.
+- Vor einem Release Inhalt und Übersetzung fachlich abgleichen. Strukturprüfungen belegen keine inhaltliche Gleichwertigkeit.
+
+<!-- END MANAGED: changelog -->
+
+<!-- BEGIN MANAGED: release -->
+
+## Releases und Versionsnummern
+
+Nur bei einem Release-Auftrag und soweit der jeweilige Projekttyp diese Schritte vorsieht. Ein Test- oder Commit-Auftrag allein umfasst weder Tag noch Veröffentlichung.
+
+1. Bei Releases vom letzten veröffentlichten Stand ausgehen, Tags separat prüfen und Versionen lückenlos vergeben. Fehlgeschlagene Kandidaten unter derselben Nummer korrigieren. Gepushte Kandidaten-Tags nur mit ausdrücklicher Freigabe ändern. Veröffentlichte Versionen nie überschreiben.
+2. Vollständigen Diff zum letzten veröffentlichten Stand, Dokumentation, Screenshots, Lizenzhinweise und Changelog mit den tatsächlichen Änderungen abgleichen. Versionsangaben und Datum prüfen.
+3. Kandidaten committen. Vorgeschriebene Tests und CI vor dem Tag abschliessen. Bei Fehlern denselben Kandidaten korrigieren und erneut prüfen.
+4. Nur bei sauberem Arbeitsbaum und identischem geprüftem Commit, HEAD und Remote-Ziel taggen. Tag und Remote-Ziel separat kontrollieren.
+5. Projektspezifischen Workflow verwenden. Artefakte auf Vollständigkeit, unerwünschte Inhalte, Integrität und SHA-256 prüfen. Release-Text mit dem vollständigen Versionsabschnitt des getaggten Commits vergleichen.
+6. Nach der Veröffentlichung Workflow-Ergebnis, sichtbare Beschreibung, Version, Download und Prüfsumme auf GitHub verifizieren. Entwürfe nur im beauftragten Umfang veröffentlichen.
+
+<!-- END MANAGED: release -->
+
 <!-- BEGIN MANAGED: fs25 -->
 
 ## Auftrag und Arbeitsbereich
@@ -89,9 +196,6 @@ Falls nötig, die manuellen Prüfschritte mit dem jeweils erwarteten Ergebnis nu
 - Beobachtbares Verhalten, Spielkompatibilität, Dateiformate und Struktur schützen. Alte oder unnötig komplizierte Implementierungen müssen nicht erhalten bleiben, wenn das geforderte Verhalten bestehen bleibt.
 - Keine VB.NET-spezifischen Regeln oder Annahmen verwenden.
 - Keine Inhalte, APIs, XML-Attribute, Spielmechaniken oder GIANTS-Konventionen erfinden.
-- Temporäre Daten und Testausgaben in einem eigenen geprüften lokalen Ordner ausserhalb von Repository und OneDrive halten. Persönliche Profile, Spielstände und Vorlagen schützen. Nur eigene Testdaten aufräumen.
-- Lizenz und Urheberhinweise erhalten. Herkunft und Nutzungsrechte fremder Inhalte prüfen. Lizenzänderungen nur auf ausdrücklichen Auftrag. Keine privaten Testdaten oder fremden Assets in öffentliche Skills oder Pakete übernehmen.
-
 ## Arbeitsbereich FS25
 
 Der Schwerpunkt liegt auf Modding für Farming Simulator 25. Typische Inhalte sind
@@ -159,26 +263,14 @@ Vor einer eigenen Hilfsimplementierung prüfen, ob dort bereits eine passende Re
 - Keine IDs, Store-Kategorien, Spezialisierungen oder Konfigurationswerte erfinden.
 - Bei i3d- oder Materialreferenzen Dateipfade und Gross-/Kleinschreibung besonders prüfen.
 
-## Skills
+## FS25-Verifikation
 
-- Passende Skills anhand ihrer Beschreibung auswählen. Bei fehlender automatischer Erkennung die jeweilige SKILL.md direkt lesen. Skripte und relative Befehle im angegebenen Quell-Repository prüfen. Skills erteilen keine Freigabe für Installation, Commit oder Veröffentlichung.
-## Verifikation
+Zusätzlich die verfügbaren fachlichen Prüfungen durchführen.
 
-Nach Änderungen die jeweils verfügbaren Prüfungen verwenden:
-
-- `git diff --check`
-- `git diff`
-- `git status --short`
-- vorhandene Repository-Skripte oder Prüfwerkzeuge
 - XML-Validierung oder zumindest XML-Parserprüfung
 - Lua-Syntaxprüfung, sofern ein passendes Werkzeug vorhanden ist
 - GIANTS Editor und dessen Log bei Editor-, i3d- oder Materialänderungen
 - In-Game-Log bei Laufzeitproblemen, sofern verfügbar
-
-Keine erfolgreiche Prüfung behaupten, wenn sie nicht ausgeführt wurde. Fehlende Werkzeuge oder nicht ausführbare Tests klar nennen.
-
-- Auch neue Dateien und den vollständigen Diff prüfen. Windows-Pfade auf beiden Seiten auflösen und unabhängig von Gross-/Kleinschreibung vergleichen.
-- Statische Befunde, tatsächlich bediente Tests und offene Realtests getrennt ausweisen. Widersprechende Nutzerbefunde offen halten.
 
 ## Verbindliche Vorgabe für alle FS25-Spieltests
 
@@ -191,21 +283,13 @@ Keine erfolgreiche Prüfung behaupten, wenn sie nicht ausgeführt wurde. Fehlend
 
 - Nach jedem Test die dafür gestarteten Instanzen von GIANTS Editor und Farming Simulator 25 regulär schliessen und prüfen, dass sie beendet sind. Vor einem anschliessenden Spieltest den GE schliessen. Bereits laufende Sitzungen des Benutzers unberührt lassen.
 
-## Freigabe
+## FS25-spezifische Stop-Bedingungen
 
-- Vorhandenes Changelog für fachliche Änderungen unter `[Unreleased]` pflegen. Keines nur für interne Notizen anlegen. Bei Releases vom letzten veröffentlichten Stand ausgehen, Tags separat prüfen und Versionen lückenlos vergeben. Fehlgeschlagene Kandidaten unter derselben Nummer korrigieren. Gepushte Kandidaten-Tags nur mit ausdrücklicher Freigabe ändern. Veröffentlichte Versionen nie überschreiben.
-- Bei fehlenden Pflichtprüfungen, unsicherer Datenlage oder ungeklärten Risiken den betroffenen Schritt stoppen und den Befund dokumentieren. Keine Freigabe ohne die erforderlichen Nachweise.
-
-## Stop-Bedingungen
-
-Den betroffenen Schritt stoppen und den aktuellen Stand dokumentieren, wenn eine der folgenden Bedingungen zutrifft. Unabhängige Arbeiten im beauftragten Umfang fortsetzen.
+Zusätzlich den betroffenen Schritt stoppen und den Stand dokumentieren, wenn eine dieser Bedingungen zutrifft.
 
 - Eine fachliche Entscheidung fehlt und das Spielverhalten müsste erraten werden.
 - Notwendige Mod-, Referenz- oder Spieldateien fehlen.
 - Die zuverlässige Prüfung erfordert nicht verfügbare GIANTS-Werkzeuge.
-- Es besteht ein Sicherheitsrisiko oder der Verdacht auf Secrets.
-- Unerwartete Repository-Änderungen lassen sich dem Auftrag nicht eindeutig zuordnen.
-- Der Auftrag ist vollständig umgesetzt.
 
 <!-- END MANAGED: fs25 -->
 
@@ -222,40 +306,11 @@ Den betroffenen Schritt stoppen und den aktuellen Stand dokumentieren, wenn eine
 - Zusätzliche Testfälle nur in der Kopie einrichten. Vor Schreibtests prüfen, dass die aktive `placeables.xml` zur Kopie gehört. Für zusammenhängende Speicher- und Neuladetests dieselbe Kopie behalten.
 - Für FS25-Spieltests die Kartenkopie in den Modordner des oben vorgeschriebenen isolierten Testprofils übernehmen. Fehlt die Vorlage oder der Helfer, die fehlende Voraussetzung melden.
 
-## Changelog und Release-Beschreibung
+## Toolkit-Version und Paket
 
-- Wenn bereits eine Changelog-Datei vorhanden ist, fachlich relevante Änderungen fortlaufend ergänzen.
-- Kein neues Changelog erstellen, wenn keines vorhanden ist.
-- Neue Änderungen zunächst im obersten Abschnitt `## [Unreleased]` sammeln.
-- Vor dem Tag im `CHANGELOG.md` des jeweiligen Projekts einen eindeutigen, nicht
-  leeren Versionsabschnitt `## [vX.Y.Z] - YYYY-MM-DD` mit `### English` und
-  `### Deutsch` erstellen und committen. Beide Fassungen decken dieselben
-  Änderungen ab. Beim ModPlaceableToolkit entspricht der Git-Tag `vX.Y.Z` der
-  Prefab-Version `X.Y.Z.0` in `prefabDesc.xml`. Für ModHub dasselbe ZIP aus dem
-  GitHub-Release oder dessen Workflow-Artefakt verwenden.
-- Die GitHub-Release-Beschreibung aus dem vollständigen zweisprachigen
-  Versionsabschnitt des getaggten Commits erzeugen. Den Abschnitt vor der
-  Veröffentlichung im Release-Entwurf prüfen.
-- Innerhalb eines Abschnitts die neuesten Einträge zuerst einfügen.
-- Im Changelog und in der GitHub-Release-Beschreibung aufeinanderfolgende
-  Listeneinträge ohne Leerzeilen schreiben. Leerzeilen zwischen Überschriften,
-  Absätzen und Listen beibehalten. Beides vor der Veröffentlichung prüfen.
-- In Changelog und GitHub-Release-Beschreibung bleiben die Kategorien in beiden
-  Sprachfassungen Englisch. Nur der Beschreibungstext wird übersetzt.
-- Für neue Einträge die Kategorien `Added`, `Changed`, `Fixed`, `Removed`, `Docs`,
-  `Tested` oder `Known issue` verwenden. Den Doppelpunkt mit fett setzen.
-- Vor der Veröffentlichung prüfen, dass sich die Kategorien beider Sprachfassungen
-  in Bezeichnung, Reihenfolge und Format entsprechen.
+- Für das ModPlaceableToolkit immer den zweisprachigen Standard unter `Lua/ModPlaceableToolkit/CHANGELOG.md` verwenden und die Beschreibung im GitHub-Entwurf vor der Veröffentlichung prüfen.
 
-```markdown
-- **Added:** Neue Funktion oder Datei ergänzt.
-- **Changed:** Bestehendes Verhalten oder Struktur angepasst.
-- **Fixed:** Fehler korrigiert.
-- **Removed:** Nicht mehr benötigte Inhalte entfernt.
-- **Docs:** Dokumentation angepasst.
-```
-
-- Reine interne Arbeitsnotizen oder Prompt-Zusammenfassungen nicht in das Changelog übernehmen.
+- Beim ModPlaceableToolkit entspricht der Git-Tag `vX.Y.Z` der Prefab-Version `X.Y.Z.0` in `prefabDesc.xml`. Für ModHub dasselbe ZIP aus dem GitHub-Release oder dessen Workflow-Artefakt verwenden.
 
 ## Verbindliche ModPlaceableToolkit-Abnahme
 

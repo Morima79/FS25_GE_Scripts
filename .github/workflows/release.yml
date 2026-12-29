@@ -22,6 +22,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Check Lua references and prepare the release package
         shell: powershell
         env:
@@ -59,6 +60,8 @@ jobs:
           $archive = Join-Path $output $env:ARCHIVE_NAME
           .\PowerShell\Helpers\New-ModPlaceableToolkitPrefab.ps1 -OutputPath $archive -CreateChecksum
           [IO.File]::WriteAllText((Join-Path $output 'release-notes.md'), $notes + [char]10, [Text.UTF8Encoding]::new($false))
+          $notesFile = Join-Path $output 'release-notes.md'
+          ./tools/ReleaseChecks/Test-ReleaseNotes.ps1 -Path 'Lua/ModPlaceableToolkit/CHANGELOG.md' -Version $tag -Notes $notesFile -RequireTag:($env:EVENT_NAME -eq 'push')
       - uses: actions/upload-artifact@v7
         with:
           name: mod-placeable-toolkit
@@ -90,3 +93,11 @@ jobs:
             --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
             --title "ModPlaceableToolkit $RELEASE_TAG" \
             --notes-file release-notes.md
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > "$RUNNER_TEMP/draft-body.md"
+          python3 - "$RUNNER_TEMP/draft-body.md" "release-notes.md" <<'PY'
+          from pathlib import Path
+          import sys
+          actual, expected = (Path(p).read_text(encoding="utf-8").rstrip("\n") for p in sys.argv[1:])
+          if actual != expected:
+              raise SystemExit("Draft description differs from the verified changelog")
+          PY
