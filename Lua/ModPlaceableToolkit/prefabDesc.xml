@@ -26,7 +26,7 @@ Farming Simulator 25 und GIANTS Editor 10. Getestet mit GIANTS Editor 10.0.14.
 
 1. Im Benutzerskriptordner des GIANTS Editors einen Ordner "ModPlaceableToolkit" anlegen und das ZIP dort entpacken.
 2. "ModPlaceableToolkit.lua" und die Unterordner "MPTModules" und "l10n" in ihrer relativen Struktur belassen.
-3. Den Editor neu starten, die Karte öffnen und "ModPlaceableToolkit" im Menü "Scripts" starten.
+3. Den Editor neu starten, die Karte öffnen und "Mod Placeable Toolkit" im Menü "Skripte" starten.
 
 Vor dem ersten Einsatz wird eine zusätzliche Kartensicherung oder Versionsverwaltung empfohlen. Vor der Veröffentlichung der Karte zuerst "Vorschauen entfernen" und danach "Daten prüfen" wählen.
 ]]></de>
@@ -48,7 +48,7 @@ Farming Simulator 25 and GIANTS Editor 10. Tested with GIANTS Editor 10.0.14.
 
 1. Create a "ModPlaceableToolkit" folder in the GIANTS Editor user scripts directory and extract the ZIP into it.
 2. Keep "ModPlaceableToolkit.lua" and the "MPTModules" and "l10n" subfolders in their relative positions.
-3. Restart the editor, open the map and launch "ModPlaceableToolkit" from the "Scripts" menu.
+3. Restart the editor, open the map and launch "Mod Placeable Toolkit" from the "Scripts" menu.
 
 Use version control or make a separate map backup before the first use. Before publishing the map, remove temporary previews with "Clear All Previews" and check the result with "Validate Data".
 ]]></en>

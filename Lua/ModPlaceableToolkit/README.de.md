@@ -30,7 +30,7 @@ Beim Start übernimmt das Toolkit die Sprache des Editors für die Oberfläche, 
 
 - Farming Simulator 25 und GIANTS Editor 10. Das Toolkit wurde mit GE 10.0.14 geprüft.
 - Entpacke das Release-ZIP in einen Ordner `ModPlaceableToolkit` im Skriptordner des Editors. `ModPlaceableToolkit.lua`, `MPTModules` und `l10n` behalten ihre relative Struktur.
-- Starte den Editor neu, öffne Deine Karte und starte `ModPlaceableToolkit` im Skriptmenü.
+- Starte den Editor neu, öffne Deine Karte und starte **Mod Placeable Toolkit** im Skriptmenü.
 - Wähle den gemeinsamen Ordner Deiner Mod-ZIPs und entpackten Mods. Als Vorgabe dient der erkannte LS25-Modordner. Über **Mod-Objekt hinzufügen** kannst Du eine ZIP aus einem beliebigen Ordner oder eine XML aus einem entpackten Mod wählen. Das Toolkit kopiert externe ZIPs vor dem Laden der Vorschau in den Mod-Ordner.
 - Empfohlen: Versionsverwaltung oder eine zusätzliche Sicherung der Map
 
