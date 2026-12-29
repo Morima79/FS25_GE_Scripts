@@ -6,6 +6,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Added:** Snap individual fence points to a valid panel length. Validate existing fence panels and confirm repairs with a backup.
+
 - **Changed:** Identify affected husbandries by list number and name before repairing fence anchors. Log the distance and signed axis offsets in centimetres for each endpoint.
 
 - **Fixed:** Start the toolkit from the GIANTS Editor Scripts menu by passing the local toolkit class to the settings and preview modules.
@@ -66,6 +68,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 - **Changed:** New fence previews store section keys only on section roots, expected scale only on gates and local transform references only on embedded husbandry fences. Existing previews remain usable until rebuilt.
 
 ### Deutsch
+
+- **Neu:** Einzelne Zaunpunkte auf passende Panellängen einrasten lassen. Bestehende Panellücken prüfen und nach Bestätigung mit Sicherung korrigieren.
 
 - **Geändert:** Vor der Stallzaunkorrektur zeigt der Dialog die Nummern und Namen der betroffenen Ställe. Das Log nennt je Endpunkt den Abstand und die Korrektur pro Achse in Zentimetern.
 

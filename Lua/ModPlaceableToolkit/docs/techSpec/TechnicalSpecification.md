@@ -40,7 +40,7 @@ Map-spezifisch gespeichert werden:
 
 - `modExtractFolder`, `placeablesConfigFilename`, `backupFolder` und `modDescFilename`,
 - die zuletzt verwendeten Verzeichnisse der einzelnen XML-Auswahldialoge,
-- `autoJump`, `autoJumpFencePoints` und `toolbarTab`,
+- `autoJump`, `autoJumpFencePoints`, `autoPanelLength` und `toolbarTab`,
 - Dialogversatz sowie Position und Grösse des Hauptfensters.
 
 Dialog- und Fenstergeometrie werden kompakt als Attribute der jeweiligen Profilelemente geschrieben. Vor jedem Speichern liest das Toolkit den vorhandenen Profilbestand erneut ein. Damit werden Profile anderer Maps nicht verworfen, wenn mehrere GE-Instanzen parallel arbeiten.
@@ -66,7 +66,7 @@ Dialog- und Fenstergeometrie werden kompakt als Attribute der jeweiligen Profile
 | `MPTPreviewLoad` | Gemeinsamer Ablauf für sofortiges und schrittweises Laden |
 | `MPTFenceDrawing` | Zaunlinien, überlappende Abschnitte und Zeichenereignisse |
 | `MPTPreviewManager` | temporäre Root-Struktur, Preview-Indizes und Lifecycle |
-| `MPTFencePreview`, `MPTFenceSegmentEditor` | Zaunmodell, Geometrie und Segmentaktionen |
+| `MPTFencePreview`, `MPTFencePanels`, `MPTFenceSegmentEditor` | Zaunmodell, Geometrie und Segmentaktionen |
 | `MPTFenceCatalog`, `MPTFenceGateEditor` | Gemeinsamer Suchlauf für Zäune und Tore, Gate-Einfügen |
 | `MPTRiceFieldPreview` | RiceField-Konturen und Pumpenvorschau |
 | `MPTDebugRenderer` | OBBs, Labels, Auswahl- und Fence-Diagnose |
@@ -224,6 +224,10 @@ Das manuelle Hinzufügen eines Placeables bietet keine Spielkonfiguration. Konfi
 `Add Placeable (Reference)` verwendet `createI3DReference`; `Add Placeable (Import)` übernimmt die Geometrie mit `loadSharedI3DFile` in die Map. Beide Pfade erstellen einen echten `preplaced_*`-Node mit `Placeable.onCreate`, eindeutiger ID und `boughtWithFarmlandOverwrite="true"` sowie den zugehörigen `isPreplaced`-XML-Eintrag. Scheitert das XML-Schreiben oder die anschliessende Cache-Verifikation, werden Scenegraph- und XML-Zustand über Node-Löschung beziehungsweise Backup-Rollback wiederhergestellt.
 
 Enthält das gewählte Placeable eine auflösbare `husbandry.fence`-Konfiguration, wird der Stall zuerst im Scenegraph positioniert und danach die Zaunvariante abgefragt. `Standard fence` bildet alle konfigurierten Abschnittsknoten paarweise und in XML-Reihenfolge ab. `Start/end pieces` erhält feste Abschnitte vollständig und erzeugt am einzigen anpassbaren Abschnitt zwei freie Randstücke; deren Länge ist `panel#length / panels#maxScale`. `Without fence` schreibt nur den Preplaced-Eintrag. Preplaced-Root und gewählte Husbandry-Fence-Segmente werden gemeinsam über den bestehenden gesicherten Append-Pfad geschrieben und nachverifiziert.
+
+Für die Vorschau, das Einrasten und die Prüfung gilt dieselbe horizontale Länge. Bei Grundlänge L und Skalierungsgrenze S darf ein Segment mit n Panels zwischen n × L / S und n × L × S lang sein. Passt das letzte Panel allein, bleiben die bisherigen Pfostenpositionen erhalten. Sonst verteilt das Toolkit die Länge gleichmässig über die Panels. Erst in einer Lücke zwischen zwei zulässigen Bereichen rastet ein einzelner Punkt ein. Die Toleranz für gerundete Koordinaten beträgt 1 mm.
+
+Die Prüfung plant nur Änderungen, die benachbarte Segmente berücksichtigen. Sie reserviert jedes berührte Segment für höchstens eine Punktverschiebung pro Durchlauf. Die XML-Transaktion vergleicht vor dem Schreiben auch die gegenüberliegenden Koordinaten und Segment-IDs mit dem geprüften Stand.
 
 Beim Erstellen eines normalen Fence-Placeables und bei `Insert New Fence Section` wird die Startlänge aus der ersten normalen `panels.panel(0)#length` der Fence-XML gelesen. Es existiert keine feste `2 m`-Startlänge mehr.
 

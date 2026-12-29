@@ -1499,6 +1499,12 @@ function MPTUI:buildWindow()
     local fenceTab = createToolbarTab("fence")
     local switchRow = UIColumnLayoutSizer.new()
     local switchPanel = UIPanel.new(fenceTab, switchRow, -1, -1, -1, px(MPTUI.TOOLBAR_BUTTON_HEIGHT), BorderDirection.BOTTOM, 3)
+    self.panelLengthCheckbox = UICheckBox.new(fenceTab, MPTLocalization.text("autoPanelLength"), -1, -1, -1, px(22))
+    self.panelLengthCheckbox:setValue(owner.settings.autoPanelLength ~= false)
+    self.panelLengthCheckbox:setOnChangeCallback(function()
+        owner.settings.autoPanelLength = self.panelLengthCheckbox:getValue()
+        owner:saveSettings()
+    end)
     local editing, heading = addButtonGroup(fenceTab, MPTLocalization.text("editFence"), MPTUI.BUTTON_GROUP_COLORS.fence, {
         {label = MPTLocalization.text("insertFence"), callback = function() owner:addFenceFromCatalogFromUI() end},
         {label = MPTLocalization.text("insertSection"), callback = function() owner:insertNewFenceSeriesFromUI() end},
@@ -1541,7 +1547,7 @@ function MPTUI:buildWindow()
     editButton = addSwitch(MPTLocalization.text("editing"), false)
     coordinateButton = addSwitch(MPTLocalization.text("coordinates"), true)
     local function applyFenceHeight(h)
-        local small = h < px(930)
+        local small = h < px(955)
         if compact == small then return end
         compact = small
         updateFenceLayout()

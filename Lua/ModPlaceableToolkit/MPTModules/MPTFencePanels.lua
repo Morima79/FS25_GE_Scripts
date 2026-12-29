@@ -1,0 +1,205 @@
+-- Name: MPTFencePanels
+-- Description: Panel limits shared by preview placement, dragging and XML validation.
+-- Hide: yes
+
+MPTFencePanels = {}
+
+-- Ignore the sub-millimetre error of GE world transforms and rounded XML.
+local EPS = 0.001
+
+local function limits(data)
+    local panel = data and data.panels and data.panels[1]
+    if not panel or data.class == "FenceGate" then return end
+    local base, scale = panel.length or 2, data.maxScale or 1.3
+    if base <= 0 or scale < 1 then return end
+    return base, 1 / scale, scale
+end
+
+-- Keep the original pole positions if a single scaled final panel fits.
+-- Otherwise distribute over n or n+1 panels. Their feasible intervals are
+-- [n * base / maxScale, n * base * maxScale]. All other counts are farther
+-- from the requested length, so only these two intervals need testing.
+-- Returns count, last scale, lower/upper gap boundaries and preceding scale.
+function MPTFencePanels.layout(data, length)
+    local base, minimum, maximum = limits(data)
+    if not base then return end
+    local units = length / base
+    local n = math.floor(units)
+    local rest = units - n
+    if rest >= minimum then return n + 1, rest, nil, nil, 1 end
+    if n > 0 and 1 + rest <= maximum then return n, 1 + rest, nil, nil, 1 end
+    local low, high = n * base * maximum, (n + 1) * base * minimum
+    if n > 0 and length <= low + EPS then
+        local scale = math.min(maximum, units / n)
+        return n, scale, nil, nil, scale
+    end
+    if length >= high - EPS then
+        local scale = math.max(minimum, units / (n + 1))
+        return n + 1, scale, nil, nil, scale
+    end
+    if n == 0 then return 1, minimum, nil, high, minimum end
+    return n, maximum, low, high, maximum
+end
+
+local function distance(x, z, tx, tz)
+    return math.sqrt((tx-x)^2 + (tz-z)^2)
+end
+
+local function measure(segment, data, side, position)
+    if not segment or not limits(data[segment.id]) then return end
+    local x, _, z = M79Utils.parseVec3(segment[side])
+    local px, _, pz = M79Utils.parseVec3(position)
+    if not (x and z and px and pz) then return end
+    local length = distance(x, z, px, pz)
+    local _, _, low, high = MPTFencePanels.layout(data[segment.id], length)
+    return {x=x, z=z, length=length, low=low, high=high, data=data[segment.id]}
+end
+
+local function nearest(span)
+    if span.low and span.length - span.low <= span.high - span.length then return span.low end
+    return span.high
+end
+
+local function describe(length, target)
+    local value = string.format("%.3f m → %.3f m (%+.1f cm)", length, target, (target-length)*100)
+    if MPTLocalization.languageCode == "de" then value = value:gsub("%.", ",") end
+    return value
+end
+
+-- Keep a free end on its original ray. At a joint consider corrections from
+-- either neighbour, but never close one gap by opening another.
+function MPTFencePanels.adjust(point, position, segments, data, auxiliary, terrain)
+    local before, after = point.beforeSegmentIndex, point.afterSegmentIndex
+    if not point.editable or point.isGatePoint or point.gateSegmentIndex
+        or (auxiliary and (after == 1 or before == #segments)) then return end
+    local a = measure(segments[before], data, "start", position)
+    local b = measure(segments[after], data, "end", position)
+    if (before and not a) or (after and not b) then return end
+    local x, y, z = M79Utils.parseVec3(position)
+    local best, blocked
+    local function consider(span, other)
+        if not span or not span.high then return end
+        blocked = true
+        if span.length <= EPS then return end
+        local function candidate(target)
+            if not target then return end
+            local shift = math.abs(target - span.length)
+            if best and shift >= best.shift then return end
+            local ratio = target / span.length
+            local tx, tz = span.x + (x-span.x)*ratio, span.z + (z-span.z)*ratio
+            if other then
+                local _, _, _, gap = MPTFencePanels.layout(other.data, distance(tx, tz, other.x, other.z))
+                if gap then return end
+            end
+            best = {x=tx, z=tz, shift=shift, text=describe(span.length, target)}
+        end
+        candidate(span.low)
+        candidate(span.high)
+    end
+    consider(a, b)
+    consider(b, a)
+    if not best then return nil, nil, blocked end
+    local height = MPTFencePreview.resolveTerrainHeight(terrain, best.x, best.z, y)
+    return string.format("%.9f %.9f %.9f", best.x, height, best.z), best.text
+end
+
+-- Never split coincident ends of ambiguous branches or create new joins.
+local function touchesBoundary(points, point, target)
+    for _, other in ipairs(points) do
+        if other ~= point and (MPTFencePreview.topologyPositionsMatch(point.position, other.position)
+            or MPTFencePreview.topologyPositionsMatch(target, other.position)) then return true end
+    end
+    return false
+end
+
+-- If moving a joint would damage its neighbour, try the opposite free end
+-- of the affected segment. Never drag a second joint or a gate along with it.
+function MPTFencePanels.snap(point, points, segments, data, auxiliary, terrain)
+    local target, delta, blocked = MPTFencePanels.adjust(point, point.position, segments, data, auxiliary, terrain)
+    if target then return point, target, delta end
+    if not blocked then return end
+    local before, after = point.beforeSegmentIndex, point.afterSegmentIndex
+    if before and after then
+        local a = measure(segments[before], data, "start", point.position)
+        local b = measure(segments[after], data, "end", point.position)
+        if a and b and (a.high ~= nil) ~= (b.high ~= nil) then
+            for _, other in ipairs(points) do
+                if (a.high and other.afterSegmentIndex == before and not other.beforeSegmentIndex)
+                    or (b.high and other.beforeSegmentIndex == after and not other.afterSegmentIndex) then
+                    target, delta = MPTFencePanels.adjust(other, other.position, segments, data, auxiliary, terrain)
+                    if target then
+                        if touchesBoundary(points, other, target) then return nil, nil, nil, true end
+                        return other, target, delta
+                    end
+                end
+            end
+        end
+    end
+    return nil, nil, nil, true
+end
+
+function MPTFencePanels.scan(entry, auxiliary, segments, data, result, groups, terrain)
+    local gaps, complete = {}, true
+    for i, segment in ipairs(segments) do
+        local span = measure(segment, data, "start", segment["end"])
+        if span and span.high then
+            table.insert(gaps, {index=i, span=span})
+        elseif not span and not (data[segment.id] and data[segment.id].class == "FenceGate") then
+            complete = false
+            table.insert(result.issues, {severity="warning", code="FENCE_PANEL_UNRESOLVED", entry=entry,
+                runtimeKey=entry.runtimeKey, message=MPTLocalization.message("panelUnresolved",
+                    "name", M79Utils.getPlaceableDisplayName(entry), "reason", tostring(segment.id))})
+            result.warnings = result.warnings + 1
+        end
+    end
+    if #gaps == 0 then return 0 end
+    local points = MPTFencePreview.buildControlPoints(segments, data, entry.runtimeKey,
+        {allowOpenEnds=true, allowGatePoints=true})
+    local starts, ends, reserved, repairs = {}, {}, {}, {}
+    for _, point in ipairs(points) do
+        if point.beforeSegmentIndex then ends[point.beforeSegmentIndex] = point end
+        if point.afterSegmentIndex then starts[point.afterSegmentIndex] = point end
+    end
+    local status = entry.status or {}
+    local function plan(point)
+        if not complete or not point or status.missingUniqueId or status.duplicateUniqueId or status.duplicateUniqueIdIdentity
+            or status.invalidFenceSegments or entry.fenceOpenedSeriesBreaks then return end
+        local before, after = point.beforeSegmentIndex, point.afterSegmentIndex
+        if reserved[before] or reserved[after] then return end
+        local target = MPTFencePanels.adjust(point, point.position, segments, data, auxiliary, terrain)
+        if not target then return end
+        if touchesBoundary(points, point, target) then return end
+        if before then reserved[before] = point end
+        if after then reserved[after] = point end
+        point.position = target
+        table.insert(repairs, point)
+    end
+    local label = string.format("[%03d] %s", entry.index, M79Utils.getPlaceableDisplayName(entry))
+    for _, gap in ipairs(gaps) do
+        local i, span = gap.index, gap.span
+        if not reserved[i] then
+            local first, second = ends[i], starts[i]
+            if second and not second.beforeSegmentIndex and first and first.afterSegmentIndex then
+                first, second = second, first
+            end
+            plan(first)
+            if not reserved[i] then plan(second) end
+        end
+        local point = reserved[i]
+        local target, action = nearest(span), MPTLocalization.text("panelManual")
+        if point then
+            local atEnd = point.beforeSegmentIndex == i
+            action = atEnd and MPTLocalization.text("endPoint") or MPTLocalization.text("startPoint")
+            target = measure(segments[i], data, atEnd and "start" or "end", point.position).length
+        end
+        local message = MPTLocalization.message("panelGap", "name", label, "index", i,
+            "delta", describe(span.length, target), "plan", action)
+        table.insert(result.issues, {severity="warning", code="FENCE_PANEL_GAP", message=message,
+            entry=entry, runtimeKey=entry.runtimeKey, uniqueId=entry.uniqueId})
+        result.warnings = result.warnings + 1
+    end
+    if #repairs > 0 then
+        table.insert(groups, {entry=entry, auxiliary=auxiliary, points=repairs, rebuildControlPoints=true, checkPanelLayout=true})
+    end
+    return #repairs
+end

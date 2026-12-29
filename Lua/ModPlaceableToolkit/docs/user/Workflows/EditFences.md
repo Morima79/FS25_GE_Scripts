@@ -41,6 +41,14 @@ Die Vorschaugeometrie aktualisiert sich nach einem stabilen Transform automatisc
 
 *Bearbeitung eines Fencepoints innerhalb eines Zaunabschnitts.*
 
+## Panellänge automatisch anpassen
+
+Im Reiter **Zaun** ist **Panellänge automatisch anpassen** für jede Karte zunächst eingeschaltet. Verschiebe einen einzelnen Zaunpunkt und lasse ihn kurz stehen. Ist die Länge zwischen zwei zulässigen Werten, rastet das freie Ende entlang des Segments auf den näheren Wert ein. Die Statuszeile zeigt Länge und Änderung. Die Höhe folgt dem Gelände. Erst das Speichern schreibt die neue Position in die XML.
+
+Bei einer Panellänge von 2 m und einem Skalierungsfaktor von 1,3 wird ein 2,70 m langes Segment auf 2,60 m verkürzt. Bei 2,90 m wächst es auf rund 3,08 m. Entscheidend ist die horizontale Länge.
+
+Start- und Endpunkte können einrasten. An einem gemeinsamen Punkt müssen beide Nachbarsegmente passen. Falls nötig, verschiebt das Toolkit stattdessen das freie Gegenende. Ist keine der vorgeschlagenen Positionen geeignet, bleibt der gezogene Punkt stehen. Tore, feste Stallanker, ganze Abschnitte und das Verbinden von Abschnittsenden haben Vorrang. Für eine freie Platzierung kannst Du die Option ausschalten. [Daten prüfen](ValidateAndRepairData.md) findet Lücken auch bei ausgeschalteter Option.
+
 ## Segmente und Abschnitte bearbeiten
 
 | Aktion | Verwendung |

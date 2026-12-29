@@ -23,6 +23,7 @@ function MPTSettings.install(ModPlaceableToolkit)
         "modDescFilename",
         "autoJump",
         "autoJumpFencePoints",
+        "autoPanelLength",
         "showGroups",
         "showComments",
         "toolbarTab",
@@ -41,6 +42,7 @@ function MPTSettings.install(ModPlaceableToolkit)
     ModPlaceableToolkit.MAP_SETTING_TYPES = {
         autoJump = "bool",
         autoJumpFencePoints = "bool",
+        autoPanelLength = "bool",
         showGroups = "bool",
         showComments = "bool",
         dialogOffsetX = "int",
@@ -96,7 +98,7 @@ function MPTSettings.install(ModPlaceableToolkit)
             return defaultModsFolder
         end
         if settingName == "autoJump" or settingName == "showGroups" or settingName == "showComments" then return false end
-        if settingName == "autoJumpFencePoints" then return true end
+        if settingName == "autoJumpFencePoints" or settingName == "autoPanelLength" then return true end
         if settingName == "toolbarTab" then return "placeables" end
         if settingName == "detailView" then return "automatic" end
         if settingName == "windowX" then return ModPlaceableToolkit.DEFAULT_WINDOW_X end

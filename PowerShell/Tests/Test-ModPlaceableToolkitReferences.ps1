@@ -32,11 +32,9 @@ $dynamicReferenceAllowlist = [ordered]@{
 $testReferenceAllowlist = [ordered]@{
   "ModPlaceableToolkit.newHeadless"                  = "Windowless GE smoke-test context"
   "MPTValidation.transformsDiffer"                   = "Transform precision smoke-test helper"
-  "MPTFencePreview.resolveTerrainHeight"             = "Terrain sampling smoke-test helper"
   "MPTFencePreview.getFenceAnchor"                   = "Fence anchor smoke-test helper"
   "MPTFencePreview.toWrapperLocalPosition"           = "Fence coordinate smoke-test helper"
   "MPTFencePreview.toWorldPosition"                  = "Fence coordinate smoke-test helper"
-  "MPTFencePreview.buildControlPoints"               = "Fence control-point smoke-test helper"
   "MPTFencePreview.resolveMovedSeriesJoins"          = "Moved fence-series join smoke-test helper"
   "MPTFencePreview.transformDrawPosition"            = "Fence draw-transform smoke-test helper"
 }

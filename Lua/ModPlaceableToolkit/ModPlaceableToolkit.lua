@@ -119,6 +119,7 @@ if not sourceToolkitFile("MPTModules/MPTFenceDefinition.lua") then return end
 if not sourceToolkitFile("MPTModules/MPTPreviewLoad.lua") then return end
 if not sourceToolkitFile("MPTModules/MPTFenceDrawing.lua") then return end
 if not sourceToolkitFile("MPTModules/MPTFenceTopology.lua") then return end
+if not sourceToolkitFile("MPTModules/MPTFencePanels.lua") then return end
 if not sourceToolkitFile("MPTModules/MPTFencePreview.lua") then
     return
 end
@@ -663,7 +664,7 @@ function ModPlaceableToolkit:printUIIssues()
     end
 end
 
-local function stallAnchorLabel(entry)
+local function fenceEntryLabel(entry)
     local name = M79Utils.getPlaceableDisplayName(entry):gsub("%s+", " ")
     return string.format("[%03d] %s", entry.index, name)
 end
@@ -700,7 +701,7 @@ function ModPlaceableToolkit:runReadOnlyValidation()
             severity = "warning",
             code = "HUSBANDRY_FENCE_" .. string.upper(side) .. "_MISMATCH",
             message = MPTLocalization.message("anchorMismatch",
-                "stall", stallAnchorLabel(entry),
+                "stall", fenceEntryLabel(entry),
                 "side", side == "start" and MPTLocalization.text("startPoint") or MPTLocalization.text("endPoint"),
                 "delta", anchorCorrection(current, expected),
                 "xml", tostring(current),
@@ -715,6 +716,8 @@ function ModPlaceableToolkit:runReadOnlyValidation()
         if repair.startMismatch then reportAnchorMismatch(repair.entry, "start", repair.currentStart, repair.expectedStart) end
         if repair.endMismatch then reportAnchorMismatch(repair.entry, "end", repair.currentEnd, repair.expectedEnd) end
     end
+    local panelGroups, panelCount = {}, 0
+    if cacheLoaded then panelGroups, panelCount = self:scanFencePanels(result) end
     self.validationResult = result
     for _, issue in ipairs(result.issues) do
         local message = string.format("[%s] %s%s", issue.code, tostring(issue.message), issue.runtimeKey ~= nil and (" | " .. issue.runtimeKey) or "")
@@ -730,6 +733,8 @@ function ModPlaceableToolkit:runReadOnlyValidation()
         self:promptRepairPreplacedSynchronization(result.preplacedSynchronization)
     elseif #husbandryFenceAnchorRepairs > 0 then
         self:promptRepairHusbandryFenceAnchors(husbandryFenceAnchorRepairs)
+    elseif panelCount > 0 then
+        self:promptRepairFencePanels(panelGroups, panelCount)
     end
     return result
 end
@@ -2197,7 +2202,7 @@ function ModPlaceableToolkit:promptRepairHusbandryFenceAnchors(repairs)
     -- Leave room for the buttons at large text scales. Every endpoint is logged above.
     local remainingLines = 12
     for _, repair in ipairs(repairs) do
-        local label = stallAnchorLabel(repair.entry)
+        local label = fenceEntryLabel(repair.entry)
         local _, breaks = MPTDialog.wrapText(label):gsub("\n", "")
         remainingLines = remainingLines - breaks - 1
         if remainingLines >= 0 then table.insert(labels, label) end
@@ -2364,6 +2369,76 @@ local function refreshSavedFenceGroups(toolkit, groups)
             end
         end
     end
+end
+
+function ModPlaceableToolkit:scanFencePanels(result)
+    local groups, count = {}, 0
+    local terrain = getChild(getRootNode(), "terrain")
+    local function scan(entry, segments, auxiliary)
+        if not segments or #segments == 0 then return end
+        local context = buildResolverContext(self, entry, nil)
+        local xml, _, reason = MPTPathResolver.resolvePlaceableXml(entry, context)
+        local definition
+        if xml and auxiliary then
+            definition, xml, reason = MPTPathResolver.resolveHusbandryFence(xml, context)
+            entry.husbandryFenceResolvedXmlFilename = xml
+        elseif xml then
+            definition, reason = MPTPathResolver.resolvePlaceableDefinition(xml, context)
+            entry.resolvedXmlFilename = xml
+        end
+        local data
+        if definition then data, reason = MPTFenceDefinition.readFenceData(xml, definition.i3dMappings) end
+        if not data then
+            table.insert(result.issues, {severity="warning", code="FENCE_PANEL_UNRESOLVED", entry=entry,
+                runtimeKey=entry.runtimeKey, message=MPTLocalization.message("panelUnresolved",
+                    "name", fenceEntryLabel(entry), "reason", reason or MPTLocalization.text("unknown"))})
+            result.warnings = result.warnings + 1
+            return
+        end
+        count = count + MPTFencePanels.scan(entry, auxiliary, segments, data, result, groups, terrain)
+    end
+    for _, entry in ipairs(self.placeablesCache or {}) do
+        scan(entry, entry.fenceSegments, false)
+        scan(entry, entry.husbandryFenceSegments, true)
+    end
+    return groups, count
+end
+
+function ModPlaceableToolkit:promptRepairFencePanels(groups, count)
+    local path, cache = self.settings.placeablesConfigFilename, self.placeablesCache
+    local names = {}
+    for i, group in ipairs(groups) do
+        if i > 8 then break end
+        table.insert(names, fenceEntryLabel(group.entry))
+    end
+    MPTDialog.showYesNo(MPTLocalization.text("panelTitle"),
+        MPTLocalization.text("panelPrompt", "count", count, "names", table.concat(names, "\n")),
+        function(yes)
+            if not yes then return end
+            if path ~= self.settings.placeablesConfigFilename or cache ~= self.placeablesCache then
+                self:setUIError(MPTLocalization.text("stale"))
+                return
+            end
+            if self:hasPendingGroupChanges() then
+                self:setUIError(MPTLocalization.text("repairAnchorsCancelled"))
+                return
+            end
+            local ok, transaction = MPTXmlTransaction.saveChanges(self, path, {}, groups, {normalizeTransforms=false})
+            if not ok then
+                self:setUIError(MPTLocalization.text("panelFailed", "reason", transaction))
+                return
+            end
+            for _, group in ipairs(groups) do
+                local root = M79Utils.getFenceSegmentRoot(group.entry.key, group.auxiliary)
+                local segments = transaction.writeResult.fenceOrder[root].segments
+                if group.auxiliary then group.entry.husbandryFenceSegments = segments
+                else group.entry.fenceSegments = segments end
+            end
+            refreshSavedFenceGroups(self, groups)
+            MPTDebugRenderer.invalidate(self)
+            if self.ui then self.ui:refreshWidgets(true, true) end
+            self:setUIStatus(MPTLocalization.text("panelsRepaired", "count", count, "backup", transaction.backupFilename))
+        end)
 end
 
 local function reloadFencePlaceableMergePreviews(toolkit, merges, includeSources)
@@ -2871,6 +2946,7 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
                 table.insert(filteredMovedPoints, moved)
             end
         end
+        options.movingSeries = true
         options.seriesIndex = selectedSeriesIndex
         options.movedPoints = filteredMovedPoints
     elseif selectedGate then
@@ -2939,6 +3015,8 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     end
     if gateCrossingWarning ~= nil then
         self:setUIStatus(MPTLocalization.text("warning", "reason", gateCrossingWarning))
+    elseif options.panelStatus then
+        self:setUIStatus(options.panelStatus)
     elseif (previewRemovedSegmentCount or 0) > 0 then
         self:setUIStatus(MPTLocalization.text("previewRemoved", "count", previewRemovedSegmentCount))
     elseif (previewFilledSegmentCount or 0) > 0 then

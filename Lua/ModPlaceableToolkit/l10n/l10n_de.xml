@@ -335,6 +335,16 @@
         <e k="previewRemoved" v="In der Vorschau entfernte Segmente zwischen aneinanderliegenden Toren: %{count}d. XML unverändert." tag="format"/>
         <e k="previewAdded" v="In der Vorschau ergänzte Segmente zwischen getrennten Toren: %{count}d. XML unverändert." tag="format"/>
         <e k="previewSnapped" v="In der Vorschau horizontal verbundene End- und Startpunkte: %{count}d. XML unverändert." tag="format"/>
+        <e k="autoPanelLength" v="Panellänge automatisch anpassen"/>
+        <e k="panelAdjusted" v="Segmentlänge automatisch angepasst. %{delta}s. XML unverändert." tag="format"/>
+        <e k="panelBlocked" v="Keine passende Panellänge gefunden. Prüfe die angrenzenden Segmente."/>
+        <e k="panelGap" v="%{name}s · Segment %{index}d · %{plan}s · %{delta}s" tag="format"/>
+        <e k="panelManual" v="manuell prüfen"/>
+        <e k="panelUnresolved" v="Panellängen für %{name}s nicht prüfbar. %{reason}s" tag="format"/>
+        <e k="panelTitle" v="Panellängen korrigieren?"/>
+        <e k="panelPrompt" v="Zu verschiebende Zaunpunkte: %{count}d&#10;&#10;%{names}s&#10;&#10;Alle Segmente und Änderungen stehen im GE-Log. Eine Sicherung wird erstellt.&#10;&#10;Jetzt korrigieren?" tag="format"/>
+        <e k="panelFailed" v="Panellängenkorrektur fehlgeschlagen. %{reason}s" tag="format"/>
+        <e k="panelsRepaired" v="Angepasste Zaunpunkte: %{count}d. Sicherung: %{backup}s" tag="format"/>
         <e k="previewMoved" v="Zaunvorschau aktualisiert. Verschobene Punkte: %{count}d. XML unverändert." tag="format"/>
         <e k="selectPointGate" v="Wähle zuerst einen bearbeitbaren Zaunkontrollpunkt oder ein Tor."/>
         <e k="selectPart" v="Wähle zuerst einen Zaunpunkt, ein Tor oder einen Zaunabschnitt."/>

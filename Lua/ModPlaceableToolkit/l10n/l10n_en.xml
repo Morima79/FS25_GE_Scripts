@@ -335,6 +335,16 @@
         <e k="previewRemoved" v="Fence preview removed %{count}d collapsed segment(s) between adjacent gates; XML is unchanged" tag="format"/>
         <e k="previewAdded" v="Fence preview added %{count}d pending segment(s) between separated adjacent gates; XML is unchanged" tag="format"/>
         <e k="previewSnapped" v="Fence preview snapped %{count}d moved end-to-start connection(s) horizontally; XML is unchanged" tag="format"/>
+        <e k="autoPanelLength" v="Auto-adjust panel length"/>
+        <e k="panelAdjusted" v="Segment length adjusted. %{delta}s. XML unchanged." tag="format"/>
+        <e k="panelBlocked" v="No matching panel length. Check the adjacent segments."/>
+        <e k="panelGap" v="%{name}s · Segment %{index}d · %{plan}s · %{delta}s" tag="format"/>
+        <e k="panelManual" v="check manually"/>
+        <e k="panelUnresolved" v="Cannot check panel lengths for %{name}s. %{reason}s" tag="format"/>
+        <e k="panelTitle" v="Correct panel lengths?"/>
+        <e k="panelPrompt" v="Fence points to move: %{count}d&#10;&#10;%{names}s&#10;&#10;See the GE log for all segments and changes. A backup will be created.&#10;&#10;Apply corrections?" tag="format"/>
+        <e k="panelFailed" v="Panel length correction failed. %{reason}s" tag="format"/>
+        <e k="panelsRepaired" v="Adjusted fence points: %{count}d. Backup: %{backup}s" tag="format"/>
         <e k="previewMoved" v="Fence preview updated from %{count}d moved point(s); XML is unchanged" tag="format"/>
         <e k="selectPointGate" v="Select one editable fence control point or gate first"/>
         <e k="selectPart" v="Select one fence point, gate or fence section first"/>

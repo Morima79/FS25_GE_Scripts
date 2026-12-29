@@ -1371,6 +1371,20 @@ function MPTXmlTransaction.verifyFenceGroups(xmlFile, groups, persisted)
         if not identityOk then return false, MPTLocalization.message("identityError", "id", group.entry.runtimeKey, "reason", identityError) end
         local segments = group.auxiliary and group.entry.husbandryFenceSegments or group.entry.fenceSegments
         local segmentRoot = M79Utils.getFenceSegmentRoot(group.entry.key, group.auxiliary)
+        -- Panel repairs depend on both ends and the design of the neighbouring
+        -- segments. Reject external edits before writing, including after backup.
+        if group.checkPanelLayout and not persisted then
+            if getXMLNumOfElements(xmlFile.handle, segmentRoot) ~= #segments then
+                return false, MPTLocalization.message("stale")
+            end
+            for i, segment in ipairs(segments) do
+                local key = string.format("%s(%d)", segmentRoot, i - 1)
+                if xmlFile:getString(key .. "#id") ~= segment.id or xmlFile:getString(key .. "#start") ~= segment.start
+                    or xmlFile:getString(key .. "#end") ~= segment["end"] then
+                    return false, MPTLocalization.message("stale")
+                end
+            end
+        end
         local removalIndices = getFenceRemovalIndices(group)
         for _, point in ipairs(group.points or {}) do
             local beforeSegment = point.beforeSegmentIndex ~= nil and segments[point.beforeSegmentIndex] or nil

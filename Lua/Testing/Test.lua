@@ -845,6 +845,7 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
     assertEqual(#duplicateXmlSynchronization.sceneWithoutXml, 0, "Duplicate XML uniqueId produced a false missing-XML Scenegraph issue")
 
     local originalLoadPlaceablesCache = toolkit.loadPlaceablesCache
+    local originalPanelScan = toolkit.scanFencePanels
     local originalValidationScan = MPTValidation.scan
     local originalSetUIStatus = toolkit.setUIStatus
     local originalGetMissingUniqueIdCount = toolkit.getMissingUniqueIdCount
@@ -861,6 +862,7 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
             reloadCount = reloadCount + 1
             return true
         end
+        toolkit.scanFencePanels = function() return {}, 0 end
         MPTValidation.scan = function()
             validationScanCount = validationScanCount + 1
             assertEqual(reloadCount, validationScanCount, "Validate Data scanned before reloading the XML cache")
@@ -911,6 +913,7 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         assertEqual(reloadCount, 2, "Validate Data continued after the save prompt was declined")
     end)
     toolkit.loadPlaceablesCache = originalLoadPlaceablesCache
+    toolkit.scanFencePanels = originalPanelScan
     MPTValidation.scan = originalValidationScan
     toolkit.setUIStatus = originalSetUIStatus
     toolkit.getMissingUniqueIdCount = originalGetMissingUniqueIdCount
@@ -4771,6 +4774,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         context.settings.lastPreplacedPlaceableConfig = prefix .. "/preplaced/"
         context.settings.modDescFilename = prefix .. "/modDesc.xml"
         context.settings.autoJump = seed % 2 == 0
+        context.settings.autoPanelLength = seed % 2 == 0
         context.settings.autoJumpFencePoints = seed % 3 == 0
         context.settings.showGroups = seed % 2 == 0
         context.settings.showComments = seed % 2 ~= 0
@@ -4798,6 +4802,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         assertEqual(context.settings.lastPreplacedPlaceableConfig, prefix .. "/preplaced/", messagePrefix .. " preplaced directory differs")
         assertEqual(context.settings.modDescFilename, prefix .. "/modDesc.xml", messagePrefix .. " modDesc filename differs")
         assertEqual(context.settings.autoJump, seed % 2 == 0, messagePrefix .. " Jump to differs")
+        assertEqual(context.settings.autoPanelLength, seed % 2 == 0)
         assertEqual(context.settings.autoJumpFencePoints, seed % 3 == 0, messagePrefix .. " fence-point Jump to differs")
         assertEqual(context.settings.showGroups, seed % 2 == 0, messagePrefix .. " XML grouping differs")
         assertEqual(context.settings.showComments, seed % 2 ~= 0, messagePrefix .. " XML comment visibility differs")
@@ -4841,6 +4846,7 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         assertEqual(mapAContext.settings.backupFolder, "", "Legacy global backup folder was migrated unexpectedly")
         assertEqual(mapAContext.settings.lastPlaceableConfig, "", "Legacy global dialog path was migrated unexpectedly")
         assertTrue(not mapAContext.settings.autoJump, "Legacy global Jump to setting was migrated unexpectedly")
+        assertTrue(mapAContext.settings.autoPanelLength)
         assertTrue(mapAContext.settings.autoJumpFencePoints, "Legacy settings disabled fence-point Jump to unexpectedly")
         assertEqual(mapAContext.settings.detailView, "automatic", "Legacy profile did not default to automatic details")
         assertEqual(mapAContext.settings.toolbarTab, "placeables", "Legacy settings did not use the default toolbar tab")
@@ -8661,6 +8667,76 @@ function MPTTest:testFenceOverlapOutlines()
     assertEqual(emittedLines, 8, "A reversed overlap within the vertical tolerance was pruned")
 end
 
+function MPTTest:testPanelAdjustment(toolkitClass)
+    if MPTPreviewManager.getTemporaryRoot() ~= nil then
+        return skip("A temporary preview root already exists; preserving the current previews")
+    end
+    local design = "data/placeables/brandless/fences/US/fence01/fence01.xml"
+    if not fileExists(gamePath .. design) then return skip("Base-game fence fixture is unavailable") end
+    local directory = getAppDataPath() .. "mpt_snap_" .. getDate("%Y%m%d_%H%M%S") .. "_" .. math.random(1000, 9999) .. "/"
+    local filename = directory .. "placeables.xml"
+    local previous = getNumSelected() == 1 and getSelection(0) or nil
+    createFolder(directory)
+    local xmlId
+    local ok, err = pcall(function()
+        local key = "placeables.placeable(0)"
+        xmlId = createXMLFile("mptSnap", filename, "placeables")
+        assertTrue(xmlId ~= nil and xmlId ~= 0, "Could not create panel fixture")
+        setXMLString(xmlId, key .. "#filename", "$" .. design)
+        setXMLString(xmlId, key .. "#uniqueId", "mptSnap")
+        setXMLString(xmlId, key .. "#position", "0 -151 0")
+        setXMLString(xmlId, key .. "#rotation", "0 0 0")
+        local segment = M79Utils.getFenceSegmentRoot(key, false) .. "(0)"
+        setXMLString(xmlId, segment .. "#id", "SEGMENT")
+        setXMLString(xmlId, segment .. "#start", "100 60 -400")
+        setXMLString(xmlId, segment .. "#end", "104 60 -400")
+        assertTrue(saveXMLFile(xmlId) ~= false, "Could not save panel fixture")
+        MPTXmlTransaction.closeXml(xmlId)
+        xmlId = nil
+        local toolkit = toolkitClass.newHeadless()
+        toolkit.settings.placeablesConfigFilename = filename
+        toolkit.settings.backupFolder = directory
+        toolkit.uiErrorPrinter = printWarning
+        assertTrue(toolkit:loadPlaceablesCache(), "Panel fixture could not be loaded")
+        local entry = toolkit.placeablesByUniqueId.mptSnap
+        assertTrue(toolkit:recreateModPlaceableNodeFromConfig(entry), "Panel preview missing")
+        local point = MPTFencePreview.findControlPointBySegmentSides(entry.fenceControlPoints, 1, nil)
+        toolkit:selectScenegraphNodeFromUI(point.node)
+        local function move(x, expected)
+            setWorldTranslation(point.node, x, 60, -400)
+            assertTrue(toolkit:updateSelectedFencePreviewFromUI(), tostring(toolkit.lastUIStatus))
+            local actual = getWorldTranslation(point.node)
+            assertTrue(math.abs(actual-expected) < 0.001, "Panel point at " .. actual .. " expected " .. expected)
+        end
+        toolkit.settings.autoPanelLength = true
+        local start = MPTFencePreview.findControlPointBySegmentSides(entry.fenceControlPoints, nil, 1)
+        toolkit:selectScenegraphNodeFromUI(start.node)
+        setWorldTranslation(start.node, 101.3, 60, -400)
+        assertTrue(toolkit:updateSelectedFencePreviewFromUI())
+        assertTrue(math.abs(getWorldTranslation(start.node) - 101.6) < 0.001, "Start did not snap")
+        setWorldTranslation(start.node, 100, 60, -400)
+        assertTrue(toolkit:updateSelectedFencePreviewFromUI())
+        toolkit:selectScenegraphNodeFromUI(point.node)
+        move(102.7, 102.4)
+        toolkit.settings.autoPanelLength = false
+        move(103.3, 103.3)
+        toolkit.settings.autoPanelLength = true
+        move(103.2, 100+4/1.2)
+        local original = MPTPlaceablesCache.load(filename, {})
+        assertEqual(original.placeablesByUniqueId.mptSnap.fenceSegments[1]["end"], "104 60 -400")
+        assertTrue(toolkit:saveSelectedChangesFromUI(), tostring(toolkit.lastUIStatus))
+        local state = MPTPlaceablesCache.load(filename, {})
+        local x = M79Utils.parseVec3(state.placeablesByUniqueId.mptSnap.fenceSegments[1]["end"])
+        assertTrue(math.abs(x - (100+4/1.2)) < 0.001)
+    end)
+    MPTXmlTransaction.closeXml(xmlId)
+    clearSelection()
+    MPTPreviewManager.clearTemporaryRoot()
+    if previous ~= nil and entityExists(previous) then addSelection(previous) end
+    deleteTestFolder(directory)
+    if not ok then error(err, 0) end
+end
+
 function MPTTest:testTemporaryFenceSnap(toolkitClass, mode, gap)
     if MPTPreviewManager.getTemporaryRoot() ~= nil then
         return skip("A temporary preview root already exists; preserving the current previews")
@@ -9938,6 +10014,49 @@ function MPTTest:start()
     end)
     self:run("Fence control-point model and locks", function()
         return self:testFenceControlPointModel(toolkitClass)
+    end)
+    self:run("Panel lengths respect gaps, neighbours, gates and stall anchors", function()
+        local data = {A={class="FenceSegment", panels={{length=2}}, maxScale=1.3}, G={class="FenceGate"}}
+        local segments = {{id="A", start="0 0 0", ["end"]="2.7 0 0"}}
+        local point = {editable=true, beforeSegmentIndex=1}
+        local function check(length, expected)
+            local target = MPTFencePanels.adjust(point, tostring(length) .. " 4 0", segments, data, false)
+            if not expected then assertEqual(target, nil) return end
+            local x, y = M79Utils.parseVec3(target)
+            assertTrue(math.abs(x-expected) < 0.00001 and y == 4, tostring(target))
+            local _, _, _, gap = MPTFencePanels.layout(data.A, x)
+            assertEqual(gap, nil, "Corrected length drifted into a gap")
+        end
+        check(1, 2/1.3)
+        check(2.5)
+        check(2.7, 2.6)
+        check(2.9, 4/1.3)
+        check(3.5)
+        check(10.7)
+        local count, last, _, _, preceding = MPTFencePanels.layout(data.A, 7)
+        assertTrue(math.abs(((count-1)*preceding + last)*2 - 7) < 0.00001)
+        assertTrue(preceding <= 1.3 and preceding >= 1/1.3)
+        assertEqual(MPTFencePanels.adjust(point, "2.7 0 0", segments, data, true), nil)
+        segments[2] = {id="A", start="2.7 0 0", ["end"]="5.25 0 0"}
+        point.afterSegmentIndex = 2
+        check(2.7, 4/1.3)
+        -- A fixed-size neighbour prohibits either joint correction.
+        data.B = {class="FenceSegment", panels={{length=2}}, maxScale=1}
+        segments[2].id, segments[2]["end"] = "B", "4.7 0 0"
+        point.position = "2.7 0 0"
+        local start = {editable=true, afterSegmentIndex=1, position="0 0 0"}
+        local adjusted, position = MPTFencePanels.snap(point, {start, point}, segments, data, false)
+        assertEqual(adjusted, start)
+        assertTrue(math.abs(M79Utils.parseVec3(position) - 0.1) < 0.0001)
+        assertEqual(MPTFencePanels.snap(point, {start, point}, segments, data, true), nil)
+        segments[2].id = "G"
+        check(2.7)
+        point.editable = false
+        point.afterSegmentIndex = nil
+        check(2.7)
+    end)
+    self:run("Fence point preview snaps in both directions, honours opt-out and saves", function()
+        return self:testPanelAdjustment(toolkitClass)
     end)
     self:run("Anchor prompt lists each stall once and reports signed corrections in centimetres", function()
         local show, scan = MPTDialog.showYesNo, MPTValidation.scan

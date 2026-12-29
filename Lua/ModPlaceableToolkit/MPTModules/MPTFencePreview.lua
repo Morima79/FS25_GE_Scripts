@@ -2411,25 +2411,14 @@ createSegmentGeometry = function(segment, nextSegment, data, nextData, segmentNo
     end
 
     local baseLength = data.panels[1].length or 2
-    local maxScale = data.maxScale or 1.3
-    local minScale = 1 / maxScale
-    local panelCount = math.floor(segmentLength / baseLength)
-    local rest = segmentLength - panelCount * baseLength
-    local scales = {}
-    if panelCount == 0 then
-        scales[1] = math.max(minScale, math.min(maxScale, segmentLength / baseLength))
-    elseif rest == 0 then
-        for index = 1, panelCount do scales[index] = 1 end
-    elseif rest >= baseLength * minScale then
-        for index = 1, panelCount do scales[index] = 1 end
-        table.insert(scales, rest / baseLength)
-    else
-        for index = 1, panelCount - 1 do scales[index] = 1 end
-        scales[panelCount] = math.max(minScale, math.min(maxScale, (baseLength + rest) / baseLength))
+    local count, final, _, _, preceding = MPTFencePanels.layout(data, segmentLength)
+    if not count then
+        addWarning(warnings, MPTLocalization.message("noPanels", "id", tostring(segment.id)))
+        return
     end
-
     local currentX, currentY, currentZ = sx, sy, sz
-    for panelIndex, scale in ipairs(scales) do
+    for panelIndex = 1, count do
+        local scale = panelIndex < count and preceding or final
         local usedLength = baseLength * scale
         local step = usedLength / segmentLength
         local nextX = currentX + dx * step
@@ -2466,7 +2455,7 @@ createSegmentGeometry = function(segment, nextSegment, data, nextData, segmentNo
             placeEndPole = false
         end
     end
-    local endPoleDef = chooseVariant(data.poles, segmentIndex + #scales)
+    local endPoleDef = chooseVariant(data.poles, segmentIndex + count)
     if placeEndPole and endPoleDef ~= nil then
         local endPole = cloneMappedNode(cache, endPoleDef.nodePath, segmentNode)
         if endPole ~= nil then
@@ -2943,6 +2932,18 @@ function MPTFencePreview.adoptMovedPoints(toolkit, entry, wrapper, resolvedXmlFi
         table.insert(warnings, MPTLocalization.message("removePrepared", "count", #adjacentGateRemovals))
     end
     local totalPreviewJoinedCount = previewJoinedCount + placeableJoinCount
+    -- Explicit joins and rigid transforms take precedence over length snapping.
+    if #changedPoints == 1 and totalPreviewJoinedCount == 0 and next(ambiguousPoints) == nil
+        and not options.movingSeries and toolkit and toolkit.settings and toolkit.settings.autoPanelLength ~= false then
+        local point, target, delta, blocked = MPTFencePanels.snap(changedPoints[1].point, points,
+            segments, fenceData, options.auxiliary, getTerrainNode())
+        if target then
+            applyPointPosition(point, target, segments)
+            options.panelStatus = MPTLocalization.text("panelAdjusted", "delta", delta)
+        elseif blocked then
+            options.panelStatus = MPTLocalization.text("panelBlocked")
+        end
+    end
 
     local previewAnchor = getFenceAnchor(segments, getTerrainNode(), options.auxiliary, nil, points)
     if previewAnchor == nil then

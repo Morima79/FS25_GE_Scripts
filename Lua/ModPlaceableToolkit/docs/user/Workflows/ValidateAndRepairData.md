@@ -37,6 +37,12 @@ Verwende **Add Missing Unique IDs**, wenn normale XML-Einträge keine `uniqueId`
 
 Doppelte oder mehrdeutige IDs werden nicht durch das blosse Ergänzen fehlender IDs behoben.
 
+## Panellücken prüfen
+
+**Daten prüfen** untersucht normale Zäune und Stallzäune anhand ihrer Zaunvariante. Suche im GE-Log nach `FENCE_PANEL_GAP`. Die Meldung nennt Objekt, Segmentnummer, Länge und Abweichung. Eine nicht auflösbare Zaunbeschreibung wird als `FENCE_PANEL_UNRESOLVED` gemeldet.
+
+Prüfe die vorgeschlagenen Punkte vor dem Bestätigen. **Nein** lässt die XML unverändert. **Ja** erstellt eine Sicherung, schreibt die Korrekturen gemeinsam und aktualisiert geladene Vorschauen. Tore und feste Stallanker werden dafür nicht verschoben. Prüfe nach einer Reparatur erneut, besonders wenn zuvor IDs, Preplaced-Objekte oder Stallanker zu korrigieren waren. Bleibt eine Lücke bestehen, bearbeite den Zaunpunkt manuell.
+
 ## Stallzaun-Anker korrigieren
 
 Für einen geladenen Stall mit `husbandryFence` vergleicht **Validate Data** den ersten XML-Startpunkt und den letzten XML-Endpunkt mit den äusseren, in der Stall-XML konfigurierten Gebäudeankern. Abweichungen werden getrennt als `HUSBANDRY_FENCE_START_MISMATCH` und `HUSBANDRY_FENCE_END_MISMATCH` gemeldet.
