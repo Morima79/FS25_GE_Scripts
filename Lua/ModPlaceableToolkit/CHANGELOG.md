@@ -10,13 +10,13 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 - **Fixed:** Browse XML accepts standalone placeables files after confirmation for the current session. The saved map path and dependencies stay unchanged. Files from another mod or a savegame get a specific message.
 
-- **Fixed** Separate editors saving different settings for the same map preserve each other’s changes.
-- **Fixed** Fence repairs reject external changes to models, transforms and segments. Merges also check the stationary endpoint.
-- **Fixed** Save All includes terrain heights on other fences during merges. Failed saves leave pending point heights intact.
-- **Changed** A failed ZIP import preserves unverified destination files. Check the destination before retrying.
+- **Fixed:** Separate editors saving different settings for the same map preserve each other’s changes.
+- **Fixed:** Fence repairs reject external changes to models, transforms and segments. Merges also check the stationary endpoint.
+- **Fixed:** Save All includes terrain heights on other fences during merges. Failed saves leave pending point heights intact.
+- **Changed:** A failed ZIP import preserves unverified destination files. Check the destination before retrying.
 
-- **Changed** Saving fences and husbandry fences now aligns point heights with the terrain. Anchor checks and gate widths use horizontal distances.
-- **Fixed** Only the first panel of a segment may fall up to 10 mm short of its minimum length.
+- **Changed:** Saving fences and husbandry fences now aligns point heights with the terrain. Anchor checks and gate widths use horizontal distances.
+- **Fixed:** Only the first panel of a segment may fall up to 10 mm short of its minimum length.
 
 - **Fixed:** Cancel pending husbandry placement when the fence picker closes. Reject stale choices and verify external ZIP contents before replacing an installed mod.
 - **Fixed:** Reject incomplete coordinates, prevent accidental fence joins and repeated panel repairs, and recheck object footprints before leveling terrain.
@@ -93,47 +93,47 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### Deutsch
 
-- **Behoben:** «XML wählen» öffnet eigenständige Objektdateien nach Bestätigung für die aktuelle Sitzung. Der gespeicherte Kartenpfad und die Mod-Abhängigkeiten bleiben erhalten. Bei Dateien aus einer anderen Mod oder einem Spielstand erscheint ein eigener Hinweis.
+- **Fixed:** «XML wählen» öffnet eigenständige Objektdateien nach Bestätigung für die aktuelle Sitzung. Der gespeicherte Kartenpfad und die Mod-Abhängigkeiten bleiben erhalten. Bei Dateien aus einer anderen Mod oder einem Spielstand erscheint ein eigener Hinweis.
 
-- **Behoben** Ändern zwei Editorfenster unterschiedliche Einstellungen derselben Karte, bleiben beide Änderungen erhalten.
-- **Behoben** Zaunkorrekturen brechen bei externen Änderungen an Modell, Position, Rotation oder Segmenten ab. Beim Zusammenführen wird auch der unbewegte Anschluss geprüft.
-- **Behoben** Alles speichern berücksichtigt beim Zusammenführen die Höhen anderer Zäune. Fehlgeschlagene Speichervorgänge behalten die bisherigen Punkthöhen bei.
-- **Geändert** Bei einem fehlgeschlagenen ZIP-Import bleiben ungeprüfte Zieldateien erhalten. Prüfe die Zieldatei vor einem erneuten Versuch.
+- **Fixed:** Ändern zwei Editorfenster unterschiedliche Einstellungen derselben Karte, bleiben beide Änderungen erhalten.
+- **Fixed:** Zaunkorrekturen brechen bei externen Änderungen an Modell, Position, Rotation oder Segmenten ab. Beim Zusammenführen wird auch der unbewegte Anschluss geprüft.
+- **Fixed:** Alles speichern berücksichtigt beim Zusammenführen die Höhen anderer Zäune. Fehlgeschlagene Speichervorgänge behalten die bisherigen Punkthöhen bei.
+- **Changed:** Bei einem fehlgeschlagenen ZIP-Import bleiben ungeprüfte Zieldateien erhalten. Prüfe die Zieldatei vor einem erneuten Versuch.
 
-- **Geändert** Beim Speichern von Zäunen und Stallzäunen übernimmt das Toolkit die Geländehöhe der Zaunpunkte. Für Stallanker und Torbreiten zählt der horizontale Abstand.
-- **Behoben** Nur das erste Panel eines Segments darf seine Mindestlänge um bis zu 10 mm unterschreiten.
+- **Changed:** Beim Speichern von Zäunen und Stallzäunen übernimmt das Toolkit die Geländehöhe der Zaunpunkte. Für Stallanker und Torbreiten zählt der horizontale Abstand.
+- **Fixed:** Nur das erste Panel eines Segments darf seine Mindestlänge um bis zu 10 mm unterschreiten.
 
-- **Behoben:** Schliessen der Zaunauswahl bricht die Stallplatzierung ab. Veraltete Auswahlen werden verworfen und externe ZIPs vor dem Ersetzen einer installierten Mod geprüft.
-- **Behoben:** Unvollständige Koordinaten werden abgewiesen. Die Zaunbearbeitung verhindert unbeabsichtigte Verbindungen und wiederholte Längenkorrekturen. Vor dem Einebnen wird die Objektfläche erneut geprüft.
-- **Geändert:** Bei mehr als 65 536 Panels pro Segment entfällt dessen Vorschaugeometrie. Das Log nennt das betroffene Segment.
-- **Behoben:** Die Zaunprüfung toleriert Überschreitungen bis 0,5 mm. Ob ein weiteres Panel passt, entscheidet der ungerundete Skalierungswert aus der XML.
-- **Behoben:** Die Panel- und Geländeprüfung erfasst auch vorplatzierte Ställe, deren XML-Pfad nur im Scenegraph hinterlegt ist.
-- **Neu:** Steigungen, Torhöhen, Bodendurchdringungen und mögliche Schwenkbereichskonflikte prüfen. Gelände unter ausgewählten Toren und Objekten mit XML-Einebnungsflächen einebnen und die letzte Änderung zurücknehmen.
+- **Fixed:** Schliessen der Zaunauswahl bricht die Stallplatzierung ab. Veraltete Auswahlen werden verworfen und externe ZIPs vor dem Ersetzen einer installierten Mod geprüft.
+- **Fixed:** Unvollständige Koordinaten werden abgewiesen. Die Zaunbearbeitung verhindert unbeabsichtigte Verbindungen und wiederholte Längenkorrekturen. Vor dem Einebnen wird die Objektfläche erneut geprüft.
+- **Changed:** Bei mehr als 65 536 Panels pro Segment entfällt dessen Vorschaugeometrie. Das Log nennt das betroffene Segment.
+- **Fixed:** Die Zaunprüfung toleriert Überschreitungen bis 0,5 mm. Ob ein weiteres Panel passt, entscheidet der ungerundete Skalierungswert aus der XML.
+- **Fixed:** Die Panel- und Geländeprüfung erfasst auch vorplatzierte Ställe, deren XML-Pfad nur im Scenegraph hinterlegt ist.
+- **Added:** Steigungen, Torhöhen, Bodendurchdringungen und mögliche Schwenkbereichskonflikte prüfen. Gelände unter ausgewählten Toren und Objekten mit XML-Einebnungsflächen einebnen und die letzte Änderung zurücknehmen.
 
-- **Behoben:** Panels ohne `maxScale` behalten ihre feste Länge. Neue Standardstallzäune berücksichtigen gültige Panellängen und die konfigurierte Torbreite am anschliessenden Abschnitt.
-- **Neu:** Die Datenprüfung warnt bei zwei unverbundenen Randstücken im anpassbaren Stallzaun.
+- **Fixed:** Panels ohne `maxScale` behalten ihre feste Länge. Neue Standardstallzäune berücksichtigen gültige Panellängen und die konfigurierte Torbreite am anschliessenden Abschnitt.
+- **Added:** Die Datenprüfung warnt bei zwei unverbundenen Randstücken im anpassbaren Stallzaun.
 
-- **Behoben:** Die Vorschau skaliert wie LS25 nur das letzte Zaunpanel. Einrasten, Prüfung und kurze Stallzaunstücke verwenden dieselben Längengrenzen.
+- **Fixed:** Die Vorschau skaliert wie LS25 nur das letzte Zaunpanel. Einrasten, Prüfung und kurze Stallzaunstücke verwenden dieselben Längengrenzen.
 
-- **Neu:** Einzelne Zaunpunkte auf passende Panellängen einrasten lassen. Beim Toreinbau das Reststück automatisch anpassen, wenn der gegenüberliegende Punkt sicher verschoben werden kann. Bestehende Panellücken prüfen und nach Bestätigung mit Sicherung korrigieren.
+- **Added:** Einzelne Zaunpunkte auf passende Panellängen einrasten lassen. Beim Toreinbau das Reststück automatisch anpassen, wenn der gegenüberliegende Punkt sicher verschoben werden kann. Bestehende Panellücken prüfen und nach Bestätigung mit Sicherung korrigieren.
 
-- **Geändert:** Vor der Stallzaunkorrektur zeigt der Dialog die Nummern und Namen der betroffenen Ställe. Das Log nennt je Endpunkt den Abstand und die Korrektur pro Achse in Zentimetern.
+- **Changed:** Vor der Stallzaunkorrektur zeigt der Dialog die Nummern und Namen der betroffenen Ställe. Das Log nennt je Endpunkt den Abstand und die Korrektur pro Achse in Zentimetern.
 
-- **Behoben:** Das Toolkit startet wieder über das Skriptmenü des GIANTS Editors. Die Einstellungs- und Vorschaumodule erhalten die lokale Toolkit-Klasse direkt.
+- **Fixed:** Das Toolkit startet wieder über das Skriptmenü des GIANTS Editors. Die Einstellungs- und Vorschaumodule erhalten die lokale Toolkit-Klasse direkt.
 
-- **Geändert:** Kartenprofile bleiben bei Updates des GIANTS Editors unter `%LOCALAPPDATA%\ModPlaceableToolkit\modPlaceableToolkit.xml` erhalten. Beim ersten Start werden die Einstellungen der aktuellen Editorversion übernommen, sofern noch keine gemeinsame Datei existiert.
+- **Changed:** Kartenprofile bleiben bei Updates des GIANTS Editors unter `%LOCALAPPDATA%\ModPlaceableToolkit\modPlaceableToolkit.xml` erhalten. Beim ersten Start werden die Einstellungen der aktuellen Editorversion übernommen, sofern noch keine gemeinsame Datei existiert.
 
-- **Behoben:** Karten-XML vor dem Wechsel prüfen, offene Änderungen schützen und veraltete Vorschau- und Reparaturziele zurückweisen. Externe ZIP-Änderungen bei der Wiederherstellung bewahren und eingebettete Modnamen in Filtern und Titeln erkennen. Konfiguration, Szenenindex und Zaunlogik trennen. Validierungsdaten, Backup-Listen und gemeinsame Zaunhöhen wiederverwenden und unveränderte Profile nicht erneut schreiben.
+- **Fixed:** Karten-XML vor dem Wechsel prüfen, offene Änderungen schützen und veraltete Vorschau- und Reparaturziele zurückweisen. Externe ZIP-Änderungen bei der Wiederherstellung bewahren und eingebettete Modnamen in Filtern und Titeln erkennen. Konfiguration, Szenenindex und Zaunlogik trennen. Validierungsdaten, Backup-Listen und gemeinsame Zaunhöhen wiederverwenden und unveränderte Profile nicht erneut schreiben.
 
-- **Behoben:** Kartenzuordnung und Knotenidentität werden geprüft. Externe XML-Änderungen bleiben erhalten. Eingebettete Modpfade werden erkannt, ZIPs und Einstellungen vor dem Kopieren geprüft. Vorschau und Zaunzeichnung nutzen eigene Module.
+- **Fixed:** Kartenzuordnung und Knotenidentität werden geprüft. Externe XML-Änderungen bleiben erhalten. Eingebettete Modpfade werden erkannt, ZIPs und Einstellungen vor dem Kopieren geprüft. Vorschau und Zaunzeichnung nutzen eigene Module.
 
-- **Geändert:** Jeder Vorschau-Ladevorgang nutzt eigene Kopien bereits aufgelöster Definitionen. Einstellungen, ZIP-Import, XML-Abhängigkeiten und Zaundefinitionen sind in getrennten Modulen gebündelt.
+- **Changed:** Jeder Vorschau-Ladevorgang nutzt eigene Kopien bereits aufgelöster Definitionen. Einstellungen, ZIP-Import, XML-Abhängigkeiten und Zaundefinitionen sind in getrennten Modulen gebündelt.
 
-- **Geändert:** Zäune und Tore nutzen eine gemeinsame Suche. Nach einem Archivwechsel werden Definitionen neu geladen. Explizite Modpfade haben Vorrang.
+- **Changed:** Zäune und Tore nutzen eine gemeinsame Suche. Nach einem Archivwechsel werden Definitionen neu geladen. Explizite Modpfade haben Vorrang.
 
-- **Behoben:** XML-Kopien und Änderungen an der modDesc.xml werden geprüft. Abhängigkeiten werden erst nach erfolgreichem Löschen in der Szene entfernt. Teilerfolge werden gemeldet.
+- **Fixed:** XML-Kopien und Änderungen an der modDesc.xml werden geprüft. Abhängigkeiten werden erst nach erfolgreichem Löschen in der Szene entfernt. Teilerfolge werden gemeldet.
 
-- **Neu:** ZIP-Mods aus dem eingestellten Mod-Ordner laden und Objekte aus externen ZIPs auswählen. Das Toolkit kopiert die ZIP vor dem Laden, verwendet identische Dateien erneut und fragt vor dem Ersetzen einer anderen Version nach.
+- **Added:** ZIP-Mods aus dem eingestellten Mod-Ordner laden und Objekte aus externen ZIPs auswählen. Das Toolkit kopiert die ZIP vor dem Laden, verwendet identische Dateien erneut und fragt vor dem Ersetzen einer anderen Version nach.
 
 - **Changed:** Der Baum verwendet unveränderte Zeilen weiter. Nach einem Neuaufbau lädt das Toolkit die Einträge geschlossener XML-Gruppen beim ersten Aufklappen oder bei der Auswahl im Scenegraph.
 - **Changed:** Preplaced-Objekte folgen der XML-Reihenfolge und dürfen auch bei gleichem Scenegraph-Elternknoten zu verschiedenen XML-Gruppen gehören.
