@@ -6,6 +6,9 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed** Saving fences and husbandry fences now aligns point heights with the terrain. Anchor checks and gate widths use horizontal distances.
+- **Fixed** Only the first panel of a segment may fall up to 10 mm short of its minimum length.
+
 - **Fixed:** Cancel pending husbandry placement when the fence picker closes. Reject stale choices and verify external ZIP contents before replacing an installed mod.
 - **Fixed:** Reject incomplete coordinates, prevent accidental fence joins and repeated panel repairs, and recheck object footprints before leveling terrain.
 - **Changed:** Skip preview geometry above 65,536 panels per segment and report the affected segment.
@@ -80,6 +83,9 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 - **Changed:** New fence previews store section keys only on section roots, expected scale only on gates and local transform references only on embedded husbandry fences. Existing previews remain usable until rebuilt.
 
 ### Deutsch
+
+- **Geändert** Beim Speichern von Zäunen und Stallzäunen übernimmt das Toolkit die Geländehöhe der Zaunpunkte. Für Stallanker und Torbreiten zählt der horizontale Abstand.
+- **Behoben** Nur das erste Panel eines Segments darf seine Mindestlänge um bis zu 10 mm unterschreiten.
 
 - **Behoben:** Schliessen der Zaunauswahl bricht die Stallplatzierung ab. Veraltete Auswahlen werden verworfen und externe ZIPs vor dem Ersetzen einer installierten Mod geprüft.
 - **Behoben:** Unvollständige Koordinaten werden abgewiesen. Die Zaunbearbeitung verhindert unbeabsichtigte Verbindungen und wiederholte Längenkorrekturen. Vor dem Einebnen wird die Objektfläche erneut geprüft.

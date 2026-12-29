@@ -36,11 +36,10 @@ function MPTFencePanels.layout(data, length)
     if rest > 0 and length >= high then
         return n + 1, math.max(minimum, rest / base)
     end
-    -- Nine decimal places per endpoint can lose up to sqrt(2) nanometres.
-    -- This applies only to the first panel, never to the next-panel threshold.
+    -- LS25 extends a short first panel by up to 10 mm. Later panels require the full minimum.
     if n == 0 then
-        if high - length <= 2e-9 then return 1, minimum end
-        return 1, minimum, nil, high
+        if length >= high - 0.01 then return 1, minimum end
+        return 0, minimum, nil, high
     end
     local low = (n - 1 + maximum) * base
     if length <= low + MAX_EXCESS + SCALE_ROUNDOFF then

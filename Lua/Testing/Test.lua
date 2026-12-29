@@ -2007,12 +2007,12 @@ function MPTTest:testFencePointXmlSafety(toolkit)
 
         local resultXml = XMLFile.load("mptFencePointResult", filename)
         assertTrue(resultXml ~= nil, "Could not reload fence-point result XML")
-        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(0)#start"), "-1.000 0.000 0.000", "Fence start point was not saved")
-        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(0)#end"), "2.500 0.000 0.000", "Previous segment end was not saved")
-        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(1)#start"), "2.500 0.000 0.000", "Next segment start was not saved")
-        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(1)#end"), "5.000 0.000 0.000", "Fence segment before gate was not translated")
-        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(2)#start"), "5.000 0.000 0.000", "Gate start point was not translated")
-        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(2)#end"), "7.000 0.000 0.000", "Fence end point was not saved")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(0)#start"), "-1.000 60.000 0.000", "Fence start point was not saved")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(0)#end"), "2.500 60.000 0.000", "Previous segment end was not saved")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(1)#start"), "2.500 60.000 0.000", "Next segment start was not saved")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(1)#end"), "5.000 60.000 0.000", "Fence segment before gate was not translated")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(2)#start"), "5.000 60.000 0.000", "Gate start point was not translated")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(2)#end"), "7.000 60.000 0.000", "Fence end point was not saved")
         assertEqual(resultXml:getString(entryKey .. "#uniqueId"), "fencePointSafety", "Fence save changed placeable metadata")
         resultXml:delete()
 
@@ -2024,15 +2024,15 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         table.insert(filesToDelete, gateRotationResult.backupFilename)
         resultXml = XMLFile.load("mptFenceGateRotationResult", filename)
         assertTrue(resultXml ~= nil, "Could not reload rotated gate result XML")
-        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(2)#start"), "5.000 0.000 0.000", "Gate rotation changed its stationary endpoint")
-        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(2)#end"), "5.000 0.000 2.000", "Gate rotation did not save its moved endpoint")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(2)#start"), "5.000 60.000 0.000", "Gate rotation changed its stationary endpoint")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(2)#end"), "5.000 60.000 2.000", "Gate rotation did not save its moved endpoint")
         resultXml:delete()
 
         entry.fenceControlPoints[3].position = "5.250 0.000 0.000"
         local gateWidthSaved, gateWidthError = toolkit:saveFencePointsToXml(entry, false)
         assertTrue(not gateWidthSaved, "Fence-point save accepted a changed gate width")
         assertTrue(hasMessage(gateWidthError, "keepGateWidth"), "Gate-width diagnostic is missing")
-        entry.fenceControlPoints[3].position = "5.000 0.000 0.000"
+        entry.fenceControlPoints[3].position = "5.000 60.000 0.000"
 
         entry.fenceOpenedSeriesBreaks = {["temporary-opening"] = true}
         entry.fenceControlPoints[1].position = "-2.000 0.000 0.000"
@@ -2049,7 +2049,7 @@ function MPTTest:testFencePointXmlSafety(toolkit)
         }, {suppressUIRefresh = true})
         assertTrue(savedAll, "Save All with a temporary opening failed: " .. tostring(saveAllResult))
         assertTrue(entry.fenceOpenedSeriesBreaks == nil, "Save All left a temporary opening")
-        assertEqual(entry.fenceControlPoints[1].xmlPosition, "-2.000 0.000 0.000", "Save All did not mark the saved point")
+        assertEqual(entry.fenceControlPoints[1].xmlPosition, "-2.000 60.000 0.000", "Save All did not mark the saved point")
         table.insert(filesToDelete, saveAllResult.backupFilename)
 
         local husbandryEntry = cache.placeablesCache[2]
@@ -2072,8 +2072,8 @@ function MPTTest:testFencePointXmlSafety(toolkit)
 
         resultXml = XMLFile.load("mptHusbandryFencePointResult", filename)
         assertTrue(resultXml ~= nil, "Could not reload husbandry fence-point result XML")
-        assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(0)#end"), "12.500 0.000 0.000", "Previous husbandry segment end was not saved")
-        assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(1)#start"), "12.500 0.000 0.000", "Next husbandry segment start was not saved")
+        assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(0)#end"), "12.500 60.000 0.000", "Previous husbandry segment end was not saved")
+        assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(1)#start"), "12.500 60.000 0.000", "Next husbandry segment start was not saved")
         resultXml:delete()
 
         local wholeFenceEntry = cache.placeablesCache[3]
@@ -2113,10 +2113,10 @@ function MPTTest:testFencePointXmlSafety(toolkit)
 
         resultXml = XMLFile.load("mptWholeFenceResult", filename)
         assertTrue(resultXml ~= nil, "Could not reload whole-fence result XML")
-        assertEqual(resultXml:getString(wholeFenceKey .. ".newFence.segment(0)#start"), "21.000 2.000 33.000", "Whole-fence first start was not saved")
-        assertEqual(resultXml:getString(wholeFenceKey .. ".newFence.segment(0)#end"), "21.000 2.000 31.000", "Whole-fence first end did not include rotation")
-        assertEqual(resultXml:getString(wholeFenceKey .. ".newFence.segment(1)#start"), "21.000 2.000 31.000", "Whole-fence second start did not include rotation")
-        assertEqual(resultXml:getString(wholeFenceKey .. ".newFence.segment(1)#end"), "21.000 2.000 29.000", "Whole-fence second end did not include rotation")
+        assertEqual(resultXml:getString(wholeFenceKey .. ".newFence.segment(0)#start"), "21.000 60.000 33.000", "Whole-fence first start was not saved")
+        assertEqual(resultXml:getString(wholeFenceKey .. ".newFence.segment(0)#end"), "21.000 60.000 31.000", "Whole-fence first end did not include rotation")
+        assertEqual(resultXml:getString(wholeFenceKey .. ".newFence.segment(1)#start"), "21.000 60.000 31.000", "Whole-fence second start did not include rotation")
+        assertEqual(resultXml:getString(wholeFenceKey .. ".newFence.segment(1)#end"), "21.000 60.000 29.000", "Whole-fence second end did not include rotation")
         assertEqual(resultXml:getString(wholeFenceKey .. "#uniqueId"), "wholeFenceSafety", "Whole-fence save changed placeable metadata")
         resultXml:delete()
 
@@ -2134,8 +2134,8 @@ function MPTTest:testFencePointXmlSafety(toolkit)
 
         resultXml = XMLFile.load("mptMultiFencePointResult", filename)
         assertTrue(resultXml ~= nil, "Could not reload multi-fence result XML")
-        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(0)#end"), "2.750 0.000 0.000", "Multi-fence save omitted normal fence point")
-        assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(0)#end"), "12.750 0.000 0.000", "Multi-fence save omitted husbandry fence point")
+        assertEqual(resultXml:getString(entryKey .. ".newFence.segment(0)#end"), "2.750 60.000 0.000", "Multi-fence save omitted normal fence point")
+        assertEqual(resultXml:getString(husbandryKey .. ".husbandryFence.fence.segment(0)#end"), "12.750 60.000 0.000", "Multi-fence save omitted husbandry fence point")
         resultXml:setString(entryKey .. ".newFence.segment(0)#end", "3.000 0.000 0.000")
         resultXml:save()
         resultXml:delete()
@@ -3954,7 +3954,7 @@ function MPTTest:testFenceActionAfterAutosort(toolkitClass, scenario, saveAll)
                 local segment = saved.fenceSegments[i]
                 local ax, ay, az = M79Utils.parseVec3(segment.start)
                 local bx, by, bz = M79Utils.parseVec3(segment["end"])
-                assertTrue(math.abs(ay - 68) < 0.001 and math.abs(by - 68) < 0.001, "Tilt leaked into XML")
+                assertTrue(math.abs(ay - 60) < 0.001 and math.abs(by - 60) < 0.001, "Saved section did not follow terrain")
                 assertTrue(math.abs(math.sqrt((ax-bx)^2 + (az-bz)^2) - expected) < 0.002, "Scale leaked into XML")
             end
             assertEqual(getSelection(0), section.node, "Selected section changed after sorting")
@@ -4027,9 +4027,9 @@ local function saveCompetingFenceMerges(toolkit, filename)
     assertTrue(loaded, "Could not reload competing fences")
     local entries = state.placeablesByUniqueId
     assertEqual(#entries.mptRetainedFence.fenceSegments, 2, "The middle fence absorbed a neighbour")
-    assertEqual(entries.mptMergedSource.fenceSegments[1]["end"], M79Utils.fmtPos(9.75, 68, -200),
+    assertEqual(entries.mptMergedSource.fenceSegments[1]["end"], M79Utils.fmtPos(9.75, 60, -200),
         "The first boundary snapped despite a competing contact")
-    assertEqual(entries.mptUnrelatedFence.fenceSegments[1].start, M79Utils.fmtPos(26.25, 68, -200),
+    assertEqual(entries.mptUnrelatedFence.fenceSegments[1].start, M79Utils.fmtPos(26.25, 60, -200),
         "The last boundary snapped despite a competing contact")
 end
 
@@ -4043,7 +4043,7 @@ local function saveInternalFenceJoin(toolkit, filename, ambiguous)
     assertTrue(loaded, "Could not reload internal join fixture")
     local segments = state.placeablesByUniqueId.mptInternalFence.fenceSegments
     assertEqual(#segments, ambiguous and 3 or 2, "Internal join changed the segment count")
-    assertEqual(segments[1]["end"], M79Utils.fmtPos(ambiguous and -0.25 or 0, 68, -200),
+    assertEqual(segments[1]["end"], M79Utils.fmtPos(ambiguous and -0.25 or 0, 60, -200),
         "Wrong saved boundary for internal join")
     local updated = toolkit.placeablesByUniqueId.mptInternalFence.fenceControlPoints
     assertEqual(#updated.series, ambiguous and 3 or 1, "Internal join rebuilt the wrong series")
@@ -10074,7 +10074,10 @@ function MPTTest:start()
         check(17.4, 8, true)
         check(17.4000001, 9, false)
         check(1.400000095, 1, false)
-        check(1.399, 1, true)
+        check(1.399, 1, false)
+        check(1.390001, 1, false)
+        check(1.39, 0, true)
+        check(3.399999, 1, true)
         local rigid = {panels={{length=2.4000000953674316}}, maxScale=1}
         local _, _, _, targetLength = MPTFencePanels.layout(rigid, 4.2)
         local count, _, _, remaining = MPTFencePanels.layout(rigid, tonumber(string.format("%.9f", targetLength)))
@@ -10190,8 +10193,9 @@ function MPTTest:start()
             {1.49, 0, 1.6},
             {1.5, 0, 1.6},
             {1.51, 0, 1.6},
-            {1.59, 1.6, 1.6},
-            {1.599, 1.6, 1.6},
+            {1.589999, 0, 1.6},
+            {1.59, 1.6, 1.59},
+            {1.599, 1.6, 1.599},
             {1.6, 1.6, 1.6},
             {1.601, 1.601, 1.601},
             {1.666, 1.666, 1.666},
@@ -10237,7 +10241,7 @@ function MPTTest:start()
             assertEqual(target == nil, length == expected, "Unnecessary movement for " .. length)
             local count, scale, _, gap = MPTFencePanels.layout(data.SEGMENT, corrected)
             assertEqual(gap, nil, "Correction still has a gap")
-            assertTrue(math.abs((count - 1 + scale)*2 - corrected) < 0.00001)
+            assertTrue(math.abs((count - 1 + scale)*2 - math.max(1.6, corrected)) < 0.00001)
             if length >= 1.6 then
                 count, scale = MPTFencePanels.layout(data.SEGMENT, length)
                 assertTrue(math.abs((count - 1 + scale)*2 - measured) < 0.00001, "Wrong preview for " .. length)
@@ -10308,6 +10312,25 @@ function MPTTest:start()
         assertEqual(gaps[1].index, 2)
         assertEqual(gaps[1].distance, 1)
     end)
+    self:run("Height-only saves preserve both XML sides, scope and out-of-bounds points", function()
+        local terrain = getChild(getRootNode(), "terrain")
+        local height = getTerrainHeightAtWorldPos(terrain, 0, 0, 0)
+        local entry = {hasHusbandryFence=true, husbandryFenceSegments={{
+            start="0.000000001 720 0.000", ["end"]="0 721 0"
+        }, {start="0 721 0", ["end"]="9999999 722 0"}}}
+        local groups = {}
+        assertEqual(MPTFencePreview.alignSaveGroups(groups, {entry}), 3)
+        assertEqual(#groups, 1)
+        assertTrue(groups[1].terrainOnly and groups[1].auxiliary)
+        local points = groups[1].points
+        assertTrue(points[1].position:match("^0%.000000001 %S+ 0%.000$") ~= nil)
+        local _, y = M79Utils.parseVec3(points[1].position)
+        assertTrue(math.abs(y-height) < 0.00001)
+        assertEqual(points[2].beforeSegmentIndex, 1)
+        assertEqual(points[3].afterSegmentIndex, 2)
+        assertEqual(entry.husbandryFenceSegments[1].start, "0.000000001 720 0.000")
+        assertEqual(entry.husbandryFenceSegments[2]["end"], "9999999 722 0")
+    end)
     self:run("Anchor prompt lists each stall once and reports signed corrections in centimetres", function()
         local show, scan = MPTDialog.showYesNo, MPTValidation.scan
         local ok, reason = pcall(function()
@@ -10321,7 +10344,7 @@ function MPTTest:start()
                 repairs[i] = {entry = {index = i, runtimeKey = "placeable:" .. i, displayName = "Stable"},
                     group = {points = i == 1 and {{}, {}} or {{}}},
                     startMismatch = true, currentStart = "0 0 0", expectedStart = "0.03 0 -0.04",
-                    endMismatch = i == 1, currentEnd = "0 1 0", expectedEnd = "0 0.975 0"}
+                    endMismatch = i == 1, currentEnd = "0 1 0", expectedEnd = "0.025 0.975 0"}
             end
             local result = t:runReadOnlyValidation()
             assertEqual(result.warnings, 3)
@@ -10332,7 +10355,7 @@ function MPTTest:start()
             local last = tostring(result.issues[2].message):gsub(",", ".")
             assertTrue(first:find("[001] Stable", 1, true) and first:find("5.0 cm", 1, true)
                 and first:find("X +3.0", 1, true) and first:find("Z -4.0", 1, true), first)
-            assertTrue(last:find("Y -2.5", 1, true), last)
+            assertTrue(last:find("X +2.5", 1, true) and not last:find("Y ", 1, true), last)
             confirm(false)
             repairs[1].manual = true
             body = nil

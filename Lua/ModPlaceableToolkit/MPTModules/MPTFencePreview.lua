@@ -100,6 +100,101 @@ end
 
 MPTFencePreview.resolveTerrainHeight = resolveTerrainHeight
 
+-- Keep the original X/Z tokens, including precision used for diagonal gates.
+local function groundPosition(terrain, halfSize, position)
+    local x, y, z = M79Utils.parseVec3(position)
+    if not x or math.abs(x) >= halfSize or math.abs(z) >= halfSize then return position end
+    local height = resolveTerrainHeight(terrain, x, z)
+    if not height or not (math.abs(height) < math.huge) or math.abs(height-y) < 0.0000005 then return position end
+    local sx, sz = position:match("^%s*(%S+)%s+%S+%s+(%S+)%s*$")
+    if not sx then return position end
+    local formatted = string.format("%.3f", height)
+    if math.abs(tonumber(formatted)-height) >= 0.0000005 then formatted = string.format("%.6f", height) end
+    return sx .. " " .. formatted .. " " .. sz
+end
+
+-- Run after join planning. Height-only edits never participate in snapping or
+-- merging. Check each side separately so near-coincident endpoints retain X/Z.
+function MPTFencePreview.alignSaveGroups(groups, entries, merges)
+    local terrain = getTerrainNode()
+    if not terrain then return 0 end
+    local ok, size = pcall(getTerrainSize, terrain)
+    if not ok or not size or size <= 0 then return 0 end
+    local half = size / 2
+    local byEntry, added = {}, 0
+    for _, group in ipairs(groups) do
+        byEntry[group.entry] = group
+        for _, point in ipairs(group.points or {}) do
+            point.position = groundPosition(terrain, half, point.position)
+        end
+        -- Align the stationary gate side too when a filler is removed or added.
+        local function alignGate(index, side, field)
+            for _, point in ipairs(group.points) do
+                if point[field] == index then return end
+            end
+            local original = group.entry.fenceSegments[index][side]
+            local position = groundPosition(terrain, half, original)
+            if position ~= original then
+                table.insert(group.points, {[field]=index, xmlPosition=original, position=position})
+                added = added + 1
+            end
+        end
+        for _, removal in ipairs(group.segmentRemovals or {}) do
+            alignGate(removal.beforeGateSegmentIndex, "end", "beforeSegmentIndex")
+            alignGate(removal.afterGateSegmentIndex, "start", "afterSegmentIndex")
+            removal.joinedPosition = groundPosition(terrain, half, removal.joinedPosition)
+        end
+        for _, segment in ipairs(group.segmentInsertions or {}) do
+            alignGate(segment.beforeGateSegmentIndex, "end", "beforeSegmentIndex")
+            alignGate(segment.afterGateSegmentIndex, "start", "afterSegmentIndex")
+            segment.start = groundPosition(terrain, half, segment.start)
+            segment["end"] = groundPosition(terrain, half, segment["end"])
+        end
+    end
+    if merges and #merges > 0 then
+        -- A merge transaction may only touch participating fences.
+        entries = {}
+        for _, merge in ipairs(merges) do
+            table.insert(entries, merge.sourceEntry)
+            table.insert(entries, merge.targetEntry)
+        end
+    end
+    for _, entry in ipairs(entries or {}) do
+        local auxiliary = entry.hasHusbandryFence == true
+        local segments = auxiliary and entry.husbandryFenceSegments or entry.fenceSegments
+        local status = entry.status or {}
+        if segments and #segments > 0 and not status.invalidFenceSegments
+            and not status.duplicateUniqueId and not status.duplicateUniqueIdIdentity then
+            local group = byEntry[entry]
+            local starts, ends = {}, {}
+            for _, point in ipairs(group and group.points or {}) do
+                if point.beforeSegmentIndex then ends[point.beforeSegmentIndex] = true end
+                if point.afterSegmentIndex then starts[point.afterSegmentIndex] = true end
+            end
+            for _, removal in ipairs(group and group.segmentRemovals or {}) do
+                starts[removal.segmentIndex], ends[removal.segmentIndex] = true, true
+            end
+            local function align(i, side, field)
+                local original = segments[i][side]
+                local position = groundPosition(terrain, half, original)
+                if original == position then return end
+                if not group then
+                    group = {entry=entry, auxiliary=auxiliary, points={}, terrainOnly=true}
+                    table.insert(groups, group)
+                end
+                group.rebuildControlPoints = true
+                table.insert(group.points, {[field]=i, xmlPosition=original, position=position})
+                added = added + 1
+            end
+            for i = 1, #segments do
+                if not starts[i] then align(i, "start", "afterSegmentIndex") end
+                if not ends[i] then align(i, "end", "beforeSegmentIndex") end
+            end
+        end
+    end
+    return added
+end
+
 local function chooseVariant(values, index)
     if values == nil or #values == 0 then
         return nil
@@ -3322,21 +3417,15 @@ function MPTFencePreview.validatePendingGateTranslations(entry, auxiliary, pendi
             if x == nil or xmlX == nil or partnerX == nil or partnerXmlX == nil then
                 return false, MPTLocalization.message("invalidGatePoint")
             end
-            local wholeFenceTransform = point.wholeFenceMovePending and partner.wholeFenceMovePending
-            if wholeFenceTransform then
-                local currentDx, currentDy, currentDz = partnerX - x, partnerY - y, partnerZ - z
-                local xmlDx, xmlDy, xmlDz = partnerXmlX - xmlX, partnerXmlY - xmlY, partnerXmlZ - xmlZ
-                local currentLength = math.sqrt(currentDx * currentDx + currentDy * currentDy + currentDz * currentDz)
-                local xmlLength = math.sqrt(xmlDx * xmlDx + xmlDy * xmlDy + xmlDz * xmlDz)
-                if math.abs(currentLength - xmlLength) >= 0.002 then
+            -- A gate has a fixed horizontal span. Terrain at the two posts
+            -- may differ before or after a move.
+            local currentLength = math.sqrt((partnerX-x)^2 + (partnerZ-z)^2)
+            local xmlLength = math.sqrt((partnerXmlX-xmlX)^2 + (partnerXmlZ-xmlZ)^2)
+            if math.abs(currentLength - xmlLength) >= 0.002 then
+                if point.wholeFenceMovePending and partner.wholeFenceMovePending then
                     return false, MPTLocalization.message("fullGateWidth")
                 end
-            else
-                local currentLength = math.sqrt((partnerX-x)^2 + (partnerY-y)^2 + (partnerZ-z)^2)
-                local xmlLength = math.sqrt((partnerXmlX-xmlX)^2 + (partnerXmlY-xmlY)^2 + (partnerXmlZ-xmlZ)^2)
-                if math.abs(currentLength - xmlLength) >= 0.002 then
-                    return false, MPTLocalization.message("keepGateWidth")
-                end
+                return false, MPTLocalization.message("keepGateWidth")
             end
         end
     end

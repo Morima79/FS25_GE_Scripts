@@ -219,7 +219,7 @@
         <e k="insertFenceCancelled" v="Einfügen des Zauns abgebrochen"/>
         <e k="insertFenceFailed" v="Zaun konnte nicht eingefügt werden: %{reason}s" tag="format"/>
         <e k="fenceInserted" v="Zaun %{name}s aus %{source}s mit einem %{length}s m langen Anfangselement eingefügt. Sicherung: %{backup}s. Hinzugefügte Abhängigkeiten: %{count}d" tag="format"/>
-        <e k="anchorMismatch" v="%{stall}s – Stallzaun %{side}s | Abweichung %{delta}s | XML '%{xml}s' → Gebäudeanker '%{building}s'" tag="format"/>
+        <e k="anchorMismatch" v="%{stall}s – Stallzaun %{side}s | Horizontaler Abstand %{delta}s | XML '%{xml}s' → Gebäudeanker '%{building}s'" tag="format"/>
         <e k="validationResult" v="Prüfung abgeschlossen. Fehler: %{errors}d, Warnungen: %{warnings}d" tag="format"/>
         <e k="saveBeforeValidation" v="Vor der Prüfung speichern?"/>
         <e k="validationPrompt" v="Änderungen vor dem Neuladen der XML zur Datenprüfung speichern?&#10;Objekttransformationen: %{objects}d, Metadatensätze: %{metadata}d, Zaunpunkte: %{points}d&#10;&#10;Ja: speichern und prüfen. Nein: Prüfung abbrechen." tag="format"/>
@@ -353,7 +353,7 @@
         <e k="terrainConflict" v="Terrain oder Auswahl geändert oder Höhen nicht schreibbar. Bitte prüfen."/>
         <e k="terrainNoUndo" v="Keine Einebnung zum Zurücknehmen vorhanden."/>
         <e k="terrainRevert" v="Letzte Einebnung unter %{name}s zurücknehmen?" tag="format"/>
-        <e k="anchorManual" v="%{name}s · Anker manuell prüfen. Abstand über 50 cm oder unterbrochener Zaun. Keine automatische Ankerkorrektur." tag="format"/>
+        <e k="anchorManual" v="%{name}s · Anker manuell prüfen. Horizontaler Abstand über 50 cm oder unterbrochener Zaun. Keine automatische Ankerkorrektur." tag="format"/>
         <e k="stallBreak" v="%{name}s · Zwischen Segment %{first}d und %{second}d liegen horizontal %{mm}d mm. Verbindung prüfen." tag="format"/>
         <e k="openStubs" v="%{name}s · Der anpassbare Stallzaun besteht nur aus Start- und Endstück. Verbinde beide Stücke vor dem Spielstart. Sonst kann die Tiernavigation fehlschlagen." tag="format"/>
         <e k="panelGap" v="%{name}s · Segment %{index}d · %{plan}s · %{delta}s" tag="format"/>

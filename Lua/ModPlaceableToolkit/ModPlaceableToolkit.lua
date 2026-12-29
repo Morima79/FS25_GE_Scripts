@@ -677,13 +677,13 @@ local function anchorCorrection(current, expected)
     local x, y, z = M79Utils.parseVec3(current)
     local tx, ty, tz = M79Utils.parseVec3(expected)
     if not (x and y and z and tx and ty and tz) then return MPTLocalization.text("unknown") end
-    local dx, dy, dz = (tx - x) * 100, (ty - y) * 100, (tz - z) * 100
+    local dx, dz = (tx - x) * 100, (tz - z) * 100
     local function signed(cm)
         if math.abs(cm) < 0.05 then return "0.0" end
         return string.format("%+.1f", cm)
     end
-    local text = string.format("%.1f cm (X %s / Y %s / Z %s)", math.sqrt(dx * dx + dy * dy + dz * dz),
-        signed(dx), signed(dy), signed(dz))
+    local text = string.format("%.1f cm (X %s / Z %s)", math.sqrt(dx * dx + dz * dz),
+        signed(dx), signed(dz))
     if MPTLocalization.languageCode == "de" then text = text:gsub("%.", ",") end
     return text
 end
@@ -1800,13 +1800,15 @@ function ModPlaceableToolkit:syncAllFromUI()
     if not needsPreviewSave(changes) then
         local closed = closeUnchangedFenceOpenings(self)
         if closed ~= nil then return closed end
-        self:setUIStatus(MPTLocalization.text("noChanges"))
-        return true
     end
-    local saved, saveResult = self:saveUnsavedPreviewChanges(changes)
+    local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {terrainEntries=self.placeablesCache})
     if not saved then
         self:setUIError(MPTLocalization.text("saveAllError", "reason", saveResult))
         return false
+    end
+    if not saveResult.backupFilename and saveResult.fencePoints == 0 then
+        self:setUIStatus(MPTLocalization.text("noChanges"))
+        return true
     end
     local message = MPTLocalization.text("saveResult",
         "objects", saveResult.transforms or 0,
@@ -2113,10 +2115,18 @@ local function resolveFencePreviewEditContext(toolkit, entry, auxiliary)
     return wrapper, fenceXml, definition, options, nil
 end
 
-local function exceedsAnchorLimit(a, b)
-    local x, y, z = M79Utils.parseVec3(a)
-    local u, v, w = M79Utils.parseVec3(b)
-    return not x or not u or (x-u)^2 + (y-v)^2 + (z-w)^2 > 0.5^2
+local function horizontalAnchorDistance(a, b)
+    local x, _, z = M79Utils.parseVec3(a)
+    local u, _, w = M79Utils.parseVec3(b)
+    if not x or not u then return math.huge end
+    return math.sqrt((x-u)^2 + (z-w)^2)
+end
+
+-- Only X/Z come from the anchor. Keep XML height when no terrain is available.
+local function anchorTarget(current, expected)
+    local x, _, z = expected:match("^(%S+)%s+(%S+)%s+(%S+)$")
+    local y = current:match("^%s*%S+%s+(%S+)")
+    return x .. " " .. y .. " " .. z
 end
 
 function ModPlaceableToolkit:scanHusbandryFenceAnchors()
@@ -2156,8 +2166,9 @@ function ModPlaceableToolkit:scanHusbandryFenceAnchors()
                         local firstSegment = entry.husbandryFenceSegments[1]
                         local lastSegmentIndex = #entry.husbandryFenceSegments
                         local lastSegment = entry.husbandryFenceSegments[lastSegmentIndex]
-                        local startMismatch = not MPTFencePreview.topologyPositionsMatch(firstSegment.start, expectedStart)
-                        local endMismatch = not MPTFencePreview.topologyPositionsMatch(lastSegment["end"], expectedEnd)
+                        local startDistance = horizontalAnchorDistance(firstSegment.start, expectedStart)
+                        local endDistance = horizontalAnchorDistance(lastSegment["end"], expectedEnd)
+                        local startMismatch, endMismatch = startDistance >= 0.01, endDistance >= 0.01
                         if startMismatch or endMismatch then
                             local points = {}
                             if startMismatch then
@@ -2165,7 +2176,7 @@ function ModPlaceableToolkit:scanHusbandryFenceAnchors()
                                     afterSegmentIndex = 1,
                                     afterXmlPosition = firstSegment.start,
                                     xmlPosition = firstSegment.start,
-                                    position = expectedStart
+                                    position = anchorTarget(firstSegment.start, expectedStart)
                                 })
                             end
                             if endMismatch then
@@ -2173,13 +2184,12 @@ function ModPlaceableToolkit:scanHusbandryFenceAnchors()
                                     beforeSegmentIndex = lastSegmentIndex,
                                     beforeXmlPosition = lastSegment["end"],
                                     xmlPosition = lastSegment["end"],
-                                    position = expectedEnd
+                                    position = anchorTarget(lastSegment["end"], expectedEnd)
                                 })
                             end
                             table.insert(repairs, {
                                 entry = entry,
-                                manual = exceedsAnchorLimit(firstSegment.start, expectedStart)
-                                    or exceedsAnchorLimit(lastSegment["end"], expectedEnd)
+                                manual = startDistance > 0.5 or endDistance > 0.5
                                     or #MPTFencePanels.husbandryBreaks(entry.husbandryFenceSegments, placeableDefinition.husbandryFence) > 0,
                                 startMismatch = startMismatch,
                                 endMismatch = endMismatch,
@@ -2240,6 +2250,7 @@ function ModPlaceableToolkit:promptRepairHusbandryFenceAnchors(repairs)
                 return
             end
 
+            MPTFencePreview.alignSaveGroups(fenceGroups)
             local saved, result = MPTXmlTransaction.saveChanges(
                 self,
                 self.settings.placeablesConfigFilename,
@@ -2454,6 +2465,7 @@ function ModPlaceableToolkit:promptRepairFencePanels(groups, count)
                 self:setUIError(MPTLocalization.text("repairAnchorsCancelled"))
                 return
             end
+            MPTFencePreview.alignSaveGroups(groups)
             local ok, transaction = MPTXmlTransaction.saveChanges(self, path, {}, groups, {normalizeTransforms=false})
             if not ok then
                 self:setUIError(MPTLocalization.text("panelFailed", "reason", transaction))
@@ -3060,10 +3072,10 @@ function ModPlaceableToolkit:updateSelectedFencePreviewFromUI()
     return true
 end
 
-local function savePendingEntryChanges(toolkit, entry)
+local function savePendingEntryChanges(toolkit, entry, align)
     local changes = toolkit:collectUnsavedPreviewChanges(entry.runtimeKey)
-    if not needsPreviewSave(changes) then return true, nil end
-    return toolkit:saveUnsavedPreviewChanges(changes, {suppressUIRefresh = true})
+    if not needsPreviewSave(changes) and not align then return true, nil end
+    return toolkit:saveUnsavedPreviewChanges(changes, {suppressUIRefresh = true, terrainEntries=align and {entry} or nil})
 end
 
 local function resolveSelectedFenceEntry(toolkit, selectedNode)
@@ -4079,6 +4091,11 @@ local function reconcileSavedFenceGroups(toolkit, preparedGroups, transaction, f
     local fenceOrder = transaction.writeResult ~= nil and transaction.writeResult.fenceOrder or {}
 
     for _, group in ipairs(preparedGroups) do
+        local segments = group.auxiliary and group.entry.husbandryFenceSegments or group.entry.fenceSegments
+        for _, point in ipairs(group.points) do
+            if point.beforeSegmentIndex then segments[point.beforeSegmentIndex]["end"] = point.position end
+            if point.afterSegmentIndex then segments[point.afterSegmentIndex].start = point.position end
+        end
         MPTFencePreview.markPointsSaved(group.points)
         if #(group.segmentInsertions or {}) > 0 then group.entry.fencePendingAdjacentGateFills = nil end
         if #(group.segmentRemovals or {}) > 0 then
@@ -4108,9 +4125,10 @@ local function reconcileSavedFenceGroups(toolkit, preparedGroups, transaction, f
     return true, completedMerges
 end
 
-function ModPlaceableToolkit:saveFencePointGroupsToXml(groups, fenceSaveSelection)
+function ModPlaceableToolkit:saveFencePointGroupsToXml(groups, fenceSaveSelection, terrainEntries)
     local preparedGroups, totalPoints, prepareError, fencePlaceableMerges = prepareFencePointGroups(self, groups)
     if preparedGroups == nil then return false, prepareError end
+    totalPoints = totalPoints + MPTFencePreview.alignSaveGroups(preparedGroups, terrainEntries, fencePlaceableMerges)
     if totalPoints == 0 then
         return true, {saved = 0, groups = 0, backupFilename = nil}
     end
@@ -4137,10 +4155,10 @@ function ModPlaceableToolkit:saveFencePointGroupsToXml(groups, fenceSaveSelectio
     }
 end
 
-function ModPlaceableToolkit:saveFencePointsToXml(entry, auxiliary, fenceSaveSelection)
+function ModPlaceableToolkit:saveFencePointsToXml(entry, auxiliary, fenceSaveSelection, align)
     return self:saveFencePointGroupsToXml({
         {entry = entry, auxiliary = auxiliary}
-    }, fenceSaveSelection)
+    }, fenceSaveSelection, align and {entry} or nil)
 end
 
 function ModPlaceableToolkit:promptSaveSelectedFencePoints()
@@ -4198,7 +4216,7 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
     end
     local changedPointCount = 0
     for _ in pairs(changedPoints) do changedPointCount = changedPointCount + 1 end
-    if changedPointCount == 0 then
+    if changedPointCount == 0 and not selectedFence then
         if unchanged and not auxiliary then
             local closed = closeUnchangedFenceOpenings(self, entry, selectedSeriesIndex)
             if closed ~= nil then return closed end
@@ -4240,7 +4258,7 @@ function ModPlaceableToolkit:promptSaveSelectedFencePoints()
             {entry = entry, auxiliary = auxiliary, points = selectedSeriesPoints}
         }, fenceSaveSelection)
     else
-        ok, result = self:saveFencePointsToXml(entry, auxiliary, fenceSaveSelection)
+        ok, result = self:saveFencePointsToXml(entry, auxiliary, fenceSaveSelection, selectedFence)
     end
     if not ok then
         self:setUIError(MPTLocalization.text("pointSaveError", "reason", result))
@@ -4283,7 +4301,7 @@ function ModPlaceableToolkit:saveSelectedChangesFromUI()
         local placeableSaveSelection = capturePlaceableRootSaveSelection(self, entry, selectedNode)
         local entryUniqueId = entry.uniqueId
         local entryRuntimeKey = entry.runtimeKey
-        local saveOk, saveResult = savePendingEntryChanges(self, entry)
+        local saveOk, saveResult = savePendingEntryChanges(self, entry, true)
         if not saveOk then
             self:setUIError(MPTLocalization.text("stallSaveError", "reason", saveResult))
             return false
@@ -4305,7 +4323,7 @@ function ModPlaceableToolkit:saveSelectedChangesFromUI()
         end
     end
     if selectedRoot then
-        local ok, result = savePendingEntryChanges(self, entry)
+        local ok, result = savePendingEntryChanges(self, entry, entry.isFence)
         if not ok then
             self:setUIError(MPTLocalization.text("selectionSaveError", "reason", result))
             return false
@@ -4810,6 +4828,7 @@ function ModPlaceableToolkit:saveUnsavedPreviewChanges(changes, options)
     if preparedFenceGroups == nil then
         return false, MPTLocalization.message("preparePoints", "reason", prepareError)
     end
+    preparedFencePointCount = preparedFencePointCount + MPTFencePreview.alignSaveGroups(preparedFenceGroups, options.terrainEntries, fencePlaceableMerges)
     if #placeableChanges == 0 and preparedFencePointCount == 0 then
         local _, fenceEditTarget = restoreFenceSaveSelection(self, fenceSaveSelection)
         return true, {

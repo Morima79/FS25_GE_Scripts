@@ -1546,7 +1546,7 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                 if fencePlaceableMergePlan == nil then
                     for _, group in ipairs(fenceGroups) do
                         local root = M79Utils.getFenceSegmentRoot(group.entry.key, group.auxiliary)
-                        if fenceOrder[root] == nil then
+                        if not group.terrainOnly and fenceOrder[root] == nil then
                             local order = MPTXmlTransaction.orderFenceSegments(
                                 xmlFile.handle, root, MPTFencePreview.getSegmentDesignFilename(group.entry, group.auxiliary)
                             )
