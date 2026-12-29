@@ -6,6 +6,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Changed:** Identify affected husbandries by list number and name before repairing fence anchors. Log the distance and signed axis offsets in centimetres for each endpoint.
+
 - **Fixed:** Start the toolkit from the GIANTS Editor Scripts menu by passing the local toolkit class to the settings and preview modules.
 
 - **Changed:** Store map profiles in `%LOCALAPPDATA%\ModPlaceableToolkit\modPlaceableToolkit.xml` across GIANTS Editor updates. Copy the current editor’s settings on first use without replacing an existing shared file.
@@ -64,6 +66,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 - **Changed:** New fence previews store section keys only on section roots, expected scale only on gates and local transform references only on embedded husbandry fences. Existing previews remain usable until rebuilt.
 
 ### Deutsch
+
+- **Geändert:** Vor der Stallzaunkorrektur zeigt der Dialog die Nummern und Namen der betroffenen Ställe. Das Log nennt je Endpunkt den Abstand und die Korrektur pro Achse in Zentimetern.
 
 - **Behoben:** Das Toolkit startet wieder über das Skriptmenü des GIANTS Editors. Die Einstellungs- und Vorschaumodule erhalten die lokale Toolkit-Klasse direkt.
 

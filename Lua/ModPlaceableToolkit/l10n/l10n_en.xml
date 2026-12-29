@@ -219,7 +219,7 @@
         <e k="insertFenceCancelled" v="Fence insertion cancelled"/>
         <e k="insertFenceFailed" v="Fence insertion failed: %{reason}s" tag="format"/>
         <e k="fenceInserted" v="Inserted fence %{name}s from %{source}s with initial %{length}s m panel; backup: %{backup}s; dependencies added: %{count}d" tag="format"/>
-        <e k="anchorMismatch" v="Husbandry fence %{id}s differs from the configured building anchor: XML='%{xml}s', building='%{building}s'" tag="format"/>
+        <e k="anchorMismatch" v="%{stall}s – Husbandry fence %{side}s | Offset %{delta}s | XML '%{xml}s' → building anchor '%{building}s'" tag="format"/>
         <e k="validationResult" v="Validation finished: %{errors}d errors, %{warnings}d warnings" tag="format"/>
         <e k="saveBeforeValidation" v="Save changes before validating?"/>
         <e k="validationPrompt" v="Save %{objects}d changed placeable transform(s), %{metadata}d changed metadata set(s) and %{points}d changed fence point(s) before Validate Data reloads the XML?&#10;&#10;Yes: save and validate. No: cancel validation." tag="format"/>
@@ -312,7 +312,8 @@
         <e k="designResolve" v="Husbandry fence definition could not be resolved: %{reason}s" tag="format"/>
         <e k="stallResolve" v="Husbandry placeable XML could not be resolved: %{reason}s" tag="format"/>
         <e k="repairAnchorsTitle" v="Correct husbandry fence anchors?"/>
-        <e k="repairAnchorsPrompt" v="Validation found %{points}d husbandry fence endpoint(s) on %{objects}d placeable(s) that do not match the configured building anchors. Correct them now? A backup is created and the affected fence previews are rebuilt." tag="format"/>
+        <e k="repairAnchorsPrompt" v="Mismatched endpoints: %{points}d   ·   Affected barns: %{objects}d&#10;&#10;%{stalls}s&#10;&#10;A backup will be created and the affected fence previews will be rebuilt.&#10;&#10;Correct the endpoints now?" tag="format"/>
+        <e k="moreStallsInLog" v="Additional barns listed in the log: %{count}d" tag="format"/>
         <e k="repairAnchorsCancelled" v="Husbandry fence anchor repair cancelled: save or discard the current preview changes, then run Validate Data again"/>
         <e k="repairAnchorsFailed" v="Husbandry fence anchor repair failed: %{reason}s" tag="format"/>
         <e k="anchorsRepaired" v="Corrected %{count}d husbandry fence endpoint(s); backup: %{backup}s" tag="format"/>

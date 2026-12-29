@@ -219,7 +219,7 @@
         <e k="insertFenceCancelled" v="Einfügen des Zauns abgebrochen"/>
         <e k="insertFenceFailed" v="Zaun konnte nicht eingefügt werden: %{reason}s" tag="format"/>
         <e k="fenceInserted" v="Zaun %{name}s aus %{source}s mit einem %{length}s m langen Anfangselement eingefügt. Sicherung: %{backup}s. Hinzugefügte Abhängigkeiten: %{count}d" tag="format"/>
-        <e k="anchorMismatch" v="Stallzaun %{id}s weicht vom Gebäudeanker ab. XML: '%{xml}s', Gebäude: '%{building}s'" tag="format"/>
+        <e k="anchorMismatch" v="%{stall}s – Stallzaun %{side}s | Abweichung %{delta}s | XML '%{xml}s' → Gebäudeanker '%{building}s'" tag="format"/>
         <e k="validationResult" v="Prüfung abgeschlossen. Fehler: %{errors}d, Warnungen: %{warnings}d" tag="format"/>
         <e k="saveBeforeValidation" v="Vor der Prüfung speichern?"/>
         <e k="validationPrompt" v="Änderungen vor dem Neuladen der XML zur Datenprüfung speichern?&#10;Objekttransformationen: %{objects}d, Metadatensätze: %{metadata}d, Zaunpunkte: %{points}d&#10;&#10;Ja: speichern und prüfen. Nein: Prüfung abbrechen." tag="format"/>
@@ -312,7 +312,8 @@
         <e k="designResolve" v="Stallzaundefinition nicht gefunden: %{reason}s" tag="format"/>
         <e k="stallResolve" v="Stall-XML nicht gefunden: %{reason}s" tag="format"/>
         <e k="repairAnchorsTitle" v="Stallzaunanker korrigieren?"/>
-        <e k="repairAnchorsPrompt" v="Abweichende Endpunkte an Stallzäunen: %{points}d. Betroffene Objekte: %{objects}d. Jetzt korrigieren? Eine Sicherung wird erstellt und die betroffenen Zaunvorschauen werden neu aufgebaut." tag="format"/>
+        <e k="repairAnchorsPrompt" v="Abweichende Endpunkte: %{points}d   ·   Betroffene Ställe: %{objects}d&#10;&#10;%{stalls}s&#10;&#10;Eine Sicherung wird erstellt und die betroffenen Zaunvorschauen werden neu aufgebaut.&#10;&#10;Jetzt korrigieren?" tag="format"/>
+        <e k="moreStallsInLog" v="Weitere Ställe im Log: %{count}d" tag="format"/>
         <e k="repairAnchorsCancelled" v="Korrektur abgebrochen. Speichere oder verwirf die Vorschauänderungen und führe «Daten prüfen» erneut aus."/>
         <e k="repairAnchorsFailed" v="Korrektur der Stallzaunanker fehlgeschlagen: %{reason}s" tag="format"/>
         <e k="anchorsRepaired" v="Korrigierte Stallzaun-Endpunkte: %{count}d. Sicherung: %{backup}s" tag="format"/>

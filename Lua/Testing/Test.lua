@@ -9939,6 +9939,46 @@ function MPTTest:start()
     self:run("Fence control-point model and locks", function()
         return self:testFenceControlPointModel(toolkitClass)
     end)
+    self:run("Anchor prompt lists each stall once and reports signed corrections in centimetres", function()
+        local show, scan = MPTDialog.showYesNo, MPTValidation.scan
+        local ok, reason = pcall(function()
+            local repairs, body, confirm = {}
+            local t = setmetatable({settings = {}, placeablesCache = {}, setUIStatus = function() end,
+                loadPlaceablesCache = function() return true end,
+                scanHusbandryFenceAnchors = function() return repairs, {} end}, {__index = toolkitClass})
+            MPTValidation.scan = function() return {issues = {}, errors = 0, warnings = 0} end
+            MPTDialog.showYesNo = function(_, prompt, callback) body, confirm = prompt, callback end
+            for i = 1, 2 do
+                repairs[i] = {entry = {index = i, runtimeKey = "placeable:" .. i, displayName = "Stable"},
+                    group = {points = i == 1 and {{}, {}} or {{}}},
+                    startMismatch = true, currentStart = "0 0 0", expectedStart = "0.03 0 -0.04",
+                    endMismatch = i == 1, currentEnd = "0 1 0", expectedEnd = "0 0.975 0"}
+            end
+            local result = t:runReadOnlyValidation()
+            assertEqual(result.warnings, 3)
+            local _, count = body:gsub("Stable", "")
+            assertEqual(count, 2, "Expected one name per stall")
+            assertTrue(body:find("[001] Stable", 1, true) and body:find("[002] Stable", 1, true))
+            local first = tostring(result.issues[1].message):gsub(",", ".")
+            local last = tostring(result.issues[2].message):gsub(",", ".")
+            assertTrue(first:find("[001] Stable", 1, true) and first:find("5.0 cm", 1, true)
+                and first:find("X +3.0", 1, true) and first:find("Z -4.0", 1, true), first)
+            assertTrue(last:find("Y -2.5", 1, true), last)
+            confirm(false)
+            for i = 3, 14 do
+                repairs[i] = {entry = {index = i, filename = "barn.xml"}, group = {points = {{}}}}
+            end
+            t:promptRepairHusbandryFenceAnchors(repairs)
+            assertTrue(body:find("[003] barn", 1, true))
+            assertTrue(body:find(MPTLocalization.text("moreStallsInLog", "count", 2), 1, true))
+            t.placeablesCache = {}
+            t.setUIError = function(_, message) t.failure = message end
+            confirm(true)
+            assertEqual(t.failure, MPTLocalization.text("stale"))
+        end)
+        MPTDialog.showYesNo, MPTValidation.scan = show, scan
+        if not ok then error(reason, 0) end
+    end)
     self:run("Husbandry fence anchors and panel-derived creation lengths", function()
         return self:testHusbandryFenceCreationModel()
     end)

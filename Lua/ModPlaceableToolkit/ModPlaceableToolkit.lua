@@ -663,6 +663,26 @@ function ModPlaceableToolkit:printUIIssues()
     end
 end
 
+local function stallAnchorLabel(entry)
+    local name = M79Utils.getPlaceableDisplayName(entry):gsub("%s+", " ")
+    return string.format("[%03d] %s", entry.index, name)
+end
+
+local function anchorCorrection(current, expected)
+    local x, y, z = M79Utils.parseVec3(current)
+    local tx, ty, tz = M79Utils.parseVec3(expected)
+    if not (x and y and z and tx and ty and tz) then return MPTLocalization.text("unknown") end
+    local dx, dy, dz = (tx - x) * 100, (ty - y) * 100, (tz - z) * 100
+    local function signed(cm)
+        if math.abs(cm) < 0.05 then return "0.0" end
+        return string.format("%+.1f", cm)
+    end
+    local text = string.format("%.1f cm (X %s / Y %s / Z %s)", math.sqrt(dx * dx + dy * dy + dz * dz),
+        signed(dx), signed(dy), signed(dz))
+    if MPTLocalization.languageCode == "de" then text = text:gsub("%.", ",") end
+    return text
+end
+
 function ModPlaceableToolkit:runReadOnlyValidation()
     local cacheLoaded, scene = self:loadPlaceablesCache()
     local result = MPTValidation.scan(self, scene, cacheLoaded)
@@ -680,7 +700,9 @@ function ModPlaceableToolkit:runReadOnlyValidation()
             severity = "warning",
             code = "HUSBANDRY_FENCE_" .. string.upper(side) .. "_MISMATCH",
             message = MPTLocalization.message("anchorMismatch",
-                "id", side,
+                "stall", stallAnchorLabel(entry),
+                "side", side == "start" and MPTLocalization.text("startPoint") or MPTLocalization.text("endPoint"),
+                "delta", anchorCorrection(current, expected),
                 "xml", tostring(current),
                 "building", tostring(expected)),
             uniqueId = entry.uniqueId,
@@ -2170,17 +2192,32 @@ function ModPlaceableToolkit:promptRepairHusbandryFenceAnchors(repairs)
     repairs = repairs or {}
     if #repairs == 0 then return false end
     local pointCount = 0
-    local fenceGroups = {}
+    local fenceGroups, labels = {}, {}
+    local path, cache = self.settings.placeablesConfigFilename, self.placeablesCache
+    -- Leave room for the buttons at large text scales. Every endpoint is logged above.
+    local remainingLines = 12
     for _, repair in ipairs(repairs) do
+        local label = stallAnchorLabel(repair.entry)
+        local _, breaks = MPTDialog.wrapText(label):gsub("\n", "")
+        remainingLines = remainingLines - breaks - 1
+        if remainingLines >= 0 then table.insert(labels, label) end
         pointCount = pointCount + #(repair.group.points or {})
         table.insert(fenceGroups, repair.group)
     end
 
+    if #labels < #repairs then
+        table.insert(labels, MPTLocalization.text("moreStallsInLog", "count", #repairs - #labels))
+    end
     MPTDialog.showYesNo(
         MPTLocalization.text("repairAnchorsTitle"),
-        MPTLocalization.text("repairAnchorsPrompt", "points", pointCount, "objects", #repairs),
+        MPTLocalization.text("repairAnchorsPrompt", "points", pointCount, "objects", #repairs,
+            "stalls", table.concat(labels, "\n")),
         function(yes)
             if not yes then return end
+            if path ~= self.settings.placeablesConfigFilename or cache ~= self.placeablesCache then
+                self:setUIError(MPTLocalization.text("stale"))
+                return
+            end
             local changes = self:collectUnsavedPreviewChanges()
             if hasPreviewChanges(changes) then
                 self:setUIError(MPTLocalization.text("repairAnchorsCancelled"))

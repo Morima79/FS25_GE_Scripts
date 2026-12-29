@@ -41,6 +41,8 @@ Doppelte oder mehrdeutige IDs werden nicht durch das blosse Ergänzen fehlender 
 
 Für einen geladenen Stall mit `husbandryFence` vergleicht **Validate Data** den ersten XML-Startpunkt und den letzten XML-Endpunkt mit den äusseren, in der Stall-XML konfigurierten Gebäudeankern. Abweichungen werden getrennt als `HUSBANDRY_FENCE_START_MISMATCH` und `HUSBANDRY_FENCE_END_MISMATCH` gemeldet.
 
+Vor der Bestätigung zeigt der Dialog jeden betroffenen Stall einmal mit Nummer und Name aus der Objektliste. Bei langen Listen verweist er für die übrigen Ställe auf das GE-Log. Dort steht pro Endpunkt der räumliche Abstand in Zentimetern. Die Werte für X, Y und Z zeigen die Korrekturrichtung vom XML-Punkt zum Gebäudeanker. Ein positives Y hebt den Punkt an, ein negatives Y senkt ihn ab.
+
 Bestätigst Du die Korrektur, erstellt das Toolkit ein Backup und ändert ausschliesslich die abweichenden äusseren Segmentseiten. Danach wird nur die betroffene Stallzaunvorschau neu aufgebaut. Sind noch Preview-Änderungen ungespeichert, bricht die Korrektur ab: Speichere sie zuerst oder verwirf sie mit **Reload XML Data** und starte **Validate Data** erneut.
 
 ## Dependencies aktualisieren
