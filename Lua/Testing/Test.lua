@@ -3914,7 +3914,7 @@ function MPTTest:testFenceActionAfterAutosort(toolkitClass, scenario, saveAll)
                 "Reanchored start leaves a stale GE input until the next frame")
             toolkit:updateSelectionFromScenegraph()
             assertEqual(toolkit.pendingScenegraphSelection, nil, "Point refresh was deferred")
-            assertTrue(math.abs(getWorldTranslation(point.node) - 1) < 0.001, "Wrong preview start")
+            assertTrue(math.abs(getWorldTranslation(point.node) - 1.6) < 0.001, "Wrong preview start")
             toolkit.ui = nil
             if saveAll then
                 assertTrue(toolkit:syncAllFromUI(), tostring(toolkit.lastUIStatus))
@@ -3924,7 +3924,7 @@ function MPTTest:testFenceActionAfterAutosort(toolkitClass, scenario, saveAll)
             local state, reloaded = MPTPlaceablesCache.load(filename, {})
             assertTrue(reloaded, "Failed to reload moved start")
             local segments = state.placeablesByRuntimeKey["placeable:0"].fenceSegments
-            assertTrue(math.abs(M79Utils.parseVec3(segments[1].start) - 1) < 0.001, "Wrong saved start")
+            assertTrue(math.abs(M79Utils.parseVec3(segments[1].start) - 1.6) < 0.001, "Wrong saved start")
             assertEqual(M79Utils.parseVec3(segments[1]["end"]), 8, "Moving the start displaced the joint")
             return
         elseif scenario == "series" or scenario == "tiltedSeries" then
@@ -8721,13 +8721,13 @@ function MPTTest:testPanelAdjustment(toolkitClass)
         toolkit.settings.autoPanelLength = false
         move(103.3, 103.3)
         toolkit.settings.autoPanelLength = true
-        move(103.2, 100+4/1.2)
+        move(103.2, 103.6)
         local original = MPTPlaceablesCache.load(filename, {})
         assertEqual(original.placeablesByUniqueId.mptSnap.fenceSegments[1]["end"], "104 60 -400")
         assertTrue(toolkit:saveSelectedChangesFromUI(), tostring(toolkit.lastUIStatus))
         local state = MPTPlaceablesCache.load(filename, {})
         local x = M79Utils.parseVec3(state.placeablesByUniqueId.mptSnap.fenceSegments[1]["end"])
-        assertTrue(math.abs(x - (100+4/1.2)) < 0.001)
+        assertTrue(math.abs(x - 103.6) < 0.001)
     end)
     MPTXmlTransaction.closeXml(xmlId)
     clearSelection()
@@ -9707,7 +9707,7 @@ function MPTTest:testHusbandryFenceCreationModel()
         assertEqual(segmentInfo.id, "testPanel", "Fence segment metadata returned the wrong id")
         assertTrue(math.abs(segmentInfo.panelLength - 3.6) < 0.000001,
             "Fence segment metadata returned the wrong panel length")
-        assertTrue(math.abs(segmentInfo.minimumLength - 2.4) < 0.000001,
+        assertTrue(math.abs(segmentInfo.minimumLength - 1.8) < 0.000001,
             "Fence segment metadata returned the wrong minimum length")
 
         local standardSegments, standardError = MPTFencePreview.buildHusbandryFenceSegments(
@@ -9731,11 +9731,11 @@ function MPTTest:testHusbandryFenceCreationModel()
         )
         assertTrue(stubSegments ~= nil, "Husbandry fence start/end pieces were not built: " .. tostring(stubError))
         assertEqual(#stubSegments, 2, "Husbandry fence start/end mode has the wrong segment count")
-        assertTrue(math.abs(details.minimumLength - 2.4) < 0.000001,
+        assertTrue(math.abs(details.minimumLength - 1.8) < 0.000001,
             "Husbandry fence start/end mode ignored maxScale")
-        assertTrue(MPTFencePreview.topologyPositionsMatch(stubSegments[1]["end"], "12.4 0 20"),
+        assertTrue(MPTFencePreview.topologyPositionsMatch(stubSegments[1]["end"], "11.8 0 20"),
             "Start piece does not use the minimum supported panel length")
-        assertTrue(MPTFencePreview.topologyPositionsMatch(stubSegments[2].start, "27.6 0 20"),
+        assertTrue(MPTFencePreview.topologyPositionsMatch(stubSegments[2].start, "28.2 0 20"),
             "End piece does not use the minimum supported panel length")
 
         local anchorStart, anchorEnd, anchorError = MPTFencePreview.getHusbandryFenceAnchors(
@@ -10015,6 +10015,72 @@ function MPTTest:start()
     self:run("Fence control-point model and locks", function()
         return self:testFenceControlPointModel(toolkitClass)
     end)
+    self:run("FS25 fence01 panel limits and nearest stable endpoints", function()
+        -- Measured in FS25 1.26.0.0. Invalid inputs may be truncated on load.
+        -- The editor chooses the closer legal endpoint before saving instead.
+        local data = {SEGMENT={class="FenceSegment", panels={{length=2}}, maxScale=1.2}}
+        local point = {editable=true, beforeSegmentIndex=1}
+        local segments = {{id="SEGMENT", start="0 60 0"}}
+        local cases = {
+            {1.2, 0, 1.6},
+            {1.4, 0, 1.6},
+            {1.49, 0, 1.6},
+            {1.5, 0, 1.6},
+            {1.51, 0, 1.6},
+            {1.59, 1.6, 1.6},
+            {1.599, 1.6, 1.6},
+            {1.6, 1.6, 1.6},
+            {1.601, 1.601, 1.601},
+            {1.666, 1.666, 1.666},
+            {1.667, 1.667, 1.667},
+            {2, 2, 2},
+            {2.4, 2.4, 2.4},
+            {2.401, 2.4, 2.4},
+            {2.7, 2.4, 2.4},
+            {3, 2.4, 2.4},
+            {3.2, 2.4, 3.6},
+            {3.333, 2.4, 3.6},
+            {3.4, 2.4, 3.6},
+            {3.49, 2.4, 3.6},
+            {3.5, 2.4, 3.6},
+            {3.51, 2.4, 3.6},
+            {3.59, 2.4, 3.6},
+            {3.599, 2.4, 3.6},
+            {3.6, 3.6, 3.6},
+            {3.601, 3.601, 3.601},
+            {3.65, 3.65, 3.65},
+            {3.666, 3.666, 3.666},
+            {3.667, 3.667, 3.667},
+            {3.8, 3.8, 3.8},
+            {4.4, 4.4, 4.4},
+            {4.5, 4.4, 4.4},
+            {5, 4.4, 4.4},
+            {5.599, 4.4, 5.6},
+            {5.6, 5.6, 5.6},
+            {5.601, 5.601, 5.601},
+            {6.4, 6.4, 6.4},
+            {7, 6.4, 6.4},
+            {7.59, 6.4, 7.6},
+            {7.6, 7.6, 7.6},
+            {7.601, 7.601, 7.601},
+            {7.667, 7.667, 7.667},
+            {11.6, 11.6, 11.6},
+        }
+        for _, case in ipairs(cases) do
+            local length, measured, expected = case[1], case[2], case[3]
+            local target = MPTFencePanels.adjust(point, tostring(length) .. " 60 0", segments, data, false)
+            local corrected = target and M79Utils.parseVec3(target) or length
+            assertTrue(math.abs(corrected - expected) < 0.00001, "Unexpected target for " .. length)
+            assertEqual(target == nil, length == expected, "Unnecessary movement for " .. length)
+            local count, scale, _, gap = MPTFencePanels.layout(data.SEGMENT, corrected)
+            assertEqual(gap, nil, "Correction still has a gap")
+            assertTrue(math.abs((count - 1 + scale)*2 - corrected) < 0.00001)
+            if length >= 1.6 then
+                count, scale = MPTFencePanels.layout(data.SEGMENT, length)
+                assertTrue(math.abs((count - 1 + scale)*2 - measured) < 0.00001, "Wrong preview for " .. length)
+            end
+        end
+    end)
     self:run("Panel lengths respect gaps, neighbours, gates and stall anchors", function()
         local data = {A={class="FenceSegment", panels={{length=2}}, maxScale=1.3}, G={class="FenceGate"}}
         local segments = {{id="A", start="0 0 0", ["end"]="2.7 0 0"}}
@@ -10027,19 +10093,30 @@ function MPTTest:start()
             local _, _, _, gap = MPTFencePanels.layout(data.A, x)
             assertEqual(gap, nil, "Corrected length drifted into a gap")
         end
-        check(1, 2/1.3)
+        check(1, 1.4)
         check(2.5)
         check(2.7, 2.6)
-        check(2.9, 4/1.3)
+        check(2.9, 2.6)
+        check(3.1, 3.4)
         check(3.5)
-        check(10.7)
-        local count, last, _, _, preceding = MPTFencePanels.layout(data.A, 7)
-        assertTrue(math.abs(((count-1)*preceding + last)*2 - 7) < 0.00001)
-        assertTrue(preceding <= 1.3 and preceding >= 1/1.3)
+        check(10.7, 10.6)
+        local count, last, low, high = MPTFencePanels.layout(data.A, 7)
+        assertEqual(count, 3)
+        assertEqual(last, 1.3)
+        assertTrue(math.abs(low-6.6) < 0.00001 and math.abs(high-7.4) < 0.00001)
         assertEqual(MPTFencePanels.adjust(point, "2.7 0 0", segments, data, true), nil)
         segments[2] = {id="A", start="2.7 0 0", ["end"]="5.25 0 0"}
         point.afterSegmentIndex = 2
-        check(2.7, 4/1.3)
+        check(2.7, 3.4)
+        -- The EU fence's maxScale as returned by getXMLFloat.
+        local eu = {panels={{length=2}}, maxScale=1.2999999523162842}
+        local _, _, _, nextLength = MPTFencePanels.layout(eu, 3.4)
+        assertEqual(nextLength, 3.401)
+        local panels, _, _, remaining = MPTFencePanels.layout(eu, nextLength)
+        assertEqual(panels, 2)
+        assertEqual(remaining, nil)
+        local _, _, _, longer = MPTFencePanels.layout(eu, 5.4)
+        assertEqual(longer, 5.401)
         -- A fixed-size neighbour prohibits either joint correction.
         data.B = {class="FenceSegment", panels={{length=2}}, maxScale=1}
         segments[2].id, segments[2]["end"] = "B", "4.7 0 0"

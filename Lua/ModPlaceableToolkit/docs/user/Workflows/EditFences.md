@@ -45,7 +45,7 @@ Die Vorschaugeometrie aktualisiert sich nach einem stabilen Transform automatisc
 
 Im Reiter **Zaun** ist **Panellänge automatisch anpassen** für jede Karte zunächst eingeschaltet. Verschiebe einen einzelnen Zaunpunkt und lasse ihn kurz stehen. Ist die Länge zwischen zwei zulässigen Werten, rastet das freie Ende entlang des Segments auf den näheren Wert ein. Die Statuszeile zeigt Länge und Änderung. Die Höhe folgt dem Gelände. Erst das Speichern schreibt die neue Position in die XML.
 
-Bei einer Panellänge von 2 m und einem Skalierungsfaktor von 1,3 wird ein 2,70 m langes Segment auf 2,60 m verkürzt. Bei 2,90 m wächst es auf rund 3,08 m. Entscheidend ist die horizontale Länge.
+Nur das letzte Panel wird angepasst. Bei 2 m Grundlänge und einem maximalen Skalierungsfaktor von 1,2 darf es 1,60 bis 2,40 m lang sein. Ein 2,70 m langes Segment wird auf 2,40 m verkürzt. Bei 3,20 m wächst es auf 3,60 m. Entscheidend ist die horizontale Länge. Bei gleichem Abstand wird die kürzere Länge gewählt.
 
 Start- und Endpunkte können einrasten. An einem gemeinsamen Punkt müssen beide Nachbarsegmente passen. Falls nötig, verschiebt das Toolkit stattdessen das freie Gegenende. Ist keine der vorgeschlagenen Positionen geeignet, bleibt der gezogene Punkt stehen. Tore, feste Stallanker, ganze Abschnitte und das Verbinden von Abschnittsenden haben Vorrang. Für eine freie Platzierung kannst Du die Option ausschalten. [Daten prüfen](ValidateAndRepairData.md) findet Lücken auch bei ausgeschalteter Option.
 

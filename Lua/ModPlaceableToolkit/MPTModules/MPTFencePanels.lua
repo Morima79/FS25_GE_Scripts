@@ -4,41 +4,44 @@
 
 MPTFencePanels = {}
 
--- Ignore the sub-millimetre error of GE world transforms and rounded XML.
-local EPS = 0.001
+-- Smaller than a millimetre: 3.599 m and 3.600 m produce different
+-- results in FS25 with 2 m panels and maxScale 1.2.
+local EPS = 0.00001
+
+function MPTFencePanels.minimumScale(maximum)
+    return math.max(0, 2 - maximum)
+end
 
 local function limits(data)
     local panel = data and data.panels and data.panels[1]
     if not panel or data.class == "FenceGate" then return end
     local base, scale = panel.length or 2, data.maxScale or 1.3
     if base <= 0 or scale < 1 then return end
-    return base, 1 / scale, scale
+    return base, MPTFencePanels.minimumScale(scale), scale
 end
 
--- Keep the original pole positions if a single scaled final panel fits.
--- Otherwise distribute over n or n+1 panels. Their feasible intervals are
--- [n * base / maxScale, n * base * maxScale]. All other counts are farther
--- from the requested length, so only these two intervals need testing.
--- Returns count, last scale, lower/upper gap boundaries and preceding scale.
+-- FS25 leaves all preceding panels at their nominal length. For an
+-- unreachable length the preview shows the shorter run; editing can snap
+-- to either side of the gap. Short runs need at least one complete panel.
 function MPTFencePanels.layout(data, length)
     local base, minimum, maximum = limits(data)
     if not base then return end
-    local units = length / base
-    local n = math.floor(units)
-    local rest = units - n
-    if rest >= minimum then return n + 1, rest, nil, nil, 1 end
-    if n > 0 and 1 + rest <= maximum then return n, 1 + rest, nil, nil, 1 end
-    local low, high = n * base * maximum, (n + 1) * base * minimum
-    if n > 0 and length <= low + EPS then
-        local scale = math.min(maximum, units / n)
-        return n, scale, nil, nil, scale
+    local n = math.floor(length / base)
+    local rest = length - n * base
+    local high = (n + minimum) * base
+    -- XML scales are floats: 1.3 can yield a cutoff of 3.400000095 m.
+    -- LS25 drops the last panel at 3.400 m but retains it at 3.401 m.
+    -- Round upwards to a savegame millimetre only at a real inter-panel gap.
+    if n > 0 and maximum < 1.5 then
+        high = math.ceil(high * 1000 - 1e-7) / 1000
     end
-    if length >= high - EPS then
-        local scale = math.max(minimum, units / (n + 1))
-        return n + 1, scale, nil, nil, scale
+    if rest > EPS and length >= high - EPS then
+        return n + 1, math.max(minimum, rest / base)
     end
-    if n == 0 then return 1, minimum, nil, high, minimum end
-    return n, maximum, low, high, maximum
+    if n == 0 then return 1, minimum, nil, high end
+    local low = (n - 1 + maximum) * base
+    if length <= low + EPS then return n, math.min(maximum, 1 + rest / base) end
+    return n, maximum, low, high
 end
 
 local function distance(x, z, tx, tz)
@@ -84,7 +87,7 @@ function MPTFencePanels.adjust(point, position, segments, data, auxiliary, terra
         local function candidate(target)
             if not target then return end
             local shift = math.abs(target - span.length)
-            if best and shift >= best.shift then return end
+            if best and shift >= best.shift - EPS then return end
             local ratio = target / span.length
             local tx, tz = span.x + (x-span.x)*ratio, span.z + (z-span.z)*ratio
             if other then

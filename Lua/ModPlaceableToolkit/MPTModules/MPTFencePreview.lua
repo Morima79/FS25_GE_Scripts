@@ -2411,14 +2411,14 @@ createSegmentGeometry = function(segment, nextSegment, data, nextData, segmentNo
     end
 
     local baseLength = data.panels[1].length or 2
-    local count, final, _, _, preceding = MPTFencePanels.layout(data, segmentLength)
+    local count, final = MPTFencePanels.layout(data, segmentLength)
     if not count then
         addWarning(warnings, MPTLocalization.message("noPanels", "id", tostring(segment.id)))
         return
     end
     local currentX, currentY, currentZ = sx, sy, sz
     for panelIndex = 1, count do
-        local scale = panelIndex < count and preceding or final
+        local scale = panelIndex < count and 1 or final
         local usedLength = baseLength * scale
         local step = usedLength / segmentLength
         local nextX = currentX + dx * step

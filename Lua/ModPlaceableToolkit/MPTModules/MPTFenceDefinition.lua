@@ -173,7 +173,7 @@ function MPTFenceDefinition.getSegmentInfo(xmlFilename, requestedSegmentId)
             id = segment.id,
             panelLength = panelLength,
             maxScale = maxScale,
-            minimumLength = maxScale > 0 and panelLength / maxScale or panelLength
+            minimumLength = panelLength * MPTFencePanels.minimumScale(maxScale)
         }
     end
     return nil, isBlank(requestedSegmentId)

@@ -44,7 +44,7 @@ Das Toolkit:
 - erstellt vor dem XML-Schreiben ein Backup,
 - ergänzt den passenden `isPreplaced`-Eintrag in der `placeables.xml`.
 
-Bei einem Stall mit `husbandry.fence` verwendet **Standard fence** sämtliche in der Stall-XML konfigurierten Abschnitte und Gebäudeanker. **Start/end pieces** behält feste Abschnitte bei und erzeugt am anpassbaren Zaun nur je ein kurzes Stück am Start- und Endanker. Seine Länge stammt aus der Fence-Definition (`panel#length / panels#maxScale`) und ist deshalb nicht fest auf `2 m` gesetzt. **Without fence** legt den Stall ohne `husbandryFence.fence.segment` an.
+Bei einem Stall mit `husbandry.fence` verwendet **Standard fence** sämtliche in der Stall-XML konfigurierten Abschnitte und Gebäudeanker. **Start/end pieces** behält feste Abschnitte bei und erzeugt am anpassbaren Zaun nur je ein kurzes Stück am Start- und Endanker. Seine Länge stammt aus der Fence-Definition (`panel#length × (2 − panels#maxScale)`) und ist deshalb nicht fest auf `2 m` gesetzt. **Without fence** legt den Stall ohne `husbandryFence.fence.segment` an.
 
 Schlägt das Schreiben der XML fehl, entfernt das Toolkit den neu erzeugten Scenegraph-Node wieder.
 
