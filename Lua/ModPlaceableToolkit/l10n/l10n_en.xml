@@ -244,8 +244,6 @@
         <e k="reloadPrompt" v="Save %{objects}d changed placeable transform(s), %{metadata}d changed metadata set(s) and %{points}d changed fence point(s) before reloading XML data and rebuilding previews?" tag="format"/>
         <e k="saveBeforeReload" v="Save changes before reloading?"/>
         <e k="reloadCancelled" v="Reload cancelled: %{reason}s" tag="format"/>
-        <e k="discardChanges" v="Discard unsaved changes?"/>
-        <e k="discardPrompt" v="Reload XML data, rebuild all previews and permanently discard the detected changes?"/>
         <e k="reloadUnmarked" v="Reload failed; refusing to delete unmarked node '%{name}s'" tag="format"/>
         <e k="reloadFailed" v="Reload failed; see console"/>
         <e k="rebuildFailed" v="Reload failed while rebuilding previews; see console"/>

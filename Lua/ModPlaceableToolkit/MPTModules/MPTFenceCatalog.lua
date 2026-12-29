@@ -402,7 +402,7 @@ local function getResources(toolkit, mapRoot)
     }
     for _, otherEntry in ipairs(toolkit.placeablesCache or {}) do
         if otherEntry.isFence then
-            local otherModName = otherEntry.modName
+            local otherModName = otherEntry.effectiveModName or otherEntry.modName
             if isBlank(otherModName) then otherModName = M79Utils.parseModDirFilename(otherEntry.filename) end
             local resolved = MPTPathResolver.resolvePlaceableXml(otherEntry, context)
             addFenceFile(result, seen, {
@@ -439,6 +439,7 @@ end
 
 function MPTFenceCatalog.invalidate(toolkit)
     toolkit.resourceCatalog = nil
+    toolkit.modTitles = nil
     MPTFenceDefinition.clearFenceDefinitionCache()
 end
 
@@ -446,7 +447,7 @@ function MPTFenceCatalog.collectGates(toolkit, entry, auxiliary, currentXml)
     local result, seen = {gates = {}, fences = {}}, {}
     local mapRoot = getMapRoot(toolkit)
     if entry ~= nil and not isBlank(currentXml) then
-        local currentModName = entry.modName
+        local currentModName = entry.effectiveModName or entry.modName
         if isBlank(currentModName) then currentModName = M79Utils.parseModDirFilename(entry.filename) end
         local currentAssetRoot = entry.sourceType == "basegame" and toolkit.gamePath
             or (entry.sourceType == "mod" and not isBlank(toolkit.settings.modExtractFolder) and not isBlank(currentModName)

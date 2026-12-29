@@ -617,7 +617,12 @@ function MPTTest:testPreplacedScenegraphIndex(toolkit)
             [sceneFilenameEntry.runtimeKey] = sceneFilenameEntry
         }
         toolkit.placeablesByUniqueId = {[sceneFilenameEntry.uniqueId] = sceneFilenameEntry}
-        toolkit:refreshPreviewNodeIndex()
+        local scene = toolkit:refreshPreviewNodeIndex()
+        local found = false
+        for _, item in ipairs(scene) do
+            if item.node == node then found = item.callback == "Placeable.onCreate" and item.uniqueId == entry.uniqueId end
+        end
+        assertTrue(found, "Validation received stale preplaced attributes")
         assertTrue(entry.status.previewLoaded, "Preplaced node without onCreate was not detected")
         assertTrue(toolkit.previewNodesByRuntimeKey[entry.runtimeKey] == node, "Preplaced runtime key was not mapped to its Scenegraph node")
         assertEqual(getUserAttribute(node, "onCreate"), "Placeable.onCreate", "Missing official preplaced onCreate was not added")
@@ -1047,6 +1052,7 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         MPTPreviewManager.applyPreviewAttributes(preview, {
             sourceType = "mod",
             runtimeKey = currentEntry.runtimeKey,
+            xmlFilename = currentEntry.filename,
             uniqueId = currentEntry.uniqueId,
             boughtWithFarmlandOverwrite = true,
             canBeDeletedOverwrite = false,
@@ -1055,6 +1061,7 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
             nameL10nKey = "newNameKey",
             customImageFilename = ""
         })
+        context.previewNodesByRuntimeKey = {[currentEntry.runtimeKey] = preview}
         M79Utils.selectAndRefresh(preview)
         local saved, saveError, changed, message = context:updateSelectedModPlaceableInXml({suppressUIRefresh = true})
         assertTrue(saved and changed, "Selected metadata sync failed: " .. tostring(saveError))
@@ -5093,8 +5100,10 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         })
         assertEqual(ambiguous, 0, "Duplicate ID reassigned a different preview")
         assertEqual(MPTPreviewManager.getPreviewAttribute(preview, "runtimeKey"), "placeable:2")
+        local owner = {runtimeKey = "placeable:1", index = 1, uniqueId = "mptLifecycleTest", status = {},
+            filename = "$moddir$FS25_MPT_Test/placeable.xml", sourceType = "mod", modName = "FS25_MPT_Test", hasHusbandryFence = true}
         local remapped = MPTPreviewManager.remapPreviewRuntimeKeys({
-            mptLifecycleTest = {runtimeKey = "placeable:1", index = 1}
+            mptLifecycleTest = owner
         })
         assertEqual(remapped, 1, "Surviving preview runtime key was not remapped after an XML index shift")
         assertEqual(MPTPreviewManager.getPreviewAttribute(preview, "runtimeKey"), "placeable:1", "Surviving preview retained its stale runtime key")
@@ -5107,15 +5116,18 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         link(preview, auxiliaryPreview)
         MPTPreviewManager.applyPreviewAttributes(auxiliaryPreview, {
             runtimeKey = "placeable:1:husbandryFence",
-            sourceType = "basegame",
+            xmlFilename = owner.filename,
+            sourceType = owner.sourceType,
             metadataEditable = false
         })
+        setUserAttribute(auxiliaryPreview, "mptFencePreview", UserAttributeType.BOOLEAN, true)
         setUserAttribute(auxiliaryPreview, "mptAuxiliaryPreview", UserAttributeType.BOOLEAN, true)
         local auxiliaryFencePoint = createTransformGroup("MPT_LifecycleHusbandryFencePoint")
         link(auxiliaryPreview, auxiliaryFencePoint)
         MPTPreviewManager.setPreviewAttribute(auxiliaryFencePoint, "runtimeKey", "placeable:1:husbandryFence")
+        owner.runtimeKey, owner.index = "placeable:4", 4
         local nestedRemapped = MPTPreviewManager.remapPreviewRuntimeKeys({
-            mptLifecycleTest = {runtimeKey = "placeable:4", index = 4}
+            mptLifecycleTest = owner
         })
         assertEqual(nestedRemapped, 2, "Nested husbandry-fence runtime keys were not remapped with their owner")
         assertEqual(MPTPreviewManager.getPreviewAttribute(fenceRuntimeChild, "runtimeKey"), "placeable:4",
@@ -5123,9 +5135,11 @@ function MPTTest:testTemporaryPreviewLifecycle(toolkit)
         assertEqual(MPTPreviewManager.getPreviewAttribute(auxiliaryFencePoint, "runtimeKey"), "placeable:4:husbandryFence",
             "Nested husbandry-fence control point was not remapped with its owner")
 
-        toolkit:refreshPreviewNodeIndex()
-        assertEqual(toolkit.previewNodesByUniqueId.mptLifecycleTest, preview, "Preview index was not updated")
-        assertEqual(toolkit.previewNodesByRuntimeKey["placeable:4:husbandryFence"], auxiliaryPreview, "Nested husbandry-fence preview was not indexed")
+        local index = setmetatable({placeablesByUniqueId = {mptLifecycleTest = owner}, placeablesCache = {owner},
+            placeablesByRuntimeKey = {[owner.runtimeKey] = owner}}, {__index = toolkit})
+        index:refreshPreviewNodeIndex()
+        assertEqual(index.previewNodesByUniqueId.mptLifecycleTest, preview, "Preview index was not updated")
+        assertEqual(index.previewNodesByRuntimeKey["placeable:4:husbandryFence"], auxiliaryPreview, "Nested husbandry-fence preview was not indexed")
 
         local originalDialogShow = MPTDialog.showYesNo
         local pendingDialogCallback = nil
@@ -9939,6 +9953,86 @@ function MPTTest:start()
         return self:testGeometryRootMetadata(toolkitClass)
     end)
     self:run("Staged archive copy handles partial writes, corruption and conflicts", testArchiveCopyFailures)
+    self:run("Invalid XML keeps the current configuration and mod paths supply missing names", function()
+        local filename = getAppDataPath() .. MPTFileOperations.newSuffix() .. ".xml"
+        local ok, reason = pcall(function()
+            local document = XMLFile.create("mptWrongRoot", filename, "vehicles")
+            document:save()
+            document:delete()
+            local cache = {}
+            local context = setmetatable({settings = {placeablesConfigFilename = "original.xml"},
+                placeablesCache = cache, setUIError = function() end}, {__index = toolkitClass})
+            assertEqual(context:setPlaceableConfigFile(filename), false, "Wrong XML root accepted")
+            assertEqual(context.settings.placeablesConfigFilename, "original.xml", "Path changed on failure")
+            assertEqual(context.placeablesCache, cache, "Discarded previous cache")
+            local id = MPTXmlTransaction.openPlaceablesXml(filename, "mptWrongRootEdit")
+            assertTrue(not id, "Transaction accepted invalid root")
+            local result, loaded = MPTPlaceablesCache.load(filename)
+            assertTrue(not loaded and result.validationIssues[1].code == "INVALID_ROOT", "Wrong root not diagnosed")
+            document = XMLFile.create("mptEmbeddedMod", filename, "placeables")
+            document:setString("placeables.placeable(0)#filename", "$moddir$FS25_MissingName/test.xml")
+            document:save()
+            document:delete()
+            result, loaded = MPTPlaceablesCache.load(filename)
+            local entry = result.placeablesCache[1]
+            assertTrue(loaded and M79Utils.isBlank(entry.modName), "Raw mod attribute changed")
+            assertEqual(entry.effectiveModName, "FS25_MissingName", "Embedded name missing")
+            assertEqual(result.modNames[1], entry.effectiveModName, "Filter missed embedded name")
+        end)
+        deleteTestFiles({filename})
+        if not ok then error(reason, 0) end
+    end)
+    self:run("Cancelled or stale XML dialogs and failed rebuilds preserve configuration", function()
+        local original = MPTDialog.showSaveDiscardCancel
+        local ok, reason = pcall(function()
+            local callback, resumed, writes, restores = nil, 0, 0, 0
+            MPTDialog.showSaveDiscardCancel = function(_, _, fn) callback = fn end
+            local settings = {placeablesConfigFilename = "old.xml", lastPlaceableConfig = "previous"}
+            local context = {settings = settings, placeablesCache = {}, setUIError = function() end,
+                saveSettings = function() writes = writes + 1 return true end}
+            local changes = {transforms = {}, metadata = {}, fencePointChangeCount = 1}
+            local function resume() resumed = resumed + 1 end
+            MPTConfiguration.confirmReload(context, changes, resume)
+            callback("cancel")
+            MPTConfiguration.confirmReload(context, changes, resume)
+            context.placeablesCache = {}
+            callback("discard")
+            assertEqual(resumed, 0, "Cancelled or stale dialog resumed a reload")
+            function context:reloadFromUI(options)
+                if options.prepared then
+                    self.placeablesCache = options.prepared.placeablesCache
+                    return false
+                end
+                assertEqual(settings.placeablesConfigFilename, "old.xml", "Rebuilt the wrong XML")
+                restores = restores + 1
+                return true
+            end
+            assertTrue(not MPTConfiguration.switch(context, "config/other.xml", {placeablesCache = {}}))
+            assertEqual(writes, 0, "Failed rebuild persisted the new XML")
+            assertEqual(restores, 1, "Old previews were not restored")
+            assertEqual(settings.lastPlaceableConfig, "previous", "Lost previous dialog directory")
+        end)
+        MPTDialog.showSaveDiscardCancel = original
+        if not ok then error(reason, 0) end
+    end)
+    self:run("Preview identity rejects reused rows, changed paths and incompatible types", function()
+        local node = createTransformGroup("mptIdentity")
+        local ok, reason = pcall(function()
+            local entry = {uniqueId = "a", filename = "a.xml", sourceType = "map", runtimeKey = "placeable:0"}
+            MPTPreviewManager.applyPreviewAttributes(node, {uniqueId = "a", xmlFilename = "a.xml",
+                sourceType = "map", runtimeKey = entry.runtimeKey, metadataEditable = false})
+            local matches = MPTPreviewManager.matchesEntry
+            assertTrue(matches(node, entry), "Matching preview rejected")
+            entry.uniqueId = "b"
+            assertTrue(not matches(node, entry), "Reused runtime key accepted")
+            entry.uniqueId, entry.filename = "a", "b.xml"
+            assertTrue(not matches(node, entry), "Changed path accepted")
+            entry.filename, entry.isFence = "a.xml", true
+            assertTrue(not matches(node, entry), "Object accepted as a fence")
+        end)
+        delete(node)
+        if not ok then error(reason, 0) end
+    end)
     self:run("Configured backup folder and retention", function()
         return self:testConfiguredBackupFolderAndRetention()
     end)

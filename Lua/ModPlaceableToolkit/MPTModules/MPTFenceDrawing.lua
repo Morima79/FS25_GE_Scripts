@@ -58,16 +58,21 @@ function MPTFenceDrawing.install(
         drawLine(leftEndX, endY, leftEndZ, r, g, b, rightEndX, endY, rightEndZ, r, g, b, false)
     end
 
-    local function drawFenceSegment(endpoints, terrainNode, drawLine)
+    local function drawFenceSegment(endpoints, terrainNode, drawLine, previous, previousHeight)
         if endpoints == nil then return end
         local sx, sy, sz = endpoints.sx, endpoints.sy, endpoints.sz
         local ex, ey, ez = endpoints.ex, endpoints.ey, endpoints.ez
-        sy = resolveTerrainHeight(terrainNode, sx, sz, sy)
+        -- Only reuse the shared joint within this frame, never across terrain edits.
+        if previous and previous.ex == sx and previous.ez == sz and previous.ey == sy then
+            sy = previousHeight
+        else
+            sy = resolveTerrainHeight(terrainNode, sx, sz, sy)
+        end
         ey = resolveTerrainHeight(terrainNode, ex, ez, ey)
         local dx, dz = ex - sx, ez - sz
         local length = math.sqrt(dx * dx + dz * dz)
         if length <= 0.001 then
-            return
+            return ey
         end
 
         local ndx, ndz = dx / length, dz / length
@@ -94,6 +99,7 @@ function MPTFenceDrawing.install(
         drawLine(b2x,b2y,b2z, r,g,b, t2x,t2y,t2z, r,g,b, false)
         drawLine(b3x,b3y,b3z, r,g,b, t3x,t3y,t3z, r,g,b, false)
         drawLine(b4x,b4y,b4z, r,g,b, t4x,t4y,t4z, r,g,b, false)
+        return ey
     end
 
     local function collectOverlapBounds(drawnSegments)
@@ -259,6 +265,7 @@ function MPTFenceDrawing.install(
             local segmentSeries = points and points.segmentSeries
             local drawnSegments = hasMultipleSeries(segments or {}, segmentSeries) and {} or nil
             local seriesTransforms = {}
+            local previous, previousHeight
             for segmentIndex, segment in ipairs(segments or {}) do
                 local seriesTransform = nil
                 local seriesEntry = segmentSeries and segmentSeries[segmentIndex] or nil
@@ -279,7 +286,8 @@ function MPTFenceDrawing.install(
                     seriesTransform = seriesTransforms[seriesNode]
                 end
                 local endpoints = getDrawSegmentEndpoints(segment, wrapperTransform, seriesTransform)
-                drawFenceSegment(endpoints, terrainNode, drawLine)
+                previousHeight = drawFenceSegment(endpoints, terrainNode, drawLine, previous, previousHeight)
+                previous = endpoints
                 if drawnSegments then
                     drawnSegments[segmentIndex] = {endpoints = endpoints, series = seriesEntry}
                 end

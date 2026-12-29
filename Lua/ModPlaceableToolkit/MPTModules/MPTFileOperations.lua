@@ -65,6 +65,9 @@ function MPTFileOperations.prepareWrite(path, backup)
     end
     local guard = {}
     local candidate, checkKey
+    function guard.expectCopy(hash, suffix)
+        candidate, checkKey = hash, suffix
+    end
     function guard.save(document)
         local xmlId = type(document) == "table" and document.handle or document
         local text = saveXMLFileToMemory(xmlId)

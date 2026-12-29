@@ -210,7 +210,7 @@ local function scanDependencies(toolkit, result)
     end
 end
 
-function MPTValidation.scan(toolkit)
+function MPTValidation.scan(toolkit, sceneEntries, cacheLoaded)
     local result = {issues = {}, errors = 0, warnings = 0}
     local knownIssues = {}
     local function getIssueKey(code, entry, issue, node)
@@ -243,6 +243,7 @@ function MPTValidation.scan(toolkit)
         )
     end
 
+    if cacheLoaded == false then return result end
     for _, entry in ipairs(toolkit.placeablesCache or {}) do
         local status = entry.status or {}
         if status.missingUniqueId then addIssueOnce("warning", "MISSING_UNIQUE_ID", MPTLocalization.message("entryMissingId"), entry) end
@@ -270,7 +271,17 @@ function MPTValidation.scan(toolkit)
         end
     end
 
-    local preplacedSynchronization = MPTValidation.scanPreplacedSynchronization(toolkit)
+    local snapshot
+    if sceneEntries then
+        snapshot = {}
+        for _, entry in ipairs(sceneEntries) do
+            if entry.callback == "Placeable.onCreate" then
+                entry.name = getName(entry.node)
+                table.insert(snapshot, entry)
+            end
+        end
+    end
+    local preplacedSynchronization = MPTValidation.scanPreplacedSynchronization(toolkit, {sceneEntries = snapshot})
     result.preplacedSynchronization = preplacedSynchronization
     for _, entry in ipairs(preplacedSynchronization.xmlWithoutScene) do
         addIssueOnce(
@@ -343,6 +354,9 @@ local function parseToolkitBackupName(filename, prefix)
     return tonumber(datePart .. timePart), tonumber(suffix) or 1
 end
 
+-- Retain only the most recent directory listing. Verify membership before
+-- pruning and periodically rediscover backups created by other sessions.
+local backupListing
 local function pruneXmlBackups(directory, keepCount, protectedFilename, prefix)
     if keepCount == nil or keepCount < 1 then
         return 0, nil
@@ -355,12 +369,23 @@ local function pruneXmlBackups(directory, keepCount, protectedFilename, prefix)
     end
 
     local normalizedDirectory = string.lower(M79Utils.normalizeSlashes(directory)):gsub("/+$", "")
-    local ok, files = pcall(Files.getFilesRecursive, directory)
-    if not ok or type(files) ~= "table" then
-        return 0, MPTLocalization.message("listBackups", "reason", files)
+    local files, backupsByPath = {}, {}
+    local now = getTimeSec()
+    if backupListing and backupListing.directory == normalizedDirectory and backupListing.prefix == prefix
+        and now >= backupListing.time and now - backupListing.time < 30 and backupListing.uses < 10 then
+        backupListing.uses = backupListing.uses + 1
+        for key, item in pairs(backupListing.items) do
+            if fileExists(item.path) then backupsByPath[key] = item end
+        end
+    else
+        local ok, listing = pcall(Files.getFilesRecursive, directory)
+        if not ok or type(listing) ~= "table" then
+            return 0, MPTLocalization.message("listBackups", "reason", listing)
+        end
+        files = listing
+        backupListing = {directory = normalizedDirectory, prefix = prefix, time = now, uses = 1}
     end
-
-    local backupsByPath = {}
+    backupListing.items = backupsByPath
     local function addBackup(path, filenameOnly)
         local timestamp, sequence = parseToolkitBackupName(filenameOnly, prefix)
         if timestamp == nil then return end
@@ -408,6 +433,7 @@ local function pruneXmlBackups(directory, keepCount, protectedFilename, prefix)
         if deleteCount > 0 and backup.normalizedPath ~= protectedKey then
             local deleteOk, deleteResult = pcall(deleteFile, backup.path)
             if deleteOk and deleteResult ~= false and not fileExists(backup.path) then
+                backupsByPath[backup.normalizedPath] = nil
                 deleted = deleted + 1
                 deleteCount = deleteCount - 1
             else

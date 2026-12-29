@@ -124,7 +124,7 @@ function MPTUI:matchesFilter(entry)
     elseif self.sourceFilter == "basegame" or self.sourceFilter == "map" then
         return entry.sourceType == self.sourceFilter
     end
-    return entry.sourceType == "mod" and entry.modName == self.sourceFilter
+    return entry.sourceType == "mod" and (entry.effectiveModName or entry.modName) == self.sourceFilter
 end
 
 local function resolveGroups(toolkit)

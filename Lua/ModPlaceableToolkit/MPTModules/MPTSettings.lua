@@ -384,7 +384,8 @@ function ModPlaceableToolkit:autoDetectPlaceablesConfigFilename()
     end
 
     self.settings.modDescFilename = definition.modDescFilename
-    if string.isNilOrWhitespace(self.settings.placeablesConfigFilename) or not fileExists(self.settings.placeablesConfigFilename) then
+    if string.isNilOrWhitespace(self.settings.placeablesConfigFilename) or not fileExists(self.settings.placeablesConfigFilename)
+        or not MPTDependencies.owner(self.settings.placeablesConfigFilename, definition.modDescFilename) then
         self.settings.placeablesConfigFilename = selectedCandidate.filename
     end
     self:saveSettings()
@@ -427,6 +428,19 @@ local function saveProfiles(self)
         existing:delete()
         if not ok or not profiles or not original then return false end
         self.mapSettingsProfiles = profiles
+    end
+    -- Compare the fresh disk profile, including its path after a map move.
+    -- Another editor may have added profiles since our previous save.
+    if exists then
+        local id, scene, sceneKey = self:getCurrentMapSettingsIdentity()
+        local current = self:findMapSettingsProfile(id, sceneKey)
+        if current and current.mapId == (id or "") and current.sceneFilename == M79Utils.normalizeSlashes(scene) then
+            local unchanged = true
+            for _, name in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
+                if current[name] ~= self.settings[name] then unchanged = false break end
+            end
+            if unchanged then return true end
+        end
     end
     if not self:updateCurrentMapSettingsProfile() then return false end
     local xml = XMLFile.create("placeableToolkitSettings", path, "settings")

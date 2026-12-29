@@ -118,6 +118,7 @@ end
 if not sourceToolkitFile("MPTModules/MPTFenceDefinition.lua") then return end
 if not sourceToolkitFile("MPTModules/MPTPreviewLoad.lua") then return end
 if not sourceToolkitFile("MPTModules/MPTFenceDrawing.lua") then return end
+if not sourceToolkitFile("MPTModules/MPTFenceTopology.lua") then return end
 if not sourceToolkitFile("MPTModules/MPTFencePreview.lua") then
     return
 end
@@ -156,6 +157,8 @@ if not sourceToolkitFile("MPTModules/MPTPlaceableDeleter.lua") then
 end
 
 ModPlaceableToolkit = {}
+if not sourceToolkitFile("MPTModules/MPTPreviewIndex.lua") then return end
+if not sourceToolkitFile("MPTModules/MPTConfiguration.lua") then return end
 if not sourceToolkitFile("MPTModules/MPTSettings.lua") then return end
 ModPlaceableToolkit.TEMP_ROOT_NAME = MPTPreviewManager.TEMP_ROOT_NAME
 ModPlaceableToolkit.PREVIEW_PREFIX = MPTPreviewManager.PREVIEW_PREFIX
@@ -448,31 +451,19 @@ function ModPlaceableToolkit:createPlaceablesXmlBackup(filename)
     return backupFilename, backupError
 end
 
-function ModPlaceableToolkit:setPlaceableConfigFile(filepath)
-    if MPTPlaceableDetail.guard(self, MPTLocalization.text("beforeChangingXml"), nil, function()
-        self:setPlaceableConfigFile(filepath)
-    end) then return false end
-    MPTDebugRenderer.disable(self)
-    self.settings.placeablesConfigFilename = filepath
-
-    if self.placeablesConfigFilenameText ~= nil then
-        self.placeablesConfigFilenameText:setValue(filepath)
-        if string.isNilOrWhitespace(self.settings.backupFolder) and self.backupFolderText ~= nil then
-            self.backupFolderText:setValue(self:getBackupFolder())
-        end
-        self:saveSettings()
-    end
-
-    self:loadPlaceablesCache()
-end
-
 function ModPlaceableToolkit:loadPlaceablesCache(options)
     options = options or {}
     self.resourceCatalog = nil
-    local result, ok = MPTPlaceablesCache.load(self.settings.placeablesConfigFilename, {
-        modExtractFolder = self.settings.modExtractFolder,
-        readGroups = true
-    })
+    local result, ok = options.prepared, true
+    if not result then
+        result, ok = MPTPlaceablesCache.load(self.settings.placeablesConfigFilename, {
+            modExtractFolder = self.settings.modExtractFolder, readGroups = true
+        })
+    end
+    if not ok then
+        self.validationIssues = result.validationIssues
+        return false
+    end
     self.placeableGroups, self.groupWarning = result.groups, result.groupWarning
     self.placeableNodes = result.placeableNodes
     self.placeableLayoutXml = result.placeableLayoutXml
@@ -482,36 +473,34 @@ function ModPlaceableToolkit:loadPlaceablesCache(options)
     self.placeablesByRuntimeKey = result.placeablesByRuntimeKey
     self.modNames = result.modNames
     self.validationIssues = result.validationIssues
-    local modTitleCache = {}
+    self.modTitles = self.modTitles or {}
+    local titles = self.modTitles
+    local attempted = {}
     for _, entry in ipairs(self.placeablesCache) do
-        if entry.sourceType == "mod"
-            and string.isNilOrWhitespace(entry.displayName)
-            and string.isNilOrWhitespace(entry.nameL10nKey)
-            and not string.isNilOrWhitespace(entry.modName) then
-            local cachedTitle = modTitleCache[entry.modName]
-            if cachedTitle == nil then
-                local resolvedXml = MPTPathResolver.resolveFile(entry.filename, {
-                    sourceType = entry.sourceType,
-                    modName = entry.modName,
-                    modExtractFolder = self.settings.modExtractFolder
-                })
-                if resolvedXml ~= nil then
-                    cachedTitle = MPTPathResolver.resolveModDescTitleFromSource(resolvedXml)
+        local name = entry.effectiveModName
+        if entry.sourceType == "mod" and not string.isNilOrWhitespace(name)
+            and string.isNilOrWhitespace(entry.displayName) and string.isNilOrWhitespace(entry.nameL10nKey) then
+            if not titles[name] and not attempted[name] then
+                attempted[name] = true
+                local root = MPTPathResolver.resolveModRoot(name, self.settings)
+                local desc = M79Utils.joinPath(root, "modDesc.xml")
+                if root ~= "" and fileExists(desc) then
+                    titles[name] = MPTPathResolver.resolveModDescTitleFromSource(desc)
                 end
-                modTitleCache[entry.modName] = cachedTitle or false
             end
-            entry.fallbackDisplayName = cachedTitle ~= false and cachedTitle or nil
+            entry.fallbackDisplayName = titles[name]
         end
     end
+    local scene
     if not options.suppressPreviewIndexRefresh then
-        self:refreshPreviewNodeIndex({syncOptionalMetadata = options.syncScenegraphMetadata == true})
+        scene = self:refreshPreviewNodeIndex({syncOptionalMetadata = options.syncScenegraphMetadata == true})
     end
 
     if self.ui ~= nil and not options.suppressUIRefresh then
         self.ui:refreshWidgets()
     end
 
-    return ok
+    return ok, scene
 end
 
 function ModPlaceableToolkit:setUIStatus(message)
@@ -670,8 +659,8 @@ function ModPlaceableToolkit:printUIIssues()
 end
 
 function ModPlaceableToolkit:runReadOnlyValidation()
-    local cacheLoaded = self:loadPlaceablesCache()
-    local result = MPTValidation.scan(self)
+    local cacheLoaded, scene = self:loadPlaceablesCache()
+    local result = MPTValidation.scan(self, scene, cacheLoaded)
     local husbandryFenceAnchorRepairs, husbandryFenceAnchorIssues = {}, {}
     if cacheLoaded then
         husbandryFenceAnchorRepairs, husbandryFenceAnchorIssues = self:scanHusbandryFenceAnchors()
@@ -829,19 +818,36 @@ function ModPlaceableToolkit:promptRepairPreplacedSynchronization(synchronizatio
     end
     if #repairs == 0 then return false end
 
+    local path = self.settings.placeablesConfigFilename
     local repairIndex = 0
     local function reportFailure(message)
         self:setUIError(MPTLocalization.text("repairSyncFailed", "reason", message))
         MPTDialog.showMessage(MPTLocalization.text("repairFailed"), tostring(message))
     end
     local function finishRepairs()
-        self:loadPlaceablesCache()
+        local loaded = self:loadPlaceablesCache()
+        if not loaded then return reportFailure(MPTLocalization.text("mapReloadFailed")) end
         local remaining = MPTValidation.scanPreplacedSynchronization(self)
         if remaining.isSynchronized then
             self:setUIStatus(MPTLocalization.text("preplacedSynced"))
         else
             self:setUIStatus(MPTValidation.formatPreplacedSynchronizationSummary(remaining))
         end
+    end
+    local function stillOrphan(repair)
+        if self.settings.placeablesConfigFilename == path then
+            local current, loaded = MPTPlaceablesCache.load(path)
+            if loaded then
+                local sync = MPTValidation.scanPreplacedSynchronization(current)
+                local previous = repair.entry or repair.sceneEntry
+                for _, item in ipairs(sync[repair.kind]) do
+                    if item.uniqueId == previous.uniqueId and item.node == previous.node
+                        and item.filename == previous.filename and item.xmlFilename == previous.xmlFilename then return true end
+                end
+            end
+        end
+        reportFailure(MPTLocalization.text("stale"))
+        return false
     end
     local processNext
     processNext = function()
@@ -858,6 +864,7 @@ function ModPlaceableToolkit:promptRepairPreplacedSynchronization(synchronizatio
                 MPTLocalization.text("repairMissing"),
                 MPTLocalization.text("repairPrompt", "name", tostring(sceneEntry.name or sceneEntry.node), "id", tostring(sceneEntry.uniqueId)),
                 function(addXmlEntry)
+                    if addXmlEntry ~= nil and not stillOrphan(repair) then return end
                     local ok, result
                     if addXmlEntry == true then
                         ok, result = self:repairPreplacedSceneXmlEntry(sceneEntry)
@@ -897,6 +904,7 @@ function ModPlaceableToolkit:promptRepairPreplacedSynchronization(synchronizatio
             MPTLocalization.text("orphanPrompt", "id", tostring(entry.uniqueId)),
             function(deleteXmlEntry)
                 if deleteXmlEntry then
+                    if not stillOrphan(repair) then return end
                     local ok, result = self:deleteOrphanPreplacedXmlEntry(entry)
                     if ok and result.dependencyError then
                         reportFailure(MPTLocalization.text("dependencyPartial", "reason", result.dependencyError))
@@ -969,42 +977,31 @@ end
 
 function ModPlaceableToolkit:reloadFromUI(options)
     options = options or {}
-    if not options.skipUnsavedCheck and MPTPlaceableDetail.guard(self, MPTLocalization.text("beforeReload"), nil, function()
-        self:reloadFromUI()
-    end) then return end
+    local path = options.switchPath
+    local prepared = options.prepared or MPTConfiguration.prepare(self, path or self.settings.placeablesConfigFilename, not path)
+    if not prepared then return false end
+    if options.expectedXml and prepared.placeableLayoutXml ~= options.expectedXml then
+        self:setUIError(MPTLocalization.text("groupStale"))
+        return false
+    end
     if not options.skipUnsavedCheck then
+        local function retry(skip)
+            return self:reloadFromUI({switchPath = path, skipUnsavedCheck = skip, orderKeys = options.orderKeys,
+                expectedXml = options.expectedXml})
+        end
+        local question = path and MPTLocalization.text("beforeChangingXml") or MPTLocalization.text("beforeReload")
+        if MPTPlaceableDetail.guard(self, question, nil, function() retry(false) end) then return false end
         local changes = self:collectUnsavedPreviewChanges()
-        if hasPreviewChanges(changes) then
-            local prompt = MPTLocalization.text("reloadPrompt",
-                "objects", #changes.transforms,
-                "metadata", #changes.metadata,
-                "points", changes.fencePointChangeCount)
-            MPTDialog.showYesNo(MPTLocalization.text("saveBeforeReload"), prompt, function(saveChanges)
-                if saveChanges then
-                    local saved, saveError = self:saveUnsavedPreviewChanges(changes, {suppressUIRefresh = true})
-                    if not saved then
-                        self:setUIError(MPTLocalization.text("reloadCancelled", "reason", saveError))
-                        return
-                    end
-                    self:reloadFromUI({skipUnsavedCheck = true})
-                    return
-                end
-                MPTDialog.showYesNo(
-                    MPTLocalization.text("discardChanges"),
-                    MPTLocalization.text("discardPrompt"),
-                    function(discardChanges)
-                        if discardChanges then
-                            self:reloadFromUI({skipUnsavedCheck = true})
-                        end
-                    end
-                )
-            end)
-            return true
+        if needsPreviewSave(changes) then
+            MPTConfiguration.confirmReload(self, changes, function() retry(true) end)
+            return not path
         end
     end
+    if path then return MPTConfiguration.switch(self, path, prepared) end
 
     local selectedUniqueId = self.selectedPlaceableUniqueId
     local selectedRuntimeKey = self.selectedPlaceableRuntimeKey
+    if options.prepared then selectedUniqueId, selectedRuntimeKey = nil, nil end
     if options.orderKeys then
         selectedRuntimeKey = options.orderKeys[selectedRuntimeKey]
         selectedUniqueId = nil
@@ -1024,6 +1021,7 @@ function ModPlaceableToolkit:reloadFromUI(options)
     self.previewNodesByUniqueId = {}
     self.previewNodesByRuntimeKey = {}
     local cacheCallOk, cacheOk = pcall(self.loadPlaceablesCache, self, {
+        prepared = prepared,
         suppressUIRefresh = true,
         suppressPreviewIndexRefresh = true,
         syncScenegraphMetadata = true
@@ -1093,11 +1091,7 @@ function ModPlaceableToolkit:openPlaceablesXmlFromUI()
     )
     local filepath = openFileDialog(startPath, MPTLocalization.text("xmlFilter"))
     if string.isNilOrWhitespace(filepath) then return false end
-    self.settings.lastPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(filepath)
-    if self:setPlaceableConfigFile(filepath) == false then return false end
-    self:saveSettings()
-    self:setUIStatus(self.ui:getSummary())
-    return true
+    return self:setPlaceableConfigFile(filepath)
 end
 
 local function reportImportFailure(toolkit, reason)
@@ -1157,6 +1151,9 @@ function ModPlaceableToolkit:importSavegamePlaceablesFromUI()
         "missing", plan.missingCount,
         "warning", overlapWarning), function(yes)
         if not yes then return end
+        if self.settings.placeablesConfigFilename ~= targetFilename then
+            return reportImportFailure(self, MPTLocalization.text("stale"))
+        end
         local stillSynchronized, currentSynchronizationError = self:validatePreplacedSynchronizationForImport()
         if not stillSynchronized then
             reportImportFailure(self, currentSynchronizationError)
@@ -1710,6 +1707,10 @@ function ModPlaceableToolkit:syncSelectedPreplacedMetadata(entry, node, options)
         return false, MPTLocalization.message("selectionMissingNode")
     end
 
+    if getUserAttribute(node, "uniqueId") ~= entry.uniqueId or (entry.sceneNode and entry.sceneNode ~= node)
+        or entry.ambiguousDetailNode or (entry.status and entry.status.duplicateUniqueId) then
+        return false, MPTLocalization.message("preplacedMismatch")
+    end
     local values = MPTPlaceableMetadata.readPreplacedUserAttributes(node, entry)
     if values == nil then
         return false, MPTLocalization.message("selectionMetadata")
@@ -1809,8 +1810,10 @@ function ModPlaceableToolkit:promptAddMissingUniqueIds(messagePrefix)
         return false
     end
 
+    local targetCache = self.placeablesCache
     MPTDialog.showYesNo(MPTLocalization.text("addIdsTitle"), MPTLocalization.text("addIdsPrompt", "prefix", messagePrefix or "", "count", missingCount), function(yes)
         if not yes then return end
+        if self.placeablesCache ~= targetCache then return self:setUIError(MPTLocalization.text("stale")) end
         local ok, result = self:addMissingUniqueIds()
         if ok then
             self:setUIStatusSilent(MPTLocalization.text("idsAdded", "count", result.added))
@@ -1825,169 +1828,6 @@ function ModPlaceableToolkit:promptAddMissingUniqueIds(messagePrefix)
         end
     end)
     return true
-end
-
-local function getPreplacedSceneEntry(node, insideTemporary)
-    if node == nil or node == 0 or insideTemporary
-        or not getHasClassId(node, ClassIds.TRANSFORM_GROUP) then
-        return nil
-    end
-    local callback = getUserAttribute(node, "onCreate")
-    local uniqueId = getUserAttribute(node, "uniqueId")
-    local xmlFilename = getUserAttribute(node, "xmlFilename")
-    if callback ~= "Placeable.onCreate"
-        and string.isNilOrWhitespace(uniqueId)
-        and string.isNilOrWhitespace(xmlFilename) then
-        return nil
-    end
-    return {
-        node = node,
-        callback = callback,
-        uniqueId = uniqueId,
-        xmlFilename = xmlFilename
-    }
-end
-
-function ModPlaceableToolkit:indexPreplacedSceneNodes(options, sceneEntries)
-    options = options or {}
-    local hasCollectedSceneEntries = sceneEntries ~= nil
-    sceneEntries = sceneEntries or {}
-    local sceneEntriesByUniqueId = {}
-    local sceneEntriesByFilename = {}
-    local nextUniqueIdCandidate = {}
-    local nextFilenameCandidate = {}
-    local function appendIndexed(index, key, sceneEntry)
-        if string.isNilOrWhitespace(key) then return end
-        local bucket = index[key]
-        if bucket == nil then
-            bucket = {}
-            index[key] = bucket
-        end
-        table.insert(bucket, sceneEntry)
-    end
-    local function getFilenameKey(filename)
-        local normalized = string.lower(M79Utils.normalizeSlashes(filename or ""))
-        return normalized ~= "" and (normalized:match("([^/]+)$") or normalized) or nil
-    end
-    local function takeFirstUnused(candidates, usedNodes, nextCandidate, key)
-        local candidateIndex = nextCandidate[key] or 1
-        while candidates ~= nil and candidateIndex <= #candidates do
-            local candidate = candidates[candidateIndex]
-            candidateIndex = candidateIndex + 1
-            nextCandidate[key] = candidateIndex
-            if not usedNodes[candidate.node] then return candidate end
-        end
-        return nil
-    end
-    local function visit(node)
-        if node == nil or node == 0 or M79Utils.toBool(getUserAttribute(node, "mptTemporary")) then return end
-        local sceneEntry = getPreplacedSceneEntry(node, false)
-        if sceneEntry ~= nil then table.insert(sceneEntries, sceneEntry) end
-        for i = 0, getNumOfChildren(node) - 1 do visit(getChildAt(node, i)) end
-    end
-    if not hasCollectedSceneEntries then visit(getRootNode()) end
-    for _, sceneEntry in ipairs(sceneEntries) do
-        appendIndexed(sceneEntriesByUniqueId, sceneEntry.uniqueId, sceneEntry)
-        appendIndexed(sceneEntriesByFilename, getFilenameKey(sceneEntry.xmlFilename), sceneEntry)
-    end
-
-    local usedNodes = {}
-    for _, entry in ipairs(self.placeablesCache or {}) do
-        if entry.isPreplaced then
-            local match = nil
-            if not string.isNilOrWhitespace(entry.uniqueId) then
-                match = takeFirstUnused(
-                    sceneEntriesByUniqueId[entry.uniqueId],
-                    usedNodes,
-                    nextUniqueIdCandidate,
-                    entry.uniqueId
-                )
-            end
-            if match == nil and not string.isNilOrWhitespace(entry.filename) then
-                local filenameKey = getFilenameKey(entry.filename)
-                match = takeFirstUnused(
-                    sceneEntriesByFilename[filenameKey],
-                    usedNodes,
-                    nextFilenameCandidate,
-                    filenameKey
-                )
-            end
-            if match ~= nil then
-                usedNodes[match.node] = true
-                entry.status.previewLoaded = true
-                entry.sceneNode = match.node
-                entry.ambiguousDetailNode = #(sceneEntriesByUniqueId[entry.uniqueId] or {}) > 1
-                self.previewNodesByRuntimeKey[entry.runtimeKey] = match.node
-                if options.syncOptionalMetadata then
-                    MPTPlaceableMetadata.syncOptionalPreplacedUserAttributes(match.node, entry)
-                end
-                MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(match.node, entry)
-                if not string.isNilOrWhitespace(entry.uniqueId) and self.previewNodesByUniqueId[entry.uniqueId] == nil then
-                    self.previewNodesByUniqueId[entry.uniqueId] = match.node
-                end
-            end
-        end
-    end
-
-    for _, sceneEntry in ipairs(sceneEntries) do
-        if not usedNodes[sceneEntry.node] and sceneEntry.callback == "Placeable.onCreate" then
-            MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(sceneEntry.node, {
-                isPreplaced = true,
-                filename = sceneEntry.xmlFilename,
-                uniqueId = sceneEntry.uniqueId
-            })
-        end
-    end
-end
-
-function ModPlaceableToolkit:refreshPreviewNodeIndex(options)
-    options = options or {}
-    self.previewNodesByUniqueId = {}
-    self.previewNodesByRuntimeKey = {}
-    for _, entry in ipairs(self.placeablesCache or {}) do
-        entry.status.previewLoaded = false
-        entry.sceneNode = nil
-    end
-    local sceneEntries = {}
-    local previewNodes = MPTPreviewManager.collectPreviewNodes(function(node, insideTemporary)
-        local sceneEntry = getPreplacedSceneEntry(node, insideTemporary)
-        if sceneEntry ~= nil then table.insert(sceneEntries, sceneEntry) end
-    end)
-    MPTPreviewManager.remapPreviewRuntimeKeys(self.placeablesByUniqueId, previewNodes)
-    for _, preview in ipairs(previewNodes) do
-        local node = preview.node
-        local uniqueId = MPTPreviewManager.getPreviewAttribute(node, "uniqueId")
-        local runtimeKey = MPTPreviewManager.getPreviewAttribute(node, "runtimeKey")
-        if not string.isNilOrWhitespace(uniqueId) and self.previewNodesByUniqueId[uniqueId] == nil then
-            self.previewNodesByUniqueId[uniqueId] = node
-        end
-        if string.isNilOrWhitespace(runtimeKey) and not string.isNilOrWhitespace(uniqueId) then
-            local cacheEntry = self.placeablesByUniqueId[uniqueId]
-            runtimeKey = cacheEntry ~= nil and cacheEntry.runtimeKey or nil
-        end
-        if not string.isNilOrWhitespace(runtimeKey) and self.previewNodesByRuntimeKey[runtimeKey] == nil then
-            self.previewNodesByRuntimeKey[runtimeKey] = node
-            local entryRuntimeKey, isAuxiliary = MPTPreviewManager.splitFencePreviewRuntimeKey(runtimeKey)
-            local cacheEntry = self.placeablesByRuntimeKey[entryRuntimeKey]
-            MPTPreviewManager.updatePreviewName(node, cacheEntry, isAuxiliary and " Fence" or "")
-            if cacheEntry ~= nil and not isAuxiliary then cacheEntry.status.previewLoaded = true; cacheEntry.sceneNode = node end
-            if cacheEntry ~= nil and cacheEntry.isRiceField and not isAuxiliary then
-                local positioned, positionError = MPTRiceFieldPreview.apply(self, cacheEntry, node)
-                if not positioned then
-                    printWarning("[MPT] RiceField preview could not be positioned: " .. tostring(positionError))
-                end
-            end
-            if M79Utils.toBool(getUserAttribute(node, "mptFencePreview")) then
-                if not self.isHeadless then MPTFencePreview.ensureDrawListener(self) end
-                local fenceEntry = self.placeablesByRuntimeKey[entryRuntimeKey]
-                if fenceEntry ~= nil then
-                    MPTFencePreview.restoreControlPoints(fenceEntry, node, isAuxiliary)
-                end
-            end
-        end
-    end
-    self:indexPreplacedSceneNodes(options, sceneEntries)
-    MPTDebugRenderer.invalidate(self)
 end
 
 function ModPlaceableToolkit:fillPreplacedNodes(node, preplacedNodes, duplicateUniqueIdNodes, missingUniqueIdsNodes)
@@ -2085,7 +1925,7 @@ local function buildResolverContext(toolkit, entry, modRoot)
         modDescFilename = toolkit.settings.modDescFilename,
         mapRoot = not string.isNilOrWhitespace(toolkit.settings.modDescFilename) and Utils.getDirectory(toolkit.settings.modDescFilename) or nil,
         modRoot = modRoot,
-        modName = entry ~= nil and entry.modName or nil,
+        modName = entry ~= nil and (entry.effectiveModName or entry.modName) or nil,
         sourceType = entry ~= nil and entry.sourceType or "mod",
         storeItemsFilenameMapping = toolkit.storeItemsFilenameMapping
     }
@@ -4455,7 +4295,7 @@ function ModPlaceableToolkit:collectUnsavedPreviewChanges(runtimeKeyFilter)
         local runtimeKey = MPTPreviewManager.getPreviewAttribute(node, "runtimeKey")
         local auxiliary = M79Utils.toBool(getUserAttribute(node, "mptAuxiliaryPreview"))
         local entry = not auxiliary and not string.isNilOrWhitespace(runtimeKey) and self.placeablesByRuntimeKey[runtimeKey] or nil
-        if entry ~= nil then
+        if MPTPreviewManager.matchesEntry(node, entry, false) then
             local difference = not entry.isFence and not entry.isRiceField and MPTValidation.getTransformDifference(entry, node)
             if difference and difference.changed then
                 table.insert(changes.transforms, {entry = entry, node = node})
@@ -4954,6 +4794,10 @@ function ModPlaceableToolkit:updateSelectedModPlaceableInXml(options)
     local entry = self.placeablesByRuntimeKey[self.selectedPlaceableRuntimeKey]
     if entry == nil or entry.uniqueId ~= uniqueId then
         entry = self.placeablesByUniqueId[uniqueId]
+    end
+    if not MPTPreviewManager.matchesEntry(selNode, entry, false)
+        or self.previewNodesByRuntimeKey[entry.runtimeKey] ~= selNode then
+        return false, MPTLocalization.message("previewMismatch")
     end
     local attrs, err = buildTransformAttrsFromNode(selNode, entry)
     if attrs == nil then

@@ -244,8 +244,6 @@
         <e k="reloadPrompt" v="Änderungen vor dem Neuladen der XML und dem Neuaufbau der Vorschauen speichern?&#10;Objekttransformationen: %{objects}d, Metadatensätze: %{metadata}d, Zaunpunkte: %{points}d" tag="format"/>
         <e k="saveBeforeReload" v="Vor dem Neuladen speichern?"/>
         <e k="reloadCancelled" v="Neuladen abgebrochen: %{reason}s" tag="format"/>
-        <e k="discardChanges" v="Ungespeicherte Änderungen verwerfen?"/>
-        <e k="discardPrompt" v="XML neu laden, Vorschauen neu aufbauen und die erkannten Änderungen dauerhaft verwerfen?"/>
         <e k="reloadUnmarked" v="Neuladen abgebrochen. Unmarkierter Knoten '%{name}s' wird nicht gelöscht." tag="format"/>
         <e k="reloadFailed" v="Neuladen fehlgeschlagen. Siehe Konsole."/>
         <e k="rebuildFailed" v="Neuaufbau der Vorschauen beim Neuladen fehlgeschlagen. Siehe Konsole."/>

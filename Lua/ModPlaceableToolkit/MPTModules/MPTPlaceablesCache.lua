@@ -104,7 +104,8 @@ local function readEntry(xmlFile, key, index)
         runtimeKey = string.format("placeable:%d", index),
         uniqueId = xmlFile:getString(key .. "#uniqueId"),
         filename = filename,
-        modName = modName,
+        modName = modName, -- exact XML attribute for conflict detection
+        effectiveModName = MPTDependencies.modName(modName, filename),
         position = xmlFile:getString(key .. "#position"),
         rotation = xmlFile:getString(key .. "#rotation"),
         isPreplaced = xmlFile:getBool(key .. "#isPreplaced", false),
@@ -155,6 +156,12 @@ function MPTPlaceablesCache.load(filename, options)
     local xmlFile = XMLFile.load("mptPlaceablesCache", filename)
     if xmlFile == nil then
         addIssue(result, "error", "CONFIG_LOAD_FAILED", nil, MPTLocalization.message("loadXml", "path", filename))
+        return result, false
+    end
+
+    if xmlFile:getRootName() ~= "placeables" then
+        xmlFile:delete()
+        addIssue(result, "error", "INVALID_ROOT", nil, MPTLocalization.message("missingXmlRoot"))
         return result, false
     end
 
@@ -214,8 +221,8 @@ function MPTPlaceablesCache.load(filename, options)
             end
         end
 
-        if entry.sourceType == "mod" and not isBlank(entry.modName) then
-            modNameSet[entry.modName] = true
+        if entry.sourceType == "mod" and not isBlank(entry.effectiveModName) then
+            modNameSet[entry.effectiveModName] = true
         end
     end
 
@@ -247,12 +254,12 @@ function MPTPlaceablesCache.load(filename, options)
     if extractRoot ~= "" and type(folderExistsFunction) == "function" then
         local availableModDirectories = {}
         for _, entry in ipairs(result.placeablesCache) do
-            if entry.sourceType == "mod" and not isBlank(entry.modName) then
-                local modDirectory = extractRoot .. entry.modName
-                local available = availableModDirectories[entry.modName]
+            if entry.sourceType == "mod" and not isBlank(entry.effectiveModName) then
+                local modDirectory = extractRoot .. entry.effectiveModName
+                local available = availableModDirectories[entry.effectiveModName]
                 if available == nil then
                     available = MPTPathResolver.hasModRoot(modDirectory, folderExistsFunction, options.fileExists)
-                    availableModDirectories[entry.modName] = available and true or false
+                    availableModDirectories[entry.effectiveModName] = available and true or false
                 end
                 if not available then
                     entry.status.missingMod = true

@@ -211,7 +211,7 @@ local function resolveConversionDefinition(toolkit, entry)
         modExtractFolder = toolkit.settings.modExtractFolder,
         modDescFilename = toolkit.settings.modDescFilename,
         mapRoot = MPTPlaceableCreator.getMapModRoot(toolkit),
-        modName = entry.modName,
+        modName = entry.effectiveModName or entry.modName,
         sourceType = entry.sourceType,
         storeItemsFilenameMapping = toolkit.storeItemsFilenameMapping
     }

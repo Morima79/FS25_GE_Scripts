@@ -87,18 +87,20 @@ function MPTModArchive.import(toolkit, filename, resolveModDefinition, addModXml
             and not folderExists(root) and not folderExists(sourceRoot) and fileExists(source)
     end
 
-    local function install(choice, previous, suffix, sourceHash, sourceSuffix)
+    local function install(choice, previous, suffix, sourceHash, sourceSuffix, verifyHash, verifySuffix)
         if not validPaths() or fileExists(target) ~= (previous ~= nil) then
             return fail(MPTLocalization.message("zipChanged", "path", target))
         end
-        local backup
+        local backup, guard
         if previous then
             backup = getAppDataPath() .. "mpt_restore_" .. suffix .. ".tmp"
-            if fileExists(backup) or not MPTFileOperations.copyVerified(target, backup, false) then
+            guard = MPTFileOperations.prepareWrite(target, backup)
+            if not guard or fileExists(backup) or not MPTFileOperations.copyVerified(target, backup, false) then
                 return fail(MPTLocalization.message("zipBackup", "path", backup))
             end
             -- Check the fresh snapshot against the file the user approved.
-            if MPTFileOperations.hash(backup, suffix) ~= previous then
+            if MPTFileOperations.hash(backup, suffix) ~= previous
+                or not MPTFileOperations.sameContents(target, backup) then
                 deleteFile(backup)
                 return fail(MPTLocalization.message("zipChanged", "path", target))
             end
@@ -106,7 +108,10 @@ function MPTModArchive.import(toolkit, filename, resolveModDefinition, addModXml
         local installed = M79Utils.joinPath(root, choice.relative)
         local verified
         if previous then
-            verified = MPTFileOperations.copyVerified(source, target, true, sourceHash, sourceSuffix)
+            -- Reserve the approval suffix exclusively for recovery. A second
+            -- comparison on the same path and suffix would reuse GE's cache.
+            guard.expectCopy(sourceHash, sourceSuffix)
+            verified = MPTFileOperations.copyVerified(source, target, true, verifyHash, verifySuffix)
         else
             verified = MPTModArchive.copyNew(source, target, validPaths)
         end
@@ -115,11 +120,14 @@ function MPTModArchive.import(toolkit, filename, resolveModDefinition, addModXml
         local definition
         if verified and fileExists(installed) then
             local selected = MPTPlaceableCreator.classifyModXmlPath(installed, folder)
-            if selected then definition = resolveModDefinition(toolkit, selected) end
+            if selected then
+                local ok, resolved = pcall(resolveModDefinition, toolkit, selected)
+                if ok then definition = resolved end
+            end
         end
         if not definition then
             if backup then
-                if not MPTFileOperations.sameContents(target, backup) and not MPTFileOperations.copyVerified(backup, target, true) then
+                if not guard.restore(target, backup) then
                     return fail(MPTLocalization.message("zipRestore", "path", backup))
                 end
                 deleteFile(backup)
@@ -151,10 +159,12 @@ function MPTModArchive.import(toolkit, filename, resolveModDefinition, addModXml
         -- Reserve a suffix not yet used on the target for post-copy validation.
         local sourceSuffix = MPTFileOperations.newSuffix()
         local sourceHash = MPTFileOperations.hash(source, sourceSuffix)
-        if not sourceHash then return fail(MPTLocalization.message("zipRead", "path", source)) end
+        local verifySuffix = MPTFileOperations.newSuffix()
+        local verifyHash = MPTFileOperations.hash(source, verifySuffix)
+        if not sourceHash or not verifyHash then return fail(MPTLocalization.message("zipRead", "path", source)) end
         MPTDialog.showYesNo(MPTLocalization.text("zipReplaceTitle"),
             MPTLocalization.text("zipReplace", "path", target), function(confirmed)
-                if confirmed then install(choice, previous, suffix, sourceHash, sourceSuffix) end
+                if confirmed then install(choice, previous, suffix, sourceHash, sourceSuffix, verifyHash, verifySuffix) end
             end)
         return true
     end

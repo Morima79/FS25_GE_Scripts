@@ -98,7 +98,7 @@ function MPTPlaceableDetail.imageRoots(t, entry)
     local map = absolutePickerPath(MPTPlaceableCreator.getMapModRoot(t))
     if not map or not fileExists(M79Utils.joinPath(map, "modDesc.xml")) then return {} end
     local roots = {{directory = map, prefix = "$mapdir$/"}}
-    local name = entry.modName
+    local name = entry.effectiveModName or entry.modName
     local token = M79Utils.parseModDirFilename(entry.filename or "")
     if entry.sourceType ~= "mod" or not name or not name:match("^[%a_][%w_]*$")
         or (token and token ~= "" and token ~= name) then return roots end
@@ -170,7 +170,7 @@ function MPTPlaceableDetail.target(t, entry, draft)
     if entry.isPreplaced then
         if entry.sceneNode ~= node or getUserAttribute(node, "onCreate") ~= "Placeable.onCreate"
             or getUserAttribute(node, "uniqueId") ~= entry.uniqueId then return nil, MPTLocalization.message("preplacedMismatch") end
-    elseif M79Utils.toBool(getUserAttribute(node, "mptAuxiliaryPreview"))
+    elseif not MPTPreviewManager.matchesEntry(node, entry, false)
         or MPTPreviewManager.getPreviewAttribute(node, "uniqueId") ~= entry.uniqueId
         or MPTPreviewManager.getPreviewAttribute(node, "runtimeKey") ~= entry.runtimeKey
         or not M79Utils.toBool(getUserAttribute(node, "mptPreviewOnly")) then

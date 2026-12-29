@@ -164,7 +164,7 @@ function MPTPreviewManager.getOrCreateSourceGroup(entry)
     end
 
     local modsGroup = getOrCreateChild(root, "Mods")
-    local modName = entry ~= nil and entry.modName or nil
+    local modName = entry ~= nil and (entry.effectiveModName or entry.modName) or nil
     if string.isNilOrWhitespace(modName) then
         modName = "UnknownMod"
     end
@@ -191,7 +191,7 @@ function MPTPreviewManager.applyPreviewAttributes(node, attrs)
     MPTPreviewManager.setPreviewAttribute(node, "sourceType", sourceType)
     MPTPreviewManager.setPreviewAttribute(node, "uniqueId", attrs.uniqueId)
     MPTPreviewManager.setPreviewAttribute(node, "runtimeKey", attrs.runtimeKey)
-    MPTPreviewManager.setPreviewAttribute(node, "xmlFilename", attrs.xmlFilename)
+    MPTPreviewManager.setPreviewAttribute(node, "xmlFilename", attrs.xmlFilename or attrs.filename)
     MPTPreviewManager.setPreviewAttribute(node, "modName", attrs.modName)
     MPTPreviewManager.setPreviewAttribute(node, "modPlaceableXml", attrs.modPlaceableXml)
     MPTPreviewManager.setPreviewAttribute(node, "placeablesXmlIndex", attrs.placeablesXmlIndex)
@@ -477,6 +477,24 @@ function MPTPreviewManager.deletePreviewNodesByRuntimeKeys(runtimeKeys)
     return true, #nodes
 end
 
+-- A runtime key identifies a row, not the object currently occupying it.
+function MPTPreviewManager.matchesEntry(node, entry, auxiliary)
+    if not entry or not isValidNode(node) then return false end
+    local function attr(key) return MPTPreviewManager.getPreviewAttribute(node, key) end
+    local id = attr("uniqueId")
+    if (id or "") ~= (entry.uniqueId or "") and not (auxiliary and M79Utils.isBlank(id)) then return false end
+    if M79Utils.normalizeSlashes(attr("xmlFilename") or "") ~= M79Utils.normalizeSlashes(entry.filename or "") then return false end
+    local source = attr("sourceType")
+    if source and entry.sourceType and source ~= entry.sourceType then return false end
+    local mod = attr("modName")
+    if mod and entry.sourceType == "mod" and mod ~= (entry.effectiveModName or entry.modName) then return false end
+    local fence = M79Utils.toBool(getUserAttribute(node, "mptFencePreview"))
+    if auxiliary then return fence and entry.hasHusbandryFence == true end
+    return not entry.isPreplaced and not M79Utils.toBool(getUserAttribute(node, "mptAuxiliaryPreview"))
+        and fence == (entry.isFence == true)
+        and M79Utils.toBool(getUserAttribute(node, "mptRiceFieldPreview")) == (entry.isRiceField == true)
+end
+
 function MPTPreviewManager.remapPreviewRuntimeKeys(placeablesByUniqueId, previewNodes)
     local remapped = 0
     local function remapDescendants(node, previousRuntimeKey, expectedRuntimeKey)
@@ -507,7 +525,7 @@ function MPTPreviewManager.remapPreviewRuntimeKeys(placeablesByUniqueId, preview
         -- A duplicate ID maps to the first occurrence only. Keep the XML
         -- index assigned to each preview during creation in this case.
         if entry and entry.status and entry.status.duplicateUniqueId then return end
-        if entry ~= nil and not string.isNilOrWhitespace(entry.runtimeKey) then
+        if MPTPreviewManager.matchesEntry(node, entry, auxiliary) and not string.isNilOrWhitespace(entry.runtimeKey) then
             local expectedRuntimeKey = MPTPreviewManager.getFencePreviewRuntimeKey(entry.runtimeKey, auxiliary)
             local previousRuntimeKey = currentRuntimeKey
             if string.isNilOrWhitespace(previousRuntimeKey) then
@@ -542,6 +560,10 @@ end
 
 function MPTPreviewManager.clearTemporaryRoot()
     local temporaryRoot = MPTPreviewManager.getTemporaryRoot()
+    if temporaryRoot and not M79Utils.toBool(getUserAttribute(temporaryRoot, "mptTemporary")) then
+        return false, 0
+    end
+
     local embeddedPreviews = {}
     local embeddedDynamicGroups = {}
     local temporaryRootPreviewCount = 0
@@ -589,10 +611,6 @@ function MPTPreviewManager.clearTemporaryRoot()
     if temporaryRoot == nil then
         return true, #embeddedPreviews
     end
-    if not M79Utils.toBool(getUserAttribute(temporaryRoot, "mptTemporary")) then
-        return false, 0
-    end
-
     if type(excludeFromSave) == "function" then
         excludeFromSave(temporaryRoot, false)
     end

@@ -385,6 +385,10 @@ function MPTXmlTransaction.openPlaceablesXml(filename, handleName)
         return nil, MPTLocalization.message("loadObjectsXml", "path", filename)
     end
 
+    if getXMLRootName(xmlId) ~= "placeables" then
+        delete(xmlId)
+        return nil, MPTLocalization.message("missingXmlRoot")
+    end
     return xmlId
 end
 
