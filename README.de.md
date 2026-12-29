@@ -10,7 +10,7 @@ Werkzeuge zur Bearbeitung und Pflege von Farming-Simulator-25-Karten im GIANTS E
 
 Mit dem [ModPlaceableToolkit](Lua/ModPlaceableToolkit/README.de.md) bearbeitest Du Placeables und Zäune direkt auf Deiner Karte.
 
-- **Placeables positionieren** – Lade Objekte aus dem Grundspiel, der Karte oder entpackten Mods als temporäre Vorschau und richte sie im Editor aus.
+- **Placeables positionieren** – Lade Objekte aus dem Grundspiel, der Karte, Mod-ZIPs oder entpackten Mods als temporäre Vorschau und richte sie im Editor aus.
 - **Aus einem Spielstand importieren** – Importiere unterstützte Placeables mit ihrer im Spiel gewählten Konfiguration.
 - **Objekte fest einbauen** – Lege Placeables aus dem Grundspiel oder der Karte als Preplaced-Objekte in der Karten-I3D an.
 - **Zäune und Tore bearbeiten** – Erstelle Zaunabschnitte, verschiebe Zaunpunkte und füge Tore ein. Auch Stallzäune lassen sich anpassen.

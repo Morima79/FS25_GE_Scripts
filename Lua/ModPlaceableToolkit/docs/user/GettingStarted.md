@@ -9,8 +9,8 @@ Dieses Kapitel beschreibt den grundlegenden Einstieg. Weiterführende Funktionen
 Du benötigst Farming Simulator 25, den GIANTS Editor 10 und eine bearbeitbare FS25-Map mit gültiger `modDesc.xml`. Das Toolkit wurde mit GIANTS Editor 10.0.14 geprüft.
 
 1. Entpacke das Toolkit-ZIP in einen Ordner `ModPlaceableToolkit` im Skriptordner des Editors. Bei einer Installation aus dem Quellcode kopierst Du den vollständigen Toolkit-Ordner.
-2. Prüfe, dass `ModPlaceableToolkit.lua` und der Ordner `MPTModules` direkt darin liegen.
-3. Starte den Editor neu, öffne die I3D-Datei Deiner Map und wähle **Mod Placeable Toolkit** im Menü **Skripte**. Je nach Installation liegt der Eintrag in einem Untermenü.
+2. Prüfe, dass `ModPlaceableToolkit.lua` und die Ordner `MPTModules` und `l10n` direkt darin liegen.
+3. Starte den Editor neu, öffne die I3D-Datei Deiner Map und wähle **ModPlaceableToolkit** im Menü **Skripte**. Je nach Installation liegt der Eintrag in einem Untermenü.
 4. Warte auf die Statusmeldung zum Laden der Vorschauen. Prüfe, ob oben die richtige **Map placeables XML** angezeigt wird.
 
 ![Toolkit-Fenster nach dem Laden der Map und der Vorschauen](images/01ToolkitOverview.jpg)
@@ -23,7 +23,7 @@ Du benötigst Farming Simulator 25, den GIANTS Editor 10 und eine bearbeitbare F
 | **Mods Folder** | Wähle mit **Select Mod Folder** den gemeinsamen übergeordneten Ordner der Mod-ZIPs und entpackten Mods, zum Beispiel `D:/FS25/Mods/` mit `FS25_MachineBarn.zip` oder `FS25_MachineBarn/`. Dein eigener Pfad hat Vorrang. Ohne Einstellung sucht das Toolkit nach `Documents/My Games/FarmingSimulator2025/mods/`. Wähle bei nicht erkannter Umleitung den Ordner manuell. |
 | **Backup folder** | Mit **Backup Folder** legst Du den Sicherungsordner fest. Ohne eigene Einstellung liegen die Sicherungen neben der aktiven `placeables.xml`. |
 
-Das Toolkit speichert die Einstellungen pro Map. Die temporären Vorschauen findest Du im Scenegraph unter `ModPlaceableToolkit_Temporary`.
+Das Toolkit speichert die Einstellungen pro Map in `%LOCALAPPDATA%\ModPlaceableToolkit\modPlaceableToolkit.xml`. Fehlt die gemeinsame Datei, übernimmt es beim Start die Einstellungen aus dem aktuellen Editorordner. Starte das aktualisierte Toolkit deshalb vor dem GE-Update einmal in der bisherigen Version. Die temporären Vorschauen findest Du im Scenegraph unter `ModPlaceableToolkit_Temporary`.
 
 ## Ein Placeable positionieren und speichern
 

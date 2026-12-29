@@ -2,6 +2,8 @@
 
 Das Hauptfenster des **ModPlaceableToolkits** fasst Konfiguration, Auswahl, Bearbeitung und Statusanzeige in einer gemeinsamen Arbeitsansicht zusammen. Der Placeable-Baum bleibt beim Wechsel zwischen den Aktionsreitern sichtbar, sodass die aktuelle Auswahl nicht für jeden Arbeitsschritt neu gesucht werden muss.
 
+Die Abbildungen zeigen eine frühere englische Oberfläche. Die Tabellen berücksichtigen auch die neueren Optionen für Panellänge und Gelände.
+
 Dieses Kapitel beschreibt die Bedienelemente und ihre Bedeutung. Ausführliche Arbeitsabläufe und Sicherheitsprüfungen werden in [Workflows.md](Workflows.md) behandelt.
 
 ## Sprache des Editors
@@ -266,6 +268,7 @@ Der Reiter **Fence** enthält alle strukturellen Zaunaktionen. Die meisten Aktio
 
 | Aktion | Funktion |
 |---|---|
+| **Auto-adjust panel length** | Passt einzelne Zaunpunkte an zulässige Panellängen an. Standardmässig pro Karte aktiv. |
 | **Insert New Fence** | Lädt den Basegame-, Map- und Mod-Zaunkatalog mit Fortschrittsanzeige und fügt danach einen neuen Zaun mit einem ersten Abschnitt in der Panel-Länge der gewählten Fence-XML ein. Der neue Endpunkt wird ausgewählt. |
 | **Insert New Fence Section** | Fügt dem ausgewählten normalen Zaun einen neuen, unabhängigen Abschnitt in der Panel-Länge seiner Fence-XML hinzu und wählt dessen Endpunkt aus. |
 | **Insert Segment at Point** | Fügt am ausgewählten bearbeitbaren Fencepoint ein Segment ein. Bei einem ausgewählten Gate wird ein angrenzendes normales Panel geteilt, niemals das Gate selbst. |
@@ -299,6 +302,8 @@ Zum Verkleinern ziehst du den Fensterrand nach innen. **Reset Window Size** ist 
 
 | Aktion | Funktion |
 |---|---|
+| **Level ground under object** | Ebnet nach Bestätigung das Gelände unter einem Tor oder den definierten Flächen eines Placeables ein. |
+| **Undo terrain leveling** | Nimmt die letzte Einebnung der Sitzung zurück, sofern die betroffenen Höhen unverändert sind. |
 | **Edit groups** | [XML-Gruppen bearbeiten](#gruppen-bearbeiten) und Zuordnungen vor dem Speichern prüfen. |
 | **Update Dependencies** | Gleicht die benötigten Mod-Abhängigkeiten aus `placeables.xml` und der benachbarten `vehicles.xml` mit der `modDesc.xml` ab. |
 | **Add Missing Unique IDs** | Ergänzt nach Bestätigung fehlende `uniqueId`-Attribute und erstellt zuvor ein Backup. |

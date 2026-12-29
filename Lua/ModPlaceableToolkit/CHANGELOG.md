@@ -4,6 +4,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ## [Unreleased]
 
+## [v1.0.2] - 2026-12-29
+
 ### English
 
 - **Fixed** Separate editors saving different settings for the same map preserve each other’s changes.

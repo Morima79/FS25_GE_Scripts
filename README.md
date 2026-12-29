@@ -10,7 +10,7 @@ Tools for building and maintaining Farming Simulator 25 maps in GIANTS Editor.
 
 Use [ModPlaceableToolkit](Lua/ModPlaceableToolkit/README.md) to edit placeables and fences directly on your map.
 
-- **Position placeables** – Load temporary previews from the base game, your map or extracted mods and align them in the editor.
+- **Position placeables** – Load temporary previews from the base game, your map, ZIP mods or extracted mods and align them in the editor.
 - **Import from a savegame** – Bring supported placeables into your map with the configurations you chose in the game.
 - **Embed objects in the map** – Add base-game or map placeables to the map I3D as preplaced objects.
 - **Edit fences and gates** – Create fence sections, move fence points and insert gates. You can also adjust animal pen fences.

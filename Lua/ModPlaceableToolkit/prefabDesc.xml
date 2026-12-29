@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <prefabDesc descVersion="1">
     <author>Morima79</author>
-    <version>1.0.1.0</version>
+    <version>1.0.2.0</version>
 
     <title>
         <de>GE10 Skript - ModPlaceableToolkit</de>
@@ -17,6 +17,7 @@ Funktionen
 - Preplaced-Placeables als Referenz oder importierte Geometrie hinzufügen und geeignete Placeables aus einem Spielstand übernehmen.
 - Position, Rotation und unterstützte Metadaten bearbeiten sowie Zaunpunkte, Zaunabschnitte und Tore anpassen.
 - Karteneigene Ställe in Preplaced-Placeables umwandeln und dabei Stallzäune und Metadaten erhalten.
+- Mod-ZIPs direkt laden, Panellängen und Stallzaunanker prüfen und Gelände unter Toren oder geeigneten Objekten einebnen.
 - Kartendaten, eindeutige IDs und Mod-Abhängigkeiten prüfen und Abhängigkeiten abgleichen.
 - Unterstützte XML-Änderungen mit Sicherung, Konfliktprüfung, Nachverifikation und Wiederherstellung bei Fehlern speichern.
 
@@ -24,10 +25,10 @@ Voraussetzungen und Installation
 Farming Simulator 25 und GIANTS Editor 10. Getestet mit GIANTS Editor 10.0.14.
 
 1. Im Benutzerskriptordner des GIANTS Editors einen Ordner "ModPlaceableToolkit" anlegen und das ZIP dort entpacken.
-2. "ModPlaceableToolkit.lua" und den Unterordner "MPTModules" in ihrer relativen Struktur belassen.
+2. "ModPlaceableToolkit.lua" und die Unterordner "MPTModules" und "l10n" in ihrer relativen Struktur belassen.
 3. Den Editor neu starten, die Karte öffnen und "ModPlaceableToolkit" im Menü "Scripts" starten.
 
-Vor dem ersten Einsatz wird eine zusätzliche Kartensicherung oder Versionsverwaltung empfohlen. Vor der Veröffentlichung der Karte die temporären Vorschauen mit "Clear All Previews" entfernen und das Ergebnis mit "Validate Data" prüfen.
+Vor dem ersten Einsatz wird eine zusätzliche Kartensicherung oder Versionsverwaltung empfohlen. Vor der Veröffentlichung der Karte zuerst "Vorschauen entfernen" und danach "Daten prüfen" wählen.
 ]]></de>
 
         <en><![CDATA[
@@ -38,6 +39,7 @@ Features
 - Add preplaced objects as references or imported geometry and bring eligible placeables over from a savegame.
 - Edit position, rotation and supported metadata, and adjust fence points, fence sections and gates.
 - Convert map-owned husbandries to preplaced objects while preserving their fences and metadata.
+- Read ZIP mods directly, check panel lengths and husbandry fence anchors, and level terrain under gates or eligible objects.
 - Validate map data, unique IDs and mod dependencies, and synchronize dependencies.
 - Save supported XML changes with backups, conflict checks, post-save verification and rollback on failure.
 
@@ -45,7 +47,7 @@ Requirements and installation
 Farming Simulator 25 and GIANTS Editor 10. Tested with GIANTS Editor 10.0.14.
 
 1. Create a "ModPlaceableToolkit" folder in the GIANTS Editor user scripts directory and extract the ZIP into it.
-2. Keep "ModPlaceableToolkit.lua" and the "MPTModules" subfolder in their relative positions.
+2. Keep "ModPlaceableToolkit.lua" and the "MPTModules" and "l10n" subfolders in their relative positions.
 3. Restart the editor, open the map and launch "ModPlaceableToolkit" from the "Scripts" menu.
 
 Use version control or make a separate map backup before the first use. Before publishing the map, remove temporary previews with "Clear All Previews" and check the result with "Validate Data".

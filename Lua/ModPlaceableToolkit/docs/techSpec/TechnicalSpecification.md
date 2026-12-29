@@ -22,7 +22,7 @@ Das Toolkit verändert XML-Dateien gezielt. Ein vollständiges Neuschreiben der 
 
 Die Map-Konfiguration wird aus dem aktuellen Map-Kontext geladen. Die `placeables.xml` wird normalerweise über die `modDesc.xml` ermittelt; die manuelle Auswahl ist ein Fallback. Map-spezifisch gespeichert werden unter anderem:
 
-- Extracted-Mod-Ordner,
+- Mod-Ordner für ZIPs und entpackte Mods,
 - `placeables.xml`, `modDesc.xml` und Backup-Ordner,
 - zuletzt verwendete Importpfade,
 - Jump-to-Einstellungen und aktiver Toolbar-Reiter,
@@ -32,7 +32,7 @@ Beim Öffnen erscheint zuerst das Hauptfenster. Danach werden Placeables, dynami
 
 ### Settings-Persistenz und Map-Zuordnung
 
-Die Einstellungen liegen in `modPlaceableToolkit.xml` im AppData-Verzeichnis der verwendeten GIANTS-Editor-Version. Es werden keine globalen Altwerte übernommen; ohne passendes Map-Profil gelten die Standardwerte.
+Die Einstellungen liegen versionsübergreifend in `%LOCALAPPDATA%\ModPlaceableToolkit\modPlaceableToolkit.xml`. Fehlt die gemeinsame Datei, kopiert das Toolkit beim ersten Start die vorhandene Datei aus dem aktuellen GE-Profil. Ohne passendes Kartenprofil gelten die Standardwerte.
 
 Jedes Profil wird unter `settings.maps.map` mit `#id` und `#sceneFilename` gespeichert. Die Zuordnung erfolgt zuerst über den normalisierten vollständigen Map-I3D-Pfad. Ist der gespeicherte Pfad nach einer Verschiebung nicht mehr verfügbar, darf die eindeutige `modDesc.maps.map#id` als Fallback dienen. Ein Profil ohne eindeutige Pfad- oder Map-ID-Zuordnung wird nicht geraten.
 
@@ -99,7 +99,7 @@ Zusätzliche Indizes ordnen Cache-Einträge, Previews und Scenegraph-Nodes über
 Die Auflösung erfolgt deterministisch und liefert bei Fehlschlag die geprüften Kandidaten. Unterstützt werden:
 
 1. existierende absolute oder direkte Pfade,
-2. `$moddir$<ModName>/...` über den Extracted-Mod-Ordner,
+2. `$moddir$<ModName>/...` über den Mod-Ordner für ZIPs und entpackte Mods,
 3. bekannte Mod-Verzeichnisse,
 4. `$mapdir$` und map-relative Pfade,
 5. `$data` und `$dataS` relativ zum Spielverzeichnis,
@@ -187,7 +187,7 @@ Toolkit-Einstellungen und der Dependency-Abgleich der `modDesc.xml` verwenden ei
 
 Der Abgleich sucht die nächstgelegene `modDesc.xml` oberhalb der gewählten `placeables.xml`. Weicht sie vom Kartenprofil ab, unterbleibt der Schreibzugriff. Prüfung und Abgleich lesen Modnamen aus expliziten `$moddir$`-Pfaden und ersatzweise aus `modName`. Das gilt auch für die benachbarte `vehicles.xml`.
 
-Beim Erstimport einer ZIP prüft das Toolkit eine Zwischenkopie im Zielordner. Es reserviert den freien Zielnamen vor dem Kopieren und entfernt eine fehlgeschlagene Kopie. Der GE stellt kein atomares Umbenennen bereit. Ein Prozessabbruch während des Kopierens kann daher eine unvollständige Datei zurücklassen.
+Beim Erstimport einer ZIP prüft das Toolkit eine Zwischenkopie im Zielordner. Es kopiert ohne Überschreiben an den freien Zielpfad. Nach einem Fehler bleiben Dateien mit ungeprüftem Inhalt erhalten. Der GE stellt kein atomares Umbenennen bereit. Ein Prozessabbruch während des Kopierens kann daher eine unvollständige Datei zurücklassen.
 
 Vor dem Speichern der Einstellungen werden vorhandene Profile erneut eingelesen. Eine Zwischenkopie muss sich mit der erwarteten Version und Profilanzahl öffnen lassen. Bei fehlgeschlagener Übertragung bleibt die Sicherung der bisherigen Einstellungen erhalten.
 
