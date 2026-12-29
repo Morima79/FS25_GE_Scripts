@@ -338,6 +338,7 @@
         <e k="autoPanelLength" v="Panellänge automatisch anpassen"/>
         <e k="panelAdjusted" v="Segmentlänge automatisch angepasst. %{delta}s. XML unverändert." tag="format"/>
         <e k="panelBlocked" v="Keine passende Panellänge gefunden. Prüfe die angrenzenden Segmente."/>
+        <e k="openStubs" v="%{name}s · Der anpassbare Stallzaun besteht nur aus Start- und Endstück. Verbinde beide Stücke vor dem Spielstart. Sonst kann die Tiernavigation fehlschlagen." tag="format"/>
         <e k="panelGap" v="%{name}s · Segment %{index}d · %{plan}s · %{delta}s" tag="format"/>
         <e k="panelManual" v="manuell prüfen"/>
         <e k="panelUnresolved" v="Panellängen für %{name}s nicht prüfbar. %{reason}s" tag="format"/>

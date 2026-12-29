@@ -15,7 +15,7 @@ end
 local function limits(data)
     local panel = data and data.panels and data.panels[1]
     if not panel or data.class == "FenceGate" then return end
-    local base, scale = panel.length or 2, data.maxScale or 1.3
+    local base, scale = panel.length or 2, data.maxScale or 1
     if base <= 0 or scale < 1 then return end
     return base, MPTFencePanels.minimumScale(scale), scale
 end
@@ -61,6 +61,51 @@ end
 local function nearest(span)
     if span.low and span.length - span.low <= span.high - span.length then return span.low end
     return span.high
+end
+
+-- Only move interior joints of a newly generated customizable section.
+-- Work back from the last anchor so adjacent gaps can be resolved in turn.
+function MPTFencePanels.fitSection(points, panel)
+    local function span(i)
+        local a, b = points[i], points[i+1]
+        local length = distance(a.x, a.z, b.x, b.z)
+        local _, _, low, high = MPTFencePanels.layout(panel, length)
+        return {length=length, low=low, high=high}
+    end
+    local function move(i, anchor, neighbour, factor)
+        if i == 1 or i == #points then return false end
+        local a, p = points[anchor], points[i]
+        local x, z = a.x + (p.x-a.x)*factor, a.z + (p.z-a.z)*factor
+        local other = points[neighbour]
+        local _, _, _, gap = MPTFencePanels.layout(panel, distance(x, z, other.x, other.z))
+        if gap and not span(math.min(i, neighbour)).high then return false end
+        points[i] = {x=x, y=p.y, z=z, position=string.format("%.9f %.9f %.9f", x, p.y, z)}
+        return true
+    end
+    for i = #points-1, 1, -1 do
+        local s = span(i)
+        if s.high and s.length > EPS then
+            local factor = nearest(s) / s.length
+            if not move(i, i+1, i-1, factor) then move(i+1, i, i+2, factor) end
+        end
+    end
+end
+
+function MPTFencePanels.hasOpenStubs(segments, fence)
+    local sections = fence and fence.sections or {}
+    local last = sections[#sections]
+    if not last or not last.customizable then return false end
+    local fixed = 0
+    for i = 1, #sections-1 do
+        if sections[i].customizable then return false end
+        fixed = fixed + #sections[i].nodes - 1
+    end
+    if #segments ~= fixed + 2 then return false end
+    local a, b = segments[fixed+1], segments[fixed+2]
+    local matches = MPTFencePreview.topologyPositionsMatch
+    return a.id == last.segmentId and b.id == last.segmentId
+        and not (matches(a.start, b.start) or matches(a.start, b["end"])
+            or matches(a["end"], b.start) or matches(a["end"], b["end"]))
 end
 
 local function describe(length, target)

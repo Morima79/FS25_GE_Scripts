@@ -58,7 +58,7 @@ local function readDefinition(xmlId)
                 segment.nodeName = getXMLString(xmlId, key .. ".gate#node")
                 segment.length = getXMLFloat(xmlId, key .. ".gate#length")
             else
-                segment.maxScale = getXMLFloat(xmlId, key .. ".panels#maxScale") or 1.3
+                segment.maxScale = getXMLFloat(xmlId, key .. ".panels#maxScale") or 1
                 segment.poles = readParts(xmlId, key .. ".poles.pole", false)
                 segment.panels = readParts(xmlId, key .. ".panels.panel", true)
             end
@@ -108,6 +108,14 @@ local function getFenceDefinition(xmlFilename)
     if not ok then return nil, definition end
     fenceDefinitions[key] = definition
     return definition
+end
+
+function MPTFenceDefinition.getSegmentTemplates(xmlFilename)
+    local definition = getFenceDefinition(xmlFilename)
+    if not definition then return nil end
+    local templates = {}
+    for _, segment in ipairs(definition.segments) do templates[segment.id] = segment end
+    return templates
 end
 
 local function resolveParts(parts, mappings)

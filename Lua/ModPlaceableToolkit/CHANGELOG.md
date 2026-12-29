@@ -6,6 +6,9 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** Treat panels without `maxScale` as rigid. Fit new standard husbandry fences to valid panel lengths and use the configured gate width at adjoining sections.
+- **Added:** Data validation warns when a husbandry has only two disconnected end pieces in its customizable section.
+
 - **Fixed:** Match FS25 fence lengths by scaling only the final panel. Use the same limits for preview, snapping, validation and short husbandry fence pieces.
 
 - **Added:** Snap individual fence points to a valid panel length. Validate existing fence panels and confirm repairs with a backup.
@@ -70,6 +73,9 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 - **Changed:** New fence previews store section keys only on section roots, expected scale only on gates and local transform references only on embedded husbandry fences. Existing previews remain usable until rebuilt.
 
 ### Deutsch
+
+- **Behoben:** Panels ohne `maxScale` behalten ihre feste Länge. Neue Standardstallzäune berücksichtigen gültige Panellängen und die konfigurierte Torbreite am anschliessenden Abschnitt.
+- **Neu:** Die Datenprüfung warnt bei zwei unverbundenen Randstücken im anpassbaren Stallzaun.
 
 - **Behoben:** Die Vorschau skaliert wie LS25 nur das letzte Zaunpanel. Einrasten, Prüfung und kurze Stallzaunstücke verwenden dieselben Längengrenzen.
 

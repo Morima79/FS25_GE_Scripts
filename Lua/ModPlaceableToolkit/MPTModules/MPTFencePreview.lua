@@ -154,7 +154,10 @@ local function resolveHusbandryFenceSections(placeableRoot, placeableDefinition)
                 return nil, MPTLocalization.message("stallNode", "name", tostring(nodeName))
             end
             local x, y, z = getWorldTranslation(node)
-            table.insert(points, {x = x, y = y, z = z, position = M79Utils.fmtPos(x, y, z)})
+            -- Measure from the same coordinates that will be written to XML.
+            local position = M79Utils.fmtPos(x, y, z)
+            x, y, z = M79Utils.parseVec3(position)
+            table.insert(points, {x = x, y = y, z = z, position = position})
         end
         if #points < 2 then
             return nil, MPTLocalization.message("stallNodeCount", "index", section.index or (#resolvedSections + 1))
@@ -196,11 +199,8 @@ local function interpolatePoint(startPoint, endPoint, distanceFromStart)
     local length = math.sqrt(dx * dx + dz * dz)
     if length <= 0.000001 then return nil, length end
     local factor = math.min(1, distanceFromStart / length)
-    return {
-        x = startPoint.x + dx * factor,
-        y = startPoint.y + dy * factor,
-        z = startPoint.z + dz * factor
-    }, length
+    local x, y, z = startPoint.x + dx * factor, startPoint.y + dy * factor, startPoint.z + dz * factor
+    return {x=x, y=y, z=z, position=string.format("%.9f %.9f %.9f", x, y, z)}, length
 end
 
 function MPTFencePreview.buildHusbandryFenceSegments(placeableRoot, placeableDefinition, fenceXmlFilename, mode)
@@ -224,8 +224,26 @@ function MPTFencePreview.buildHusbandryFenceSegments(placeableRoot, placeableDef
 
     local segments = {}
     local minimumLength = nil
-    for _, section in ipairs(sections) do
+    local templates = MPTFenceDefinition.getSegmentTemplates(fenceXmlFilename) or {}
+    for index, section in ipairs(sections) do
         local points = section.points
+        local template = templates[section.segmentId]
+        local following = sections[index+1]
+        -- FS25 uses the gate's configured width. Move the shared joint only,
+        -- before deriving either the standard run or its short start piece.
+        if template and template.class == "FenceGate" and template.length and template.length > 0
+            and #points == 2 and not section.isReversed and following and following.customizable
+            and topologyPositionsMatch(points[2].position, following.points[1].position) then
+            local a, b = points[1], points[2]
+            local dx, dz = b.x-a.x, b.z-a.z
+            local ratio = template.length / math.sqrt(dx*dx + dz*dz)
+            local x, z = a.x + dx*ratio, a.z + dz*ratio
+            local joint = {x=x, y=b.y, z=z, position=string.format("%.9f %.9f %.9f", x, b.y, z)}
+            points[2], following.points[1] = joint, joint
+        end
+        if mode == "standard" and section.customizable and template and template.class == "FenceSegment" then
+            MPTFencePanels.fitSection(points, template)
+        end
         if mode == "standard" or not section.customizable then
             for pointIndex = 1, #points - 1 do
                 appendHusbandrySegment(segments, section, points[pointIndex], points[pointIndex + 1])

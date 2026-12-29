@@ -338,6 +338,7 @@
         <e k="autoPanelLength" v="Auto-adjust panel length"/>
         <e k="panelAdjusted" v="Segment length adjusted. %{delta}s. XML unchanged." tag="format"/>
         <e k="panelBlocked" v="No matching panel length. Check the adjacent segments."/>
+        <e k="openStubs" v="%{name}s · The customizable fence contains only start and end pieces. Connect them before starting the game or animal navigation may fail." tag="format"/>
         <e k="panelGap" v="%{name}s · Segment %{index}d · %{plan}s · %{delta}s" tag="format"/>
         <e k="panelManual" v="check manually"/>
         <e k="panelUnresolved" v="Cannot check panel lengths for %{name}s. %{reason}s" tag="format"/>

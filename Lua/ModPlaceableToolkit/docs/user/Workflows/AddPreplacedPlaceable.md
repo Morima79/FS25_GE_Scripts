@@ -46,6 +46,10 @@ Das Toolkit:
 
 Bei einem Stall mit `husbandry.fence` verwendet **Standard fence** sämtliche in der Stall-XML konfigurierten Abschnitte und Gebäudeanker. **Start/end pieces** behält feste Abschnitte bei und erzeugt am anpassbaren Zaun nur je ein kurzes Stück am Start- und Endanker. Seine Länge stammt aus der Fence-Definition (`panel#length × (2 − panels#maxScale)`) und ist deshalb nicht fest auf `2 m` gesetzt. **Without fence** legt den Stall ohne `husbandryFence.fence.segment` an.
 
+Beim Standardzaun passt das Toolkit innere Eckpunkte des anpassbaren Abschnitts an gültige Panellängen an. Ein direkt davor liegendes Tor erhält seine konfigurierte Breite. Die Gebäudeanker bleiben erhalten.
+
+**Start/end pieces** ist ein Zwischenstand. Verbinde die beiden Randstücke vor dem Spielstart und führe **Daten prüfen** aus. Die Warnung `HUSBANDRY_FENCE_OPEN_STUBS` nennt den Stall. Bei einem offenen Zaun kann LS25 die begehbare Fläche für die Tiere unter Umständen nicht erzeugen.
+
 Schlägt das Schreiben der XML fehl, entfernt das Toolkit den neu erzeugten Scenegraph-Node wieder.
 
 ## Speichern und kontrollieren

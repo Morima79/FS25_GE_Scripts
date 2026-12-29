@@ -2380,7 +2380,14 @@ function ModPlaceableToolkit:scanFencePanels(result)
         local xml, _, reason = MPTPathResolver.resolvePlaceableXml(entry, context)
         local definition
         if xml and auxiliary then
-            definition, xml, reason = MPTPathResolver.resolveHusbandryFence(xml, context)
+            local fence
+            definition, xml, reason, fence = MPTPathResolver.resolveHusbandryFence(xml, context)
+            if MPTFencePanels.hasOpenStubs(segments, fence) then
+                table.insert(result.issues, {severity="warning", code="HUSBANDRY_FENCE_OPEN_STUBS",
+                    entry=entry, runtimeKey=entry.runtimeKey, uniqueId=entry.uniqueId,
+                    message=MPTLocalization.message("openStubs", "name", fenceEntryLabel(entry))})
+                result.warnings = result.warnings + 1
+            end
             entry.husbandryFenceResolvedXmlFilename = xml
         elseif xml then
             definition, reason = MPTPathResolver.resolvePlaceableDefinition(xml, context)

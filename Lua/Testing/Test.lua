@@ -9666,6 +9666,9 @@ function MPTTest:testHusbandryFenceCreationModel()
     xmlFile:setFloat("placeable.fence.segment(0).panels#maxScale", 1.5)
     xmlFile:setString("placeable.fence.segment(0).panels.panel(0)#node", "panelNode")
     xmlFile:setFloat("placeable.fence.segment(0).panels.panel(0)#length", 3.6)
+    xmlFile:setString("placeable.fence.segment(1)#id", "testGate")
+    xmlFile:setString("placeable.fence.segment(1)#class", "FenceGate")
+    xmlFile:setFloat("placeable.fence.segment(1).gate#length", 4.35)
     assertTrue(xmlFile:save() ~= false, "Could not save the husbandry fence definition fixture")
     xmlFile:delete()
 
@@ -9730,6 +9733,8 @@ function MPTTest:testHusbandryFenceCreationModel()
             "stubs"
         )
         assertTrue(stubSegments ~= nil, "Husbandry fence start/end pieces were not built: " .. tostring(stubError))
+        assertTrue(MPTFencePanels.hasOpenStubs(stubSegments, definition.husbandryFence))
+        assertTrue(not MPTFencePanels.hasOpenStubs(standardSegments, definition.husbandryFence))
         assertEqual(#stubSegments, 2, "Husbandry fence start/end mode has the wrong segment count")
         assertTrue(math.abs(details.minimumLength - 1.8) < 0.000001,
             "Husbandry fence start/end mode ignored maxScale")
@@ -9746,6 +9751,18 @@ function MPTTest:testHusbandryFenceCreationModel()
         assertTrue(anchorStart ~= nil and anchorEnd ~= nil, "Husbandry fence anchors were not resolved: " .. tostring(anchorError))
         assertTrue(MPTFencePreview.topologyPositionsMatch(anchorStart, "10 0 20"), "Resolved start anchor differs")
         assertTrue(MPTFencePreview.topologyPositionsMatch(anchorEnd, "30 0 20"), "Resolved end anchor differs")
+
+        setTranslation(middleNode, 4.357, 0, 0)
+        definition.husbandryFence.sections = {
+            {segmentId="testGate", nodes={"fenceStart", "fenceMiddle"}},
+            {segmentId="testPanel", customizable=true, nodes={"fenceMiddle", "fenceEnd"}}
+        }
+        for _, mode in ipairs({"standard", "stubs"}) do
+            local gated = assert(MPTFencePreview.buildHusbandryFenceSegments(root, definition, filename, mode))
+            assertEqual(gated[1]["end"], gated[2].start)
+            assertTrue(math.abs(M79Utils.parseVec3(gated[2].start) - 14.35) < 0.00001)
+            assertEqual(MPTFencePanels.hasOpenStubs(gated, definition.husbandryFence), mode == "stubs")
+        end
     end)
 
     if entityExists(root) then delete(root) end
@@ -10014,6 +10031,22 @@ function MPTTest:start()
     end)
     self:run("Fence control-point model and locks", function()
         return self:testFenceControlPointModel(toolkitClass)
+    end)
+    self:run("Fixed panels and connected stall corners respect FS25 lengths", function()
+        local _, _, low, high = MPTFencePanels.layout({panels={{length=4.2}}}, 5.46)
+        assertEqual(low, 4.2)
+        assertEqual(high, 8.4)
+        local points = {{x=0,y=0,z=0},{x=8,y=0,z=0},{x=8,y=0,z=14.641},
+            {x=-22,y=0,z=14.641},{x=-22,y=0,z=0},{x=-11.251,y=0,z=0}}
+        local panel = {panels={{length=2}}, maxScale=1.3}
+        MPTFencePanels.fitSection(points, panel)
+        assertEqual(points[1].x, 0)
+        assertEqual(points[6].x, -11.251)
+        for i=1,5 do
+            local a,b = points[i], points[i+1]
+            local _, _, _, gap = MPTFencePanels.layout(panel, math.sqrt((a.x-b.x)^2+(a.z-b.z)^2))
+            assertEqual(gap, nil)
+        end
     end)
     self:run("FS25 fence01 panel limits and nearest stable endpoints", function()
         -- Measured in FS25 1.26.0.0. Invalid inputs may be truncated on load.
