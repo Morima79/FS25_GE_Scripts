@@ -16,8 +16,8 @@
   «Committen und pushen» umfasst beides; reine Implementierungsaufträge nicht.
   Eine beauftragte Veröffentlichung umfasst die dafür nötigen Release-Schritte.
 - Vor einem Commit den vollständigen betroffenen Diff prüfen, nur passende Dateien
-  stagen und `git diff --cached --check` ausführen. Kodierung und Zeilenenden der
-  geänderten Textdateien prüfen und CRLF bevorzugen, sofern keine andere
+  stagen und `git diff --cached --check` ausführen. Keine privaten Dateien mitstagen.
+  Kodierung und Zeilenenden der geänderten Textdateien prüfen und CRLF bevorzugen, sofern keine andere
   Repository-Regel gilt.
 - Push und Tag-Push getrennt nachprüfen. Remote-Commit bzw. Remote-Tag muss auf den
   beabsichtigten Stand zeigen. Bestehende veröffentlichte Historie nicht wegen
@@ -31,6 +31,11 @@
 - Pull Requests und Branch-Löschungen nur mit ausdrücklicher Freigabe ausführen.
 - Secrets, Tokens, persönliche Pfade, lokale Einstellungen, Logs, Cache-Dateien und generierte temporäre Artefakte nicht committen.
 - Vor einem vorgeschlagenen Commit prüfen, ob `.gitignore` und Repository-Status plausibel sind.
+
+## Arbeitsweise und Markdown
+
+- Sicherheits-, Versionskontroll- und Repository-Schutzregeln beachten. Bei fachlich unklaren oder nicht belegbaren Änderungen nicht spekulieren. Offene Punkte klar benennen oder in Markdown mit `<!-- TODO: ... -->` markieren.
+- Bei Dokumentationsarbeiten die Markdown-Regeln unter `docs/Markdown-Regeln.md` im Repository lesen und anwenden. Bestehende projektspezifische Vorgaben für Dateinamen, Screenshots, generierte Dateien und Veröffentlichung beachten. Für SKILL.md gilt das Codex-Frontmatter.
 
 ## Abschlussbericht
 
@@ -81,9 +86,46 @@ Falls nötig, die manuellen Prüfschritte mit dem jeweils erwarteten Ergebnis nu
 
 - Aktuelle konkrete Benutzeranweisungen haben im Rahmen übergeordneter Vorgaben Vorrang vor Projektkonventionen. Frühere Freigaben gelten nur für den damaligen Auftrag. Bei unklaren folgenreichen Entscheidungen zuerst klären und unabhängige Arbeiten fortsetzen.
 - Den Benutzer mit Du ansprechen. Vor Änderungen pro Repository `git status --short`, betroffene READMEs, Dokumentation und vergleichbare Implementierungen prüfen. Fremde Änderungen erhalten. Bei Konflikten die betroffene Arbeit anhalten.
-- Beobachtbares Verhalten, Spielkompatibilität, Dateiformate und Struktur schützen. Vereinfachungen sind möglich. Keine APIs, Spielmechaniken oder Konventionen erfinden. Vor eigenen Hilfen vorhandene Werkzeuge und passende FS25-Referenzen prüfen.
+- Beobachtbares Verhalten, Spielkompatibilität, Dateiformate und Struktur schützen. Alte oder unnötig komplizierte Implementierungen müssen nicht erhalten bleiben, wenn das geforderte Verhalten bestehen bleibt.
+- Keine VB.NET-spezifischen Regeln oder Annahmen verwenden.
+- Keine Inhalte, APIs, XML-Attribute, Spielmechaniken oder GIANTS-Konventionen erfinden.
 - Temporäre Daten und Testausgaben in einem eigenen geprüften lokalen Ordner ausserhalb von Repository und OneDrive halten. Persönliche Profile, Spielstände und Vorlagen schützen. Nur eigene Testdaten aufräumen.
 - Lizenz und Urheberhinweise erhalten. Herkunft und Nutzungsrechte fremder Inhalte prüfen. Lizenzänderungen nur auf ausdrücklichen Auftrag. Keine privaten Testdaten oder fremden Assets in öffentliche Skills oder Pakete übernehmen.
+
+## Arbeitsbereich FS25
+
+Der Schwerpunkt liegt auf Modding für Farming Simulator 25. Typische Inhalte sind
+
+- FS25-Mods und Mod-Pakete
+- Lua-Skripte
+- XML-Konfigurationen
+- i3d-Dateien und zugehörige Ressourcen
+- Shader-, Material-, Textur- und Store-Daten
+- Lokalisierungsdateien
+- GIANTS-Editor-bezogene Anpassungen
+- Hilfs- und Prüfskripte für Mods
+
+Vor Änderungen zuerst vorhandene Repository-Regeln, README-Dateien, Dokumentation und vergleichbare Mod-Komponenten prüfen.
+
+## FS25-Referenzen
+
+### Skripte und Werkzeuge
+
+- Optionaler lokaler Ordner unter `$env:FS25_TOOLS_DIR`.
+
+### GIANTS-API
+
+- Lokale, nicht versionierte GIANTS-API-Referenzen unter `fs25_api/` im Skript-Repository, sofern vorhanden.
+
+Vor einer eigenen Hilfsimplementierung prüfen, ob dort bereits eine passende Referenz oder ein wiederverwendbares Skript vorhanden ist.
+
+## GIANTS Editor
+
+- Vor dem Test die installierte und die tatsächlich gestartete Version prüfen. Referenzversion ist `10.0.14`.
+- Das passende Log unter `%LOCALAPPDATA%\GIANTS Editor 64bit <Version>\editor_log.txt` prüfen. Für die Referenzversion ist das `%LOCALAPPDATA%\GIANTS Editor 64bit 10.0.14\editor_log.txt`.
+- Bei Editorfehlern oder Ladeproblemen das Log selbst prüfen, sofern der Zugriff möglich ist.
+- Die neuesten Logeinträge stehen am Dateiende.
+- Logmeldungen nicht isoliert interpretieren, sondern zusammen mit Mod-Pfad, XML-Datei, i3d-Datei und vorausgehenden Fehlern beurteilen.
 
 ## Kartennamen in öffentlichen Texten
 
@@ -117,22 +159,59 @@ Falls nötig, die manuellen Prüfschritte mit dem jeweils erwarteten Ergebnis nu
 - Keine IDs, Store-Kategorien, Spezialisierungen oder Konfigurationswerte erfinden.
 - Bei i3d- oder Materialreferenzen Dateipfade und Gross-/Kleinschreibung besonders prüfen.
 
-## Prüfungen und Freigabe
+## Skills
 
 - Passende Skills anhand ihrer Beschreibung auswählen. Bei fehlender automatischer Erkennung die jeweilige SKILL.md direkt lesen. Skripte und relative Befehle im angegebenen Quell-Repository prüfen. Skills erteilen keine Freigabe für Installation, Commit oder Veröffentlichung.
-- Nach Änderungen Status, vollständigen Diff, neue Dateien und `git diff --check` prüfen. Passende Repository-Tests, XML-Parser und verfügbare Lua-Syntaxprüfung nutzen. Windows-Pfade auf beiden Seiten auflösen und unabhängig von Gross-/Kleinschreibung vergleichen.
-- Bei Editor-, I3D- oder Materialänderungen im GE prüfen. Bei Spielverhalten das aktuelle Spiellog auswerten. Fehlende Voraussetzungen melden. Statische Befunde, tatsächlich bediente Tests und offene Realtests getrennt ausweisen. Widersprechende Nutzerbefunde offen halten.
-- FS25 ausschliesslich mit `-profile "<absoluter Pfad zur Profilkopie>"` starten. Für jeden Test eine neue isolierte stumme Kopie mit dem GE-Scripts-Helfer `PowerShell/Helpers/New-FS25TestProfile.ps1 -Path` erstellen. Nur benötigte Mods laden. Audio deaktiviert, alle Lautstärken auf null, Radio und Streams aus. Modordner und Stummschaltung im aktuellen Log kontrollieren.
+## Verifikation
+
+Nach Änderungen die jeweils verfügbaren Prüfungen verwenden:
+
+- `git diff --check`
+- `git diff`
+- `git status --short`
+- vorhandene Repository-Skripte oder Prüfwerkzeuge
+- XML-Validierung oder zumindest XML-Parserprüfung
+- Lua-Syntaxprüfung, sofern ein passendes Werkzeug vorhanden ist
+- GIANTS Editor und dessen Log bei Editor-, i3d- oder Materialänderungen
+- In-Game-Log bei Laufzeitproblemen, sofern verfügbar
+
+Keine erfolgreiche Prüfung behaupten, wenn sie nicht ausgeführt wurde. Fehlende Werkzeuge oder nicht ausführbare Tests klar nennen.
+
+- Auch neue Dateien und den vollständigen Diff prüfen. Windows-Pfade auf beiden Seiten auflösen und unabhängig von Gross-/Kleinschreibung vergleichen.
+- Statische Befunde, tatsächlich bediente Tests und offene Realtests getrennt ausweisen. Widersprechende Nutzerbefunde offen halten.
+
+## Verbindliche Vorgabe für alle FS25-Spieltests
+
+- Für jeden Spieltest mit `PowerShell/Helpers/New-FS25TestProfile.ps1 -Path` aus FS25_GE_Scripts eine frische, isolierte Kopie der stummen Vorlage `Resources/FS25TestProfile` in einem eigenen temporären Ordner ausserhalb des Repositorys und von OneDrive erstellen.
+- FS25 ausschliesslich mit `-profile "<absoluter Pfad zur Profilkopie>"` starten. Nur die benötigten Testkarten und Mods in den Modordner der Kopie legen. Das persönliche Spielprofil, seine Spielstände und die Vorlage unverändert lassen.
+- Die Audioausgabe während des gesamten Tests deaktiviert lassen. Alle Lautstärken einschliesslich Menümusik und Hintergrundlautstärke müssen auf null bleiben. Radio und Streams bleiben ausgeschaltet.
+- Nach dem Start in der `log.txt` der Kopie den Modordner und die stumme Audioausgabe gemäss `PowerShell/docs/HelperSkripts.md` (Abschnitt «Stummes FS25-Testprofil») aus FS25_GE_Scripts kontrollieren.
+
+## Testsitzungen beenden
+
 - Nach jedem Test die dafür gestarteten Instanzen von GIANTS Editor und Farming Simulator 25 regulär schliessen und prüfen, dass sie beendet sind. Vor einem anschliessenden Spieltest den GE schliessen. Bereits laufende Sitzungen des Benutzers unberührt lassen.
+
+## Freigabe
+
 - Vorhandenes Changelog für fachliche Änderungen unter `[Unreleased]` pflegen. Keines nur für interne Notizen anlegen. Bei Releases vom letzten veröffentlichten Stand ausgehen, Tags separat prüfen und Versionen lückenlos vergeben. Fehlgeschlagene Kandidaten unter derselben Nummer korrigieren. Gepushte Kandidaten-Tags nur mit ausdrücklicher Freigabe ändern. Veröffentlichte Versionen nie überschreiben.
 - Bei fehlenden Pflichtprüfungen, unsicherer Datenlage oder ungeklärten Risiken den betroffenen Schritt stoppen und den Befund dokumentieren. Keine Freigabe ohne die erforderlichen Nachweise.
+
+## Stop-Bedingungen
+
+Den betroffenen Schritt stoppen und den aktuellen Stand dokumentieren, wenn eine der folgenden Bedingungen zutrifft. Unabhängige Arbeiten im beauftragten Umfang fortsetzen.
+
+- Eine fachliche Entscheidung fehlt und das Spielverhalten müsste erraten werden.
+- Notwendige Mod-, Referenz- oder Spieldateien fehlen.
+- Die zuverlässige Prüfung erfordert nicht verfügbare GIANTS-Werkzeuge.
+- Es besteht ein Sicherheitsrisiko oder der Verdacht auf Secrets.
+- Unerwartete Repository-Änderungen lassen sich dem Auftrag nicht eindeutig zuordnen.
+- Der Auftrag ist vollständig umgesetzt.
 
 <!-- END MANAGED: fs25 -->
 
 ## FS25_GE_Scripts
 
 - `README.md` ist Englisch und `README.de.md` Deutsch, im Stamm und im Toolkit. Bei Dokumentationsarbeiten die [Markdown-Regeln](docs/Markdown-Regeln.md) anwenden. Skill-Frontmatter folgt dem Codex-Format.
-- Optionale Quellen sind `FS25_TOOLS_DIR` und die lokale, nicht versionierte `fs25_api/`. Vor GE-Tests installierte Version prüfen (bisher 10.0.14). In `%LOCALAPPDATA%\GIANTS Editor 64bit <Version>\editor_log.txt` den neuesten Abschnitt samt vorhergehenden Fehlern und geladenen Dateien prüfen.
 - [Öffentliche Skills](.agents/skills/) nach Aufgabe lesen. Für MPT-Laufzeittests gilt [GE-Validierung](.agents/skills/modplaceabletoolkit-ge-validation/SKILL.md). Für PowerShell-Archive gilt [Archivprüfung](.agents/skills/fs25-powershell-archive-safety/SKILL.md).
 - Für Spieltests die [stumme Vorlage](Resources/FS25TestProfile) gemäss [Prüfanleitung](PowerShell/docs/HelperSkripts.md#stummes-fs25-testprofil) verwenden.
 
@@ -141,7 +220,7 @@ Falls nötig, die manuellen Prüfschritte mit dem jeweils erwarteten Ergebnis nu
 - Für jeden Testlauf des ModPlaceableToolkits mit Karte immer eine frische Kopie der lokalen Vorlage `../MPT_TestMap/FS25_MPTTestMap` verwenden. Die Pfade gelten ab Repository-Stamm. Die Vorlage selbst nie zum Testen öffnen oder verändern. Keine andere Karte als Testbasis vorbereiten.
 - Mit `../MPT_TestMap/New-MPTTestMap.ps1` die isolierte Kopie erstellen. Das Skript gibt den Szenenpfad zurück. Mit `-OpenEditor` oder per Doppelklick auf `../MPT_TestMap/Start.cmd` direkt im GIANTS Editor öffnen. Für Tests ohne vorgegebene Placeables `-Empty` verwenden.
 - Zusätzliche Testfälle nur in der Kopie einrichten. Vor Schreibtests prüfen, dass die aktive `placeables.xml` zur Kopie gehört. Für zusammenhängende Speicher- und Neuladetests dieselbe Kopie behalten.
-- Für FS25-Spieltests die Kartenkopie in den Modordner des unten vorgeschriebenen isolierten Testprofils übernehmen. Fehlt die Vorlage oder der Helfer, die fehlende Voraussetzung melden.
+- Für FS25-Spieltests die Kartenkopie in den Modordner des oben vorgeschriebenen isolierten Testprofils übernehmen. Fehlt die Vorlage oder der Helfer, die fehlende Voraussetzung melden.
 
 ## Changelog und Release-Beschreibung
 
