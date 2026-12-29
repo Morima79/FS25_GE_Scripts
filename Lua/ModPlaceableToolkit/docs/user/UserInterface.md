@@ -32,7 +32,7 @@ Oben im rechten Arbeitsbereich stehen drei Pfadzeilen zur Verfügung.
 
 | Feld | Schaltfläche | Bedeutung |
 |---|---|---|
-| **Map placeables XML** | **Browse XML** | Zeigt die aktuell verwendete `placeables.xml`. Die Datei wird normalerweise automatisch über die `modDesc.xml` der Map ermittelt. Die manuelle Auswahl dient nur als Fallback. |
+| **Map placeables XML** | **Browse XML** | Zeigt die aktuell verwendete `placeables.xml`. Die Datei wird normalerweise automatisch über die `modDesc.xml` der Map ermittelt. Mit **XML wählen** kannst Du auch eine [externe Arbeitskopie](GettingStarted.md#externe-arbeitskopie-öffnen) für die aktuelle Sitzung öffnen. |
 | **Mods Folder** | **Select Mod Folder** | Gemeinsamer Root-Ordner der Mod-ZIPs und entpackten Mods, aus denen Mod-Placeables und Mod-Zäune geladen werden können. |
 | **Backup folder** | **Backup Folder** | Zielordner für automatische XML-Backups. Ist kein eigener Ordner festgelegt, verwendet das Toolkit das Verzeichnis der aktiven `placeables.xml`. |
 

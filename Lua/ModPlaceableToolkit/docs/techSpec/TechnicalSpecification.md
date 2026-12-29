@@ -20,7 +20,9 @@ Das Toolkit verändert XML-Dateien gezielt. Ein vollständiges Neuschreiben der 
 
 ## Start und Konfiguration
 
-Die Map-Konfiguration wird aus dem aktuellen Map-Kontext geladen. Die `placeables.xml` wird normalerweise über die `modDesc.xml` ermittelt; die manuelle Auswahl ist ein Fallback. Map-spezifisch gespeichert werden unter anderem:
+Die Map-Konfiguration wird aus dem aktuellen Map-Kontext geladen. Die `placeables.xml` wird normalerweise über die `modDesc.xml` ermittelt. Eine bestätigte externe Arbeitskopie ohne eigene `modDesc.xml` gilt nur für die Sitzung. Der Profilpfad der Karten-XML bleibt erhalten. Beim Schliessen werden die temporären Vorschauen der Kopie entfernt. Der Abgleich der Mod-Abhängigkeiten setzt weiterhin eine eindeutige Kartenzuordnung voraus.
+
+Map-spezifisch gespeichert werden unter anderem:
 
 - Mod-Ordner für ZIPs und entpackte Mods,
 - `placeables.xml`, `modDesc.xml` und Backup-Ordner,

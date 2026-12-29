@@ -70,8 +70,8 @@ Wenn **Map placeables XML** leer oder falsch ist:
 
 1. Prüfe den entsprechenden Map-Eintrag in der `modDesc.xml`.
 2. Prüfe, ob die referenzierte Datei tatsächlich existiert.
-3. Verwende **Browse XML** nur als Fallback und wähle die Map-`placeables.xml`.
-4. Führe danach **Reload XML Data** aus.
+3. Wähle über **XML wählen** die `placeables.xml` der Karte. Das Toolkit lädt sie beim Wechsel neu.
+4. Für eine [externe Arbeitskopie](GettingStarted.md#externe-arbeitskopie-öffnen) ohne eigene `modDesc.xml` bestätige den Pfad im Dialog. Gehört die Datei zu einer anderen Karte, öffne zuerst die zugehörige Karte.
 
 > Verwende nicht die `placeables.xml` eines Savegames als aktive Map-Datei. Dafür gibt es **Import Savegame**.
 
