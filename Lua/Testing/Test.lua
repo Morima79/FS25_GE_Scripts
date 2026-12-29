@@ -9808,6 +9808,49 @@ function MPTTest:start()
     self:run("Automatic modDesc/placeables.xml detection", function()
         return self:testAutomaticPlaceablesDetection(toolkit)
     end)
+    self:run("Editor upgrades share settings and preserve both legacy copies", function()
+        local root = getAppDataPath() .. "mpt_upgrade_" .. MPTFileOperations.newSuffix() .. "/"
+        local first, second = root .. "GE 1/", root .. "GE 2/"
+        local name = "modPlaceableToolkit.xml"
+        local previous = toolkitClass.SETTINGS_PATH
+        createFolder(root)
+        createFolder(first)
+        createFolder(second)
+        local ok, reason = pcall(function()
+            local function fixture(folder, id)
+                local xml = assert(XMLFile.create("mptUpgradeFixture", folder .. name, "settings"))
+                xml:setString("settings.maps.map(0)#id", id)
+                xml:setString("settings.maps.map(0).modExtractFolder", folder)
+                xml:setString("settings.maps.map(1)#id", "other")
+                xml:save()
+                xml:delete()
+            end
+            fixture(first, "original")
+            fixture(second, "different")
+            local path = toolkitClass.prepareSettings(first)
+            assertEqual(path, root .. "ModPlaceableToolkit/" .. name, "Unexpected shared profile location")
+            assertTrue(MPTFileOperations.sameContents(first .. name, path), "Migration lost profile data")
+            toolkitClass.SETTINGS_PATH = path
+            local function reopen()
+                local t = setmetatable({settings = toolkitClass.defaultMapSettings(),
+                    settingsMapIdOverride = "original", settingsSceneFilenameOverride = root .. "map.i3d"}, {__index = toolkitClass})
+                assertTrue(t:loadSettings(), "Could not reopen shared settings")
+                assertEqual(#t.mapSettingsProfiles, 2, "Lost other map")
+                return t
+            end
+            local t = reopen()
+            assertEqual(t.settings.modExtractFolder, first, "Lost custom mod directory")
+            t.settings.showComments = true
+            assertTrue(t:saveSettings(), "Could not save shared settings")
+            assertEqual(toolkitClass.prepareSettings(second:sub(1, -2)), path, "Version changed the profile location")
+            assertTrue(reopen().settings.showComments, "Upgrade replaced current preferences")
+            assertTrue(fileExists(second .. name) and not MPTFileOperations.sameContents(first .. name, path),
+                "Saving changed a legacy file")
+        end)
+        toolkitClass.SETTINGS_PATH = previous
+        deleteTestFolder(root)
+        if not ok then error(reason, 0) end
+    end)
     self:run("Complete map-specific settings merge with map ID and scene-path fallback", function()
         return self:testMapSpecificSettings(toolkit, toolkitClass)
     end)

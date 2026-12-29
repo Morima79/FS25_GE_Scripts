@@ -397,6 +397,7 @@
         <e k="dependenciesAdded" v="; dependencies added: %{count}d" tag="format"/>
         <e k="unsafeRecovery" v="Unsafe to restore. Check backup at %{path}s" tag="format"/>
         <e k="foreignMapConfig" v="Cannot match placeables.xml to modDesc.xml. Dependency update cancelled."/>
+        <e k="settingsMigration" v="Could not open or migrate settings to %{path}s. Check the file and folder permissions." tag="format"/>
         <e k="settingsInvalid" v="Could not verify the file or map profile."/>
         <e k="settingsFailure" v="Failed to save settings. %{reason}s" tag="format"/>
         <e k="dependencyVerification" v="Could not verify modDesc.xml"/>

@@ -52,7 +52,39 @@ ModPlaceableToolkit.MAP_SETTING_TYPES = {
     groupWindowHeight = "int"
 }
 
-ModPlaceableToolkit.SETTINGS_PATH = getAppDataPath() .. "modPlaceableToolkit.xml"
+local settingsFilename = "modPlaceableToolkit.xml"
+
+-- GE returns its versioned user directory. Keep profiles in a sibling
+-- directory so every editor version for this Windows user sees the same file.
+local function sharedSettingsPath(editorFolder)
+    local parent = M79Utils.dirname(M79Utils.normalizeSlashes(editorFolder):gsub("/+$", ""))
+    if M79Utils.isBlank(parent) then return nil end
+    return M79Utils.joinPath(parent, "ModPlaceableToolkit/" .. settingsFilename)
+end
+
+local defaultSettingsPath = sharedSettingsPath(getAppDataPath())
+ModPlaceableToolkit.SETTINGS_PATH = defaultSettingsPath
+
+function ModPlaceableToolkit.prepareSettings(editorFolder)
+    local path = sharedSettingsPath(editorFolder)
+    if not path or fileExists(path) then return path end
+    local directory = M79Utils.dirname(path)
+    if not folderExists(directory) then
+        createFolder(directory)
+        if not folderExists(directory) then return nil end
+    end
+    local legacy = M79Utils.joinPath(editorFolder, settingsFilename)
+    if fileExists(legacy) then
+        local xml = XMLFile.load("mptLegacySettings", legacy)
+        if not xml then return nil end
+        local valid = xml:getRootName() == "settings"
+        xml:delete()
+        -- Preserve every map and unknown fields. Never replace another
+        -- session's settings or remove the previous GE version's copy.
+        if not valid or not MPTFileOperations.copyVerified(legacy, path, false) then return nil end
+    end
+    return path
+end
 
 local defaultModsFolder
 local function getDefaultMapSetting(settingName)
@@ -256,12 +288,27 @@ function ModPlaceableToolkit:configureDialogPosition()
 end
 
 function ModPlaceableToolkit:loadSettings()
-    local xmlFile = XMLFile.loadIfExists("placeableToolkitSettings", ModPlaceableToolkit.SETTINGS_PATH)
-    if xmlFile == nil then
-        return
+    local path = ModPlaceableToolkit.SETTINGS_PATH
+    -- Isolated test sessions explicitly override SETTINGS_PATH.
+    if path == defaultSettingsPath then
+        local ok, prepared = pcall(ModPlaceableToolkit.prepareSettings, getAppDataPath())
+        if not ok or not prepared then
+            self.settingsLoadFailed = true
+            printWarning("[MPT] " .. MPTLocalization.text("settingsMigration", "path", tostring(path)))
+            return false
+        end
     end
-
+    self.settingsLoadFailed = nil
+    if not fileExists(path) then return true end
+    local xmlFile = XMLFile.load("placeableToolkitSettings", path)
+    if not xmlFile or xmlFile:getRootName() ~= "settings" then
+        if xmlFile then xmlFile:delete() end
+        self.settingsLoadFailed = true
+        printWarning("[MPT] " .. MPTLocalization.text("settingsMigration", "path", path))
+        return false
+    end
     self.mapSettingsProfiles = readMapSettingsProfiles(xmlFile)
+    xmlFile:delete()
 
     local mapId, _, sceneKey = self:getCurrentMapSettingsIdentity()
     local currentProfile = self:findMapSettingsProfile(mapId, sceneKey)
@@ -275,7 +322,7 @@ function ModPlaceableToolkit:loadSettings()
         self.settings.lastPreplacedPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastPreplacedPlaceableConfig)
     end
 
-    xmlFile:delete()
+    return true
 end
 
 function ModPlaceableToolkit:findMapModDescFilename()
@@ -414,6 +461,9 @@ local function writeProfiles(self, xmlFile)
 end
 
 local function saveProfiles(self)
+    if self.settingsLoadFailed then
+        return false, MPTLocalization.text("settingsMigration", "path", tostring(ModPlaceableToolkit.SETTINGS_PATH))
+    end
     local path = ModPlaceableToolkit.SETTINGS_PATH
     local files = MPTFileOperations
     local exists = fileExists(path)

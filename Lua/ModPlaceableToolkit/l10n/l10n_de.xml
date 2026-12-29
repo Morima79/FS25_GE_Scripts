@@ -397,6 +397,7 @@
         <e k="dependenciesAdded" v=". Hinzugefügte Abhängigkeiten: %{count}d" tag="format"/>
         <e k="unsafeRecovery" v="Wiederherstellung nicht sicher. Sicherung prüfen unter %{path}s" tag="format"/>
         <e k="foreignMapConfig" v="Die gewählte placeables.xml gehört nicht eindeutig zur modDesc.xml. Abgleich abgebrochen."/>
+        <e k="settingsMigration" v="Einstellungen konnten nicht geöffnet oder nach %{path}s übernommen werden. Prüfe die Datei und die Ordnerrechte." tag="format"/>
         <e k="settingsInvalid" v="Datei oder Kartenprofil konnte nicht geprüft werden."/>
         <e k="settingsFailure" v="Einstellungen konnten nicht gespeichert werden. %{reason}s" tag="format"/>
         <e k="dependencyVerification" v="modDesc.xml konnte nicht geprüft werden"/>

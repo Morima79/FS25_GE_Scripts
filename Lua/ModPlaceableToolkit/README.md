@@ -34,6 +34,10 @@ At startup the toolkit uses the editor language for controls, dialogs, catalog l
 
 Before saving a map for distribution, use **Clear All Previews** and then **Validate Data**.
 
+## Settings
+
+All editor versions for the same Windows user share `%LOCALAPPDATA%\ModPlaceableToolkit\modPlaceableToolkit.xml`. On first launch, if the shared file is missing, the toolkit copies the settings from the current editor version and leaves the original intact. Start the updated toolkit once before upgrading GE. If you have already upgraded and only the previous editor folder contains your profiles, copy its `modPlaceableToolkit.xml` into the shared folder before first launch.
+
 ## Documentation
 
 The detailed guides are in German.

@@ -35,6 +35,10 @@ Beim Start übernimmt das Toolkit die Sprache des Editors für die Oberfläche, 
 
 Die Einrichtung und der erste Arbeitsablauf sind in [Erste Schritte](docs/user/GettingStarted.md) beschrieben.
 
+## Einstellungen
+
+Alle Editorversionen desselben Windows-Benutzers verwenden `%LOCALAPPDATA%\ModPlaceableToolkit\modPlaceableToolkit.xml`. Fehlt die gemeinsame Datei, kopiert das Toolkit beim ersten Start die Einstellungen der aktuellen Editorversion. Das Original bleibt erhalten. Starte das aktualisierte Toolkit einmal vor dem GE-Update. Falls Du GE bereits aktualisiert hast und Deine Profile nur im bisherigen Editorordner liegen, kopiere dessen `modPlaceableToolkit.xml` vor dem ersten Start in den gemeinsamen Ordner.
+
 ## Dokumentation
 
 ### Benutzerdokumentation
