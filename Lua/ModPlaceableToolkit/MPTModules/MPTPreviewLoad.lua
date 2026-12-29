@@ -30,13 +30,7 @@ function MPTPreviewLoad.install(
         end
         if entry.sceneNode == nil or not entityExists(entry.sceneNode) then return end
 
-        local definitionEntry = entry
-        if entry.isPreplaced then
-            local sceneXmlFilename = getUserAttribute(entry.sceneNode, "xmlFilename")
-            if not string.isNilOrWhitespace(sceneXmlFilename) then
-                definitionEntry = MPTPathResolver.createEntryForSourceFilename(entry, sceneXmlFilename)
-            end
-        end
+        local definitionEntry = entry.isPreplaced and MPTPathResolver.getSceneDefinitionEntry(entry) or entry
         if not string.isNilOrWhitespace(definitionEntry.filename) then
             local definition = definitionEntry == entry and entry.resolvedDefinition or nil
             local resolvedXml = definitionEntry == entry and entry.resolvedXmlFilename or nil

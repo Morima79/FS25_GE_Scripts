@@ -2016,10 +2016,7 @@ function ModPlaceableToolkit:loadHusbandryFencePreviews(entries, definitionCache
                 printError(string.format("[MPT] [%s] Husbandry fence requires a loaded placeable scene node", entry.runtimeKey))
             else
                 local context = buildResolverContext(self, entry, nil)
-                local sceneXml = getUserAttribute(entry.sceneNode, "xmlFilename")
-                local definitionEntry = not string.isNilOrWhitespace(sceneXml)
-                    and MPTPathResolver.createEntryForSourceFilename(entry, sceneXml)
-                    or entry
+                local definitionEntry = MPTPathResolver.getSceneDefinitionEntry(entry)
                 local resolvedPlaceableXml, _, placeableResolveError = MPTPathResolver.resolvePlaceableXml(definitionEntry, context)
                 local definition, fenceXml, fenceError
                 if resolvedPlaceableXml ~= nil then
@@ -2075,10 +2072,7 @@ local function resolveFencePreviewEditContext(toolkit, entry, auxiliary)
         fenceXml = entry.husbandryFenceResolvedXmlFilename
         if definition == nil or string.isNilOrWhitespace(fenceXml) then
             local context = buildResolverContext(toolkit, entry, nil)
-            local sceneXml = entry.sceneNode ~= nil and entityExists(entry.sceneNode) and getUserAttribute(entry.sceneNode, "xmlFilename") or nil
-            local definitionEntry = not string.isNilOrWhitespace(sceneXml)
-                and MPTPathResolver.createEntryForSourceFilename(entry, sceneXml)
-                or entry
+            local definitionEntry = MPTPathResolver.getSceneDefinitionEntry(entry)
             local resolvedPlaceableXml, _, placeableResolveError = MPTPathResolver.resolvePlaceableXml(definitionEntry, context)
             if resolvedPlaceableXml ~= nil then
                 definition, fenceXml, resolveError = MPTPathResolver.resolveHusbandryFence(resolvedPlaceableXml, context)
@@ -2131,10 +2125,7 @@ function ModPlaceableToolkit:scanHusbandryFenceAnchors()
             and entry.sceneNode ~= nil
             and entityExists(entry.sceneNode) then
             local context = buildResolverContext(self, entry, nil)
-            local sceneXml = getUserAttribute(entry.sceneNode, "xmlFilename")
-            local definitionEntry = not string.isNilOrWhitespace(sceneXml)
-                and MPTPathResolver.createEntryForSourceFilename(entry, sceneXml)
-                or entry
+            local definitionEntry = MPTPathResolver.getSceneDefinitionEntry(entry)
             local resolvedPlaceableXml, _, placeableResolveError = MPTPathResolver.resolvePlaceableXml(definitionEntry, context)
             if resolvedPlaceableXml ~= nil then
                 local placeableDefinition, definitionError = MPTPathResolver.resolvePlaceableDefinition(resolvedPlaceableXml, context)
@@ -2378,7 +2369,8 @@ function ModPlaceableToolkit:scanFencePanels(result)
     local function scan(entry, segments, auxiliary)
         if not segments or #segments == 0 then return end
         local context = buildResolverContext(self, entry, nil)
-        local xml, _, reason = MPTPathResolver.resolvePlaceableXml(entry, context)
+        local source = auxiliary and MPTPathResolver.getSceneDefinitionEntry(entry) or entry
+        local xml, _, reason = MPTPathResolver.resolvePlaceableXml(source, context)
         local definition
         if xml and auxiliary then
             local fence

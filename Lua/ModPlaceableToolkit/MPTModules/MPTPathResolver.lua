@@ -257,6 +257,18 @@ function MPTPathResolver.createEntryForSourceFilename(entry, filename)
     return result
 end
 
+-- Preplaced stalls can have only a uniqueId in placeables.xml.
+function MPTPathResolver.getSceneDefinitionEntry(entry)
+    local node = entry.sceneNode
+    if node ~= nil and node ~= 0 and entityExists(node) then
+        local source = getUserAttribute(node, "xmlFilename")
+        if not isBlank(source) then
+            return MPTPathResolver.createEntryForSourceFilename(entry, source)
+        end
+    end
+    return entry
+end
+
 function MPTPathResolver.resolvePlaceableXml(entry, context)
     if entry == nil then
         return nil, {}, MPTLocalization.message("entryNil")

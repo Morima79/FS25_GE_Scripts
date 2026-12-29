@@ -10032,6 +10032,28 @@ function MPTTest:start()
     self:run("Fence control-point model and locks", function()
         return self:testFenceControlPointModel(toolkitClass)
     end)
+    self:run("Preplaced stall fence scan reads the scene XML without changing the cached filename", function()
+        local owner = toolkitClass.newHeadless()
+        local entry = {index=0, runtimeKey="placeable:0", isPreplaced=true, filename="",
+            husbandryFenceSegments={{id="SEGMENT", start="0 0 0", ["end"]="6 0 0"}}}
+        owner.placeablesCache = {entry}
+        local node = createTransformGroup("mptTestStallSource")
+        local ok, err = pcall(function()
+            entry.sceneNode = node
+            assertTrue(MPTPathResolver.getSceneDefinitionEntry(entry) == entry)
+            setUserAttribute(node, "xmlFilename", UserAttributeType.STRING,
+                "$data/placeables/brandless/animalHusbandries/cowBarn/cowBarn.xml")
+            local result = {issues={}, errors=0, warnings=0}
+            owner:scanFencePanels(result)
+            for _, issue in ipairs(result.issues) do
+                assertTrue(issue.code ~= "FENCE_PANEL_UNRESOLVED", issue.message)
+            end
+            assertTrue(string.find(entry.husbandryFenceResolvedXmlFilename or "", "cowFence.xml", 1, true) ~= nil)
+            assertEqual(entry.filename, "")
+        end)
+        delete(node)
+        if not ok then error(err) end
+    end)
     self:run("Terrain validation separates slope, gate height, ground and swing", function()
         local info = {class="FenceGate", length=4, swingRadius=2}
         local function scan(fn)
