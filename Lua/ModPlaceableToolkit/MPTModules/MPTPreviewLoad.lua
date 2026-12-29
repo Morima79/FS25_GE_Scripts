@@ -5,7 +5,7 @@
 MPTPreviewLoad = {}
 
 function MPTPreviewLoad.install(
-    finishPreviewLoad, finishPreviewRebuild, resolveEntryDefinition)
+    ModPlaceableToolkit, finishPreviewLoad, finishPreviewRebuild, resolveEntryDefinition)
     local function createPreviewLoadSummary()
         return {
             loaded = 0,

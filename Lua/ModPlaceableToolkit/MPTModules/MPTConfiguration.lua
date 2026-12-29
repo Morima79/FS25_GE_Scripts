@@ -4,9 +4,11 @@
 
 MPTConfiguration = {}
 
-function ModPlaceableToolkit:setPlaceableConfigFile(path)
-    if M79Utils.isBlank(path) or self.previewLoadTask or self.rebuildingPreviews then return false end
-    return self:reloadFromUI({switchPath = path})
+function MPTConfiguration.install(ModPlaceableToolkit)
+    function ModPlaceableToolkit:setPlaceableConfigFile(path)
+        if M79Utils.isBlank(path) or self.previewLoadTask or self.rebuildingPreviews then return false end
+        return self:reloadFromUI({switchPath = path})
+    end
 end
 
 function MPTConfiguration.prepare(toolkit, path, reload)

@@ -7,6 +7,9 @@
 -- AlwaysLoaded: no
 
 source("editorUtils.lua")
+-- Menu scripts have separate namespaces. Use the class explicitly exported
+-- by the toolkit for both the runner and the individual test fixtures.
+local ModPlaceableToolkit = _G["g_modPlaceableToolkitClass"]
 local gamePath = EditorUtils.getGameBasePath()
 if gamePath == nil then
     return
@@ -9677,7 +9680,7 @@ end
 function MPTTest:start()
     print("\n[MPT TEST] Starting ModPlaceableToolkit smoke tests")
 
-    local toolkitClass = _G["g_modPlaceableToolkitClass"] or ModPlaceableToolkit
+    local toolkitClass = ModPlaceableToolkit
     if toolkitClass == nil then
         printError("[MPT TEST] ModPlaceableToolkit code is not loaded. Start the toolkit once, then run this test script.")
         return

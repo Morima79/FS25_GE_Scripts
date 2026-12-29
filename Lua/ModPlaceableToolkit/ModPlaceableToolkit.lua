@@ -156,10 +156,15 @@ if not sourceToolkitFile("MPTModules/MPTPlaceableDeleter.lua") then
     return
 end
 
-ModPlaceableToolkit = {}
+-- GE runs menu scripts in a local namespace. Sourced modules cannot
+-- resolve this class by name, so pass it to every method installer.
+local ModPlaceableToolkit = {}
 if not sourceToolkitFile("MPTModules/MPTPreviewIndex.lua") then return end
 if not sourceToolkitFile("MPTModules/MPTConfiguration.lua") then return end
 if not sourceToolkitFile("MPTModules/MPTSettings.lua") then return end
+MPTPreviewIndex.install(ModPlaceableToolkit)
+MPTConfiguration.install(ModPlaceableToolkit)
+MPTSettings.install(ModPlaceableToolkit)
 ModPlaceableToolkit.TEMP_ROOT_NAME = MPTPreviewManager.TEMP_ROOT_NAME
 ModPlaceableToolkit.PREVIEW_PREFIX = MPTPreviewManager.PREVIEW_PREFIX
 
@@ -4275,7 +4280,7 @@ function ModPlaceableToolkit:recreateModPlaceableNodeFromConfig(entry, definitio
 end
 
 MPTPreviewLoad.install(
-    finishPreviewLoad, finishPreviewRebuild, resolveEntryDefinition)
+    ModPlaceableToolkit, finishPreviewLoad, finishPreviewRebuild, resolveEntryDefinition)
 
 function ModPlaceableToolkit:collectUnsavedPreviewChanges(runtimeKeyFilter)
     local changes = {
