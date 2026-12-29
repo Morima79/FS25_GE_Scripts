@@ -1,12 +1,6 @@
 # FS25 – Arbeitsregeln
 
-## Auftrag und Arbeitsbereich
-
-- Aktuelle konkrete Benutzeranweisungen haben im Rahmen übergeordneter Vorgaben Vorrang vor Projektkonventionen. Frühere Freigaben gelten nur für den damaligen Auftrag. Bei unklaren folgenreichen Entscheidungen zuerst klären und unabhängige Arbeiten fortsetzen.
-- Den Benutzer mit Du ansprechen. Vor Änderungen pro Repository `git status --short`, betroffene READMEs, Dokumentation und vergleichbare Implementierungen prüfen. Fremde Änderungen erhalten. Bei Konflikten die betroffene Arbeit anhalten.
-- Beobachtbares Verhalten, Spielkompatibilität, Dateiformate und Struktur schützen. Vereinfachungen sind möglich. Keine APIs, Spielmechaniken oder Konventionen erfinden. Vor eigenen Hilfen vorhandene Werkzeuge und passende FS25-Referenzen prüfen.
-- Temporäre Daten und Testausgaben in einem eigenen geprüften lokalen Ordner ausserhalb von Repository und OneDrive halten. Persönliche Profile, Spielstände und Vorlagen schützen. Nur eigene Testdaten aufräumen.
-- Lizenz und Urheberhinweise erhalten. Herkunft und Nutzungsrechte fremder Inhalte prüfen. Lizenzänderungen nur auf ausdrücklichen Auftrag. Keine privaten Testdaten oder fremden Assets in öffentliche Skills oder Pakete übernehmen.
+<!-- BEGIN MANAGED: common -->
 
 ## Sprache und Git
 
@@ -37,6 +31,18 @@
 - Pull Requests und Branch-Löschungen nur mit ausdrücklicher Freigabe ausführen.
 - Secrets, Tokens, persönliche Pfade, lokale Einstellungen, Logs, Cache-Dateien und generierte temporäre Artefakte nicht committen.
 - Vor einem vorgeschlagenen Commit prüfen, ob `.gitignore` und Repository-Status plausibel sind.
+
+<!-- END MANAGED: common -->
+
+<!-- BEGIN MANAGED: fs25 -->
+
+## Auftrag und Arbeitsbereich
+
+- Aktuelle konkrete Benutzeranweisungen haben im Rahmen übergeordneter Vorgaben Vorrang vor Projektkonventionen. Frühere Freigaben gelten nur für den damaligen Auftrag. Bei unklaren folgenreichen Entscheidungen zuerst klären und unabhängige Arbeiten fortsetzen.
+- Den Benutzer mit Du ansprechen. Vor Änderungen pro Repository `git status --short`, betroffene READMEs, Dokumentation und vergleichbare Implementierungen prüfen. Fremde Änderungen erhalten. Bei Konflikten die betroffene Arbeit anhalten.
+- Beobachtbares Verhalten, Spielkompatibilität, Dateiformate und Struktur schützen. Vereinfachungen sind möglich. Keine APIs, Spielmechaniken oder Konventionen erfinden. Vor eigenen Hilfen vorhandene Werkzeuge und passende FS25-Referenzen prüfen.
+- Temporäre Daten und Testausgaben in einem eigenen geprüften lokalen Ordner ausserhalb von Repository und OneDrive halten. Persönliche Profile, Spielstände und Vorlagen schützen. Nur eigene Testdaten aufräumen.
+- Lizenz und Urheberhinweise erhalten. Herkunft und Nutzungsrechte fremder Inhalte prüfen. Lizenzänderungen nur auf ausdrücklichen Auftrag. Keine privaten Testdaten oder fremden Assets in öffentliche Skills oder Pakete übernehmen.
 
 ## Kartennamen in öffentlichen Texten
 
@@ -83,6 +89,8 @@
 ## Abschluss
 
 Ergebnis, geänderte Dateien, Prüfungen und Git-Status berichten. Soweit zutreffend Changelog, Commit, Push, Tag, manuelle Testschritte und offene Punkte nennen. Bei reinen Fragen genügt die direkte Antwort.
+
+<!-- END MANAGED: fs25 -->
 
 ## FS25_GE_Scripts
 
