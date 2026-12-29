@@ -117,7 +117,7 @@ function MPTFencePanels.fitSection(points, panel)
     end
 end
 
-function MPTFencePanels.hasOpenStubs(segments, fence)
+local function customizableStart(fence)
     local sections = fence and fence.sections or {}
     local last = sections[#sections]
     if not last or not last.customizable then return false end
@@ -126,7 +126,14 @@ function MPTFencePanels.hasOpenStubs(segments, fence)
         if sections[i].customizable then return false end
         fixed = fixed + #sections[i].nodes - 1
     end
-    if #segments ~= fixed + 2 then return false end
+    return fixed + 1
+end
+
+function MPTFencePanels.hasOpenStubs(segments, fence)
+    local first = customizableStart(fence)
+    if not first or #segments ~= first + 1 then return false end
+    local fixed = first - 1
+    local last = fence.sections[#fence.sections]
     local a, b = segments[fixed+1], segments[fixed+2]
     local matches = MPTFencePreview.topologyPositionsMatch
     return a.id == last.segmentId and b.id == last.segmentId
@@ -134,8 +141,32 @@ function MPTFencePanels.hasOpenStubs(segments, fence)
             or matches(a["end"], b.start) or matches(a["end"], b["end"]))
 end
 
+-- Only compare neighbours inside the customizable run. Distinct fixed
+-- sections and intentionally open start/end pieces have their own rules.
+function MPTFencePanels.husbandryBreaks(segments, fence)
+    local gaps = {}
+    local first = customizableStart(fence)
+    if not first or MPTFencePanels.hasOpenStubs(segments, fence) then return gaps end
+    for i = first, #segments - 1 do
+        local a, b = segments[i], segments[i+1]
+        local ax, _, az = M79Utils.parseVec3(a["end"])
+        local bx, _, bz = M79Utils.parseVec3(b.start)
+        if ax and bx then
+            local distance = math.sqrt((ax-bx)^2 + (az-bz)^2)
+            if distance > 0.01 then table.insert(gaps, {index=i, distance=distance}) end
+        end
+    end
+    return gaps
+end
+
 local function describe(length, target)
-    local value = string.format("%.3f m → %.3f m (%+.1f cm)", length, target, (target-length)*100)
+    local delta = target - length
+    local value
+    if math.abs(delta) < 0.001 then
+        value = string.format("%.6f m → %.6f m (%+.3f mm)", length, target, delta*1000)
+    else
+        value = string.format("%.3f m → %.3f m (%+.1f cm)", length, target, delta*100)
+    end
     if MPTLocalization.languageCode == "de" then value = value:gsub("%.", ",") end
     return value
 end

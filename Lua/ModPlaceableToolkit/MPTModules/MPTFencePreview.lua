@@ -282,6 +282,33 @@ function MPTFencePreview.getHusbandryFenceAnchors(placeableRoot, placeableDefini
     return segments[1].start, segments[#segments]["end"], nil
 end
 
+-- Resolve an unplaced stall without registering a preview or mutating its cache entry.
+function MPTFencePreview.readHusbandryAnchors(entry, definition, fenceXml)
+    if entry.sceneNode and entityExists(entry.sceneNode) then
+        return MPTFencePreview.getHusbandryFenceAnchors(entry.sceneNode, definition, fenceXml)
+    end
+    local x, y, z = M79Utils.parseVec3(entry.position)
+    local rx, ry, rz = M79Utils.parseVec3(entry.rotation)
+    if entry.isPreplaced or not x or not rx then return nil, nil, MPTLocalization.message("missingRoot") end
+    local wrapper = createTransformGroup("mptAnchorCheck")
+    local ok, first, last, reason = pcall(function()
+        local group = createTransformGroup("placeable")
+        link(wrapper, group)
+        local ref, failure = createI3DReference(definition.i3dFilename, true)
+        if ref and ref ~= 0 then link(group, ref) end
+        if failure ~= LoadI3DFailedReason.NONE or not ref or ref == 0 then
+            return nil, nil, MPTLocalization.message("i3dError", "path", definition.i3dFilename)
+        end
+        MPTPathResolver.applyDeletedNodes(ref, definition.deletedNodes, definition.i3dMappings)
+        setTranslation(wrapper, x, y, z)
+        setRotation(wrapper, math.rad(rx), math.rad(ry), math.rad(rz))
+        return MPTFencePreview.getHusbandryFenceAnchors(wrapper, definition, fenceXml)
+    end)
+    delete(wrapper)
+    if not ok then return nil, nil, tostring(first) end
+    return first, last, reason
+end
+
 local function vectorMatches(ax, ay, az, bx, by, bz)
     return ax ~= nil and bx ~= nil
         and math.abs(ax - bx) < 0.001

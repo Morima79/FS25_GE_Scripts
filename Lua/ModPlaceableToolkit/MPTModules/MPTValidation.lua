@@ -188,6 +188,12 @@ local function scanDependencies(toolkit, result)
     if isBlank(filename) or not fileExists(filename) then return end
     local modDescFilename = MPTDependencies.owner(filename, toolkit.settings.modDescFilename)
     if not modDescFilename then
+        local path = M79Utils.normalizeSlashes(filename)
+        local directory, map = path:match("^(.-)(map%u%u)/config/placeables%.xml$")
+        if (map == "mapEU" or map == "mapAS" or map == "mapUS")
+            and not MPTDependencies.owner(filename)
+            and fileExists(directory .. map .. "/" .. map .. ".xml")
+            and fileExists(directory .. map .. "/" .. map .. ".i3d") then return end
         addIssue(result, "warning", "MAP_CONFIG_MISMATCH", MPTLocalization.message("foreignMapConfig"))
         return
     end

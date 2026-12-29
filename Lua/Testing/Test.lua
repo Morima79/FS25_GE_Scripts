@@ -10298,6 +10298,16 @@ function MPTTest:start()
     self:run("Fence point preview snaps in both directions, honours opt-out and saves", function()
         return self:testPanelAdjustment(toolkitClass)
     end)
+    self:run("Stall continuity excludes fixed sections, open stubs and elevation changes", function()
+        local fence = {sections={{nodes={"a","b"}}, {customizable=true, segmentId="A"}}}
+        local s = {{}, {id="A",start="0 0 0",["end"]="1 0 0"}, {id="A",start="2 0 0",["end"]="3 0 0"}}
+        assertEqual(#MPTFencePanels.husbandryBreaks(s, fence), 0)
+        s[4] = {id="A",start="3 1 0",["end"]="4 0 0"}
+        local gaps = MPTFencePanels.husbandryBreaks(s, fence)
+        assertEqual(#gaps, 1)
+        assertEqual(gaps[1].index, 2)
+        assertEqual(gaps[1].distance, 1)
+    end)
     self:run("Anchor prompt lists each stall once and reports signed corrections in centimetres", function()
         local show, scan = MPTDialog.showYesNo, MPTValidation.scan
         local ok, reason = pcall(function()
@@ -10324,6 +10334,19 @@ function MPTTest:start()
                 and first:find("X +3.0", 1, true) and first:find("Z -4.0", 1, true), first)
             assertTrue(last:find("Y -2.5", 1, true), last)
             confirm(false)
+            repairs[1].manual = true
+            body = nil
+            result = t:runReadOnlyValidation()
+            assertEqual(#result.husbandryFenceAnchorRepairs, 1)
+            assertEqual(result.husbandryFenceAnchorRepairs[1], repairs[2])
+            assertTrue(body:find("[002] Stable", 1, true) and not body:find("[001] Stable", 1, true))
+            confirm(false)
+            repairs[2].manual = true
+            body = nil
+            result = t:runReadOnlyValidation()
+            assertEqual(#result.husbandryFenceAnchorRepairs, 0)
+            assertEqual(body, nil)
+            repairs[1].manual, repairs[2].manual = nil, nil
             for i = 3, 14 do
                 repairs[i] = {entry = {index = i, filename = "barn.xml"}, group = {points = {{}}}}
             end

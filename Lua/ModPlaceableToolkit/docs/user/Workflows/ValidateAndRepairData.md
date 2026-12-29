@@ -64,7 +64,11 @@ Prüfe die vorgeschlagenen Punkte vor dem Bestätigen. **Nein** lässt die XML u
 
 ## Stallzaun-Anker korrigieren
 
-Für einen geladenen Stall mit `husbandryFence` vergleicht **Validate Data** den ersten XML-Startpunkt und den letzten XML-Endpunkt mit den äusseren, in der Stall-XML konfigurierten Gebäudeankern. Abweichungen werden getrennt als `HUSBANDRY_FENCE_START_MISMATCH` und `HUSBANDRY_FENCE_END_MISMATCH` gemeldet.
+Für einen Stall mit `husbandryFence` vergleicht **Validate Data** den ersten XML-Startpunkt und den letzten XML-Endpunkt mit den äusseren, in der Stall-XML konfigurierten Gebäudeankern. Abweichungen werden getrennt als `HUSBANDRY_FENCE_START_MISMATCH` und `HUSBANDRY_FENCE_END_MISMATCH` gemeldet.
+
+Ohne Vorschau lädt das Toolkit das Stallmodell kurz für die Messung. Bei mehr als 50 cm räumlicher Abweichung an einem der beiden Endpunkte oder einer Unterbrechung im anpassbaren Zaun bleibt der gesamte Stall von der automatischen Ankerkorrektur ausgeschlossen. Prüfe die gemeldeten Punkte manuell. Horizontale Abstände über 10 mm zwischen aufeinanderfolgenden Segmenten im anpassbaren Schlussabschnitt erscheinen mit beiden Segmentnummern im Log. Reine Start- und Endstücke haben eine eigene Meldung.
+
+Bei Panellängen unter 1 mm Differenz zeigt das Log die Änderung in Millimetern. Auf den drei Standardkarten ohne eigene Modbeschreibung entfällt der Abgleich mit der modDesc.xml.
 
 Vor der Bestätigung zeigt der Dialog jeden betroffenen Stall einmal mit Nummer und Name aus der Objektliste. Bei langen Listen verweist er für die übrigen Ställe auf das GE-Log. Dort steht pro Endpunkt der räumliche Abstand in Zentimetern. Die Werte für X, Y und Z zeigen die Korrekturrichtung vom XML-Punkt zum Gebäudeanker. Ein positives Y hebt den Punkt an, ein negatives Y senkt ihn ab.
 

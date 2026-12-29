@@ -695,7 +695,8 @@ function ModPlaceableToolkit:runReadOnlyValidation()
     if cacheLoaded then
         husbandryFenceAnchorRepairs, husbandryFenceAnchorIssues = self:scanHusbandryFenceAnchors()
     end
-    result.husbandryFenceAnchorRepairs = husbandryFenceAnchorRepairs
+    local safeRepairs = {}
+    result.husbandryFenceAnchorRepairs = safeRepairs
     for _, issue in ipairs(husbandryFenceAnchorIssues) do
         table.insert(result.issues, issue)
         result.errors = result.errors + 1
@@ -717,6 +718,14 @@ function ModPlaceableToolkit:runReadOnlyValidation()
         result.warnings = result.warnings + 1
     end
     for _, repair in ipairs(husbandryFenceAnchorRepairs) do
+        if repair.manual then
+            table.insert(result.issues, {severity="warning", code="HUSBANDRY_FENCE_MANUAL",
+                entry=repair.entry, runtimeKey=repair.entry.runtimeKey, uniqueId=repair.entry.uniqueId,
+                message=MPTLocalization.message("anchorManual", "name", fenceEntryLabel(repair.entry))})
+            result.warnings = result.warnings + 1
+        else
+            table.insert(safeRepairs, repair)
+        end
         if repair.startMismatch then reportAnchorMismatch(repair.entry, "start", repair.currentStart, repair.expectedStart) end
         if repair.endMismatch then reportAnchorMismatch(repair.entry, "end", repair.currentEnd, repair.expectedEnd) end
     end
@@ -735,8 +744,8 @@ function ModPlaceableToolkit:runReadOnlyValidation()
         self:promptAddMissingUniqueIds(summary .. "\n\n")
     elseif result.preplacedSynchronization ~= nil and not result.preplacedSynchronization.isSynchronized then
         self:promptRepairPreplacedSynchronization(result.preplacedSynchronization)
-    elseif #husbandryFenceAnchorRepairs > 0 then
-        self:promptRepairHusbandryFenceAnchors(husbandryFenceAnchorRepairs)
+    elseif #safeRepairs > 0 then
+        self:promptRepairHusbandryFenceAnchors(safeRepairs)
     elseif panelCount > 0 then
         self:promptRepairFencePanels(panelGroups, panelCount)
     end
@@ -2104,6 +2113,12 @@ local function resolveFencePreviewEditContext(toolkit, entry, auxiliary)
     return wrapper, fenceXml, definition, options, nil
 end
 
+local function exceedsAnchorLimit(a, b)
+    local x, y, z = M79Utils.parseVec3(a)
+    local u, v, w = M79Utils.parseVec3(b)
+    return not x or not u or (x-u)^2 + (y-v)^2 + (z-w)^2 > 0.5^2
+end
+
 function ModPlaceableToolkit:scanHusbandryFenceAnchors()
     local repairs = {}
     local issues = {}
@@ -2124,9 +2139,7 @@ function ModPlaceableToolkit:scanHusbandryFenceAnchors()
             and not status.missingUniqueId
             and not status.duplicateUniqueId
             and not status.duplicateUniqueIdIdentity
-            and not status.invalidFenceSegments
-            and entry.sceneNode ~= nil
-            and entityExists(entry.sceneNode) then
+            and not status.invalidFenceSegments then
             local context = buildResolverContext(self, entry, nil)
             local definitionEntry = MPTPathResolver.getSceneDefinitionEntry(entry)
             local resolvedPlaceableXml, _, placeableResolveError = MPTPathResolver.resolvePlaceableXml(definitionEntry, context)
@@ -2134,8 +2147,8 @@ function ModPlaceableToolkit:scanHusbandryFenceAnchors()
                 local placeableDefinition, definitionError = MPTPathResolver.resolvePlaceableDefinition(resolvedPlaceableXml, context)
                 local _, fenceXmlFilename, fenceResolveError = MPTPathResolver.resolveHusbandryFence(resolvedPlaceableXml, context)
                 if placeableDefinition ~= nil and not string.isNilOrWhitespace(fenceXmlFilename) then
-                    local expectedStart, expectedEnd, anchorError = MPTFencePreview.getHusbandryFenceAnchors(
-                        entry.sceneNode,
+                    local expectedStart, expectedEnd, anchorError = MPTFencePreview.readHusbandryAnchors(
+                        entry,
                         placeableDefinition,
                         fenceXmlFilename
                     )
@@ -2165,6 +2178,9 @@ function ModPlaceableToolkit:scanHusbandryFenceAnchors()
                             end
                             table.insert(repairs, {
                                 entry = entry,
+                                manual = exceedsAnchorLimit(firstSegment.start, expectedStart)
+                                    or exceedsAnchorLimit(lastSegment["end"], expectedEnd)
+                                    or #MPTFencePanels.husbandryBreaks(entry.husbandryFenceSegments, placeableDefinition.husbandryFence) > 0,
                                 startMismatch = startMismatch,
                                 endMismatch = endMismatch,
                                 currentStart = firstSegment.start,
@@ -2255,7 +2271,9 @@ function ModPlaceableToolkit:promptRepairHusbandryFenceAnchors(repairs)
             for _, identity in ipairs(affectedEntries) do
                 local entry = not string.isNilOrWhitespace(identity.uniqueId) and self.placeablesByUniqueId[identity.uniqueId] or nil
                 if entry == nil then entry = self.placeablesByRuntimeKey[identity.runtimeKey] end
-                if entry ~= nil then table.insert(entriesToReload, entry) end
+                if entry and entry.sceneNode and entityExists(entry.sceneNode) then
+                    table.insert(entriesToReload, entry)
+                end
             end
             self:loadHusbandryFencePreviews(entriesToReload)
             MPTDebugRenderer.invalidate(self)
@@ -2380,6 +2398,13 @@ function ModPlaceableToolkit:scanFencePanels(result)
         if xml and auxiliary then
             local fence
             definition, xml, reason, fence = MPTPathResolver.resolveHusbandryFence(xml, context)
+            for _, gap in ipairs(MPTFencePanels.husbandryBreaks(segments, fence)) do
+                table.insert(result.issues, {severity="warning", code="HUSBANDRY_FENCE_BREAK",
+                    entry=entry, runtimeKey=entry.runtimeKey, uniqueId=entry.uniqueId,
+                    message=MPTLocalization.message("stallBreak", "name", fenceEntryLabel(entry),
+                        "first", gap.index, "second", gap.index+1, "mm", math.floor(gap.distance*1000+0.5))})
+                result.warnings = result.warnings + 1
+            end
             if MPTFencePanels.hasOpenStubs(segments, fence) then
                 table.insert(result.issues, {severity="warning", code="HUSBANDRY_FENCE_OPEN_STUBS",
                     entry=entry, runtimeKey=entry.runtimeKey, uniqueId=entry.uniqueId,

@@ -353,6 +353,8 @@
         <e k="terrainConflict" v="Terrain or selection changed or heights could not be written. Please check."/>
         <e k="terrainNoUndo" v="No terrain edit to undo."/>
         <e k="terrainRevert" v="Undo the last terrain edit under %{name}s?" tag="format"/>
+        <e k="anchorManual" v="%{name}s · Check anchors manually. Offset exceeds 50 cm or fence is discontinuous. Automatic anchor repair disabled." tag="format"/>
+        <e k="stallBreak" v="%{name}s · Horizontal gap of %{mm}d mm between segments %{first}d and %{second}d. Check the connection." tag="format"/>
         <e k="openStubs" v="%{name}s · The customizable fence contains only start and end pieces. Connect them before starting the game or animal navigation may fail." tag="format"/>
         <e k="panelGap" v="%{name}s · Segment %{index}d · %{plan}s · %{delta}s" tag="format"/>
         <e k="panelManual" v="check manually"/>
