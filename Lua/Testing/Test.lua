@@ -1691,11 +1691,15 @@ local function testArchiveCopyFailures()
     local function valid() return true end
     local ok, message = pcall(function()
         write(source, "archive fixture")
-        for _, mode in ipairs({"stage", "partial", "corrupt"}) do
+        for _, mode in ipairs({"stage", "partial", "corrupt", "concurrent"}) do
             local injected = false
             copyFile = function(from, to, replace)
-                if (mode == "stage" and from == source) or (mode ~= "stage" and to == target and replace) then
+                if (mode == "stage" and from == source) or (mode ~= "stage" and to == target) then
                     injected = true
+                    if mode == "concurrent" then
+                        write(to, "other writer")
+                        return native(from, to, replace)
+                    end
                     write(to, "partial")
                     return mode == "corrupt"
                 end
@@ -1703,7 +1707,15 @@ local function testArchiveCopyFailures()
             end
             local copied = MPTModArchive.copyNew(source, target, valid)
             copyFile = native
-            assertTrue(injected and not copied and not fileExists(target), "Incomplete ZIP after " .. mode)
+            assertTrue(injected and not copied, "Unexpected copy success after " .. mode)
+            if mode == "stage" then
+                assertTrue(not fileExists(target))
+            else
+                local reference = folder .. "expected.bin"
+                write(reference, mode == "concurrent" and "other writer" or "partial")
+                assertTrue(MPTFileOperations.sameContents(reference, target), "Unknown target changed after " .. mode)
+                deleteFile(target)
+            end
         end
         local suffix = MPTFileOperations.newSuffix()
         local approved = assert(MPTFileOperations.hash(source, suffix))
@@ -2411,6 +2423,11 @@ function MPTTest:testFencePlaceableMerging(toolkit)
         xmlFile:setString("placeables.placeable(1).newFence.segment(1)#end", "8.000 0.000 0.000")
         xmlFile:setString("placeables.placeable(2)#filename", "$data/placeables/unchanged.xml")
         xmlFile:setString("placeables.placeable(2)#uniqueId", "fenceMergeUnchanged")
+        local third = {key="placeables.placeable(2)", uniqueId="fenceMergeUnchanged",
+            fenceSegments={{id="panel", start="12 700 0", ["end"]="14 700 0"}}}
+        for field, value in pairs(third.fenceSegments[1]) do
+            xmlFile:setString(third.key .. ".newFence.segment(0)#" .. field, value)
+        end
         xmlFile:setString("placeables.placeable(2).customData#value", "unchanged")
         xmlFile:save()
         xmlFile:delete()
@@ -2419,8 +2436,12 @@ function MPTTest:testFencePlaceableMerging(toolkit)
         toolkit.settings.placeablesConfigFilename = filename
         toolkit.settings.backupFolder = backupFolder
         local function saveMerge(owner)
+            local heights = {}
+            MPTFencePreview.alignSaveGroups(heights, {third}, mergePlans)
+            assertTrue(heights[1].entry == third and heights[1].terrainOnly)
             return MPTXmlTransaction.saveChanges(owner, filename, {}, {
-                {entry = targetEntry, auxiliary = false, points = {targetEntry.fenceControlPoints[2]}}
+                {entry = targetEntry, auxiliary = false, points = {targetEntry.fenceControlPoints[2]}},
+                heights[1]
             }, {fencePlaceableMerges = mergePlans})
         end
         local function tryMerge(owner, approve)
@@ -2434,6 +2455,12 @@ function MPTTest:testFencePlaceableMerging(toolkit)
             assertTrue(called and asked, "Missing cross-section confirmation: " .. tostring(saved))
             return saved, result
         end
+        local stationary = mergePlans[1].targetPoint
+        local expected = stationary.afterXmlPosition
+        stationary.afterXmlPosition = "40 0 0"
+        local stale, conflict = saveMerge({createPlaceablesXmlBackup = function() error("Unexpected backup") end})
+        stationary.afterXmlPosition = expected
+        assertTrue(not stale and hasMessage(conflict, "externalPoint"), "Merge accepted stale stationary endpoint")
         local cancelled, reason = tryMerge({createPlaceablesXmlBackup = function() error("Unexpected backup") end}, false)
         assertTrue(not cancelled and hasMessage(reason, "groupMergeCancelled"), "Cancelled merge wrote XML")
         local conflictSaved, conflictError = tryMerge({
@@ -2471,6 +2498,8 @@ function MPTTest:testFencePlaceableMerging(toolkit)
         assertEqual(verify:getString("placeables.placeable(0).newFence.segment(2)#id"), "gate", "Retained gate segment was not shifted correctly")
         assertEqual(verify:getString("placeables.placeable(1)#uniqueId"), "fenceMergeUnchanged", "Unrelated placeable changed identity")
         assertEqual(verify:getString("placeables.placeable(1).customData#value"), "external", "Unrelated placeable data changed")
+        local _, y = M79Utils.parseVec3(verify:getString("placeables.placeable(1).newFence.segment(0)#start"))
+        assertTrue(math.abs(y - getTerrainHeightAtWorldPos(getChild(getRootNode(), "terrain"), 12, 0, 0)) < 0.00001)
         verify:delete()
         local layout = MPTPlaceableGroups.boundaries(filename)
         assertEqual(layout.groups[0].key, "Yard:2", "Merged fence lost target section")
@@ -4936,6 +4965,19 @@ function MPTTest:testMapSpecificSettings(toolkit, toolkitClass)
         assertTrue(hasCompactMapWindowGeometry, "Map-specific window geometry was not written as compact attributes")
         assertTrue(not hasExpandedMapDialogPosition, "Map-specific dialog position was written as expanded elements")
         assertTrue(not hasExpandedMapWindowGeometry, "Map-specific window geometry was written as expanded elements")
+
+        local peer = createSettingsContext("mapA", movedMapAFilename)
+        assertTrue(peer:loadSettings())
+        peer.settings.backupFolder = "D:/MPT_Test/UpdatedBackups"
+        assertTrue(peer:saveSettings())
+        movedMapAContext.settings.windowX = 408
+        assertTrue(movedMapAContext:saveSettings())
+        movedMapAContext.settings.windowX = 409
+        assertTrue(movedMapAContext:saveSettings())
+        local shared = createSettingsContext("mapA", movedMapAFilename)
+        assertTrue(shared:loadSettings())
+        assertEqual(shared.settings.windowX, 409)
+        assertEqual(shared.settings.backupFolder, peer.settings.backupFolder, "Window move reverted another editor's folder")
 
         local foreign = XMLFile.create("mptWrongSettingsRoot", settingsFilename, "other")
         foreign:setString("other#owner", "external")
@@ -8705,6 +8747,18 @@ function MPTTest:testPanelAdjustment(toolkitClass)
         toolkit.uiErrorPrinter = printWarning
         assertTrue(toolkit:loadPlaceablesCache(), "Panel fixture could not be loaded")
         local entry = toolkit.placeablesByUniqueId.mptSnap
+        local check = XMLFile.load("mptRepairConflict", filename)
+        local groups = {{entry=entry, points={}, checkRepairLayout=true}}
+        local valid = MPTXmlTransaction.verifyFenceGroups(check, groups, false)
+        for _, field in ipairs({"filename", "position", "rotation", "modName"}) do
+            local changed = XMLFile.load("mptRepairChanged", filename)
+            changed:setString(key .. "#" .. field, "changed")
+            local accepted = MPTXmlTransaction.verifyFenceGroups(changed, groups, false)
+            changed:delete()
+            valid = valid and not accepted
+        end
+        check:delete()
+        assertTrue(valid, "Repair did not enforce the cached model and transform")
         assertTrue(toolkit:recreateModPlaceableNodeFromConfig(entry), "Panel preview missing")
         local point = MPTFencePreview.findControlPointBySegmentSides(entry.fenceControlPoints, 1, nil)
         toolkit:selectScenegraphNodeFromUI(point.node)
@@ -10311,6 +10365,35 @@ function MPTTest:start()
         assertEqual(#gaps, 1)
         assertEqual(gaps[1].index, 2)
         assertEqual(gaps[1].distance, 1)
+    end)
+    self:run("Height staging keeps live points intact and samples each coordinate once per save", function()
+        local original = getTerrainHeightAtWorldPos
+        local calls = 0
+        getTerrainHeightAtWorldPos = function() calls = calls + 1 return 60 end
+        local point = {position="4 13 0", xmlPosition="5 13 0"}
+        local groups = {{entry={}, points={point, {position="4.0 17 0"}}}}
+        local ok, err = pcall(MPTFencePreview.alignSaveGroups, groups)
+        getTerrainHeightAtWorldPos = original
+        assertTrue(ok, tostring(err))
+        assertEqual(calls, 1)
+        assertEqual(point.position, "4 13 0")
+        assertEqual(point.xmlPosition, "5 13 0")
+        MPTFencePreview.markPointsSaved(groups[1].points)
+        assertEqual(point.position, "4 60.000 0")
+        assertEqual(point.xmlPosition, point.position)
+    end)
+    self:run("Terrain alignment leaves pending gate plans unchanged before commit", function()
+        local fill = {beforeGateSegmentIndex=1, afterGateSegmentIndex=2, start="0 720 0", ["end"]="2 720 0"}
+        local removal = {beforeGateSegmentIndex=1, afterGateSegmentIndex=2, joinedPosition=fill.start}
+        local entry = {fenceSegments={{["end"]=fill.start}, {start=fill["end"]}}}
+        local groups = {{entry=entry, points={}, segmentInsertions={fill}},
+            {entry=entry, points={}, segmentRemovals={removal}}}
+        MPTFencePreview.alignSaveGroups(groups)
+        assertEqual(fill.start, "0 720 0")
+        assertEqual(fill["end"], "2 720 0")
+        assertEqual(removal.joinedPosition, fill.start)
+        assertTrue(groups[1].segmentInsertions[1].start ~= fill.start)
+        assertTrue(groups[2].segmentRemovals[1].joinedPosition ~= removal.joinedPosition)
     end)
     self:run("Height-only saves preserve both XML sides, scope and out-of-bounds points", function()
         local terrain = getChild(getRootNode(), "terrain")

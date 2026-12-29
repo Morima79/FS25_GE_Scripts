@@ -305,7 +305,7 @@ function MPTFencePanels.scan(entry, auxiliary, segments, data, result, groups, t
         result.warnings = result.warnings + 1
     end
     if #repairs > 0 then
-        table.insert(groups, {entry=entry, auxiliary=auxiliary, points=repairs, rebuildControlPoints=true, checkPanelLayout=true})
+        table.insert(groups, {entry=entry, auxiliary=auxiliary, points=repairs, rebuildControlPoints=true, checkRepairLayout=true})
     end
     return #repairs
 end

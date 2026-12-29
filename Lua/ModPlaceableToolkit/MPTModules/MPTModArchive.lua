@@ -57,20 +57,13 @@ local function withSnapshot(source, target, expected, suffix, callback)
     return ok and result == true, not staged
 end
 
--- GE has no atomic rename. Reserve the absent destination with a short,
--- unique marker using no-overwrite mode before copying the staged archive.
--- A failed final copy can then be cleaned up without claiming an older ZIP.
+-- Never overwrite a late arrival or delete an unverified destination.
+-- GE cannot prove ownership of a partial file after a failed copy.
 function MPTModArchive.copyNew(source, target, validPaths, expected, suffix)
-    local files = MPTFileOperations
     if fileExists(target) then return false end
     return withSnapshot(source, target, expected, suffix, function(stage)
-        return files.withStage(files.newSuffix(), function(marker)
-            if not validPaths() or fileExists(target) then return false end
-            if not files.copyVerified(marker, target, false) then return false end
-            if files.copyVerified(stage, target, true) then return true end
-            if fileExists(target) then deleteFile(target) end
-            return false
-        end)
+        return validPaths() and not fileExists(target)
+            and MPTFileOperations.copyVerified(stage, target, false)
     end)
 end
 
@@ -156,8 +149,10 @@ function MPTModArchive.import(toolkit, filename, resolveModDefinition, addModXml
                     return fail(MPTLocalization.message("zipRestore", "path", backup))
                 end
                 deleteFile(backup)
-            elseif verified and MPTFileOperations.sameContents(source, target) then
+            elseif verified and MPTFileOperations.hash(target, approvalKey) == approved then
                 deleteFile(target)
+            elseif fileExists(target) then
+                return fail(MPTLocalization.message("zipChanged", "path", target))
             end
             if stagingFailed then return fail(MPTLocalization.message("zipSourceChanged", "path", source)) end
             if verified and previous then return fail(MPTLocalization.message("zipMounted", "path", target)) end
@@ -180,6 +175,9 @@ function MPTModArchive.import(toolkit, filename, resolveModDefinition, addModXml
         if not previous then return fail(MPTLocalization.message("zipRead", "path", target)) end
         local hash = MPTFileOperations.hash(source, suffix)
         if not hash then return fail(MPTLocalization.message("zipRead", "path", source)) end
+        if previous == hash and MPTFileOperations.hash(target, approvalKey) ~= approved then
+            return fail(MPTLocalization.message("zipSourceChanged", "path", source))
+        end
         if previous == hash then return addModXml(toolkit, installed, source) end
 
         MPTDialog.showYesNo(MPTLocalization.text("zipReplaceTitle"),

@@ -6,6 +6,11 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed** Separate editors saving different settings for the same map preserve each other’s changes.
+- **Fixed** Fence repairs reject external changes to models, transforms and segments. Merges also check the stationary endpoint.
+- **Fixed** Save All includes terrain heights on other fences during merges. Failed saves leave pending point heights intact.
+- **Changed** A failed ZIP import preserves unverified destination files. Check the destination before retrying.
+
 - **Changed** Saving fences and husbandry fences now aligns point heights with the terrain. Anchor checks and gate widths use horizontal distances.
 - **Fixed** Only the first panel of a segment may fall up to 10 mm short of its minimum length.
 
@@ -83,6 +88,11 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 - **Changed:** New fence previews store section keys only on section roots, expected scale only on gates and local transform references only on embedded husbandry fences. Existing previews remain usable until rebuilt.
 
 ### Deutsch
+
+- **Behoben** Ändern zwei Editorfenster unterschiedliche Einstellungen derselben Karte, bleiben beide Änderungen erhalten.
+- **Behoben** Zaunkorrekturen brechen bei externen Änderungen an Modell, Position, Rotation oder Segmenten ab. Beim Zusammenführen wird auch der unbewegte Anschluss geprüft.
+- **Behoben** Alles speichern berücksichtigt beim Zusammenführen die Höhen anderer Zäune. Fehlgeschlagene Speichervorgänge behalten die bisherigen Punkthöhen bei.
+- **Geändert** Bei einem fehlgeschlagenen ZIP-Import bleiben ungeprüfte Zieldateien erhalten. Prüfe die Zieldatei vor einem erneuten Versuch.
 
 - **Geändert** Beim Speichern von Zäunen und Stallzäunen übernimmt das Toolkit die Geländehöhe der Zaunpunkte. Für Stallanker und Torbreiten zählt der horizontale Abstand.
 - **Behoben** Nur das erste Panel eines Segments darf seine Mindestlänge um bis zu 10 mm unterschreiten.

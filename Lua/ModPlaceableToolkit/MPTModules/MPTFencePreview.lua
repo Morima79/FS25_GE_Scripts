@@ -101,16 +101,25 @@ end
 MPTFencePreview.resolveTerrainHeight = resolveTerrainHeight
 
 -- Keep the original X/Z tokens, including precision used for diagonal gates.
-local function groundPosition(terrain, halfSize, position)
+local function groundPosition(terrain, halfSize, heights, position)
     local x, y, z = M79Utils.parseVec3(position)
     if not x or math.abs(x) >= halfSize or math.abs(z) >= halfSize then return position end
-    local height = resolveTerrainHeight(terrain, x, z)
+    local row = heights[x]
+    if not row then row = {} heights[x] = row end
+    if row[z] == nil then row[z] = resolveTerrainHeight(terrain, x, z) or false end
+    local height = row[z]
     if not height or not (math.abs(height) < math.huge) or math.abs(height-y) < 0.0000005 then return position end
     local sx, sz = position:match("^%s*(%S+)%s+%S+%s+(%S+)%s*$")
     if not sx then return position end
     local formatted = string.format("%.3f", height)
     if math.abs(tonumber(formatted)-height) >= 0.0000005 then formatted = string.format("%.6f", height) end
     return sx .. " " .. formatted .. " " .. sz
+end
+
+local function copySaveRecord(record)
+    local copy = {}
+    for key, value in pairs(record) do copy[key] = value end
+    return copy
 end
 
 -- Run after join planning. Height-only edits never participate in snapping or
@@ -121,45 +130,68 @@ function MPTFencePreview.alignSaveGroups(groups, entries, merges)
     local ok, size = pcall(getTerrainSize, terrain)
     if not ok or not size or size <= 0 then return 0 end
     local half = size / 2
-    local byEntry, added = {}, 0
+    local byEntry, added, heights = {}, 0, {}
     for _, group in ipairs(groups) do
         byEntry[group.entry] = group
-        for _, point in ipairs(group.points or {}) do
-            point.position = groundPosition(terrain, half, point.position)
+        -- Pending points can be references to the live preview. Keep those
+        -- references untouched until the XML transaction has succeeded.
+        local staged = {}
+        for i, point in ipairs(group.points or {}) do
+            local position = groundPosition(terrain, half, heights, point.position)
+            if position ~= point.position then
+                local copy = copySaveRecord(point)
+                copy.position, copy.originalPoint = position, point
+                staged[i] = copy
+                group.rebuildControlPoints = true
+            else
+                staged[i] = point
+            end
         end
+        group.points = staged
         -- Align the stationary gate side too when a filler is removed or added.
         local function alignGate(index, side, field)
             for _, point in ipairs(group.points) do
                 if point[field] == index then return end
             end
             local original = group.entry.fenceSegments[index][side]
-            local position = groundPosition(terrain, half, original)
+            local position = groundPosition(terrain, half, heights, original)
             if position ~= original then
                 table.insert(group.points, {[field]=index, xmlPosition=original, position=position})
                 added = added + 1
             end
         end
-        for _, removal in ipairs(group.segmentRemovals or {}) do
+        -- Gate plans also belong to the live preview until commit.
+        local removals, insertions = {}, {}
+        for i, pending in ipairs(group.segmentRemovals or {}) do
+            local removal = copySaveRecord(pending)
+            removals[i] = removal
             alignGate(removal.beforeGateSegmentIndex, "end", "beforeSegmentIndex")
             alignGate(removal.afterGateSegmentIndex, "start", "afterSegmentIndex")
-            removal.joinedPosition = groundPosition(terrain, half, removal.joinedPosition)
+            removal.joinedPosition = groundPosition(terrain, half, heights, removal.joinedPosition)
         end
-        for _, segment in ipairs(group.segmentInsertions or {}) do
+        for i, pending in ipairs(group.segmentInsertions or {}) do
+            local segment = copySaveRecord(pending)
+            insertions[i] = segment
             alignGate(segment.beforeGateSegmentIndex, "end", "beforeSegmentIndex")
             alignGate(segment.afterGateSegmentIndex, "start", "afterSegmentIndex")
-            segment.start = groundPosition(terrain, half, segment.start)
-            segment["end"] = groundPosition(terrain, half, segment["end"])
+            segment.start = groundPosition(terrain, half, heights, segment.start)
+            segment["end"] = groundPosition(terrain, half, heights, segment["end"])
+        end
+        group.segmentRemovals, group.segmentInsertions = removals, insertions
+    end
+    local scope, seen = {}, {}
+    local function include(entry)
+        if not seen[entry] then
+            seen[entry] = true
+            table.insert(scope, entry)
         end
     end
-    if merges and #merges > 0 then
-        -- A merge transaction may only touch participating fences.
-        entries = {}
-        for _, merge in ipairs(merges) do
-            table.insert(entries, merge.sourceEntry)
-            table.insert(entries, merge.targetEntry)
-        end
+    for _, entry in ipairs(entries or {}) do include(entry) end
+    for _, merge in ipairs(merges or {}) do
+        include(merge.sourceEntry)
+        include(merge.targetEntry)
     end
-    for _, entry in ipairs(entries or {}) do
+    for _, entry in ipairs(scope) do
         local auxiliary = entry.hasHusbandryFence == true
         local segments = auxiliary and entry.husbandryFenceSegments or entry.fenceSegments
         local status = entry.status or {}
@@ -176,7 +208,7 @@ function MPTFencePreview.alignSaveGroups(groups, entries, merges)
             end
             local function align(i, side, field)
                 local original = segments[i][side]
-                local position = groundPosition(terrain, half, original)
+                local position = groundPosition(terrain, half, heights, original)
                 if original == position then return end
                 if not group then
                     group = {entry=entry, auxiliary=auxiliary, points={}, terrainOnly=true}
@@ -3434,6 +3466,10 @@ end
 
 function MPTFencePreview.markPointsSaved(points)
     for _, point in ipairs(points or {}) do
+        if point.originalPoint then
+            point.originalPoint.position = point.position
+            point = point.originalPoint
+        end
         point.xmlPosition = point.position
         if point.beforeSegmentIndex ~= nil then point.beforeXmlPosition = point.position end
         if point.afterSegmentIndex ~= nil then point.afterXmlPosition = point.position end

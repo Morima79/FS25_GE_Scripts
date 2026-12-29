@@ -242,6 +242,17 @@ function MPTSettings.install(ModPlaceableToolkit)
         return nil
     end
 
+    -- Keep local edits separate from a freshly read profile. Changing the
+    -- window size in one editor must not revert another editor's folder.
+    local function rememberSettings(self)
+        local id, _, sceneKey = self:getCurrentMapSettingsIdentity()
+        local baseline = {mapId=id, sceneKey=sceneKey}
+        for _, name in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
+            baseline[name] = self.settings[name]
+        end
+        self.settingsBaseline = baseline
+    end
+
     function ModPlaceableToolkit:updateCurrentMapSettingsProfile()
         local mapId, sceneFilename, sceneKey = self:getCurrentMapSettingsIdentity()
         if string.isNilOrWhitespace(mapId) and sceneKey == nil then
@@ -250,6 +261,8 @@ function MPTSettings.install(ModPlaceableToolkit)
 
         self.mapSettingsProfiles = self.mapSettingsProfiles or {}
         local profile = self:findMapSettingsProfile(mapId, sceneKey)
+        local baseline = profile and self.settingsBaseline
+        if baseline and (baseline.mapId ~= mapId or baseline.sceneKey ~= sceneKey) then baseline = nil end
         if profile == nil then
             profile = {}
             table.insert(self.mapSettingsProfiles, profile)
@@ -257,7 +270,9 @@ function MPTSettings.install(ModPlaceableToolkit)
         profile.mapId = mapId or ""
         profile.sceneFilename = not string.isNilOrWhitespace(sceneFilename) and M79Utils.normalizeSlashes(sceneFilename) or ""
         for _, settingName in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
-            profile[settingName] = self.settings[settingName]
+            if not baseline or self.settings[settingName] ~= baseline[settingName] then
+                profile[settingName] = self.settings[settingName]
+            end
         end
         return true
     end
@@ -304,7 +319,10 @@ function MPTSettings.install(ModPlaceableToolkit)
             end
         end
         self.settingsLoadFailed = nil
-        if not fileExists(path) then return true end
+        if not fileExists(path) then
+            rememberSettings(self)
+            return true
+        end
         local xmlFile = XMLFile.load("placeableToolkitSettings", path)
         if not xmlFile or xmlFile:getRootName() ~= "settings" then
             if xmlFile then xmlFile:delete() end
@@ -327,6 +345,7 @@ function MPTSettings.install(ModPlaceableToolkit)
             self.settings.lastPreplacedPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(self.settings.lastPreplacedPlaceableConfig)
         end
 
+        rememberSettings(self)
         return true
     end
 
@@ -532,7 +551,10 @@ function MPTSettings.install(ModPlaceableToolkit)
 
     function ModPlaceableToolkit:saveSettings()
         local ok, saved, reason = pcall(saveProfiles, self)
-        if ok and saved then return true end
+        if ok and saved then
+            rememberSettings(self)
+            return true
+        end
         local message = MPTLocalization.text("settingsFailure", "reason",
             tostring(not ok and saved or reason or MPTLocalization.message("settingsInvalid")))
         printWarning("[MPT] " .. message)

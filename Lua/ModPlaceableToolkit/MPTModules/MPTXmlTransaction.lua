@@ -1142,7 +1142,7 @@ local function inspectFencePlaceableMerges(xmlId, filename, requests)
         removed[merge.sourceIndex] = merge
         retained[merge.targetIndex] = merge
     end
-    local unrelatedSnapshots = {}
+    local unrelatedSnapshots, unrelatedIndices = {}, {}
     for _, entry in ipairs(state.entries) do
         local target = retained[entry.index]
         if removed[entry.index] then
@@ -1151,6 +1151,7 @@ local function inspectFencePlaceableMerges(xmlId, filename, requests)
             target.finalIndex = entry.index - #removals
         else
             table.insert(unrelatedSnapshots, entry.snapshot)
+            unrelatedIndices[entry.key] = #unrelatedSnapshots
         end
     end
     return {
@@ -1160,7 +1161,8 @@ local function inspectFencePlaceableMerges(xmlId, filename, requests)
         removals = removals,
         expectedEntryCount = #state.entries - #merges,
         participatingUniqueIds = usedUniqueIds,
-        unrelatedSnapshots = unrelatedSnapshots
+        unrelatedSnapshots = unrelatedSnapshots,
+        unrelatedIndices = unrelatedIndices
     }, nil
 end
 
@@ -1371,9 +1373,14 @@ function MPTXmlTransaction.verifyFenceGroups(xmlFile, groups, persisted)
         if not identityOk then return false, MPTLocalization.message("identityError", "id", group.entry.runtimeKey, "reason", identityError) end
         local segments = group.auxiliary and group.entry.husbandryFenceSegments or group.entry.fenceSegments
         local segmentRoot = M79Utils.getFenceSegmentRoot(group.entry.key, group.auxiliary)
-        -- Panel repairs depend on both ends and the design of the neighbouring
-        -- segments. Reject external edits before writing, including after backup.
-        if group.checkPanelLayout and not persisted then
+        -- Both repair types depend on the design, transform and entire chain.
+        -- A matching uniqueId alone cannot establish a current repair plan.
+        if group.checkRepairLayout and not persisted then
+            for _, field in ipairs({"uniqueId", "filename", "modName", "position", "rotation"}) do
+                if xmlFile:getString(group.entry.key .. "#" .. field) ~= group.entry[field] then
+                    return false, MPTLocalization.message("stale")
+                end
+            end
             if getXMLNumOfElements(xmlFile.handle, segmentRoot) ~= #segments then
                 return false, MPTLocalization.message("stale")
             end
@@ -1485,6 +1492,14 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
         if not placeablesOk then return false, placeablesError end
         local fencesOk, fencesError = MPTXmlTransaction.verifyFenceGroups(xmlFile, fenceGroups, false)
         if not fencesOk then return false, fencesError end
+        -- The stationary end may have no pending edit of its own.
+        for _, merge in ipairs(options.fencePlaceableMerges or {}) do
+            local contactsOk, reason = MPTXmlTransaction.verifyFenceGroups(xmlFile, {
+                {entry=merge.sourceEntry, points={merge.sourcePoint}},
+                {entry=merge.targetEntry, points={merge.targetPoint}}
+            }, false)
+            if not contactsOk then return false, reason end
+        end
         if afterBackup then
             -- The plan is frozen at preflight. Recheck the complete source on
             -- the same handle that will be edited, without rebuilding the plan.
@@ -1504,7 +1519,8 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
             if #(group.segmentInsertions or {}) > 0 or #(group.segmentRemovals or {}) > 0 then
                 return false, MPTLocalization.message("mergeGateConflict")
             end
-            if group.entry == nil or not plan.participatingUniqueIds[group.entry.uniqueId] then
+            if not group.entry or not (plan.participatingUniqueIds[group.entry.uniqueId]
+                or (group.terrainOnly and plan.unrelatedIndices[group.entry.key])) then
                 return false, MPTLocalization.message("mergeOtherChanges")
             end
         end
@@ -1552,6 +1568,17 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                             )
                             order.entry = group.entry
                             fenceOrder[root] = order
+                        end
+                    end
+                end
+                -- Only validated height edits may update unrelated snapshots.
+                -- Capture them before removals shift the XML indices.
+                if fencePlaceableMergePlan then
+                    for _, group in ipairs(fenceGroups) do
+                        local index = fencePlaceableMergePlan.unrelatedIndices[group.entry.key]
+                        if index and group.terrainOnly then
+                            fencePlaceableMergePlan.unrelatedSnapshots[index] =
+                                MPTXmlTransaction.readElementSnapshot(xmlFile.handle, group.entry.key)
                         end
                     end
                 end
@@ -1609,6 +1636,17 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
                     if not metadataOk then
                         xmlFile:delete()
                         return false, MPTLocalization.message("verifyMetadata", "id", tostring(change.entry.runtimeKey), "field", tostring(metadataField))
+                    end
+                end
+            end
+            if not fencePlaceableMergePlan then
+                for _, group in ipairs(fenceGroups) do
+                    if group.terrainOnly then
+                        local verified, reason = MPTXmlTransaction.verifyFenceGroups(xmlFile, {group}, true)
+                        if not verified then
+                            xmlFile:delete()
+                            return false, reason
+                        end
                     end
                 end
             end

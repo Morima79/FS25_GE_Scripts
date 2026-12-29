@@ -25,6 +25,7 @@ Dieser Workflow fügt ein Placeable aus einer ZIP oder einem entpackten Mod in d
 Nach der Objektauswahl kopiert das Toolkit die externe ZIP in den eingestellten Mod-Ordner. Die Quelldatei bleibt erhalten. Erst danach lädt es die Definition und die Vorschau aus dem Zielordner. Ein Abbruch in der Objektliste kopiert nichts.
 
 - Eine bereits vorhandene identische ZIP wird wiederverwendet.
+- Scheitert die erste Kopie und liegt am Ziel eine Datei mit unbekanntem Inhalt, bleibt sie erhalten. Prüfe vor dem nächsten Import, ob sie vollständig ist oder von einem anderen Programm stammt.
 - Ändert sich die externe ZIP während der Auswahl, bricht der Kopiervorgang vor dem Ersetzen der installierten Mod ab. Wähle die Datei erneut aus.
 - Bei abweichendem Inhalt fragt das Toolkit vor dem Ersetzen nach. Die Änderung betrifft alle Karten, die diesen Mod-Ordner nutzen. Bei **Nein** endet der Import.
 - Ein gleichnamiger entpackter Ordner kann die ZIP im GE verdecken. Wähle die XML im Mod-Ordner oder löse den Namenskonflikt.

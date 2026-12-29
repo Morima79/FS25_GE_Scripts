@@ -1799,7 +1799,7 @@ function ModPlaceableToolkit:syncAllFromUI()
     local changes = self:collectUnsavedPreviewChanges()
     if not needsPreviewSave(changes) then
         local closed = closeUnchangedFenceOpenings(self)
-        if closed ~= nil then return closed end
+        if closed == false then return false end
     end
     local saved, saveResult = self:saveUnsavedPreviewChanges(changes, {terrainEntries=self.placeablesCache})
     if not saved then
@@ -2197,7 +2197,7 @@ function ModPlaceableToolkit:scanHusbandryFenceAnchors()
                                 currentEnd = lastSegment["end"],
                                 expectedStart = expectedStart,
                                 expectedEnd = expectedEnd,
-                                group = {entry = entry, auxiliary = true, points = points}
+                                group = {entry = entry, auxiliary = true, points = points, checkRepairLayout = true}
                             })
                         end
                     else
