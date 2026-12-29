@@ -2434,6 +2434,11 @@ createSegmentGeometry = function(segment, nextSegment, data, nextData, segmentNo
         addWarning(warnings, MPTLocalization.message("noPanels", "id", tostring(segment.id)))
         return
     end
+    -- A misplaced decimal in the XML must not allocate millions of scene nodes.
+    if not (count <= 65536) then
+        addWarning(warnings, MPTLocalization.message("panelLimit", "index", segmentIndex))
+        return
+    end
     local currentX, currentY, currentZ = sx, sy, sz
     for panelIndex = 1, count do
         local scale = panelIndex < count and 1 or final
@@ -2517,7 +2522,8 @@ function MPTFencePreview.create(toolkit, entry, resolvedXmlFilename, definition,
     end
     MPTPreviewManager.applyPreviewAttributes(wrapper, {
         runtimeKey = runtimeKey,
-        uniqueId = options.auxiliary and nil or entry.uniqueId,
+        -- Embedded fences also need the owner ID to remap after XML reordering.
+        uniqueId = entry.uniqueId,
         modName = entry.effectiveModName or entry.modName,
         xmlFilename = entry.filename,
         placeablesXmlIndex = entry.index,

@@ -36,7 +36,12 @@ function MPTFencePanels.layout(data, length)
     if rest > 0 and length >= high then
         return n + 1, math.max(minimum, rest / base)
     end
-    if n == 0 then return 1, minimum, nil, high end
+    -- Nine decimal places per endpoint can lose up to sqrt(2) nanometres.
+    -- This applies only to the first panel, never to the next-panel threshold.
+    if n == 0 then
+        if high - length <= 2e-9 then return 1, minimum end
+        return 1, minimum, nil, high
+    end
     local low = (n - 1 + maximum) * base
     if length <= low + MAX_EXCESS + SCALE_ROUNDOFF then
         return n, math.min(maximum, 1 + rest / base)
@@ -44,11 +49,29 @@ function MPTFencePanels.layout(data, length)
     -- Only a new repair target needs a safe millimetre for XML round trips.
     -- Rounding the threshold itself would reject valid existing segments.
     local target = math.ceil(high * 1000 - 1e-7) / 1000
+    -- A rigid or nearly rigid panel may have no whole millimetre in range.
+    if target > (n + maximum) * base then target = high end
     return n, maximum, low, target
 end
 
 local function distance(x, z, tx, tz)
     return math.sqrt((tx-x)^2 + (tz-z)^2)
+end
+
+-- Check the actual saved coordinates. Only compensate if serializing a
+-- diagonal extension would drop its final panel again.
+local function project(panel, ax, az, x, z, length, target)
+    local function rounded(value)
+        local ratio = value / length
+        return tonumber(string.format("%.9f", ax + (x-ax)*ratio)),
+            tonumber(string.format("%.9f", az + (z-az)*ratio))
+    end
+    local tx, tz = rounded(target)
+    if target > length then
+        local _, _, _, gap = MPTFencePanels.layout(panel, distance(ax, az, tx, tz))
+        if gap then return rounded(target + 2e-9) end
+    end
+    return tx, tz
 end
 
 local function measure(segment, data, side, position)
@@ -75,10 +98,10 @@ function MPTFencePanels.fitSection(points, panel)
         local _, _, low, high = MPTFencePanels.layout(panel, length)
         return {length=length, low=low, high=high}
     end
-    local function move(i, anchor, neighbour, factor)
+    local function move(i, anchor, neighbour, length, target)
         if i == 1 or i == #points then return false end
         local a, p = points[anchor], points[i]
-        local x, z = a.x + (p.x-a.x)*factor, a.z + (p.z-a.z)*factor
+        local x, z = project(panel, a.x, a.z, p.x, p.z, length, target)
         local other = points[neighbour]
         local _, _, _, gap = MPTFencePanels.layout(panel, distance(x, z, other.x, other.z))
         if gap and not span(math.min(i, neighbour)).high then return false end
@@ -88,8 +111,8 @@ function MPTFencePanels.fitSection(points, panel)
     for i = #points-1, 1, -1 do
         local s = span(i)
         if s.high and s.length > EPS then
-            local factor = nearest(s) / s.length
-            if not move(i, i+1, i-1, factor) then move(i+1, i, i+2, factor) end
+            local target = nearest(s)
+            if not move(i, i+1, i-1, s.length, target) then move(i+1, i, i+2, s.length, target) end
         end
     end
 end
@@ -136,8 +159,7 @@ function MPTFencePanels.adjust(point, position, segments, data, auxiliary, terra
             if not target then return end
             local shift = math.abs(target - span.length)
             if best and shift >= best.shift - EPS then return end
-            local ratio = target / span.length
-            local tx, tz = span.x + (x-span.x)*ratio, span.z + (z-span.z)*ratio
+            local tx, tz = project(span.data, span.x, span.z, x, z, span.length, target)
             if other then
                 local _, _, _, gap = MPTFencePanels.layout(other.data, distance(tx, tz, other.x, other.z))
                 if gap then return end
@@ -167,7 +189,10 @@ end
 -- of the affected segment. Never drag a second joint or a gate along with it.
 function MPTFencePanels.snap(point, points, segments, data, auxiliary, terrain)
     local target, delta, blocked = MPTFencePanels.adjust(point, point.position, segments, data, auxiliary, terrain)
-    if target then return point, target, delta end
+    if target then
+        if touchesBoundary(points, point, target) then return nil, nil, nil, true end
+        return point, target, delta
+    end
     if not blocked then return end
     local before, after = point.beforeSegmentIndex, point.afterSegmentIndex
     if before and after then

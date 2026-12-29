@@ -249,6 +249,7 @@
         <e k="rebuildFailed" v="Reload failed while rebuilding previews; see console"/>
         <e k="reloadResult" v="XML and previews reloaded: %{loaded}d loaded, %{existing}d existing, %{failed}d failed" tag="format"/>
         <e k="modFilter" v="Mod ZIP or placeable XML|*.zip;*.xml|Mod ZIP|*.zip|Placeable XML|*.xml"/>
+        <e k="zipSourceChanged" v="The selected ZIP could not be staged unchanged. Please select it again: %{path}s" tag="format"/>
         <e k="zipFolder" v="Select an existing mods folder. Current path: %{path}s" tag="format"/>
         <e k="zipName" v="Use a valid mod name with letters, numbers and underscores, starting with a letter or underscore: %{path}s" tag="format"/>
         <e k="zipShadow" v="An unpacked folder shadows the ZIP. Select its XML in the mods folder or resolve the name conflict: %{path}s" tag="format"/>
@@ -572,6 +573,7 @@
         <e k="segmentCoordinates" v="Fence segment %{index}d has invalid start/end coordinates" tag="format"/>
         <e k="zeroSegment" v="Fence segment %{index}d has zero length" tag="format"/>
         <e k="gateMapping" v="Fence gate mapping not found for '%{id}s'" tag="format"/>
+        <e k="panelLimit" v="Preview skipped for segment %{index}d. More than 65,536 panels. Check coordinates and panel length." tag="format"/>
         <e k="noPanels" v="Fence segment definition '%{id}s' has no panels" tag="format"/>
         <e k="sourceGroup" v="Could not create fence source group"/>
         <e k="fenceI3d" v="Fence I3D could not be loaded: %{path}s" tag="format"/>
@@ -686,7 +688,7 @@
         <e k="stubFence" v="Start/end pieces (%{length}s m)" tag="format"/>
         <e k="withoutFence" v="Without fence"/>
         <e k="addStallTitle" v="Add husbandry fence?"/>
-        <e k="addStallPrompt" v="The husbandry was placed. Add its configured standard fence, only the minimum supported start/end pieces, or no fence?"/>
+        <e k="addStallPrompt" v="Choose the standard fence, start/end pieces or no fence. Cancel discards the pending husbandry."/>
         <e k="addChoice" v="Add"/>
         <e k="stallPreview" v="Temporary husbandry preview could not be created"/>
         <e k="addModFailed" v="Add Mod Placeable failed"/>

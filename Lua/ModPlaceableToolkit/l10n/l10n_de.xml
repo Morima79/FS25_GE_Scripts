@@ -249,6 +249,7 @@
         <e k="rebuildFailed" v="Neuaufbau der Vorschauen beim Neuladen fehlgeschlagen. Siehe Konsole."/>
         <e k="reloadResult" v="XML und Vorschauen neu geladen. Geladen: %{loaded}d, vorhanden: %{existing}d, fehlgeschlagen: %{failed}d" tag="format"/>
         <e k="modFilter" v="Mod-ZIP oder Objekt-XML|*.zip;*.xml|Mod-ZIP|*.zip|Objekt-XML|*.xml"/>
+        <e k="zipSourceChanged" v="Die ausgewählte ZIP konnte nicht unverändert zur Installation vorbereitet werden. Bitte erneut auswählen: %{path}s" tag="format"/>
         <e k="zipFolder" v="Wähle einen vorhandenen Mod-Ordner. Aktueller Pfad: %{path}s" tag="format"/>
         <e k="zipName" v="Ungültiger Modname. Verwende Buchstaben, Zahlen und Unterstriche, ohne führende Zahl: %{path}s" tag="format"/>
         <e k="zipShadow" v="Ein entpackter Ordner verdeckt die ZIP. Wähle die XML im Mod-Ordner oder löse den Namenskonflikt: %{path}s" tag="format"/>
@@ -572,6 +573,7 @@
         <e k="segmentCoordinates" v="Zaunsegment %{index}d hat ungültige Start- oder Endkoordinaten" tag="format"/>
         <e k="zeroSegment" v="Zaunsegment %{index}d hat die Länge null" tag="format"/>
         <e k="gateMapping" v="Keine Torzuordnung für '%{id}s' gefunden" tag="format"/>
+        <e k="panelLimit" v="Vorschau für Segment %{index}d übersprungen. Mehr als 65 536 Panels. Koordinaten und Panellänge prüfen." tag="format"/>
         <e k="noPanels" v="Zaunsegmentdefinition '%{id}s' enthält keine Zaunelemente" tag="format"/>
         <e k="sourceGroup" v="Quellgruppe für den Zaun konnte nicht erstellt werden"/>
         <e k="fenceI3d" v="Zaun-I3D konnte nicht geladen werden: %{path}s" tag="format"/>
@@ -686,7 +688,7 @@
         <e k="stubFence" v="Anfangs- und Endstücke (%{length}s m)" tag="format"/>
         <e k="withoutFence" v="Ohne Zaun"/>
         <e k="addStallTitle" v="Stallzaun hinzufügen?"/>
-        <e k="addStallPrompt" v="Der Stall wurde platziert. Möchtest du den Standardzaun, nur die kürzesten unterstützten Anfangs- und Endstücke oder keinen Zaun hinzufügen?"/>
+        <e k="addStallPrompt" v="Wähle Standardzaun, Start- und Endstücke oder keinen Zaun. Abbrechen verwirft den neuen Stall."/>
         <e k="addChoice" v="Hinzufügen"/>
         <e k="stallPreview" v="Temporäre Stallvorschau konnte nicht erstellt werden"/>
         <e k="addModFailed" v="Mod-Objekt konnte nicht hinzugefügt werden"/>

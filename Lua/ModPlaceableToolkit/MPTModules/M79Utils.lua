@@ -125,11 +125,17 @@ function M79Utils.degToRad(d)
     return (d or 0) * math.pi / 180
 end
 
+-- Callers use the first component as the validity check for the whole vector.
+local function finiteCoordinate(value)
+    return value ~= nil and math.abs(value) < math.huge
+end
+
 function M79Utils.parseVec3(str)
-    if str == nil then return nil end
+    if type(str) ~= "string" then return nil end
     local a, b, c = str:match("^%s*([%-%d%.]+)%s+([%-%d%.]+)%s+([%-%d%.]+)%s*$")
-    if a == nil then return nil end
-    return tonumber(a), tonumber(b), tonumber(c)
+    a, b, c = tonumber(a), tonumber(b), tonumber(c)
+    if finiteCoordinate(a) and finiteCoordinate(b) and finiteCoordinate(c) then return a, b, c end
+    return nil
 end
 
 function M79Utils.normalizeVec3(str)
@@ -153,10 +159,11 @@ function M79Utils.normalizeRotation(str)
 end
 
 function M79Utils.parseVec2(str)
-    if str == nil then return nil end
+    if type(str) ~= "string" then return nil end
     local a, b = str:match("^%s*([%-%d%.]+)%s+([%-%d%.]+)%s*$")
-    if a == nil then return nil end
-    return tonumber(a), tonumber(b)
+    a, b = tonumber(a), tonumber(b)
+    if finiteCoordinate(a) and finiteCoordinate(b) then return a, b end
+    return nil
 end
 
 function M79Utils.selectAndRefresh(node)

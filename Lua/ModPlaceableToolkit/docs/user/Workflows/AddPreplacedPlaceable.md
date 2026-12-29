@@ -27,7 +27,7 @@ Beide Varianten erstellen ein echtes `preplaced_*`-Objekt. Dies ist keine tempor
 4. Prüfe den im Dialog genannten Scenegraph-Parent und bestätige ihn nur, wenn er korrekt ist.
 5. Wähle die Placeable-XML aus der Map oder dem Basegame.
 6. Warte, bis das neue Objekt im Scenegraph platziert wurde.
-7. Bei einem Stall mit konfiguriertem Zaun wählst Du danach **Standard fence**, **Start/end pieces** oder **Without fence**.
+7. Bei einem Stall mit konfiguriertem Zaun wählst Du danach **Standard fence**, **Start/end pieces** oder **Without fence**. **Abbrechen** oder Schliessen verwirft den angefangenen Stall mitsamt seinem neuen Szenenknoten.
 8. Warte, bis Objekt und gewählte Zaunvariante gespeichert und im Toolkit-Baum ausgewählt wurden.
 9. Speichere die Map im GIANTS Editor.
 

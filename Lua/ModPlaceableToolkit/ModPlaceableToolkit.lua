@@ -337,6 +337,7 @@ function ModPlaceableToolkit:onClose()
         end)
         return
     end
+    self.closed = true
     if self.previewLoadTask ~= nil then
         MPTDialog.cancelProgressTask(self.previewLoadTask)
         self.previewLoadTask = nil
@@ -583,6 +584,7 @@ function ModPlaceableToolkit:loadCatalogWithProgress(title, text, collector, onC
 end
 
 function ModPlaceableToolkit:addFenceFromCatalogFromUI()
+    local current = MPTDialog.captureContext(self)
     return self:loadCatalogWithProgress(
         MPTLocalization.text("loadingFences"),
         MPTLocalization.text("scanFences"),
@@ -601,6 +603,7 @@ function ModPlaceableToolkit:addFenceFromCatalogFromUI()
                         self:setUIStatus(MPTLocalization.text("insertFenceCancelled"))
                         return
                     end
+                    if not current() then return self:setUIError(MPTLocalization.text("stale")) end
                     local inserted, result = MPTPlaceableCreator.addFenceFromCatalog(self, fence)
                     if not inserted then
                         self:setUIError(MPTLocalization.text("insertFenceFailed", "reason", result))
@@ -2368,6 +2371,8 @@ function ModPlaceableToolkit:scanFencePanels(result)
     local terrain = getChild(getRootNode(), "terrain")
     local function scan(entry, segments, auxiliary)
         if not segments or #segments == 0 then return end
+        if (auxiliary and entry.husbandryFenceSegmentChainValid == false)
+            or (not auxiliary and entry.fenceSegmentChainValid == false) then return end
         local context = buildResolverContext(self, entry, nil)
         local source = auxiliary and MPTPathResolver.getSceneDefinitionEntry(entry) or entry
         local xml, _, reason = MPTPathResolver.resolvePlaceableXml(source, context)
@@ -3107,7 +3112,9 @@ function ModPlaceableToolkit:levelTerrainFromUI(undo)
     MPTDialog.showYesNo(title, prompt, function(yes)
         if not yes then return end
         if (undo and self.terrainUndo ~= plan) or (node and (not entityExists(node)
-            or getNumSelected() ~= 1 or getSelection(0) ~= node)) or not MPTTerrain.apply(plan, undo) then
+            or getNumSelected() ~= 1 or getSelection(0) ~= node
+            or not MPTTerrain.matchesSelection(plan, self:terrainSelection(node, plan.terrain))))
+            or not MPTTerrain.apply(plan, undo) then
             return self:setUIError(MPTLocalization.text("terrainConflict"))
         end
         if undo then self.terrainUndo = nil else self.terrainUndo = plan end
@@ -3812,6 +3819,7 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
         self:setUIError(MPTLocalization.text("catalogResolve", "reason", resolveError))
         return false
     end
+    local current = MPTDialog.captureContext(self)
     local function showGateCatalog(gates)
         if #gates == 0 then
             self:setUIError(auxiliary
@@ -3828,7 +3836,7 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
             self:setUIStatus(MPTLocalization.text("gateCancelled"))
             return
         end
-        if getNumSelected() ~= 1 or getSelection(0) ~= selectedNode then
+        if not current() or getNumSelected() ~= 1 or getSelection(0) ~= selectedNode then
             self:setUIError(MPTLocalization.text("gateStale"))
             return
         end

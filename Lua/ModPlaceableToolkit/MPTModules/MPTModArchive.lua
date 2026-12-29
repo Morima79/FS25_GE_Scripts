@@ -41,15 +41,29 @@ local function archiveChoices(root)
     return choices
 end
 
+-- Compare a fresh path with the source as it was when the picker opened.
+-- GE caches hash reads by path and suffix, so do not re-read the source with that suffix.
+local function withSnapshot(source, target, expected, suffix, callback)
+    local files = MPTFileOperations
+    local stage = target .. "." .. files.newSuffix() .. ".tmp"
+    if fileExists(stage) then return false end
+    local staged = false
+    local ok, result = pcall(function()
+        if not files.copyVerified(source, stage, false, expected, suffix) then return false end
+        staged = true
+        return callback(stage)
+    end)
+    if fileExists(stage) then deleteFile(stage) end
+    return ok and result == true, not staged
+end
+
 -- GE has no atomic rename. Reserve the absent destination with a short,
 -- unique marker using no-overwrite mode before copying the staged archive.
 -- A failed final copy can then be cleaned up without claiming an older ZIP.
-function MPTModArchive.copyNew(source, target, validPaths)
+function MPTModArchive.copyNew(source, target, validPaths, expected, suffix)
     local files = MPTFileOperations
-    local stage = target .. "." .. files.newSuffix() .. ".tmp"
-    if fileExists(target) or fileExists(stage) then return false end
-    local ok, installed = pcall(function()
-        if not files.copyVerified(source, stage, false) then return false end
+    if fileExists(target) then return false end
+    return withSnapshot(source, target, expected, suffix, function(stage)
         return files.withStage(files.newSuffix(), function(marker)
             if not validPaths() or fileExists(target) then return false end
             if not files.copyVerified(marker, target, false) then return false end
@@ -58,8 +72,6 @@ function MPTModArchive.copyNew(source, target, validPaths)
             return false
         end)
     end)
-    if fileExists(stage) then deleteFile(stage) end
-    return ok and installed == true
 end
 
 function MPTModArchive.import(toolkit, filename, resolveModDefinition, addModXml, reportCreatorError)
@@ -79,15 +91,22 @@ function MPTModArchive.import(toolkit, filename, resolveModDefinition, addModXml
     if folderExists(sourceRoot) then return fail(MPTLocalization.message("zipShadow", "path", sourceRoot)) end
     if not fileExists(source) then return fail(MPTLocalization.message("zipRead", "path", source)) end
     local samePath = source:lower() == target:lower()
+    local current = MPTDialog.captureContext(toolkit)
+    local approvalKey, approved
+    if not samePath then
+        approvalKey = MPTFileOperations.newSuffix()
+        approved = MPTFileOperations.hash(source, approvalKey)
+        if not approved then return fail(MPTLocalization.message("zipRead", "path", source)) end
+    end
     local choices = archiveChoices(sourceRoot)
     if #choices == 0 then return fail(MPTLocalization.message("zipEmpty", "path", source)) end
 
     local function validPaths()
-        return folder == M79Utils.ensureTrailingSlash(toolkit.settings.modExtractFolder)
+        return current() and folder == M79Utils.ensureTrailingSlash(toolkit.settings.modExtractFolder)
             and not folderExists(root) and not folderExists(sourceRoot) and fileExists(source)
     end
 
-    local function install(choice, previous, suffix, sourceHash, sourceSuffix, verifyHash, verifySuffix)
+    local function install(choice, previous, suffix)
         if not validPaths() or fileExists(target) ~= (previous ~= nil) then
             return fail(MPTLocalization.message("zipChanged", "path", target))
         end
@@ -106,14 +125,20 @@ function MPTModArchive.import(toolkit, filename, resolveModDefinition, addModXml
             end
         end
         local installed = M79Utils.joinPath(root, choice.relative)
-        local verified
+        local verified, stagingFailed
         if previous then
-            -- Reserve the approval suffix exclusively for recovery. A second
-            -- comparison on the same path and suffix would reuse GE's cache.
-            guard.expectCopy(sourceHash, sourceSuffix)
-            verified = MPTFileOperations.copyVerified(source, target, true, verifyHash, verifySuffix)
+            -- Reserve a fresh suffix for recovery, independent of the copy check.
+            verified, stagingFailed = withSnapshot(source, target, approved, approvalKey, function(stage)
+                local recoveryKey = MPTFileOperations.newSuffix()
+                local candidate = MPTFileOperations.hash(stage, recoveryKey)
+                if not candidate or not validPaths() or not MPTFileOperations.sameContents(target, backup) then
+                    return false
+                end
+                guard.expectCopy(candidate, recoveryKey)
+                return MPTFileOperations.copyVerified(stage, target, true)
+            end)
         else
-            verified = MPTModArchive.copyNew(source, target, validPaths)
+            verified, stagingFailed = MPTModArchive.copyNew(source, target, validPaths, approved, approvalKey)
         end
         -- An already mounted archive can keep its old directory in GE even
         -- after the physical copy succeeds. Keep the rollback until resolution.
@@ -134,6 +159,7 @@ function MPTModArchive.import(toolkit, filename, resolveModDefinition, addModXml
             elseif verified and MPTFileOperations.sameContents(source, target) then
                 deleteFile(target)
             end
+            if stagingFailed then return fail(MPTLocalization.message("zipSourceChanged", "path", source)) end
             if verified and previous then return fail(MPTLocalization.message("zipMounted", "path", target)) end
             return fail(MPTLocalization.message("zipCopy", "path", target))
         end
@@ -156,15 +182,9 @@ function MPTModArchive.import(toolkit, filename, resolveModDefinition, addModXml
         if not hash then return fail(MPTLocalization.message("zipRead", "path", source)) end
         if previous == hash then return addModXml(toolkit, installed, source) end
 
-        -- Reserve a suffix not yet used on the target for post-copy validation.
-        local sourceSuffix = MPTFileOperations.newSuffix()
-        local sourceHash = MPTFileOperations.hash(source, sourceSuffix)
-        local verifySuffix = MPTFileOperations.newSuffix()
-        local verifyHash = MPTFileOperations.hash(source, verifySuffix)
-        if not sourceHash or not verifyHash then return fail(MPTLocalization.message("zipRead", "path", source)) end
         MPTDialog.showYesNo(MPTLocalization.text("zipReplaceTitle"),
             MPTLocalization.text("zipReplace", "path", target), function(confirmed)
-                if confirmed then install(choice, previous, suffix, sourceHash, sourceSuffix, verifyHash, verifySuffix) end
+                if confirmed then install(choice, previous, suffix) end
             end)
         return true
     end

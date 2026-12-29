@@ -16,7 +16,7 @@ Dieser Workflow fügt ein Placeable aus einer ZIP oder einem entpackten Mod in d
 1. Öffne den Reiter **Placeables**.
 2. Wähle **Add Mod Placeable**.
 3. Wähle eine Mod-ZIP aus einem beliebigen Ordner oder die XML eines entpackten Mods. Enthält die ZIP mehrere Placeables, wähle das gewünschte Objekt aus der Liste. Sie zeigt die lesbaren Placeables aus den Store-Einträgen der `modDesc.xml`. Bei einem einzigen Objekt entfällt die Liste.
-4. Besitzt das Placeable eine auflösbare `husbandry.fence`-Konfiguration, wähle **Standard fence**, **Start/end pieces** oder **Without fence**.
+4. Besitzt das Placeable eine auflösbare `husbandry.fence`-Konfiguration, wähle **Standard fence**, **Start/end pieces** oder **Without fence**. **Abbrechen** oder Schliessen verwirft die Stallplatzierung. Eine bereits installierte ZIP bleibt im Mod-Ordner.
 5. Warte, bis der neue Eintrag und seine Vorschau erstellt wurden.
 6. Kontrolliere, ob das neue Placeable im Toolkit-Baum ausgewählt ist und im Scenegraph unter `ModPlaceableToolkit_Temporary` mit dem XML-Dateinamen als Mindestbezeichnung erscheint.
 
@@ -25,6 +25,7 @@ Dieser Workflow fügt ein Placeable aus einer ZIP oder einem entpackten Mod in d
 Nach der Objektauswahl kopiert das Toolkit die externe ZIP in den eingestellten Mod-Ordner. Die Quelldatei bleibt erhalten. Erst danach lädt es die Definition und die Vorschau aus dem Zielordner. Ein Abbruch in der Objektliste kopiert nichts.
 
 - Eine bereits vorhandene identische ZIP wird wiederverwendet.
+- Ändert sich die externe ZIP während der Auswahl, bricht der Kopiervorgang vor dem Ersetzen der installierten Mod ab. Wähle die Datei erneut aus.
 - Bei abweichendem Inhalt fragt das Toolkit vor dem Ersetzen nach. Die Änderung betrifft alle Karten, die diesen Mod-Ordner nutzen. Bei **Nein** endet der Import.
 - Ein gleichnamiger entpackter Ordner kann die ZIP im GE verdecken. Wähle die XML im Mod-Ordner oder löse den Namenskonflikt.
 - Der GE kann bereits geöffnete ZIP-Inhalte zwischenspeichern. Kann er die neue Definition nach dem Ersetzen nicht lesen, versucht das Toolkit die bisherige ZIP wiederherzustellen. Beachte die Meldung, starte den GE neu und wiederhole den Import vor dem Öffnen der Mod.

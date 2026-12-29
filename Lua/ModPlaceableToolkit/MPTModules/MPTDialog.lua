@@ -506,6 +506,17 @@ function MPTDialog.showSaveDiscardCancel(title, text, callback, saveText, discar
     }, "cancel", callback, nil, nil, 480)
 end
 
+-- Choices are non-modal. Never apply an old selection to a reloaded XML or a different map.
+function MPTDialog.captureContext(toolkit)
+    local settings, cache = toolkit.settings, toolkit.placeablesCache
+    local path, map, mods = settings.placeablesConfigFilename, settings.modDescFilename, settings.modExtractFolder
+    return function()
+        return not toolkit.closed and toolkit.placeablesCache == cache
+            and toolkit.settings.placeablesConfigFilename == path and toolkit.settings.modDescFilename == map
+            and toolkit.settings.modExtractFolder == mods
+    end
+end
+
 function MPTDialog.showChoice(title, text, choices, callback, selectText, cancelText, windowX, windowY)
     assert(type(choices) == "table")
     assert(callback == nil or type(callback) == "function")

@@ -51,6 +51,8 @@ Fehlt `maxScale` in der Zaun-XML, sind nur ganze Panels der vorgegebenen Länge 
 
 Überschreitet ein Segment die maximale Länge seiner Panels um höchstens 0,5 mm, bleibt der Zaunpunkt stehen und **Daten prüfen** meldet keine Lücke. Für den Beginn eines weiteren Panels gilt die genaue Mindestlänge aus der XML. Nur bei einer nötigen Verlängerung rundet das Toolkit das Korrekturziel auf einen sicheren Millimeter auf.
 
+Bei mehr als 65 536 Panels in einem einzelnen Segment überspringt das Toolkit die Vorschaugeometrie dieses Segments. Prüfe die Koordinaten und die Panellänge in der XML.
+
 Start- und Endpunkte können einrasten. An einem gemeinsamen Punkt müssen beide Nachbarsegmente passen. Falls nötig, verschiebt das Toolkit stattdessen das freie Gegenende. Ist keine der vorgeschlagenen Positionen geeignet, bleibt der gezogene Punkt stehen. Tore, feste Stallanker, ganze Abschnitte und das Verbinden von Abschnittsenden haben Vorrang. Für eine freie Platzierung kannst Du die Option ausschalten. [Daten prüfen](ValidateAndRepairData.md) findet Lücken auch bei ausgeschalteter Option.
 
 ## Segmente und Abschnitte bearbeiten

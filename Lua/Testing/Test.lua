@@ -1705,6 +1705,12 @@ local function testArchiveCopyFailures()
             copyFile = native
             assertTrue(injected and not copied and not fileExists(target), "Incomplete ZIP after " .. mode)
         end
+        local suffix = MPTFileOperations.newSuffix()
+        local approved = assert(MPTFileOperations.hash(source, suffix))
+        write(source, "changed while waiting")
+        assertTrue(not MPTModArchive.copyNew(source, target, valid, approved, suffix))
+        assertTrue(not fileExists(target), "Unapproved ZIP reached destination")
+        write(source, "archive fixture")
         local installed = MPTModArchive.copyNew(source, target, function()
             write(target, "another writer")
             return true
@@ -10067,6 +10073,13 @@ function MPTTest:start()
         check(16.600501, 8, true)
         check(17.4, 8, true)
         check(17.4000001, 9, false)
+        check(1.400000095, 1, false)
+        check(1.399, 1, true)
+        local rigid = {panels={{length=2.4000000953674316}}, maxScale=1}
+        local _, _, _, targetLength = MPTFencePanels.layout(rigid, 4.2)
+        local count, _, _, remaining = MPTFencePanels.layout(rigid, tonumber(string.format("%.9f", targetLength)))
+        assertEqual(count, 2)
+        assertEqual(remaining, nil)
         check(17.400061, 9, false)
         check(3.4, 1, true)
         local segments = {
@@ -10079,6 +10092,46 @@ function MPTTest:start()
         local x, _, z = M79Utils.parseVec3(target)
         check(math.sqrt(x*x + z*z), 4, false)
         check(math.sqrt((x+7.843)^2 + (z-18.694)^2), 7, false)
+    end)
+    self:run("Coordinate parsing rejects partial and overflowing vectors", function()
+        for _, value in ipairs({"1 --2 3", "1 2 3.4.5", "1 - 3", "1 2 "..string.rep("9", 400)}) do
+            assertEqual(M79Utils.parseVec3(value), nil)
+            assertEqual(M79Utils.normalizeVec3(value), nil)
+        end
+        assertEqual(M79Utils.parseVec2("1 .."), nil)
+        local x, y, z = M79Utils.parseVec3(" 1 -2.5 0 ")
+        assertTrue(x == 1 and y == -2.5 and z == 0)
+    end)
+    self:run("Pending choices expire on cache, map, mod directory and toolkit changes", function()
+        local owner = {settings={placeablesConfigFilename="a", modDescFilename="b", modExtractFolder="c"}, placeablesCache={}}
+        local current = MPTDialog.captureContext(owner)
+        assertTrue(current())
+        for k, v in pairs(owner.settings) do
+            owner.settings[k] = "other"
+            assertTrue(not current())
+            owner.settings[k] = v
+        end
+        owner.placeablesCache = {}
+        assertTrue(not current())
+        current = MPTDialog.captureContext(owner)
+        owner.closed = true
+        assertTrue(not current())
+    end)
+    self:run("Panel snapping does not join unrelated endpoints", function()
+        local data = {A={class="FenceSegment", panels={{length=2}}, maxScale=1.2}}
+        local segments = {{id="A", start="0 0 0", ["end"]="2.7 0 0"}}
+        local point = {position="2.7 0 0", editable=true, beforeSegmentIndex=1}
+        local other = {position="2.4 0 0", afterSegmentIndex=2}
+        local moved, _, _, blocked = MPTFencePanels.snap(point, {point,other}, segments, data, false)
+        assertTrue(not moved and blocked)
+    end)
+    self:run("Terrain confirmation rejects moved or rotated footprints", function()
+        local plan = {target=12, areas={{x=1,z=3,dx=1,dz=0}}}
+        assertTrue(MPTTerrain.matchesSelection(plan, {{x=1,z=3,dx=1,dz=0}}, 12))
+        assertTrue(not MPTTerrain.matchesSelection(plan, {{x=1,z=3,dx=1,dz=0}}, 13))
+        assertTrue(not MPTTerrain.matchesSelection(plan, {{x=2,z=3,dx=1,dz=0}}, 12))
+        assertTrue(not MPTTerrain.matchesSelection(plan, {{x=1,z=3,dx=0,dz=1}}, 12))
+        assertTrue(not MPTTerrain.matchesSelection(plan, nil, nil))
     end)
     self:run("Terrain validation separates slope, gate height, ground and swing", function()
         local info = {class="FenceGate", length=4, swingRadius=2}
@@ -10103,7 +10156,14 @@ function MPTTest:start()
         assertTrue(next(scan(function(_,x) return x==2 and 1.2 or 0 end)) == nil)
     end)
     self:run("Fixed panels and connected stall corners respect FS25 lengths", function()
-        local _, _, low, high = MPTFencePanels.layout({panels={{length=4.2}}}, 5.46)
+        local rigid = {panels={{length=4.2}}}
+        local target = MPTFencePanels.adjust({editable=true, beforeSegmentIndex=1}, "7 0 2",
+            {{id="A", start="0 0 0"}}, {A=rigid}, false)
+        local x, _, z = M79Utils.parseVec3(target)
+        local count, _, _, gap = MPTFencePanels.layout(rigid, math.sqrt(x*x+z*z))
+        assertEqual(count, 2)
+        assertEqual(gap, nil)
+        local _, _, low, high = MPTFencePanels.layout(rigid, 5.46)
         assertEqual(low, 4.2)
         assertEqual(high, 8.4)
         local points = {{x=0,y=0,z=0},{x=8,y=0,z=0},{x=8,y=0,z=14.641},

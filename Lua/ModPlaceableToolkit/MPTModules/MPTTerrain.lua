@@ -125,11 +125,22 @@ function MPTTerrain.objectAreas(node, definition)
     return areas, y
 end
 
+-- A selection can keep its node ID while a parent moves or rotates.
+function MPTTerrain.matchesSelection(plan, areas, target)
+    if not areas or target ~= plan.target or #areas ~= #plan.areas then return false end
+    for i, expected in ipairs(plan.areas) do
+        for key, value in pairs(expected) do
+            if areas[i][key] ~= value then return false end
+        end
+    end
+    return true
+end
+
 function MPTTerrain.plan(terrain, areas, target)
     if not terrain or terrain == 0 or not areas or #areas == 0 or not target then return end
     local unit, size = getTerrainHeightmapUnitSize(terrain), getTerrainSize(terrain)
     if not unit or unit <= 0 or not size or size <= 0 then return end
-    local plan = {terrain=terrain, cells={}, target=target, delta=0}
+    local plan = {terrain=terrain, areas=areas, cells={}, target=target, delta=0}
     local seen = {}
     local blend = math.max(2, 2*unit)
     for _, area in ipairs(areas) do

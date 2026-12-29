@@ -885,17 +885,22 @@ local function getHusbandryFenceChoices(creationDetails)
     return choices
 end
 
-local function promptHusbandryFenceChoice(creationDetails, callback)
+local function promptHusbandryFenceChoice(toolkit, creationDetails, callback)
+    local current = MPTDialog.captureContext(toolkit)
     local choices = getHusbandryFenceChoices(creationDetails)
     MPTDialog.showChoice(
         MPTLocalization.text("addStallTitle"),
         MPTLocalization.text("addStallPrompt"),
         choices,
         function(choice)
-            callback(choice or choices[#choices])
+            if choice and not current() then
+                callback(nil)
+                if not toolkit.closed then toolkit:setUIError(MPTLocalization.text("stale")) end
+                return
+            end
+            callback(choice)
         end,
-        MPTLocalization.text("addChoice"),
-        MPTLocalization.text("withoutFence")
+        MPTLocalization.text("addChoice")
     )
 end
 
@@ -1008,13 +1013,13 @@ local function addModXml(toolkit, filename, pickedArchive, definition)
             reportCreatorError(toolkit, MPTLocalization.text("addModFailed"), creationError)
             return false
         end
-        promptHusbandryFenceChoice(creationDetails, function(choice)
+        promptHusbandryFenceChoice(toolkit, creationDetails, function(choice)
             if creationDetails.stagingRoot ~= nil
                 and creationDetails.stagingRoot ~= 0
                 and entityExists(creationDetails.stagingRoot) then
                 delete(creationDetails.stagingRoot)
             end
-            addSelectedModPlaceable(toolkit, selected, choice)
+            if choice then addSelectedModPlaceable(toolkit, selected, choice) end
         end)
         return true
     end
@@ -1231,21 +1236,22 @@ function MPTPlaceableCreator.promptAddPreplacedPlaceable(toolkit, isReferenced)
             return
         end
         if creationDetails ~= nil and creationDetails.pendingHusbandryFence then
-            promptHusbandryFenceChoice(creationDetails, function(choice)
-                    local finalized, finalizeResult = finalizePreplacedPlaceable(
-                        toolkit,
-                        nodeOrError,
-                        uniqueId,
-                        choice.segments
-                    )
-                    if not finalized then
-                        reportCreatorError(toolkit, MPTLocalization.text("addFailed"), finalizeResult)
-                        return
-                    end
-                    local description = choice.mode == "standard" and MPTLocalization.text("stallStandard")
-                        or (choice.mode == "stubs" and MPTLocalization.text("stallStubs") or nil)
-                    reportPreplacedCreation(toolkit, modeLabel, uniqueId, finalizeResult, description)
-                end)
+            promptHusbandryFenceChoice(toolkit, creationDetails, function(choice)
+                local owned = entityExists(nodeOrError) and getUserAttribute(nodeOrError, "uniqueId") == uniqueId
+                if not choice then
+                    if owned then delete(nodeOrError) end
+                    return
+                end
+                if not owned then return toolkit:setUIError(MPTLocalization.text("stale")) end
+                local finalized, finalizeResult = finalizePreplacedPlaceable(toolkit, nodeOrError, uniqueId, choice.segments)
+                if not finalized then
+                    reportCreatorError(toolkit, MPTLocalization.text("addFailed"), finalizeResult)
+                    return
+                end
+                local description = choice.mode == "standard" and MPTLocalization.text("stallStandard")
+                    or (choice.mode == "stubs" and MPTLocalization.text("stallStubs") or nil)
+                reportPreplacedCreation(toolkit, modeLabel, uniqueId, finalizeResult, description)
+            end)
             return
         end
         if isFence then
