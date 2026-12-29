@@ -132,6 +132,9 @@ Vor einer eigenen Hilfsimplementierung prüfen, ob dort bereits eine passende Re
   Versionsabschnitt des getaggten Commits erzeugen. Den Abschnitt vor der
   Veröffentlichung im Release-Entwurf prüfen.
 - Innerhalb eines Abschnitts die neuesten Einträge zuerst einfügen.
+- Im Changelog und in der GitHub-Release-Beschreibung aufeinanderfolgende
+  Listeneinträge ohne Leerzeilen schreiben. Leerzeilen zwischen Überschriften,
+  Absätzen und Listen beibehalten. Beides vor der Veröffentlichung prüfen.
 - In Changelog und GitHub-Release-Beschreibung bleiben die Kategorien in beiden
   Sprachfassungen Englisch. Nur der Beschreibungstext wird übersetzt.
 - Für neue Einträge die Kategorien `Added`, `Changed`, `Fixed`, `Removed`, `Docs`,
