@@ -3851,7 +3851,7 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
         self:selectScenegraphNodeFromUI(selectedNode)
     end
 
-    local wrapper, fenceXml, _, _, resolveError = resolveFencePreviewEditContext(self, entry, auxiliary)
+    local wrapper, fenceXml, definition, _, resolveError = resolveFencePreviewEditContext(self, entry, auxiliary)
     if wrapper == nil then
         self:setUIError(MPTLocalization.text("catalogResolve", "reason", resolveError))
         return false
@@ -3877,12 +3877,18 @@ function ModPlaceableToolkit:insertGateAtSelectedPointFromUI()
             self:setUIError(MPTLocalization.text("gateStale"))
             return
         end
+        local data
+        if self.settings.autoPanelLength ~= false then
+            data = MPTFenceDefinition.readFenceData(fenceXml, definition.i3dMappings)
+        end
         local plan, analyzeError = MPTFenceGateEditor.analyze(
             self.settings.placeablesConfigFilename,
             entry,
             auxiliary,
             point,
-            gate
+            gate,
+            data,
+            getChild(getRootNode(), "terrain")
         )
         if plan == nil then
             self:setUIError(MPTLocalization.text("gateFailed", "reason", analyzeError))

@@ -16,7 +16,7 @@ Das **ModPlaceableToolkit** erweitert das GIANTS Placeable Toolkit im **GIANTS E
 - konfigurierte Placeables aus einem Savegame übernehmen
 - Placeable-Metadaten und Bilder bearbeiten, Entwürfe beim Auswahlwechsel behalten und einzeln oder gemeinsam speichern
 - Die optionalen Schalter in der Detailansicht bearbeiten, auch an Zaun- und Reisfeldwurzeln. «Nicht gesetzt» entfernt das Attribut, «Nein (false)» speichert ausdrücklich false.
-- Zaunpunkte automatisch auf passende Panellängen setzen, Stallzaunanker prüfen und Punkthöhen beim Speichern ans Gelände anpassen
+- Zaunpunkte beim Verschieben und beim Toreinbau automatisch auf passende Panellängen setzen, Stallzaunanker prüfen und Punkthöhen beim Speichern ans Gelände anpassen
 - Torfreiheit prüfen und Gelände unter Toren oder Objekten mit definierten Flächen optional einebnen
 - Modellkoordinaten eines Zaunpunkts oder beider Gate-Enden im Reiter «Zaun» kopieren. In niedrigen Fenstern zwischen «Bearbeiten» und «Koordinaten» wechseln.
 - Daten, `uniqueId`-Zuordnungen und Mod-Dependencies prüfen

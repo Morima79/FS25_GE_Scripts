@@ -75,7 +75,7 @@ Einfügen, Umkehren und partielles Löschen sichern nötige offene Änderungen d
 4. Wähle ein Gate aus dem angebotenen Katalog.
 5. Prüfe Breite und Herkunft in der Liste. Ist ein Storebild vorhanden, wird es im GE-Ansichtsfenster angezeigt.
 6. Bestätige mit **Insert**.
-7. Führe **Daten prüfen** aus. Die feste Torbreite kann ein Reststück hinterlassen, das sich mit den zulässigen Panellängen nicht vollständig füllen lässt. Das Einfügen allein gleicht diese Lücke auch bei eingeschalteter automatischer Panellängenanpassung nicht aus. Prüfe bei `FENCE_PANEL_GAP` den vorgeschlagenen Punkt und bestätige die Korrektur, wenn die Verschiebung passt. Bei «manuell prüfen» passe den Zaunverlauf selbst an. Wiederhole die Prüfung und kontrolliere den Anschluss im Spiel.
+7. Kontrolliere den Anschluss. Bei aktiver automatischer Panellängenanpassung verschiebt das Toolkit bei Bedarf den gegenüberliegenden Zaunpunkt des Reststücks. Torposition und Torbreite bleiben erhalten. Ist der Punkt gesperrt, der Anschluss mehrdeutig oder keine passende Länge für beide Nachbarsegmente möglich, bleibt der Punkt stehen. Führe dann **Daten prüfen** aus und kontrolliere bei `FENCE_PANEL_GAP` die vorgeschlagene Korrektur.
 
 Das Segment muss mindestens so lang wie die feste Gate-Breite sein. Ein Gate des aktuellen Fence-Designs wird direkt eingefügt. Ein fremdes Gate wird als eigenes Einsegment-Fence-Placeable angelegt; benötigte Mod-Abhängigkeiten werden ergänzt. Stallzäune bieten nur Gates ihrer eigenen Fence-Definition an.
 

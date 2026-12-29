@@ -8,7 +8,7 @@ MPTFenceGateEditor = {}
 local isBlank = M79Utils.isBlank
 
 
-function MPTFenceGateEditor.analyze(filename, entry, auxiliary, point, gate)
+function MPTFenceGateEditor.analyze(filename, entry, auxiliary, point, gate, data, terrain)
     if entry == nil or point == nil or gate == nil or isBlank(entry.key) then
         return nil, MPTLocalization.message("gateContext")
     end
@@ -72,7 +72,7 @@ function MPTFenceGateEditor.analyze(filename, entry, auxiliary, point, gate)
                 "placeable"
             )
         end
-        return {
+        local plan = {
             filename = filename,
             sourceSnapshot = state.snapshot,
             beforeEntries = state.entries,
@@ -96,6 +96,8 @@ function MPTFenceGateEditor.analyze(filename, entry, auxiliary, point, gate)
             foreignUniqueId = foreignUniqueId,
             placeableCount = #state.entries
         }
+        plan.fit = MPTFencePanels.fitGateRemainder(plan, data, terrain)
+        return plan
     end)
     MPTXmlTransaction.closeXml(xmlId)
     if not ok then return nil, result end
@@ -105,41 +107,32 @@ end
 local function editSegments(plan, sourceId, targetId)
     local targetOutputIndex, insertedGateIndex = 0, nil
     for sourceIndex = 1, plan.segmentCount do
-        local sourceKey = string.format("segments.segment(%d)", sourceIndex - 1)
-        if sourceIndex == plan.targetIndex then
-            local function writeOriginal(startValue, endValue)
-                local key = string.format("%s(%d)", plan.root, targetOutputIndex)
-                MPTXmlTransaction.copyXmlElement(sourceId, sourceKey, targetId, key)
-                setXMLString(targetId, key .. "#start", startValue)
-                setXMLString(targetId, key .. "#end", endValue)
-                targetOutputIndex = targetOutputIndex + 1
-            end
-            local function writeGate()
-                local key = string.format("%s(%d)", plan.root, targetOutputIndex)
-                setXMLString(targetId, key .. "#id", plan.gate.id)
-                setXMLString(targetId, key .. "#start", plan.gateStart)
-                setXMLString(targetId, key .. "#end", plan.gateEnd)
-                insertedGateIndex = targetOutputIndex + 1
-                targetOutputIndex = targetOutputIndex + 1
-            end
-            if plan.gate.currentDesign then
-                if plan.pointKind == "start" then
-                    writeGate()
-                    if plan.hasRemainder then writeOriginal(plan.gateEnd, plan.segments[sourceIndex]["end"]) end
-                else
-                    if plan.hasRemainder then writeOriginal(plan.segments[sourceIndex].start, plan.gateStart) end
-                    writeGate()
-                end
-            elseif plan.pointKind == "start" then
-                writeOriginal(plan.gateEnd, plan.segments[sourceIndex]["end"])
-            else
-                writeOriginal(plan.segments[sourceIndex].start, plan.gateStart)
-            end
-        else
+        local cut = sourceIndex == plan.targetIndex
+        local function writeGate()
             local key = string.format("%s(%d)", plan.root, targetOutputIndex)
-            MPTXmlTransaction.copyXmlElement(sourceId, sourceKey, targetId, key)
+            setXMLString(targetId, key .. "#id", plan.gate.id)
+            setXMLString(targetId, key .. "#start", plan.gateStart)
+            setXMLString(targetId, key .. "#end", plan.gateEnd)
+            insertedGateIndex = targetOutputIndex + 1
             targetOutputIndex = targetOutputIndex + 1
         end
+        local insert = cut and plan.gate.currentDesign
+        local atStart = plan.pointKind == "start"
+        if insert and atStart then writeGate() end
+        if not cut or plan.hasRemainder then
+            local sourceKey = string.format("segments.segment(%d)", sourceIndex - 1)
+            local key = string.format("%s(%d)", plan.root, targetOutputIndex)
+            MPTXmlTransaction.copyXmlElement(sourceId, sourceKey, targetId, key)
+            if cut then
+                setXMLString(targetId, key .. (atStart and "#start" or "#end"), atStart and plan.gateEnd or plan.gateStart)
+            end
+            if plan.fit then
+                if plan.fit.before == sourceIndex then setXMLString(targetId, key .. "#end", plan.fit.position) end
+                if plan.fit.after == sourceIndex then setXMLString(targetId, key .. "#start", plan.fit.position) end
+            end
+            targetOutputIndex = targetOutputIndex + 1
+        end
+        if insert and not atStart then writeGate() end
     end
     local foreignRoot
     if not plan.gate.currentDesign then

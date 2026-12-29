@@ -10302,6 +10302,34 @@ function MPTTest:start()
             end
         end
     end)
+    self:run("Gate insertion fits only the remainder and preserves rigid neighbours", function()
+        local data = {A={class="FenceSegment", panels={{length=2}}, maxScale=1.2}, G={class="FenceGate"}}
+        local plan = {entry={runtimeKey="gateFit"}, targetIndex=1, pointKind="end", hasRemainder=true,
+            gateStart="8.568 5 0", gateEnd="10.198 5 0",
+            segments={{id="A", start="0 5 0", ["end"]="10.198 5 0"}}}
+        local fit = MPTFencePanels.fitGateRemainder
+        assertEqual(fit(plan, nil), nil)
+        local p = fit(plan, data)
+        assertEqual(p.position, "0.168000000 5.000000000 0.000000000")
+        assertEqual(p.after, 1)
+        assertEqual(plan.segments[1].start, "0 5 0")
+        plan.auxiliary = true
+        assertEqual(fit(plan, data), nil)
+        plan.auxiliary = false
+        plan.pointKind, plan.gateStart, plan.gateEnd = "start", "0 5 0", "1.630 5 0"
+        plan.segments[2] = {id="A", start=plan.segments[1]["end"], ["end"]="10.198 5 4"}
+        p = fit(plan, data)
+        assertEqual(p.position, "10.030000000 5.000000000 0.000000000")
+        assertEqual(p.before, 1)
+        assertEqual(p.after, 2)
+        plan.segments[2].id = "G"
+        assertEqual(fit(plan, data), nil)
+        plan.segments[2] = nil
+        plan.gateEnd = "1.798 5 0"
+        assertEqual(fit(plan, data), nil)
+        plan.hasRemainder = false
+        assertEqual(fit(plan, data), nil)
+    end)
     self:run("Panel lengths respect gaps, neighbours, gates and stall anchors", function()
         local data = {A={class="FenceSegment", panels={{length=2}}, maxScale=1.3}, G={class="FenceGate"}}
         local segments = {{id="A", start="0 0 0", ["end"]="2.7 0 0"}}

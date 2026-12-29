@@ -28,7 +28,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 - **Fixed:** Match FS25 fence lengths by scaling only the final panel. Use the same limits for preview, snapping, validation and short husbandry fence pieces.
 
-- **Added:** Snap individual fence points to a valid panel length. Validate existing fence panels and confirm repairs with a backup.
+- **Added:** Snap individual fence points to a valid panel length. Automatically fit the remaining fence when inserting a gate if the opposite point can move safely. Validate existing fence panels and confirm repairs with a backup.
 
 - **Changed:** Identify affected husbandries by list number and name before repairing fence anchors. Log the distance and signed axis offsets in centimetres for each endpoint.
 
@@ -111,7 +111,7 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 - **Behoben:** Die Vorschau skaliert wie LS25 nur das letzte Zaunpanel. Einrasten, Prüfung und kurze Stallzaunstücke verwenden dieselben Längengrenzen.
 
-- **Neu:** Einzelne Zaunpunkte auf passende Panellängen einrasten lassen. Bestehende Panellücken prüfen und nach Bestätigung mit Sicherung korrigieren.
+- **Neu:** Einzelne Zaunpunkte auf passende Panellängen einrasten lassen. Beim Toreinbau das Reststück automatisch anpassen, wenn der gegenüberliegende Punkt sicher verschoben werden kann. Bestehende Panellücken prüfen und nach Bestätigung mit Sicherung korrigieren.
 
 - **Geändert:** Vor der Stallzaunkorrektur zeigt der Dialog die Nummern und Namen der betroffenen Ställe. Das Log nennt je Endpunkt den Abstand und die Korrektur pro Achse in Zentimetern.
 

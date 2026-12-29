@@ -215,6 +215,36 @@ local function touchesBoundary(points, point, target)
     return false
 end
 
+-- Use the original links even for a foreign gate, which lives in another placeable.
+-- Only the far side of the cut may move. Never repair unrelated gaps on insertion.
+function MPTFencePanels.fitGateRemainder(plan, data, terrain)
+    if not data or not plan.hasRemainder or plan.entry.fenceOpenedSeriesBreaks then return end
+    local index, atStart = plan.targetIndex, plan.pointKind == "start"
+    local original = plan.segments[index]
+    local cut = {id=original.id, start=atStart and plan.gateEnd or original.start,
+        ["end"]=atStart and original["end"] or plan.gateStart}
+    local span = measure(cut, data, "start", cut["end"])
+    if not span or not span.high or span.length <= EPS then return end
+    local segments = {}
+    for i, segment in ipairs(plan.segments) do
+        if not data[segment.id] then return end
+        segments[i] = segment
+    end
+    local points = MPTFencePreview.buildControlPoints(segments, data, plan.entry.runtimeKey,
+        {allowOpenEnds=true})
+    segments[index] = cut
+    for _, point in ipairs(points) do
+        if (atStart and point.beforeSegmentIndex == index)
+            or (not atStart and point.afterSegmentIndex == index) then
+            local target = MPTFencePanels.adjust(point, point.position, segments, data, plan.auxiliary, terrain)
+            if not target or touchesBoundary(points, point, target) then return end
+            local fitted = measure(cut, data, atStart and "start" or "end", target)
+            if not fitted or fitted.high then return end
+            return {position=target, before=point.beforeSegmentIndex, after=point.afterSegmentIndex}
+        end
+    end
+end
+
 -- If moving a joint would damage its neighbour, try the opposite free end
 -- of the affected segment. Never drag a second joint or a gate along with it.
 function MPTFencePanels.snap(point, points, segments, data, auxiliary, terrain)
