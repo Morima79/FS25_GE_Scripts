@@ -7,16 +7,35 @@ MPTConfiguration = {}
 function MPTConfiguration.install(ModPlaceableToolkit)
     function ModPlaceableToolkit:setPlaceableConfigFile(path)
         if M79Utils.isBlank(path) or self.previewLoadTask or self.rebuildingPreviews then return false end
-        return self:reloadFromUI({switchPath = path})
+        local selected = M79Utils.absolutePickerPath(path)
+        if not selected then
+            self:setUIError(MPTLocalization.text("invalidMapPath", "path", path))
+            return false
+        end
+        return self:reloadFromUI({switchPath = selected})
     end
 end
 
 function MPTConfiguration.prepare(toolkit, path, reload)
     local settings = toolkit.settings
-    if M79Utils.isBlank(path) or not fileExists(path) or (not reload and not M79Utils.isBlank(settings.modDescFilename)
-        and not MPTDependencies.owner(path, settings.modDescFilename)) then
+    if M79Utils.isBlank(path) or not fileExists(path) then
         toolkit:setUIError(MPTLocalization.text("selectMapXml"))
         return nil
+    end
+    local external = false
+    if not reload or toolkit.sessionMapXml then
+        if fileExists(M79Utils.joinPath(M79Utils.dirname(path), "careerSavegame.xml")) then
+            toolkit:setUIError(MPTLocalization.text("mapXmlSavegame"))
+            return nil
+        end
+        if not M79Utils.isBlank(settings.modDescFilename) then
+            local owner = MPTDependencies.owner(path)
+            if owner and owner:lower() ~= M79Utils.normalizeSlashes(settings.modDescFilename):lower() then
+                toolkit:setUIError(MPTLocalization.text("otherMapXml", "path", path))
+                return nil
+            end
+            external = not owner
+        end
     end
     local called, result, loaded = pcall(MPTPlaceablesCache.load, path, {
         modExtractFolder = settings.modExtractFolder, readGroups = true
@@ -26,7 +45,7 @@ function MPTConfiguration.prepare(toolkit, path, reload)
         toolkit:setUIError(called and (result.groupWarning or (issue and issue.message)) or MPTLocalization.text("mapReloadFailed"))
         return nil
     end
-    return result
+    return result, external
 end
 
 function MPTConfiguration.confirmReload(toolkit, changes, resume)
@@ -60,9 +79,12 @@ local function displayPath(toolkit)
     end
 end
 
-function MPTConfiguration.switch(toolkit, path, prepared)
+function MPTConfiguration.switch(toolkit, path, prepared, external)
     local settings = toolkit.settings
     local old, directory = settings.placeablesConfigFilename, settings.lastPlaceableConfig
+    local previous = toolkit.sessionMapXml
+    -- Keep the last map-owned selection in the profile across all settings saves.
+    toolkit.sessionMapXml = external and (previous or old) or nil
     settings.placeablesConfigFilename = path
     settings.lastPlaceableConfig = MPTPlaceableCreator.getDialogDirectory(path)
     local ok, rebuilt = pcall(toolkit.reloadFromUI, toolkit, {skipUnsavedCheck = true, prepared = prepared})
@@ -70,6 +92,7 @@ function MPTConfiguration.switch(toolkit, path, prepared)
         displayPath(toolkit)
         return true
     end
+    toolkit.sessionMapXml = previous
     settings.placeablesConfigFilename, settings.lastPlaceableConfig = old, directory
     displayPath(toolkit)
     if not ok then printWarning("[MPT] XML switch failed: " .. tostring(rebuilt)) end

@@ -10584,6 +10584,37 @@ function MPTTest:start()
         deleteTestFiles({filename})
         if not ok then error(reason, 0) end
     end)
+    self:run("Standalone XML requires confirmation and rechecks the target before switching", function()
+        local filename = getAppDataPath() .. MPTFileOperations.newSuffix() .. ".xml"
+        local original = MPTDialog.showYesNo
+        local ok, reason = pcall(function()
+            local callback, failure
+            MPTDialog.showYesNo = function(_, _, fn) callback = fn end
+            local context = setmetatable({settings={placeablesConfigFilename="previous.xml",
+                modDescFilename="map/modDesc.xml"}, placeablesCache={},
+                setUIError=function(_, text) failure = text end}, {__index=toolkitClass})
+            local document = XMLFile.create("mptExternalConfig", filename, "placeables")
+            document:setString("placeables.placeable(0)#filename", "$data/test.xml")
+            document:save()
+            document:delete()
+            assertEqual(context:setPlaceableConfigFile(filename:gsub("/", "\\")), false)
+            assertTrue(callback ~= nil, "Standalone XML did not ask for confirmation")
+            callback(false)
+            assertEqual(context.settings.placeablesConfigFilename, "previous.xml")
+            context.placeablesCache = {}
+            callback(true)
+            assertEqual(failure, MPTLocalization.text("stale"))
+            context:setPlaceableConfigFile(filename)
+            deleteFile(filename)
+            callback(true)
+            assertEqual(failure, MPTLocalization.text("selectMapXml"))
+            assertEqual(context.settings.placeablesConfigFilename, "previous.xml")
+            assertEqual(M79Utils.absolutePickerPath("D:/map/../other/config.xml"), nil)
+        end)
+        MPTDialog.showYesNo = original
+        deleteTestFiles({filename})
+        if not ok then error(reason, 0) end
+    end)
     self:run("Cancelled or stale XML dialogs and failed rebuilds preserve configuration", function()
         local original = MPTDialog.showSaveDiscardCancel
         local ok, reason = pcall(function()

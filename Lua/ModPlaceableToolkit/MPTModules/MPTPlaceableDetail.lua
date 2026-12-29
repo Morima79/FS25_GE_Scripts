@@ -56,24 +56,9 @@ function MPTPlaceableDetail.set(draft, field, input)
     return true
 end
 
-local function absolutePickerPath(path)
-    if type(path) ~= "string" then return nil end
-    path = path:gsub("\\", "/")
-    if path:find("[%z\1-\31]") or path:sub(1, 4) == "//?/" or path:sub(1, 4) == "//./" then return nil end
-    if not (path:match("^%a:/") or path:match("^//[^/]+/[^/]+/") or path:match("^/[^/]")) then
-        return nil
-    end
-    local prefix = path:sub(1, 2) == "//" and "/" or ""
-    path = prefix .. path:gsub("/+", "/")
-    for segment in path:gmatch("[^/]+") do
-        if segment == "." or segment == ".." then return nil end
-    end
-    return path
-end
-
 function MPTPlaceableDetail.imageReference(selected, roots, exists)
     if selected == nil or selected == "" then return nil, nil end
-    local path = absolutePickerPath(selected)
+    local path = M79Utils.absolutePickerPath(selected)
     local extension = path and path:match("%.([%a]+)$")
     if extension == nil or (extension:lower() ~= "dds" and extension:lower() ~= "png") then
         return nil, MPTLocalization.message("imageType")

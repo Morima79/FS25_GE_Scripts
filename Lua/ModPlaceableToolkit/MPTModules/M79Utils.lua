@@ -66,6 +66,21 @@ function M79Utils.dirname(path)
     return path:match("^(.*)/[^/]*$") or ""
 end
 
+function M79Utils.absolutePickerPath(path)
+    if type(path) ~= "string" then return nil end
+    path = path:gsub("\\", "/")
+    if path:find("[%z\1-\31]") or path:sub(1, 4) == "//?/" or path:sub(1, 4) == "//./" then return nil end
+    if not (path:match("^%a:/") or path:match("^//[^/]+/[^/]+/") or path:match("^/[^/]")) then
+        return nil
+    end
+    local prefix = path:sub(1, 2) == "//" and "/" or ""
+    path = prefix .. path:gsub("/+", "/")
+    for segment in path:gmatch("[^/]+") do
+        if segment == "." or segment == ".." then return nil end
+    end
+    return path
+end
+
 function M79Utils.isAbsolutePath(path)
     path = M79Utils.normalizeSlashes(path)
     return path:match("^%a:/") ~= nil or path:sub(1, 1) == "/"

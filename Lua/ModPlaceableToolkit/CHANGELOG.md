@@ -8,6 +8,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Fixed:** Browse XML accepts standalone placeables files after confirmation for the current session. The saved map path and dependencies stay unchanged. Files from another mod or a savegame get a specific message.
+
 - **Fixed** Separate editors saving different settings for the same map preserve each other’s changes.
 - **Fixed** Fence repairs reject external changes to models, transforms and segments. Merges also check the stationary endpoint.
 - **Fixed** Save All includes terrain heights on other fences during merges. Failed saves leave pending point heights intact.
@@ -90,6 +92,8 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 - **Changed:** New fence previews store section keys only on section roots, expected scale only on gates and local transform references only on embedded husbandry fences. Existing previews remain usable until rebuilt.
 
 ### Deutsch
+
+- **Behoben:** «XML wählen» öffnet eigenständige Objektdateien nach Bestätigung für die aktuelle Sitzung. Der gespeicherte Kartenpfad und die Mod-Abhängigkeiten bleiben erhalten. Bei Dateien aus einer anderen Mod oder einem Spielstand erscheint ein eigener Hinweis.
 
 - **Behoben** Ändern zwei Editorfenster unterschiedliche Einstellungen derselben Karte, bleiben beide Änderungen erhalten.
 - **Behoben** Zaunkorrekturen brechen bei externen Änderungen an Modell, Position, Rotation oder Segmenten ab. Beim Zusammenführen wird auch der unbewegte Anschluss geprüft.

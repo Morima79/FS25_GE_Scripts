@@ -25,6 +25,12 @@ Du benötigst Farming Simulator 25, den GIANTS Editor 10 und eine bearbeitbare F
 
 Das Toolkit speichert die Einstellungen pro Map in `%LOCALAPPDATA%\ModPlaceableToolkit\modPlaceableToolkit.xml`. Fehlt die gemeinsame Datei, übernimmt es beim Start die Einstellungen aus dem aktuellen Editorordner. Starte das aktualisierte Toolkit deshalb vor dem GE-Update einmal in der bisherigen Version. Die temporären Vorschauen findest Du im Scenegraph unter `ModPlaceableToolkit_Temporary`.
 
+### Externe Arbeitskopie öffnen
+
+Wähle **XML wählen** und gib im Windows-Dateidialog den vollständigen Pfad mit Rückwärtsschrägstrichen ein, etwa `D:\Entwurf\Objekte Hof.xml`, oder wähle die Datei über die Liste. Hat die Arbeitskopie keine eigene `modDesc.xml`, bestätige den Wechsel für diese Sitzung. Speichern ändert direkt die Arbeitskopie. Die Abhängigkeiten der offenen Karte bleiben unverändert. Beim Schliessen entfernt das Toolkit die temporären Vorschauen der Arbeitskopie. Beim nächsten Toolkit-Start gilt wieder die bisherige Karten-XML.
+
+Eine XML unter einer anderen `modDesc.xml` öffnest Du mit der zugehörigen Karte. Für Spielstände verwende **Spielstand importieren**.
+
 ## Ein Placeable positionieren und speichern
 
 1. Wähle im Toolkit-Baum eine normale, geladene Vorschau. **Jump to** springt im Editor zum ausgewählten Objekt.

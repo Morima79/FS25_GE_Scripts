@@ -265,6 +265,11 @@
         <e k="zipChoose" v="Wähle ein Objekt aus %{path}s." tag="format"/>
         <e k="xmlFilter" v="Objekt-XML|*.xml"/>
         <e k="importFailed" v="Spielstandimport fehlgeschlagen"/>
+        <e k="invalidMapPath" v="Ungültiger XML-Pfad. Wähle einen vollständigen Dateipfad ohne relative Verzeichnisse.&#10;%{path}s" tag="format"/>
+        <e k="mapXmlSavegame" v="Diese XML gehört zu einem Spielstand. Verwende «Spielstand importieren»."/>
+        <e k="otherMapXml" v="Diese XML gehört zu einer anderen modDesc.xml. Öffne die zugehörige Karte.&#10;%{path}s" tag="format"/>
+        <e k="openExternalXml" v="Externe Objekt-XML öffnen?"/>
+        <e k="externalXmlPrompt" v="Die Datei liegt ausserhalb der Karte und hat keine eigene modDesc.xml. Änderungen werden direkt in dieser Datei gespeichert. Die Mod-Abhängigkeiten der Karte bleiben unverändert.&#10;&#10;%{path}s&#10;&#10;Datei für diese Sitzung öffnen?" tag="format"/>
         <e k="selectMapXml" v="Objekt-XML der Karte fehlt. Wähle sie zuerst über «XML wählen»."/>
         <e k="savegameFilter" v="Objekt-XML des Spielstands|*.xml"/>
         <e k="mapReloadFailed" v="Objekt-XML der Karte konnte nicht neu geladen werden."/>

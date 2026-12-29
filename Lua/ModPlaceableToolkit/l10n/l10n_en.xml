@@ -265,6 +265,11 @@
         <e k="zipChoose" v="Choose a placeable from %{path}s." tag="format"/>
         <e k="xmlFilter" v="Placeable XML File|*.xml"/>
         <e k="importFailed" v="Import Savegame failed"/>
+        <e k="invalidMapPath" v="Invalid XML path. Select a full file path without relative directories.&#10;%{path}s" tag="format"/>
+        <e k="mapXmlSavegame" v="This XML belongs to a savegame. Use Import Savegame instead."/>
+        <e k="otherMapXml" v="This XML belongs to a different modDesc.xml. Open the corresponding map.&#10;%{path}s" tag="format"/>
+        <e k="openExternalXml" v="Open external placeables XML?"/>
+        <e k="externalXmlPrompt" v="This file is outside the map and has no modDesc.xml. Changes will be saved directly to this file. Map dependencies will remain unchanged.&#10;&#10;%{path}s&#10;&#10;Open this file for this session?" tag="format"/>
         <e k="selectMapXml" v="Map placeables XML is missing; select it with Browse XML first"/>
         <e k="savegameFilter" v="Savegame Placeables XML|*.xml"/>
         <e k="mapReloadFailed" v="Map placeables XML could not be reloaded"/>

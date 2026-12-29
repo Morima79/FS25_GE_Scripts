@@ -322,7 +322,21 @@ function ModPlaceableToolkit:close()
     self.window:close()
 end
 
+local function finishToolkitClose(self)
+    if self.selectionSyncDrawListener ~= nil then
+        removeDrawListener(self.selectionSyncDrawListener)
+        self.selectionSyncDrawListener = nil
+    end
+
+    MPTDebugRenderer.disable(self)
+    MPTFencePreview.removeDrawListener(self)
+    MPTRiceFieldPreview.removeDrawListener(self)
+
+    if g_currentPlaceableToolkitDialog == self then g_currentPlaceableToolkitDialog = nil end
+end
+
 function ModPlaceableToolkit:onClose()
+    if self.closed then return end
     if self.ui and self.ui.detailWindow then self.ui.detailWindow:close() end
     if not self.detailClosing and (next(self.detailDrafts or {}) or self.detailPending) then
         self:saveWindowGeometry()
@@ -348,6 +362,21 @@ function ModPlaceableToolkit:onClose()
     end
     if not self.skipWindowGeometrySave and not self.detailClosing then
         self:saveWindowGeometry()
+    end
+    -- A standalone XML is session-only. Its preview IDs may also exist in the
+    -- original map, so leaving them in the scene could transfer edits on reopen.
+    if self.sessionMapXml then
+        self.ui = nil
+        self:clearTemporaryPreviewNodes(true, function(cleared, reason)
+            if cleared then
+                finishToolkitClose(self)
+            else
+                self.closed, self.detailClosing = false, nil
+                self:generateUI()
+                self:setUIError(reason)
+            end
+        end)
+        return
     end
     local previewChanges = self:collectUnsavedPreviewChanges()
     local closeTemporaryFenceSections = function()
@@ -388,16 +417,7 @@ function ModPlaceableToolkit:onClose()
     end
 
     promptPreviewSave()
-    if self.selectionSyncDrawListener ~= nil then
-        removeDrawListener(self.selectionSyncDrawListener)
-        self.selectionSyncDrawListener = nil
-    end
-
-    MPTDebugRenderer.disable(self)
-    MPTFencePreview.removeDrawListener(self)
-    MPTRiceFieldPreview.removeDrawListener(self)
-
-    g_currentPlaceableToolkitDialog = nil
+    finishToolkitClose(self)
 end
 
 function ModPlaceableToolkit:setModExtractFolder(folder)
@@ -1023,15 +1043,30 @@ end
 function ModPlaceableToolkit:reloadFromUI(options)
     options = options or {}
     local path = options.switchPath
-    local prepared = options.prepared or MPTConfiguration.prepare(self, path or self.settings.placeablesConfigFilename, not path)
+    local prepared, external = options.prepared, false
+    if not prepared then
+        prepared, external = MPTConfiguration.prepare(self, path or self.settings.placeablesConfigFilename, not path)
+    end
     if not prepared then return false end
+    if path and external and options.confirmedExternal ~= path then
+        local current = MPTDialog.captureContext(self)
+        MPTDialog.showYesNo(MPTLocalization.text("openExternalXml"),
+            MPTLocalization.text("externalXmlPrompt", "path", path), function(yes)
+                if not yes then return end
+                if not current() then self:setUIError(MPTLocalization.text("stale")) return end
+                -- Re-read the file and its owning mod after the asynchronous dialog.
+                self:reloadFromUI({switchPath=path, confirmedExternal=path})
+            end)
+        return false
+    end
     if options.expectedXml and prepared.placeableLayoutXml ~= options.expectedXml then
         self:setUIError(MPTLocalization.text("groupStale"))
         return false
     end
     if not options.skipUnsavedCheck then
         local function retry(skip)
-            return self:reloadFromUI({switchPath = path, skipUnsavedCheck = skip, orderKeys = options.orderKeys,
+            return self:reloadFromUI({switchPath = path, confirmedExternal = options.confirmedExternal,
+                skipUnsavedCheck = skip, orderKeys = options.orderKeys,
                 expectedXml = options.expectedXml})
         end
         local question = path and MPTLocalization.text("beforeChangingXml") or MPTLocalization.text("beforeReload")
@@ -1042,7 +1077,7 @@ function ModPlaceableToolkit:reloadFromUI(options)
             return not path
         end
     end
-    if path then return MPTConfiguration.switch(self, path, prepared) end
+    if path then return MPTConfiguration.switch(self, path, prepared, external) end
 
     local selectedUniqueId = self.selectedPlaceableUniqueId
     local selectedRuntimeKey = self.selectedPlaceableRuntimeKey

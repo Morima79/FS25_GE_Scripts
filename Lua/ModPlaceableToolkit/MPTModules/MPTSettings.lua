@@ -244,11 +244,16 @@ function MPTSettings.install(ModPlaceableToolkit)
 
     -- Keep local edits separate from a freshly read profile. Changing the
     -- window size in one editor must not revert another editor's folder.
+    local function profileValue(self, name)
+        if name == "placeablesConfigFilename" and self.sessionMapXml then return self.sessionMapXml end
+        return self.settings[name]
+    end
+
     local function rememberSettings(self)
         local id, _, sceneKey = self:getCurrentMapSettingsIdentity()
         local baseline = {mapId=id, sceneKey=sceneKey}
         for _, name in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
-            baseline[name] = self.settings[name]
+            baseline[name] = profileValue(self, name)
         end
         self.settingsBaseline = baseline
     end
@@ -270,8 +275,9 @@ function MPTSettings.install(ModPlaceableToolkit)
         profile.mapId = mapId or ""
         profile.sceneFilename = not string.isNilOrWhitespace(sceneFilename) and M79Utils.normalizeSlashes(sceneFilename) or ""
         for _, settingName in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
-            if not baseline or self.settings[settingName] ~= baseline[settingName] then
-                profile[settingName] = self.settings[settingName]
+            local value = profileValue(self, settingName)
+            if not baseline or value ~= baseline[settingName] then
+                profile[settingName] = value
             end
         end
         return true
@@ -511,7 +517,7 @@ function MPTSettings.install(ModPlaceableToolkit)
             if current and current.mapId == (id or "") and current.sceneFilename == M79Utils.normalizeSlashes(scene) then
                 local unchanged = true
                 for _, name in ipairs(ModPlaceableToolkit.MAP_SETTING_NAMES) do
-                    if current[name] ~= self.settings[name] then unchanged = false break end
+                    if current[name] ~= profileValue(self, name) then unchanged = false break end
                 end
                 if unchanged then return true end
             end
