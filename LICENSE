@@ -2,9 +2,9 @@
 
 Copyright (c) 2026 Morima79 (https://github.com/Morima79/FS25_GE_Scripts)
 
-This licence covers original code, skills, templates, documentation and artwork by Morima79, including ModPlaceableToolkit. The FS25 supplement below is part of this licence. PowerShell/Commands/Invoke-FS25TestRunner.ps1 remains under MIT. Content from GIANTS and all third-party material, including third-party mods and assets, are excluded. Their respective terms apply.
+This licence covers original code, skills, templates, documentation and artwork by Morima79, including ModPlaceableToolkit. The FS25 supplement below is part of this licence. PowerShell/Commands/Invoke-FS25TestRunner.ps1 is governed by the separate licence included in that file. Content from GIANTS and all third-party material, including third-party mods and assets, are excluded. Their respective terms apply.
 
-This licence applies from the commit introducing it, immediately after [the last MIT version](https://github.com/Morima79/FS25_GE_Scripts/commit/47fcce541a1e6a116ef8bb31f915b1600962f57a). Earlier MIT grants remain valid for the material they cover. See [the original MIT notice](docs/Notices/PreviousTerms.txt).
+This licence applies from the commit introducing it.
 
 For permission, contact Morima79 via [GitHub Issues](https://github.com/Morima79/FS25_GE_Scripts/issues).
 
@@ -12,7 +12,7 @@ For permission, contact Morima79 via [GitHub Issues](https://github.com/Morima79
 
 This licence applies to the edition of a project expressly released under it by the rights holder operating as Morima79 (“Licensor”). “Software” covers the designated source code, executables, scripts, skills, templates, documentation and other expressly included files. Contributions by others are covered to the extent that the necessary rights have been granted on these terms. This also applies to the output permissions in the applicable project supplement. Mere inclusion in the same repository is insufficient.
 
-The project supplement incorporated in the edition also applies to the project it identifies. It prevails on its subject matter in case of conflict. Individual permission from the Licensor prevails to the extent agreed. Separate licences and independently acquired rights, including rights in earlier MIT versions, remain unaffected. If language versions differ, the English version controls to the extent permitted by law.
+The project supplement incorporated in the edition also applies to the project it identifies. It prevails on its subject matter in case of conflict. Individual permission from the Licensor prevails to the extent agreed. Separate licences and independently acquired rights remain unaffected. If language versions differ, the English version controls to the extent permitted by law.
 
 ## 2. Free use
 

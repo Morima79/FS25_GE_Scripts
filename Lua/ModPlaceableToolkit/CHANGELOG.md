@@ -6,12 +6,12 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
-- **Changed:** The prefab ZIP now includes the Morima79 Software License 1.0 with its FS25 supplement in English and German. The previous licence is archived under `docs/Notices/`. Existing rights remain valid.
+- **Changed:** The prefab ZIP now includes the Morima79 Software License 1.0 with its FS25 supplement in English and German.
 - **Changed:** Release notes are checked against the changelog before publication. Both languages use the same categories in the same order.
 
 ### Deutsch
 
-- **Changed:** Das Prefab-ZIP enthält neu die Morima79 Softwarelizenz 1.0 samt FS25-Ergänzung auf Englisch und Deutsch. Die bisherige Lizenz liegt unter `docs/Notices/`. Bestehende Rechte bleiben erhalten.
+- **Changed:** Das Prefab-ZIP enthält neu die Morima79 Softwarelizenz 1.0 samt FS25-Ergänzung auf Englisch und Deutsch.
 - **Changed:** Die Release-Beschreibung wird vor der Veröffentlichung mit dem Changelog abgeglichen. Beide Sprachen verwenden dieselben Kategorien in derselben Reihenfolge.
 
 ## [v1.0.2] - 2026-12-29

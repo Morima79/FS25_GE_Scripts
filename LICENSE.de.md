@@ -2,9 +2,9 @@
 
 Copyright (c) 2026 Morima79 (https://github.com/Morima79/FS25_GE_Scripts)
 
-Diese Lizenz erfasst eigenen Code, Skills, Vorlagen, Dokumentation und Grafiken von Morima79 einschliesslich ModPlaceableToolkit. Die nachstehende FS25-Ergänzung gehört zu dieser Lizenz. Für PowerShell/Commands/Invoke-FS25TestRunner.ps1 gilt weiterhin die MIT-Lizenz. Inhalte von GIANTS sowie Mods, Assets und sonstige Inhalte Dritter sind ausgenommen. Für sie gelten die jeweiligen Bedingungen.
+Diese Lizenz erfasst eigenen Code, Skills, Vorlagen, Dokumentation und Grafiken von Morima79 einschliesslich ModPlaceableToolkit. Die nachstehende FS25-Ergänzung gehört zu dieser Lizenz. Für PowerShell/Commands/Invoke-FS25TestRunner.ps1 gilt die im Skript enthaltene separate Lizenz. Inhalte von GIANTS sowie Mods, Assets und sonstige Inhalte Dritter sind ausgenommen. Für sie gelten die jeweiligen Bedingungen.
 
-Diese Lizenz gilt ab dem Commit ihrer Einführung unmittelbar nach dem [letzten MIT-Stand](https://github.com/Morima79/FS25_GE_Scripts/commit/47fcce541a1e6a116ef8bb31f915b1600962f57a). Bereits erteilte MIT-Rechte bleiben für die davon erfassten Inhalte bestehen. Siehe [ursprünglicher MIT-Hinweis](docs/Notices/PreviousTerms.txt).
+Diese Lizenz gilt ab dem Commit ihrer Einführung.
 
 Für Genehmigungen kontaktiere Morima79 über [GitHub Issues](https://github.com/Morima79/FS25_GE_Scripts/issues).
 
@@ -12,7 +12,7 @@ Für Genehmigungen kontaktiere Morima79 über [GitHub Issues](https://github.com
 
 Diese Lizenz gilt für die Ausgabe eines Projekts, die der Rechteinhaber unter dem Namen Morima79 («Lizenzgeber») ausdrücklich unter diese Lizenz stellt. «Software» umfasst den so bezeichneten Quellcode, ausführbare Programme, Skripte, Skills, Vorlagen, Dokumentation und weitere ausdrücklich einbezogene Dateien. Beiträge anderer sind eingeschlossen, soweit die erforderlichen Rechte unter diesen Bedingungen eingeräumt wurden. Das gilt auch für die Ausgaberechte der jeweils einbezogenen Projektergänzung. Die blosse Ablage im selben Repository genügt nicht.
 
-Für das in der Ausgabe bezeichnete Projekt gilt zusätzlich die dort einbezogene Projektergänzung. Sie geht bei Abweichungen für ihren Gegenstand vor. Eine individuelle Erlaubnis des Lizenzgebers hat im vereinbarten Umfang Vorrang. Gesonderte Lizenzen und unabhängig erworbene Rechte, insbesondere an früheren MIT-Fassungen, bleiben unberührt. Bei Abweichungen der Sprachfassungen ist die englische Fassung massgebend, soweit rechtlich zulässig.
+Für das in der Ausgabe bezeichnete Projekt gilt zusätzlich die dort einbezogene Projektergänzung. Sie geht bei Abweichungen für ihren Gegenstand vor. Eine individuelle Erlaubnis des Lizenzgebers hat im vereinbarten Umfang Vorrang. Gesonderte Lizenzen und unabhängig erworbene Rechte bleiben unberührt. Bei Abweichungen der Sprachfassungen ist die englische Fassung massgebend, soweit rechtlich zulässig.
 
 ## 2. Kostenlose Nutzung
 
