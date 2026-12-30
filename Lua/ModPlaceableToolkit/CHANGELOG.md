@@ -6,10 +6,12 @@ Alle fachlich relevanten Änderungen am ModPlaceableToolkit werden ab diesem Sta
 
 ### English
 
+- **Added:** GitHub Actions checks the repository instructions, Markdown links and skill references on pushes and pull requests.
 - **Changed:** Release notes are checked against the changelog before publication. Both languages use the same categories in the same order.
 
 ### Deutsch
 
+- **Added:** GitHub Actions prüft die Projektregeln, Markdown-Links und Skill-Verweise bei Pushes und Pull Requests.
 - **Changed:** Die Release-Beschreibung wird vor der Veröffentlichung mit dem Changelog abgeglichen. Beide Sprachen verwenden dieselben Kategorien in derselben Reihenfolge.
 
 ## [v1.0.2] - 2026-12-29
