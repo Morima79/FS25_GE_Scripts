@@ -31,4 +31,4 @@ Mit dem [ModPlaceableToolkit](Lua/ModPlaceableToolkit/README.de.md) bearbeitest 
 
 ## Lizenz
 
-[MIT](LICENSE)
+Die Morima79 Softwarelizenz 1.0 enthält die FS25-Ergänzung ([Deutsch](LICENSE.de.md), [Englisch](LICENSE)). Mit den Werkzeugen erstellte Karten und Mods darfst du gemäss der Ergänzung veröffentlichen. Für die Weitergabe der Werkzeuge selbst brauchst du grundsätzlich eine vorherige Genehmigung. [Frühere MIT-Rechte](LICENSE-MIT.txt) und Rechte Dritter bleiben bestehen.

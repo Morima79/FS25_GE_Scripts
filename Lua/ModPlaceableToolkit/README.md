@@ -51,4 +51,4 @@ The detailed guides are in German.
 
 ## License
 
-ModPlaceableToolkit is licensed under the [MIT License](../../LICENSE). The release ZIP includes the license text. GIANTS content and third-party mods remain subject to their own terms.
+The Morima79 Software License 1.0 includes the FS25 supplement ([English](../../LICENSE), [German](../../LICENSE.de.md)). You may publish maps and mods created with the tools under the conditions in the supplement. Redistributing the tools themselves generally requires prior permission. [Earlier MIT rights](../../LICENSE-MIT.txt) and third-party terms remain unaffected. The prefab ZIP includes both language versions and the earlier MIT notice.

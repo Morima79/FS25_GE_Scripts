@@ -71,4 +71,4 @@ Die visuelle Prüfung der Toolkit-Dialoge erfolgt im GIANTS Editor mit `Lua/Test
 
 ## Lizenz / Nutzung
 
-Das ModPlaceableToolkit steht unter der [MIT-Lizenz](../../LICENSE). Das Release-ZIP enthält den Lizenztext. Für GIANTS-Inhalte und verwendete Mods gelten deren eigene Lizenzbedingungen.
+Die Morima79 Softwarelizenz 1.0 enthält die FS25-Ergänzung ([Deutsch](../../LICENSE.de.md), [Englisch](../../LICENSE)). Mit den Werkzeugen erstellte Karten und Mods darfst du gemäss der Ergänzung veröffentlichen. Für die Weitergabe der Werkzeuge selbst brauchst du grundsätzlich eine vorherige Genehmigung. [Frühere MIT-Rechte](../../LICENSE-MIT.txt) und Rechte Dritter bleiben bestehen. Das Prefab-ZIP enthält beide Sprachfassungen und den bisherigen MIT-Hinweis.

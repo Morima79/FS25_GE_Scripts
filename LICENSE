@@ -1,21 +1,87 @@
-MIT License
+# Morima79 Software License 1.0 – FS25_GE_Scripts
 
 Copyright (c) 2026 Morima79 (https://github.com/Morima79/FS25_GE_Scripts)
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This licence covers original code, skills, templates, documentation and artwork by Morima79, including ModPlaceableToolkit. The FS25 supplement below is part of this licence. PowerShell/Commands/Invoke-FS25TestRunner.ps1 remains under MIT. Content from GIANTS and all third-party material, including third-party mods and assets, are excluded. Their respective terms apply.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+This licence applies from the commit introducing it, immediately after [the last MIT version](https://github.com/Morima79/FS25_GE_Scripts/commit/47fcce541a1e6a116ef8bb31f915b1600962f57a). Earlier MIT grants remain valid for the material they cover. See [the original MIT notice](LICENSE-MIT.txt).
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+For permission, contact Morima79 via [GitHub Issues](https://github.com/Morima79/FS25_GE_Scripts/issues).
+
+## 1. Scope and priority
+
+This licence applies to the edition of a project expressly released under it by the rights holder operating as Morima79 (“Licensor”). “Software” covers the designated source code, executables, scripts, skills, templates, documentation and other expressly included files. Contributions by others are covered to the extent that the necessary rights have been granted on these terms. This also applies to the output permissions in the applicable project supplement. Mere inclusion in the same repository is insufficient.
+
+The project supplement incorporated in the edition also applies to the project it identifies. It prevails on its subject matter in case of conflict. Individual permission from the Licensor prevails to the extent agreed. Separate licences and independently acquired rights, including rights in earlier MIT versions, remain unaffected. If language versions differ, the English version controls to the extent permitted by law.
+
+## 2. Free use
+
+For the duration of the applicable intellectual property rights, the Licensor grants you a worldwide, royalty-free, non-exclusive right to use the lawfully obtained Software as follows, subject to these terms.
+
+- You may install, run, study, back up and modify the Software for your own use for personal, non-commercial purposes and for non-commercial learning and teaching. You may make the copies needed for these purposes.
+- You may apply what you learn in independent projects. Ideas, methods and facts that are not protected by law remain free to use.
+- You may link to the original project and its official downloads. You may demonstrate the Software in tutorials, presentations, streams and videos, including necessary screen recordings and brief illustrative excerpts. Advertising, sponsorship and other income from these works are allowed. The material must not substitute for a usable copy of the Software. You need not attach the licence to these demonstrations and excerpts. Existing third-party notices must still be respected.
+
+## 3. Your outputs
+
+You may also use the Software to create and edit your own outputs that you use, publish and share free of charge or for payment. Examples include maps, images and reports. Use of the Software gives the Licensor no rights in your own content. Crediting the tool is optional.
+
+Software files, modifications of them and protected components within them do not become your own outputs by copying, renaming or exporting them. Software components embedded in outputs are covered by the express permissions of the applicable project supplement. Third-party rights remain reserved.
+
+## 4. Distribution and commercial exploitation
+
+Unless permitted by this licence, the applicable project supplement or law, the following acts require the Licensor’s prior express consent in text form. An email is sufficient.
+
+- Distributing, publishing, mirroring, re-uploading or sublicensing the Software or any protected part of it, with or without modifications, on its own or as part of other programs, collections or packages.
+- Selling or renting the Software, placing it behind a paywall, requiring paid membership for access or otherwise commercially exploiting the Software itself.
+- Providing the Software’s functionality to others as a commercial, advertising-funded or paid service. This includes services restricted to paying members or financial supporters.
+
+### 4.1 Free services
+
+You may run the Software privately on your own or a rented server. You may also install, copy, adapt and run it to provide free, non-commercial services. Free registration is permitted. Voluntary donations are allowed if they confer no access, benefits or other consideration in return.
+
+For publicly accessible services, you must prominently credit Morima79, link to the original project and make clear that you operate the service independently. As the operator, you are responsible for operation, data security and privacy within your area of responsibility.
+
+This permission does not cover separate distribution of the Software. Publishing completed outputs under section 3 remains exempt from the service conditions in this section, including where those outputs are interactive.
+
+## 5. Collaboration and notices
+
+For public GitHub repositories, platform functions covered by the GitHub Terms of Service, including forks, remain unaffected. You may also copy and modify the Software and make the necessary changes available in a development fork or as a patch for review and inclusion in the original project. This permission does not cover separate publication of downloads, installation packages or competing releases. For private repositories, access to forks and contributions must be restricted to people who are already authorised.
+
+Submit only contributions for which you have the necessary rights. You retain your rights. Unless otherwise agreed, you license contributions intentionally submitted for inclusion under the terms of the target project, including the applicable supplement. You authorise the Licensor to modify, integrate and distribute them worldwide, royalty-free, as part of the project on these terms.
+
+Preserve existing copyright, licence and origin notices, including existing links to the original. Include this licence and the applicable supplement with every authorised distribution of the Software unless expressly exempted. Clearly identify modifications when distributing them. Do not claim someone else’s work as your own or imply official endorsement.
+
+## 6. Third-party rights and statutory freedoms
+
+This licence covers only rights the Licensor may grant. Libraries, games, mods, trademarks, media, data and other third-party materials remain subject to their own terms. Check that you have the necessary rights before sharing them. No trademark rights or rights in personal data are granted.
+
+Acts permitted by law remain unaffected. This includes statutory rights concerning backup copies, interoperability, quotation and resale, each subject to the applicable legal requirements.
+
+## 7. Warranty and liability
+
+To the extent permitted by law, the Software is supplied as is, without warranties of freedom from defects, fitness, compatibility or accuracy of outputs. There is no obligation to provide support, maintenance or further development. Back up important data before use.
+
+The Licensor excludes liability for damage arising from use or unavailability of the Software, including loss of data, only to the extent permitted by law. Liability for intentional misconduct, gross negligence, death or personal injury, all other mandatory liability and mandatory consumer rights remain unaffected.
+
+## FS25_GE_Scripts supplement
+
+### 1. Scope
+
+This supplement applies with the Base Licence 1.0 to the designated edition of FS25_GE_Scripts, including ModPlaceableToolkit, the included Lua scripts, PowerShell utilities, bundled skills and documentation. It does not automatically apply to separate map projects.
+
+### 2. Maps, mods and ModHub
+
+You may use the tools for your own maps and mods, for example to place objects, edit fences or create or modify XML and I3D files. You may edit, collaboratively develop, publish and distribute the outputs, including via GIANTS ModHub.
+
+Where the tools insert protected configuration fragments or data structures of the Software into map or mod files as intended, the following permission applies to you and all recipients. You may reproduce, modify, use and redistribute those components worldwide as part of the map or mod without paying licence fees to the Licensor. Crediting the tool and including this licence are optional for these uses.
+
+For these output components only, you and all recipients may grant platforms the rights needed to publish the map or mod. For GIANTS this includes, as required for the use concerned, worldwide, perpetual, irrevocable, non-exclusive, royalty-free, transferable and sublicensable rights to use, modify, reproduce, distribute and commercially exploit those components. This permission extends only to the rights available. If a platform requires additional rights or a waiver of moral rights, resolve this before use.
+
+The Licensor permits participation in compensation programmes authorised by GIANTS, particularly for ModHub. Whether publication or revenue is permitted in a specific case also depends on applicable GIANTS terms, platform rules and the rights of other parties.
+
+### 3. Limits
+
+Output permissions do not cover tool files. Without the permission described in section 4 of the Base Licence, you may not bundle the toolkit, its prefab ZIP or protected script code with a map or mod, or distribute them on mod portals, through paid services or as part of a tool collection. For downloads, refer users to the [original project](https://github.com/Morima79/FS25_GE_Scripts).
+
+Previewing, importing and embedding do not transfer rights in GIANTS Editor, game content, models, textures, scripts or third-party mods. Even a permanently embedded object requires an independent legal basis for redistribution. This project is independent and is not offered as an official GIANTS product.
