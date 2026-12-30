@@ -31,4 +31,4 @@ Use [ModPlaceableToolkit](Lua/ModPlaceableToolkit/README.md) to edit placeables 
 
 ## License
 
-The Morima79 Software License 1.0 includes the FS25 supplement ([English](LICENSE), [German](LICENSE.de.md)). You may publish maps and mods created with the tools under the conditions in the supplement. Redistributing the tools themselves generally requires prior permission. [Earlier MIT rights](LICENSE-MIT.txt) and third-party terms remain unaffected.
+The Morima79 Software License 1.0 includes the FS25 supplement ([English](LICENSE), [German](LICENSE.de.md)). You may publish maps and mods created with the tools under the conditions in the supplement. Redistributing the tools themselves generally requires prior permission. Third-party terms remain unaffected.

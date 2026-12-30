@@ -4,7 +4,7 @@ Copyright (c) 2026 Morima79 (https://github.com/Morima79/FS25_GE_Scripts)
 
 Diese Lizenz erfasst eigenen Code, Skills, Vorlagen, Dokumentation und Grafiken von Morima79 einschliesslich ModPlaceableToolkit. Die nachstehende FS25-Ergänzung gehört zu dieser Lizenz. Für PowerShell/Commands/Invoke-FS25TestRunner.ps1 gilt weiterhin die MIT-Lizenz. Inhalte von GIANTS sowie Mods, Assets und sonstige Inhalte Dritter sind ausgenommen. Für sie gelten die jeweiligen Bedingungen.
 
-Diese Lizenz gilt ab dem Commit ihrer Einführung unmittelbar nach dem [letzten MIT-Stand](https://github.com/Morima79/FS25_GE_Scripts/commit/47fcce541a1e6a116ef8bb31f915b1600962f57a). Bereits erteilte MIT-Rechte bleiben für die davon erfassten Inhalte bestehen. Siehe [ursprünglicher MIT-Hinweis](LICENSE-MIT.txt).
+Diese Lizenz gilt ab dem Commit ihrer Einführung unmittelbar nach dem [letzten MIT-Stand](https://github.com/Morima79/FS25_GE_Scripts/commit/47fcce541a1e6a116ef8bb31f915b1600962f57a). Bereits erteilte MIT-Rechte bleiben für die davon erfassten Inhalte bestehen. Siehe [ursprünglicher MIT-Hinweis](docs/Notices/PreviousTerms.txt).
 
 Für Genehmigungen kontaktiere Morima79 über [GitHub Issues](https://github.com/Morima79/FS25_GE_Scripts/issues).
 
