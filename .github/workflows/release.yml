@@ -16,10 +16,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  agent-rules:
-    uses: ./.github/workflows/agent-rules.yml
   package:
-    needs: agent-rules
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6

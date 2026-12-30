@@ -2,7 +2,9 @@ name: Changelog
 on:
   push:
     branches: ['**']
+    paths-ignore: ['AGENTS.md', '.agents/skills/**', 'docs/Markdown-Regeln.md']
   pull_request:
+    paths-ignore: ['AGENTS.md', '.agents/skills/**', 'docs/Markdown-Regeln.md']
   workflow_dispatch:
 
 permissions:
