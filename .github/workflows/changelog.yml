@@ -2,9 +2,9 @@ name: Changelog
 on:
   push:
     branches: ['**']
-    paths-ignore: ['AGENTS.md', '.agents/skills/**', 'docs/Markdown-Regeln.md']
+    paths: ['Lua/ModPlaceableToolkit/CHANGELOG.md', 'tools/ReleaseChecks/**', '.github/workflows/changelog.yml']
   pull_request:
-    paths-ignore: ['AGENTS.md', '.agents/skills/**', 'docs/Markdown-Regeln.md']
+    paths: ['Lua/ModPlaceableToolkit/CHANGELOG.md', 'tools/ReleaseChecks/**', '.github/workflows/changelog.yml']
   workflow_dispatch:
 
 permissions:
