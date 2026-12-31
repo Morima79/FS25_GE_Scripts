@@ -1,5 +1,7 @@
 # Fehlerbehebung für das ModPlaceableToolkit
 
+[English](en/Troubleshooting.md)
+
 Dieses Kapitel hilft bei typischen Problemen mit dem **ModPlaceableToolkit**. Die Abschnitte beginnen jeweils beim sichtbaren Symptom und führen zu den wahrscheinlichsten Ursachen und nächsten Schritten.
 
 Für die normalen Arbeitsschritte siehe die [Workflow-Übersicht](Workflows.md). Die Bedeutung der Bedienelemente ist unter [Benutzeroberfläche](UserInterface.md) beschrieben.
@@ -17,15 +19,15 @@ Gehe bei einem unbekannten Problem in dieser Reihenfolge vor:
 
 Wiederhole eine fehlgeschlagene schreibende Aktion nicht mehrfach, ohne die Ursache zu prüfen. Sich wiederholende Versuche können zusätzliche Backups erzeugen und die spätere Analyse erschweren.
 
-![Fehlende I3D-Datei beim Hinzufügen eines Mods. Die Konsole nennt die geprüften Pfade.](images/11MissingI3D.jpg)
+![Fehlende I3D-Datei beim Hinzufügen eines Mods. Der Dialog nennt die geprüften Pfade.](images/11MissingI3D.jpg)
 
-*Fehlende I3D-Datei beim Hinzufügen eines Mods. Die Konsole nennt die geprüften Pfade.*
+*Fehlende I3D-Datei beim Hinzufügen eines Mods. Der Dialog nennt die geprüften Pfade.*
 
 ## Status im Placeable-Baum
 
 | Status | Bedeutung | Nächster Schritt |
 |---|---|---|
-| **READY** | Eintrag und Vorschau beziehungsweise echtes Preplaced-Objekt sind verfügbar. | Kein Fehler. |
+| **READY** | Eintrag und Vorschau beziehungsweise echtes Preplaced-Objekt sind verfügbar. | Bei gesperrten Objektdetails die Auswahl und die eindeutige Zuordnung prüfen. |
 | **NOT LOADED** | Der XML-Eintrag ist vorhanden, die Vorschau fehlt. | Pfade und Quelldateien prüfen, danach **Retry Selected Preview**. |
 | **MISSING ID** | Der Eintrag besitzt keine `uniqueId`. | **Add Missing Unique IDs** verwenden und danach neu validieren. |
 | **ERROR** | Beispielsweise doppelte ID, fehlender Mod, fehlende XML-Datei oder ungültige Zaunsegmente. | **Validate Data** und die zugehörigen `[MPT]`-Meldungen prüfen. |
@@ -241,7 +243,9 @@ Wird ein Scenegraph-Objekt gelöscht, speichere danach die Map. Führe anschlies
 
 ![Bestätigungspflichtige Reparatur einer Preplaced-Inkonsistenz.](images/06PreplacedRepair.jpg)
 
-*Bestätigungspflichtige Reparatur einer Preplaced-Inkonsistenz.*
+**Im abgebildeten Dialog erstellt «Yes» den XML-Eintrag. «No» löscht den Scenegraph-Knoten mit allen Kindern.**
+
+Bei **READY** und gleichzeitig **Ambiguous placeable** in den Objektdetails prüfe die [Zuordnung des Preplaced-Objekts](Workflows/AddPreplacedPlaceable.md#speichern-und-kontrollieren), bevor du Metadaten änderst.
 
 ## Savegame-Import schlägt fehl
 
@@ -323,7 +327,7 @@ Eine geänderte Auswahl während des Dialogs führt aus Sicherheitsgründen zum 
 
 Die Aktionen erwarten unterschiedliche Auswahltypen:
 
-- **Insert Segment at Point:** bearbeitbarer Nicht-Gate-Fencepoint,
+- **Insert Segment at Point:** bearbeitbarer Zaunpunkt oder Tor mit einem benachbarten teilbaren normalen Panel,
 - **Insert Gate at Point:** geeigneter Fencepoint,
 - **Reverse Fence Section:** eindeutig gerichteter normaler Zaunabschnitt,
 - **Open/Close Fence at Point:** unterstützter Joint eines normalen Zauns,

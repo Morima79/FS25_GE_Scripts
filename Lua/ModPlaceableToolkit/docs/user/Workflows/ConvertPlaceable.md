@@ -1,5 +1,7 @@
 # Placeable in Preplaced konvertieren
 
+[English](../en/Workflows/ConvertPlaceable.md)
+
 Dieser Workflow wandelt ein vorhandenes normales Basegame- oder Map-Placeable in ein echtes Preplaced-Objekt der Map-I3D um.
 
 [Zur Workflow-Übersicht](../Workflows.md)
@@ -55,6 +57,6 @@ Bei einem Stall wird dessen `husbandryFence` nach der Konvertierung unter dem ne
 
 > Ohne Speichern der Map-I3D geht das neu erstellte Preplaced-Objekt verloren, obwohl die `placeables.xml` bereits konvertiert wurde.
 
-![Konvertiertes Warehouse als Preplaced-Objekt im Scenegraph und im Toolkit-Baum.](../images/10ConvertedPlaceable.jpg)
+![Die konvertierte Pumpe «South pump» erscheint in der Gruppe «Water supply» als PREPLACED READY.](../images/10ConvertedPlaceable.jpg)
 
-*Konvertiertes Warehouse als Preplaced-Objekt im Scenegraph und im Toolkit-Baum.*
+*Die konvertierte Pumpe «South pump» erscheint in der Gruppe «Water supply» als PREPLACED READY.*

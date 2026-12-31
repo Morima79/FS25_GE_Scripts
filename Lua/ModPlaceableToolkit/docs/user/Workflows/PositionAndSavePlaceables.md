@@ -1,5 +1,7 @@
 # Placeables positionieren und speichern
 
+[English](../en/Workflows/PositionAndSavePlaceables.md)
+
 Dieser Workflow beschreibt das Verschieben und Rotieren vorhandener Placeables sowie die korrekte Speicherung der Änderungen.
 
 [Zur Workflow-Übersicht](../Workflows.md)
@@ -39,7 +41,7 @@ Dies ist besonders sinnvoll vor:
 
 Bei einem echten Preplaced-Placeable bleiben Position und Rotation in der `placeables.xml` unverändert. Speichere die Map im GIANTS Editor, damit dessen Scenegraph-Transform dauerhaft wird.
 
-Unterstützte Metadaten können weiterhin über das Toolkit in die XML synchronisiert werden. Die optionalen Attribute `boughtWithFarmlandOverwrite` und `canBeDeletedOverwrite` werden im Reiter **Advanced** hinzugefügt, aktualisiert oder vollständig entfernt.
+Unterstützte Metadaten können weiterhin über das Toolkit in die XML synchronisiert werden. Die optionalen Attribute `boughtWithFarmlandOverwrite` und `canBeDeletedOverwrite` bearbeitest du in den [Objektdetails](../UserInterface.md#placeable-details). **Not set** entfernt das Attribut beim Speichern. **No (false)** setzt es ausdrücklich auf false.
 
 ## Zäune
 

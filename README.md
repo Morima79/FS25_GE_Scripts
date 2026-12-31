@@ -17,9 +17,9 @@ Use [ModPlaceableToolkit](Lua/ModPlaceableToolkit/README.md) to edit placeables 
 - **Edit XML groups** – Reorder placeables and XML comments within or between sections. Create, edit and delete comments in the same preview.
 - **Check and save map data** – Validate unique IDs and mod dependencies. When saving `placeables.xml`, the toolkit checks for conflicts, creates a backup and verifies the result.
 
-[Installation](Lua/ModPlaceableToolkit/README.md#installation) · [Getting started (German)](Lua/ModPlaceableToolkit/docs/user/GettingStarted.md) · [Workflows (German)](Lua/ModPlaceableToolkit/docs/user/Workflows.md)
+[Installation](Lua/ModPlaceableToolkit/README.md#installation) · [Getting started](Lua/ModPlaceableToolkit/docs/user/en/GettingStarted.md) · [Workflows](Lua/ModPlaceableToolkit/docs/user/en/Workflows.md)
 
-![ModPlaceableToolkit in GIANTS Editor with the preview of a newly added silo selected on the map](Lua/ModPlaceableToolkit/docs/user/images/12AddedModPlaceable.jpg)
+![ModPlaceableToolkit in GIANTS Editor with the preview of a newly added garden well selected on the map](Lua/ModPlaceableToolkit/docs/user/images/12AddedModPlaceable.jpg)
 
 ## More tools and guides
 

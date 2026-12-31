@@ -14,8 +14,8 @@ At startup the toolkit uses the editor language for controls, dialogs, catalog l
 
 ## Features
 
-- Turn on **Comments** next to the object count to see XML comments. Use **Groups… → Action → Order** to move placeables and comments within or between sections. Create, edit or delete comments in the same preview before saving.
-- Enable **XML groups** beside Sources to fold marked sections of `placeables.xml` in the tree. The toolkit remembers the setting per map.
+- Turn on **Comments** next to the object count to see XML comments. Use [**Groups… → Action → Order**](docs/user/en/UserInterface.md#reorder-objects-and-comments) to move placeables and comments within or between sections. [Create, edit or delete comments](docs/user/en/UserInterface.md#edit-comments) in the same preview before saving.
+- Enable [**XML groups**](docs/user/en/UserInterface.md#xml-groups) beside Sources to fold marked sections of `placeables.xml` in the tree. The toolkit remembers the setting per map.
 - Use **Groups…** beside the source filter or **Advanced → Edit groups** to create, rename, split, resize or dissolve sections. Resize the preview and select the start and end directly from the list of all sources in XML order.
 - Load and position base-game, map and mod placeables as temporary previews.
 - Add mod placeables and create referenced or imported preplaced objects.
@@ -43,12 +43,12 @@ All editor versions for the same Windows user share `%LOCALAPPDATA%\ModPlaceable
 
 ## Documentation
 
-The detailed guides are in German.
+Both guides use English screenshots. Each page links to the corresponding German chapter.
 
-- [Getting started](docs/user/GettingStarted.md)
-- [User interface](docs/user/UserInterface.md)
-- [Workflows](docs/user/Workflows.md)
-- [Troubleshooting](docs/user/Troubleshooting.md)
+- [Getting started](docs/user/en/GettingStarted.md)
+- [User interface](docs/user/en/UserInterface.md)
+- [Workflows](docs/user/en/Workflows.md)
+- [Troubleshooting](docs/user/en/Troubleshooting.md)
 - [Changelog](CHANGELOG.md)
 
 ## License

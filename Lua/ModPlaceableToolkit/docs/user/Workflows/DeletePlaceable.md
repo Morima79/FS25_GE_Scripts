@@ -1,5 +1,7 @@
 # Placeable löschen
 
+[English](../en/Workflows/DeletePlaceable.md)
+
 Dieser Workflow entfernt ein vollständiges Placeable kontrolliert aus der Map-`placeables.xml` und löscht bei einem echten Preplaced-Objekt zusätzlich dessen Scenegraph-Node.
 
 [Zur Workflow-Übersicht](../Workflows.md)

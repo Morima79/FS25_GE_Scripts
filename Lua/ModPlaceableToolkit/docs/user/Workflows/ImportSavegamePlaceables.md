@@ -1,5 +1,7 @@
 # Placeables aus einem Savegame importieren
 
+[English](../en/Workflows/ImportSavegamePlaceables.md)
+
 Dieser Workflow übernimmt noch nicht vorhandene Placeables aus einem Spielstand in die Map-`placeables.xml`. Er ist insbesondere für Placeables vorgesehen, deren Konfiguration im Spiel ausgewählt wurde.
 
 [Zur Workflow-Übersicht](../Workflows.md)

@@ -1,5 +1,7 @@
 # Preplaced-Placeable hinzufügen
 
+[English](../en/Workflows/AddPreplacedPlaceable.md)
+
 Dieser Workflow erstellt ein echtes Preplaced-Objekt direkt im Scenegraph der Map und ergänzt den zugehörigen `isPreplaced`-Eintrag in der `placeables.xml`.
 
 [Zur Workflow-Übersicht](../Workflows.md)
@@ -64,8 +66,10 @@ Kontrolliere nach dem Vorgang:
 - Die Map wurde gespeichert.
 - Nach erneutem Öffnen der Map wird das Objekt erkannt und nicht dupliziert.
 
-![GE bestätigt die gewählte Transformgroup als Parent](../images/13ConfirmPreplacedParent.jpg)
+![Der Dialog schlägt die übergeordnete Gruppe preplacedPlaceables vor](../images/13ConfirmPreplacedParent.jpg)
 
-![Neue Silo-Referenz unter preplacedPlaceables und zugehöriger PREPLACED-Eintrag im Toolkit-Baum.](../images/14AddedPreplaced.jpg)
+![Die neue Referenz rainBarrelPump erscheint als PREPLACED READY. Die Objektdetails melden «Ambiguous placeable».](../images/14AddedPreplaced.jpg)
 
-*Neue Silo-Referenz unter preplacedPlaceables und zugehöriger PREPLACED-Eintrag im Toolkit-Baum.*
+*Die neue Referenz rainBarrelPump erscheint als PREPLACED READY. Die Objektdetails melden «Ambiguous placeable».*
+
+Das Objekt ist geladen, aber die Detailansicht kann es nicht eindeutig zuordnen. Lass die Metadaten unverändert. Vergleiche die ID im XML-Eintrag mit den Benutzerattributen im Scenegraph, prüfe auf doppelte Knoten und führe **Daten prüfen** aus.

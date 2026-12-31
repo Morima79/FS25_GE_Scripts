@@ -1,5 +1,7 @@
 # Mod-Placeable hinzufügen
 
+[English](../en/Workflows/AddModPlaceable.md)
+
 Dieser Workflow fügt ein Placeable aus einer ZIP oder einem entpackten Mod in die Map-`placeables.xml` ein und erstellt eine temporäre Vorschau zur Positionierung im GIANTS Editor.
 
 [Zur Workflow-Übersicht](../Workflows.md)

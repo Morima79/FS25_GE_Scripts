@@ -1,8 +1,10 @@
 # Benutzeroberfläche des ModPlaceableToolkits
 
+[English](en/UserInterface.md)
+
 Das Hauptfenster des **ModPlaceableToolkits** fasst Konfiguration, Auswahl, Bearbeitung und Statusanzeige in einer gemeinsamen Arbeitsansicht zusammen. Der Placeable-Baum bleibt beim Wechsel zwischen den Aktionsreitern sichtbar, sodass die aktuelle Auswahl nicht für jeden Arbeitsschritt neu gesucht werden muss.
 
-Die Abbildungen zeigen eine frühere englische Oberfläche. Die Tabellen berücksichtigen auch die neueren Optionen für Panellänge und Gelände.
+Die Abbildungen zeigen die englische Oberfläche im GIANTS Editor 10.0.14. Die Objektbezeichnungen stammen aus den jeweiligen Spiel- und Moddaten.
 
 Dieses Kapitel beschreibt die Bedienelemente und ihre Bedeutung. Ausführliche Arbeitsabläufe und Sicherheitsprüfungen werden in [Workflows.md](Workflows.md) behandelt.
 
@@ -43,6 +45,8 @@ Oben im rechten Arbeitsbereich stehen drei Pfadzeilen zur Verfügung.
 ## Placeable-Details
 
 Wähle im Baum oder Scenegraph ein geladenes Hauptobjekt mit eindeutiger ID. In der Detailansicht kannst du die beiden optionalen Schalter, `farmId`, `displayName`, `nameL10nKey` und das Bild bearbeiten. Über [Advanced → Detail view](#detail-view) wählst du, wo das Formular erscheint. Bei Gruppen, Mehrfachauswahl, Unterpunkten und unklarer Zuordnung bleibt das Formular gesperrt.
+
+![Objektdetails der Pumpe mit einem ausdrücklich gesetzten Nein und einem nicht gesetzten Schalter](images/19PlaceableDetails.jpg)
 
 An der Wurzel eines Zauns oder Reisfelds kannst du nur `boughtWithFarmlandOverwrite` und `canBeDeletedOverwrite` bearbeiten. «Save metadata» lässt die Geometrie unverändert. Mit «Save Selected Changes» an der Zaunwurzel kannst du den Entwurf zusammen mit verschobenen Zaunpunkten speichern. Vor einer Zusammenführung zweier Zäune speicherst du die Metadaten separat. «Not set» entfernt das Attribut beim Speichern. «No (false)» setzt es ausdrücklich auf false, «Yes (true)» auf true.
 
@@ -106,6 +110,8 @@ Preplaced-Objekte folgen der XML-Reihenfolge. Auch Objekte mit demselben Scenegr
 3. Klicke auf **Änderungen prüfen**. Die Liste enthält alle Quellen in XML-Reihenfolge, auch ausgefilterte Objekte. Die Nummer vor einem Gruppennamen kennzeichnet deren Anfang. Ein Stern markiert Änderungen. Beim Auflösen bleiben die Objekte erhalten.
 4. Kontrolliere die Zuordnungen und wähle **Speichern** oder **Abbrechen**. Jede weitere Eingabe erfordert eine neue Prüfung. Nach dem Speichern aktualisiert sich der Baum. Schalte für die gruppierte Darstellung bei Bedarf **XML-Gruppen** ein.
 
+![Vorschau der Umbenennung von Water supply in Farm pumps für einen Eintrag](images/17GroupPreview.jpg)
+
 Ziehe den Fensterrand auf, um mehr Zeilen oder längere Namen zu sehen. Das Toolkit merkt sich Grösse und Position des Gruppendialogs pro Karte, auch beim Abbrechen. Gleichnamige Objekte unterscheidest Du am XML-Index vor dem Namen.
 
 Neue Objekte werden hinter der Abschlussmarke angefügt. Löschst Du das letzte Mitglied einer Gruppe, bleiben die Marken als leerer Abschnitt erhalten. Verbindest Du Zäune aus verschiedenen Abschnitten, zeigt eine Rückfrage vor dem Speichern, welcher XML-Eintrag entfällt und welcher Zaun die Segmente übernimmt. Die Gruppenzuordnung des verbleibenden Zauns gilt weiter. «Nein» bricht den gesamten Speichervorgang ab.
@@ -123,6 +129,8 @@ Vermeide gleichzeitige Bearbeitungen der Datei. Bei ungültigen Abschnittsgrenze
 ### Kommentare bearbeiten
 
 Öffne **Gruppen… → Aktion → Reihenfolge**. Du kannst frei stehende Kommentare direkt unter `<placeables>` bearbeiten. Kommentare innerhalb eines Objekts gehören zum Objekt. Für Gruppenmarken verwende die [Gruppenbearbeitung](#gruppen-bearbeiten).
+
+![Aktion Order mit geöffnetem Dialog Edit comment für den Kommentar zu den Gerätehallen](images/18EditComment.jpg)
 
 - **Davor einfügen** und **Danach einfügen** setzen einen neuen Kommentar in denselben Abschnitt wie die markierte Zeile.
 - **Ans Zielende** fügt den Kommentar am Ende des gewählten **Zielabschnitts** ein. Das funktioniert auch ohne markierte Zeile, in leeren Abschnitten und bei leerer Liste.
@@ -168,7 +176,7 @@ In seltenen, nicht regulär auflösbaren Konstellationen kann ein Fencepoint zus
 | Status | Bedeutung |
 |---|---|
 | **READY** | Eintrag wurde erkannt und die Vorschau beziehungsweise das echte Preplaced-Objekt ist verfügbar. |
-| **NOT LOADED** | Der XML-Eintrag ist vorhanden, die Vorschau konnte jedoch nicht geladen werden. |
+| **NOT LOADED** | Der XML-Eintrag ist vorhanden, die Vorschau ist jedoch nicht geladen, etwa nach **Clear All Previews**. |
 | **MISSING ID** | Dem Eintrag fehlt eine `uniqueId`. Bestimmte sichere Zuordnungs- und Schreiboperationen sind dadurch eingeschränkt. |
 | **ERROR** | Der Eintrag weist beispielsweise eine doppelte ID, eine fehlende Mod-/XML-Datei oder ungültige Zaunsegmente auf. |
 
@@ -182,7 +190,7 @@ Die Hintergrundfarben unterstützen die schnelle Orientierung:
 
 Bei einem geladenen normalen Zaun ist bereits der Root-Eintrag hellbraun. Bei einem Stall bleibt der Placeable-Root grün; dessen Zaun-Untergruppe und Zaunelemente sind hellbraun.
 
-Das [Beispiel im Reiter Fence](#reiter-fence) zeigt den Filter **Fences** und einen aufgeklappten Zaunabschnitt mit Gates und Kontrollpunkten.
+Das [Beispiel im Reiter Fence](#reiter-fence) zeigt einen aufgeklappten Zaunabschnitt mit ausgewähltem Tor und den Koordinaten beider Torenden.
 
 ## Auswahl und Scenegraph-Synchronisierung
 
@@ -212,9 +220,9 @@ Die Checkbox **Jump Fence Points** erweitert die Kameranavigation auf:
 
 Sie wirkt nur zusammen mit **Jump to**. Die Auswahl und Scenegraph-Synchronisierung funktionieren unabhängig von beiden Checkboxen.
 
-![Synchronisierte Auswahl zwischen Toolkit-Baum und Scenegraph.](images/05FencePointSelection.jpg)
+![Markierter Endpunkt im Toolkit-Baum und in der 3D-Ansicht.](images/05FencePointSelection.jpg)
 
-*Synchronisierte Auswahl zwischen Toolkit-Baum und Scenegraph.*
+*Markierter Endpunkt im Toolkit-Baum und in der 3D-Ansicht.*
 
 ## Dauerhaft verfügbare Aktionen
 
@@ -310,9 +318,9 @@ Zum Verkleinern ziehst du den Fensterrand nach innen. **Reset Window Size** ist 
 | **Debug Draw: Off/On** | Schaltet die grafische Diagnose für geladene Placeables und Zäune in der 3D-Ansicht um. |
 | **Reset Window Size** | Setzt Position und Grösse des Toolkit-Fensters auf die Standardwerte zurück. |
 
-![Optionale Attribute und Diagnosewerkzeuge im Reiter Advanced.](images/02AdvancedTab.jpg)
+![Detailansicht, Geländewerkzeuge, Gruppenbearbeitung und Diagnose im Reiter Advanced.](images/02AdvancedTab.jpg)
 
-*Optionale Attribute und Diagnosewerkzeuge im Reiter Advanced.*
+*Detailansicht, Geländewerkzeuge, Gruppenbearbeitung und Diagnose im Reiter Advanced.*
 
 ## Statuszeile und Meldungen
 

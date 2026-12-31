@@ -1,5 +1,7 @@
 # Zäune bearbeiten
 
+[English](../en/Workflows/EditFences.md)
+
 Dieser Workflow beschreibt das Erstellen, Positionieren und strukturelle Bearbeiten normaler Zäune und Stallzäune.
 
 [Zur Workflow-Übersicht](../Workflows.md)
@@ -85,7 +87,7 @@ Nach erfolgreichem Einfügen wird `gate_###` im Toolkit-Baum und im Scenegraph a
 
 *Auswahl eines Gates für den markierten Fencepoint.*
 
-![Eingefügtes Gate im Toolkit-Baum und im Scenegraph](../images/15InsertedGate.jpg)
+![Eingefügtes Tor im Toolkit-Baum mit den Koordinaten beider Torenden und der GE-Vorschau](../images/15InsertedGate.jpg)
 
 ## Stallzaun bearbeiten
 

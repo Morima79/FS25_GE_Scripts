@@ -1,5 +1,7 @@
 # Map für die Veröffentlichung vorbereiten
 
+[English](../en/Workflows/PrepareMapRelease.md)
+
 Dieser Workflow entfernt temporäre Toolkit-Vorschauen und prüft, ob XML und Scenegraph vor einem Test oder einer Veröffentlichung konsistent sind.
 
 [Zur Workflow-Übersicht](../Workflows.md)

@@ -1,5 +1,7 @@
 # Erste Schritte mit dem ModPlaceableToolkit
 
+[English](en/GettingStarted.md)
+
 Das **ModPlaceableToolkit** erweitert das GIANTS Placeable Toolkit für den **GIANTS Editor (FS25)**. Es unterstützt Dich dabei, Placeables einer Map zu laden, zu positionieren, zu prüfen und kontrolliert mit der `placeables.xml` zu synchronisieren.
 
 Dieses Kapitel beschreibt den grundlegenden Einstieg. Weiterführende Funktionen wie Preplaced-Placeables, Zaunbearbeitung, Savegame-Import, Validierung und Debug-Funktionen werden in separaten Dokumenten beschrieben.
@@ -38,7 +40,7 @@ Eine XML unter einer anderen `modDesc.xml` öffnest Du mit der zugehörigen Kart
 3. Wähle **Save Selected Changes**. Prüfe die Statuszeile sowie den XML-Eintrag und das Backup nach dem Schreibvorgang.
 4. Entferne die temporären Vorschauen bei Bedarf mit **Clear All Previews**. Wähle im Rückfragedialog bewusst, wie mit noch offenen Änderungen umzugehen ist. Speichere die Map-I3D im Editor, falls Du auch den dauerhaften Scenegraph geändert hast.
 
-![Ausgewählte Ladepunkt-Vorschau mit GE-Transform-Gizmo](images/07PositionPlaceable.jpg)
+![Ausgewählte Pumpenvorschau mit GE-Transform-Gizmo](images/07PositionPlaceable.jpg)
 
 Für mehrere Objekte und echte Preplaced-Placeables gelten die Schritte unter [Placeables positionieren und speichern](Workflows/PositionAndSavePlaceables.md).
 

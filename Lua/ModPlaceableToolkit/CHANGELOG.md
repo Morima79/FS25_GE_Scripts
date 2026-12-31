@@ -4,10 +4,12 @@
 
 ### English
 
+- **Docs:** Translated all 13 chapters of the user guide into English. Both editions share 19 English screenshots, including group previews, comment editing and placeable details.
 - **Docs:** Updated the ModHub screenshots for Placeables, Fence and Advanced. A fourth screenshot shows how to edit a comment in the group editor’s Order view.
 
 ### Deutsch
 
+- **Docs:** Alle 13 Kapitel der Benutzeranleitung sind jetzt auch auf Englisch verfügbar. Beide Fassungen nutzen dieselben 19 englischen Screenshots, unter anderem zur Gruppenvorschau, Kommentarbearbeitung und zu den Objektdetails.
 - **Docs:** Die ModHub-Screenshots für Placeables, Fence und Advanced wurden aktualisiert. Ein viertes Bild zeigt, wie sich ein Kommentar im Gruppeneditor unter «Order» bearbeiten lässt.
 
 ## [v1.0.0] - 2026-12-31

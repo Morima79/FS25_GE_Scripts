@@ -44,6 +44,8 @@ Alle Editorversionen desselben Windows-Benutzers verwenden `%LOCALAPPDATA%\ModPl
 
 ## Dokumentation
 
+Beide Anleitungen verwenden englische Screenshots. Jedes Kapitel verlinkt die entsprechende Sprachfassung.
+
 ### Benutzerdokumentation
 
 - [Erste Schritte](docs/user/GettingStarted.md)

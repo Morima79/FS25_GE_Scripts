@@ -1,5 +1,7 @@
 # Daten validieren und reparieren
 
+[English](../en/Workflows/ValidateAndRepairData.md)
+
 Dieser Workflow prüft die `placeables.xml`, die geladenen Vorschauen und die Zuordnung echter Preplaced-Objekte. Die Validierung selbst ist schreibgeschützt; Reparaturen werden separat angeboten.
 
 [Zur Workflow-Übersicht](../Workflows.md)
@@ -43,6 +45,10 @@ Die Schwellen sind Prüfhilfen des Toolkits. Ein Tor kann auch bei gleichen Pfos
 | Scenegraph-`uniqueId` ist doppelt | Manuell korrigieren; die Identität ist mehrdeutig. |
 
 Wenn ein Scenegraph-Objekt gelöscht wird, musst Du die Map speichern, damit die Löschung dauerhaft wird.
+
+![Getrennte Validierungund bestätigungspflichtige Reparatur eines Preplaced-Eintrags.](../images/06PreplacedRepair.jpg)
+
+**Im abgebildeten Dialog erstellt «Yes» den XML-Eintrag. «No» löscht den Scenegraph-Knoten mit allen Kindern.**
 
 ## Fehlende IDs ergänzen
 
@@ -91,7 +97,3 @@ Es ergänzt fehlende Abhängigkeiten und entfernt Duplikate sowie die eigene Map
 3. Starte **Validate Data** erneut.
 4. Prüfe, ob die ursprüngliche Meldung verschwunden ist und keine neue Inkonsistenz entstanden ist.
 5. Kontrolliere XML, `modDesc.xml` und Map-I3D mit Git.
-
-![Getrennte Validierung und bestätigungspflichtige Reparatur eines Preplaced-Eintrags.](../images/06PreplacedRepair.jpg)
-
-*Getrennte Validierung und bestätigungspflichtige Reparatur eines Preplaced-Eintrags.*
