@@ -37,6 +37,8 @@ Generierte IDs mit `placeable...`- oder `preplaced_...`-Präfix werden über ihr
 
 Benutzerdefinierte IDs ausserhalb dieses Schemas werden vollständig und exakt verglichen. Fehlende, doppelte oder mehrdeutige IDs brechen den Import vor dem Schreiben ab.
 
+Auch ein untergeordneter Knoten ohne `onCreate` kann eine vorplatzierte ID doppelt belegen. Behebe den Konflikt über [Daten prüfen](ValidateAndRepairData.md), bevor du den Import neu startest.
+
 ## Änderungen beim Import
 
 Das Toolkit:
@@ -49,6 +51,8 @@ Das Toolkit:
 - behält echte externe Mod-Referenzen bei,
 - ergänzt fehlende Mod-Abhängigkeiten,
 - erstellt vor dem Schreiben ein XML-Backup.
+
+Das Toolkit sucht ausgehend von der Ziel-XML nach der nächstgelegenen `modDesc.xml`. Das funktioniert auch bei `map/config`, `maps/mapEU/config` und eigenen Ordnerstrukturen. Nur wenn der Kartenordner, `modName` und der Modname in `$moddir$` übereinstimmen und die Datei zur Karte gehört, wird der Pfad relativ. Eine gleichnamige Datei in der Karte verändert externe Mod-Verweise nicht. Bei einem umbenannten Projektordner prüfe die Zuordnung vor dem Import.
 
 Ein zweiter identischer Import führt zu keiner XML-Änderung und erstellt kein unnötiges weiteres Backup.
 

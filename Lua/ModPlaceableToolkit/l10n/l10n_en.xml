@@ -246,7 +246,7 @@
         <e k="repairPrompt" v="The Scenegraph object '%{name}s' has no matching isPreplaced entry in placeables.xml.&#10;&#10;UniqueId: %{id}s&#10;&#10;Yes: create the XML entry from the Scenegraph user attributes.&#10;No: delete the Scenegraph object and all its children. Save the map to persist a deletion." tag="format"/>
         <e k="deleteOrphan" v="Delete orphan preplaced XML entry?"/>
         <e k="orphanPrompt" v="The isPreplaced XML entry '%{id}s' has no matching Scenegraph object. It cannot be reconstructed because its geometry and transform are not stored in placeables.xml.&#10;&#10;Delete this XML entry? A backup is created before writing." tag="format"/>
-        <e k="repairHint" v="%{summary}s. Run Validate Data to repair or remove orphan entries." tag="format"/>
+        <e k="repairHint" v="%{summary}s. Run Validate Data and resolve conflicting IDs or missing entries before importing." tag="format"/>
         <e k="reloadPrompt" v="Save %{objects}d changed placeable transform(s), %{metadata}d changed metadata set(s) and %{points}d changed fence point(s) before reloading XML data and rebuilding previews?" tag="format"/>
         <e k="saveBeforeReload" v="Save changes before reloading?"/>
         <e k="reloadCancelled" v="Reload cancelled: %{reason}s" tag="format"/>

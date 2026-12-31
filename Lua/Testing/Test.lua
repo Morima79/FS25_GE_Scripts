@@ -816,11 +816,11 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
         placeablesCache = {synchronizedEntry, missingSceneEntry}
     }, {
         sceneEntries = {
-            {node = 1001, uniqueId = synchronizedEntry.uniqueId},
-            {node = 1002, uniqueId = "mptPreplacedMissingXml"},
-            {node = 1003, uniqueId = ""},
-            {node = 1004, uniqueId = "mptPreplacedDuplicateScene"},
-            {node = 1005, uniqueId = "mptPreplacedDuplicateScene"}
+            {node = 1001, callback = "Placeable.onCreate", uniqueId = synchronizedEntry.uniqueId},
+            {node = 1002, callback = "Placeable.onCreate", uniqueId = "mptPreplacedMissingXml"},
+            {node = 1003, callback = "Placeable.onCreate", uniqueId = ""},
+            {node = 1004, callback = "Placeable.onCreate", uniqueId = "mptPreplacedDuplicateScene"},
+            {node = 1005, callback = "Placeable.onCreate", uniqueId = "mptPreplacedDuplicateScene"}
         }
     })
     assertTrue(not synchronization.isSynchronized, "Preplaced synchronization accepted blocking mismatches")
@@ -840,7 +840,7 @@ function MPTTest:testPhase5ValidationAndXmlSafety(toolkit)
             {uniqueId = "mptDuplicateXmlPreplaced", isPreplaced = true, status = {duplicateUniqueId = true}}
         }
     }, {
-        sceneEntries = {{node = 1006, uniqueId = "mptDuplicateXmlPreplaced"}}
+        sceneEntries = {{node = 1006, callback = "Placeable.onCreate", uniqueId = "mptDuplicateXmlPreplaced"}}
     })
     assertEqual(#duplicateXmlSynchronization.sceneWithoutXml, 0, "Duplicate XML uniqueId produced a false missing-XML Scenegraph issue")
 
@@ -1337,6 +1337,9 @@ function MPTTest:testPreplacedSynchronizationRepair(toolkit)
         assertTrue(not verify:hasProperty(repairedKey .. "#rotation"), "Repaired preplaced XML contains a rotation")
         verify:delete()
 
+        assertTrue(not toolkit:deleteOrphanPreplacedXmlEntry({uniqueId = "mptPreplacedRepair"}),
+            "An XML entry with a live root is not an orphan")
+        setUserAttribute(node, "uniqueId", UserAttributeType.STRING, "mptOtherOrphan")
         local removed, removeResult = toolkit:deleteOrphanPreplacedXmlEntry({uniqueId = "mptPreplacedRepair"})
         assertTrue(removed, "Orphan preplaced XML deletion failed: " .. tostring(removeResult))
         assertTrue(removeResult.backupFilename ~= nil and fileExists(removeResult.backupFilename), "Orphan XML deletion created no backup")
@@ -1348,7 +1351,7 @@ function MPTTest:testPreplacedSynchronizationRepair(toolkit)
 
         local sceneDeleted, sceneDeleteResult = toolkit:deleteOrphanPreplacedSceneNode({
             node = node,
-            uniqueId = "mptPreplacedRepair"
+            uniqueId = "mptOtherOrphan"
         })
         assertTrue(sceneDeleted, "Orphan Scenegraph deletion failed: " .. tostring(sceneDeleteResult))
     end)
@@ -1437,6 +1440,8 @@ function MPTTest:testPreplacedTransformSyncIsBlocked(toolkit)
     local filename = getAppDataPath() .. "mpt_preplaced_metadata_test_" .. testSuffix .. ".xml"
     local backupFolder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_preplaced_metadata_backups_" .. testSuffix)
     local node = createTransformGroup("MPT_Preplaced_Metadata_Test")
+    link(getRootNode(), node)
+    setUserAttribute(node, "onCreate", UserAttributeType.CALLBACK, "Placeable.onCreate")
     local backupFilename = nil
     createFolder(backupFolder)
     local original = {
@@ -1448,6 +1453,7 @@ function MPTTest:testPreplacedTransformSyncIsBlocked(toolkit)
     }
     local entry = {
         runtimeKey = "placeable:mptPreplacedSyncGuard",
+        sceneNode = node,
         uniqueId = "mptPreplacedSyncGuard",
         isPreplaced = true,
         canBeDeletedOverwrite = true,
@@ -1483,7 +1489,14 @@ function MPTTest:testPreplacedTransformSyncIsBlocked(toolkit)
         toolkit.settings.placeablesConfigFilename = filename
         toolkit.settings.backupFolder = backupFolder
 
-        local synchronized, syncError, changed
+        local extra = createTransformGroup("MPT_Metadata_Duplicate")
+        link(node, extra)
+        setUserAttribute(extra, "uniqueId", UserAttributeType.STRING, entry.uniqueId)
+        local synchronized, syncError = toolkit:syncSelectedPreplacedMetadata(entry, node)
+        assertTrue(not synchronized and hasMessage(syncError, "ambiguous"), "Metadata accepted a second target")
+        clearSelection()
+        delete(extra)
+        local changed
         synchronized, syncError, changed, backupFilename = toolkit:syncSelectedPreplacedMetadata(entry, node)
         assertTrue(synchronized, "Preplaced metadata sync failed: " .. tostring(syncError))
         assertTrue(changed, "Preplaced metadata sync did not report the changed value")
@@ -7346,11 +7359,87 @@ function MPTTest:testCreatorTreeRefreshLifecycle()
     assertEqual(previewIndexRefreshes, 0, "Failed creator path repeated the global preview-index scan")
 end
 
+function MPTTest:testImportOwner(layout)
+    local folder = getAppDataPath() .. "mpt_import_owner_" .. getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999)) .. "/"
+    local root = folder .. "FS25_MyMap/"
+    local source = folder .. "source.xml"
+    local ok, err = pcall(function()
+        createFolder(folder)
+        createFolder(root)
+        createFolder(root .. "placeables")
+        local path = root
+        for part in layout:gmatch("[^/]+") do
+            path = path .. part .. "/"
+            createFolder(path)
+        end
+        local target = path .. "placeables.xml"
+        createTestXml(target, "placeables")
+        createTestXml(root .. "modDesc.xml", "modDesc")
+        createTestXml(root .. "placeables/well.xml", "placeable")
+        createTestXml(source, "placeables", function(file)
+            for i, mod in ipairs({"FS25_MyMap", "FS25_External", "FS25_Wrong"}) do
+                local key = "placeables.placeable(" .. (i - 1) .. ")"
+                file:setString(key .. "#uniqueId", "well" .. i)
+                file:setString(key .. "#modName", mod)
+                file:setString(key .. "#filename", "$moddir$" .. (i == 3 and "FS25_MyMap" or mod) .. "/placeables/well.xml")
+            end
+        end)
+        local plan, reason = MPTSavegameImporter.analyze(source, target)
+        assertTrue(plan, tostring(reason))
+        local rows = plan.missingEntries
+        assertEqual(rows[1].importFilename, "placeables/well.xml")
+        assertTrue(rows[1].importModName == nil)
+        for i = 2, 3 do
+            assertEqual(rows[i].importFilename, rows[i].filename, "Rewrote a foreign reference")
+            assertEqual(rows[i].importModName, rows[i].modName, "Lost a foreign dependency")
+        end
+        createTestXml(root .. "placeables/modDesc.xml", "modDesc")
+        local nested = assert(MPTSavegameImporter.analyze(source, target))
+        assertTrue(not nested.missingEntries[1].importAsMapPlaceable, "Crossed a nested mod boundary")
+    end)
+    deleteTestFolder(folder)
+    if not ok then error(err, 0) end
+end
+
+function MPTTest:testDuplicatePreplacedGuards(toolkit, callback)
+    local entry
+    for _, row in ipairs(toolkit.placeablesCache) do
+        if row.isPreplaced and row.sceneNode and not row.ambiguousDetailNode then entry = row break end
+    end
+    assertTrue(entry, "Expected a real preplaced root on the standard test map")
+    local path = toolkit.settings.placeablesConfigFilename
+    local before = assert(MPTXmlTransaction.readPlaceablesState(path, "mptGuardBefore"))
+    local duplicate = createTransformGroup("MPT_Duplicate_Test")
+    local ok, reason = pcall(function()
+        local plan = assert(MPTPlaceableDeleter.analyze(path, entry.uniqueId))
+        assertTrue(MPTPlaceableDeleter.checkSceneNode(entry))
+        assertTrue(toolkit:validatePreplacedSynchronizationForImport())
+        link(callback and getRootNode() or entry.sceneNode, duplicate)
+        setUserAttribute(duplicate, "uniqueId", UserAttributeType.STRING, entry.uniqueId)
+        if callback then setUserAttribute(duplicate, "onCreate", UserAttributeType.CALLBACK, "Placeable.onCreate") end
+        -- Do not reload: simulate a node appearing after confirmation.
+        assertTrue(not MPTPlaceableDeleter.checkSceneNode(entry), "Accepted a stale target")
+        local blocked = setmetatable({createPlaceablesXmlBackup = function() error("Reached XML backup") end},
+            {__index = toolkit})
+        local deleted, err = MPTPlaceableDeleter.execute(blocked, plan, true, entry)
+        assertTrue(not deleted and hasMessage(err, "ambiguous"), "Deletion reached the XML writer")
+        local allowed, _, sync = toolkit:validatePreplacedSynchronizationForImport()
+        assertTrue(not allowed and #sync.duplicateSceneUniqueIds == 1, "Import accepted a duplicate")
+        local after = assert(MPTXmlTransaction.readPlaceablesState(path, "mptGuardAfter"))
+        assertTrue(before.snapshot == after.snapshot and entityExists(entry.sceneNode) and entityExists(duplicate))
+    end)
+    clearSelection()
+    if entityExists(duplicate) then delete(duplicate) end
+    if not ok then error(reason, 0) end
+    assertTrue(MPTPlaceableDeleter.checkSceneNode(entry))
+    assertTrue(toolkit:validatePreplacedSynchronizationForImport())
+end
+
 function MPTTest:testSavegamePlaceableImport(toolkit)
     assertTrue(MPTSavegameImporter ~= nil, "MPTSavegameImporter is not loaded")
     local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
     local testRoot = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_savegame_import_" .. suffix)
-    local mapRoot = testRoot .. "map/"
+    local mapRoot = testRoot .. "FS25_MPT_Map/"
     local sourceFilename = testRoot .. "savegamePlaceables.xml"
     local targetFilename = mapRoot .. "maps/mapEU/config/placeables.xml"
     local mapLocalPlaceableFilename = mapRoot .. "placeables/nl1622/nl1622.xml"
@@ -7385,6 +7474,8 @@ function MPTTest:testSavegamePlaceableImport(toolkit)
     local ok, err = pcall(function()
         createTestXml(mapRoot .. "modDesc.xml", "modDesc")
         createTestXml(mapLocalPlaceableFilename, "placeable")
+        -- An external mod with the same relative filename must stay external.
+        createTestXml(mapRoot .. "placeable.xml", "placeable")
         local target = XMLFile.create("mptSavegameImportTargetTest", targetFilename, "placeables")
         assertTrue(target ~= nil, "Could not create map target XML")
         target:setInt("placeables#version", 2)
@@ -7583,6 +7674,7 @@ function MPTTest:testSelectedPlaceableDeletion(toolkit)
         assertTrue(missingPlan == nil and not string.isNilOrWhitespace(missingError), "Deleted uniqueId still passed deletion analysis")
 
         local preplacedNode = createTransformGroup("MPT_DeletePreplacedNode")
+        link(getRootNode(), preplacedNode)
         local target = {isPreplaced = true, sceneNode = preplacedNode, uniqueId = "expected"}
         setUserAttribute(preplacedNode, "uniqueId", UserAttributeType.STRING, "other")
         setUserAttribute(preplacedNode, "onCreate", UserAttributeType.STRING, "Placeable.onCreate")
@@ -9977,6 +10069,17 @@ function MPTTest:start()
     end)
     self:run("Preplaced import and guarded legacy model ID repair", function()
         self:testPreplacedModelIdentity(toolkitClass, false)
+    end)
+    for _, layout in ipairs({"map/config", "maps/mapEU/config", "world/custom/config"}) do
+        self:run("Import respects map ownership in " .. layout, function()
+            self:testImportOwner(layout)
+        end)
+    end
+    self:run("Duplicate roots block deletion and import", function()
+        self:testDuplicatePreplacedGuards(toolkit, true)
+    end)
+    self:run("A model with a duplicate ID blocks deletion and import", function()
+        self:testDuplicatePreplacedGuards(toolkit, false)
     end)
     self:run("T04 synthetic cache classification and validation", function()
         return self:testSyntheticCacheClassification()

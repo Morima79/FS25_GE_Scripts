@@ -842,6 +842,8 @@ local function verifyPreplacedState(filename, handleName, verify)
 end
 
 function MPTXmlTransaction.savePreplacedMetadata(toolkit, filename, entry, values)
+    local valid, reason = MPTPreviewIndex.checkTarget(entry)
+    if not valid then return false, reason end
     local function validate(state)
         local current, currentError = getUniqueStateEntry(state, entry.uniqueId)
         if current == nil then return false, currentError end
@@ -863,6 +865,8 @@ function MPTXmlTransaction.savePreplacedMetadata(toolkit, filename, entry, value
             return true, current
         end,
         revalidate = function(beforeState)
+            local safe, err = MPTPreviewIndex.checkTarget(entry)
+            if not safe then return false, err end
             return MPTXmlTransaction.openVerifiedXml(filename, beforeState.state.snapshot,
                 MPTLocalization.message("placedBackup"))
         end,
@@ -1488,6 +1492,15 @@ function MPTXmlTransaction.saveChanges(toolkit, filename, placeableChanges, fenc
     local fencePlaceableMergePlan
     local removedIndices = {}
     local function verifyChanges(xmlFile, afterBackup)
+        -- One fresh index for the whole batch, including the post-backup check.
+        local byId
+        for _, change in ipairs(placeableChanges) do
+            if change.entry.isPreplaced then
+                byId = byId or MPTPreviewIndex.sceneById()
+                local valid, reason = MPTPreviewIndex.checkTarget(change.entry, byId)
+                if not valid then return false, reason end
+            end
+        end
         local placeablesOk, placeablesError = MPTXmlTransaction.verifyPlaceableChanges(xmlFile, placeableChanges)
         if not placeablesOk then return false, placeablesError end
         local fencesOk, fencesError = MPTXmlTransaction.verifyFenceGroups(xmlFile, fenceGroups, false)

@@ -19,9 +19,13 @@ Use a savegame created from the current map after saving it. All map objects nee
 
 Generated `placeable...` and `preplaced_...` IDs match by the final 32 hash characters, so conversion preserves identity. Other IDs must match in full and exactly. Missing, duplicate or ambiguous IDs stop the import before writing.
 
+A child without `onCreate` can still duplicate a preplaced ID. Resolve the conflict with [Validate Data](ValidateAndRepairData.md) before retrying.
+
 ## What changes
 
 The toolkit backs up the XML and adds only missing objects. It keeps child tags and attributes unrelated to the savegame, strips `age`, `price` and `farmId` from the imported subtree and sets `boughtWithFarmlandOverwrite="true"`. It converts map-internal `$moddir$` paths to map-relative paths, keeps external references and adds missing dependencies.
+
+The toolkit looks for the nearest `modDesc.xml` above the target XML. This works with `map/config`, `maps/mapEU/config` and custom layouts. It makes a path relative only if the map folder, `modName` and the mod name in `$moddir$` agree and the file belongs to that map. A local file with the same name cannot override an external mod. Check the association before importing if you renamed the project folder.
 
 Repeating the same import leaves the XML unchanged and creates no extra backup.
 

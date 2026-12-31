@@ -1459,6 +1459,11 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI(options)
         return false
     end
 
+    local validTarget, targetError = MPTPlaceableDeleter.checkSceneNode(entry)
+    if not validTarget then
+        self:setUIError(targetError)
+        return false
+    end
     if MPTPlaceableDetail.guard(self, MPTLocalization.text("beforeDeletion"), entry, function()
         self:deleteSelectedPlaceableFromUI(options)
     end) then return end
@@ -1478,7 +1483,8 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI(options)
         and MPTLocalization.text("deletePermanent")
         or MPTLocalization.text("deleteTemporary")
     local function deletePlaceable()
-        if (self.detailDrafts or {})[entry.uniqueId] or self.placeablesByRuntimeKey[entry.runtimeKey] ~= entry then
+        if self.settings.placeablesConfigFilename ~= plan.filename or (self.detailDrafts or {})[entry.uniqueId]
+            or self.placeablesByRuntimeKey[entry.runtimeKey] ~= entry then
             self:setUIError(MPTLocalization.text("deleteStale"))
             return
         end
@@ -1488,7 +1494,7 @@ function ModPlaceableToolkit:deleteSelectedPlaceableFromUI(options)
             return
         end
         resetPreviewSelection(self)
-        local deleted, result = MPTPlaceableDeleter.execute(self, plan, true)
+        local deleted, result = MPTPlaceableDeleter.execute(self, plan, true, entry)
         if not deleted then
             self:setUIError(MPTLocalization.text("deleteError", "reason", result))
             MPTDialog.showMessage(MPTLocalization.text("deleteFailed"), tostring(result))

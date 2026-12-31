@@ -42,10 +42,23 @@ local function planMatches(expected, actual)
         and expected.sourceSnapshot == actual.sourceSnapshot
 end
 
-function MPTPlaceableDeleter.execute(toolkit, plan, deferDependencies)
+function MPTPlaceableDeleter.execute(toolkit, plan, deferDependencies, sceneEntry)
     if toolkit == nil or plan == nil then
         return false, MPTLocalization.message("deletePlan")
     end
+    local function verifyScene()
+        if not plan.targetEntry.isPreplaced then return true end
+        if toolkit.settings.placeablesConfigFilename ~= plan.filename then return false, MPTLocalization.message("deleteStale") end
+        if sceneEntry then
+            if sceneEntry.uniqueId ~= plan.uniqueId then return false, MPTLocalization.message("preplacedChanged") end
+            return MPTPreviewIndex.checkTarget(sceneEntry)
+        end
+        -- XML-only deletion is reserved for a still orphaned entry.
+        if MPTPreviewIndex.sceneById()[plan.uniqueId] then return false, MPTLocalization.message("preplacedChanged") end
+        return true
+    end
+    local valid, reason = verifyScene()
+    if not valid then return false, reason end
     local currentPlan, analyzeError = MPTPlaceableDeleter.analyze(plan.filename, plan.uniqueId)
     if currentPlan == nil then return false, analyzeError end
     if not planMatches(plan, currentPlan) then
@@ -56,6 +69,8 @@ function MPTPlaceableDeleter.execute(toolkit, plan, deferDependencies)
         filename = plan.filename,
         removedIndices = {plan.targetEntry.index},
         revalidate = function()
+            local safe, err = verifyScene()
+            if not safe then return false, err end
             return MPTXmlTransaction.openVerifiedXml(plan.filename, currentPlan.sourceSnapshot,
                 MPTLocalization.message("afterBackup"))
         end,
@@ -116,7 +131,7 @@ function MPTPlaceableDeleter.checkSceneNode(entry)
         or getUserAttribute(node, "uniqueId") ~= entry.uniqueId then
         return false, MPTLocalization.message("preplacedChanged")
     end
-    return true
+    return MPTPreviewIndex.checkTarget(entry)
 end
 
 function MPTPlaceableDeleter.deletePreplacedSceneNode(entry)

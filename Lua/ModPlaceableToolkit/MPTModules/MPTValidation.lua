@@ -88,30 +88,6 @@ function MPTValidation.shouldWarnMissingPreview(entry, temporaryRootPresent)
     return entry ~= nil and (entry.isPreplaced or temporaryRootPresent)
 end
 
-local function collectPreplacedSceneEntries(rootNode)
-    local sceneEntries = {}
-    local function visit(node)
-        if node == nil or node == 0 or M79Utils.toBool(getUserAttribute(node, "mptTemporary")) then
-            return
-        end
-        if getHasClassId(node, ClassIds.TRANSFORM_GROUP) then
-            if getUserAttribute(node, "onCreate") == "Placeable.onCreate" then
-                table.insert(sceneEntries, {
-                    node = node,
-                    name = getName(node),
-                    uniqueId = getUserAttribute(node, "uniqueId"),
-                    xmlFilename = getUserAttribute(node, "xmlFilename")
-                })
-            end
-            for index = 0, getNumOfChildren(node) - 1 do
-                visit(getChildAt(node, index))
-            end
-        end
-    end
-    visit(rootNode or getRootNode())
-    return sceneEntries
-end
-
 function MPTValidation.scanPreplacedSynchronization(toolkit, options)
     options = options or {}
     local result = {
@@ -123,18 +99,15 @@ function MPTValidation.scanPreplacedSynchronization(toolkit, options)
         blockingCount = 0,
         isSynchronized = true
     }
-    local sceneEntries = options.sceneEntries or collectPreplacedSceneEntries(options.rootNode)
-    local sceneEntriesByUniqueId = {}
-    for _, sceneEntry in ipairs(sceneEntries) do
-        if isBlank(sceneEntry.uniqueId) then
-            table.insert(result.sceneMissingUniqueId, sceneEntry)
-        else
-            local entries = sceneEntriesByUniqueId[sceneEntry.uniqueId]
-            if entries == nil then
-                entries = {}
-                sceneEntriesByUniqueId[sceneEntry.uniqueId] = entries
+    local byId, candidates = MPTPreviewIndex.sceneById(options.sceneEntries, options.rootNode)
+    local official = {}
+    for _, item in ipairs(candidates) do
+        if item.callback == "Placeable.onCreate" then
+            if isBlank(item.uniqueId) then
+                table.insert(result.sceneMissingUniqueId, item)
+            else
+                official[item.uniqueId] = (official[item.uniqueId] or 0) + 1
             end
-            table.insert(entries, sceneEntry)
         end
     end
 
@@ -145,24 +118,28 @@ function MPTValidation.scanPreplacedSynchronization(toolkit, options)
             xmlPreplacedUniqueIds[entry.uniqueId] = true
             if not (entry.status or {}).duplicateUniqueId then
                 preplacedByUniqueId[entry.uniqueId] = entry
-                local sceneMatches = sceneEntriesByUniqueId[entry.uniqueId]
+                local sceneMatches = byId[entry.uniqueId]
                 if sceneMatches == nil then
                     table.insert(result.xmlWithoutScene, entry)
-                elseif #sceneMatches == 1 then
+                elseif #sceneMatches == 1 and official[entry.uniqueId] then
                     table.insert(result.matched, {entry = entry, sceneEntry = sceneMatches[1]})
                 end
             end
         end
     end
 
-    for uniqueId, entries in pairs(sceneEntriesByUniqueId) do
-        if #entries > 1 then
+    -- A bare model ID is not an orphan placeable. It is relevant only
+    -- when it competes with a root or a declared preplaced XML entry.
+    for uniqueId, entries in pairs(byId) do
+        local count = official[uniqueId] or 0
+        if (count > 0 and #entries > 1) or (xmlPreplacedUniqueIds[uniqueId] and count ~= 1) then
             table.insert(result.duplicateSceneUniqueIds, {
                 uniqueId = uniqueId,
                 sceneEntries = entries,
+                officialCount = count,
                 entry = preplacedByUniqueId[uniqueId]
             })
-        elseif not xmlPreplacedUniqueIds[uniqueId] then
+        elseif count == 1 and not xmlPreplacedUniqueIds[uniqueId] then
             table.insert(result.sceneWithoutXml, entries[1])
         end
     end
@@ -308,26 +285,6 @@ function MPTValidation.scan(toolkit, sceneEntries, cacheLoaded)
         if status.missingUniqueId then addIssueOnce("warning", "MISSING_UNIQUE_ID", MPTLocalization.message("entryMissingId"), entry) end
         if status.duplicateUniqueId then addIssueOnce("error", "DUPLICATE_UNIQUE_ID", MPTLocalization.message("entryDuplicate"), entry) end
         if status.duplicateUniqueIdIdentity then addIssueOnce("error", "DUPLICATE_UNIQUE_ID_IDENTITY", MPTLocalization.message("entryHash"), entry) end
-        if entry.ambiguousDetailNode and entry.conflictingNodes then
-            result.hasAmbiguousNodes = true
-            local nodes = entry.conflictingNodes
-            local labels = nodeLabels(nodes)
-            local callbacks = 0
-            for _, candidate in ipairs(nodes) do
-                if candidate.callback == "Placeable.onCreate" then callbacks = callbacks + 1 end
-            end
-            -- Multiple official roots already have their own blocking issue below.
-            if callbacks < 2 then
-                addIssueOnce("error", "AMBIGUOUS_PREPLACED_NODE",
-                    MPTLocalization.message("preplacedNodeConflict", "id", entry.uniqueId, "nodes", labels), entry)
-            end
-            local model = legacyModel(entry, nodes)
-            if model and not result.modelIdRepair then
-                result.modelIdRepair = {root = entry.sceneNode, model = model, id = entry.uniqueId,
-                    key = entry.runtimeKey, filename = entry.filename, path = toolkit.settings.placeablesConfigFilename,
-                    xml = getUserAttribute(entry.sceneNode, "xmlFilename"), labels = labels}
-            end
-        end
         if status.missingMod then addIssueOnce("error", "MISSING_MOD", MPTLocalization.message("modDirectory"), entry) end
         if not entry.isPreplaced and not status.previewLoaded and MPTValidation.shouldWarnMissingPreview(entry, temporaryRootPresent) then
             addIssue(result, "warning", "MISSING_PREVIEW", MPTLocalization.message("notInScene"), entry)
@@ -350,17 +307,7 @@ function MPTValidation.scan(toolkit, sceneEntries, cacheLoaded)
         end
     end
 
-    local snapshot
-    if sceneEntries then
-        snapshot = {}
-        for _, entry in ipairs(sceneEntries) do
-            if entry.callback == "Placeable.onCreate" then
-                entry.name = getName(entry.node)
-                table.insert(snapshot, entry)
-            end
-        end
-    end
-    local preplacedSynchronization = MPTValidation.scanPreplacedSynchronization(toolkit, {sceneEntries = snapshot})
+    local preplacedSynchronization = MPTValidation.scanPreplacedSynchronization(toolkit, {sceneEntries = sceneEntries})
     result.preplacedSynchronization = preplacedSynchronization
     for _, entry in ipairs(preplacedSynchronization.xmlWithoutScene) do
         addIssueOnce(
@@ -391,15 +338,18 @@ function MPTValidation.scan(toolkit, sceneEntries, cacheLoaded)
         )
     end
     for _, duplicate in ipairs(preplacedSynchronization.duplicateSceneUniqueIds) do
-        for _, sceneEntry in ipairs(duplicate.sceneEntries) do
-            addIssueOnce(
-                "error",
-                "DUPLICATE_PREPLACED_SCENE_UNIQUE_ID",
-                MPTLocalization.message("preplacedNodeConflict", "id", duplicate.uniqueId, "nodes", nodeLabels(duplicate.sceneEntries)),
-                duplicate.entry,
-                sceneEntry.node,
-                {uniqueId = duplicate.uniqueId, node = sceneEntry.node}
-            )
+        result.hasAmbiguousNodes = true
+        local entry, nodes = duplicate.entry, duplicate.sceneEntries
+        local labels = nodeLabels(nodes)
+        local code = duplicate.officialCount > 1 and "DUPLICATE_PREPLACED_SCENE_UNIQUE_ID" or "AMBIGUOUS_PREPLACED_NODE"
+        addIssueOnce("error", code,
+            MPTLocalization.message("preplacedNodeConflict", "id", duplicate.uniqueId, "nodes", labels),
+            entry, nodes[1].node, nodes[1])
+        local model = entry and legacyModel(entry, nodes)
+        if model and not result.modelIdRepair then
+            result.modelIdRepair = {root = entry.sceneNode, model = model, id = entry.uniqueId,
+                key = entry.runtimeKey, filename = entry.filename, path = toolkit.settings.placeablesConfigFilename,
+                xml = getUserAttribute(entry.sceneNode, "xmlFilename"), labels = labels}
         end
     end
 

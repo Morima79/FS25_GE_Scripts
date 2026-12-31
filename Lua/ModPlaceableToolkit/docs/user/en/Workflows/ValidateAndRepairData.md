@@ -33,11 +33,15 @@ These checks are aids. Even level posts can leave a gate obstructed on a slope. 
 |---|---|
 | Node exists but XML entry is missing | Rebuild the entry from `uniqueId` and supported user attributes after backup, or delete the node. |
 | `isPreplaced` entry exists but node is absent | Remove the entry after backup. XML lacks the geometry and transform required to reconstruct the object. |
-| Scenegraph ID missing or duplicated | Correct it manually. The toolkit cannot reliably match it. |
+| Missing Scenegraph ID | Restore the correct ID manually. |
+| Two independent objects share an ID | Compare the reported nodes and correct the assignment manually. |
+| An older model repeats the ID of its root | **Validate Data** offers **Remove duplicate model ID?** only when it recognises the exact structure. |
+
+**In the model ID dialog**, **Yes** removes only the extra ID on the model. **No** cancels. The root and XML remain unchanged. Validate again, save the map in GE and reopen it. If there is no offer, check the nodes manually. Ambiguity blocks deletion and metadata edits for that object as well as savegame import.
 
 ![Missing XML entry prompt with separate actions for creating the record and deleting the node](../../images/06PreplacedRepair.jpg)
 
-**In this dialog, No deletes the node and its children.** Read the prompt carefully. Save the map in GE to persist a Scenegraph deletion.
+**In the pictured missing XML entry dialog, No deletes the node and its children.** Read the prompt carefully. Save the map in GE to persist a Scenegraph deletion.
 
 ## Add missing IDs
 

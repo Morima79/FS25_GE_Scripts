@@ -8,6 +8,8 @@ Deleting removes the entire XML entry. For a preplaced object it also removes th
 
 Check that the entry has a unique `uniqueId`, that the selected root or child maps unambiguously to the intended object and that you have reviewed other pending edits.
 
+**AMBIGUOUS** blocks deletion. Even a model without `onCreate` can repeat its root’s ID. Run [Validate Data](ValidateAndRepairData.md) to resolve the conflict. The toolkit checks the target again after confirmation and just before writing.
+
 ## Confirm the object
 
 1. Select the placeable in the tree.

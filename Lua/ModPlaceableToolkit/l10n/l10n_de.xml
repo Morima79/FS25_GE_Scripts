@@ -246,7 +246,7 @@
         <e k="repairPrompt" v="Für das Scenegraph-Objekt '%{name}s' fehlt der isPreplaced-Eintrag in placeables.xml.&#10;&#10;UniqueId: %{id}s&#10;&#10;Ja: XML-Eintrag aus den Benutzerattributen erzeugen.&#10;Nein: Scenegraph-Objekt mit allen Unterknoten löschen. Speichere die Karte, um die Löschung zu übernehmen." tag="format"/>
         <e k="deleteOrphan" v="Verwaisten XML-Eintrag löschen?"/>
         <e k="orphanPrompt" v="Zum XML-Eintrag '%{id}s' mit isPreplaced fehlt das Scenegraph-Objekt. Geometrie und Transformation sind nicht in placeables.xml gespeichert. Das Objekt lässt sich daher nicht rekonstruieren.&#10;&#10;XML-Eintrag löschen? Vor dem Schreiben wird eine Sicherung erstellt." tag="format"/>
-        <e k="repairHint" v="%{summary}s. Führe «Daten prüfen» aus, um verwaiste Einträge zu reparieren oder zu entfernen." tag="format"/>
+        <e k="repairHint" v="%{summary}s. Führe «Daten prüfen» aus und kläre ID-Konflikte oder fehlende Einträge vor dem Import." tag="format"/>
         <e k="reloadPrompt" v="Änderungen vor dem Neuladen der XML und dem Neuaufbau der Vorschauen speichern?&#10;Objekttransformationen: %{objects}d, Metadatensätze: %{metadata}d, Zaunpunkte: %{points}d" tag="format"/>
         <e k="saveBeforeReload" v="Vor dem Neuladen speichern?"/>
         <e k="reloadCancelled" v="Neuladen abgebrochen: %{reason}s" tag="format"/>

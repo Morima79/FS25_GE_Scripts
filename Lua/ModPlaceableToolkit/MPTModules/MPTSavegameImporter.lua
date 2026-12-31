@@ -18,29 +18,17 @@ local EXCLUDED_SAVEGAME_ATTRIBUTES = {
     farmId = true
 }
 
-local function getMapRoot(targetFilename)
-    local normalized = M79Utils.normalizeSlashes(targetFilename or "")
-    local mapRoot = normalized:match("^(.-)/maps/")
-    if isBlank(mapRoot) or not fileExists(M79Utils.joinPath(mapRoot, "modDesc.xml")) then
-        return nil
-    end
-    return mapRoot
-end
-
-local function getMapLocalFilename(entry, mapRoot)
-    if entry == nil or isBlank(mapRoot) or isBlank(entry.modName) or isBlank(entry.filename) then
-        return nil
-    end
-    local filenameModName, relativeFilename = M79Utils.normalizeSlashes(entry.filename):match("^%$moddir%$([^/]+)/(.+)$")
-    if isBlank(filenameModName)
-        or isBlank(relativeFilename)
-        or string.lower(filenameModName) ~= string.lower(entry.modName) then
-        return nil
-    end
-    if not fileExists(M79Utils.joinPath(mapRoot, relativeFilename)) then
-        return nil
-    end
-    return relativeFilename
+local function getMapLocalFilename(entry, descriptor)
+    if not descriptor or isBlank(entry.modName) then return nil end
+    local root = M79Utils.dirname(descriptor)
+    local owner = root:match("([^/]+)$")
+    local name, relative = M79Utils.parseModDirFilename(entry.filename)
+    -- A matching file alone proves nothing: external mods can use the same layout.
+    if not owner or not name or name:lower() ~= owner:lower() or entry.modName:lower() ~= owner:lower()
+        or relative:find(":", 1, true) or relative:sub(1, 1) == "/"
+        or ("/" .. relative .. "/"):find("/../", 1, true) then return nil end
+    local file = M79Utils.joinPath(root, relative)
+    if fileExists(file) and MPTDependencies.owner(file, descriptor) then return relative end
 end
 
 local function getImportXmlOptions(entry)
@@ -82,7 +70,7 @@ local function indexEntriesByUniqueIdIdentity(entries)
 end
 
 local function analyzeOpen(sourceFilename, targetFilename, sourceId, targetId, preview)
-    local mapRoot = getMapRoot(targetFilename)
+    local descriptor = MPTDependencies.owner(targetFilename)
     local source, sourceError = MPTXmlTransaction.readOpenPlaceablesState(sourceId, sourceFilename)
     if source == nil then return nil, sourceError end
     local target, targetError = MPTXmlTransaction.readOpenPlaceablesState(targetId, targetFilename)
@@ -127,7 +115,7 @@ local function analyzeOpen(sourceFilename, targetFilename, sourceId, targetId, p
 
     local importSignatureParts = {}
     for _, entry in ipairs(missingEntries) do
-        local mapLocalFilename = getMapLocalFilename(entry, mapRoot)
+        local mapLocalFilename = getMapLocalFilename(entry, descriptor)
         entry.importAsMapPlaceable = not isBlank(mapLocalFilename)
         entry.importFilename = entry.importAsMapPlaceable and mapLocalFilename or entry.filename
         entry.importModName = entry.modName
@@ -202,6 +190,7 @@ function MPTSavegameImporter.execute(toolkit, plan)
         return false, MPTLocalization.message("importPlan")
     end
 
+    local activePath = toolkit.settings.placeablesConfigFilename
     local currentPlan, analyzeError = inspectImport(plan.sourceFilename, plan.targetFilename)
     if currentPlan == nil then return false, analyzeError end
     if not plansMatch(plan, currentPlan) then
@@ -214,6 +203,16 @@ function MPTSavegameImporter.execute(toolkit, plan)
     local transactionOk, transaction = MPTXmlTransaction.execute(toolkit, {
         filename = plan.targetFilename,
         revalidate = function()
+            -- An active map may change while the backup is being written.
+            if toolkit.settings.placeablesConfigFilename ~= activePath then
+                return false, MPTLocalization.message("stale")
+            end
+            if activePath == plan.targetFilename then
+                local sync = MPTValidation.scanPreplacedSynchronization({placeablesCache = plan.targetEntries})
+                if not sync.isSynchronized then
+                    return false, MPTLocalization.message("repairHint", "summary", MPTValidation.formatPreplacedSynchronizationSummary(sync))
+                end
+            end
             local files, err = inspectImport(plan.sourceFilename, plan.targetFilename, plan)
             if files == nil then return false, err end
             return true, files

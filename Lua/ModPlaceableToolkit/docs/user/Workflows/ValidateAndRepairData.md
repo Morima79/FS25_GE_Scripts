@@ -42,13 +42,16 @@ Die Schwellen sind Prüfhilfen des Toolkits. Ein Tor kann auch bei gleichen Pfos
 | Scenegraph-Objekt vorhanden, XML-Eintrag fehlt | XML-Eintrag nach Backup aus `uniqueId` und unterstützten Benutzerattributen rekonstruieren oder das Scenegraph-Objekt löschen. |
 | `isPreplaced`-XML-Eintrag vorhanden, Scenegraph-Objekt fehlt | XML-Eintrag nach Backup löschen. Das Objekt kann nicht rekonstruiert werden, weil Geometrie und Transform nicht in der XML stehen. |
 | Scenegraph-`uniqueId` fehlt | Manuell korrigieren; keine sichere automatische Zuordnung möglich. |
-| Scenegraph-`uniqueId` ist doppelt | Manuell korrigieren; die Identität ist mehrdeutig. |
+| Zwei eigenständige Objekte verwenden dieselbe `uniqueId` | Vergleiche die gemeldeten Knoten und korrigiere die Zuordnung von Hand. |
+| Ein älteres Modell wiederholt die ID seiner Hauptgruppe | Bei eindeutig erkanntem Aufbau bietet **Daten prüfen** die Reparatur **Doppelte Modell-ID entfernen?** an. |
+
+**Im Dialog zur Modell-ID** entfernt **Ja** nur die zusätzliche ID am Modell. **Nein** bricht ab. Die Hauptgruppe und die XML-Datei bleiben erhalten. Prüfe die Daten erneut, speichere die Karte im GE und öffne sie wieder. Fehlt das Angebot, prüfe die Knoten manuell. Solange die Zuordnung mehrdeutig ist, bleiben Löschen und Metadatenänderungen am betroffenen Objekt sowie der Savegame-Import gesperrt.
 
 Wenn ein Scenegraph-Objekt gelöscht wird, musst Du die Map speichern, damit die Löschung dauerhaft wird.
 
-![Getrennte Validierungund bestätigungspflichtige Reparatur eines Preplaced-Eintrags.](../images/06PreplacedRepair.jpg)
+![Getrennte Validierung und bestätigungspflichtige Reparatur eines Preplaced-Eintrags.](../images/06PreplacedRepair.jpg)
 
-**Im abgebildeten Dialog erstellt «Yes» den XML-Eintrag. «No» löscht den Scenegraph-Knoten mit allen Kindern.**
+**Im abgebildeten Dialog zum fehlenden XML-Eintrag erstellt «Yes» den XML-Eintrag. «No» löscht den Scenegraph-Knoten mit allen Kindern.**
 
 ## Fehlende IDs ergänzen
 

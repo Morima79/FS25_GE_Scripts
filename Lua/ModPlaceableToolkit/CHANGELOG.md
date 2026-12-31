@@ -4,12 +4,16 @@
 
 ### English
 
+- **Fixed:** Ambiguous preplaced IDs now block deletion, metadata writes and savegame import, even when a child model lacks a callback. Import recognises custom map layouts and preserves external mods with matching local filenames.
+- **Docs:** Clarified the difference between removing a duplicate model ID and deleting an orphaned node.
 - **Fixed:** New preplaced references and imports keep the generated ID on the root only. Ambiguous nodes now appear in the list and validation report. Validate Data offers a confirmed repair for recognised duplicate model IDs from older imports.
 - **Docs:** Translated all 13 chapters of the user guide into English. Both editions share 19 English screenshots, including group previews, comment editing and placeable details.
 - **Docs:** Updated the ModHub screenshots for Placeables, Fence and Advanced. A fourth screenshot shows how to edit a comment in the group editor’s Order view.
 
 ### Deutsch
 
+- **Fixed:** Mehrdeutige IDs vorplatzierter Objekte sperren Löschen, Metadatenänderungen und Savegame-Import auch bei Modellknoten ohne Callback. Der Import erkennt eigene Kartenordnerstrukturen und erhält externe Mod-Verweise bei gleichnamigen lokalen Dateien.
+- **Docs:** Den Unterschied zwischen dem Entfernen einer doppelten Modell-ID und dem Löschen eines verwaisten Knotens erklärt.
 - **Fixed:** Neue vorplatzierte Referenzen und Importe erhalten die erzeugte ID nur an der Hauptgruppe. Liste und Datenprüfung melden mehrdeutige Knoten. Bei erkannten doppelten Modell-IDs aus älteren Importen bietet die Datenprüfung eine Reparatur nach Bestätigung an.
 - **Docs:** Alle 13 Kapitel der Benutzeranleitung sind jetzt auch auf Englisch verfügbar. Beide Fassungen nutzen dieselben 19 englischen Screenshots, unter anderem zur Gruppenvorschau, Kommentarbearbeitung und zu den Objektdetails.
 - **Docs:** Die ModHub-Screenshots für Placeables, Fence und Advanced wurden aktualisiert. Ein viertes Bild zeigt, wie sich ein Kommentar im Gruppeneditor unter «Order» bearbeiten lässt.

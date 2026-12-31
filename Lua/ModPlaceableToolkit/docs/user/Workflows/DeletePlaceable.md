@@ -12,6 +12,8 @@ Dieser Workflow entfernt ein vollständiges Placeable kontrolliert aus der Map-`
 - Die Auswahl zeigt auf den Root des richtigen Placeables oder auf ein eindeutig zugeordnetes untergeordnetes Element.
 - Unabhängige ungespeicherte Änderungen anderer Placeables wurden kontrolliert.
 
+Bei **MEHRDEUTIG** (**AMBIGUOUS**) sperrt das Toolkit die Löschung. Auch ein Modell ohne `onCreate` kann die ID der Hauptgruppe wiederholen. Führe [Daten prüfen](ValidateAndRepairData.md) aus. Das Toolkit prüft die Zuordnung nach der Bestätigung und unmittelbar vor dem Schreiben erneut.
+
 ## Placeable löschen
 
 1. Wähle das Placeable im Toolkit-Baum.

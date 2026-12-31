@@ -17,6 +17,7 @@ local function getPreplacedSceneEntry(node, insideTemporary)
     end
     return {
         node = node,
+        name = getName(node),
         callback = callback,
         uniqueId = uniqueId,
         xmlFilename = xmlFilename
@@ -25,24 +26,56 @@ end
 
 MPTPreviewIndex = {}
 
+local function appendIndexed(index, key, sceneEntry)
+    if string.isNilOrWhitespace(key) then return end
+    local bucket = index[key]
+    if bucket == nil then
+        bucket = {}
+        index[key] = bucket
+    end
+    table.insert(bucket, sceneEntry)
+end
+
+-- Read only. Never promote a missing callback during a write preflight.
+function MPTPreviewIndex.sceneById(sceneEntries, rootNode)
+    local entries = sceneEntries or {}
+    local function visit(node)
+        if node == nil or node == 0 or M79Utils.toBool(getUserAttribute(node, "mptTemporary")) then return end
+        local sceneEntry = getPreplacedSceneEntry(node, false)
+        if sceneEntry ~= nil then table.insert(entries, sceneEntry) end
+        for i = 0, getNumOfChildren(node) - 1 do visit(getChildAt(node, i)) end
+    end
+    if not sceneEntries then visit(rootNode or getRootNode()) end
+    local byId = {}
+    for _, candidate in ipairs(entries) do
+        if candidate.callback == "Placeable.onCreate" or M79Utils.isBlank(candidate.callback) then
+            appendIndexed(byId, candidate.uniqueId, candidate)
+        end
+    end
+    return byId, entries
+end
+
+function MPTPreviewIndex.checkTarget(entry, byId)
+    local status = entry.status or {}
+    if entry.ambiguousDetailNode or status.duplicateUniqueId or status.duplicateUniqueIdIdentity then
+        return false, MPTLocalization.message("ambiguous")
+    end
+    byId = byId or MPTPreviewIndex.sceneById()
+    local candidates = byId[entry.uniqueId] or {}
+    if #candidates > 1 then return false, MPTLocalization.message("ambiguous") end
+    if #candidates ~= 1 or candidates[1].node ~= entry.sceneNode or candidates[1].callback ~= "Placeable.onCreate" then
+        return false, MPTLocalization.message("preplacedChanged")
+    end
+    return true
+end
+
 function MPTPreviewIndex.install(ModPlaceableToolkit)
     function ModPlaceableToolkit:indexPreplacedSceneNodes(options, sceneEntries)
         options = options or {}
-        local hasCollectedSceneEntries = sceneEntries ~= nil
-        sceneEntries = sceneEntries or {}
-        local sceneEntriesByUniqueId = {}
+        local sceneEntriesByUniqueId, entries = MPTPreviewIndex.sceneById(sceneEntries)
         local sceneEntriesByFilename = {}
         local nextUniqueIdCandidate = {}
         local nextFilenameCandidate = {}
-        local function appendIndexed(index, key, sceneEntry)
-            if string.isNilOrWhitespace(key) then return end
-            local bucket = index[key]
-            if bucket == nil then
-                bucket = {}
-                index[key] = bucket
-            end
-            table.insert(bucket, sceneEntry)
-        end
         local function getFilenameKey(filename)
             local normalized = string.lower(M79Utils.normalizeSlashes(filename or ""))
             return normalized ~= "" and normalized or nil
@@ -57,16 +90,8 @@ function MPTPreviewIndex.install(ModPlaceableToolkit)
             end
             return nil
         end
-        local function visit(node)
-            if node == nil or node == 0 or M79Utils.toBool(getUserAttribute(node, "mptTemporary")) then return end
-            local sceneEntry = getPreplacedSceneEntry(node, false)
-            if sceneEntry ~= nil then table.insert(sceneEntries, sceneEntry) end
-            for i = 0, getNumOfChildren(node) - 1 do visit(getChildAt(node, i)) end
-        end
-        if not hasCollectedSceneEntries then visit(getRootNode()) end
-        for _, sceneEntry in ipairs(sceneEntries) do
+        for _, sceneEntry in ipairs(entries) do
             if sceneEntry.callback == "Placeable.onCreate" or M79Utils.isBlank(sceneEntry.callback) then
-                appendIndexed(sceneEntriesByUniqueId, sceneEntry.uniqueId, sceneEntry)
                 if string.isNilOrWhitespace(sceneEntry.uniqueId) then
                     appendIndexed(sceneEntriesByFilename, getFilenameKey(sceneEntry.xmlFilename), sceneEntry)
                 end
@@ -100,7 +125,6 @@ function MPTPreviewIndex.install(ModPlaceableToolkit)
                     entry.sceneNode = match.node
                     local candidates = sceneEntriesByUniqueId[entry.uniqueId] or {}
                     entry.ambiguousDetailNode = #candidates > 1
-                    entry.conflictingNodes = entry.ambiguousDetailNode and candidates or nil
                     self.previewNodesByRuntimeKey[entry.runtimeKey] = match.node
                     if not entry.ambiguousDetailNode then
                         if options.syncOptionalMetadata then
@@ -118,7 +142,7 @@ function MPTPreviewIndex.install(ModPlaceableToolkit)
             end
         end
 
-        for _, sceneEntry in ipairs(sceneEntries) do
+        for _, sceneEntry in ipairs(entries) do
             if not usedNodes[sceneEntry.node] and sceneEntry.callback == "Placeable.onCreate"
                 and #(sceneEntriesByUniqueId[sceneEntry.uniqueId] or {}) <= 1 then
                 MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(sceneEntry.node, {
@@ -138,7 +162,6 @@ function MPTPreviewIndex.install(ModPlaceableToolkit)
             entry.status.previewLoaded = false
             entry.sceneNode = nil
             entry.ambiguousDetailNode = nil
-            entry.conflictingNodes = nil
         end
         local sceneEntries = {}
         local previewNodes = MPTPreviewManager.collectPreviewNodes(function(node, insideTemporary)
