@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### English
+
+- **Docs:** Updated the ModHub screenshots for Placeables, Fence and Advanced. A fourth screenshot shows how to edit a comment in the group editor’s Order view.
+
+### Deutsch
+
+- **Docs:** Die ModHub-Screenshots für Placeables, Fence und Advanced wurden aktualisiert. Ein viertes Bild zeigt, wie sich ein Kommentar im Gruppeneditor unter «Order» bearbeiten lässt.
+
 ## [v1.0.0] - 2026-12-31
 
 ### English
