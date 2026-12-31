@@ -2,7 +2,7 @@
 
 ## Befund und Umfang
 
-Stand 25. Dezember 2026. `main` und das aufgelöste Tag `v1.0.1` vom 20. Dezember 2026 zeigen auf denselben Commit `fd391ad250cf064d0f497218393ef0b38327aa7c`. Gegenstand ist der Block «Benutzerattribute der Zaunvorschau bereinigen» unter Priorität 1. Der Changelog nennt als Release-Referenz 51 bestandene Smoke-Tests in GIANTS Editor 10.0.14 auf `1e02e61` sowie zusätzliche GE-Prüfungen. Die folgenden Ergebnisse stammen aus statischer Analyse des getaggten Quellstands. Die aufgeführten Regressionstests sind Abnahmeanforderungen für die Umsetzung. [Commit][commit] · [Release][tag] · [Tasks][tasks] · [Changelog][changelog] · [Repository-Regeln][agents]
+Historischer Stand vom 25. Dezember 2026. Die Analyse bezieht sich auf Commit `fd391ad250cf064d0f497218393ef0b38327aa7c`. Gegenstand ist der Block «Benutzerattribute der Zaunvorschau bereinigen» unter Priorität 1. Der Changelog nennt als Release-Referenz 51 bestandene Smoke-Tests in GIANTS Editor 10.0.14 auf `1e02e61` sowie zusätzliche GE-Prüfungen. Die folgenden Ergebnisse stammen aus statischer Analyse des getaggten Quellstands. Die aufgeführten Regressionstests sind Abnahmeanforderungen für die Umsetzung. [Commit][commit] · [Tasks][tasks] · [Changelog][changelog] · [Repository-Regeln][agents]
 
 | Attribut | Künftiger Schreibort | Entscheidung |
 | -------------------- | ---------------- | ------------------------------------------- |
@@ -101,7 +101,6 @@ In GE 10.0.14 mit einer isolierten Kartenkopie, eigener `placeables.xml` und sep
 Die Quellreferenzen und geplanten Abnahmeschritte sind dokumentiert. Der GitHub-Stand wurde lesend ausgewertet. Changelog-Eintrag, Commit, Push und GE-Testlauf waren nicht Teil der Analyse. Offen ist die Ausführung der Regressionstests auf einem späteren Implementierungsstand.
 
 [commit]: https://github.com/Morima79/FS25_GE_Scripts/commit/fd391ad250cf064d0f497218393ef0b38327aa7c
-[tag]: https://github.com/Morima79/FS25_GE_Scripts/releases/tag/v1.0.1
 [agents]: https://github.com/Morima79/FS25_GE_Scripts/blob/fd391ad250cf064d0f497218393ef0b38327aa7c/AGENTS.md#L1-L288
 [tasks]: https://github.com/Morima79/FS25_GE_Scripts/blob/fd391ad250cf064d0f497218393ef0b38327aa7c/Lua/ModPlaceableToolkit/docs/techSpec/Tasks.md#L7-L15
 [changelog]: https://github.com/Morima79/FS25_GE_Scripts/blob/fd391ad250cf064d0f497218393ef0b38327aa7c/Lua/ModPlaceableToolkit/CHANGELOG.md#L10-L42

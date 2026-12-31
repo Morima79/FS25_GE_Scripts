@@ -2,7 +2,7 @@
 -- Name: MPTDialog
 -- Description: Consistently sized toolkit message and confirmation dialogs
 -- Hide: yes
--- Version: 1.0.1
+-- Version: 1.0.0
 
 MPTDialog = {}
 -- Until the main window measures the GE font, dimensions use the default scale.

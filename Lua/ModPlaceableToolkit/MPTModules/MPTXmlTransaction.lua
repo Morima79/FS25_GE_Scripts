@@ -2,7 +2,7 @@
 -- Name: MPTXmlTransaction
 -- Description: Shared snapshot, backup, rollback and verification workflow for placeables XML writes
 -- Hide: yes
--- Version: 1.0.2
+-- Version: 1.0.0
 
 MPTXmlTransaction = {}
 

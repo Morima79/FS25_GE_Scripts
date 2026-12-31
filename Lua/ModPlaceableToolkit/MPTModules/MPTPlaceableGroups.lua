@@ -2,7 +2,7 @@
 -- Name: MPTPlaceableGroups
 -- Description: Section boundaries and guarded group edits in GE-serialized placeables XML
 -- Hide: yes
--- Version: 1.1.0
+-- Version: 1.0.0
 
 MPTPlaceableGroups = {}
 

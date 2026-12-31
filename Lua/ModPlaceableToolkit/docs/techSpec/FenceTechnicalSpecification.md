@@ -4,7 +4,7 @@ Stand der Quellprüfung 2026-12-20 auf `5575265`
 
 Diese Spezifikation beschreibt das verbindliche Modell für normale `newFence`-Zäune und `husbandryFence`-Stallzäune. Allgemeine Toolkit-Architektur und XML-Transaktionen stehen in [TechnicalSpecification.md](TechnicalSpecification.md); aktuelle Schutzregeln und bewusste Grenzen in [Restrictions.md](Restrictions.md).
 
-Die [Release-Abnahme T77–T87](Archive/ManualTestChecklist_T77-T87.md) dokumentiert die GE-Prüfungen für 1.0.0. Die Migration vom früheren Punktmodell und die GE-Zwischenstände aus August 2026 stehen in der [Zaunmodell-Historie](Archive/FenceModelHistory.md).
+Die [Release-Abnahme T77–T87](Archive/ManualTestChecklist_T77-T87.md) dokumentiert die GE-Prüfungen der früheren Ausgabe 1.0.0 vom 19. Dezember 2026. Die Migration vom früheren Punktmodell und die GE-Zwischenstände aus August 2026 stehen in der [Zaunmodell-Historie](Archive/FenceModelHistory.md).
 
 Räumliche Übereinstimmung ist nur ein Kandidat für eine Verbindung. Erst eine reziprok eindeutige gerichtete Beziehung `end → start` begründet einen gemeinsamen logischen Joint.
 

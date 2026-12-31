@@ -4,6 +4,8 @@
 
 **[ModPlaceableToolkit herunterladen – aktuelle Version (ZIP)](https://github.com/Morima79/FS25_GE_Scripts/releases/latest/download/FS25_GEScript_ModPlaceableToolkit_prefab.zip)**
 
+**Versionsneustart am 31. Dezember 2026.** Diese Ausgabe trägt erneut die Nummer 1.0.0 und enthält den Funktionsstand der früheren Version 1.0.2. Prüfe die SHA-256-Datei des aktuellen Releases, um die beiden Ausgaben von 1.0.0 zu unterscheiden.
+
 Das **ModPlaceableToolkit** erweitert das GIANTS Placeable Toolkit im **GIANTS Editor für Farming Simulator 25**. Es stellt Placeables, Zäune, RiceFields und echte Preplaced-Placeables in einer gemeinsamen Arbeitsansicht bereit und synchronisiert freigegebene Änderungen kontrolliert mit der Map-`placeables.xml`.
 
 ## Funktionsumfang

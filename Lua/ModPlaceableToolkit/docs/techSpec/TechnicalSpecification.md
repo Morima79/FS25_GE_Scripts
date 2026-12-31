@@ -4,7 +4,7 @@ Stand der Quellprüfung 2026-12-20 auf `5575265`
 
 Dieses Dokument beschreibt die verbindliche technische Struktur des gesamten Toolkits. Die ausführliche Zaunlogik steht getrennt in [FenceTechnicalSpecification.md](FenceTechnicalSpecification.md). Aktuelle Einschränkungen stehen in [Restrictions.md](Restrictions.md), offene Arbeiten in [Tasks.md](Tasks.md).
 
-Die [Release-Abnahme für 1.0.0](Archive/ManualTestChecklist_T77-T87.md#abschluss) vom 19. Dezember 2026 belegt T79, T81 und einen vollständigen GE-Smoke-Lauf mit 44 bestandenen Tests. Der geprüfte Quellstand registriert 45 Smoke-Tests einschliesslich des neuen Tests für Toleranz und Zeichenreihenfolge bei Zaunüberlappungen. Aktuelle GE-Prüfaufträge stehen in der [aktiven Testcheckliste](ManualTestChecklist.md).
+Die [historische Abnahme der früheren Ausgabe 1.0.0](Archive/ManualTestChecklist_T77-T87.md#abschluss) vom 19. Dezember 2026 belegt T79, T81 und einen vollständigen GE-Smoke-Lauf mit 44 bestandenen Tests. Der damalige Quellstand registrierte 45 Smoke-Tests einschliesslich des neuen Tests für Toleranz und Zeichenreihenfolge bei Zaunüberlappungen. Aktuelle GE-Prüfaufträge stehen in der [aktiven Testcheckliste](ManualTestChecklist.md).
 
 ## Zweck und Datenhoheit
 
