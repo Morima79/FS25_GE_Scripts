@@ -10593,6 +10593,38 @@ function MPTTest:start()
         assertEqual(point.position, "4 60.000 0")
         assertEqual(point.xmlPosition, point.position)
     end)
+    self:run("Save All ignores terrain sample noise on untouched fence and barn sides", function()
+        local original = _G.getTerrainHeightAtWorldPos
+        local ok, err = pcall(function()
+            _G.getTerrainHeightAtWorldPos = function() return 64.326851 end
+            local segment = {start="1.000000001 64.326848249 2", ["end"]="3 64.326855 4"}
+            local fence = {fenceSegments={segment}}
+            local barn = {hasHusbandryFence=true, husbandryFenceSegments={segment}}
+            local groups = {}
+            assertEqual(MPTFencePreview.alignSaveGroups(groups, {fence, barn}), 0)
+            assertEqual(#groups, 0)
+            _G.getTerrainHeightAtWorldPos = function() return 64.3269 end
+            assertEqual(MPTFencePreview.alignSaveGroups(groups, {fence, barn}), 4)
+            assertEqual(groups[1].points[1].position, "1.000000001 64.326900 2")
+            assertEqual(groups[2].points[2].position, "3 64.326900 4")
+        end)
+        _G.getTerrainHeightAtWorldPos = original
+        assertTrue(ok, tostring(err))
+    end)
+    self:run("Save All still aligns edited points precisely beside an untouched endpoint", function()
+        local original = _G.getTerrainHeightAtWorldPos
+        _G.getTerrainHeightAtWorldPos = function() return 60 end
+        local entry = {fenceSegments={{start="0 60 0", ["end"]="8 60.000004 0"}}}
+        local point = {afterSegmentIndex=1, position="1 60.000004 0"}
+        local groups = {{entry=entry, points={point}}}
+        local ok, added = pcall(MPTFencePreview.alignSaveGroups, groups, {entry})
+        _G.getTerrainHeightAtWorldPos = original
+        assertTrue(ok, tostring(added))
+        assertEqual(added, 0)
+        assertEqual(#groups[1].points, 1)
+        assertEqual(groups[1].points[1].position, "1 60.000 0")
+        assertEqual(point.position, "1 60.000004 0")
+    end)
     self:run("Terrain alignment leaves pending gate plans unchanged before commit", function()
         local fill = {beforeGateSegmentIndex=1, afterGateSegmentIndex=2, start="0 720 0", ["end"]="2 720 0"}
         local removal = {beforeGateSegmentIndex=1, afterGateSegmentIndex=2, joinedPosition=fill.start}

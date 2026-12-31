@@ -4,6 +4,7 @@
 
 ### English
 
+- **Fixed:** Save All Changes preserves untouched fence heights in XML when terrain samples differ only by a few micrometres.
 - **Fixed:** Ambiguous preplaced IDs now block deletion, metadata writes and savegame import, even when a child model lacks a callback. Import recognises custom map layouts and preserves external mods with matching local filenames.
 - **Docs:** Clarified the difference between removing a duplicate model ID and deleting an orphaned node.
 - **Fixed:** New preplaced references and imports keep the generated ID on the root only. Ambiguous nodes now appear in the list and validation report. Validate Data offers a confirmed repair for recognised duplicate model IDs from older imports.
@@ -12,6 +13,7 @@
 
 ### Deutsch
 
+- **Fixed:** Beim Sammelspeichern bleiben unbearbeitete Zaunhöhen in der XML erhalten, wenn die Geländemessung nur um wenige Mikrometer abweicht.
 - **Fixed:** Mehrdeutige IDs vorplatzierter Objekte sperren Löschen, Metadatenänderungen und Savegame-Import auch bei Modellknoten ohne Callback. Der Import erkennt eigene Kartenordnerstrukturen und erhält externe Mod-Verweise bei gleichnamigen lokalen Dateien.
 - **Docs:** Den Unterschied zwischen dem Entfernen einer doppelten Modell-ID und dem Löschen eines verwaisten Knotens erklärt.
 - **Fixed:** Neue vorplatzierte Referenzen und Importe erhalten die erzeugte ID nur an der Hauptgruppe. Liste und Datenprüfung melden mehrdeutige Knoten. Bei erkannten doppelten Modell-IDs aus älteren Importen bietet die Datenprüfung eine Reparatur nach Bestätigung an.

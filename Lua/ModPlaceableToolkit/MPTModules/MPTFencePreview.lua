@@ -101,14 +101,14 @@ end
 MPTFencePreview.resolveTerrainHeight = resolveTerrainHeight
 
 -- Keep the original X/Z tokens, including precision used for diagonal gates.
-local function groundPosition(terrain, halfSize, heights, position)
+local function groundPosition(terrain, halfSize, heights, position, tolerance)
     local x, y, z = M79Utils.parseVec3(position)
     if not x or math.abs(x) >= halfSize or math.abs(z) >= halfSize then return position end
     local row = heights[x]
     if not row then row = {} heights[x] = row end
     if row[z] == nil then row[z] = resolveTerrainHeight(terrain, x, z) or false end
     local height = row[z]
-    if not height or not (math.abs(height) < math.huge) or math.abs(height-y) < 0.0000005 then return position end
+    if not height or not (math.abs(height) < math.huge) or math.abs(height-y) < (tolerance or 0.0000005) then return position end
     local sx, sz = position:match("^%s*(%S+)%s+%S+%s+(%S+)%s*$")
     if not sx then return position end
     local formatted = string.format("%.3f", height)
@@ -208,7 +208,9 @@ function MPTFencePreview.alignSaveGroups(groups, entries, merges)
             end
             local function align(i, side, field)
                 local original = segments[i][side]
-                local position = groundPosition(terrain, half, heights, original)
+                -- GE terrain samples can drift a few micrometres from the XML.
+                -- Only absorb this noise on sides without a pending edit.
+                local position = groundPosition(terrain, half, heights, original, 0.00001)
                 if original == position then return end
                 if not group then
                     group = {entry=entry, auxiliary=auxiliary, points={}, terrainOnly=true}
