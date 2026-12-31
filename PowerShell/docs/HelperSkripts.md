@@ -136,5 +136,22 @@ Prüfsummendatei nacheinander ausgetauscht.
   -CreateChecksum
 ```
 
+Der Prefab-Helfer zeigt den `GIANTS-Hash (ModHub)` bei jedem Build an, auch im
+GitHub-Actions-Protokoll. Vergleiche ihn mit dem Wert in Klammern neben dem
+ZIP im ModHub. In die MD5-Berechnung fliessen zuerst die ZIP-Bytes und danach
+der endgültige Dateiname ohne `.zip` in UTF-8 ein. Umbenennen oder erneutes
+Packen kann den Wert ändern. Auch unterschiedliche PowerShell-Versionen können
+identische Inhalte unterschiedlich komprimieren. Prüfe deshalb das tatsächlich
+hochgeladene ZIP. `-CreateChecksum` erzeugt zusätzlich die SHA-256-Datei.
+
+Den GIANTS-Hash eines vorhandenen ZIPs kannst du ohne Neubau prüfen.
+Verwende bei einem umbenannten Download mit `-ArchiveName` den ursprünglichen
+ZIP-Dateinamen einschliesslich `.zip`.
+
+```powershell
+Import-Module '.\PowerShell\Helpers\FS25Archive.psm1' -DisableNameChecking
+Get-FS25GiantsHash -ArchivePath 'D:\Releases\FS25_GEScript_ModPlaceableToolkit_prefab.zip'
+```
+
 Beide Pakethelfer tauschen vorhandene Ausgabedateien einzeln atomar aus.
 Scheitert der zweite Austausch, kann das neue ZIP bereits am Ziel liegen.

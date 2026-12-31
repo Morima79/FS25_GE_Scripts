@@ -261,6 +261,40 @@ function Write-FS25ZipArchive {
   }
 }
 
+function Get-FS25GiantsHash {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory)]
+    [string] $ArchivePath,
+
+    [Parameter()]
+    [string] $ArchiveName = [System.IO.Path]::GetFileName($ArchivePath)
+  )
+
+  # GIANTS appends the final basename to the ZIP bytes, even when we build in a temporary file.
+  $baseName = [System.IO.Path]::GetFileNameWithoutExtension($ArchiveName)
+  $suffix = [System.Text.Encoding]::UTF8.GetBytes($baseName)
+  $file = Get-Item -LiteralPath $ArchivePath -ErrorAction Stop
+  $md5 = [System.Security.Cryptography.MD5]::Create()
+  try {
+    $stream = $file.OpenRead()
+    try {
+      $buffer = New-Object byte[] 65536
+      while (($count = $stream.Read($buffer, 0, $buffer.Length)) -gt 0) {
+        $null = $md5.TransformBlock($buffer, 0, $count, $buffer, 0)
+      }
+      $null = $md5.TransformFinalBlock($suffix, 0, $suffix.Length)
+      return [System.BitConverter]::ToString($md5.Hash).Replace('-', '').ToLowerInvariant()
+    }
+    finally {
+      $stream.Dispose()
+    }
+  }
+  finally {
+    $md5.Dispose()
+  }
+}
+
 function Write-FS25ArchiveChecksum {
   [CmdletBinding()]
   param(
@@ -321,5 +355,6 @@ Export-ModuleMember -Function @(
   'Get-RelativeArchivePath',
   'Install-FileAtomically',
   'Write-FS25ZipArchive',
+  'Get-FS25GiantsHash',
   'Write-FS25ArchiveChecksum'
 )

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### English
+
+- **Added:** The prefab build now prints the GIANTS hash for comparison with the ZIP listed on ModHub.
+
+### Deutsch
+
+- **Added:** Beim Erstellen des Prefab-ZIPs wird der GIANTS-Hash zum Vergleich mit der Anzeige im ModHub ausgegeben.
+
 ## [v1.0.0] - 2026-12-31
 
 ### English

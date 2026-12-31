@@ -14,6 +14,8 @@ Entwicklungsdateien wie imgSources, README, Changelog, Tests und Szenarien
 werden nicht in das Paket übernommen. Vor dem Packen werden die XML-Verweise,
 die im Hauptskript geladenen Module und die vollständige Paketdateiliste
 validiert. Das fertige ZIP wird anschliessend nochmals geöffnet und geprüft.
+Der GIANTS-Hash zum Vergleich mit ModHub wird immer ausgegeben.
+-CreateChecksum erstellt zusätzlich die SHA-256-Datei.
 
 .EXAMPLE
 .\PowerShell\Helpers\New-ModPlaceableToolkitPrefab.ps1
@@ -285,13 +287,16 @@ try {
     $verificationArchive.Dispose()
   }
 
+  $archiveName = [System.IO.Path]::GetFileName($resolvedOutputPath)
+  $giantsHash = Get-FS25GiantsHash -ArchivePath $temporaryZipPath -ArchiveName $archiveName
+
   if ($CreateChecksum) {
     $temporaryChecksumPath = Join-Path $outputDirectory (
       '.{0}.{1}.tmp' -f [System.IO.Path]::GetFileName($checksumPath), [guid]::NewGuid().ToString('N')
     )
     Write-FS25ArchiveChecksum `
       -ArchivePath $temporaryZipPath `
-      -ArchiveName ([System.IO.Path]::GetFileName($resolvedOutputPath)) `
+      -ArchiveName $archiveName `
       -ChecksumPath $temporaryChecksumPath
   }
 
@@ -315,6 +320,7 @@ try {
   Write-Host "ZIP-Datei: $resolvedOutputPath"
   Write-Host ('Grösse:   {0:N2} MB' -f ($zipFile.Length / 1MB))
   Write-Host "Dateien:   $($orderedFiles.Count)"
+  Write-Host "GIANTS-Hash (ModHub): $giantsHash"
 
   if ($CreateChecksum) {
     Write-Host "SHA-256:   $checksumPath"
