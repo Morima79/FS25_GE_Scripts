@@ -91,6 +91,12 @@
         <e k="reuse" v="Vorhandene Vorschauen übernommen"/>
         <e k="loadObjects" v="Objektvorschauen werden geladen"/>
         <e k="rootId" v="Hauptknoten mit eindeutiger ID wählen"/>
+        <e k="ambiguousStatus" v="MEHRDEUTIG"/>
+        <e k="preplacedNodeConflict" v="Mehrere Knoten für %{id}s — %{nodes}s" tag="format"/>
+        <e k="modelIdTitle" v="Doppelte Modell-ID entfernen?"/>
+        <e k="modelIdPrompt" v="%{id}s&#10;%{nodes}s&#10;&#10;Nur die doppelte uniqueId am untergeordneten Modell entfernen? Hauptgruppe und placeables.xml bleiben unverändert. Speichere danach die Karte." tag="format"/>
+        <e k="modelIdChanged" v="Reparatur gestoppt. Prüfe die Knoten und führe die Validierung erneut aus."/>
+        <e k="modelIdDone" v="Modell-ID entfernt. Prüfe die Daten erneut und speichere die Karte."/>
         <e k="ambiguous" v="Objekt nicht eindeutig"/>
         <e k="renumbered" v="Konflikt: Hauptknoten neu nummeriert"/>
         <e k="notLoaded" v="Objekt nicht geladen"/>
@@ -791,7 +797,6 @@
         <e k="orphanXml" v="Vorplatzierter XML-Eintrag ohne passendes Scenegraph-Objekt: %{id}s" tag="format"/>
         <e k="orphanNode" v="Vorplatziertes Scenegraph-Objekt ohne passenden isPreplaced-Eintrag: %{id}s" tag="format"/>
         <e k="nodeMissingId" v="Vorplatziertes Scenegraph-Objekt ohne uniqueId: %{id}s" tag="format"/>
-        <e k="duplicateNode" v="Mehrere vorplatzierte Scenegraph-Objekte verwenden dieselbe uniqueId: %{id}s" tag="format"/>
         <e k="orphanPreview" v="Vorschau ohne passenden XML-Eintrag"/>
         <e k="beforeRelease" v="Vor der Veröffentlichung zu entfernende temporäre Vorschauen: %{count}d" tag="format"/>
         <e k="noFilesApi" v="GIANTS-API Files.getFilesRecursive nicht verfügbar"/>

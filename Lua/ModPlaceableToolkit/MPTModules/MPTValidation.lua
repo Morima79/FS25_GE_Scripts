@@ -216,6 +216,59 @@ local function scanDependencies(toolkit, result)
     end
 end
 
+-- Only the old creator put its generated root ID on the sole model below
+-- placeable. A missing callback alone is never evidence of a redundant ID.
+local function legacyModel(entry, nodes)
+    local status = entry.status or {}
+    local id = entry.uniqueId
+    if not entry.isPreplaced or status.duplicateUniqueId or status.duplicateUniqueIdIdentity
+        or not M79Utils.getGeneratedPlaceableUniqueIdIdentity(id) or #nodes ~= 2 then return end
+    local root, model = nodes[1].node, nodes[2].node
+    if root ~= entry.sceneNode or not entityExists(root) or not entityExists(model)
+        or getUserAttribute(root, "onCreate") ~= "Placeable.onCreate"
+        or isBlank(getUserAttribute(root, "xmlFilename"))
+        or getUserAttribute(root, "uniqueId") ~= id or getUserAttribute(model, "uniqueId") ~= id
+        or getName(root) ~= "preplaced_" .. getName(model)
+        or id:sub(1, -33) ~= getName(root) .. "_0"
+        or getNumOfChildren(root) ~= 3 then return end
+    local holder = getChildAt(root, 0)
+    if getName(holder) ~= "placeable" or getNumOfChildren(holder) ~= 1 or getChildAt(holder, 0) ~= model
+        or getName(getChildAt(root, 1)) ~= "props" or getName(getChildAt(root, 2)) ~= "aiSplines" then return end
+    for _, name in ipairs({"onCreate", "xmlFilename", "aiSplines", "farmId", "boughtWithFarmlandOverwrite",
+        "canBeDeletedOverwrite", "customImageFilename", "mptTemporary", "mptPreviewOnly"}) do
+        if getUserAttribute(model, name) ~= nil then return end
+    end
+    return model
+end
+
+local function nodeLabels(nodes)
+    local labels = {}
+    for _, candidate in ipairs(nodes) do
+        table.insert(labels, getName(candidate.node) .. " [" .. tostring(candidate.node) .. "]")
+    end
+    return table.concat(labels, ", ")
+end
+
+-- Recheck both sources after the asynchronous confirmation. Do not reindex
+-- here: normal indexing may supply missing attributes on unrelated nodes.
+function MPTValidation.repairModelId(toolkit, repair)
+    if toolkit.settings.placeablesConfigFilename ~= repair.path then return false end
+    local current, loaded = MPTPlaceablesCache.load(repair.path)
+    local entry = loaded and current.placeablesByUniqueId[repair.id]
+    if not entry or entry.runtimeKey ~= repair.key or entry.filename ~= repair.filename
+        or not entityExists(repair.root) or getUserAttribute(repair.root, "xmlFilename") ~= repair.xml then return false end
+    local nodes = {}
+    MPTPreviewManager.iteratePreviewNodes(function() end, function(node, temporary)
+        if not temporary and getUserAttribute(node, "uniqueId") == repair.id then
+            table.insert(nodes, {node = node})
+        end
+    end)
+    entry.sceneNode = repair.root
+    if not repair.model or legacyModel(entry, nodes) ~= repair.model then return false end
+    removeUserAttribute(repair.model, "uniqueId")
+    return getUserAttribute(repair.model, "uniqueId") == nil
+end
+
 function MPTValidation.scan(toolkit, sceneEntries, cacheLoaded)
     local result = {issues = {}, errors = 0, warnings = 0}
     local knownIssues = {}
@@ -255,6 +308,26 @@ function MPTValidation.scan(toolkit, sceneEntries, cacheLoaded)
         if status.missingUniqueId then addIssueOnce("warning", "MISSING_UNIQUE_ID", MPTLocalization.message("entryMissingId"), entry) end
         if status.duplicateUniqueId then addIssueOnce("error", "DUPLICATE_UNIQUE_ID", MPTLocalization.message("entryDuplicate"), entry) end
         if status.duplicateUniqueIdIdentity then addIssueOnce("error", "DUPLICATE_UNIQUE_ID_IDENTITY", MPTLocalization.message("entryHash"), entry) end
+        if entry.ambiguousDetailNode and entry.conflictingNodes then
+            result.hasAmbiguousNodes = true
+            local nodes = entry.conflictingNodes
+            local labels = nodeLabels(nodes)
+            local callbacks = 0
+            for _, candidate in ipairs(nodes) do
+                if candidate.callback == "Placeable.onCreate" then callbacks = callbacks + 1 end
+            end
+            -- Multiple official roots already have their own blocking issue below.
+            if callbacks < 2 then
+                addIssueOnce("error", "AMBIGUOUS_PREPLACED_NODE",
+                    MPTLocalization.message("preplacedNodeConflict", "id", entry.uniqueId, "nodes", labels), entry)
+            end
+            local model = legacyModel(entry, nodes)
+            if model and not result.modelIdRepair then
+                result.modelIdRepair = {root = entry.sceneNode, model = model, id = entry.uniqueId,
+                    key = entry.runtimeKey, filename = entry.filename, path = toolkit.settings.placeablesConfigFilename,
+                    xml = getUserAttribute(entry.sceneNode, "xmlFilename"), labels = labels}
+            end
+        end
         if status.missingMod then addIssueOnce("error", "MISSING_MOD", MPTLocalization.message("modDirectory"), entry) end
         if not entry.isPreplaced and not status.previewLoaded and MPTValidation.shouldWarnMissingPreview(entry, temporaryRootPresent) then
             addIssue(result, "warning", "MISSING_PREVIEW", MPTLocalization.message("notInScene"), entry)
@@ -322,7 +395,7 @@ function MPTValidation.scan(toolkit, sceneEntries, cacheLoaded)
             addIssueOnce(
                 "error",
                 "DUPLICATE_PREPLACED_SCENE_UNIQUE_ID",
-                MPTLocalization.message("duplicateNode", "id", duplicate.uniqueId),
+                MPTLocalization.message("preplacedNodeConflict", "id", duplicate.uniqueId, "nodes", nodeLabels(duplicate.sceneEntries)),
                 duplicate.entry,
                 sceneEntry.node,
                 {uniqueId = duplicate.uniqueId, node = sceneEntry.node}

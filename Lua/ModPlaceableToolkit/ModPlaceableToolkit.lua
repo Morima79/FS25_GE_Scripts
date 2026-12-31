@@ -762,6 +762,12 @@ function ModPlaceableToolkit:runReadOnlyValidation()
         return result
     elseif self:getMissingUniqueIdCount() > 0 then
         self:promptAddMissingUniqueIds(summary .. "\n\n")
+    elseif result.modelIdRepair then
+        self:promptRepairModelId(result.modelIdRepair)
+    elseif result.hasAmbiguousNodes then
+        -- Never offer to delete an apparent XML orphan while its possible
+        -- Scenegraph roots still lack an unambiguous callback.
+        return result
     elseif result.preplacedSynchronization ~= nil and not result.preplacedSynchronization.isSynchronized then
         self:promptRepairPreplacedSynchronization(result.preplacedSynchronization)
     elseif #safeRepairs > 0 then
@@ -871,6 +877,24 @@ function ModPlaceableToolkit:deleteOrphanPreplacedXmlEntry(entry)
         return false, MPTLocalization.message("preplacedFlagChanged")
     end
     return MPTPlaceableDeleter.execute(self, plan)
+end
+
+function ModPlaceableToolkit:promptRepairModelId(repair)
+    MPTDialog.showYesNo(MPTLocalization.text("modelIdTitle"),
+        MPTLocalization.text("modelIdPrompt", "id", repair.id, "nodes", repair.labels), function(yes)
+            if not yes then return end
+            if not MPTValidation.repairModelId(self, repair) then
+                self:setUIError(MPTLocalization.text("modelIdChanged"))
+                return
+            end
+            self.detailMapChanged = true
+            self.validationResult = nil
+            if not self:loadPlaceablesCache() then
+                self:setUIError(MPTLocalization.text("mapReloadFailed"))
+                return
+            end
+            self:setUIStatus(MPTLocalization.text("modelIdDone"))
+        end)
 end
 
 function ModPlaceableToolkit:promptRepairPreplacedSynchronization(synchronization)
@@ -1938,7 +1962,7 @@ function ModPlaceableToolkit:fillPreplacedNodes(node, preplacedNodes, duplicateU
     end
 end
 
-function ModPlaceableToolkit:createNewUniqueId(node)
+function ModPlaceableToolkit:createNewUniqueId(node, sourceName)
     local existingUniqueIds = self:getPreplacedConfigEntries()
     local sceneNodes = {}
     local duplicateNodes = {}
@@ -1954,7 +1978,7 @@ function ModPlaceableToolkit:createNewUniqueId(node)
         end
     end
 
-    local rootName = getName(node)
+    local rootName = sourceName or getName(node)
     local name = string.trim(rootName)
     if not string.startsWith(name, "preplaced_") then
         name = string.format("preplaced_%s", name)

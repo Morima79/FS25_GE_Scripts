@@ -176,6 +176,7 @@ In seltenen, nicht regulär auflösbaren Konstellationen kann ein Fencepoint zus
 | Status | Bedeutung |
 |---|---|
 | **READY** | Eintrag wurde erkannt und die Vorschau beziehungsweise das echte Preplaced-Objekt ist verfügbar. |
+| **AMBIGUOUS** | Mehrere Knoten tragen dieselbe ID. Die Metadaten sind gesperrt. |
 | **NOT LOADED** | Der XML-Eintrag ist vorhanden, die Vorschau ist jedoch nicht geladen, etwa nach **Clear All Previews**. |
 | **MISSING ID** | Dem Eintrag fehlt eine `uniqueId`. Bestimmte sichere Zuordnungs- und Schreiboperationen sind dadurch eingeschränkt. |
 | **ERROR** | Der Eintrag weist beispielsweise eine doppelte ID, eine fehlende Mod-/XML-Datei oder ungültige Zaunsegmente auf. |

@@ -22,6 +22,7 @@ Investigate a failed write before retrying. Repeated attempts can produce extra 
 | Status | Meaning and next step |
 |---|---|
 | **READY** | The preview or permanent object is available. If details are locked, check the selected root and its identity. |
+| **AMBIGUOUS** | Multiple nodes share the ID. Metadata editing is locked. |
 | **NOT LOADED** | The XML entry exists but no preview is loaded. Check the files and use **Retry Selected Preview** if you need it. |
 | **MISSING ID** | Use **Add Missing Unique IDs**, then validate again. |
 | **ERROR** | Run **Validate Data** and inspect the console for duplicate IDs, missing mods or XML and invalid segments. |
@@ -108,7 +109,7 @@ Trace each ID through XML, Scenegraph and savegame before changing it. Regenerat
 
 **In the pictured prompt, Yes creates the record and No deletes the object and all its children.** Read each repair separately. Save the map after changing the Scenegraph, reload XML and validate again.
 
-If a row is **READY** but details say **Ambiguous placeable**, leave metadata unchanged and check the [reference and its matching node](Workflows/AddPreplacedPlaceable.md#save-and-verify).
+`AMBIGUOUS_PREPLACED_NODE` identifies conflicting nodes by name and node ID. See [repairing a duplicate model ID](Workflows/AddPreplacedPlaceable.md#save-and-verify). In the **Remove duplicate model ID?** dialog, **No** cancels the repair. Two independent placeables with the same ID require manual correction.
 
 ## Savegame import fails
 

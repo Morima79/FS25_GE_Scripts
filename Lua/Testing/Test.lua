@@ -1360,6 +1360,78 @@ function MPTTest:testPreplacedSynchronizationRepair(toolkit)
     if not ok then error(err, 0) end
 end
 
+function MPTTest:testPreplacedModelIdentity(toolkitClass, reference)
+    local suffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
+    local folder = getAppDataPath() .. "mpt_model_id_" .. suffix .. "/"
+    local path = folder .. "placeables.xml"
+    local parent = createTransformGroup("MPT_Model_Id_Test")
+    link(getRootNode(), parent)
+    createFolder(folder)
+    createFolder(folder .. "backups/")
+    local ok, err = pcall(function()
+        local xml = assert(XMLFile.create("mptModelId", path, "placeables"))
+        xml:save()
+        xml:delete()
+        local t = setmetatable({settings = {placeablesConfigFilename = path, backupFolder = folder .. "backups/",
+            modExtractFolder = ""}, isHeadless = true, saveSettings = function() end}, {__index = toolkitClass})
+        local source = gamePath .. "data/placeables/brandless/decoration/gardenWells/rainBarrelPump.xml"
+        local added, root, id, backup = MPTPlaceableCreator.createPreplacedPlaceable(t, reference, parent, source)
+        assertTrue(added, tostring(root))
+        assertTrue(backup and fileExists(backup), "Missing insertion backup")
+        local model = getChildAt(getChildAt(root, 0), 0)
+        local function countIds(node)
+            local count = getUserAttribute(node, "uniqueId") == id and 1 or 0
+            for i = 0, getNumOfChildren(node) - 1 do count = count + countIds(getChildAt(node, i)) end
+            return count
+        end
+        local function checkReady()
+            assertEqual(countIds(parent), 1, "ID must occur exactly once")
+            assertEqual(getUserAttribute(root, "uniqueId"), id)
+            local entry = assert(t.placeablesByUniqueId[id])
+            assertEqual(MPTUI:getEntryStatus(entry), "ready")
+            assertEqual(MPTPlaceableDetail.target(t, entry), root, "Metadata target must be the root")
+        end
+        checkReady()
+        assertTrue(t:loadPlaceablesCache())
+        checkReady()
+        if reference then return end
+
+        local function conflict()
+            local loaded, scene = t:loadPlaceablesCache()
+            assertTrue(loaded)
+            local entry = t.placeablesByUniqueId[id]
+            assertEqual(MPTUI:getEntryStatus(entry), "error")
+            assertTrue(MPTPlaceableDetail.target(t, entry) == nil, "Ambiguous target was editable")
+            return MPTValidation.scan(t, scene, true)
+        end
+        setUserAttribute(model, "uniqueId", UserAttributeType.STRING, id)
+        local result = conflict()
+        local repair = assert(result.modelIdRepair, "Legacy model not recognised")
+        local found = false
+        for _, issue in ipairs(result.issues) do
+            if issue.code == "AMBIGUOUS_PREPLACED_NODE" and issue.uniqueId == id then found = true end
+        end
+        assertTrue(found, "Validation missed the duplicate model ID")
+        setUserAttribute(model, "xmlFilename", UserAttributeType.STRING, "$mapdir$/independent.xml")
+        assertTrue(not MPTValidation.repairModelId(t, repair), "Stale confirmation accepted")
+        assertTrue(not conflict().modelIdRepair, "Independent model offered for repair")
+        removeUserAttribute(model, "xmlFilename")
+        setUserAttribute(model, "onCreate", UserAttributeType.CALLBACK, "Placeable.onCreate")
+        local duplicate = conflict()
+        assertTrue(not duplicate.modelIdRepair and #duplicate.preplacedSynchronization.duplicateSceneUniqueIds > 0,
+            "True duplicate was not protected")
+        removeUserAttribute(model, "onCreate")
+        assertTrue(MPTValidation.repairModelId(t, assert(conflict().modelIdRepair)))
+        assertTrue(not MPTValidation.repairModelId(t, repair), "Confirmed twice")
+        assertTrue(t:loadPlaceablesCache())
+        checkReady()
+    end)
+    clearSelection()
+    if entityExists(parent) then delete(parent) end
+    deleteTestFolder(folder)
+    if not ok then error(err, 0) end
+end
+
 function MPTTest:testPreplacedTransformSyncIsBlocked(toolkit)
     local testSuffix = getDate("%Y%m%d_%H%M%S") .. "_" .. tostring(math.random(1000, 9999))
     local filename = getAppDataPath() .. "mpt_preplaced_metadata_test_" .. testSuffix .. ".xml"
@@ -1682,7 +1754,9 @@ local function testArchiveCopyFailures()
     local folder = M79Utils.ensureTrailingSlash(getAppDataPath() .. "mpt_copy_" .. MPTFileOperations.newSuffix())
     createFolder(folder)
     local source, target = folder .. "input.bin", folder .. "output.bin"
-    local native = copyFile
+    -- Menu scripts have local namespaces. Replace and restore the shared GE
+    -- function that the toolkit actually calls, including on assertion failure.
+    local native = _G.copyFile
     local function write(path, data)
         local file = assert(io.open(path, "w"))
         file:write(data)
@@ -1693,7 +1767,7 @@ local function testArchiveCopyFailures()
         write(source, "archive fixture")
         for _, mode in ipairs({"stage", "partial", "corrupt", "concurrent"}) do
             local injected = false
-            copyFile = function(from, to, replace)
+            _G.copyFile = function(from, to, replace)
                 if (mode == "stage" and from == source) or (mode ~= "stage" and to == target) then
                     injected = true
                     if mode == "concurrent" then
@@ -1706,7 +1780,7 @@ local function testArchiveCopyFailures()
                 return native(from, to, replace)
             end
             local copied = MPTModArchive.copyNew(source, target, valid)
-            copyFile = native
+            _G.copyFile = native
             assertTrue(injected and not copied, "Unexpected copy success after " .. mode)
             if mode == "stage" then
                 assertTrue(not fileExists(target))
@@ -1734,7 +1808,7 @@ local function testArchiveCopyFailures()
         assertTrue(MPTModArchive.copyNew(source, target, valid) and MPTFileOperations.sameContents(source, target),
             "Valid staged ZIP copy failed")
     end)
-    copyFile = native
+    _G.copyFile = native
     deleteTestFolder(folder)
     if not ok then error(message, 0) end
 end
@@ -3921,14 +3995,14 @@ function MPTTest:testFenceActionAfterAutosort(toolkitClass, scenario, saveAll)
             local x, y, z = getTranslation(endpoint.node)
             setTranslation(endpoint.node, x + 1, y, z)
             for _ = 1, 7 do toolkit:updateFencePreviewAfterTransform() end
-            local originalRefresh = refreshPanels
+            local originalRefresh = _G.refreshPanels
             local refreshed = false
-            refreshPanels = function()
+            _G.refreshPanels = function()
                 refreshed = true
                 setTranslation(endpoint.node, x, y, z)
             end
             local updated, reason = pcall(toolkit.updateSelectionFromScenegraph, toolkit)
-            refreshPanels = originalRefresh
+            _G.refreshPanels = originalRefresh
             assertTrue(updated, tostring(reason))
             assertTrue(refreshed, "Missing endpoint panel refresh")
             assertTrue(math.abs(getTranslation(endpoint.node) - x - 1) < 0.001,
@@ -5763,7 +5837,7 @@ function MPTTest:testPlaceableOrder()
     assertTrue(not folderExists(dir), "Order fixture in use")
     createFolder(dir)
     local path = dir .. "/placeables.xml"
-    local nativeCopy, backups, reloads = copyFile, 0, 0
+    local nativeCopy, backups, reloads = _G.copyFile, 0, 0
     local owner = {
         settings = {placeablesConfigFilename = path, backupFolder = dir},
         getBackupFolder = ModPlaceableToolkit.getBackupFolder,
@@ -5935,13 +6009,13 @@ function MPTTest:testPlaceableOrder()
         owner.createPlaceablesXmlBackup = backup
         write(original)
         local intercepted = false
-        copyFile = function(src, dst, overwrite)
+        _G.copyFile = function(src, dst, overwrite)
             local copied = nativeCopy(src, dst, overwrite)
             if dst == path and not intercepted then intercepted = true return false end
             return copied
         end
         reject(d, "originalRestored")
-        copyFile = nativeCopy
+        _G.copyFile = nativeCopy
         assertEqual(MPTPlaceableGroups.boundaries(path).xml, original)
         local before = backups
         saved, result = d:save()
@@ -5964,7 +6038,7 @@ function MPTTest:testPlaceableOrder()
         local accepted, reason = MPTXmlTransaction.execute(owner, {filename = path})
         assertTrue(not accepted and hasMessage(reason, "orderReload"))
     end)
-    copyFile = nativeCopy
+    _G.copyFile = nativeCopy
     local removed, cleanupError = deleteTestFolder(dir)
     assertTrue(removed, cleanupError)
     if not ok then error(err, 0) end
@@ -6001,7 +6075,7 @@ local function testPlaceableGroupWrites()
         assertTrue(saved, tostring(result))
         return result
     end
-    local nativeCopy = copyFile
+    local nativeCopy = _G.copyFile
     local ok, err = pcall(function()
         local id = loadXMLFileFromMemory("mptGroupSource", [[<placeables extra="1">
             <placeable uniqueId="same"><vendor x="3">A &amp; B</vendor><!-- g:nested --></placeable>
@@ -6098,7 +6172,7 @@ local function testPlaceableGroupWrites()
         -- Intercept only the final copy to the disposable target.
         local function fail(mode, code)
             local attempts = 0
-            copyFile = function(src, dst, overwrite)
+            _G.copyFile = function(src, dst, overwrite)
                 if dst ~= file then return nativeCopy(src, dst, overwrite) end
                 attempts = attempts + 1
                 if attempts == 1 then
@@ -6116,7 +6190,7 @@ local function testPlaceableGroupWrites()
             end
             reject(create, code)
             owner.placeablesCache[1].index = 0
-            copyFile = nativeCopy
+            _G.copyFile = nativeCopy
             return attempts
         end
         assertEqual(fail("blocked", "writeFailed"), 1)
@@ -6133,7 +6207,7 @@ local function testPlaceableGroupWrites()
         local unsafe, why = MPTPlaceableGroups.beginEdit(owner)
         assertTrue(not unsafe and hasMessage(why, "groupReadOnly"), "Lossy serialization permitted")
     end)
-    copyFile = nativeCopy
+    _G.copyFile = nativeCopy
     local removed, cleanupError = deleteTestFolder(dir)
     assertTrue(removed, cleanupError)
     if not ok then error(err, 0) end
@@ -9898,6 +9972,12 @@ function MPTTest:start()
     self:run("T03 unique IDs include occupied Scenegraph IDs", function()
         self:testUniqueIdUsesOccupiedSceneIds(toolkit)
     end)
+    self:run("Preplaced reference owns exactly one editable root ID", function()
+        self:testPreplacedModelIdentity(toolkitClass, true)
+    end)
+    self:run("Preplaced import and guarded legacy model ID repair", function()
+        self:testPreplacedModelIdentity(toolkitClass, false)
+    end)
     self:run("T04 synthetic cache classification and validation", function()
         return self:testSyntheticCacheClassification()
     end)
@@ -10395,13 +10475,13 @@ function MPTTest:start()
         assertEqual(gaps[1].distance, 1)
     end)
     self:run("Height staging keeps live points intact and samples each coordinate once per save", function()
-        local original = getTerrainHeightAtWorldPos
+        local original = _G.getTerrainHeightAtWorldPos
         local calls = 0
-        getTerrainHeightAtWorldPos = function() calls = calls + 1 return 60 end
+        _G.getTerrainHeightAtWorldPos = function() calls = calls + 1 return 60 end
         local point = {position="4 13 0", xmlPosition="5 13 0"}
         local groups = {{entry={}, points={point, {position="4.0 17 0"}}}}
         local ok, err = pcall(MPTFencePreview.alignSaveGroups, groups)
-        getTerrainHeightAtWorldPos = original
+        _G.getTerrainHeightAtWorldPos = original
         assertTrue(ok, tostring(err))
         assertEqual(calls, 1)
         assertEqual(point.position, "4 13 0")

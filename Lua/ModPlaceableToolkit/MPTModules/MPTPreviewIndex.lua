@@ -98,12 +98,16 @@ function MPTPreviewIndex.install(ModPlaceableToolkit)
                     usedNodes[match.node] = true
                     entry.status.previewLoaded = true
                     entry.sceneNode = match.node
-                    entry.ambiguousDetailNode = #(sceneEntriesByUniqueId[entry.uniqueId] or {}) > 1
+                    local candidates = sceneEntriesByUniqueId[entry.uniqueId] or {}
+                    entry.ambiguousDetailNode = #candidates > 1
+                    entry.conflictingNodes = entry.ambiguousDetailNode and candidates or nil
                     self.previewNodesByRuntimeKey[entry.runtimeKey] = match.node
-                    if options.syncOptionalMetadata then
-                        MPTPlaceableMetadata.syncOptionalPreplacedUserAttributes(match.node, entry)
+                    if not entry.ambiguousDetailNode then
+                        if options.syncOptionalMetadata then
+                            MPTPlaceableMetadata.syncOptionalPreplacedUserAttributes(match.node, entry)
+                        end
+                        MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(match.node, entry)
                     end
-                    MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(match.node, entry)
                     -- Validation consumes this same snapshot after missing attributes were filled.
                     if M79Utils.isBlank(match.callback) then match.callback = getUserAttribute(match.node, "onCreate") end
                     if M79Utils.isBlank(match.uniqueId) then match.uniqueId = getUserAttribute(match.node, "uniqueId") end
@@ -115,7 +119,8 @@ function MPTPreviewIndex.install(ModPlaceableToolkit)
         end
 
         for _, sceneEntry in ipairs(sceneEntries) do
-            if not usedNodes[sceneEntry.node] and sceneEntry.callback == "Placeable.onCreate" then
+            if not usedNodes[sceneEntry.node] and sceneEntry.callback == "Placeable.onCreate"
+                and #(sceneEntriesByUniqueId[sceneEntry.uniqueId] or {}) <= 1 then
                 MPTPlaceableMetadata.ensureOfficialPreplacedUserAttributes(sceneEntry.node, {
                     isPreplaced = true,
                     filename = sceneEntry.xmlFilename,
@@ -133,6 +138,7 @@ function MPTPreviewIndex.install(ModPlaceableToolkit)
             entry.status.previewLoaded = false
             entry.sceneNode = nil
             entry.ambiguousDetailNode = nil
+            entry.conflictingNodes = nil
         end
         local sceneEntries = {}
         local previewNodes = MPTPreviewManager.collectPreviewNodes(function(node, insideTemporary)

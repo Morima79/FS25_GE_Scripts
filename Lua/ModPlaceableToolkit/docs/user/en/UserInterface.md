@@ -119,6 +119,7 @@ Types include **PLACEABLE**, **PREPLACED**, **FENCE**, **STALL** and **RICE FIEL
 | Status | Meaning |
 |---|---|
 | **READY** | The preview or permanent object is available. Detail editing also needs a unique match. |
+| **AMBIGUOUS** | Multiple nodes share the ID. Metadata editing is locked. |
 | **NOT LOADED** | The entry exists but its preview is absent, for example after clearing previews. |
 | **MISSING ID** | The entry lacks a `uniqueId`, restricting matching and writes. |
 | **ERROR** | Check for duplicate IDs, missing mods or XML, or invalid segments. |

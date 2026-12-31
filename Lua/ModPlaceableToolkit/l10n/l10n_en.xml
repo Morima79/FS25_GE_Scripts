@@ -91,6 +91,12 @@
         <e k="reuse" v="Existing previews reused"/>
         <e k="loadObjects" v="Loading Placeable Previews"/>
         <e k="rootId" v="Select a root with a unique ID"/>
+        <e k="ambiguousStatus" v="AMBIGUOUS"/>
+        <e k="preplacedNodeConflict" v="Multiple nodes for %{id}s — %{nodes}s" tag="format"/>
+        <e k="modelIdTitle" v="Remove duplicate model ID?"/>
+        <e k="modelIdPrompt" v="%{id}s&#10;%{nodes}s&#10;&#10;Remove only the duplicate uniqueId from the child model? The root and placeables.xml stay unchanged. Save the map to keep the repair." tag="format"/>
+        <e k="modelIdChanged" v="Repair stopped. Check the nodes and validate again."/>
+        <e k="modelIdDone" v="Model ID removed. Validate again and save the map."/>
         <e k="ambiguous" v="Ambiguous placeable"/>
         <e k="renumbered" v="Draft conflict: geometry root was renumbered"/>
         <e k="notLoaded" v="Placeable is not loaded"/>
@@ -791,7 +797,6 @@
         <e k="orphanXml" v="Preplaced XML entry has no matching Scenegraph object: %{id}s" tag="format"/>
         <e k="orphanNode" v="Preplaced Scenegraph object has no matching isPreplaced XML entry: %{id}s" tag="format"/>
         <e k="nodeMissingId" v="Preplaced Scenegraph object has no uniqueId: %{id}s" tag="format"/>
-        <e k="duplicateNode" v="Preplaced Scenegraph uniqueId is used by multiple objects: %{id}s" tag="format"/>
         <e k="orphanPreview" v="Preview has no matching XML entry"/>
         <e k="beforeRelease" v="%{count}d temporary previews must be cleared before release" tag="format"/>
         <e k="noFilesApi" v="GIANTS Files.getFilesRecursive API is not available"/>

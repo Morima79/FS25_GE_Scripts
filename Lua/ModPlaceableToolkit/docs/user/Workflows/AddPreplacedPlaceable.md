@@ -68,8 +68,8 @@ Kontrolliere nach dem Vorgang:
 
 ![Der Dialog schlägt die übergeordnete Gruppe preplacedPlaceables vor](../images/13ConfirmPreplacedParent.jpg)
 
-![Die neue Referenz rainBarrelPump erscheint als PREPLACED READY. Die Objektdetails melden «Ambiguous placeable».](../images/14AddedPreplaced.jpg)
+![Die neue Referenz rainBarrelPump erscheint als PREPLACED READY mit bearbeitbaren Objektdetails.](../images/14AddedPreplaced.jpg)
 
-*Die neue Referenz rainBarrelPump erscheint als PREPLACED READY. Die Objektdetails melden «Ambiguous placeable».*
+Wähle die neue Hauptgruppe in der Liste aus. Bei **PREPLACED READY** und aktiven Objektdetails kannst du die Metadaten sofort bearbeiten. Nur die Hauptgruppe trägt die neue XML-ID. Das Modell unter `placeable` darf diese ID nicht wiederholen.
 
-Das Objekt ist geladen, aber die Detailansicht kann es nicht eindeutig zuordnen. Lass die Metadaten unverändert. Vergleiche die ID im XML-Eintrag mit den Benutzerattributen im Scenegraph, prüfe auf doppelte Knoten und führe **Daten prüfen** aus.
+Bei **MEHRDEUTIG** (**AMBIGUOUS**) führe **Daten prüfen** aus. Bei älteren Importen bietet der Dialog **Doppelte Modell-ID entfernen?** an, die zusätzliche ID am Modell zu entfernen. Prüfe die Namen und Nummern beider Knoten. **Nein** lässt beide Knoten unverändert. **Ja** erhält die ID der Hauptgruppe und den XML-Eintrag. Prüfe die Daten erneut, speichere die Karte im GE und öffne sie wieder. Wiederhole den Vorgang für weitere betroffene Objekte. Ohne Reparaturangebot prüfst du die gemeldeten Knoten vor dem Bearbeiten von Hand.

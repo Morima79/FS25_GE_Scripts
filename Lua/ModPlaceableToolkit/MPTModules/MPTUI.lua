@@ -107,6 +107,9 @@ function MPTUI:getEntryStatus(entry)
         or status.missingMod or status.missingXml or status.invalidFenceSegments then
         return "error", MPTLocalization.text("error")
     end
+    if entry.ambiguousDetailNode then
+        return "error", MPTLocalization.text("ambiguousStatus")
+    end
     if status.missingUniqueId then
         return "warning", MPTLocalization.text("missingId")
     end

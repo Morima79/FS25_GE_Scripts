@@ -28,6 +28,7 @@ Wiederhole eine fehlgeschlagene schreibende Aktion nicht mehrfach, ohne die Ursa
 | Status | Bedeutung | Nächster Schritt |
 |---|---|---|
 | **READY** | Eintrag und Vorschau beziehungsweise echtes Preplaced-Objekt sind verfügbar. | Bei gesperrten Objektdetails die Auswahl und die eindeutige Zuordnung prüfen. |
+| **AMBIGUOUS** | Mehrere Knoten tragen dieselbe ID. Die Metadaten sind gesperrt. | **Daten prüfen** ausführen und die gemeldeten Knoten vergleichen. |
 | **NOT LOADED** | Der XML-Eintrag ist vorhanden, die Vorschau fehlt. | Pfade und Quelldateien prüfen, danach **Retry Selected Preview**. |
 | **MISSING ID** | Der Eintrag besitzt keine `uniqueId`. | **Add Missing Unique IDs** verwenden und danach neu validieren. |
 | **ERROR** | Beispielsweise doppelte ID, fehlender Mod, fehlende XML-Datei oder ungültige Zaunsegmente. | **Validate Data** und die zugehörigen `[MPT]`-Meldungen prüfen. |
@@ -245,7 +246,7 @@ Wird ein Scenegraph-Objekt gelöscht, speichere danach die Map. Führe anschlies
 
 **Im abgebildeten Dialog erstellt «Yes» den XML-Eintrag. «No» löscht den Scenegraph-Knoten mit allen Kindern.**
 
-Bei **READY** und gleichzeitig **Ambiguous placeable** in den Objektdetails prüfe die [Zuordnung des Preplaced-Objekts](Workflows/AddPreplacedPlaceable.md#speichern-und-kontrollieren), bevor du Metadaten änderst.
+`AMBIGUOUS_PREPLACED_NODE` nennt die betroffenen Knoten mit Namen und Knotennummer. Siehe [doppelte Modell-ID reparieren](Workflows/AddPreplacedPlaceable.md#speichern-und-kontrollieren). Beim Dialog **Doppelte Modell-ID entfernen?** bricht **Nein** die Reparatur ab. Zwei eigenständige Placeables mit derselben ID musst du manuell korrigieren.
 
 ## Savegame-Import schlägt fehl
 

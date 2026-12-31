@@ -1047,7 +1047,7 @@ end
 
 local finalizePreplacedPlaceable
 
-local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
+function MPTPlaceableCreator.createPreplacedPlaceable(toolkit, isReferenced, parentNode, xmlFilename)
     local parentValid, parentError = MPTPlaceableCreator.validatePreplacedParent(parentNode)
     if not parentValid then
         return false, parentError
@@ -1058,13 +1058,15 @@ local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
 
     local settingKey = "lastPreplacedPlaceableConfig"
     local mapModRoot = MPTPlaceableCreator.getMapModRoot(toolkit)
-    local startPath = MPTPlaceableCreator.getDialogStartPath(
-        toolkit,
-        settingKey,
-        mapModRoot,
-        M79Utils.joinPath(EditorUtils.getGameBasePath(), "data")
-    )
-    local xmlFilename = openFileDialog(startPath, MPTLocalization.text("xmlFilter"))
+    if not xmlFilename then
+        local startPath = MPTPlaceableCreator.getDialogStartPath(
+            toolkit,
+            settingKey,
+            mapModRoot,
+            M79Utils.joinPath(EditorUtils.getGameBasePath(), "data")
+        )
+        xmlFilename = openFileDialog(startPath, MPTLocalization.text("xmlFilter"))
+    end
     if isBlank(xmlFilename) then
         return nil
     end
@@ -1120,10 +1122,9 @@ local function createPreplacedPlaceable(toolkit, isReferenced, parentNode)
 
     local rootNode, aiSplinesNode = buildPreplacedHierarchy(parentNode, i3d, definition, gameXmlFilename)
 
-    local uniqueId = toolkit:createNewUniqueId(i3d)
+    local uniqueId = toolkit:createNewUniqueId(rootNode, getName(i3d))
     setUserAttribute(rootNode, "onCreate", UserAttributeType.CALLBACK, "Placeable.onCreate")
     setUserAttribute(rootNode, "xmlFilename", UserAttributeType.STRING, gameXmlFilename)
-    setUserAttribute(rootNode, "uniqueId", UserAttributeType.STRING, uniqueId)
     setUserAttribute(rootNode, "boughtWithFarmlandOverwrite", UserAttributeType.BOOLEAN, true)
     setUserAttribute(rootNode, "aiSplines", UserAttributeType.STRING, I3DUtil.getNodePathIndices(aiSplinesNode, rootNode, false))
 
@@ -1227,7 +1228,7 @@ function MPTPlaceableCreator.promptAddPreplacedPlaceable(toolkit, isReferenced)
         "name", getName(parentNode),
         "path", tostring(nodePath)), function(yes)
         if not yes then return end
-        local ok, nodeOrError, uniqueId, backupFilename, isFence, creationDetails = createPreplacedPlaceable(toolkit, isReferenced, parentNode)
+        local ok, nodeOrError, uniqueId, backupFilename, isFence, creationDetails = MPTPlaceableCreator.createPreplacedPlaceable(toolkit, isReferenced, parentNode)
         if ok == nil then
             return
         end

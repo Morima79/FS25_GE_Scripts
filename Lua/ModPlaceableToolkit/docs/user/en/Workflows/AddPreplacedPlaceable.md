@@ -44,6 +44,8 @@ The toolkit creates a `preplaced_*` node with `Placeable.onCreate`, the official
 
 Check the parent, matching IDs in the node and XML and the `isPreplaced` flag. **Save Selected Changes** does not write a permanent node’s transform to XML. Save the map I3D in GE and reopen it to check that the object is recognised exactly once.
 
-![The new rainBarrelPump reference is listed as PREPLACED READY while its metadata editor reports Ambiguous placeable](../../images/14AddedPreplaced.jpg)
+![The new rainBarrelPump reference shows PREPLACED READY with editable details](../../images/14AddedPreplaced.jpg)
 
-In this example the object loaded, but the details panel could not identify an unambiguous editing target. Leave metadata unchanged. Compare the XML ID and the Scenegraph user attributes, check for duplicate nodes and run **Validate Data** before proceeding.
+Select the new root in the list. **PREPLACED READY** and the active details panel let you edit metadata immediately. Only the root carries the new XML ID. The model below `placeable` must not repeat it.
+
+If the row shows **AMBIGUOUS**, run **Validate Data**. For an older import, **Remove duplicate model ID?** offers to remove the extra ID on the model. Check both node names and numbers. **No** leaves both nodes unchanged. **Yes** preserves the root ID and XML. Validate again, save the map in GE and reopen it. Repeat for any other affected objects. If there is no offer, inspect the reported nodes manually before editing.
