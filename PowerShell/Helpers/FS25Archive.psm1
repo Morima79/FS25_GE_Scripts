@@ -214,6 +214,39 @@ function Get-RelativeArchivePath {
   return $relativePath.Replace('\', '/')
 }
 
+function Invoke-FS25WindowsPackage {
+  [CmdletBinding()]
+  param(
+    [Parameter(Mandatory)]
+    [string] $ScriptPath,
+
+    [Parameter(Mandatory)]
+    [System.Collections.IDictionary] $Parameters
+  )
+
+  $windowsPowerShell = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
+  if (-not (Test-Path -LiteralPath $windowsPowerShell -PathType Leaf)) {
+    throw 'Zum Paketieren wird Windows PowerShell 5.1 benötigt.'
+  }
+
+  # Pass paths as literal arguments. Windows PowerShell -File cannot bind explicit switch values.
+  $arguments = @()
+  foreach ($name in 'ModFolderPath', 'OutputFolderPath', 'ToolkitPath', 'OutputPath') {
+    if ($Parameters.ContainsKey($name)) {
+      $arguments += @("-$name", $Parameters[$name])
+    }
+  }
+  foreach ($name in 'Force', 'CreateChecksum') {
+    if ($Parameters[$name]) { $arguments += "-$name" }
+  }
+
+  & $windowsPowerShell -NoLogo -NoProfile -NonInteractive -File $ScriptPath @arguments |
+    ForEach-Object { Write-Host $_ }
+  if ($LASTEXITCODE -ne 0) {
+    throw "Paketierung mit Windows PowerShell 5.1 fehlgeschlagen (Exitcode $LASTEXITCODE)."
+  }
+}
+
 function Write-FS25ZipArchive {
   [CmdletBinding()]
   param(
@@ -241,13 +274,22 @@ function Write-FS25ZipArchive {
       $false
     )
 
+    # ZIP stores wall-clock time. Never copy filesystem timestamps or locale-specific ordering.
+    $timestamp = [DateTimeOffset]::new(2000, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
+    $sources = [System.Collections.Generic.SortedDictionary[string,string]]::new([StringComparer]::Ordinal)
     foreach ($entry in $Entries) {
-      [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
-        $archive,
-        $entry.Value.FullName,
-        $entry.Key,
-        [System.IO.Compression.CompressionLevel]::Optimal
-      ) | Out-Null
+      $sources.Add($entry.Key, $entry.Value.FullName)
+    }
+    foreach ($source in $sources.GetEnumerator()) {
+      $item = $archive.CreateEntry($source.Key, [System.IO.Compression.CompressionLevel]::Optimal)
+      $item.LastWriteTime = $timestamp
+      $inputStream = [System.IO.File]::OpenRead($source.Value)
+      try {
+        $outputStream = $item.Open()
+        try { $inputStream.CopyTo($outputStream) }
+        finally { $outputStream.Dispose() }
+      }
+      finally { $inputStream.Dispose() }
     }
   }
   finally {
@@ -354,6 +396,7 @@ Export-ModuleMember -Function @(
   'Resolve-FullPath',
   'Get-RelativeArchivePath',
   'Install-FileAtomically',
+  'Invoke-FS25WindowsPackage',
   'Write-FS25ZipArchive',
   'Get-FS25GiantsHash',
   'Write-FS25ArchiveChecksum'

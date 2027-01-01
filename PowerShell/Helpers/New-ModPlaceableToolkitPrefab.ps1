@@ -96,6 +96,10 @@ $temporaryChecksumPath = $null
 
 try {
   Import-Module (Join-Path $PSScriptRoot 'FS25Archive.psm1') -Scope Local -DisableNameChecking
+  if ($PSVersionTable.PSEdition -ne 'Desktop') {
+    Invoke-FS25WindowsPackage -ScriptPath $PSCommandPath -Parameters $PSBoundParameters
+    return
+  }
 
   $scriptDirectory = Split-Path -Parent $PSCommandPath
   $powerShellDirectory = Split-Path -Parent $scriptDirectory
@@ -213,7 +217,7 @@ try {
     throw "Nicht vom Hauptskript geladene MPTModules gefunden: $names"
   }
 
-  $orderedFiles = @($releaseFiles.GetEnumerator() | Sort-Object -Property Key)
+  $packageFiles = @($releaseFiles.GetEnumerator())
   $outputDirectory = Split-Path -Parent $resolvedOutputPath
   [System.IO.Directory]::CreateDirectory($outputDirectory) | Out-Null
   $checksumPath = "$resolvedOutputPath.sha256"
@@ -242,12 +246,12 @@ try {
     '.{0}.{1}.tmp' -f [System.IO.Path]::GetFileName($resolvedOutputPath), [guid]::NewGuid().ToString('N')
   )
 
-  Write-FS25ZipArchive -Path $temporaryZipPath -Entries $orderedFiles
+  Write-FS25ZipArchive -Path $temporaryZipPath -Entries $packageFiles
 
   $verificationArchive = [System.IO.Compression.ZipFile]::OpenRead($temporaryZipPath)
   try {
     $actualEntries = @($verificationArchive.Entries | ForEach-Object FullName | Sort-Object)
-    $expectedEntries = @($orderedFiles | ForEach-Object Key | Sort-Object)
+    $expectedEntries = @($packageFiles | ForEach-Object Key | Sort-Object)
 
     if (($actualEntries -join "`n") -ne ($expectedEntries -join "`n")) {
       throw 'Die Dateiliste des erzeugten ZIP-Pakets stimmt nicht mit der Release-Allowlist überein.'
@@ -319,7 +323,7 @@ try {
   Write-Host "Quelle:    $resolvedToolkitPath"
   Write-Host "ZIP-Datei: $resolvedOutputPath"
   Write-Host ('Grösse:   {0:N2} MB' -f ($zipFile.Length / 1MB))
-  Write-Host "Dateien:   $($orderedFiles.Count)"
+  Write-Host "Dateien:   $($packageFiles.Count)"
   Write-Host "GIANTS-Hash (ModHub): $giantsHash"
 
   if ($CreateChecksum) {

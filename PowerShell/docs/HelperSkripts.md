@@ -103,6 +103,20 @@ $env:FS25_GAME_PATH = 'D:\Games\Farming Simulator 25'
 & '.\PowerShell\Commands\Invoke-FS25TestRunner.ps1' -ModFolderPath 'D:\FS25\Projects\FS25_ExampleMap\mod'
 ```
 
+## Reproduzierbare ZIP-Pakete
+
+Für Mods, Karten und das ModPlaceableToolkit verwenden beide Pakethelfer
+Windows PowerShell 5.1. Du kannst sie wie bisher auch aus PowerShell 7 starten.
+Sie übergeben die Paketierung automatisch an Windows PowerShell 5.1.
+Fehlt diese, bricht die Paketierung ab.
+
+Die Helfer sortieren die relativen ZIP-Pfade ordinal und setzen alle
+ZIP-Zeitstempel auf den 1. Januar 2000 um 00:00 Uhr. Die Originaldateien
+bleiben unverändert. Bei gleichen Pfaden und Dateiinhalten entstehen so auf
+demselben System bytegleiche ZIPs, auch nach erneutem Kopieren der Quellen.
+Beim ersten Neubau nach der Umstellung können sich die Prüfsummen gegenüber
+früheren Paketen ändern.
+
 ## Mod-ZIP erstellen
 
 Skript: `PowerShell/Helpers/New-FS25ModPackage.ps1`
@@ -147,8 +161,7 @@ Beim Prefab steht er auch im GitHub-Actions-Protokoll.
 Vergleiche ihn mit dem Wert in Klammern neben dem
 ZIP im ModHub. In die MD5-Berechnung fliessen zuerst die ZIP-Bytes und danach
 der endgültige Dateiname ohne `.zip` in UTF-8 ein. Umbenennen oder erneutes
-Packen kann den Wert ändern. Auch unterschiedliche PowerShell-Versionen können
-identische Inhalte unterschiedlich komprimieren. Prüfe deshalb das tatsächlich
+Packen mit anderen Werkzeugen kann den Wert ändern. Prüfe deshalb das tatsächlich
 hochgeladene ZIP. `-CreateChecksum` erzeugt zusätzlich die SHA-256-Datei.
 
 Den GIANTS-Hash eines vorhandenen ZIPs kannst du ohne Neubau prüfen.

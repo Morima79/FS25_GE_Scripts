@@ -4,10 +4,12 @@
 
 ### English
 
+- **Changed:** Starting the prefab build from PowerShell 7 now uses Windows PowerShell 5.1. Fixed ZIP timestamps and a consistent file order make repeat builds reproducible on the same system.
 - **Added:** The prefab build now prints the GIANTS hash for comparison with the ZIP listed on ModHub.
 
 ### Deutsch
 
+- **Changed:** Auch beim Start aus PowerShell 7 erstellt Windows PowerShell 5.1 das Prefab-ZIP. Feste ZIP-Zeitstempel und eine einheitliche Dateireihenfolge ermöglichen reproduzierbare Builds auf demselben System.
 - **Added:** Beim Erstellen des Prefab-ZIPs wird der GIANTS-Hash zum Vergleich mit der Anzeige im ModHub ausgegeben.
 
 ## [v1.0.0] - 2026-12-31

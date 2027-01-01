@@ -25,6 +25,10 @@ $temporaryChecksumPath = $null
 
 try {
   Import-Module (Join-Path $PSScriptRoot 'FS25Archive.psm1') -Scope Local -DisableNameChecking
+  if ($PSVersionTable.PSEdition -ne 'Desktop') {
+    Invoke-FS25WindowsPackage -ScriptPath $PSCommandPath -Parameters $PSBoundParameters
+    return
+  }
 
   $scriptDirectory = Split-Path -Parent $PSCommandPath
   $powerShellDirectory = Split-Path -Parent $scriptDirectory
@@ -89,8 +93,7 @@ try {
     '.{0}.{1}.tmp' -f [System.IO.Path]::GetFileName($zipPath), [guid]::NewGuid().ToString('N')
   )
 
-  $files = @(Get-ChildItem -LiteralPath $resolvedModPath -File -Recurse |
-    Sort-Object -Property FullName)
+  $files = @(Get-ChildItem -LiteralPath $resolvedModPath -File -Recurse)
 
   if ($files.Count -eq 0) {
     throw "Der Mod-Ordner enthält keine Dateien: '$resolvedModPath'"
