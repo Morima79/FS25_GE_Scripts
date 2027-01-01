@@ -93,7 +93,11 @@ try {
     '.{0}.{1}.tmp' -f [System.IO.Path]::GetFileName($zipPath), [guid]::NewGuid().ToString('N')
   )
 
-  $files = @(Get-ChildItem -LiteralPath $resolvedModPath -File -Recurse)
+  # FS25 rebuilds these two caches quickly. Keep the occluder cache for the first load.
+  $files = @(Get-ChildItem -LiteralPath $resolvedModPath -File -Recurse | Where-Object {
+    $_.Name -notlike '*.i3d.terrain.lod.type.cache' -and
+    $_.Name -notlike '*.i3d.terrain.nmap.cache'
+  })
 
   if ($files.Count -eq 0) {
     throw "Der Mod-Ordner enthält keine Dateien: '$resolvedModPath'"

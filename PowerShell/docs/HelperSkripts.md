@@ -128,6 +128,14 @@ temporären Namen. Mit `-Force` ersetzt es danach zuerst das ZIP und dann die
 Prüfsummendatei. Wird ohne `-CreateChecksum` neu paketiert, entfernt das
 Skript eine frühere Prüfsummendatei erst nach dem ZIP-Austausch.
 
+Bei Karten entfallen `*.i3d.terrain.lod.type.cache` und
+`*.i3d.terrain.nmap.cache` im ZIP. FS25 erzeugt sie beim Spielen neu.
+Eine vorhandene `*.i3d.terrain.occluders.cache` bleibt im Paket, damit der
+erste Kartenstart schnell bleibt. Fehlt sie, kann das erste Laden mehrere
+Minuten länger dauern. Prüfe vor der Weitergabe, ob sie zur Karte passt.
+Der Helfer prüft die Aktualität der Caches nicht und lässt die Quelldateien
+unverändert.
+
 ```powershell
 & '.\PowerShell\Helpers\New-FS25ModPackage.ps1' `
   -ModFolderPath 'D:\FS25\Projects\FS25_ExampleMap\mod' `
