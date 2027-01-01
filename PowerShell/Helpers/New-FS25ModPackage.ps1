@@ -104,13 +104,16 @@ try {
   })
   Write-FS25ZipArchive -Path $temporaryZipPath -Entries $entries
 
+  $archiveName = [System.IO.Path]::GetFileName($zipPath)
+  $giantsHash = Get-FS25GiantsHash -ArchivePath $temporaryZipPath -ArchiveName $archiveName
+
   if ($CreateChecksum) {
     $temporaryChecksumPath = Join-Path $resolvedOutputPath (
       '.{0}.{1}.tmp' -f [System.IO.Path]::GetFileName($checksumPath), [guid]::NewGuid().ToString('N')
     )
     Write-FS25ArchiveChecksum `
       -ArchivePath $temporaryZipPath `
-      -ArchiveName ([System.IO.Path]::GetFileName($zipPath)) `
+      -ArchiveName $archiveName `
       -ChecksumPath $temporaryChecksumPath
   }
 
@@ -134,6 +137,7 @@ try {
   Write-Host "ZIP-Datei: $zipPath"
   Write-Host ('Grösse:   {0:N2} MB' -f ($zipFile.Length / 1MB))
   Write-Host "Dateien:   $($files.Count)"
+  Write-Host "GIANTS-Hash (ModHub): $giantsHash"
 
   if ($CreateChecksum) {
     Write-Host "SHA-256:   $checksumPath"

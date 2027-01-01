@@ -107,8 +107,9 @@ $env:FS25_GAME_PATH = 'D:\Games\Farming Simulator 25'
 
 Skript: `PowerShell/Helpers/New-FS25ModPackage.ps1`
 
-Das Skript erstellt aus einem FS25-`mod`-Ordner ein ZIP-Paket und optional eine
-SHA-256-Datei. Es erstellt das ZIP und die optionale Prüfsumme zuerst unter
+Das Skript erstellt aus einem FS25-`mod`-Ordner ein ZIP-Paket und zeigt auch
+ohne `-CreateChecksum` den [GIANTS-Hash für ModHub](#giants-hash-für-modhub) an.
+Es erstellt das ZIP und die optionale SHA-256-Datei zuerst unter
 temporären Namen. Mit `-Force` ersetzt es danach zuerst das ZIP und dann die
 Prüfsummendatei. Wird ohne `-CreateChecksum` neu paketiert, entfernt das
 Skript eine frühere Prüfsummendatei erst nach dem ZIP-Austausch.
@@ -136,8 +137,14 @@ Prüfsummendatei nacheinander ausgetauscht.
   -CreateChecksum
 ```
 
-Der Prefab-Helfer zeigt den `GIANTS-Hash (ModHub)` bei jedem Build an, auch im
-GitHub-Actions-Protokoll. Vergleiche ihn mit dem Wert in Klammern neben dem
+Beide Pakethelfer tauschen vorhandene Ausgabedateien einzeln atomar aus.
+Scheitert der zweite Austausch, kann das neue ZIP bereits am Ziel liegen.
+
+## GIANTS-Hash für ModHub
+
+Beide Pakethelfer zeigen den `GIANTS-Hash (ModHub)` bei jedem Build an.
+Beim Prefab steht er auch im GitHub-Actions-Protokoll.
+Vergleiche ihn mit dem Wert in Klammern neben dem
 ZIP im ModHub. In die MD5-Berechnung fliessen zuerst die ZIP-Bytes und danach
 der endgültige Dateiname ohne `.zip` in UTF-8 ein. Umbenennen oder erneutes
 Packen kann den Wert ändern. Auch unterschiedliche PowerShell-Versionen können
@@ -150,8 +157,6 @@ ZIP-Dateinamen einschliesslich `.zip`.
 
 ```powershell
 Import-Module '.\PowerShell\Helpers\FS25Archive.psm1' -DisableNameChecking
+Get-FS25GiantsHash -ArchivePath 'D:\FS25\Projects\FS25_ExampleMap\build\FS25_ExampleMap.zip'
 Get-FS25GiantsHash -ArchivePath 'D:\Releases\FS25_GEScript_ModPlaceableToolkit_prefab.zip'
 ```
-
-Beide Pakethelfer tauschen vorhandene Ausgabedateien einzeln atomar aus.
-Scheitert der zweite Austausch, kann das neue ZIP bereits am Ziel liegen.
