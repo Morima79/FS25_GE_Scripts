@@ -14,4 +14,9 @@ Die vier Archivhelfer laden das benachbarte Modul
 von Archiv-XML, die Pfadprüfung beim Entpacken, das Schreiben von ZIPs und
 Prüfsummen sowie den atomaren Dateiaustausch.
 
+Für Karten mit [Terrain-Referenz](docs/HelperSkripts.md#terrain-referenz-für-karten)
+lädt der Mod-Pakethelfer zusätzlich [Test-FS25TerrainCache.ps1](Helpers/Test-FS25TerrainCache.ps1).
+Die [Regressionstests](Tests/Test-FS25TerrainCache.ps1) erwarten mit `-TestRoot`
+einen bestehenden lokalen Testordner ausserhalb des Repositorys.
+
 Der Pakethelfer für das ModPlaceableToolkit übernimmt die Morima79 Softwarelizenz 1.0 samt FS25-Ergänzung auf Englisch und Deutsch in das ZIP. Der GitHub-Workflow erzeugt ein gemeinsames ZIP mit SHA-256-Prüfsumme für GitHub und ModHub. Die `prefabDesc.xml` verwendet `X.Y.Z.0`. Ein Push des zugehörigen Tags `vX.Y.Z` erzeugt den GitHub-Release-Entwurf mit ZIP und Prüfsumme. Ein manueller Lauf stellt dieselben Dateien als Workflow-Artefakt bereit. Für ModHub das bereits gebaute ZIP herunterladen und unverändert hochladen.

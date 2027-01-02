@@ -14,7 +14,11 @@ param(
   [switch] $Force,
 
   [Parameter()]
-  [switch] $CreateChecksum
+  [switch] $CreateChecksum,
+
+  [switch] $RequireTerrainCacheReference,
+
+  [switch] $UpdateTerrainCacheReference
 )
 
 Set-StrictMode -Version Latest
@@ -56,6 +60,24 @@ try {
   $modDescPath = Join-Path -Path $resolvedModPath -ChildPath 'modDesc.xml'
   if (-not (Test-Path -LiteralPath $modDescPath -PathType Leaf)) {
     throw "Im Mod-Ordner fehlt die Datei 'modDesc.xml': '$modDescPath'"
+  }
+
+  $tools = Join-Path $projectDirectory.FullName 'tools'
+  $referencePath = Join-Path $tools 'TerrainCache.json'
+  $terrainInputs = $null
+  if ($UpdateTerrainCacheReference -or $RequireTerrainCacheReference -or (Test-Path -LiteralPath $referencePath)) {
+    foreach ($path in $resolvedModPath, $tools, $referencePath) {
+      $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+      if ($item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Linked terrain path: $path"
+      }
+    }
+    if (!$UpdateTerrainCacheReference -and !(Test-Path -LiteralPath $referencePath -PathType Leaf)) {
+      throw "Missing terrain reference: $referencePath"
+    }
+    $terrainInputs = & (Join-Path $PSScriptRoot 'Test-FS25TerrainCache.ps1') `
+      -ModRoot $resolvedModPath -ReferencePath $referencePath -Update:$UpdateTerrainCacheReference
+    if ($UpdateTerrainCacheReference) { return }
   }
 
   if ([string]::IsNullOrWhiteSpace($OutputFolderPath)) {
@@ -110,6 +132,25 @@ try {
     }
   })
   Write-FS25ZipArchive -Path $temporaryZipPath -Entries $entries
+
+  # Reject missing entries or changes between validation and compression.
+  if ($terrainInputs) {
+    $zip = [IO.Compression.ZipFile]::OpenRead($temporaryZipPath)
+    try {
+      foreach ($name in $terrainInputs.Keys) {
+        $entry = $zip.GetEntry($name)
+        if (!$entry) { throw "Missing terrain input in ZIP: $name" }
+        $stream = $entry.Open()
+        try {
+          if ((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash -ne $terrainInputs[$name]) {
+            throw "Terrain input changed during packaging: $name"
+          }
+        }
+        finally { $stream.Dispose() }
+      }
+    }
+    finally { $zip.Dispose() }
+  }
 
   $archiveName = [System.IO.Path]::GetFileName($zipPath)
   $giantsHash = Get-FS25GiantsHash -ArchivePath $temporaryZipPath -ArchiveName $archiveName

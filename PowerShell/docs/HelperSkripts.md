@@ -133,8 +133,8 @@ Bei Karten entfallen `*.i3d.terrain.lod.type.cache` und
 Eine vorhandene `*.i3d.terrain.occluders.cache` bleibt im Paket, damit der
 erste Kartenstart schnell bleibt. Fehlt sie, kann das erste Laden mehrere
 Minuten länger dauern. Prüfe vor der Weitergabe, ob sie zur Karte passt.
-Der Helfer prüft die Aktualität der Caches nicht und lässt die Quelldateien
-unverändert.
+Ohne Referenz bleibt diese Prüfung manuell. Der Helfer verändert keine
+Kartendateien.
 
 ```powershell
 & '.\PowerShell\Helpers\New-FS25ModPackage.ps1' `
@@ -142,6 +142,45 @@ unverändert.
   -OutputFolderPath 'D:\FS25\Projects\FS25_ExampleMap\build' `
   -CreateChecksum
 ```
+
+### Terrain-Referenz für Karten
+
+Liegt neben `mod/` die Datei `tools/TerrainCache.json`, prüft der Helfer
+sie automatisch. Mit `-RequireTerrainCacheReference` bricht er auch bei
+fehlender Datei ab. Für gewöhnliche Mods ohne Referenz ändert sich nichts.
+
+Die Prüfung folgt `modDesc.xml` über die Kartenkonfiguration zur I3D und
+löst `heightMapId` über die Dateiliste auf. Sie unterstützt eine Karte
+mit einem Terrain, lokalen relativen Pfaden ohne `..` und einer
+16-Bit-Graustufen-PNG. Windows PowerShell 5.1 dekodiert die PNG über WPF.
+PowerShell 7 ruft wie beim ZIP-Bau Windows PowerShell auf.
+
+- `heightMapSHA256` umfasst Breite und Höhe als je vier Bytes und die
+  zeilenweise gelesenen Höhenwerte als je zwei Bytes, jeweils Little Endian.
+  Eine andere PNG-Kompression hat keinen Einfluss.
+- `terrainSettingsSHA256` berücksichtigt Skalierung, Transformation,
+  Patch- und LOD-Einstellungen, `occ*` und die einzelnen `OccluderLod`-Einträge.
+  Andere Szenenobjekte und die Reihenfolge der XML-Attribute bleiben ausser Betracht.
+- `occluderSHA256` prüft den vollständigen Occluder-Cache. Szenenpfad,
+  Höhenkartenpfad und die Exportversion aus der I3D müssen ebenfalls passen.
+
+Vor dem Ersetzen des ZIPs vergleicht der Helfer die tatsächlich verpackten
+Eingabedateien mit dem geprüften Stand. Die JSON bleibt ausserhalb des ZIPs.
+
+Bei einer Abweichung zuerst die Ursache prüfen. Für eine neue Referenz die
+Karte mit dem gewünschten Höhenmodell im GIANTS Editor neu öffnen, speichern
+und das Editor-Log prüfen. Der folgende Aufruf bestätigt diesen Stand ausdrücklich.
+Er ersetzt nur die Referenz und baut kein ZIP. Er kann selbst nicht erkennen,
+ob der Editor den Cache zuvor neu erzeugt hat.
+
+```powershell
+& '.\PowerShell\Helpers\New-FS25ModPackage.ps1' `
+  -ModFolderPath 'D:\FS25\Projects\FS25_ExampleMap\mod' `
+  -UpdateTerrainCacheReference
+```
+
+Die Referenz mit der Karte versionieren. Bei einem fehlenden Cache zuerst die
+passende Datei wiederherstellen oder im Editor neu erzeugen und erneut prüfen.
 
 ## ModPlaceableToolkit-Prefab erstellen
 

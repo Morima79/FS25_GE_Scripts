@@ -236,7 +236,7 @@ function Invoke-FS25WindowsPackage {
       $arguments += @("-$name", $Parameters[$name])
     }
   }
-  foreach ($name in 'Force', 'CreateChecksum') {
+  foreach ($name in 'Force', 'CreateChecksum', 'RequireTerrainCacheReference', 'UpdateTerrainCacheReference') {
     if ($Parameters[$name]) { $arguments += "-$name" }
   }
 
